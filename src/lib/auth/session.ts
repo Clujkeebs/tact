@@ -1,0 +1,55 @@
+import { createHmac } from "node:crypto";
+import { safeEqual } from "../keys";
+
+/**
+ * Signed session cookies.
+ *
+ * Format: base64url(JSON payload).base64url(HMAC-SHA256)
+ * The payload is not secret, only tamper-evident — it carries the user id and an
+ * expiry. No tokens, roles or PII are stored client-side.
+ */
+
+export const SESSION_COOKIE = "taste_session";
+export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
+
+export interface SessionPayload {
+  uid: string;
+  exp: number;
+  v: 1;
+}
+
+function sign(data: string, secret: string): string {
+  return createHmac("sha256", secret).update(data).digest("base64url");
+}
+
+export function createSessionValue(
+  userId: string,
+  secret: string,
+  now: number = Date.now(),
+  ttlSeconds: number = SESSION_MAX_AGE_SECONDS,
+): string {
+  const payload: SessionPayload = { uid: userId, exp: now + ttlSeconds * 1000, v: 1 };
+  const body = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+  return `${body}.${sign(body, secret)}`;
+}
+
+export function verifySessionValue(
+  value: string | undefined | null,
+  secret: string,
+  now: number = Date.now(),
+): SessionPayload | null {
+  if (!value) return null;
+  const [body, signature] = value.split(".");
+  if (!body || !signature) return null;
+  if (!safeEqual(signature, sign(body, secret))) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as SessionPayload;
+    if (payload.v !== 1 || typeof payload.uid !== "string" || typeof payload.exp !== "number") {
+      return null;
+    }
+    if (payload.exp <= now) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}

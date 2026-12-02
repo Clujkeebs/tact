@@ -1,0 +1,56 @@
+import { errorResponse, isSameOrigin, json, preflight, readJson } from "@/lib/api/http";
+import { getSessionUser } from "@/lib/auth/server";
+import { runCheckoutFlow, type BillingStripe } from "@/lib/billing/checkout-flow";
+import { getStripe, priceIdForPlan } from "@/lib/billing/stripe";
+import { appUrl } from "@/lib/env";
+import { AuthError, ServiceError, ValidationError } from "@/lib/errors";
+import { isPlan } from "@/lib/plans";
+import { getStore } from "@/lib/store";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/** Create a Stripe Checkout session, recover an unfinished one, or change plan. */
+export async function POST(request: Request) {
+  try {
+    if (!isSameOrigin(request)) throw new AuthError("Cross-origin request rejected.", 403, "invalid_origin");
+    const user = await getSessionUser();
+    if (!user) throw new AuthError("Sign in to subscribe.");
+
+    const stripe = getStripe();
+    if (!stripe) {
+      throw new ServiceError(
+        "billing_unconfigured",
+        "Billing is not configured on this deployment. Set STRIPE_SECRET_KEY and the price ids.",
+        503,
+      );
+    }
+
+    const body = (await readJson(request)) as { plan?: unknown };
+    const plan = isPlan(body.plan) ? body.plan : null;
+    const priceId = plan ? priceIdForPlan(plan) : null;
+    if (!plan || plan === "free" || !priceId) {
+      throw new ValidationError(
+        'plan must be "pro" or "builder", and its Stripe price id must be set in the environment.',
+        [],
+      );
+    }
+
+    const result = await runCheckoutFlow({
+      store: getStore(),
+      stripe: stripe as unknown as BillingStripe,
+      user,
+      plan,
+      priceId,
+      baseUrl: appUrl(),
+    });
+
+    return json({ ok: true, ...result });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
+export async function OPTIONS() {
+  return preflight();
+}

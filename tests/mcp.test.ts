@@ -1,0 +1,167 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createTasteMcpServer } from "../src/lib/mcp/server";
+import { LocalStore } from "../src/lib/store/local";
+import { TOOL_NAMES } from "../src/lib/tools";
+import type { UsageRecord } from "../src/lib/types";
+import { currentPeriod } from "../src/lib/usage";
+
+const dirs: string[] = [];
+
+beforeAll(() => {
+  process.env.AUTH_SECRET = "mcp-test-secret-0123456789";
+  process.env.API_KEY_PEPPER = "mcp-test-pepper-0123456789";
+  delete process.env.ANTHROPIC_API_KEY;
+});
+
+afterAll(async () => {
+  await Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true })));
+});
+
+async function connect(store: LocalStore, userId: string) {
+  const server = createTasteMcpServer({
+    store,
+    userId,
+    apiKeyId: null,
+    plan: "free",
+    appUrl: "https://taste.dev",
+    now: new Date("2026-12-01T00:00:00.000Z"),
+  });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverTransport);
+  const client = new Client({ name: "taste-test", version: "1.0.0" });
+  await client.connect(clientTransport);
+  return { client, server };
+}
+
+async function fresh(): Promise<{ store: LocalStore; userId: string; dir: string }> {
+  const dir = await mkdtemp(path.join(tmpdir(), "taste-mcp-"));
+  dirs.push(dir);
+  const store = new LocalStore(dir);
+  const user = await store.upsertUser({ email: `mcp-${Date.now()}-${Math.random()}@example.com` });
+  return { store, userId: user.id, dir };
+}
+
+function textOf(result: unknown): string {
+  const content = (result as { content?: { type: string; text?: string }[] }).content ?? [];
+  const text = content.find((block) => block.type === "text")?.text;
+  if (!text) throw new Error("no text content in tool result");
+  return text;
+}
+
+describe("MCP server", () => {
+  it("lists all six tools with schemas and descriptions", async () => {
+    const { store, userId } = await fresh();
+    const { client, server } = await connect(store, userId);
+    try {
+      const listed = await client.listTools();
+      const names = listed.tools.map((tool) => tool.name).sort();
+      expect(names).toEqual([...TOOL_NAMES].sort());
+      for (const tool of listed.tools) {
+        expect(tool.description && tool.description.length > 40).toBe(true);
+        expect(tool.inputSchema?.type).toBe("object");
+      }
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it("calls a tool and returns the same JSON envelope as REST", async () => {
+    const { store, userId } = await fresh();
+    const { client, server } = await connect(store, userId);
+    try {
+      const result = await client.callTool({
+        name: "pick_fonts",
+        arguments: { vibe: "technical, editorial", industry: "developer tools", count: 1 },
+      });
+      expect(result.isError).toBeFalsy();
+      const payload = JSON.parse(textOf(result)) as {
+        ok: boolean;
+        tool: string;
+        data: { pairs: { heading: { family: string } }[] };
+        meta: { usage: { plan: string } };
+      };
+      expect(payload.ok).toBe(true);
+      expect(payload.tool).toBe("pick_fonts");
+      expect(payload.data.pairs).toHaveLength(1);
+      expect(payload.meta.usage.plan).toBe("free");
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it("returns a tool error with an upgrade path when the quota is exhausted", async () => {
+    const { store, userId } = await fresh();
+    for (let i = 0; i < 50; i += 1) {
+      const record: Omit<UsageRecord, "id"> = {
+        user_id: userId,
+        api_key_id: null,
+        tool: "pick_fonts",
+        tokens_in: 0,
+        tokens_out: 0,
+        latency_ms: 1,
+        cached: false,
+        billable: true,
+        period_month: currentPeriod(),
+        created_at: new Date().toISOString(),
+      };
+      await store.recordUsage(record);
+    }
+
+    const { client, server } = await connect(store, userId);
+    try {
+      const result = await client.callTool({ name: "pick_colors", arguments: { scheme: "dark", count: 1 } });
+      expect(result.isError).toBe(true);
+      const payload = JSON.parse(textOf(result)) as {
+        ok: boolean;
+        error: { code: string; upgrade: { url: string; message: string } };
+      };
+      expect(payload.ok).toBe(false);
+      expect(payload.error.code).toBe("usage_limit_exceeded");
+      expect(payload.error.upgrade.url).toContain("plan=pro");
+      expect(payload.error.upgrade.message).toContain("Monthly limit reached");
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it("reports our schema failures as structured JSON tool errors", async () => {
+    const { store, userId } = await fresh();
+    const { client, server } = await connect(store, userId);
+    try {
+      // Both fields pass the SDK's shape check, then fail our exactly-one refine.
+      const result = await client.callTool({
+        name: "audit_page",
+        arguments: { url: "https://example.com", html: `<html><body>${"x".repeat(80)}</body></html>` },
+      });
+      expect(result.isError).toBe(true);
+      const payload = JSON.parse(textOf(result)) as { ok: boolean; error: { code: string; message: string } };
+      expect(payload.ok).toBe(false);
+      expect(payload.error.code).toBe("invalid_input");
+      expect(payload.error.message).toContain("exactly one");
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it("surfaces protocol-level argument errors without crashing the server", async () => {
+    const { store, userId } = await fresh();
+    const { client, server } = await connect(store, userId);
+    try {
+      const result = await client.callTool({ name: "pick_fonts", arguments: { vibe: "x", count: 9 } });
+      expect(result.isError).toBe(true);
+      expect(textOf(result).toLowerCase()).toContain("validation");
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+});

@@ -1,0 +1,442 @@
+import { randomUUID } from "node:crypto";
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import type {
+  ApiKeyRecord,
+  CacheRecord,
+  SubscriptionRecord,
+  UsageDay,
+  UsageRecord,
+  UsageSummary,
+  UserRecord,
+} from "../types";
+import type { Store } from "./types";
+
+/**
+ * JSON-file store for local development and tests.
+ *
+ * Not intended for multi-instance production: writes are serialised per process
+ * and the whole dataset lives in memory. It exists so `git clone && npm run dev`
+ * works with zero external services, and so the test suite can exercise real
+ * quota and cache behaviour without a Postgres instance.
+ */
+
+interface LocalDb {
+  version: number;
+  users: UserRecord[];
+  api_keys: ApiKeyRecord[];
+  subscriptions: SubscriptionRecord[];
+  usage_logs: UsageRecord[];
+  cache: CacheRecord[];
+  stripe_events: {
+    id: string;
+    type: string;
+    status: "processing" | "done";
+    claimed_at: string;
+    processed_at: string | null;
+  }[];
+}
+
+function emptyDb(): LocalDb {
+  return {
+    version: 1,
+    users: [],
+    api_keys: [],
+    subscriptions: [],
+    usage_logs: [],
+    cache: [],
+    stripe_events: [],
+  };
+}
+
+export function localDataDir(): string {
+  return process.env.LOCAL_DATA_DIR
+    ? path.resolve(process.env.LOCAL_DATA_DIR)
+    : path.join(process.cwd(), ".data");
+}
+
+const globalForLocal = globalThis as unknown as { __tasteLocalStores?: Map<string, LocalStore> };
+
+/** One instance per directory per process, so writes never interleave. */
+export function localStore(dir: string = localDataDir()): LocalStore {
+  const map = (globalForLocal.__tasteLocalStores ??= new Map());
+  const existing = map.get(dir);
+  if (existing) return existing;
+  const store = new LocalStore(dir);
+  map.set(dir, store);
+  return store;
+}
+
+export class LocalStore implements Store {
+  private db: LocalDb = emptyDb();
+  private loaded = false;
+  private loadPromise: Promise<void> | null = null;
+  private writeChain: Promise<void> = Promise.resolve();
+  private readonly checkoutLocks = new Map<string, number>();
+  private readonly file: string;
+
+  constructor(private readonly dir: string) {
+    this.file = path.join(dir, "store.json");
+  }
+
+  private async load(): Promise<void> {
+    if (this.loaded) return;
+    if (this.loadPromise) return this.loadPromise;
+    this.loadPromise = (async () => {
+      await fs.mkdir(this.dir, { recursive: true });
+      try {
+        const raw = await fs.readFile(this.file, "utf8");
+        const parsed = JSON.parse(raw) as Partial<LocalDb>;
+        this.db = {
+          version: parsed.version ?? 1,
+          users: parsed.users ?? [],
+          api_keys: parsed.api_keys ?? [],
+          subscriptions: parsed.subscriptions ?? [],
+          usage_logs: parsed.usage_logs ?? [],
+          cache: parsed.cache ?? [],
+          stripe_events: parsed.stripe_events ?? [],
+        };
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        this.db = emptyDb();
+      }
+      // Drop expired cache entries on boot.
+      const now = Date.now();
+      this.db.cache = this.db.cache.filter((entry) => Date.parse(entry.expires_at) > now);
+      this.loaded = true;
+    })();
+    return this.loadPromise;
+  }
+
+  private persist(): Promise<void> {
+    const snapshot = JSON.stringify(this.db);
+    const tmp = `${this.file}.tmp`;
+    this.writeChain = this.writeChain
+      .then(async () => {
+        await fs.writeFile(tmp, snapshot, "utf8");
+        await fs.rename(tmp, this.file);
+      })
+      .catch((error) => {
+        // Surface write failures in dev logs without breaking the request.
+        console.error("[taste] local store write failed", error);
+      });
+    return this.writeChain;
+  }
+
+  private async read<T>(fn: () => T): Promise<T> {
+    await this.load();
+    return fn();
+  }
+
+  private async mutate<T>(fn: () => T): Promise<T> {
+    await this.load();
+    const result = fn();
+    await this.persist();
+    return result;
+  }
+
+  async upsertUser(input: { email: string; id?: string }): Promise<UserRecord> {
+    const email = input.email.trim().toLowerCase();
+    return this.mutate(() => {
+      const existing = this.db.users.find((u) => u.email === email);
+      if (existing) return existing;
+      const user: UserRecord = {
+        id: input.id ?? randomUUID(),
+        email,
+        created_at: new Date().toISOString(),
+        stripe_customer_id: null,
+      };
+      this.db.users.push(user);
+      return user;
+    });
+  }
+
+  async getUserById(id: string): Promise<UserRecord | null> {
+    return this.read(() => this.db.users.find((u) => u.id === id) ?? null);
+  }
+
+  async getUserByEmail(email: string): Promise<UserRecord | null> {
+    const normalized = email.trim().toLowerCase();
+    return this.read(() => this.db.users.find((u) => u.email === normalized) ?? null);
+  }
+
+  async setStripeCustomer(userId: string, customerId: string | null): Promise<void> {
+    await this.mutate(() => {
+      const user = this.db.users.find((u) => u.id === userId);
+      if (user) user.stripe_customer_id = customerId;
+    });
+  }
+
+  async claimStripeEvent(eventId: string, type: string): Promise<boolean> {
+    return this.mutate(() => {
+      const now = Date.now();
+      const existing = this.db.stripe_events.find((event) => event.id === eventId);
+      if (existing) {
+        if ((existing.status ?? "done") === "done") return false;
+        const claimedAt = Date.parse(existing.claimed_at ?? "");
+        if (Number.isFinite(claimedAt) && now - claimedAt < 5 * 60_000) return false;
+        existing.status = "processing";
+        existing.claimed_at = new Date(now).toISOString();
+        existing.processed_at = null;
+        return true;
+      }
+      this.db.stripe_events.push({
+        id: eventId,
+        type,
+        status: "processing",
+        claimed_at: new Date(now).toISOString(),
+        processed_at: null,
+      });
+      if (this.db.stripe_events.length > 5_000) {
+        this.db.stripe_events = this.db.stripe_events.slice(-5_000);
+      }
+      return true;
+    });
+  }
+
+  async completeStripeEvent(eventId: string): Promise<void> {
+    await this.mutate(() => {
+      const event = this.db.stripe_events.find((item) => item.id === eventId);
+      if (event) {
+        event.status = "done";
+        event.processed_at = new Date().toISOString();
+      }
+    });
+  }
+
+  async releaseStripeEvent(eventId: string): Promise<void> {
+    await this.mutate(() => {
+      this.db.stripe_events = this.db.stripe_events.filter((event) => event.id !== eventId);
+    });
+  }
+
+  async acquireCheckoutLock(userId: string, ttlSeconds: number): Promise<boolean> {
+    const now = Date.now();
+    const until = this.checkoutLocks.get(userId) ?? 0;
+    if (until > now) return false;
+    this.checkoutLocks.set(userId, now + ttlSeconds * 1000);
+    return true;
+  }
+
+  async releaseCheckoutLock(userId: string): Promise<void> {
+    this.checkoutLocks.delete(userId);
+  }
+
+  async createApiKey(input: {
+    userId: string;
+    name: string;
+    hash: string;
+    prefix: string;
+    lastFour: string;
+  }): Promise<ApiKeyRecord> {
+    return this.mutate(() => {
+      const record: ApiKeyRecord = {
+        id: randomUUID(),
+        user_id: input.userId,
+        name: input.name,
+        key_hash: input.hash,
+        key_prefix: input.prefix,
+        last_four: input.lastFour,
+        created_at: new Date().toISOString(),
+        last_used_at: null,
+        revoked_at: null,
+      };
+      this.db.api_keys.push(record);
+      return record;
+    });
+  }
+
+  async listApiKeys(userId: string): Promise<ApiKeyRecord[]> {
+    return this.read(() =>
+      this.db.api_keys
+        .filter((k) => k.user_id === userId)
+        .sort((a, b) => (a.created_at < b.created_at ? 1 : -1)),
+    );
+  }
+
+  async findApiKeyByHash(hash: string): Promise<ApiKeyRecord | null> {
+    return this.read(() => this.db.api_keys.find((k) => k.key_hash === hash) ?? null);
+  }
+
+  async revokeApiKeys(userId: string): Promise<number> {
+    return this.mutate(() => {
+      const now = new Date().toISOString();
+      let count = 0;
+      for (const key of this.db.api_keys) {
+        if (key.user_id === userId && !key.revoked_at) {
+          key.revoked_at = now;
+          count += 1;
+        }
+      }
+      return count;
+    });
+  }
+
+  async touchApiKey(id: string): Promise<void> {
+    await this.mutate(() => {
+      const key = this.db.api_keys.find((k) => k.id === id);
+      if (key) key.last_used_at = new Date().toISOString();
+    });
+  }
+
+  async getSubscription(userId: string): Promise<SubscriptionRecord | null> {
+    return this.read(() => this.db.subscriptions.find((s) => s.user_id === userId) ?? null);
+  }
+
+  async getSubscriptionByCustomer(customerId: string): Promise<SubscriptionRecord | null> {
+    return this.read(
+      () => this.db.subscriptions.find((s) => s.stripe_customer_id === customerId) ?? null,
+    );
+  }
+
+  async upsertSubscription(
+    input: Omit<SubscriptionRecord, "id"> & { id?: string },
+  ): Promise<SubscriptionRecord> {
+    return this.mutate(() => {
+      const existing = this.db.subscriptions.find((s) => s.user_id === input.user_id);
+      if (existing) {
+        const { last_event_at, ...rest } = input;
+        Object.assign(existing, rest, {
+          id: existing.id,
+          last_event_at: last_event_at ?? existing.last_event_at ?? null,
+        });
+        return existing;
+      }
+      const record: SubscriptionRecord = {
+        ...input,
+        last_event_at: input.last_event_at ?? null,
+        id: input.id ?? randomUUID(),
+      };
+      this.db.subscriptions.push(record);
+      return record;
+    });
+  }
+
+  async recordUsage(input: Omit<UsageRecord, "id">): Promise<UsageRecord> {
+    return this.mutate(() => {
+      const record: UsageRecord = { ...input, id: randomUUID() };
+      this.db.usage_logs.push(record);
+      // Guard against unbounded growth in local mode.
+      if (this.db.usage_logs.length > 50_000) {
+        this.db.usage_logs = this.db.usage_logs.slice(-40_000);
+      }
+      return record;
+    });
+  }
+
+  async countBillableUsage(userId: string, period: string): Promise<number> {
+    return this.read(
+      () =>
+        this.db.usage_logs.filter(
+          (u) => u.user_id === userId && u.period_month === period && u.billable,
+        ).length,
+    );
+  }
+
+  async usageSummary(userId: string, period: string): Promise<UsageSummary> {
+    return this.read(() => {
+      const rows = this.db.usage_logs.filter(
+        (u) => u.user_id === userId && u.period_month === period,
+      );
+      const byTool: Record<string, number> = {};
+      let billable = 0;
+      let cached = 0;
+      let tokensIn = 0;
+      let tokensOut = 0;
+      for (const row of rows) {
+        byTool[row.tool] = (byTool[row.tool] ?? 0) + 1;
+        if (row.billable) billable += 1;
+        if (row.cached) cached += 1;
+        tokensIn += row.tokens_in;
+        tokensOut += row.tokens_out;
+      }
+      return {
+        period,
+        total: rows.length,
+        billable,
+        cached,
+        tokens_in: tokensIn,
+        tokens_out: tokensOut,
+        by_tool: byTool,
+      };
+    });
+  }
+
+  async usageByDay(userId: string, days: number, now: Date = new Date()): Promise<UsageDay[]> {
+    return this.read(() => {
+      const start = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - (days - 1)),
+      );
+      const buckets = new Map<string, UsageDay>();
+      for (let i = 0; i < days; i += 1) {
+        const d = new Date(start.getTime() + i * 86_400_000);
+        const key = d.toISOString().slice(0, 10);
+        buckets.set(key, { date: key, calls: 0, billable: 0 });
+      }
+      for (const row of this.db.usage_logs) {
+        if (row.user_id !== userId) continue;
+        const key = row.created_at.slice(0, 10);
+        const bucket = buckets.get(key);
+        if (!bucket) continue;
+        bucket.calls += 1;
+        if (row.billable) bucket.billable += 1;
+      }
+      return [...buckets.values()];
+    });
+  }
+
+  async recentUsage(userId: string, limit: number): Promise<UsageRecord[]> {
+    return this.read(() =>
+      this.db.usage_logs
+        .filter((u) => u.user_id === userId)
+        .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+        .slice(0, limit),
+    );
+  }
+
+  async cacheGet(key: string): Promise<{ output: unknown; hits: number; created_at: string } | null> {
+    await this.load();
+    const entry = this.db.cache.find((c) => c.key === key);
+    if (!entry) return null;
+    if (Date.parse(entry.expires_at) <= Date.now()) {
+      await this.mutate(() => {
+        this.db.cache = this.db.cache.filter((c) => c.key !== key);
+      });
+      return null;
+    }
+    entry.hits += 1;
+    await this.persist();
+    return { output: entry.output, hits: entry.hits, created_at: entry.created_at };
+  }
+
+  async cacheSet(input: {
+    key: string;
+    tool: string;
+    output: unknown;
+    ttlSeconds: number;
+  }): Promise<void> {
+    await this.mutate(() => {
+      const now = Date.now();
+      const existing = this.db.cache.find((c) => c.key === input.key);
+      const record: CacheRecord = {
+        key: input.key,
+        tool: input.tool,
+        output: input.output,
+        created_at: new Date(now).toISOString(),
+        expires_at: new Date(now + input.ttlSeconds * 1000).toISOString(),
+        hits: existing?.hits ?? 0,
+      };
+      this.db.cache = this.db.cache.filter((c) => c.key !== input.key);
+      this.db.cache.push(record);
+      if (this.db.cache.length > 10_000) this.db.cache = this.db.cache.slice(-8_000);
+    });
+  }
+
+  async purgeExpiredCache(now: Date = new Date()): Promise<number> {
+    return this.mutate(() => {
+      const before = this.db.cache.length;
+      this.db.cache = this.db.cache.filter((c) => Date.parse(c.expires_at) > now.getTime());
+      return before - this.db.cache.length;
+    });
+  }
+}

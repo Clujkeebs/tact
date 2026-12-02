@@ -1,0 +1,88 @@
+/** Shared domain types. Kept free of runtime imports so tests and scripts can use them. */
+
+export type Plan = "free" | "pro" | "builder";
+
+export type SubscriptionStatus =
+  | "active"
+  | "trialing"
+  | "past_due"
+  | "canceled"
+  | "incomplete"
+  | "incomplete_expired"
+  | "unpaid"
+  | "paused";
+
+export interface UserRecord {
+  id: string;
+  email: string;
+  created_at: string;
+  stripe_customer_id: string | null;
+}
+
+export interface ApiKeyRecord {
+  id: string;
+  user_id: string;
+  name: string;
+  /** HMAC-SHA256 of the plaintext key. The plaintext is never stored. */
+  key_hash: string;
+  /** first 12 characters, safe to display */
+  key_prefix: string;
+  last_four: string;
+  created_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+}
+
+export interface SubscriptionRecord {
+  id: string;
+  user_id: string;
+  plan: Plan;
+  status: SubscriptionStatus;
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
+  current_period_end: string | null;
+  updated_at: string;
+  /** Stripe `event.created` of the last applied webhook event, for ordering. */
+  last_event_at?: string | null;
+}
+
+export interface UsageRecord {
+  id: string;
+  user_id: string;
+  api_key_id: string | null;
+  tool: string;
+  tokens_in: number;
+  tokens_out: number;
+  latency_ms: number;
+  cached: boolean;
+  /** false for cache hits and unlimited tools — these do not consume quota */
+  billable: boolean;
+  /** YYYY-MM in UTC */
+  period_month: string;
+  created_at: string;
+}
+
+export interface CacheRecord {
+  key: string;
+  tool: string;
+  output: unknown;
+  created_at: string;
+  expires_at: string;
+  hits: number;
+}
+
+export interface UsageDay {
+  date: string;
+  calls: number;
+  billable: number;
+}
+
+export interface UsageSummary {
+  period: string;
+  total: number;
+  billable: number;
+  cached: number;
+  tokens_in: number;
+  tokens_out: number;
+  by_tool: Record<string, number>;
+}

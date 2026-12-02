@@ -1,0 +1,237 @@
+import { lookup } from "node:dns/promises";
+import { isIP, type LookupFunction } from "node:net";
+import { Agent } from "undici";
+
+/**
+ * SSRF-safe HTML fetcher for `audit_page`.
+ *
+ * The audit tool accepts arbitrary URLs from agents, which makes it a classic
+ * SSRF vector (http://169.254.169.254/metadata, http://localhost:5432, …).
+ * We resolve DNS first, reject private/loopback/link-local ranges, follow
+ * redirects manually while re-checking every hop, cap the body size and time,
+ * and refuse non-HTML responses.
+ */
+
+export class UnsafeUrlError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UnsafeUrlError";
+  }
+}
+
+export interface SafeFetchOptions {
+  timeoutMs?: number;
+  maxBytes?: number;
+  maxRedirects?: number;
+  userAgent?: string;
+}
+
+export interface SafeFetchResult {
+  status: number;
+  finalUrl: string;
+  contentType: string;
+  html: string;
+  bytes: number;
+  ttfbMs: number;
+}
+
+function isPrivateIpv4(address: string): boolean {
+  const parts = address.split(".").map(Number);
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+  const [a, b] = parts;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true; // carrier-grade NAT
+  if (a === 169 && b === 254) return true; // link-local / cloud metadata
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 192 && b === 0) return true;
+  if (a >= 224) return true; // multicast + reserved
+  return false;
+}
+
+function isPrivateIpv6(address: string): boolean {
+  const normalized = address.toLowerCase();
+  if (normalized === "::" || normalized === "::1") return true;
+  if (normalized.startsWith("fe80")) return true; // link-local
+  if (normalized.startsWith("fc") || normalized.startsWith("fd")) return true; // unique local
+  if (normalized.startsWith("::ffff:")) {
+    const mapped = normalized.replace("::ffff:", "");
+    return isIP(mapped) === 4 ? isPrivateIpv4(mapped) : true;
+  }
+  return false;
+}
+
+function cleanHostname(hostname: string): string {
+  return hostname.toLowerCase().replace(/\.$/, "").replace(/^\[|\]$/g, "");
+}
+
+function assertSafeHostname(hostname: string): void {
+  const host = cleanHostname(hostname);
+  if (!host) throw new UnsafeUrlError("URL has no hostname.");
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
+    throw new UnsafeUrlError("Local and internal hostnames are not auditable.");
+  }
+  const version = isIP(host);
+  if (version === 4 && isPrivateIpv4(host)) {
+    throw new UnsafeUrlError("Private IP addresses are not auditable.");
+  }
+  if (version === 6 && isPrivateIpv6(host)) {
+    throw new UnsafeUrlError("Private IP addresses are not auditable.");
+  }
+}
+
+/**
+ * Resolve once and return an address that is safe to connect to. Every address
+ * the name resolves to must be public; we then pin the first one so the fetch
+ * cannot be re-resolved to a private address between check and connection
+ * (DNS rebinding).
+ */
+async function assertPublicResolution(hostname: string): Promise<{ address: string; family: number }> {
+  const host = cleanHostname(hostname);
+  const literal = isIP(host);
+  if (literal) return { address: host, family: literal };
+
+  let addresses: { address: string; family: number }[];
+  try {
+    addresses = await lookup(host, { all: true, verbatim: true });
+  } catch {
+    throw new UnsafeUrlError(`Could not resolve ${host}.`);
+  }
+  if (addresses.length === 0) throw new UnsafeUrlError(`Could not resolve ${host}.`);
+  for (const { address } of addresses) {
+    const version = isIP(address);
+    if (version === 4 && isPrivateIpv4(address)) {
+      throw new UnsafeUrlError("That hostname resolves to a private address.");
+    }
+    if (version === 6 && isPrivateIpv6(address)) {
+      throw new UnsafeUrlError("That hostname resolves to a private address.");
+    }
+  }
+  return { address: addresses[0].address, family: addresses[0].family };
+}
+
+/** A one-shot undici agent whose DNS lookup always returns the pinned address. */
+function createPinnedAgent(address: string, family: number): Agent {
+  const pinnedLookup: LookupFunction = (_hostname, options, callback) => {
+    if (options.all) callback(null, [{ address, family }]);
+    else callback(null, address, family);
+  };
+  return new Agent({ connect: { lookup: pinnedLookup as never } });
+}
+
+function normalizeUrl(raw: string): URL {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new UnsafeUrlError("That is not a valid absolute URL.");
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new UnsafeUrlError("Only http(s) URLs can be audited.");
+  }
+  if (url.username || url.password) {
+    throw new UnsafeUrlError("URLs with embedded credentials are not allowed.");
+  }
+  assertSafeHostname(url.hostname);
+  return url;
+}
+
+async function readCapped(response: Response, maxBytes: number): Promise<{ text: string; bytes: number }> {
+  if (!response.body) return { text: "", bytes: 0 };
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw new UnsafeUrlError(`Page is larger than ${Math.round(maxBytes / 1024)}KB; audit a lighter page or pass HTML directly.`);
+    }
+    chunks.push(value);
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { text: new TextDecoder("utf-8", { fatal: false }).decode(merged), bytes: total };
+}
+
+export async function safeFetchHtml(rawUrl: string, options: SafeFetchOptions = {}): Promise<SafeFetchResult> {
+  const timeoutMs = options.timeoutMs ?? 8000;
+  const maxBytes = options.maxBytes ?? 600_000;
+  const maxRedirects = options.maxRedirects ?? 3;
+  const userAgent = options.userAgent ?? "TasteAuditBot/1.0 (+https://taste.dev/docs/audit)";
+
+  let current = normalizeUrl(rawUrl);
+  const started = Date.now();
+  let ttfbMs = 0;
+
+  for (let hop = 0; hop <= maxRedirects; hop += 1) {
+    const pinned = await assertPublicResolution(current.hostname);
+    const agent = createPinnedAgent(pinned.address, pinned.family);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      let response: Response;
+      try {
+        response = await fetch(current, {
+          method: "GET",
+          redirect: "manual",
+          signal: controller.signal,
+          headers: {
+            "user-agent": userAgent,
+            accept: "text/html,application/xhtml+xml",
+            "accept-language": "en-US,en;q=0.8",
+          },
+          // Connect to the address we already validated, not a fresh lookup.
+          dispatcher: agent,
+        } as unknown as RequestInit);
+        if (ttfbMs === 0) ttfbMs = Date.now() - started;
+      } catch (error) {
+        if ((error as Error).name === "AbortError") {
+          throw new UnsafeUrlError(`Timed out after ${timeoutMs}ms fetching ${current.hostname}.`);
+        }
+        throw new UnsafeUrlError(`Could not fetch ${current.hostname}: ${(error as Error).message}`);
+      }
+
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get("location");
+        if (!location) throw new UnsafeUrlError(`Redirect with no Location header from ${current.hostname}.`);
+        const next = new URL(location, current);
+        current = normalizeUrl(next.toString());
+        if (current.protocol !== "https:" && new URL(rawUrl).protocol === "https:") {
+          throw new UnsafeUrlError("Refusing to downgrade from https to http.");
+        }
+        continue;
+      }
+
+      if (!response.ok) throw new UnsafeUrlError(`The page returned HTTP ${response.status}.`);
+
+      const contentType = response.headers.get("content-type") ?? "";
+      if (!/text\/html|application\/xhtml/i.test(contentType)) {
+        throw new UnsafeUrlError(`Expected an HTML page, got ${contentType || "an unknown content type"}.`);
+      }
+
+      const { text, bytes } = await readCapped(response, maxBytes);
+      return {
+        status: response.status,
+        finalUrl: current.toString(),
+        contentType,
+        html: text,
+        bytes,
+        ttfbMs,
+      };
+    } finally {
+      clearTimeout(timer);
+      agent.destroy();
+    }
+  }
+
+  throw new UnsafeUrlError(`Too many redirects (max ${maxRedirects}).`);
+}

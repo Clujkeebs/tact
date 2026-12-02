@@ -1,0 +1,149 @@
+import { isUnlimitedTool, planLabel, planLimits, upgradeOptions, upgradeMessage } from "./plans";
+import type { Plan } from "./types";
+import type { Store } from "./store/types";
+
+/** Quota accounting. Monthly windows are UTC calendar months. */
+
+export class UsageLimitError extends Error {
+  readonly status = 429;
+  readonly code = "usage_limit_exceeded";
+  constructor(
+    message: string,
+    readonly details: {
+      tool: string;
+      plan: Plan;
+      used: number;
+      limit: number;
+      period: string;
+      resets_at: string;
+      upgrade: ReturnType<typeof buildUpgradeBlock>;
+    },
+  ) {
+    super(message);
+    this.name = "UsageLimitError";
+  }
+}
+
+export function currentPeriod(now: Date = new Date()): string {
+  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+export function nextPeriodStart(period: string): string {
+  const [year, month] = period.split("-").map(Number);
+  const next = new Date(Date.UTC(year, month, 1));
+  return next.toISOString();
+}
+
+export interface QuotaState {
+  plan: Plan;
+  period: string;
+  used: number;
+  limit: number;
+  remaining: number;
+  unlimited: boolean;
+  allowed: boolean;
+  resets_at: string;
+}
+
+export function buildUpgradeBlock(opts: {
+  plan: Plan;
+  used: number;
+  limit: number;
+  period: string;
+  appUrl: string;
+  tool?: string;
+}) {
+  const options = upgradeOptions(opts.plan);
+  const next = options[0] ?? null;
+  const resetsAt = nextPeriodStart(opts.period);
+  return {
+    needed: true,
+    recommended_plan: next?.plan ?? null,
+    message: upgradeMessage({
+      current: opts.plan,
+      appUrl: opts.appUrl,
+      used: opts.used,
+      limit: opts.limit,
+      resetsAt,
+    }),
+    url: next ? `${opts.appUrl}/pricing?plan=${next.plan}` : `${opts.appUrl}/pricing`,
+    resets_at: resetsAt,
+    plans: options.map((p) => ({
+      plan: p.plan,
+      price_monthly_usd: p.price_monthly_usd,
+      calls_per_month: p.calls_per_month,
+    })),
+  };
+}
+
+export async function getQuota(
+  store: Store,
+  userId: string,
+  plan: Plan,
+  tool: string,
+  now: Date = new Date(),
+): Promise<QuotaState> {
+  const period = currentPeriod(now);
+  const limit = planLimits(plan).callsPerMonth;
+  const used = await store.countBillableUsage(userId, period);
+  const unlimited = isUnlimitedTool(plan, tool);
+  return {
+    plan,
+    period,
+    used,
+    limit,
+    remaining: Math.max(0, limit - used),
+    unlimited,
+    allowed: unlimited || used < limit,
+    resets_at: nextPeriodStart(period),
+  };
+}
+
+/**
+ * Throw a structured 429 when the account is out of quota for this tool.
+ * `known` lets the caller pass the quota it already read, avoiding a second COUNT.
+ */
+export async function assertQuota(
+  store: Store,
+  userId: string,
+  plan: Plan,
+  tool: string,
+  appUrl: string,
+  now: Date = new Date(),
+  known?: QuotaState,
+): Promise<QuotaState> {
+  const quota = known ?? (await getQuota(store, userId, plan, tool, now));
+  if (quota.allowed) return quota;
+  const upgrade = buildUpgradeBlock({
+    plan,
+    used: quota.used,
+    limit: quota.limit,
+    period: quota.period,
+    appUrl,
+    tool,
+  });
+  throw new UsageLimitError(upgrade.message, {
+    tool,
+    plan,
+    used: quota.used,
+    limit: quota.limit,
+    period: quota.period,
+    resets_at: quota.resets_at,
+    upgrade,
+  });
+}
+
+/** Usage payload attached to every successful tool response. */
+export function usageMeta(quota: QuotaState) {
+  return {
+    plan: quota.plan,
+    plan_name: planLabel(quota.plan),
+    period: quota.period,
+    used: quota.used,
+    limit: quota.limit,
+    remaining: quota.remaining,
+    unlimited: quota.unlimited,
+    resets_at: quota.resets_at,
+  };
+}
+

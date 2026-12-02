@@ -1,0 +1,135 @@
+/**
+ * Environment access. One place for defaults, validation and feature detection.
+ *
+ * Nothing here reads a secret into client code: every export is used from server
+ * components, route handlers or scripts. The only NEXT_PUBLIC_ values are the app
+ * URL and Supabase anon credentials.
+ */
+
+export const isProduction = process.env.NODE_ENV === "production";
+
+const DEV_SESSION_SECRET = "dev-only-insecure-session-secret-change-me";
+const DEV_KEY_PEPPER = "dev-only-insecure-key-pepper-change-me";
+
+export function optionalEnv(name: string): string | undefined {
+  const value = process.env[name];
+  return value && value.trim().length > 0 ? value.trim() : undefined;
+}
+
+export function appUrl(): string {
+  const explicit = optionalEnv("NEXT_PUBLIC_APP_URL") ?? optionalEnv("APP_URL");
+  if (explicit) return explicit.replace(/\/$/, "");
+  const vercel = optionalEnv("VERCEL_URL");
+  if (vercel) return `https://${vercel.replace(/\/$/, "")}`;
+  return "http://localhost:3001";
+}
+
+/**
+ * Secret used to sign session cookies. Required in production: a predictable
+ * secret would let anyone mint a session.
+ */
+export function sessionSecret(): string {
+  const secret = optionalEnv("AUTH_SECRET");
+  if (secret && secret.length >= 16) return secret;
+  if (isProduction) {
+    throw new Error(
+      "AUTH_SECRET is required in production (32+ random characters). Generate one with: openssl rand -base64 32",
+    );
+  }
+  return DEV_SESSION_SECRET;
+}
+
+/** Pepper for API key hashes. Falls back to AUTH_SECRET, then a dev constant. */
+export function keyPepper(): string {
+  const pepper = optionalEnv("API_KEY_PEPPER");
+  if (pepper && pepper.length >= 8) return pepper;
+  const auth = optionalEnv("AUTH_SECRET");
+  if (auth && auth.length >= 8) return auth;
+  if (isProduction) {
+    throw new Error("API_KEY_PEPPER (or AUTH_SECRET) is required in production.");
+  }
+  return DEV_KEY_PEPPER;
+}
+
+export interface SupabaseEnv {
+  url: string;
+  anonKey: string;
+  serviceRoleKey: string;
+}
+
+export function supabaseConfig(): SupabaseEnv | null {
+  const url = optionalEnv("NEXT_PUBLIC_SUPABASE_URL") ?? optionalEnv("SUPABASE_URL");
+  const anonKey = optionalEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY") ?? optionalEnv("SUPABASE_ANON_KEY");
+  const serviceRoleKey = optionalEnv("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !serviceRoleKey) return null;
+  return { url, anonKey: anonKey ?? serviceRoleKey, serviceRoleKey };
+}
+
+export type StorageDriver = "supabase" | "local";
+
+export function driver(): StorageDriver {
+  return supabaseConfig() ? "supabase" : "local";
+}
+
+export type AuthMode = "supabase" | "dev" | "unconfigured";
+
+/** Dev login is only available outside production, or with an explicit opt-in. */
+export function devAuthAllowed(): boolean {
+  return process.env.ALLOW_DEV_AUTH === "true" || !isProduction;
+}
+
+export function authMode(): AuthMode {
+  if (supabaseConfig()) return "supabase";
+  if (devAuthAllowed()) return "dev";
+  return "unconfigured";
+}
+
+export interface AnthropicEnv {
+  apiKey: string;
+  model: string;
+  baseUrl?: string;
+}
+
+export function anthropicConfig(): AnthropicEnv | null {
+  const apiKey = optionalEnv("ANTHROPIC_API_KEY");
+  if (!apiKey) return null;
+  return {
+    apiKey,
+    // Sonnet 4.5 was retired on 30 November 2026; 5.5 is the current Sonnet.
+    model: optionalEnv("ANTHROPIC_MODEL") ?? "claude-sonnet-5-5",
+    baseUrl: optionalEnv("ANTHROPIC_BASE_URL"),
+  };
+}
+
+export interface StripeEnv {
+  secretKey: string;
+  webhookSecret: string | null;
+  pricePro: string | null;
+  priceBuilder: string | null;
+}
+
+export function stripeConfig(): StripeEnv | null {
+  const secretKey = optionalEnv("STRIPE_SECRET_KEY");
+  if (!secretKey) return null;
+  return {
+    secretKey,
+    webhookSecret: optionalEnv("STRIPE_WEBHOOK_SECRET") ?? null,
+    pricePro: optionalEnv("STRIPE_PRICE_PRO") ?? null,
+    priceBuilder: optionalEnv("STRIPE_PRICE_BUILDER") ?? null,
+  };
+}
+
+export function demoDailyLimit(): number {
+  const raw = Number(optionalEnv("DEMO_CALLS_PER_DAY") ?? "25");
+  return Number.isFinite(raw) && raw > 0 && raw <= 500 ? Math.floor(raw) : 25;
+}
+
+/** TTLs in seconds for deterministic tool output. */
+export const CACHE_TTL_SECONDS = {
+  pick_fonts: 60 * 60 * 24 * 30,
+  pick_colors: 60 * 60 * 24 * 30,
+  get_layout_patterns: 60 * 60 * 24 * 30,
+  choose_images: 60 * 60 * 24 * 14,
+  optimize_copy: 60 * 60 * 24 * 7,
+  audit_page: 60 * 60,
+} as const;

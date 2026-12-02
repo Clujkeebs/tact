@@ -1,0 +1,72 @@
+import type {
+  ApiKeyRecord,
+  CacheRecord,
+  SubscriptionRecord,
+  UsageDay,
+  UsageRecord,
+  UsageSummary,
+  UserRecord,
+} from "../types";
+
+/**
+ * Storage contract. Two adapters implement it:
+ *  - `SupabaseStore` (production: Postgres + RLS)
+ *  - `LocalStore` (local development and tests: a JSON file under .data/)
+ *
+ * The interface is deliberately small and JSON-shaped so both adapters stay in
+ * sync, and so the whole API can be tested without a database.
+ */
+export interface Store {
+  upsertUser(input: { email: string; id?: string }): Promise<UserRecord>;
+  getUserById(id: string): Promise<UserRecord | null>;
+  getUserByEmail(email: string): Promise<UserRecord | null>;
+  setStripeCustomer(userId: string, customerId: string | null): Promise<void>;
+
+  createApiKey(input: {
+    userId: string;
+    name: string;
+    hash: string;
+    prefix: string;
+    lastFour: string;
+  }): Promise<ApiKeyRecord>;
+  listApiKeys(userId: string): Promise<ApiKeyRecord[]>;
+  findApiKeyByHash(hash: string): Promise<ApiKeyRecord | null>;
+  revokeApiKeys(userId: string): Promise<number>;
+  touchApiKey(id: string): Promise<void>;
+
+  getSubscription(userId: string): Promise<SubscriptionRecord | null>;
+  getSubscriptionByCustomer(customerId: string): Promise<SubscriptionRecord | null>;
+  upsertSubscription(
+    input: Omit<SubscriptionRecord, "id"> & { id?: string },
+  ): Promise<SubscriptionRecord>;
+
+  recordUsage(input: Omit<UsageRecord, "id">): Promise<UsageRecord>;
+  countBillableUsage(userId: string, period: string): Promise<number>;
+  usageSummary(userId: string, period: string): Promise<UsageSummary>;
+  usageByDay(userId: string, days: number, now?: Date): Promise<UsageDay[]>;
+  recentUsage(userId: string, limit: number): Promise<UsageRecord[]>;
+
+  cacheGet(key: string): Promise<{ output: unknown; hits: number; created_at: string } | null>;
+  cacheSet(input: { key: string; tool: string; output: unknown; ttlSeconds: number }): Promise<void>;
+  purgeExpiredCache(now?: Date): Promise<number>;
+
+  /**
+   * Idempotency for Stripe. `claim` reserves an event id and returns false when
+   * it is already processing or done; a `processing` claim older than five
+   * minutes is reclaimable so a crashed worker does not lose the event. `complete`
+   * marks it done; `release` deletes the claim after a handler failure so the
+   * Stripe retry can run.
+   */
+  claimStripeEvent(eventId: string, type: string): Promise<boolean>;
+  completeStripeEvent(eventId: string): Promise<void>;
+  releaseStripeEvent(eventId: string): Promise<void>;
+
+  /**
+   * Per-account mutex around Checkout creation. Returns false when another
+   * request holds the lock. `ttlSeconds` bounds a crashed holder.
+   */
+  acquireCheckoutLock(userId: string, ttlSeconds: number): Promise<boolean>;
+  releaseCheckoutLock(userId: string): Promise<void>;
+}
+
+export type { ApiKeyRecord, CacheRecord, SubscriptionRecord, UsageDay, UsageRecord, UsageSummary, UserRecord };
