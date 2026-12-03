@@ -17,7 +17,10 @@ describe("POST /api/auth/login", () => {
       expect(response.status).toBe(400);
       await expect(response.json()).resolves.toMatchObject({
         ok: false,
-        error: { code: "invalid_input" },
+        error: {
+          code: "invalid_input",
+          message: "Request body must be a JSON object.",
+        },
       });
     },
   );
