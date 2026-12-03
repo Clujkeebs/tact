@@ -85,7 +85,7 @@ These notes do not override Part A. They tell a new session where the rules meet
 - `src/lib/db/` — schema contract manifest, typed accessors and the one `.mjs` validator shared by health and `db:verify`.
 - `src/lib/billing/`, `src/lib/auth/`, `src/lib/analytics/` — domain services.
 - `src/lib/env.ts`, `src/lib/plans.ts` — configuration and plan limits; `src/lib/tool-plans.ts` derives registry-backed gates so `plans.ts` stays pure.
-- `supabase/migrations/` — 0001–0006, applied in order; `scripts/verify-migrations.mjs` proves them.
+- `supabase/migrations/` — 0001–0007, applied in order; `scripts/verify-migrations.mjs` proves them.
 - `scripts/preflight*.mjs` — the launch gate, split into env audit, origin audit, CLI and shared helpers; `preflight.mjs` is the stable facade.
 
 ### Infrastructure reality (2 December 2026)

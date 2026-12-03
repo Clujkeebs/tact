@@ -13,6 +13,7 @@ import { appUrl, stripeReadiness } from "@/lib/env";
 import { metadataFor, PAGE_SEO } from "@/lib/seo";
 import { AUDIT_RULE_COUNT } from "@/lib/tools/audit-page";
 import { TOOL_LIST, type ToolName } from "@/lib/tools";
+import { activationSnippetsFor } from "@/lib/tools/examples";
 
 export const metadata: Metadata = metadataFor(PAGE_SEO.home);
 
@@ -364,7 +365,7 @@ export default function HomePage() {
                 header. Cursor reads <code className="font-mono text-ink">.cursor/mcp.json</code>.
               </p>
             </div>
-            <InstallTabs baseUrl={base} />
+            <InstallTabs snippets={activationSnippetsFor(null)} />
           </div>
         </section>
 

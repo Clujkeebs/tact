@@ -1,10 +1,19 @@
+import { toActivationCall, type ActivationSnapshot } from "./activation";
 import { getStore } from "./store";
 import { currentPeriod, getQuota } from "./usage";
-import type { Plan } from "./types";
+import type { Plan, UsageRecord } from "./types";
+
+/** One predicate for "has this account made a call", used by both readers. */
+function activationFrom(latest: UsageRecord | undefined): ActivationSnapshot {
+  return {
+    activated: latest !== undefined,
+    latest: latest ? toActivationCall(latest) : null,
+  };
+}
 
 /**
- * Dashboard read model. Pages call this instead of the Store so query shapes and
- * the quota period stay in one service, not in the UI layer.
+ * Dashboard read models. Pages and the activation endpoint call this instead of
+ * the Store so "what is a call" and the quota period stay in one service.
  */
 export async function loadDashboardData(userId: string, plan: Plan) {
   const store = getStore();
@@ -18,5 +27,13 @@ export async function loadDashboardData(userId: string, plan: Plan) {
     store.recentUsage(userId, 8),
   ]);
 
-  return { quota, summary, days, keys, recent };
+  // `recentUsage` only returns completed calls, so a quota hold cannot activate
+  // the dashboard before its handler succeeds.
+  return { quota, summary, days, keys, recent, activated: activationFrom(recent[0]).activated };
+}
+
+/** The live first-call check. Same completed-call definition as the dashboard. */
+export async function loadActivation(userId: string): Promise<ActivationSnapshot> {
+  const [latest] = await getStore().recentUsage(userId, 1);
+  return activationFrom(latest);
 }

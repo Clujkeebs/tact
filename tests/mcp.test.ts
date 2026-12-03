@@ -99,7 +99,7 @@ describe("MCP server", () => {
   it("returns a tool error with an upgrade path when the quota is exhausted", async () => {
     const { store, userId } = await fresh();
     for (let i = 0; i < 50; i += 1) {
-      const record: Omit<UsageRecord, "id"> = {
+      const record: Omit<UsageRecord, "id" | "completed_at"> = {
         user_id: userId,
         api_key_id: null,
         tool: "pick_fonts",

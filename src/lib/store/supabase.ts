@@ -88,6 +88,7 @@ function toUsage(row: Row): UsageRecord {
     billable: Boolean(row.billable),
     period_month: String(row.period_month),
     created_at: String(row.created_at),
+    completed_at: row.completed_at ? String(row.completed_at) : null,
   };
 }
 
@@ -340,7 +341,7 @@ export class SupabaseStore implements Store {
     return toSubscription(data as Row);
   }
 
-  async recordUsage(input: Omit<UsageRecord, "id">): Promise<UsageRecord> {
+  async recordUsage(input: Omit<UsageRecord, "id" | "completed_at">): Promise<UsageRecord> {
     const { data, error } = await this.db
       .from("usage_logs")
       .insert({
@@ -354,6 +355,7 @@ export class SupabaseStore implements Store {
         billable: input.billable,
         period_month: input.period_month,
         created_at: input.created_at,
+        completed_at: input.created_at,
       })
       .select("*")
       .single();
@@ -362,7 +364,7 @@ export class SupabaseStore implements Store {
   }
 
   async reserveUsage(
-    input: Omit<UsageRecord, "id">,
+    input: Omit<UsageRecord, "id" | "completed_at">,
     limit: number,
   ): Promise<{ id: string | null; allowed: boolean; used: number }> {
     const { data, error } = await this.db.rpc("reserve_usage", {
@@ -393,6 +395,7 @@ export class SupabaseStore implements Store {
         tokens_in: input.tokensIn,
         tokens_out: input.tokensOut,
         latency_ms: input.latencyMs,
+        completed_at: new Date().toISOString(),
       })
       .eq("id", id);
     if (error) fail("completeUsage", error);
@@ -419,7 +422,8 @@ export class SupabaseStore implements Store {
       .from("usage_logs")
       .select("tool,tokens_in,tokens_out,billable,cached")
       .eq("user_id", userId)
-      .eq("period_month", period);
+      .eq("period_month", period)
+      .not("completed_at", "is", null);
     if (error) fail("usageSummary", error);
     const rows = (data ?? []) as Row[];
     const byTool: Record<string, number> = {};
@@ -454,6 +458,7 @@ export class SupabaseStore implements Store {
       .from("usage_logs")
       .select("created_at,billable")
       .eq("user_id", userId)
+      .not("completed_at", "is", null)
       .gte("created_at", start.toISOString());
     if (error) fail("usageByDay", error);
     const buckets = new Map<string, UsageDay>();
@@ -477,6 +482,7 @@ export class SupabaseStore implements Store {
       .from("usage_logs")
       .select("*")
       .eq("user_id", userId)
+      .not("completed_at", "is", null)
       .order("created_at", { ascending: false })
       .limit(limit);
     if (error) fail("recentUsage", error);

@@ -15,7 +15,7 @@ import { appUrl } from "@/lib/env";
 import { breadcrumbSchema, breadcrumbs, metadataFor, PAGE_SEO } from "@/lib/seo";
 import { TOOL_LIST, TOOL_VERSION } from "@/lib/tools";
 import { inputJsonSchema } from "@/lib/tools/json-schema";
-import { exampleFor } from "@/lib/tools/examples";
+import { activationSnippetsFor, exampleFor } from "@/lib/tools/examples";
 import { currentPeriod, nextPeriodStart } from "@/lib/usage";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +24,7 @@ export const metadata: Metadata = metadataFor(PAGE_SEO.docs);
 
 export default async function DocsPage() {
   const base = appUrl();
+  const snippets = activationSnippetsFor(null);
   const examplePeriod = currentPeriod();
 
   const entries = await Promise.all(
@@ -170,24 +171,13 @@ X-Api-Key: tsk_live_...   # alternative for clients that cannot set Authorizatio
                 in stateless mode. There is nothing to install or host.
               </p>
               <div className="mt-5">
-                <InstallTabs baseUrl={base} />
+                <InstallTabs snippets={snippets} />
               </div>
               <p className="mt-4 text-xs leading-relaxed text-muted">
                 Tool names match the REST paths. A raw MCP call looks like this:
               </p>
               <div className="mt-3">
-                <CodeBlock
-                  title="json-rpc"
-                  code={`{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "tools/call",
-  "params": {
-    "name": "pick_fonts",
-    "arguments": { "vibe": "editorial, confident", "industry": "fintech" }
-  }
-}`}
-                />
+                <CodeBlock title="json-rpc" code={snippets.jsonRpc} />
               </div>
             </section>
 

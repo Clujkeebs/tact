@@ -81,3 +81,15 @@ No source, test, migration, dependency or configuration changes.
 ## Next slice (proposed, not started)
 
 **G2 done (2 December 2026; committed 3 December 2026):** ESLint flat config, `npm run lint` (0 problems) and `.github/workflows/ci.yml` running typecheck, lint, tests, build and `db:verify`. `scripts/preflight.mjs` was split into `preflight-{util,env,deploy,cli}.mjs`; `src/app/docs/page.tsx` was split into `docs-{tools,errors,limits,discovery}.tsx` and is now 255 lines.
+
+## Fourth slice — post-signup activation (executed 3 December 2026)
+
+**Goal:** take a brand-new account from “no key” to its first successful API call without leaving the dashboard, with copy-ready MCP and curl examples and a live waiting state.
+
+**Files:** `src/lib/activation.ts` (pure snippet builder and snapshot parser), `src/lib/tools/examples.ts` (`activationSnippetsFor` over the registry's first example), `src/app/api/activation/route.ts`, `src/lib/dashboard.ts` (`loadActivation`, `loadDashboardData`), `src/components/activation-panel.tsx`, `src/components/activation-connected.tsx`, `src/components/key-panel.tsx` (step variant, `initialPlain`, focus, change callback), `src/components/install-tabs.tsx` (takes built snippets, correct Claude Desktop connector fields), `src/components/recent-calls.tsx`, `src/app/dashboard/page.tsx`, `src/app/docs/page.tsx`, `src/app/page.tsx`, `supabase/migrations/0007_usage_completed.sql`, `src/lib/db/schema-contract.json`, both stores, `tests/activation.test.ts`, `tests/activation-store.test.ts`, `tests/e2e/activation.spec.ts`.
+
+**Risks:** the client bundle importing the registry (which pulls `cheerio`); a quota reservation flashing as a successful call before its handler finishes; a poll that does not restart after a key rotation; the success refresh destroying the only copy of the plaintext key; a cached first call leaving the quota meter at zero (correct, but the E2E must not mistake it for a failure); the dashboard restructure breaking the existing empty-state and key selectors.
+
+**Mitigations:** the client imports only the pure formatter; `completed_at` (migration 0007) makes activation and recent calls ignore reservations, with the rule owned by `recentUsage`/`loadActivation`; the activation surface stays mounted across the refresh and passes the plaintext back to `KeyPanel`; a key change bumps a poll token and a late response cannot undo a connected state; the E2E sends a unique input so its call is billable and asserts the key after the refresh; the existing “Create API key”, “No calls yet” and “No calls recorded” copy is preserved.
+
+**Verification:** `npm run typecheck`, `npm run lint`, `npm test` (278/278 in 22 files), `npm run build`, `npm run test:e2e` (32/32, including axe before and after activation and 375px on the keyed panel), `npm run db:verify` (61/61), then a production preview build for the chat.

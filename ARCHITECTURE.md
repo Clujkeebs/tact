@@ -37,6 +37,8 @@ POST /api/v1/<tool>
 
 Sign-in uses Supabase OTP in production and email-only dev login outside production. Session cookies are HMAC-signed, `HttpOnly`, `SameSite=Lax`, `Secure` in production; `src/proxy.ts` rejects a missing dashboard session before streaming, and the page re-checks the user. Dashboard keys, usage and billing call thin route handlers.
 
+A new account gets an activation panel above the analytics: it owns key creation, renders the registry-derived MCP and curl examples, and polls `GET /api/activation` (session-authenticated, read-only) until the first **completed** call exists. The surface stays mounted so the one-time key survives the post-activation refresh; once connected it collapses to a compact card with the key and the examples behind a disclosure.
+
 ## 3. The single tool registry
 
 `src/lib/tools/index.ts` is the only place a capability is defined. Each entry carries:
@@ -91,7 +93,7 @@ Every door is generated from the registry or reads its public catalogue. The Ope
 
 `src/lib/db/schema-contract.json` declares the tables, columns, functions and the migration that introduces each. One plain-ESM validator (`src/lib/db/contract.mjs`, typed by `contract.d.mts`) is imported by both `/api/health` and `scripts/verify-migrations.mjs`, so the probe and the migration check cannot disagree. Any invalid manifest makes health return 503 and the verifier exit 1 with the same named issues.
 
-`npm run db:verify` applies 0001–0006 in order to real PostgreSQL (PGlite), stubs `auth.uid()`/roles, and checks tables, columns, RLS, `claim_checkout_lock` fresh/concurrent/expired, `reserve_usage` allow/refuse behaviour, constraints, cascades and function privileges. It needs no Supabase project. PGlite has one connection, so true two-session quota races are proved separately against a real PostgreSQL server and through `SupabaseStore`/PostgREST; the repeatable local-store races live in `tests/usage.test.ts`.
+`npm run db:verify` applies 0001–0007 in order to real PostgreSQL (PGlite), stubs `auth.uid()`/roles, and checks tables, columns, RLS, `claim_checkout_lock` fresh/concurrent/expired, `reserve_usage` allow/refuse behaviour, constraints, cascades and function privileges. It needs no Supabase project. PGlite has one connection, so true two-session quota races are proved separately against a real PostgreSQL server and through `SupabaseStore`/PostgREST; the repeatable local-store races live in `tests/usage.test.ts`.
 
 ## 7. Testing and verification
 
@@ -188,7 +190,7 @@ Playwright runs against a production build served on port 3101; it does not crea
 **Decision:** a billable call first inserts its usage row through `Store.reserveUsage`. Supabase does the count and insert under a per-account/per-month advisory lock in `reserve_usage`; the local store does it in one synchronous mutation. The reservation is completed with real token/latency numbers on success and released when the handler fails; a release can itself fail (G8).
 **Why:** read → assert → record in application code lets two requests at 49/50 both pass. The monthly cap is a billing promise, so it must hold under concurrency.
 **Alternatives:** optimistic insert with a unique slot number (rejected: retry loop and gaps); process-local mutex (rejected: does not hold across serverless instances); refund after overage (rejected: the cap was already broken).
-**Consequence:** a failed call attempts to release its unit; usage rows exist before the output does, so the dashboard can briefly show an in-flight call. `reserveUsage` is the only quota write path; `skipMetering` is only accepted with `skipQuota` (the only valid unmetered pair is both flags, and `skipMetering` is rejected without `skipQuota`), so there is no second read-only quota path. A hard process crash between reserve and release, or a release that itself fails, can leave one unit consumed; that is a conservative over-count, not an overrun, and there is no reaper yet (G8).
+**Consequence:** a failed call attempts to release its unit; usage rows exist before the output does, so the quota meter can briefly include an in-flight hold. `recentUsage` only returns rows with `completed_at` set, so recent calls and activation never treat a hold as a call. `reserveUsage` is the only quota write path; `skipMetering` is only accepted with `skipQuota` (the only valid unmetered pair is both flags, and `skipMetering` is rejected without `skipQuota`), so there is no second read-only quota path. A hard process crash between reserve and release, or a release that itself fails, can leave one unit consumed; that is a conservative over-count, not an overrun, and there is no reaper yet (G8).
 
 **Verified 2 December 2026:**
 
@@ -205,6 +207,13 @@ The two-session Postgres race is committed as `TEST_DATABASE_URL=... npm run quo
 **Alternatives:** duplicate the checks inside the component (rejected: drifts from health); change `ok` to mean production-ready (rejected: health also answers “is the process serving?”).
 **Consequence:** adding a required production service means adding it to this contract and its unit test, not only to the health route.
 
+### ADR-013 — Activation snippets come from the registry; activation means a completed call
+
+**Decision:** `src/lib/activation.ts` formats the MCP, connector and curl examples from the registry's first `pick_fonts` example. `/docs`, the landing page and the activation panel render that one output through `InstallTabs`. The live first-call state polls `GET /api/activation`, which reads the account's latest **completed** usage row through `loadActivation` in `src/lib/dashboard.ts`. `0007_usage_completed.sql` adds `completed_at`; `completeUsage` stamps it, `recordUsage` sets it at insert, and `reserveUsage` leaves it null. The activation surface stays mounted across the success refresh, so the one-time plaintext key in its state survives and the compact connected card can keep showing it.
+**Why:** the activation screen is another front door; hand-writing its examples would recreate the drift ADR-010 removed. A reservation is a quota hold, not a successful call: a handler that fails releases it, so treating any row as activation flashes a false success. The client must not import the registry (it pulls tool implementations and `cheerio`), so the registry lookup (`activationSnippetsFor`) and the pure formatter are separate modules.
+**Alternatives:** server-render the keyed snippets (impossible — the plaintext key only exists in the browser after creation); poll `/api/v1/me` (rejected: bearer auth, and it returns keys and usage the panel does not need); refresh the RSC tree on a timer without keeping the surface mounted (rejected: it destroys the only copy of the key); filter on `latency_ms > 0` (rejected: a legitimate cache hit can be 0ms).
+**Consequence:** the panel is client-side and polls one small endpoint every 4s while a key exists and no completed call has landed. A cached call counts; a reservation does not, in `recentUsage`, `usageSummary` or `usageByDay`; `countBillableUsage` deliberately still counts it as quota capacity. The partial index is `(user_id, created_at desc)` because that is the order `recentUsage` reads. A new or rotated key restarts the poll, and only that user action moves focus to the copy button. The plaintext key stays in React state and the DOM, is never sent to the activation endpoint, and is still present after the automatic refresh.
+
 ## 9. Known gaps and debt
 
 | ID | Gap | Impact | Next action |
@@ -212,7 +221,7 @@ The two-session Postgres race is committed as `TEST_DATABASE_URL=... npm run quo
 | G1 | ~~OpenAPI, `llms.txt` and a CLI exist only in the development worktree~~ **Closed 3 Dec 2026** | All are committed and generated from the registry | Keep them generated; add a preflight check for new doors |
 | G2 | ~~No `npm run lint`, no CI workflow~~ **Closed 2 Dec 2026** | ESLint 9 flat config with Next core-web-vitals + TypeScript; `npm run lint` passes with 0 problems, and the committed `.github/workflows/ci.yml` runs the gate | Keep both green; do not bypass a failing rule without a documented reason |
 | G3 | No generated Supabase types | A2 type-safety rule partially met | Generate on the first live project; replace `store/types.ts` records |
-| G4 | 18 source files exceed ~300 lines (23 including tests; largest: `layout-patterns.ts` 1,183, `palettes.ts` 1,137, `font-pairs.ts` 819, `audit-page.ts` 756, `checkout-flow.ts` 604) | Harder to review and change safely | Split logic files when next touched; generated data may stay large. Full source list in §9.1; 5 test files also exceed 300 |
+| G4 | 17 source files exceed ~300 lines (22 including tests; largest: `layout-patterns.ts` 1,183, `palettes.ts` 1,137, `font-pairs.ts` 819, `audit-page.ts` 756, `checkout-flow.ts` 604) | Harder to review and change safely | Split logic files when next touched; generated data may stay large. Full source list in §9.1; 5 test files also exceed 300 |
 | G5 | ~~Accessibility verified at 390px, not 375px~~ **Closed 2 Dec 2026** | Playwright tests 375px in `tests/e2e/public.spec.ts`; 30/30 tests pass from a clean clone | Keep 375 in the viewport matrix |
 | G6 | Live Supabase RLS/auth, Stripe and Anthropic are unverified | Launch risk, not a code defect | Follow `LAUNCH_CHECKLIST.md` with real credentials |
 | G7 | `src/config/`, `src/services/` and a top-level `src/db/` do not exist (`src/lib/db/` holds the schema contract; `src/lib/store/` is the database layer) | Cosmetic vs the diagram; dependency direction is correct | Do not create empty shells; move only with real code |
@@ -239,7 +248,6 @@ Measured 2 December 2026 with `wc -l`. Generated data files may stay large; logi
 | 366 | `src/content/blog.ts` |
 | 371 | `src/lib/api/http.ts` |
 | 350 | `src/data/image-directions.ts` |
-| 319 | `src/app/dashboard/page.tsx` |
 | 310 | `src/components/live-demo.tsx` |
 | 306 | `scripts/preflight-deploy.mjs` |
 

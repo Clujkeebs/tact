@@ -107,6 +107,13 @@ export class LocalStore implements Store {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
         this.db = emptyDb();
       }
+      // Stores written before completed_at existed kept only rows that had
+      // finished (failures were released), so backfill them as completed.
+      this.db.usage_logs = this.db.usage_logs.map((row) => ({
+        ...row,
+        completed_at: row.completed_at ?? row.created_at,
+      }));
+
       // Drop expired cache entries on boot.
       const now = Date.now();
       this.db.cache = this.db.cache.filter((entry) => Date.parse(entry.expires_at) > now);
@@ -353,9 +360,9 @@ export class LocalStore implements Store {
     });
   }
 
-  async recordUsage(input: Omit<UsageRecord, "id">): Promise<UsageRecord> {
+  async recordUsage(input: Omit<UsageRecord, "id" | "completed_at">): Promise<UsageRecord> {
     return this.mutate(() => {
-      const record: UsageRecord = { ...input, id: randomUUID() };
+      const record: UsageRecord = { ...input, id: randomUUID(), completed_at: input.created_at };
       this.db.usage_logs.push(record);
       // Guard against unbounded growth in local mode.
       if (this.db.usage_logs.length > 50_000) {
@@ -366,7 +373,7 @@ export class LocalStore implements Store {
   }
 
   async reserveUsage(
-    input: Omit<UsageRecord, "id">,
+    input: Omit<UsageRecord, "id" | "completed_at">,
     limit: number,
   ): Promise<{ id: string | null; allowed: boolean; used: number }> {
     // `mutate` runs its callback synchronously, so count + insert cannot
@@ -376,7 +383,7 @@ export class LocalStore implements Store {
         (u) => u.user_id === input.user_id && u.period_month === input.period_month && u.billable,
       ).length;
       if (used >= limit) return { id: null, allowed: false, used };
-      const record: UsageRecord = { ...input, id: randomUUID() };
+      const record: UsageRecord = { ...input, id: randomUUID(), completed_at: null };
       this.db.usage_logs.push(record);
       if (this.db.usage_logs.length > 50_000) {
         this.db.usage_logs = this.db.usage_logs.slice(-40_000);
@@ -395,6 +402,7 @@ export class LocalStore implements Store {
       record.tokens_in = input.tokensIn;
       record.tokens_out = input.tokensOut;
       record.latency_ms = input.latencyMs;
+      record.completed_at = new Date().toISOString();
     });
   }
 
@@ -416,7 +424,7 @@ export class LocalStore implements Store {
   async usageSummary(userId: string, period: string): Promise<UsageSummary> {
     return this.read(() => {
       const rows = this.db.usage_logs.filter(
-        (u) => u.user_id === userId && u.period_month === period,
+        (u) => u.user_id === userId && u.period_month === period && u.completed_at !== null,
       );
       const byTool: Record<string, number> = {};
       let billable = 0;
@@ -454,7 +462,7 @@ export class LocalStore implements Store {
         buckets.set(key, { date: key, calls: 0, billable: 0 });
       }
       for (const row of this.db.usage_logs) {
-        if (row.user_id !== userId) continue;
+        if (row.user_id !== userId || row.completed_at === null) continue;
         const key = row.created_at.slice(0, 10);
         const bucket = buckets.get(key);
         if (!bucket) continue;
@@ -468,7 +476,7 @@ export class LocalStore implements Store {
   async recentUsage(userId: string, limit: number): Promise<UsageRecord[]> {
     return this.read(() =>
       this.db.usage_logs
-        .filter((u) => u.user_id === userId)
+        .filter((u) => u.user_id === userId && u.completed_at !== null)
         .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
         .slice(0, limit),
     );

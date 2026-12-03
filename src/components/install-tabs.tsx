@@ -3,58 +3,44 @@
 import { useState } from "react";
 import { CopyButton } from "./copy-button";
 
+export interface InstallSnippets {
+  claudeCode: string;
+  claudeDesktop: string;
+  mcpJson: string;
+  curl: string;
+}
+
 const TABS = ["Claude Code", "Cursor", "Claude Desktop", "curl"] as const;
 type Tab = (typeof TABS)[number];
 
-export function InstallTabs({ baseUrl }: { baseUrl: string }) {
+/**
+ * Install examples for the docs and the activation panel. The snippets are
+ * built on the server from the registry, so this component never holds a second
+ * hand-written copy of a tool example.
+ */
+export function InstallTabs({ snippets }: { snippets: InstallSnippets }) {
   const [tab, setTab] = useState<Tab>("Claude Code");
 
-  const snippets: Record<Tab, { language: string; code: string; note: string }> = {
+  const snippetsByTab: Record<Tab, { code: string; note: string }> = {
     "Claude Code": {
-      language: "bash",
       note: "Adds the server for this project. Run it from your repo root.",
-      code: `claude mcp add --transport http taste ${baseUrl}/api/mcp \\
-  --header "Authorization: Bearer $TASTE_API_KEY"`,
+      code: snippets.claudeCode,
     },
     Cursor: {
-      language: "json",
       note: "Save as .cursor/mcp.json in the project, then reload MCP servers.",
-      code: `{
-  "mcpServers": {
-    "taste": {
-      "url": "${baseUrl}/api/mcp",
-      "headers": {
-        "Authorization": "Bearer tsk_live_YOUR_KEY"
-      }
-    }
-  }
-}`,
+      code: snippets.mcpJson,
     },
     "Claude Desktop": {
-      language: "json",
-      note: "Settings → Developer → Edit Config. Restart Claude after saving.",
-      code: `{
-  "mcpServers": {
-    "taste": {
-      "url": "${baseUrl}/api/mcp",
-      "headers": {
-        "Authorization": "Bearer tsk_live_YOUR_KEY"
-      }
-    }
-  }
-}`,
+      note: "Customize → Connectors → Add → Custom (Web). Add the URL, then the Authorization header under Request headers. Free plans allow one custom connector.",
+      code: snippets.claudeDesktop,
     },
     curl: {
-      language: "bash",
       note: "The same tools over plain REST. No MCP client required.",
-      code: `curl -s ${baseUrl}/api/v1/pick_fonts \\
-  -H "Authorization: Bearer $TASTE_API_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{"vibe":"editorial, confident","industry":"fintech","use_case":"pricing"}'`,
+      code: snippets.curl,
     },
   };
 
-  const active = snippets[tab];
+  const active = snippetsByTab[tab];
 
   return (
     <div className="min-w-0 overflow-hidden rounded-2xl border border-line/40 bg-surface/60">

@@ -41,13 +41,18 @@ export interface Store {
     input: Omit<SubscriptionRecord, "id"> & { id?: string },
   ): Promise<SubscriptionRecord>;
 
-  recordUsage(input: Omit<UsageRecord, "id">): Promise<UsageRecord>;
+  /**
+   * Insert a call that is already complete (a cache hit or an unmetered tool).
+   * The store stamps `completed_at`; callers cannot claim completion.
+   */
+  recordUsage(input: Omit<UsageRecord, "id" | "completed_at">): Promise<UsageRecord>;
   /**
    * Atomically count billable rows and, when below `limit`, insert one
-   * reservation row. Concurrent callers cannot both take the last unit.
+   * reservation row. Concurrent callers cannot both take the last unit. The
+   * row is a quota hold, not a completed call, until `completeUsage` runs.
    */
   reserveUsage(
-    input: Omit<UsageRecord, "id">,
+    input: Omit<UsageRecord, "id" | "completed_at">,
     limit: number,
   ): Promise<{ id: string | null; allowed: boolean; used: number }>;
   completeUsage(id: string, input: { tokensIn: number; tokensOut: number; latencyMs: number }): Promise<void>;
@@ -55,6 +60,7 @@ export interface Store {
   countBillableUsage(userId: string, period: string): Promise<number>;
   usageSummary(userId: string, period: string): Promise<UsageSummary>;
   usageByDay(userId: string, days: number, now?: Date): Promise<UsageDay[]>;
+  /** Completed calls only, newest first. A reservation is never returned. */
   recentUsage(userId: string, limit: number): Promise<UsageRecord[]>;
 
   cacheGet(key: string): Promise<{ output: unknown; hits: number; created_at: string } | null>;

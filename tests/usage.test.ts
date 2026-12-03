@@ -58,7 +58,7 @@ function withCacheBarrier(store: Store): Store {
   });
 }
 
-function usage(userId: string, tool = "pick_fonts"): Omit<UsageRecord, "id"> {
+function usage(userId: string, tool = "pick_fonts"): Omit<UsageRecord, "id" | "completed_at"> {
   return {
     user_id: userId,
     api_key_id: null,

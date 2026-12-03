@@ -82,13 +82,13 @@ let proxy: ReturnType<typeof createServer> | undefined;
 const seed = async (n: number) => {
   await admin.query("delete from public.usage_logs where user_id = $1", [userId]);
   await admin.query(
-    `insert into public.usage_logs (user_id, tool, period_month, billable)
-     select $1, 'pick_fonts', $2, true from generate_series(1, $3)`,
+    `insert into public.usage_logs (user_id, tool, period_month, billable, completed_at)
+     select $1, 'pick_fonts', $2, true, now() from generate_series(1, $3)`,
     [userId, PERIOD, n],
   );
 };
 
-const usage = (): Omit<UsageRecord, "id"> => ({
+const usage = (): Omit<UsageRecord, "id" | "completed_at"> => ({
   user_id: userId,
   api_key_id: null,
   tool: "pick_fonts",
@@ -103,7 +103,7 @@ const usage = (): Omit<UsageRecord, "id"> => ({
 
 try {
   const functionCheck = await admin.query("select 1 from pg_proc where proname = 'reserve_usage'");
-  assert.equal(functionCheck.rowCount, 1, "reserve_usage is missing; apply migrations 0001-0006 first");
+  assert.equal(functionCheck.rowCount, 1, "reserve_usage is missing; apply migrations 0001-0007 first");
 
   // A Supabase project supplies these roles and grants; a bare test database does not.
   for (const role of ["anon", "authenticated"]) {
@@ -262,6 +262,26 @@ try {
   assert.equal(replacement.used, 50);
   assert.equal(await store.countBillableUsage(userId, PERIOD), 50);
   console.log("HTTP idempotent release: PASS");
+
+  await seed(0);
+  const hold = await store.reserveUsage(usage(), 50);
+  assert.equal(hold.allowed, true);
+  assert.ok(hold.id);
+  assert.equal(await store.countBillableUsage(userId, PERIOD), 1);
+  assert.equal(
+    (await store.recentUsage(userId, 10)).length,
+    0,
+    "a quota hold must not appear as a completed call",
+  );
+  assert.equal((await store.usageSummary(userId, PERIOD)).total, 0, "a hold must not be in the call summary");
+  await store.completeUsage(hold.id, { tokensIn: 0, tokensOut: 0, latencyMs: 9 });
+  const completed = await store.recentUsage(userId, 10);
+  assert.equal(completed.length, 1);
+  assert.ok(completed[0].completed_at, "completeUsage must stamp completed_at");
+  assert.equal((await store.usageSummary(userId, PERIOD)).total, 1);
+  assert.equal((await store.usageByDay(userId, 14)).at(-1)?.calls, 1);
+  await admin.query("delete from public.usage_logs where user_id = $1", [userId]);
+  console.log("HTTP completed-call marker: PASS");
 
   console.log("SUPABASE STORE HTTP: PASS");
 } finally {

@@ -102,7 +102,7 @@ Production uses Supabase for Postgres and email auth. The complete sequence — 
 
 Check the migration contract locally, with no Supabase project or credentials, via `npm run db:verify`: every migration against real PostgreSQL through PGlite, plus the schema, RLS, lock-RPC, constraint and privilege checks. For a Supabase-backed local run, put the same three keys in `.env.local` and restart; `/api/health` should then report `storage: "supabase"`.
 
-Database history: 0001 is the initial schema; 0002 adds webhook idempotency; 0003 adds the per-account Checkout lock; 0004 adds the webhook ordering watermark; 0005 adds the analytics consent flag and events table (RLS enabled, service-role only); 0006 adds the atomic monthly quota reservation RPC.
+Database history: 0001 is the initial schema; 0002 adds webhook idempotency; 0003 adds the per-account Checkout lock; 0004 adds the webhook ordering watermark; 0005 adds the analytics consent flag and events table (RLS enabled, service-role only); 0006 adds the atomic monthly quota reservation RPC; 0007 adds the completed-call marker that activation and the recent-calls list require.
 
 **Security model.** All writes use the service-role key from trusted server code only. RLS is enabled on every table with select-only policies scoped to the signed-in user (`users` by id, every other table by user_id), so the anon key cannot read another tenant's rows. `users` is read-only to clients — the service role owns email and billing identity — so a signed-in user cannot retarget `stripe_customer_id` or change their email through PostgREST. `cache` has RLS enabled with **no** policies — service role only. API keys are stored as HMAC-SHA256 digests; the plaintext is never persisted.
 
@@ -246,6 +246,8 @@ Coverage highlights:
 - `tests/analytics.test.ts` — consent gating, event allowlist/property sanitisation, signup/first-call dedupe and the four-event funnel.
 - `tests/analytics-route.test.ts` — the consent and browser-event routes reject missing consent and unknown event names, and a signed-out `upgrade_success` is ignored.
 - `tests/error-states.test.ts` — the segment and root 500 shells render, show the digest and retry action, and never echo the internal error message.
+- `tests/activation.test.ts` — the activation snippets use the registry's example (the curl body round-trips, a new key replaces both placeholders, apostrophes cannot break the shell command) and the live snapshot parser rejects contradictory or malformed payloads.
+- `tests/activation-store.test.ts` — activation counts completed calls only: a quota reservation does not activate the panel or appear in the call summary and daily chart, `completeUsage` does, a released hold leaves it inactive, a cache hit is complete at insert, the marker survives a store reopen, and a row written before migration 0007 is backfilled on load.
 - `tests/analytics.test.ts` also proves a failed consent write propagates so the banner can retry instead of claiming success.
 
 ---
@@ -254,7 +256,7 @@ Coverage highlights:
 
 Taste is **not deployed yet**: this checkout has no host token and no Supabase credentials. [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md) is the single setup and verification sequence; it lists what is verified locally and what still needs real credentials (live Supabase Auth/PostgREST, a delivered OTP email, Stripe, Anthropic). The privacy copy is a product description, not legal advice: keep Stripe in test mode until a reviewed Terms page and a monitored mailbox exist.
 
-**The committed tree is green for these local checks.** A fresh clone of the committed state with `npm ci` passes typecheck, lint, the full unit suite (246 tests in 20 files), the production build and Playwright (30/30), and `db:verify` is 60/60; the tree stays clean after the build. Live Supabase, Stripe and Anthropic checks still need real credentials (see [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md)) and are not claimed green.
+**The committed tree is green for these local checks.** A fresh clone of the committed state with `npm ci` passes typecheck, lint, the full unit suite (278 tests in 22 files), the production build and Playwright (32/32), and `db:verify` is 61/61; the tree stays clean after the build. Live Supabase, Stripe and Anthropic checks still need real credentials (see [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md)) and are not claimed green.
 
 Re-run the database contract without any credentials: `npm run db:verify`.
 
@@ -318,7 +320,7 @@ src/
     usage.ts                 quotas, upgrade payloads
     wcag.ts                  contrast maths
     fetch-safe.ts            SSRF-safe fetcher
-supabase/migrations/             0001 init, 0002 webhook events, 0003 checkout lock, 0004 event watermark, 0005 analytics, 0006 quota reservation
+supabase/migrations/             0001 init, 0002 webhook events, 0003 checkout lock, 0004 event watermark, 0005 analytics, 0006 quota reservation, 0007 completed calls
 bin/taste.mjs                    CLI over the public catalogue
 tests/
 scripts/generate-brand.ts

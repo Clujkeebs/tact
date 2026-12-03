@@ -66,6 +66,11 @@ export interface UsageRecord {
   /** YYYY-MM in UTC */
   period_month: string;
   created_at: string;
+  /**
+   * When the call finished. Null while a billable reservation is still running
+   * and for any hold left behind by a crash. Only completed rows are calls.
+   */
+  completed_at: string | null;
 }
 
 export interface CacheRecord {

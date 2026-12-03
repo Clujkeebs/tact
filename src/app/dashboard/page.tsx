@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ActivationPanel } from "@/components/activation-panel";
 import { ConversionEvents } from "@/components/conversion-events";
 import { DevPlanSwitch } from "@/components/dev-plan-switch";
 import { EmptyState } from "@/components/empty-state";
-import { KeyPanel } from "@/components/key-panel";
 import { PortalButton } from "@/components/portal-button";
+import { RecentCalls } from "@/components/recent-calls";
 import { SignOutButton } from "@/components/sign-out-button";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
@@ -17,6 +18,9 @@ import { planLabel, planLimits } from "@/lib/plans";
 import { unlimitedToolsFor } from "@/lib/tool-plans";
 import { metadataFor, PAGE_SEO } from "@/lib/seo";
 import { loadDashboardData } from "@/lib/dashboard";
+import { toActivationCall } from "@/lib/activation";
+import { ACTIVATION_TOOL } from "@/lib/tools/examples";
+import { TOOLS } from "@/lib/tools";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +36,7 @@ export default async function DashboardPage({
   const account = await loadCurrentAccount(user);
   const limits = planLimits(account.plan);
   const unlimited = unlimitedToolsFor(account.plan);
-  const { quota, summary, days, keys, recent } = await loadDashboardData(user.id, account.plan);
+  const { quota, summary, days, keys, recent, activated } = await loadDashboardData(user.id, account.plan);
 
   const activeKey = keys.find((key) => !key.revoked_at) ?? null;
   const usagePercent = Math.min(100, Math.round((quota.used / quota.limit) * 100));
@@ -41,6 +45,11 @@ export default async function DashboardPage({
   const devMode = authMode() === "dev";
   const base = appUrl();
   const byTool = Object.entries(summary.by_tool).sort((a, b) => b[1] - a[1]);
+  const initialKey = {
+    masked: activeKey ? displayKey(activeKey) : null,
+    createdAt: activeKey?.created_at ?? null,
+  };
+  const latestCall = recent[0] ? toActivationCall(recent[0]) : null;
 
   return (
     <>
@@ -76,6 +85,17 @@ export default async function DashboardPage({
             seconds.
           </div>
         ) : null}
+
+        <div className="mt-8">
+          <ActivationPanel
+            baseUrl={base}
+            tool={ACTIVATION_TOOL}
+            example={TOOLS[ACTIVATION_TOOL].examples[0] ?? {}}
+            initialKey={initialKey}
+            activated={activated}
+            latest={latestCall}
+          />
+        </div>
 
         {/* Stats */}
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -208,100 +228,9 @@ export default async function DashboardPage({
           </section>
         </div>
 
-        <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_1.3fr]">
-          <KeyPanel
-            initial={{
-              masked: activeKey ? displayKey(activeKey) : null,
-              createdAt: activeKey?.created_at ?? null,
-            }}
-          />
-
-          <section className="card p-5" aria-labelledby="recent-heading">
-            <div className="flex items-center justify-between">
-              <h2 id="recent-heading" className="font-heading text-lg font-semibold tracking-tight">
-                Recent calls
-              </h2>
-              <Link href="/docs" className="font-mono text-[10px] uppercase tracking-wide text-muted hover:text-ink">
-                API docs
-              </Link>
-            </div>
-            {recent.length === 0 ? (
-              <div className="mt-4">
-                <EmptyState
-                  compact
-                  title="No calls recorded"
-                  body="The first successful tool call — cached or billable — shows up here with its latency and billing status."
-                />
-              </div>
-            ) : (
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-line/30 font-mono text-[10px] uppercase tracking-wide text-muted">
-                      <th scope="col" className="pb-2 pr-3 font-normal">
-                        Tool
-                      </th>
-                      <th scope="col" className="pb-2 pr-3 font-normal">
-                        When
-                      </th>
-                      <th scope="col" className="pb-2 pr-3 font-normal">
-                        Latency
-                      </th>
-                      <th scope="col" className="pb-2 font-normal">
-                        Billed
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {recent.map((entry) => (
-                      <tr key={entry.id} className="border-b border-line/20 last:border-0">
-                        <td className="py-2.5 pr-3 font-mono text-[11px] text-ink">{entry.tool}</td>
-                        <td className="py-2.5 pr-3 text-muted">
-                          {new Date(entry.created_at).toISOString().slice(5, 16).replace("T", " ")}
-                        </td>
-                        <td className="py-2.5 pr-3 font-mono text-[11px] text-muted">{entry.latency_ms}ms</td>
-                        <td className="py-2.5">
-                          {entry.cached ? (
-                            <span className="rounded-full border border-line/40 px-2 py-0.5 font-mono text-[10px] text-muted">
-                              cache
-                            </span>
-                          ) : entry.billable ? (
-                            <span className="font-mono text-[10px] text-ink">1 call</span>
-                          ) : (
-                            <span className="font-mono text-[10px] text-muted">free</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
+        <div className="mt-4">
+          <RecentCalls recent={recent} />
         </div>
-
-        {/* Connect */}
-        <section className="card mt-4 p-5" aria-labelledby="connect-heading">
-          <h2 id="connect-heading" className="font-heading text-lg font-semibold tracking-tight">
-            Connect an agent
-          </h2>
-          <p className="mt-1 text-sm text-muted">
-            Replace <code className="font-mono text-ink">tsk_live_YOUR_KEY</code> with the key above. The endpoint is
-            stateless; nothing to host.
-          </p>
-          <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
-            <pre tabIndex={0} className="code-block">
-              <code>{`claude mcp add --transport http taste ${base}/api/mcp \\
-  --header "Authorization: Bearer tsk_live_YOUR_KEY"`}</code>
-            </pre>
-            <pre tabIndex={0} className="code-block">
-              <code>{`curl -s ${base}/api/v1/pick_colors \\
-  -H "Authorization: Bearer tsk_live_YOUR_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{"mood":"calm, premium","scheme":"dark"}'`}</code>
-            </pre>
-          </div>
-        </section>
       </main>
       <SiteFooter />
     </>

@@ -1,22 +1,52 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CopyButton } from "./copy-button";
 
-interface KeyInfo {
+export interface KeyInfo {
   masked: string | null;
   createdAt: string | null;
 }
 
-export function KeyPanel({ initial }: { initial: KeyInfo }) {
+export interface CreatedKey {
+  plain: string;
+  masked: string;
+  createdAt: string;
+}
+
+export function KeyPanel({
+  initial,
+  initialPlain = null,
+  variant = "card",
+  onChange,
+}: {
+  initial: KeyInfo;
+  /** A key created earlier in this page session, so a remount keeps showing it. */
+  initialPlain?: string | null;
+  /** `step` drops the card shell so the panel can sit inside the activation flow. */
+  variant?: "card" | "step";
+  /** Fires once per create/rotate, for a parent that builds keyed examples. */
+  onChange?: (key: CreatedKey) => void;
+}) {
   const router = useRouter();
   const [masked, setMasked] = useState(initial.masked);
   const [createdAt, setCreatedAt] = useState(initial.createdAt);
-  const [plain, setPlain] = useState<string | null>(null);
+  const [plain, setPlain] = useState<string | null>(initialPlain);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmRotate, setConfirmRotate] = useState(false);
+  const plainBox = useRef<HTMLDivElement>(null);
+  const focusOnPlain = useRef(false);
+
+  // Move focus only when this component created or rotated the key, never when
+  // it remounts with an existing plaintext key (the activation poll would
+  // otherwise steal focus). The secret itself is never announced.
+  useEffect(() => {
+    if (!plain || !focusOnPlain.current) return;
+    focusOnPlain.current = false;
+    plainBox.current?.querySelector("button")?.focus();
+  }, [plain]);
 
   async function call(endpoint: "keys" | "keys/rotate") {
     setLoading(true);
@@ -34,10 +64,17 @@ export function KeyPanel({ initial }: { initial: KeyInfo }) {
         setError(payload.error?.message ?? "Could not create a key.");
         return;
       }
-      setPlain(payload.key.plain);
-      setMasked(payload.key.masked);
-      setCreatedAt(payload.key.created_at);
+      const created: CreatedKey = {
+        plain: payload.key.plain,
+        masked: payload.key.masked,
+        createdAt: payload.key.created_at,
+      };
+      focusOnPlain.current = true;
+      setPlain(created.plain);
+      setMasked(created.masked);
+      setCreatedAt(created.createdAt);
       setConfirmRotate(false);
+      onChange?.(created);
       router.refresh();
     } catch {
       setError("Network error. Try again.");
@@ -46,13 +83,16 @@ export function KeyPanel({ initial }: { initial: KeyInfo }) {
     }
   }
 
-  return (
-    <section className="card p-5" aria-labelledby="key-heading">
+  const Heading = variant === "step" ? "h4" : "h2";
+  const shellClass = variant === "card" ? "card p-5" : "";
+
+  const content = (
+    <>
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 id="key-heading" className="font-heading text-lg font-semibold tracking-tight">
+          <Heading id="key-heading" className="font-heading text-base font-semibold tracking-tight">
             API key
-          </h2>
+          </Heading>
           <p className="mt-1 text-sm text-muted">
             Hashed at rest. Shown once. Use it as a Bearer token for REST and MCP.
           </p>
@@ -62,7 +102,7 @@ export function KeyPanel({ initial }: { initial: KeyInfo }) {
         </span>
       </div>
 
-      <div className="mt-5 rounded-xl border border-line/40 bg-background/50 p-4">
+      <div className="mt-4 rounded-xl border border-line/40 bg-background/50 p-4">
         {masked ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -117,9 +157,15 @@ export function KeyPanel({ initial }: { initial: KeyInfo }) {
       </div>
 
       {plain ? (
-        <div className="mt-4 rounded-xl border border-accent/40 bg-accent/5 p-4">
+        <div ref={plainBox} className="mt-4 rounded-xl border border-accent/40 bg-accent/5 p-4">
           <div className="flex items-center justify-between gap-3">
-            <p className="font-mono text-[10px] uppercase tracking-wide text-accent">Copy this now</p>
+            <p
+              role="status"
+              aria-live="polite"
+              className="font-mono text-[10px] uppercase tracking-wide text-accent"
+            >
+              API key ready — copy it now, it is not shown again
+            </p>
             <CopyButton value={plain} label="Copy key" />
           </div>
           <p className="mt-2 break-all font-mono text-sm text-ink">{plain}</p>
@@ -130,6 +176,20 @@ export function KeyPanel({ initial }: { initial: KeyInfo }) {
       ) : null}
 
       {error ? <p className="mt-3 text-xs text-danger">{error}</p> : null}
+    </>
+  );
+
+  if (variant === "step") {
+    return (
+      <div aria-labelledby="key-heading" className={shellClass}>
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <section aria-labelledby="key-heading" className={shellClass}>
+      {content}
     </section>
   );
 }

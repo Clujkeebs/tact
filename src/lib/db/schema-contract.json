@@ -57,7 +57,7 @@
         "period_month",
         "created_at"
       ],
-      "addedColumns": []
+      "addedColumns": [{ "name": "completed_at", "migration": "0007_usage_completed.sql" }]
     },
     {
       "name": "cache",

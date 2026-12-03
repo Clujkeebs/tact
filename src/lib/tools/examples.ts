@@ -1,3 +1,5 @@
+import { buildActivationSnippets, type ActivationSnippets } from "../activation";
+import { appUrl } from "../env";
 import { TOOLS, type ToolName } from "./index";
 
 /**
@@ -13,6 +15,24 @@ interface Example {
 }
 
 const cache = new Map<ToolName, Promise<Example>>();
+
+/** The deterministic, fast tool a new account should prove first. */
+export const ACTIVATION_TOOL = "pick_fonts" satisfies ToolName;
+
+/**
+ * Copy-ready MCP and curl examples for the activation flow and the docs, built
+ * from the registry's own example input. Pass the key the user just created to
+ * make the copy paste-ready; the key stays in the browser.
+ */
+export function activationSnippetsFor(apiKey: string | null): ActivationSnippets {
+  const definition = TOOLS[ACTIVATION_TOOL];
+  return buildActivationSnippets({
+    baseUrl: appUrl(),
+    apiKey,
+    tool: ACTIVATION_TOOL,
+    example: definition.examples[0] ?? {},
+  });
+}
 
 export function exampleFor(name: ToolName): Promise<Example> {
   const existing = cache.get(name);
