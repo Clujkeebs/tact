@@ -72,7 +72,7 @@ These notes do not override Part A. They tell a new session where the rules meet
 | `npm run launch:check -- --url https://…` | the deployed origin serves health, canonical, headers, SEO files, catalogue, OpenAPI, llms.txt, auth gates and 404 |
 | `npm run test:e2e`, `npm run audit:a11y` | funnel flows and axe (need a production build on port 3101) |
 
-`npm run lint` uses ESLint 9 flat config with Next's core-web-vitals and TypeScript rules; it passes with zero problems. `.github/workflows/ci.yml` runs typecheck, lint, tests, build and `db:verify`. `ARCHITECTURE.md` keeps the remaining gaps current.
+`npm run lint` uses ESLint 9 flat config with Next's core-web-vitals and TypeScript rules; it passes with zero problems in the development worktree. A detached checkout of the committed quota tree lacks `eslint.config.mjs` and does not pass; see the clean-checkout audit in `PROGRESS.md`. `.github/workflows/ci.yml` runs typecheck, lint, tests, build and `db:verify`. `ARCHITECTURE.md` keeps the remaining gaps current.
 
 ### Layout
 
