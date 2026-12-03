@@ -230,7 +230,7 @@ Measured 2 December 2026 with `wc -l`. Generated data files may stay large; logi
 | 383 | `src/lib/tools/schemas.ts` |
 | 368 | `src/lib/billing/webhook.ts` |
 | 366 | `src/content/blog.ts` |
-| 355 | `src/lib/api/http.ts` |
+| 371 | `src/lib/api/http.ts` |
 | 350 | `src/data/image-directions.ts` |
 | 319 | `src/app/dashboard/page.tsx` |
 | 310 | `src/components/live-demo.tsx` |
