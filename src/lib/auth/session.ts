@@ -1,5 +1,8 @@
 import { createHmac } from "node:crypto";
 import { safeEqual } from "../keys";
+import { SESSION_COOKIE } from "./constants";
+
+export { SESSION_COOKIE };
 
 /**
  * Signed session cookies.
@@ -9,7 +12,6 @@ import { safeEqual } from "../keys";
  * expiry. No tokens, roles or PII are stored client-side.
  */
 
-export const SESSION_COOKIE = "taste_session";
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 export interface SessionPayload {
@@ -50,6 +52,7 @@ export function verifySessionValue(
     if (payload.exp <= now) return null;
     return payload;
   } catch {
+    // Malformed payloads are rejected as signed-out, never thrown at a route.
     return null;
   }
 }

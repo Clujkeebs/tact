@@ -226,7 +226,7 @@ export const LAYOUT_PATTERNS: LayoutPatternSeed[] = [
       Give your agent taste
     </h1>
     <p class="mt-5 max-w-lg text-pretty text-lg text-white/60">
-      Six tools for type, colour, copy, imagery, layout and CRO — returned as JSON your agent can act on.
+      Tools for type, colour, copy, imagery, layout and CRO — returned as JSON your agent can act on.
     </p>
     <div class="mt-8 flex flex-wrap gap-3">
       <a href="/signup" class="rounded-full bg-white px-5 py-3 text-sm font-medium text-black">Get an API key</a>

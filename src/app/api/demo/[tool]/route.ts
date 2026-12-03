@@ -24,9 +24,9 @@ function millisecondsUntilUtcMidnight(now: Date): number {
   return Math.max(60_000, end - now.getTime());
 }
 
-export async function POST(request: Request, context: { params: { tool: string } }) {
+export async function POST(request: Request, context: { params: Promise<{ tool: string }> }) {
   try {
-    const tool = context.params.tool;
+    const tool = (await context.params).tool;
     if (!TOOL_NAMES.includes(tool as ToolName)) {
       throw new NotFoundError(`Unknown tool "${tool}".`);
     }

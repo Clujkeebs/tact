@@ -77,7 +77,7 @@ export function InstallTabs({ baseUrl }: { baseUrl: string }) {
         </div>
         <CopyButton value={active.code} label="Copy" />
       </div>
-      <pre className="overflow-x-auto bg-background/60 p-4 font-mono text-[12px] leading-relaxed text-ink/85">
+      <pre tabIndex={0} className="overflow-x-auto bg-background/60 p-4 font-mono text-[12px] leading-relaxed text-ink/85">
         <code>{active.code}</code>
       </pre>
       <p className="border-t border-line/40 px-4 py-2.5 text-xs text-muted">{active.note}</p>

@@ -4,10 +4,9 @@ import { supabaseConfig } from "../env";
 /**
  * Email one-time-code auth through Supabase.
  *
- * We deliberately use the 6-digit OTP flow instead of magic links: no redirect
- * URL to configure, no PKCE verifier cookie, and it works identically from a
- * phone, a CLI, or a preview deployment. Supabase sends the email (configure SMTP
- * in the dashboard for production volume).
+ * Deployment requirement (see README): `signInWithOtp` sends the project's
+ * "Magic Link" template, which must contain {{ .Token }} or the email arrives
+ * without the code this flow verifies. Custom SMTP is required too.
  */
 
 export interface SupabaseAuthUser {

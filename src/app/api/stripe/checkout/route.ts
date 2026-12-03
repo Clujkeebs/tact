@@ -2,7 +2,7 @@ import { errorResponse, isSameOrigin, json, preflight, readJson } from "@/lib/ap
 import { getSessionUser } from "@/lib/auth/server";
 import { runCheckoutFlow, type BillingStripe } from "@/lib/billing/checkout-flow";
 import { getStripe, priceIdForPlan } from "@/lib/billing/stripe";
-import { appUrl } from "@/lib/env";
+import { appUrl, stripeReadiness } from "@/lib/env";
 import { AuthError, ServiceError, ValidationError } from "@/lib/errors";
 import { isPlan } from "@/lib/plans";
 import { getStore } from "@/lib/store";
@@ -18,10 +18,11 @@ export async function POST(request: Request) {
     if (!user) throw new AuthError("Sign in to subscribe.");
 
     const stripe = getStripe();
-    if (!stripe) {
+    const readiness = stripeReadiness();
+    if (!stripe || !readiness.ready) {
       throw new ServiceError(
         "billing_unconfigured",
-        "Billing is not configured on this deployment. Set STRIPE_SECRET_KEY and the price ids.",
+        `Billing is not fully configured on this deployment. Missing ${readiness.missing.join(", ")}.`,
         503,
       );
     }

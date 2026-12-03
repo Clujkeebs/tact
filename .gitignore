@@ -5,13 +5,18 @@ build/
 dist/
 coverage/
 
-# local secrets
+# local secrets and Vercel project link
 .env
+.vercel/
 .env.local
 .env*.local
 
 # local dev datastore (JSON driver)
 .data/
+
+# generated test/CLI state
+test-results/
+supabase/.temp/
 
 # misc
 .DS_Store

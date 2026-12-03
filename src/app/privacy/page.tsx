@@ -1,0 +1,243 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Breadcrumbs } from "@/components/breadcrumbs";
+import { JsonLd } from "@/components/json-ld";
+import { SiteFooter } from "@/components/site-footer";
+import { SiteNav } from "@/components/site-nav";
+import { breadcrumbSchema, breadcrumbs, metadataFor, PAGE_SEO } from "@/lib/seo";
+
+export const metadata: Metadata = metadataFor(PAGE_SEO.privacy);
+
+const crumbs = breadcrumbs([{ name: "Privacy", path: "/privacy" }]);
+
+const COOKIES = [
+  {
+    name: "taste_session",
+    purpose: "Keeps you signed in to the dashboard.",
+    life: "30 days",
+    kind: "Essential",
+  },
+  {
+    name: "taste_analytics_consent",
+    purpose: "Remembers whether you allowed product analytics.",
+    life: "180 days",
+    kind: "Preference",
+  },
+];
+
+export default function PrivacyPage() {
+  return (
+    <>
+      <SiteNav />
+      <main>
+        <section className="relative overflow-hidden border-b border-line/30">
+          <div className="grid-bg absolute inset-0 opacity-20" aria-hidden="true" />
+          <div className="container-page relative py-12 lg:py-16">
+            <Breadcrumbs items={crumbs} />
+            <div className="mt-8 max-w-3xl">
+              <p className="eyebrow">Privacy</p>
+              <h1 className="mt-3 font-heading text-4xl font-semibold tracking-tight sm:text-5xl">
+                Privacy, cookies and analytics consent.
+              </h1>
+              <p className="mt-4 text-lg leading-relaxed text-muted">
+                The short version: the API needs an email, a key digest and usage counts. Analytics is four product
+                events, first-party, and off until you allow it.
+              </p>
+              <p className="mt-4 font-mono text-[10.5px] uppercase tracking-wide text-muted">
+                Effective 2 December 2026
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <div className="container-page grid gap-12 py-12 lg:grid-cols-[minmax(0,1fr)_260px]">
+          <div className="prose-taste min-w-0 max-w-3xl">
+            <h2>Who operates this deployment</h2>
+            <p>
+              Taste is a design and conversion intelligence API. The operator of the deployment you are using is the
+              data controller for account and usage data. Privacy questions and deletion requests go to{" "}
+              <a href="mailto:privacy@taste.example" className="text-ink link-underline">
+                privacy@taste.example
+              </a>
+              .
+            </p>
+
+            <h2>What we collect</h2>
+            <ul>
+              <li>
+                <strong className="text-ink">Account data.</strong> Your email address, the date the account was
+                created and your plan. If you pay, Stripe is the processor and we store the Stripe customer and
+                subscription identifiers — never card details.
+              </li>
+              <li>
+                <strong className="text-ink">API keys.</strong> Only an HMAC-SHA256 digest, a short prefix and the
+                last four characters. The plaintext key is shown once and never stored.
+              </li>
+              <li>
+                <strong className="text-ink">Usage data.</strong> One row per tool call: tool name, latency, token
+                counts, whether it was a cache hit, whether it was billable, and the month. This is what the quota and
+                your dashboard are built from.
+              </li>
+              <li>
+                <strong className="text-ink">Analytics events.</strong> Only after consent: signup, first API call,
+                upgrade click and upgrade success. Event rows contain an event name, your account id (if signed in),
+                and a small set of product properties such as the tool or plan. They do not contain the content you
+                send to a tool, and we do not store your IP address with them.
+              </li>
+              <li>
+                <strong className="text-ink">Tool input.</strong> Inputs are hashed to build a cache key. The cache
+                stores tool output, not your raw request. Copy briefs are sent to Anthropic only when you call
+                optimize_copy and an API key is configured.
+              </li>
+            </ul>
+
+            <h2>Cookies</h2>
+            <p>We set two first-party cookies. There are no advertising or cross-site cookies.</p>
+            <div className="not-prose my-5 overflow-x-auto rounded-xl border border-line/40">
+              <table className="w-full min-w-[560px] text-left text-sm">
+                <thead className="bg-surface/60 font-mono text-[10px] uppercase tracking-wide text-muted">
+                  <tr>
+                    <th scope="col" className="px-3 py-2.5 font-normal">
+                      Cookie
+                    </th>
+                    <th scope="col" className="px-3 py-2.5 font-normal">
+                      Purpose
+                    </th>
+                    <th scope="col" className="px-3 py-2.5 font-normal">
+                      Life
+                    </th>
+                    <th scope="col" className="px-3 py-2.5 font-normal">
+                      Type
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {COOKIES.map((cookie) => (
+                    <tr key={cookie.name} className="border-t border-line/30 align-top">
+                      <td className="px-3 py-2.5 font-mono text-[11.5px] text-ink">{cookie.name}</td>
+                      <td className="px-3 py-2.5 text-muted">{cookie.purpose}</td>
+                      <td className="px-3 py-2.5 text-muted">{cookie.life}</td>
+                      <td className="px-3 py-2.5 text-muted">{cookie.kind}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <h2>Analytics, only after consent</h2>
+            <p>
+              The banner appears on your first visit. If you choose “Allow analytics”, the site records four
+              first-party events so we can see where signup, activation and upgrades leak. If you choose “No thanks”,
+              no events are sent or stored. Nothing is buffered before you decide.
+            </p>
+            <p>
+              Consent is stored in the preference cookie for 180 days and, when you are signed in, on your account.
+              The account flag exists because API calls from an agent carry no browser cookie; it lets those
+              server-side events honour the same choice. Declining analytics does not change your quota, your key or
+              any tool output.
+            </p>
+            <p>
+              You can change your mind at any time with{" "}
+              <strong className="text-ink">Cookie settings</strong> in the footer. Choosing “No thanks” turns the
+              events off from that point; it does not delete events already recorded.
+            </p>
+
+            <h2>Processors</h2>
+            <ul>
+              <li>
+                <strong className="text-ink">Hosting and database.</strong> The deployment runs on a hosting provider;
+                when configured, accounts and usage live in Supabase (Postgres).
+              </li>
+              <li>
+                <strong className="text-ink">Stripe.</strong> Checkout, subscriptions, invoices and the customer
+                portal. Stripe handles payment data under its own privacy terms.
+              </li>
+              <li>
+                <strong className="text-ink">Anthropic.</strong> Receives the copy brief only when optimize_copy runs
+                with a configured key.
+              </li>
+              <li>
+                <strong className="text-ink">Google Fonts.</strong> The site self-hosts its own typefaces. The live demo
+                on the home page loads a preview font stylesheet from Google Fonts only when you run it.
+              </li>
+            </ul>
+
+            <h2>Retention</h2>
+            <p>
+              Account and usage data are kept while the account is active. Cache entries expire on their own — between
+              one hour and 30 days depending on the tool. If an account is deleted, its keys, subscription record and
+              usage rows are removed. Analytics events are retained without the account link (the schema sets the
+              user id to null), so aggregate funnel counts stay correct; they contain no email, key or tool input.
+              Billing records may be retained where a legal or accounting obligation requires it.
+            </p>
+
+            <h2>Your choices and rights</h2>
+            <ul>
+              <li>Withdraw analytics consent at any time from the footer.</li>
+              <li>Request a copy of your account data, or its deletion, by email.</li>
+              <li>Rotate or revoke API keys from the dashboard at any time.</li>
+              <li>
+                Cancel a subscription from the Stripe customer portal; access continues to the end of the paid period.
+              </li>
+            </ul>
+
+            <h2>Children</h2>
+            <p>
+              The API is a developer tool and is not directed at children under 16. We do not knowingly collect data
+              from them.
+            </p>
+
+            <h2>Changes</h2>
+            <p>
+              If this policy changes materially, the effective date above changes and signed-in users see a notice in
+              the dashboard. Continuing to use the API after a change means you accept the updated policy.
+            </p>
+
+            <p className="not-prose mt-10 rounded-xl border border-line/40 bg-surface/60 p-4 text-sm leading-relaxed text-muted">
+              This page describes how the software behaves. Before charging real customers, the operator should have
+              it reviewed for the jurisdictions it sells into and replace the contact address with a monitored
+              mailbox. See <Link href="/docs" className="text-ink link-underline">the docs</Link> for the technical
+              data model.
+            </p>
+          </div>
+
+          <aside className="lg:sticky lg:top-24 lg:self-start">
+            <div className="border-t border-line/30 pt-5">
+              <p className="eyebrow">On this page</p>
+              <ul className="mt-3 space-y-2 text-sm text-muted">
+                <li>What we collect</li>
+                <li>Cookies</li>
+                <li>Analytics consent</li>
+                <li>Processors</li>
+                <li>Retention</li>
+                <li>Your rights</li>
+              </ul>
+            </div>
+            <div className="mt-8 border-t border-line/30 pt-5">
+              <p className="eyebrow">Related</p>
+              <ul className="mt-3 space-y-2 text-sm">
+                <li>
+                  <Link href="/docs" className="text-muted transition hover:text-ink">
+                    API documentation
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/pricing" className="text-muted transition hover:text-ink">
+                    Pricing
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/blog" className="text-muted transition hover:text-ink">
+                    Blog
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          </aside>
+        </div>
+      </main>
+      <SiteFooter />
+      <JsonLd data={breadcrumbSchema([{ name: "Privacy", path: "/privacy" }])} />
+    </>
+  );
+}

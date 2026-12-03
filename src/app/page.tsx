@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { InstallTabs } from "@/components/install-tabs";
 import { LiveDemo } from "@/components/live-demo";
@@ -8,9 +9,12 @@ import { COPY_FORMULAS } from "@/data/copy-formulas";
 import { FONT_PAIRS } from "@/data/font-pairs";
 import { LAYOUT_PATTERNS } from "@/data/layout-patterns";
 import { PALETTES } from "@/data/palettes";
-import { appUrl } from "@/lib/env";
+import { appUrl, stripeReadiness } from "@/lib/env";
+import { metadataFor, PAGE_SEO } from "@/lib/seo";
 import { AUDIT_RULE_COUNT } from "@/lib/tools/audit-page";
-import type { ToolName } from "@/lib/tools";
+import { TOOL_LIST, type ToolName } from "@/lib/tools";
+
+export const metadata: Metadata = metadataFor(PAGE_SEO.home);
 
 const TOOL_META: Record<ToolName, { verb: string; blurb: string; sample: string }> = {
   pick_fonts: {
@@ -97,10 +101,11 @@ const FAQ = [
 
 export default function HomePage() {
   const base = appUrl();
+  const billingEnabled = stripeReadiness().ready;
 
   const session = `$ claude mcp add --transport http taste ${base}/api/mcp
 
-  ✓ connected · 6 tools
+  ✓ connected · ${TOOL_LIST.length} tools
 
 > pick_fonts
   { "vibe": "technical, editorial",
@@ -149,7 +154,7 @@ export default function HomePage() {
               </h1>
 
               <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
-                Taste is the design and conversion intelligence API for coding agents. Six tools return structured
+                Taste is the design and conversion intelligence API for coding agents. The tools return structured
                 JSON for type, colour, copy, imagery, layout and CRO — WCAG-checked, cacheable, and ready to apply.
               </p>
 
@@ -180,7 +185,7 @@ export default function HomePage() {
                     illustrative
                   </span>
                 </div>
-                <pre className="max-h-[430px] w-full max-w-full overflow-auto p-5 font-mono text-[11.5px] leading-relaxed text-ink/85">
+                <pre tabIndex={0} className="max-h-[430px] w-full max-w-full overflow-auto p-5 font-mono text-[11.5px] leading-relaxed text-ink/85">
                   <code>{session}</code>
                 </pre>
               </div>
@@ -232,9 +237,22 @@ export default function HomePage() {
               ))}
             </div>
 
-            <p className="mt-6 font-mono text-[11px] uppercase tracking-wide text-muted">
-              + {LAYOUT_PATTERNS.length} layout patterns · {COPY_FORMULAS.length} copy formulas · one key
-            </p>
+            <div className="mt-6 flex flex-col gap-3 border-t border-line/30 pt-5 sm:flex-row sm:items-center sm:justify-between">
+              <p className="font-mono text-[11px] uppercase tracking-wide text-muted">
+                + {LAYOUT_PATTERNS.length} layout patterns · {COPY_FORMULAS.length} copy formulas · one key
+              </p>
+              <p className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+                <Link href="/font-pairing-generator" className="text-muted transition hover:text-ink">
+                  Font pairing generator
+                </Link>
+                <Link href="/color-palette-generator" className="text-muted transition hover:text-ink">
+                  Palette generator
+                </Link>
+                <Link href="/landing-page-audit" className="text-muted transition hover:text-ink">
+                  Page audit
+                </Link>
+              </p>
+            </div>
           </div>
         </section>
 
@@ -363,11 +381,11 @@ export default function HomePage() {
               </p>
             </div>
             <div className="mt-12">
-              <PricingCards billingEnabled />
+              <PricingCards billingEnabled={billingEnabled} />
             </div>
             <p className="mt-6 text-center text-xs text-muted">
-              Every plan includes all six tools, REST and MCP. Builder adds unlimited{" "}
-              <code className="font-mono text-ink">audit_page</code> and priority support.
+              Every plan includes every tool, REST and MCP. Builder adds priority support and the
+              highest self-serve quota.
             </p>
           </div>
         </section>

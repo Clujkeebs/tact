@@ -6,6 +6,7 @@ import type { Plan } from "./types";
  * Quotas are monthly, per account, and attributed to the API key that made the
  * call (see usage_logs). The numbers here are the single source of truth for
  * enforcement, the pricing page, the docs and the upgrade message an agent sees.
+ * Tool-specific gates live on the registry and are derived in `tool-plans.ts`.
  */
 export interface PlanLimits {
   id: Plan;
@@ -13,8 +14,6 @@ export interface PlanLimits {
   priceMonthly: number;
   callsPerMonth: number;
   rateLimitPerMinute: number;
-  /** Builder gets unlimited audit_page */
-  unlimitedTools: string[];
   priority: boolean;
   tagline: string;
   features: string[];
@@ -27,12 +26,11 @@ export const PLANS: Record<Plan, PlanLimits> = {
     priceMonthly: 0,
     callsPerMonth: 50,
     rateLimitPerMinute: 30,
-    unlimitedTools: [],
     priority: false,
     tagline: "Evaluate the whole toolkit",
     features: [
       "50 calls / month",
-      "All six tools",
+      "All tools",
       "Full JSON + MCP access",
       "Community support",
     ],
@@ -43,12 +41,11 @@ export const PLANS: Record<Plan, PlanLimits> = {
     priceMonthly: 9,
     callsPerMonth: 2000,
     rateLimitPerMinute: 120,
-    unlimitedTools: [],
     priority: false,
     tagline: "For one agent, in production",
     features: [
       "2,000 calls / month",
-      "All six tools",
+      "All tools",
       "Cache hits are free",
       "Email support, 2 business days",
     ],
@@ -59,12 +56,10 @@ export const PLANS: Record<Plan, PlanLimits> = {
     priceMonthly: 29,
     callsPerMonth: 10000,
     rateLimitPerMinute: 300,
-    unlimitedTools: ["audit_page"],
     priority: true,
     tagline: "For teams shipping with agents",
     features: [
       "10,000 calls / month",
-      "audit_page unlimited",
       "Priority rate limit (300/min) + support",
       "All tools, all endpoints",
     ],
@@ -79,11 +74,6 @@ export function planLimits(plan: Plan): PlanLimits {
 
 export function isPlan(value: unknown): value is Plan {
   return value === "free" || value === "pro" || value === "builder";
-}
-
-/** Tools that never consume quota on a given plan. */
-export function isUnlimitedTool(plan: Plan, tool: string): boolean {
-  return planLimits(plan).unlimitedTools.includes(tool);
 }
 
 /** Human label used in emails, the dashboard and tool responses. */

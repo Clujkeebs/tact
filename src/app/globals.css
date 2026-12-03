@@ -77,6 +77,39 @@
       linear-gradient(to bottom, color-mix(in srgb, var(--color-border) 22%, transparent) 1px, transparent 1px);
     background-size: 64px 64px;
   }
+
+  /* Long-form article rhythm, without pulling in a typography plugin. */
+  .prose-taste {
+    @apply text-[15.5px] leading-[1.75] text-muted;
+  }
+
+  .prose-taste > p {
+    @apply mt-4;
+  }
+
+  .prose-taste h2 {
+    @apply mt-10 font-heading text-2xl font-semibold tracking-tight text-ink;
+  }
+
+  .prose-taste h3 {
+    @apply mt-7 font-heading text-lg font-semibold tracking-tight text-ink;
+  }
+
+  .prose-taste ul {
+    @apply mt-4 list-disc space-y-2 pl-5 marker:text-accent;
+  }
+
+  .prose-taste ol {
+    @apply mt-4 list-decimal space-y-2 pl-5 marker:text-muted;
+  }
+
+  .prose-taste strong {
+    @apply font-medium text-ink;
+  }
+
+  .prose-taste a {
+    @apply text-ink;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

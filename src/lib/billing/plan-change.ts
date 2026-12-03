@@ -1,4 +1,4 @@
-import type { Plan, SubscriptionRecord, SubscriptionStatus } from "../types";
+import type { Plan, SubscriptionRecord } from "../types";
 import { PLAN_ORDER } from "../plans";
 
 /**

@@ -2,6 +2,7 @@ import { authenticateApiRequest, errorResponse, json, preflight } from "@/lib/ap
 import { appUrl, stripeConfig } from "@/lib/env";
 import { displayKey } from "@/lib/keys";
 import { planLabel, planLimits } from "@/lib/plans";
+import { unlimitedToolsFor } from "@/lib/tool-plans";
 import { getStore } from "@/lib/store";
 import { currentPeriod, getQuota, usageMeta } from "@/lib/usage";
 
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
         limits: {
           calls_per_month: limits.callsPerMonth,
           rate_limit_per_minute: limits.rateLimitPerMinute,
-          unlimited_tools: limits.unlimitedTools,
+          unlimited_tools: unlimitedToolsFor(limits.id),
         },
         subscription_status: auth.account.subscription?.status ?? null,
         current_period_end: auth.account.subscription?.current_period_end ?? null,

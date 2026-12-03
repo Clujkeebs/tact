@@ -19,7 +19,7 @@ export function CodeBlock({
         </span>
         <CopyButton value={code} />
       </div>
-      <pre className="max-h-[520px] overflow-auto p-4 font-mono text-[12px] leading-relaxed text-ink/85">
+      <pre tabIndex={0} className="max-h-[520px] overflow-auto p-4 font-mono text-[12px] leading-relaxed text-ink/85">
         <code>{code}</code>
       </pre>
     </div>

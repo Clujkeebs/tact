@@ -152,7 +152,6 @@ export function adjustForContrast(
   let ratio = contrastRatio(foreground, background);
   if (ratio >= target) return { color: foreground.toUpperCase(), ratio, adjusted: false };
 
-  let best = foreground;
   for (let step = 1; step <= 100; step += 1) {
     const l = goDark ? Math.max(0, hsl.l - step) : Math.min(100, hsl.l + step);
     const candidate = hslToHex({ h: hsl.h, s: hsl.s, l });
@@ -162,7 +161,6 @@ export function adjustForContrast(
     }
     if (candidateRatio > ratio) {
       ratio = candidateRatio;
-      best = candidate;
     }
   }
   const fallback = goDark ? "#000000" : "#FFFFFF";

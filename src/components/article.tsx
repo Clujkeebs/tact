@@ -1,0 +1,126 @@
+import Link from "next/link";
+import type { Block, BlogPost, Inline } from "@/content/blog";
+
+function InlineContent({ children }: { children: Inline[] }) {
+  return (
+    <>
+      {children.map((child, index) => {
+        if (typeof child === "string") return <span key={index}>{child}</span>;
+        if (child.href.startsWith("/")) {
+          return (
+            <Link key={index} href={child.href} className="link-underline text-ink">
+              {child.text}
+            </Link>
+          );
+        }
+        return (
+          <a
+            key={index}
+            href={child.href}
+            className="link-underline text-ink"
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            {child.text}
+          </a>
+        );
+      })}
+    </>
+  );
+}
+
+export function ArticleBody({ blocks }: { blocks: Block[] }) {
+  return (
+    <div className="prose-taste">
+      {blocks.map((block, index) => {
+        switch (block.type) {
+          case "h2":
+            return <h2 key={index}>{block.text}</h2>;
+          case "h3":
+            return <h3 key={index}>{block.text}</h3>;
+          case "p":
+            return (
+              <p key={index}>
+                <InlineContent>{block.children}</InlineContent>
+              </p>
+            );
+          case "ul":
+            return (
+              <ul key={index}>
+                {block.items.map((item, itemIndex) => (
+                  <li key={itemIndex}>
+                    <InlineContent>{item}</InlineContent>
+                  </li>
+                ))}
+              </ul>
+            );
+          case "ol":
+            return (
+              <ol key={index}>
+                {block.items.map((item, itemIndex) => (
+                  <li key={itemIndex}>
+                    <InlineContent>{item}</InlineContent>
+                  </li>
+                ))}
+              </ol>
+            );
+          case "code":
+            return (
+              <figure key={index} className="not-prose my-6 overflow-hidden rounded-xl border border-line/40">
+                {block.title ? (
+                  <figcaption className="border-b border-line/40 bg-surface/60 px-4 py-2 font-mono text-[10px] uppercase tracking-wide text-muted">
+                    {block.title}
+                  </figcaption>
+                ) : null}
+                <pre tabIndex={0} className="overflow-x-auto bg-background/80 p-4 font-mono text-[12px] leading-relaxed text-ink/85">
+                  <code>{block.code}</code>
+                </pre>
+              </figure>
+            );
+          case "quote":
+            return (
+              <blockquote key={index} className="not-prose my-6 border-l-2 border-accent pl-4 text-lg leading-relaxed text-ink">
+                {block.text}
+              </blockquote>
+            );
+          case "callout":
+            return (
+              <aside key={index} className="not-prose my-6 rounded-xl border border-accent/30 bg-accent/5 p-4">
+                <p className="font-mono text-[10px] uppercase tracking-wide text-accent">{block.title}</p>
+                <p className="mt-2 text-sm leading-relaxed text-muted">{block.body}</p>
+              </aside>
+            );
+          default:
+            return null;
+        }
+      })}
+    </div>
+  );
+}
+
+export function PostCard({ post, featured = false }: { post: BlogPost; featured?: boolean }) {
+  return (
+    <article className={`card group flex flex-col p-5 transition hover:border-line/70 ${featured ? "sm:p-7" : ""}`}>
+      <div className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+        <span className="text-accent">{post.tag}</span>
+        <span aria-hidden="true" className="text-line">
+          /
+        </span>
+        <span>{post.readingMinutes} min read</span>
+      </div>
+      <h3 className={`mt-3 font-heading font-semibold tracking-tight ${featured ? "text-2xl sm:text-3xl" : "text-lg"}`}>
+        <Link href={`/blog/${post.slug}`} className="transition group-hover:text-accent">
+          {post.title}
+        </Link>
+      </h3>
+      <p className={`mt-2 flex-1 leading-relaxed text-muted ${featured ? "max-w-2xl text-base" : "text-sm"}`}>
+        {post.excerpt}
+      </p>
+      <p className="mt-4 font-mono text-[10px] uppercase tracking-wide text-muted">
+        <Link href={`/blog/${post.slug}`} className="transition hover:text-ink">
+          Read the post →
+        </Link>
+      </p>
+    </article>
+  );
+}

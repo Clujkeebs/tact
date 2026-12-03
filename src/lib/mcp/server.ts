@@ -22,6 +22,7 @@ export interface McpContext {
   apiKeyId: string | null;
   plan: Plan;
   appUrl: string;
+  analyticsConsent?: boolean;
   now?: Date;
 }
 
@@ -99,6 +100,7 @@ export function createTasteMcpServer(context: McpContext): McpServer {
             apiKeyId: context.apiKeyId,
             plan: context.plan,
             appUrl: context.appUrl,
+            analyticsConsent: context.analyticsConsent === true,
             now: context.now,
           });
           return {

@@ -96,7 +96,6 @@ export function harmonizeRoles(input: Roles): {
 
 function scorePalette(seed: PaletteSeed, input: Input): number {
   const moodTokens = input.mood ? tokenize(input.mood) : [];
-  const industryTokens = input.industry ? tokenize(input.industry) : [];
   let score = 0;
 
   if (input.mood) {

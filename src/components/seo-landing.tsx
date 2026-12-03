@@ -1,0 +1,250 @@
+import Link from "next/link";
+import { getPost } from "@/content/blog";
+import type { SeoPage } from "@/content/seo-pages";
+import { getSeoPage, seoPath } from "@/content/seo-pages";
+import { breadcrumbSchema, breadcrumbs } from "@/lib/seo";
+import { Breadcrumbs } from "./breadcrumbs";
+import { JsonLd } from "./json-ld";
+import { PostCard } from "./article";
+import { SiteFooter } from "./site-footer";
+import { SiteNav } from "./site-nav";
+
+/** Shared layout for the three tool landing pages. */
+export function SeoLanding({ page }: { page: SeoPage }) {
+  const crumbs = breadcrumbs([{ name: page.label, path: seoPath(page.slug) }]);
+  const posts = page.relatedPosts.map(getPost).filter((post): post is NonNullable<typeof post> => Boolean(post));
+  const siblings = page.relatedPages
+    .map(getSeoPage)
+    .filter((sibling): sibling is SeoPage => Boolean(sibling));
+
+  return (
+    <>
+      <SiteNav />
+      <main>
+        <section className="relative overflow-hidden border-b border-line/30">
+          <div className="grid-bg absolute inset-0 opacity-25" aria-hidden="true" />
+          <div className="container-page relative py-12 lg:py-16">
+            <Breadcrumbs items={crumbs} />
+            <div className="mt-8 grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
+              <div>
+                <p className="eyebrow">{page.eyebrow}</p>
+                <h1 className="mt-3 max-w-3xl font-heading text-4xl font-semibold tracking-tight sm:text-5xl">
+                  {page.h1}
+                </h1>
+                <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">{page.intro}</p>
+                <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+                  <Link href="/login?next=/dashboard" className="btn-primary">
+                    Get a free key
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                  <Link href={`/docs#${page.tool}`} className="btn-ghost">
+                    Read the {page.tool} docs
+                  </Link>
+                </div>
+                <p className="mt-4 font-mono text-[11px] uppercase tracking-wide text-muted">
+                  50 free calls · no card · MCP + REST
+                </p>
+              </div>
+
+              <div className="card overflow-hidden">
+                <div className="flex items-center justify-between border-b border-line/40 px-4 py-2.5">
+                  <span className="font-mono text-[10px] uppercase tracking-wide text-muted">Endpoint</span>
+                  <span className="rounded-full border border-line/50 px-2 py-0.5 font-mono text-[9px] uppercase tracking-wide text-accent">
+                    POST
+                  </span>
+                </div>
+                <div className="p-4">
+                  <p className="break-all font-mono text-sm text-ink">/api/v1/{page.tool}</p>
+                  <dl className="mt-4 space-y-3 text-xs">
+                    <div className="flex items-baseline justify-between gap-3 border-t border-line/25 pt-3">
+                      <dt className="text-muted">MCP tool</dt>
+                      <dd className="font-mono text-ink">{page.tool}</dd>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-3 border-t border-line/25 pt-3">
+                      <dt className="text-muted">Auth</dt>
+                      <dd className="font-mono text-ink">Bearer tsk_live_…</dd>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-3 border-t border-line/25 pt-3">
+                      <dt className="text-muted">Cache</dt>
+                      <dd className="font-mono text-ink">free on repeat</dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="border-b border-line/30 py-14">
+          <div className="container-page grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
+            <div>
+              <h2 className="font-heading text-2xl font-semibold tracking-tight">{page.output.title}</h2>
+              <ul className="mt-5 space-y-3 text-sm leading-relaxed text-muted">
+                {page.output.bullets.map((bullet) => (
+                  <li key={bullet} className="flex gap-3">
+                    <span className="mt-[3px] text-accent" aria-hidden="true">
+                      ✓
+                    </span>
+                    <span>{bullet}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <figure className="overflow-hidden rounded-xl border border-line/40">
+              <figcaption className="border-b border-line/40 bg-surface/60 px-4 py-2 font-mono text-[10px] uppercase tracking-wide text-muted">
+                {page.example.title}
+              </figcaption>
+              <pre tabIndex={0} className="max-h-[430px] overflow-auto bg-background/80 p-4 font-mono text-[11.5px] leading-relaxed text-ink/85">
+                <code>{page.example.code}</code>
+              </pre>
+            </figure>
+          </div>
+        </section>
+
+        <section className="py-14">
+          <div className="container-page grid gap-12 lg:grid-cols-[0.8fr_1.2fr]">
+            <div className="lg:sticky lg:top-24 lg:self-start">
+              <p className="eyebrow">How it works</p>
+              <h2 className="mt-3 font-heading text-3xl font-semibold tracking-tight">
+                The thinking behind the tokens.
+              </h2>
+              <p className="mt-4 text-sm leading-relaxed text-muted">
+                One capability, explained without the marketing. Every claim here is something the tool actually
+                returns.
+              </p>
+            </div>
+            <div className="space-y-10">
+              {page.sections.map((section) => (
+                <section key={section.heading} className="border-t border-line/30 pt-8 first:border-0 first:pt-0">
+                  <h3 className="font-heading text-xl font-semibold tracking-tight text-ink">{section.heading}</h3>
+                  {section.paragraphs.map((paragraph) => (
+                    <p key={paragraph} className="mt-3 text-sm leading-relaxed text-muted">
+                      {paragraph}
+                    </p>
+                  ))}
+                  {section.bullets ? (
+                    <ul className="mt-4 space-y-2 text-sm leading-relaxed text-muted">
+                      {section.bullets.map((bullet) => (
+                        <li key={bullet} className="flex gap-3">
+                          <span className="mt-[3px] text-accent" aria-hidden="true">
+                            —
+                          </span>
+                          <span>{bullet}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {section.links ? (
+                    <p className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+                      {section.links.map((entry) => (
+                        <Link key={entry.href} href={entry.href} className="text-accent link-underline">
+                          {entry.text}
+                        </Link>
+                      ))}
+                    </p>
+                  ) : null}
+                </section>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {posts.length > 0 ? (
+          <section className="border-t border-line/30 py-14">
+            <div className="container-page">
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <p className="eyebrow">Related reading</p>
+                  <h2 className="mt-2 font-heading text-2xl font-semibold tracking-tight">
+                    Go deeper before you ship.
+                  </h2>
+                </div>
+                <Link href="/blog" className="text-sm text-accent link-underline">
+                  All posts
+                </Link>
+              </div>
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                {posts.map((post) => (
+                  <PostCard key={post.slug} post={post} />
+                ))}
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        <section className="border-t border-line/30 py-14">
+          <div className="container-page grid gap-10 lg:grid-cols-[0.7fr_1.3fr]">
+            <div>
+              <p className="eyebrow">Questions</p>
+              <h2 className="mt-2 font-heading text-2xl font-semibold tracking-tight">The short answers.</h2>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                Need the exact schema?{" "}
+                <Link href={`/docs#${page.tool}`} className="text-ink link-underline">
+                  The docs are generated from it.
+                </Link>
+              </p>
+            </div>
+            <div className="divide-y divide-line/30 border-y border-line/30">
+              {page.faqs.map((faq) => (
+                <details key={faq.q} className="group py-4">
+                  <summary className="flex cursor-pointer list-none items-start justify-between gap-4 text-sm font-medium text-ink">
+                    {faq.q}
+                    <span className="mt-0.5 font-mono text-muted transition group-open:rotate-45" aria-hidden="true">
+                      +
+                    </span>
+                  </summary>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">{faq.a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {siblings.length > 0 ? (
+          <section className="border-t border-line/30 py-14">
+            <div className="container-page">
+              <p className="eyebrow">Other tools</p>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                {siblings.map((sibling) => (
+                  <Link
+                    key={sibling.slug}
+                    href={seoPath(sibling.slug)}
+                    className="card group flex flex-col p-5 transition hover:border-line/70"
+                  >
+                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">{sibling.eyebrow}</p>
+                    <h3 className="mt-2 font-heading text-lg font-semibold tracking-tight group-hover:text-accent">
+                      {sibling.h1}
+                    </h3>
+                    <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted">{sibling.intro}</p>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        <section className="relative overflow-hidden border-t border-line/30 bg-surface/40">
+          <div className="grid-bg absolute inset-0 opacity-20" aria-hidden="true" />
+          <div className="container-page relative py-14 text-center">
+            <h2 className="mx-auto max-w-2xl font-heading text-3xl font-semibold tracking-tight">
+              Give your agent this decision in one call.
+            </h2>
+            <p className="mx-auto mt-3 max-w-xl text-sm text-muted">
+              50 free calls, every tool, REST and MCP. No card, no sales call.
+            </p>
+            <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+              <Link href="/login?next=/dashboard" className="btn-primary">
+                Get an API key
+              </Link>
+              <Link href="/pricing" className="btn-ghost">
+                See pricing
+              </Link>
+            </div>
+          </div>
+        </section>
+      </main>
+      <SiteFooter />
+      <JsonLd data={breadcrumbSchema([{ name: page.label, path: seoPath(page.slug) }])} />
+    </>
+  );
+}

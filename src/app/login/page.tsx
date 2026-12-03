@@ -7,21 +7,19 @@ import { SiteNav } from "@/components/site-nav";
 import { safeNextPath } from "@/lib/auth/next-path";
 import { getSessionUser } from "@/lib/auth/server";
 import { authMode } from "@/lib/env";
+import { metadataFor, PAGE_SEO } from "@/lib/seo";
 import { AUDIT_RULE_COUNT } from "@/lib/tools/audit-page";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Sign in",
-  description: "Create or access your Taste account and API key.",
-};
+export const metadata: Metadata = metadataFor(PAGE_SEO.login);
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: { next?: string | string[] };
+  searchParams: Promise<{ next?: string | string[] }>;
 }) {
-  const next = safeNextPath(searchParams.next);
+  const next = safeNextPath((await searchParams).next);
 
   const user = await getSessionUser();
   if (user) redirect(next);

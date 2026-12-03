@@ -1,5 +1,6 @@
 import type { Plan, SubscriptionRecord, UserRecord } from "./types";
 import type { Store } from "./store/types";
+import { getStore } from "./store";
 
 /**
  * Account resolution: which plan is this user on, right now.
@@ -26,4 +27,9 @@ export interface Account {
 export async function loadAccount(store: Store, user: UserRecord): Promise<Account> {
   const subscription = await store.getSubscription(user.id);
   return { user, subscription, plan: planForSubscription(subscription) };
+}
+
+/** UI entry point: owns the store lookup so pages never import the DB layer. */
+export async function loadCurrentAccount(user: UserRecord): Promise<Account> {
+  return loadAccount(getStore(), user);
 }

@@ -1,4 +1,6 @@
 import { clientIp, errorResponse, isSameOrigin, json, readJson } from "@/lib/api/http";
+import { parseConsentCookie } from "@/lib/analytics";
+import { recordSignup } from "@/lib/analytics/server";
 import { setSessionCookie } from "@/lib/auth/server";
 import { requestEmailCode, verifyEmailCode } from "@/lib/auth/supabase";
 import { authMode, sessionSecret } from "@/lib/env";
@@ -13,7 +15,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 
 /**
  * Login in two steps, one endpoint:
- *   { email }              → sends a 6-digit code (Supabase mode) or signs in (dev mode)
+ *   { email }              → sends a one-time code (Supabase mode) or signs in (dev mode)
  *   { email, code }        → verifies the code and sets the session cookie
  */
 export async function POST(request: Request) {
@@ -40,7 +42,7 @@ export async function POST(request: Request) {
 
     // Sign-in is unauthenticated: cap it per IP, and in real-auth mode cap code
     // sends and verification attempts per email so it cannot be used to bomb an
-    // inbox or brute-force a six-digit code.
+    // inbox or brute-force a short numeric code.
     const ipLimit = checkRateLimit(`login:ip:${clientIp(request)}`, mode === "dev" ? 30 : 10, 60_000);
     if (!ipLimit.allowed) {
       throw new RateLimitError(
@@ -74,7 +76,7 @@ export async function POST(request: Request) {
           ok: true,
           mode,
           step: "code",
-          message: "We sent a 6-digit code to your email. It expires in about an hour.",
+          message: "We sent a sign-in code to your email. It expires in about an hour.",
         });
       }
 
@@ -82,15 +84,27 @@ export async function POST(request: Request) {
       if (!verified.ok) {
         return json({ ok: false, error: { code: "invalid_code", message: verified.message } }, 400);
       }
+      const existing = await store.getUserByEmail(verified.user.email);
       const user = await store.upsertUser({ email: verified.user.email, id: verified.user.id });
       await setSessionCookie(user.id);
+      await recordSignup(store, {
+        user,
+        created: !existing,
+        consent: parseConsentCookie(request.headers.get("cookie")),
+      });
       return json({ ok: true, mode, step: "done", next: "/dashboard" });
     }
 
     // Dev mode: no email verification. Only reachable outside production unless
     // ALLOW_DEV_AUTH=true is set explicitly.
+    const existing = await store.getUserByEmail(email);
     const user = await store.upsertUser({ email });
     await setSessionCookie(user.id);
+    await recordSignup(store, {
+      user,
+      created: !existing,
+      consent: parseConsentCookie(request.headers.get("cookie")),
+    });
     return json({ ok: true, mode: "dev", step: "done", next: "/dashboard" });
   } catch (error) {
     return errorResponse(error);

@@ -1,6 +1,7 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { authenticateApiRequest, CORS_HEADERS, preflight } from "@/lib/api/http";
 import { appUrl } from "@/lib/env";
+import { logSuppressed } from "@/lib/suppressed";
 import { createTasteMcpServer } from "@/lib/mcp/server";
 import { getStore } from "@/lib/store";
 
@@ -40,6 +41,7 @@ async function handle(request: Request): Promise<Response> {
     apiKeyId: auth.key.id,
     plan: auth.account.plan,
     appUrl: appUrl(),
+    analyticsConsent: auth.user.analytics_consent === true,
   });
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
@@ -53,7 +55,7 @@ async function handle(request: Request): Promise<Response> {
     return withCors(response);
   } finally {
     // JSON responses are fully constructed by now; close to release handlers.
-    await server.close().catch(() => {});
+    await server.close().catch((error) => logSuppressed("MCP server close", error));
   }
 }
 

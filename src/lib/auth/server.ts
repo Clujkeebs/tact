@@ -13,7 +13,7 @@ import {
 /** Server-only session helpers (they touch next/headers). */
 
 export async function setSessionCookie(userId: string): Promise<void> {
-  const jar = cookies();
+  const jar = await cookies();
   jar.set(SESSION_COOKIE, createSessionValue(userId, sessionSecret()), {
     httpOnly: true,
     sameSite: "lax",
@@ -24,7 +24,7 @@ export async function setSessionCookie(userId: string): Promise<void> {
 }
 
 export async function clearSessionCookie(): Promise<void> {
-  cookies().set(SESSION_COOKIE, "", {
+  (await cookies()).set(SESSION_COOKIE, "", {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -36,11 +36,12 @@ export async function clearSessionCookie(): Promise<void> {
 /** Returns the signed-in user, or null. Never throws on a bad cookie. */
 export async function getSessionUser(): Promise<UserRecord | null> {
   try {
-    const token = cookies().get(SESSION_COOKIE)?.value;
+    const token = (await cookies()).get(SESSION_COOKIE)?.value;
     const payload = verifySessionValue(token, sessionSecret());
     if (!payload) return null;
     return await getStore().getUserById(payload.uid);
   } catch {
+    // A missing, expired or forged cookie is an expected signed-out request.
     return null;
   }
 }

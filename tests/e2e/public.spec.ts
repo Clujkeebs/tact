@@ -1,0 +1,178 @@
+import { expect, test } from "@playwright/test";
+
+const ORIGIN = "http://127.0.0.1:3101";
+
+const ROUTES = [
+  { path: "/", h1: /Your agent can build a page/i },
+  { path: "/pricing", h1: /Pay for calls/i },
+  { path: "/docs", h1: /Every tool, one bearer key/i },
+  { path: "/blog", h1: /Design notes for agents that ship/i },
+  { path: "/blog/mcp-design-sequence", h1: /MCP call sequence/i },
+  { path: "/blog/landing-page-section-order", h1: /Landing page section order/i },
+  { path: "/blog/hero-copy-brief", h1: /hero copy brief/i },
+  { path: "/font-pairing-generator", h1: /Font pairing generator/i },
+  { path: "/color-palette-generator", h1: /accessible colour palette generator/i },
+  { path: "/landing-page-audit", h1: /Landing page audit/i },
+  { path: "/privacy", h1: /Privacy, cookies and analytics consent/i },
+  { path: "/login", h1: /One key\. Six decisions/i },
+];
+
+test("every public page is 200 with unique title, description and canonical", async ({ page }) => {
+  const titles = new Set<string>();
+  const descriptions = new Set<string>();
+
+  for (const route of ROUTES) {
+    const response = await page.goto(route.path, { waitUntil: "domcontentloaded" });
+    expect(response?.status(), route.path).toBe(200);
+    await expect(page.locator("h1").first(), route.path).toBeVisible();
+    await expect(page.locator("h1").first(), route.path).toHaveText(route.h1);
+
+    const title = await page.title();
+    expect(title.length, route.path).toBeGreaterThan(10);
+    expect(titles.has(title), `duplicate title on ${route.path}: ${title}`).toBe(false);
+    titles.add(title);
+
+    const description = await page.locator('meta[name="description"]').getAttribute("content");
+    expect(description, route.path).toBeTruthy();
+    expect(descriptions.has(description!), `duplicate description on ${route.path}`).toBe(false);
+    descriptions.add(description!);
+
+    const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
+    expect(canonical, route.path).toBeTruthy();
+    const parsed = new URL(canonical!);
+    expect(parsed.origin, route.path).toBe(ORIGIN);
+    expect(parsed.pathname, route.path).toBe(route.path);
+  }
+
+  expect(titles.size).toBe(ROUTES.length);
+  expect(descriptions.size).toBe(ROUTES.length);
+});
+
+test("blog posts and SEO pages expose a visible breadcrumb and a matching BreadcrumbList", async ({ page }) => {
+  const cases = [
+    {
+      path: "/blog/mcp-design-sequence",
+      labels: ["Home", "Blog", "The MCP call sequence that gives a coding agent taste"],
+      count: 3,
+    },
+    { path: "/font-pairing-generator", labels: ["Home", "Font pairing generator"], count: 2 },
+    { path: "/pricing", labels: ["Home", "Pricing"], count: 2 },
+    { path: "/docs", labels: ["Home", "Documentation"], count: 2 },
+  ];
+
+  for (const entry of cases) {
+    await page.goto(entry.path, { waitUntil: "domcontentloaded" });
+    const nav = page.getByRole("navigation", { name: "Breadcrumb" });
+    await expect(nav).toBeVisible();
+    for (const label of entry.labels) {
+      await expect(nav.getByText(label, { exact: true })).toBeVisible();
+    }
+
+    const schemas = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('script[type="application/ld+json"]')).map((script) =>
+        JSON.parse(script.textContent ?? "{}"),
+      ),
+    );
+    const breadcrumb = schemas.find((schema) => schema["@type"] === "BreadcrumbList");
+    expect(breadcrumb, entry.path).toBeTruthy();
+    expect(breadcrumb.itemListElement).toHaveLength(entry.count);
+    expect(breadcrumb.itemListElement.map((item: { position: number }) => item.position)).toEqual(
+      Array.from({ length: entry.count }, (_, index) => index + 1),
+    );
+    for (const item of breadcrumb.itemListElement) {
+      expect(item.item.startsWith(ORIGIN)).toBe(true);
+    }
+  }
+});
+
+test("blog posts link into SEO pages and the SEO pages link back", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Blog" }).click();
+  await expect(page).toHaveURL(/\/blog$/);
+
+  await page.getByRole("link", { name: /MCP call sequence/i }).first().click();
+  await expect(page).toHaveURL(/\/blog\/mcp-design-sequence$/);
+  await page.getByRole("complementary").getByRole("link", { name: "Font pairing generator" }).click();
+  await expect(page).toHaveURL(/\/font-pairing-generator$/);
+  await expect(page.locator("h1")).toHaveText(/Font pairing generator for pages your agent ships/i);
+
+  await page.getByRole("link", { name: /MCP call sequence/i }).first().click();
+  await expect(page).toHaveURL(/\/blog\/mcp-design-sequence$/);
+});
+
+test("sitemap and robots expose the public surface", async ({ request }) => {
+  const sitemap = await request.get(`${ORIGIN}/sitemap.xml`);
+  expect(sitemap.status()).toBe(200);
+  const xml = await sitemap.text();
+  for (const path of [
+    "/pricing",
+    "/docs",
+    "/blog",
+    "/blog/mcp-design-sequence",
+    "/font-pairing-generator",
+    "/color-palette-generator",
+    "/landing-page-audit",
+    "/privacy",
+  ]) {
+    expect(xml).toContain(`<loc>${ORIGIN}${path}</loc>`);
+  }
+  expect(xml).not.toContain("/dashboard");
+  expect(xml).not.toContain("/login");
+
+  const robots = await request.get(`${ORIGIN}/robots.txt`);
+  expect(robots.status()).toBe(200);
+  const txt = await robots.text();
+  expect(txt).toContain(`Sitemap: ${ORIGIN}/sitemap.xml`);
+  expect(txt).toContain("Disallow: /dashboard");
+});
+
+test("global security headers cover the app and authenticated pages", async ({ request }) => {
+  for (const path of ["/", "/login", "/dashboard"]) {
+    const response = await request.get(`${ORIGIN}${path}`, { maxRedirects: 0 });
+    const headers = response.headers();
+    expect(headers["x-frame-options"], path).toBe("DENY");
+    expect(headers["content-security-policy"], path).toContain("frame-ancestors 'none'");
+    expect(headers["strict-transport-security"], path).toContain("max-age=63072000");
+    expect(headers["permissions-policy"], path).toContain("camera=()");
+    expect(headers["x-content-type-options"], path).toBe("nosniff");
+  }
+});
+
+test("signed-out or forged dashboard requests get a real 307", async ({ request }) => {
+  const response = await request.get(`${ORIGIN}/dashboard`, { maxRedirects: 0 });
+  expect(response.status()).toBe(307);
+  expect(response.headers()["location"]).toContain("/login?next=%2Fdashboard");
+
+  const forged = await request.get(`${ORIGIN}/dashboard`, {
+    maxRedirects: 0,
+    headers: { cookie: "taste_session=forged.value" },
+  });
+  expect(forged.status()).toBe(307);
+  expect(forged.headers()["location"]).toContain("/login?next=%2Fdashboard");
+});
+
+test("unknown routes render the designed 404", async ({ page }) => {
+  const response = await page.goto("/this-page-does-not-exist", { waitUntil: "domcontentloaded" });
+  expect(response?.status()).toBe(404);
+  await expect(page.getByText("404", { exact: true })).toBeVisible();
+  await expect(page.locator("h1")).toHaveText(/never made it to production/i);
+  await expect(page.getByRole("link", { name: "Back home" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Read the docs" })).toBeVisible();
+});
+
+test("key pages have no horizontal overflow at 375px and 1440px", async ({ page }) => {
+  const paths = ["/", "/pricing", "/docs", "/blog", "/blog/mcp-design-sequence", "/font-pairing-generator", "/privacy"];
+  for (const width of [375, 1440]) {
+    await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
+    for (const path of paths) {
+      await page.goto(path, { waitUntil: "domcontentloaded" });
+      await page.waitForLoadState("load");
+      await page.evaluate(() => document.fonts.ready);
+      const overflow = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      expect(overflow.scrollWidth, `${path} at ${width}px`).toBeLessThanOrEqual(overflow.innerWidth + 1);
+    }
+  }
+});

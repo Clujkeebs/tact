@@ -20,6 +20,9 @@ export function SiteNav({ variant = "default" }: { variant?: "default" | "minima
               <Link href="/docs" className="transition hover:text-ink">
                 Docs
               </Link>
+              <Link href="/blog" className="transition hover:text-ink">
+                Blog
+              </Link>
               <Link href="/#tools" className="transition hover:text-ink">
                 Tools
               </Link>

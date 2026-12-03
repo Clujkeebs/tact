@@ -1,6 +1,7 @@
 import type Stripe from "stripe";
 import { ServiceError } from "../errors";
 import { isPlan, planLabel } from "../plans";
+import { logSuppressed } from "../suppressed";
 import type { Store } from "../store/types";
 import type { Plan, UserRecord } from "../types";
 import { decidePlanChange } from "./plan-change";
@@ -198,8 +199,8 @@ async function cancelIfUnpaid(stripe: BillingStripe, subscriptionId: string): Pr
     if (invoice?.status === "open") return;
     if (fresh.status !== "incomplete") return;
     await stripe.subscriptions.cancel(subscriptionId);
-  } catch {
-    /* already gone */
+  } catch (error) {
+    logSuppressed("unpaid subscription cancellation", error);
   }
 }
 

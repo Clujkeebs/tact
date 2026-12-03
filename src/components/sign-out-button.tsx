@@ -1,8 +1,10 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export function SignOutButton() {
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
 
   async function signOut() {
@@ -10,7 +12,8 @@ export function SignOutButton() {
     try {
       await fetch("/api/auth/signout", { method: "POST" });
     } finally {
-      window.location.href = "/";
+      router.push("/");
+      router.refresh();
     }
   }
 

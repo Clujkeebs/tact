@@ -1,50 +1,43 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ConversionEvents } from "@/components/conversion-events";
 import { DevPlanSwitch } from "@/components/dev-plan-switch";
+import { EmptyState } from "@/components/empty-state";
 import { KeyPanel } from "@/components/key-panel";
 import { PortalButton } from "@/components/portal-button";
 import { SignOutButton } from "@/components/sign-out-button";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
 import { UsageChart } from "@/components/usage-chart";
-import { loadAccount } from "@/lib/account";
+import { loadCurrentAccount } from "@/lib/account";
 import { requireUser } from "@/lib/auth/server";
-import { appUrl, authMode, stripeConfig } from "@/lib/env";
+import { appUrl, authMode, stripeReadiness } from "@/lib/env";
 import { displayKey } from "@/lib/keys";
 import { planLabel, planLimits } from "@/lib/plans";
-import { getStore } from "@/lib/store";
-import { currentPeriod, getQuota } from "@/lib/usage";
+import { unlimitedToolsFor } from "@/lib/tool-plans";
+import { metadataFor, PAGE_SEO } from "@/lib/seo";
+import { loadDashboardData } from "@/lib/dashboard";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Dashboard",
-  robots: { index: false, follow: false },
-};
+export const metadata: Metadata = metadataFor(PAGE_SEO.dashboard);
 
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: { checkout?: string };
+  searchParams: Promise<{ checkout?: string }>;
 }) {
+  const checkout = (await searchParams).checkout;
   const user = await requireUser("/dashboard");
-  const store = getStore();
-  const account = await loadAccount(store, user);
+  const account = await loadCurrentAccount(user);
   const limits = planLimits(account.plan);
-  const period = currentPeriod();
-
-  const [quota, summary, days, keys, recent] = await Promise.all([
-    getQuota(store, user.id, account.plan, "pick_fonts"),
-    store.usageSummary(user.id, period),
-    store.usageByDay(user.id, 14),
-    store.listApiKeys(user.id),
-    store.recentUsage(user.id, 8),
-  ]);
+  const unlimited = unlimitedToolsFor(account.plan);
+  const { quota, summary, days, keys, recent } = await loadDashboardData(user.id, account.plan);
 
   const activeKey = keys.find((key) => !key.revoked_at) ?? null;
   const usagePercent = Math.min(100, Math.round((quota.used / quota.limit) * 100));
   const resetDate = quota.resets_at.slice(0, 10);
-  const billingEnabled = Boolean(stripeConfig());
+  const billingEnabled = stripeReadiness().ready;
   const devMode = authMode() === "dev";
   const base = appUrl();
   const byTool = Object.entries(summary.by_tool).sort((a, b) => b[1] - a[1]);
@@ -53,6 +46,7 @@ export default async function DashboardPage({
     <>
       <SiteNav variant="minimal" />
       <main className="container-page py-10">
+        <ConversionEvents plan={account.plan} checkoutSuccess={checkout === "success"} />
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="eyebrow">Account</p>
@@ -76,7 +70,7 @@ export default async function DashboardPage({
           </div>
         </div>
 
-        {searchParams.checkout === "success" ? (
+        {checkout === "success" ? (
           <div className="mt-6 rounded-xl border border-success/40 bg-success/10 px-4 py-3 text-sm text-ink">
             Checkout complete. Your plan updates as soon as Stripe confirms the subscription — refresh in a few
             seconds.
@@ -97,6 +91,9 @@ export default async function DashboardPage({
                 style={{ width: `${usagePercent}%` }}
               />
             </div>
+            {quota.used === 0 ? (
+              <p className="mt-2 text-[11px] leading-relaxed text-muted">Your first call will appear here.</p>
+            ) : null}
           </div>
           <div className="card p-5">
             <p className="eyebrow">Remaining</p>
@@ -110,7 +107,7 @@ export default async function DashboardPage({
             <p className="mt-2 font-heading text-3xl font-semibold tracking-tight">{planLabel(account.plan)}</p>
             <p className="mt-1 text-xs text-muted">
               {limits.rateLimitPerMinute} req/min
-              {limits.unlimitedTools.length > 0 ? ` · ${limits.unlimitedTools.join(", ")} unlimited` : ""}
+              {unlimited.length > 0 ? ` · ${unlimited.join(", ")} unlimited` : ""}
             </p>
           </div>
           <div className="card p-5">
@@ -132,7 +129,20 @@ export default async function DashboardPage({
               </span>
             </div>
             <div className="mt-6">
-              <UsageChart days={days} />
+              {summary.total === 0 ? (
+                <EmptyState
+                  compact
+                  title="No calls yet"
+                  body="Create a key, then run a tool from your agent or curl. Cached and billable calls both appear here."
+                  action={
+                    <Link href="/docs#authentication" className="text-xs text-accent link-underline">
+                      Open the quickstart
+                    </Link>
+                  }
+                />
+              ) : (
+                <UsageChart days={days} />
+              )}
             </div>
             {byTool.length > 0 ? (
               <div className="mt-6 flex flex-wrap gap-2 border-t border-line/30 pt-4">
@@ -145,11 +155,7 @@ export default async function DashboardPage({
                   </span>
                 ))}
               </div>
-            ) : (
-              <p className="mt-6 border-t border-line/30 pt-4 text-sm text-muted">
-                No calls yet. Connect MCP or curl the API to see data here.
-              </p>
-            )}
+            ) : null}
           </section>
 
           {/* Plan */}
@@ -220,7 +226,13 @@ export default async function DashboardPage({
               </Link>
             </div>
             {recent.length === 0 ? (
-              <p className="mt-4 text-sm text-muted">No calls recorded yet.</p>
+              <div className="mt-4">
+                <EmptyState
+                  compact
+                  title="No calls recorded"
+                  body="The first successful tool call — cached or billable — shows up here with its latency and billing status."
+                />
+              </div>
             ) : (
               <div className="mt-4 overflow-x-auto">
                 <table className="w-full text-left text-xs">
@@ -278,11 +290,11 @@ export default async function DashboardPage({
             stateless; nothing to host.
           </p>
           <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
-            <pre className="code-block">
+            <pre tabIndex={0} className="code-block">
               <code>{`claude mcp add --transport http taste ${base}/api/mcp \\
   --header "Authorization: Bearer tsk_live_YOUR_KEY"`}</code>
             </pre>
-            <pre className="code-block">
+            <pre tabIndex={0} className="code-block">
               <code>{`curl -s ${base}/api/v1/pick_colors \\
   -H "Authorization: Bearer tsk_live_YOUR_KEY" \\
   -H "Content-Type: application/json" \\

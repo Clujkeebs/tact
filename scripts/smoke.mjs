@@ -34,7 +34,7 @@ async function request(path, { method = "GET", body, headers = {}, cookie } = {}
   try {
     json = JSON.parse(text);
   } catch {
-    /* html or empty */
+    json = null; // HTML error page or empty body; the caller checks the status.
   }
   return { response, text, json };
 }
@@ -234,7 +234,7 @@ let mcpJson = null;
 try {
   mcpJson = JSON.parse(mcpPayload ?? "");
 } catch {
-  /* handled below */
+  mcpJson = null; // The assertion below reports the malformed payload.
 }
 check("tools/call returns the JSON envelope", mcpJson?.ok === true && mcpJson?.data?.palettes?.length === 1, JSON.stringify(called.body).slice(0, 240));
 check("MCP is stateless (no session id)", !called.body?.result?.sessionId);

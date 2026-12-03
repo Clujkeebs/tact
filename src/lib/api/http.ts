@@ -2,6 +2,7 @@ import { ApiError, AuthError, RateLimitError, ValidationError } from "../errors"
 import { extractApiKey, hashApiKey, looksLikeApiKey } from "../keys";
 import { appUrl, keyPepper } from "../env";
 import { planLimits } from "../plans";
+import { logSuppressed } from "../suppressed";
 import { checkRateLimit } from "../ratelimit";
 import { UsageLimitError } from "../usage";
 import type { Account } from "../account";
@@ -250,7 +251,7 @@ export async function authenticateApiRequest(
   }
 
   // Attribution only; do not block the request on this write.
-  void store.touchApiKey(key.id).catch(() => {});
+  void store.touchApiKey(key.id).catch((error) => logSuppressed("API key last-used update", error));
 
   return {
     ok: true,
@@ -316,13 +317,13 @@ export function isSameOrigin(request: Request): boolean {
   const allowed = new Set<string>();
   try {
     allowed.add(new URL(appUrl()).origin);
-  } catch {
-    /* app URL malformed: fall through to host checks */
+  } catch (error) {
+    logSuppressed("app URL parse for same-origin check", error);
   }
   try {
     allowed.add(new URL(request.url).origin);
-  } catch {
-    /* ignore */
+  } catch (error) {
+    logSuppressed("request URL parse for same-origin check", error);
   }
 
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");

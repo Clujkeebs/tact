@@ -1,4 +1,4 @@
-import { AuthError, errorResponse, isSameOrigin, json, preflight, readJson } from "@/lib/api/http";
+import { AuthError, errorResponse, isSameOrigin, json, preflight } from "@/lib/api/http";
 import { getSessionUser } from "@/lib/auth/server";
 import { keyPepper } from "@/lib/env";
 import { generateApiKey, displayKey } from "@/lib/keys";

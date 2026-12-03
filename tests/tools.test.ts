@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { TOOL_LIST } from "../src/lib/tools";
-import { EXAMPLE_INPUTS } from "../src/lib/tools/examples";
+import { isUnlimitedTool, unlimitedToolsFor } from "../src/lib/tool-plans";
 import { auditPage } from "../src/lib/tools/audit-page";
 import { chooseImages } from "../src/lib/tools/choose-images";
 import { getLayoutPatterns } from "../src/lib/tools/layout-patterns";
@@ -71,9 +71,17 @@ const BAD_HTML = `<!doctype html>
 </html>`;
 
 describe("tool contracts", () => {
+  it("derives plan gates from the registry, not a second table", () => {
+    expect(unlimitedToolsFor("builder")).toEqual(["audit_page"]);
+    expect(unlimitedToolsFor("pro")).toEqual([]);
+    expect(isUnlimitedTool("builder", "audit_page")).toBe(true);
+    expect(isUnlimitedTool("pro", "audit_page")).toBe(false);
+    expect(isUnlimitedTool("builder", "not_a_tool")).toBe(false);
+  });
+
   it("validates every example against its published output schema", async () => {
     for (const definition of TOOL_LIST) {
-      const result = await definition.run(EXAMPLE_INPUTS[definition.name], {
+      const result = await definition.run(definition.examples[0], {
         appUrl: "http://localhost:3001",
         now: new Date("2026-12-01T00:00:00.000Z"),
         allowLlm: false,

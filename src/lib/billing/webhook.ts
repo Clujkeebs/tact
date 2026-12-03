@@ -3,6 +3,7 @@ import { ApiError } from "../errors";
 import { isPlan } from "../plans";
 import type { Plan, SubscriptionRecord, SubscriptionStatus } from "../types";
 import type { Store } from "../store/types";
+import { logSuppressed } from "../suppressed";
 import { planForPriceId } from "./stripe";
 
 /**
@@ -180,7 +181,7 @@ export async function handleStripeEvent(
     await store.completeStripeEvent(event.id);
     return outcome;
   } catch (error) {
-    await store.releaseStripeEvent(event.id).catch(() => {});
+    await store.releaseStripeEvent(event.id).catch((error) => logSuppressed("Stripe event claim release", error));
     throw error;
   }
 }

@@ -1,10 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { AnalyticsConsent } from "@/components/analytics-consent";
 import brand from "@/data/brand.generated.json";
 import { appUrl } from "@/lib/env";
+import "./fonts.css";
 import "./globals.css";
-
-const headingFontUrl = brand.font.heading.google_fonts_url;
-const bodyFontUrl = brand.font.body.google_fonts_url;
 
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl()),
@@ -13,7 +12,7 @@ export const metadata: Metadata = {
     template: "%s · Taste",
   },
   description:
-    "Taste is the design and conversion intelligence API for coding agents. Six tools return structured JSON for type, colour, copy, imagery, layout and CRO audits — WCAG-checked and cacheable.",
+    "Taste is the design and conversion intelligence API for coding agents. The tools return structured JSON for type, colour, copy, imagery, layout and CRO audits — WCAG-checked and cacheable.",
   keywords: [
     "MCP server",
     "design API",
@@ -35,7 +34,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Taste — design & conversion intelligence for AI agents",
     description:
-      "Six tools for type, colour, copy, imagery, layout and CRO audits. MCP + REST, WCAG-checked.",
+      "Tools for type, colour, copy, imagery, layout and CRO audits. MCP + REST, WCAG-checked.",
   },
   robots: { index: true, follow: true },
 };
@@ -50,17 +49,26 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className="scroll-smooth">
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        {/* The exact URLs pick_fonts returned for this site's pairing. */}
-        <link rel="stylesheet" href={headingFontUrl} />
-        <link rel="stylesheet" href={bodyFontUrl} />
+        {/* Self-hosted brand fonts: preload the two above-the-fold faces. */}
         <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+          rel="preload"
+          href="/fonts/space-grotesk-latin.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
+          href="/fonts/inter-latin.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <AnalyticsConsent />
+      </body>
     </html>
   );
 }

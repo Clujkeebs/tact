@@ -54,7 +54,7 @@ function textOf(result: unknown): string {
 }
 
 describe("MCP server", () => {
-  it("lists all six tools with schemas and descriptions", async () => {
+  it("lists every registered tool with schemas and descriptions", async () => {
     const { store, userId } = await fresh();
     const { client, server } = await connect(store, userId);
     try {

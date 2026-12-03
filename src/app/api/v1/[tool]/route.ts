@@ -1,4 +1,3 @@
-import { zodToJsonSchema } from "zod-to-json-schema";
 import { authenticateApiRequest, errorResponse, json, preflight, readJson } from "@/lib/api/http";
 import { toolEnvelope } from "@/lib/api/envelope";
 import { NotFoundError } from "@/lib/errors";
@@ -6,6 +5,7 @@ import { appUrl } from "@/lib/env";
 import { getStore } from "@/lib/store";
 import { executeTool } from "@/lib/tools/execute";
 import { isToolName, TOOL_NAMES, TOOLS, TOOL_VERSION } from "@/lib/tools";
+import { inputJsonSchema } from "@/lib/tools/json-schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,9 +35,9 @@ function rateHeaders(
   return headers;
 }
 
-export async function POST(request: Request, context: { params: { tool: string } }) {
+export async function POST(request: Request, context: { params: Promise<{ tool: string }> }) {
   try {
-    const tool = context.params.tool;
+    const tool = (await context.params).tool;
     if (!isToolName(tool)) {
       throw new NotFoundError(
         `Unknown tool "${tool}". Available tools: ${TOOL_NAMES.join(", ")}.`,
@@ -58,6 +58,7 @@ export async function POST(request: Request, context: { params: { tool: string }
       apiKeyId: auth.key.id,
       plan: auth.account.plan,
       appUrl: appUrl(),
+      analyticsConsent: auth.user.analytics_consent === true,
     });
 
     return json(toolEnvelope(result, appUrl()), 200, {
@@ -72,8 +73,8 @@ export async function POST(request: Request, context: { params: { tool: string }
 }
 
 /** Public metadata for one tool, including its JSON schema. */
-export async function GET(_request: Request, context: { params: { tool: string } }) {
-  const tool = context.params.tool;
+export async function GET(_request: Request, context: { params: Promise<{ tool: string }> }) {
+  const tool = (await context.params).tool;
   if (!isToolName(tool)) {
     return json(
       { ok: false, error: { code: "not_found", message: `Unknown tool "${tool}".`, available: TOOL_NAMES } },
@@ -81,12 +82,7 @@ export async function GET(_request: Request, context: { params: { tool: string }
     );
   }
   const definition = TOOLS[tool];
-  let inputSchema: unknown = null;
-  try {
-    inputSchema = zodToJsonSchema(definition.inputSchema, { target: "jsonSchema7", $refStrategy: "none" });
-  } catch {
-    inputSchema = null;
-  }
+  const inputSchema = inputJsonSchema(definition.inputSchema);
   return json({
     ok: true,
     name: tool,

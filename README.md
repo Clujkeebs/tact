@@ -1,6 +1,6 @@
 # Taste
 
-**Design and conversion intelligence for AI agents.** Six tools that let a coding agent make a page look designed and convert better — exposed over **MCP** (Streamable HTTP) and a plain **REST API**, returning compact JSON with the decisions, the tokens to apply, and the reasoning.
+**Design and conversion intelligence for AI agents.** Tools that let a coding agent make a page look designed and convert better — exposed over **MCP** (Streamable HTTP) and a plain **REST API**, returning compact JSON with the decisions, the tokens to apply, and the reasoning.
 
 Humans only use the website to sign up, pay, create a key, and watch usage.
 
@@ -9,11 +9,11 @@ Humans only use the website to sign up, pay, create a key, and watch usage.
 - Docs generated from the live schemas (no drift)
 - Stripe Checkout + Customer Portal + signed webhooks
 - Supabase Postgres with RLS (or a zero-dependency local JSON store)
-- 99 tests: every tool schema, quota enforcement, cache accounting, the full subscription-status matrix, checkout money-path branches and concurrency, Stripe webhook watermark/ordering/lifecycle, MCP handshake, SSRF protection
+- Unit and integration tests: every tool schema, quota enforcement, cache accounting, the full subscription-status matrix, checkout money-path branches and concurrency, Stripe webhook watermark/ordering/lifecycle, MCP handshake, SSRF protection, unique SEO metadata and breadcrumbs, consent-gated analytics, first-call dedupe, health configuration warnings and the 404/500 shells
 
 ---
 
-## The six tools
+## The tools
 
 | Tool | What it returns | Engine |
 | --- | --- | --- |
@@ -79,14 +79,14 @@ See `.env.example` for the full annotated list. Summary:
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `NEXT_PUBLIC_APP_URL` | recommended | Origin used in upgrade links, Stripe redirects and docs |
+| `NEXT_PUBLIC_APP_URL` | **production** | Origin used in upgrade links, Stripe redirects and docs; set it before `next build` or canonicals/sitemap/OG URLs keep localhost |
 | `AUTH_SECRET` | **production** | Signs session cookies. `openssl rand -base64 32` |
 | `API_KEY_PEPPER` | production | Pepper for API key HMACs (falls back to `AUTH_SECRET`) |
 | `ALLOW_DEV_AUTH` | never in prod | Enables email-only login outside dev |
 | `ALLOW_LOCAL_STORE` | never on serverless | Permits the JSON store in production on a host with a persistent disk |
-| `NEXT_PUBLIC_SUPABASE_URL` | optional | Enables Postgres + email OTP auth |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | optional | Supabase auth client |
-| `SUPABASE_SERVICE_ROLE_KEY` | optional | Server-side Postgres access |
+| `NEXT_PUBLIC_SUPABASE_URL` | **production** | Postgres + email OTP auth (health returns 503 without it) |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | **production** | Supabase auth client (health returns 503 without it) |
+| `SUPABASE_SERVICE_ROLE_KEY` | **production** | Server-side Postgres access; signup and the dashboard fail without it. Anon-key fallback is rejected by health |
 | `ANTHROPIC_API_KEY` | optional | Enables Claude for `optimize_copy` |
 | `ANTHROPIC_MODEL` | optional | Defaults to `claude-sonnet-5-5` (Sonnet 4.5 was retired 30 Nov 2026) |
 | `STRIPE_SECRET_KEY` | optional | Enables billing |
@@ -98,29 +98,21 @@ See `.env.example` for the full annotated list. Summary:
 
 ## Supabase (production DB + auth)
 
-1. Create a project at <https://supabase.com>.
-2. Run all four migrations in order: [`0001_init.sql`](supabase/migrations/0001_init.sql), [`0002_stripe_events.sql`](supabase/migrations/0002_stripe_events.sql), [`0003_checkout_locks.sql`](supabase/migrations/0003_checkout_locks.sql), then [`0004_last_event_at.sql`](supabase/migrations/0004_last_event_at.sql) (or `supabase db push`). 0002 adds webhook idempotency; 0003 adds the per-account Checkout lock; 0004 adds the webhook ordering watermark.
-3. Copy the project URL, anon key and service-role key into `.env.local`.
-4. Restart. `/api/health` should report `"storage": "supabase"` and `"auth": "supabase"`.
+Production uses Supabase for Postgres and email auth. The complete sequence — project, every migration, the `{{ .Token }}` Magic Link template, custom SMTP, the three keys and the real-signup check — is **step 1 of [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md)**, which is the single launch list; it is deliberately not duplicated here.
+
+Check the migration contract locally, with no Supabase project or credentials, via `npm run db:verify`: every migration against real PostgreSQL through PGlite, plus the schema, RLS, lock-RPC, constraint and privilege checks. For a Supabase-backed local run, put the same three keys in `.env.local` and restart; `/api/health` should then report `storage: "supabase"`.
+
+Database history: 0001 is the initial schema; 0002 adds webhook idempotency; 0003 adds the per-account Checkout lock; 0004 adds the webhook ordering watermark; 0005 adds the analytics consent flag and events table (RLS enabled, service-role only); 0006 adds the atomic monthly quota reservation RPC.
 
 **Security model.** All writes use the service-role key from trusted server code only. RLS is enabled on every table with select-only policies scoped to the signed-in user (`users` by id, every other table by user_id), so the anon key cannot read another tenant's rows. `users` is read-only to clients — the service role owns email and billing identity — so a signed-in user cannot retarget `stripe_customer_id` or change their email through PostgREST. `cache` has RLS enabled with **no** policies — service role only. API keys are stored as HMAC-SHA256 digests; the plaintext is never persisted.
 
-Auth uses Supabase email **one-time codes** (`signInWithOtp` + `verifyOtp`) rather than magic links: no redirect URL to configure and no PKCE verifier cookie. Configure custom SMTP in Supabase before real traffic — the built-in sender is heavily rate-limited.
+Auth uses Supabase email **one-time codes** (`signInWithOtp` + `verifyOtp`) rather than magic links: no redirect URL to configure and no PKCE verifier cookie. The checklist's Supabase step covers the required template edit and SMTP setup.
 
 ---
 
 ## Stripe
 
-1. Create two recurring prices: **Pro $9/month**, **Builder $29/month**.
-2. Set `STRIPE_SECRET_KEY`, `STRIPE_PRICE_PRO`, `STRIPE_PRICE_BUILDER`.
-3. Add a webhook endpoint: `{APP_URL}/api/stripe/webhook`, subscribed to:
-   - `checkout.session.completed`
-   - `customer.subscription.created`
-   - `customer.subscription.updated`
-   - `customer.subscription.deleted`
-   - `invoice.payment_failed`
-4. Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
-5. Enable the **Customer Portal** in the Stripe dashboard (Settings → Billing → Customer portal). The dashboard's "Manage billing" button opens it.
+Setup — the two recurring prices, the four environment values, the webhook subscription and the Customer Portal — is in [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md) §1 Billing, so there is one launch sequence. The webhook's behavior is described below.
 
 The webhook verifies the raw body against the signature; a bad signature returns 400 so Stripe retries. Unhandled event types return 200 so it stops retrying. `past_due` keeps access while Stripe retries the card; `canceled`/`unpaid` drop to free.
 
@@ -175,6 +167,29 @@ Then `tools/list` and `tools/call` with the same session-less POST.
 
 ---
 
+## Discovery and CLI
+
+Every capability is defined once in `src/lib/tools/` and exposed through four generated front doors:
+
+- `GET /api/v1` — public catalogue: tool list, JSON Schemas, plans, rate costs, plan gates and examples.
+- `GET /openapi.json` — OpenAPI 3.1 for every tool, including request examples and response schemas.
+- `GET /llms.txt` — the agent-readable map of tools, endpoints, plans and examples.
+- `node bin/taste.mjs` — a CLI that reads the catalogue instead of keeping its own tool list.
+
+```bash
+node bin/taste.mjs tools
+
+TASTE_API_KEY=tsk_live_... node bin/taste.mjs call pick_fonts \
+  --input '{"vibe":"technical, editorial","industry":"developer tools"}'
+
+# Read a large body (for example audit_page HTML) from a file
+TASTE_API_KEY=tsk_live_... node bin/taste.mjs call audit_page --input-file page.json
+```
+
+`--base-url` or `TASTE_BASE_URL` points the CLI at a deployment; the default is `http://localhost:3001`. The package also declares `bin.taste`, so `npm link` installs it as `taste`.
+
+---
+
 ## Metering and caching
 
 - **Free** 50 calls/month · **Pro $9** 2,000 · **Builder $29** 10,000 + unlimited `audit_page`.
@@ -200,8 +215,19 @@ Then `tools/list` and `tools/call` with the same session-less POST.
 ## Tests
 
 ```bash
-npm test          # 99 tests
+npm test          # full unit and integration suite
 npm run typecheck
+npm run lint      # ESLint 9 flat config (Next core-web-vitals + TypeScript)
+# CI workflow (development worktree only; .github/workflows/ci.yml is not committed at HEAD)
+# runs the same checks plus build and db:verify
+
+# Browser, funnel and axe checks (build with the test origin first)
+NEXT_PUBLIC_APP_URL=http://127.0.0.1:3101 npm run build
+npm run test:e2e
+npm run audit:a11y
+
+# Lighthouse needs a production server already running on 3101
+npm run audit:lighthouse
 ```
 
 Coverage highlights:
@@ -213,44 +239,35 @@ Coverage highlights:
 - `tests/portal-route.test.ts` — the dashboard portal shares one expiry/creation owner with the checkout flow: it closes open sessions before opening the portal, and returns typed 503s when Stripe is unavailable or billing is unconfigured.
 - `tests/checkout-flow.test.ts` — the injected-Stripe money path: open-invoice recovery, never cancelling a paid/processing/open invoice, cancelling extra incomplete attempts, an orphan live subscription blocking Checkout, pagination, in-place upgrade persistence and watermark advance, expiring open sessions before any non-checkout action (including the dashboard portal), a final live-subscription check under the lock, open-session reuse/expiry, completed/expired replay handling, lock TTL, and concurrent requests creating exactly one session.
 - `tests/mcp.test.ts` — `tools/list`, `tools/call`, usage-limit tool errors, validation errors.
+- `tests/openapi.test.ts` / `tests/llms.test.ts` — every registry tool appears in both generated documents with its schemas, plan gate, rate cost and first example, and the routes serve the configured origin.
+- `tests/cli.test.ts` — the CLI lists the catalogue, sends the bearer key and parsed or file-read input, and exits 2 for usage errors and 1 for API errors.
+- `tests/preflight.test.ts` — production env audit and the deployed-origin gate, including OpenAPI and llms.txt.
 - `tests/auth.test.ts` — signed session round-trip, tampering/expiry, key hashing.
+- `tests/seo.test.ts` — unique titles/descriptions across every indexable page, canonical and sitemap coverage, breadcrumb and article schema.
+- `tests/analytics.test.ts` — consent gating, event allowlist/property sanitisation, signup/first-call dedupe and the four-event funnel.
+- `tests/analytics-route.test.ts` — the consent and browser-event routes reject missing consent and unknown event names, and a signed-out `upgrade_success` is ignored.
+- `tests/error-states.test.ts` — the segment and root 500 shells render, show the digest and retry action, and never echo the internal error message.
+- `tests/analytics.test.ts` also proves a failed consent write propagates so the banner can retry instead of claiming success.
 
 ---
 
-## Launch status (2 December 2026)
+## Launch status (2 December 2026; reviewed 3 December 2026)
 
-**Earlier development-worktree verification (initial ship; not committed HEAD):** The current committed tree is not green; see the clean-checkout audit in `PROGRESS.md`.
+Taste is **not deployed yet**: this checkout has no host token and no Supabase credentials. [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md) is the single setup and verification sequence; it lists what is verified locally and what still needs real credentials (live Supabase Auth/PostgREST, a delivered OTP email, Stripe, Anthropic). The privacy copy is a product description, not legal advice: keep Stripe in test mode until a reviewed Terms page and a monitored mailbox exist.
 
-- 99 tests in 8 files, `npx tsc --noEmit`, `npm run build` and `node scripts/smoke.mjs` (35/35) on a clean server.
-- Landing, `/docs`, `/dashboard` and `/pricing` render without horizontal overflow at 1440px and 390px.
-- JSON-store sign-up → API-key rotation → REST calls → usage dashboard (billable vs cached) works end to end.
-- Billing branches run against an injected Stripe: status matrix, recovery, paid/processing invoices, in-place upgrade, unknown prices, webhook watermark, retries and concurrent checkout.
+**Committed HEAD is not green.** The local check results cited in this file were measured in the development worktree; a clean detached checkout of the shipping commit fails typecheck, lint, one SSRF unit test, the production build and Playwright because unrelated worktree files are not committed. The exact failures, and the database and quota proofs that do pass there, are in the 3 December clean-checkout audit in `PROGRESS.md`.
 
-**Requires real credentials before charging anyone:**
-
-- Supabase: apply migrations 0001–0006 and verify RLS, OTP login and the `claim_checkout_lock` function on PostgreSQL.
-- Stripe test mode: two recurring prices, webhook events, Customer Portal, a real Checkout, an in-place upgrade, and a cancelled-subscription replay. The lock SQL has not run against Postgres here.
-- Anthropic: a live `optimize_copy` call with the configured Sonnet model.
-- Vercel: environment variables, `/api/health` showing `storage: "supabase"`, `stripe: true`, `claude: true`, and the production-domain smoke test.
-
-Work through [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md) for the exact steps.
+Re-run the database contract without any credentials: `npm run db:verify`.
 
 ---
 
-## Deployment (Vercel)
+## Deployment
 
-1. Push the repo and import it in Vercel. Framework preset: Next.js.
-2. Add the environment variables above (Production + Preview). `AUTH_SECRET` and `API_KEY_PEPPER` are required.
-3. Deploy. The MCP and REST endpoints are ordinary Node route handlers — no separate service is needed, so Railway is unnecessary unless you want to host the app outside Vercel (`next start` works there too).
-4. Set the Stripe webhook URL to the production domain and re-run the health check.
-5. Verify:
-   ```bash
-   curl -s https://YOUR-APP.vercel.app/api/health
-   curl -s -X POST https://YOUR-APP.vercel.app/api/v1/pick_colors \
-     -H "Authorization: Bearer $TASTE_API_KEY" -H "Content-Type: application/json" \
-     -d '{"mood":"calm, premium","scheme":"dark"}'
-   ```
-6. Publish `LAUNCH_CHECKLIST.md` as an issue and work through it.
+Taste runs on any Node host; Vercel is the reference. The deploy sequence — environment values, the `NEXT_PUBLIC_APP_URL` build-time requirement, the deploy command, DNS and the post-deploy real-signup check — is **step 1 of [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md)**, kept in one place so it cannot drift.
+
+One command covers either side of the deploy: `npm run launch:check -- --env-file .env.production.local` audits the production values once the final origin is known, and `npm run launch:check -- --url https://YOUR-DOMAIN` verifies the live origin (health, canonical origin, security headers, sitemap/robots, sign-in page, dashboard redirect, catalogue, OpenAPI, llms.txt, REST and MCP auth gates, 404). It exits 1 on any failure and never prints a secret.
+
+Runtime: Next.js 16.5, React 19.3, Zod 4.6. `npm audit --omit=dev` is clean; the `/api/v1` JSON schemas are generated with Zod's native converter.
 
 ---
 
@@ -268,6 +285,8 @@ Changing the brief and re-running regenerates the whole visual system. The landi
 
 ## Project structure
 
+Engineering docs: [`knowledge.md`](knowledge.md) — operating rules and repo facts; [`ARCHITECTURE.md`](ARCHITECTURE.md) — decisions, compliance and gaps; [`PLAN.md`](PLAN.md) — the current slice and blockers.
+
 ```
 src/
   app/
@@ -280,6 +299,8 @@ src/
     api/
       v1/route.ts            public tool catalogue
       v1/[tool]/route.ts      REST tool execution
+      openapi.json/route.ts   generated OpenAPI 3.1
+      llms.txt/route.ts       generated agent map
       v1/me/route.ts          account + usage snapshot
       mcp/route.ts            Streamable HTTP MCP endpoint
       keys/…                  create / rotate
@@ -290,7 +311,7 @@ src/
   components/                landing, dashboard and form UI
   data/                      font pairs, palettes, layouts, copy formulas, brand
   lib/
-    tools/                   schemas, registry, executor, six tools, examples
+    tools/                   schemas, registry, executor, tool handlers, examples
     store/                   Store interface + Supabase & JSON adapters
     billing/                 Stripe client + webhook handler
     auth/                    session signing + Supabase OTP
@@ -298,9 +319,12 @@ src/
     usage.ts                 quotas, upgrade payloads
     wcag.ts                  contrast maths
     fetch-safe.ts            SSRF-safe fetcher
-supabase/migrations/             0001 init, 0002 webhook events, 0003 checkout lock, 0004 event watermark
+supabase/migrations/             0001 init, 0002 webhook events, 0003 checkout lock, 0004 event watermark, 0005 analytics, 0006 quota reservation
+bin/taste.mjs                    CLI over the public catalogue
 tests/
 scripts/generate-brand.ts
+scripts/preflight*.mjs           npm run launch:check (env, origin, CLI facade)
+scripts/verify-migrations.mjs    npm run db:verify (Postgres migration + RLS checks)
 ```
 
 ---

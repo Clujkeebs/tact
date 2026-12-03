@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { SEO_PAGES, seoPath } from "@/content/seo-pages";
+import { ConsentSettingsButton } from "./analytics-consent";
 
 export function SiteFooter() {
   return (
     <footer className="border-t border-line/30">
-      <div className="container-page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="container-page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-5">
         <div>
           <p className="font-heading text-lg font-semibold tracking-tight">taste</p>
           <p className="mt-3 max-w-[24ch] text-sm leading-relaxed text-muted">
@@ -28,6 +30,11 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
+              <Link href="/blog" className="transition hover:text-ink">
+                Blog
+              </Link>
+            </li>
+            <li>
               <Link href="/docs" className="transition hover:text-ink">
                 Documentation
               </Link>
@@ -37,6 +44,19 @@ export function SiteFooter() {
                 Dashboard
               </Link>
             </li>
+          </ul>
+        </div>
+
+        <div>
+          <p className="eyebrow">Free tools</p>
+          <ul className="mt-4 space-y-2.5 text-sm text-muted">
+            {SEO_PAGES.map((page) => (
+              <li key={page.slug}>
+                <Link href={seoPath(page.slug)} className="transition hover:text-ink">
+                  {page.label}
+                </Link>
+              </li>
+            ))}
           </ul>
         </div>
 
@@ -59,6 +79,8 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
+              {/* A JSON endpoint, not a page: a plain anchor avoids an RSC navigation. */}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
               <a href="/api/v1" className="transition hover:text-ink">
                 API catalogue
               </a>
@@ -79,11 +101,20 @@ export function SiteFooter() {
       </div>
       <div className="container-page flex flex-col gap-3 border-t border-line/30 py-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
         <p>© {new Date().getFullYear()} Taste. All rights reserved.</p>
-        <p className="font-mono">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono">
+          <Link href="/privacy" className="transition hover:text-ink">
+            privacy
+          </Link>
+          <ConsentSettingsButton />
+          <span aria-hidden="true" className="text-line">
+            /
+          </span>
           <a href="/api/health" className="transition hover:text-ink">
             status
           </a>
-          <span className="mx-2 text-line">/</span>
+          <span aria-hidden="true" className="text-line">
+            /
+          </span>
           <a href="https://modelcontextprotocol.io" className="transition hover:text-ink">
             mcp
           </a>

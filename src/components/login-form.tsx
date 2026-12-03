@@ -56,8 +56,9 @@ export function LoginForm({ mode, next }: { mode: Mode; next: string }) {
         <p className="font-medium text-ink">Sign-in is not configured.</p>
         <p className="mt-2">
           Set <code className="font-mono text-ink">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
-          <code className="font-mono text-ink">SUPABASE_SERVICE_ROLE_KEY</code>, then run the SQL migration. For local
-          development, start with <code className="font-mono text-ink">npm run dev</code>.
+          <code className="font-mono text-ink">SUPABASE_SERVICE_ROLE_KEY</code>, then apply every migration
+          (`npm run db:print`) and add <code className="font-mono text-ink">{"{{ .Token }}"}</code> to the Magic Link
+          email template. For local development, start with <code className="font-mono text-ink">npm run dev</code>.
         </p>
       </div>
     );
@@ -81,7 +82,7 @@ export function LoginForm({ mode, next }: { mode: Mode; next: string }) {
 
       {step === "code" ? (
         <label className="block">
-          <span className="eyebrow">6-digit code</span>
+          <span className="eyebrow">Code from your email</span>
           <input
             inputMode="numeric"
             autoComplete="one-time-code"

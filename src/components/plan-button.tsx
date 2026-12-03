@@ -1,6 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { markUpgradePending, trackEvent } from "@/lib/analytics/client";
 import type { Plan } from "@/lib/types";
 
 /**
@@ -19,16 +21,21 @@ export function PlanButton({
   billingEnabled: boolean;
   highlight?: boolean;
 }) {
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function checkout() {
+    // A click on an upgrade CTA is the funnel event, even when this deployment
+    // has not configured Stripe yet. Consent-gated and never blocks checkout.
+    trackEvent("upgrade_click", { plan });
     if (!billingEnabled) {
       setError("Billing is not configured on this deployment. See the README to add Stripe keys.");
       return;
     }
     setLoading(true);
     setError(null);
+    markUpgradePending();
     try {
       const response = await fetch("/api/stripe/checkout", {
         method: "POST",
@@ -37,7 +44,7 @@ export function PlanButton({
       });
       const payload = (await response.json()) as { url?: string; error?: { message?: string } };
       if (response.status === 401) {
-        window.location.href = "/login?next=/pricing";
+        router.push("/login?next=/pricing");
         return;
       }
       if (!response.ok || !payload.url) {
@@ -45,7 +52,7 @@ export function PlanButton({
         setLoading(false);
         return;
       }
-      window.location.href = payload.url;
+      window.location.assign(payload.url);
     } catch {
       setError("Network error. Try again.");
       setLoading(false);

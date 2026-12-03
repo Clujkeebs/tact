@@ -1,21 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/breadcrumbs";
+import { JsonLd } from "@/components/json-ld";
 import { PricingCards } from "@/components/pricing-cards";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
-import { loadAccount } from "@/lib/account";
+import { loadCurrentAccount } from "@/lib/account";
 import { getSessionUser } from "@/lib/auth/server";
-import { stripeConfig } from "@/lib/env";
-import { getStore } from "@/lib/store";
+import { stripeReadiness } from "@/lib/env";
+import { breadcrumbSchema, breadcrumbs, metadataFor, PAGE_SEO } from "@/lib/seo";
 import type { Plan } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Pricing",
-  description:
-    "Taste pricing: 50 free calls a month, Pro at $9 for 2,000 calls, Builder at $29 for 10,000 calls and unlimited page audits.",
-};
+export const metadata: Metadata = metadataFor(PAGE_SEO.pricing);
 
 const BILLING_FAQ = [
   {
@@ -36,16 +34,18 @@ const BILLING_FAQ = [
   },
   {
     q: "Do you offer a team plan?",
-    a: "Builder covers most teams: 10,000 calls, unlimited audits and priority support. For more than that, email support and we will size something.",
+    a: "Builder covers most teams: 10,000 calls and priority support. For more than that, email support and we will size something.",
   },
 ];
 
 export default async function PricingPage() {
   const user = await getSessionUser();
-  const store = getStore();
-  const account = user ? await loadAccount(store, user) : null;
+  // Pricing is public: without a signed-in user there is no account to load,
+  // so a missing database must not take the page down.
+  const account = user ? await loadCurrentAccount(user) : null;
   const currentPlan: Plan | undefined = account?.plan;
-  const billingEnabled = Boolean(stripeConfig());
+  const stripe = stripeReadiness();
+  const billingEnabled = stripe.ready;
 
   return (
     <>
@@ -54,12 +54,15 @@ export default async function PricingPage() {
         <section className="relative overflow-hidden border-b border-line/30">
           <div className="grid-bg absolute inset-0 opacity-20" aria-hidden="true" />
           <div className="container-page relative py-16 text-center lg:py-20">
+            <div className="mb-10 text-left">
+              <Breadcrumbs items={breadcrumbs([{ name: "Pricing", path: "/pricing" }])} />
+            </div>
             <p className="eyebrow">Pricing</p>
             <h1 className="mx-auto mt-3 max-w-3xl font-heading text-4xl font-semibold tracking-tight sm:text-5xl">
               Pay for calls. Not seats, not plans you outgrow.
             </h1>
             <p className="mx-auto mt-4 max-w-xl text-muted">
-              Every plan includes all six tools over REST and MCP. Cache hits are free. Limits are enforced per account
+              Every plan includes every tool over REST and MCP. Cache hits are free. Limits are enforced per account
               and explained inside the response your agent sees.
             </p>
           </div>
@@ -69,12 +72,33 @@ export default async function PricingPage() {
           <div className="container-page">
             {!billingEnabled ? (
               <div className="mb-6 rounded-xl border border-warning/40 bg-warning/5 px-4 py-3 text-sm text-muted">
-                <span className="font-medium text-ink">Billing is not configured on this deployment.</span> Add{" "}
-                <code className="font-mono text-ink">STRIPE_SECRET_KEY</code>,{" "}
-                <code className="font-mono text-ink">STRIPE_PRICE_PRO</code> and{" "}
-                <code className="font-mono text-ink">STRIPE_PRICE_BUILDER</code> to enable checkout.
+                <span className="font-medium text-ink">Billing is not fully configured on this deployment.</span>{" "}
+                {stripe.configured ? (
+                  <>
+                    Missing <code className="font-mono text-ink">{stripe.missing.join(", ")}</code>.
+                  </>
+                ) : (
+                  <>
+                    Add <code className="font-mono text-ink">STRIPE_SECRET_KEY</code>,{" "}
+                    <code className="font-mono text-ink">STRIPE_WEBHOOK_SECRET</code>,{" "}
+                    <code className="font-mono text-ink">STRIPE_PRICE_PRO</code> and{" "}
+                    <code className="font-mono text-ink">STRIPE_PRICE_BUILDER</code> to enable checkout.
+                  </>
+                )}
               </div>
             ) : null}
+
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="eyebrow">Plans</p>
+                <h2 className="mt-2 font-heading text-2xl font-semibold tracking-tight">
+                  Three plans, the same tools.
+                </h2>
+              </div>
+              <p className="font-mono text-[10px] uppercase tracking-wide text-muted">
+                USD · monthly · cancel anytime
+              </p>
+            </div>
 
             <PricingCards currentPlan={currentPlan} billingEnabled={billingEnabled} />
 
@@ -136,6 +160,7 @@ export default async function PricingPage() {
         </section>
       </main>
       <SiteFooter />
+      <JsonLd data={breadcrumbSchema([{ name: "Pricing", path: "/pricing" }])} />
     </>
   );
 }

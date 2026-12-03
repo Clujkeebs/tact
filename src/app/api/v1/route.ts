@@ -1,8 +1,8 @@
-import { zodToJsonSchema } from "zod-to-json-schema";
 import { json, preflight } from "@/lib/api/http";
 import { appUrl } from "@/lib/env";
 import { PLANS, PLAN_ORDER } from "@/lib/plans";
 import { TOOL_LIST, TOOL_VERSION } from "@/lib/tools";
+import { inputJsonSchema } from "@/lib/tools/json-schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,6 +27,10 @@ export async function GET() {
       auth: "Authorization: Bearer tsk_live_...",
       shape: "POST {base}/{tool} with the tool's input fields as the JSON body",
     },
+    discovery: {
+      openapi: `${base}/openapi.json`,
+      llms: `${base}/llms.txt`,
+    },
     plans: PLAN_ORDER.map((plan) => ({
       id: plan,
       name: PLANS[plan].name,
@@ -35,21 +39,16 @@ export async function GET() {
       features: PLANS[plan].features,
     })),
     tools: TOOL_LIST.map((tool) => {
-      let inputSchema: unknown = null;
-      try {
-        inputSchema = zodToJsonSchema(tool.inputSchema, {
-          target: "jsonSchema7",
-          $refStrategy: "none",
-        });
-      } catch {
-        inputSchema = null;
-      }
+      const inputSchema = inputJsonSchema(tool.inputSchema);
       return {
         name: tool.name,
         title: tool.title,
         description: tool.description,
         engine: tool.engine,
         cache_ttl_seconds: tool.cacheTtlSeconds,
+        rate_cost: tool.rateCost,
+        unlimited_plans: tool.planGate.unlimitedFor,
+        examples: tool.examples,
         input_schema: inputSchema,
         docs: `${base}/docs#${tool.name}`,
       };

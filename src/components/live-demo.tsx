@@ -213,7 +213,7 @@ export function LiveDemo() {
               <p className="text-sm text-muted">Run a call to see the exact response your agent gets.</p>
             </div>
           ) : view === "json" ? (
-            <pre className="max-h-[440px] overflow-auto rounded-lg bg-background/80 p-4 font-mono text-[11.5px] leading-relaxed text-ink/85">
+            <pre tabIndex={0} className="max-h-[440px] overflow-auto rounded-lg bg-background/80 p-4 font-mono text-[11.5px] leading-relaxed text-ink/85">
               {JSON.stringify(response.data, null, 2)}
             </pre>
           ) : pair ? (

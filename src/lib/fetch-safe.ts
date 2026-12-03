@@ -1,6 +1,7 @@
 import { lookup } from "node:dns/promises";
 import { isIP, type LookupFunction } from "node:net";
 import { Agent } from "undici";
+import { logSuppressed } from "./suppressed";
 
 /**
  * SSRF-safe HTML fetcher for `audit_page`.
@@ -49,15 +50,55 @@ function isPrivateIpv4(address: string): boolean {
   return false;
 }
 
+function ipv4FromHexPair(high: string, low: string): string | null {
+  const hi = Number.parseInt(high, 16);
+  const lo = Number.parseInt(low, 16);
+  if (!Number.isInteger(hi) || !Number.isInteger(lo) || hi < 0 || hi > 0xffff || lo < 0 || lo > 0xffff) {
+    return null;
+  }
+  return `${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`;
+}
+
+/**
+ * Pull the IPv4 address embedded in an IPv6 tail such as `127.0.0.1` or
+ * `7f00:1`. Unknown shapes are treated as private: refusing an unusual literal
+ * is safer than letting it reach the network.
+ */
+function embeddedIpv4IsPrivate(tail: string): boolean {
+  if (isIP(tail) === 4) return isPrivateIpv4(tail);
+  const parts = tail.split(":");
+  if (parts.length !== 2) return true;
+  const v4 = ipv4FromHexPair(parts[0], parts[1]);
+  return v4 ? isPrivateIpv4(v4) : true;
+}
+
 function isPrivateIpv6(address: string): boolean {
   const normalized = address.toLowerCase();
   if (normalized === "::" || normalized === "::1") return true;
   if (normalized.startsWith("fe80")) return true; // link-local
   if (normalized.startsWith("fc") || normalized.startsWith("fd")) return true; // unique local
-  if (normalized.startsWith("::ffff:")) {
-    const mapped = normalized.replace("::ffff:", "");
-    return isIP(mapped) === 4 ? isPrivateIpv4(mapped) : true;
+
+  // IPv4-mapped (::ffff:7f00:1) and IPv4-compatible (::127.0.0.1).
+  if (normalized.startsWith("::ffff:0:")) return true; // IPv4-translated
+  if (normalized.startsWith("::ffff:")) return embeddedIpv4IsPrivate(normalized.slice(7));
+  if (normalized.startsWith("::")) return embeddedIpv4IsPrivate(normalized.slice(2));
+
+  // NAT64 well-known prefix and the local-use prefix both embed IPv4.
+  if (normalized.startsWith("64:ff9b::")) {
+    return embeddedIpv4IsPrivate(normalized.slice("64:ff9b::".length));
   }
+  if (normalized.startsWith("64:ff9b:1:")) return true;
+
+  // 6to4 embeds IPv4 in the first 32 bits after 2002:.
+  if (normalized.startsWith("2002:")) {
+    const parts = normalized.split(":");
+    return parts.length < 3 || embeddedIpv4IsPrivate(`${parts[1]}:${parts[2]}`);
+  }
+
+  // Teredo addresses are rare, obsolete and encode the client IPv4 in a form
+  // that is easy to get wrong. Refuse them rather than risk a bypass.
+  if (normalized.startsWith("2001:0:") || normalized.startsWith("2001:0000:")) return true;
+
   return false;
 }
 
@@ -147,7 +188,7 @@ async function readCapped(response: Response, maxBytes: number): Promise<{ text:
     if (!value) continue;
     total += value.byteLength;
     if (total > maxBytes) {
-      await reader.cancel().catch(() => {});
+      await reader.cancel().catch((error) => logSuppressed("response body cancel", error));
       throw new UnsafeUrlError(`Page is larger than ${Math.round(maxBytes / 1024)}KB; audit a lighter page or pass HTML directly.`);
     }
     chunks.push(value);

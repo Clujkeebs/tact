@@ -17,7 +17,10 @@ export function optionalEnv(name: string): string | undefined {
 }
 
 export function appUrl(): string {
-  const explicit = optionalEnv("NEXT_PUBLIC_APP_URL") ?? optionalEnv("APP_URL");
+  const explicit =
+    optionalEnv("NEXT_PUBLIC_APP_URL") ??
+    optionalEnv("APP_URL") ??
+    optionalEnv("APP_ORIGIN");
   if (explicit) return explicit.replace(/\/$/, "");
   const vercel = optionalEnv("VERCEL_URL");
   if (vercel) return `https://${vercel.replace(/\/$/, "")}`;
@@ -55,6 +58,8 @@ export interface SupabaseEnv {
   url: string;
   anonKey: string;
   serviceRoleKey: string;
+  /** True when auth is falling back to the service-role key because no anon key is set. */
+  anonKeyIsServiceRole: boolean;
 }
 
 export function supabaseConfig(): SupabaseEnv | null {
@@ -62,7 +67,12 @@ export function supabaseConfig(): SupabaseEnv | null {
   const anonKey = optionalEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY") ?? optionalEnv("SUPABASE_ANON_KEY");
   const serviceRoleKey = optionalEnv("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceRoleKey) return null;
-  return { url, anonKey: anonKey ?? serviceRoleKey, serviceRoleKey };
+  return {
+    url,
+    anonKey: anonKey ?? serviceRoleKey,
+    serviceRoleKey,
+    anonKeyIsServiceRole: !anonKey,
+  };
 }
 
 export type StorageDriver = "supabase" | "local";
@@ -117,6 +127,30 @@ export function stripeConfig(): StripeEnv | null {
     pricePro: optionalEnv("STRIPE_PRICE_PRO") ?? null,
     priceBuilder: optionalEnv("STRIPE_PRICE_BUILDER") ?? null,
   };
+}
+
+export interface StripeReadiness {
+  /** A secret key exists, so the billing SDK can be constructed. */
+  configured: boolean;
+  /** Everything checkout, webhooks and the customer portal need is present. */
+  ready: boolean;
+  missing: string[];
+}
+
+/**
+ * Checkout needs four values. Treating a lone secret key as "billing enabled"
+ * puts a working-looking Upgrade button in front of a route that must reject
+ * every plan. Health and the pricing page use this stricter contract.
+ */
+export function stripeReadiness(): StripeReadiness {
+  const config = stripeConfig();
+  if (!config) return { configured: false, ready: false, missing: ["STRIPE_SECRET_KEY"] };
+
+  const missing: string[] = [];
+  if (!config.webhookSecret) missing.push("STRIPE_WEBHOOK_SECRET");
+  if (!config.pricePro) missing.push("STRIPE_PRICE_PRO");
+  if (!config.priceBuilder) missing.push("STRIPE_PRICE_BUILDER");
+  return { configured: true, ready: missing.length === 0, missing };
 }
 
 export function demoDailyLimit(): number {
