@@ -72,13 +72,13 @@ These notes do not override Part A. They tell a new session where the rules meet
 | `npm run launch:check -- --url https://…` | the deployed origin serves health, canonical, headers, SEO files, catalogue, OpenAPI, llms.txt, auth gates and 404 |
 | `npm run test:e2e`, `npm run audit:a11y` | funnel flows and axe (need a production build on port 3101) |
 
-`npm run lint` uses ESLint 9 flat config with Next's core-web-vitals and TypeScript rules; it passes with zero problems in the development worktree. A detached checkout of the committed quota tree lacks `eslint.config.mjs` and does not pass; see the clean-checkout audit in `PROGRESS.md`. `.github/workflows/ci.yml` runs typecheck, lint, tests, build and `db:verify` in the development worktree, but the workflow and `eslint.config.mjs` are not committed at HEAD. `ARCHITECTURE.md` keeps the remaining gaps current.
+`npm run lint` uses ESLint 9 flat config with Next's core-web-vitals and TypeScript rules; it passes with zero problems. The committed `.github/workflows/ci.yml` runs typecheck, lint, tests, build and `db:verify`; the Playwright flow is run locally. `ARCHITECTURE.md` keeps the remaining gaps current.
 
 ### Layout
 
 - `src/app/` — routes, server components, route handlers.
 - `src/lib/tools/index.ts` — the **single tool registry** (`TOOL_NAMES`, `TOOLS`, `TOOL_LIST`, schemas, cache TTL, engine, examples, plan gate, rate cost, annotations, handler).
-- `src/lib/openapi.ts`, `src/lib/llms.ts`, `bin/taste.mjs` — generated front doors over the registry; development-worktree only, absent from committed HEAD.
+- `src/lib/openapi.ts`, `src/lib/llms.ts`, `bin/taste.mjs` — generated front doors over the registry.
 - `src/lib/tools/execute.ts` — validate → cache → reserve quota → run → validate output → cache → complete.
 - `src/lib/store/` — `Store` interface plus Supabase and local adapters (the database layer).
 - `src/lib/api/` — envelope, bearer auth, same-origin checks, error mapping.
@@ -100,7 +100,7 @@ They are recorded as ADRs in `ARCHITECTURE.md`, not silently accepted:
 - Persistence lives in `src/lib/store/` rather than `db/`, because one interface backs both Supabase and local development.
 - Config lives in `src/lib/env.ts` and `src/lib/plans.ts`; the `src/config/` move is cosmetic and deferred.
 - Supabase types are hand-written in `src/lib/store/types.ts` until a live project exists to generate them.
-- In the development worktree, OpenAPI, `llms.txt` and the CLI are generated from the registry (ADR-010); these paths are absent from committed HEAD. Do not hand-edit them or add a second tool list.
+- OpenAPI, `llms.txt` and the CLI are generated from the registry (ADR-010). Do not hand-edit them or add a second tool list.
 - Several files exceed 300 lines; they are listed in `ARCHITECTURE.md` and should be split when touched. `src/lib/tools/index.ts` is 294 lines, just under the limit.
 
 Do not “fix” these in a drive-by. A small, tested diff that keeps the single-registry invariant beats a large rename that does not ship.

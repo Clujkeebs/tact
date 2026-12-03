@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/lib/auth/constants";
 import { verifySessionValue } from "@/lib/auth/session";
 import { sessionSecret } from "@/lib/env";
+import { logSuppressed } from "@/lib/suppressed";
 
 /**
  * Reject a missing, forged or expired session before the dashboard page starts
@@ -15,8 +16,9 @@ export function proxy(request: NextRequest) {
     signedIn = Boolean(
       verifySessionValue(request.cookies.get(SESSION_COOKIE)?.value, sessionSecret()),
     );
-  } catch {
+  } catch (error) {
     // A missing AUTH_SECRET must not turn the dashboard into a 500; fail closed.
+    logSuppressed("dashboard session check", error);
     signedIn = false;
   }
   if (signedIn) return NextResponse.next();

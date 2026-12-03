@@ -1,4 +1,4 @@
-import { clientIp, errorResponse, isSameOrigin, json, readJson } from "@/lib/api/http";
+import { clientIp, errorResponse, isSameOrigin, json, readJsonObject } from "@/lib/api/http";
 import { consentCookie } from "@/lib/analytics";
 import { persistConsent } from "@/lib/analytics/server";
 import { getSessionUser } from "@/lib/auth/server";
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
       });
     }
 
-    const body = (await readJson(request, 2_000)) as { granted?: unknown };
+    const body = await readJsonObject(request, 2_000);
     if (typeof body.granted !== "boolean") {
       throw new ValidationError('granted must be true or false.', []);
     }

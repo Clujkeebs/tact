@@ -157,7 +157,7 @@ function createPinnedAgent(address: string, family: number): Agent {
     if (options.all) callback(null, [{ address, family }]);
     else callback(null, address, family);
   };
-  return new Agent({ connect: { lookup: pinnedLookup as never } });
+  return new Agent({ connect: { lookup: pinnedLookup } });
 }
 
 function normalizeUrl(raw: string): URL {
@@ -218,21 +218,25 @@ export async function safeFetchHtml(rawUrl: string, options: SafeFetchOptions = 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
+    // `dispatcher` is undici's extension to RequestInit; a typed intersection
+    // keeps the SSRF boundary honest without a double cast.
+    const init: RequestInit & { dispatcher: Agent } = {
+      method: "GET",
+      redirect: "manual",
+      signal: controller.signal,
+      headers: {
+        "user-agent": userAgent,
+        accept: "text/html,application/xhtml+xml",
+        "accept-language": "en-US,en;q=0.8",
+      },
+      // Connect to the address we already validated, not a fresh lookup.
+      dispatcher: agent,
+    };
+
     try {
       let response: Response;
       try {
-        response = await fetch(current, {
-          method: "GET",
-          redirect: "manual",
-          signal: controller.signal,
-          headers: {
-            "user-agent": userAgent,
-            accept: "text/html,application/xhtml+xml",
-            "accept-language": "en-US,en;q=0.8",
-          },
-          // Connect to the address we already validated, not a fresh lookup.
-          dispatcher: agent,
-        } as unknown as RequestInit);
+        response = await fetch(current, init);
         if (ttfbMs === 0) ttfbMs = Date.now() - started;
       } catch (error) {
         if ((error as Error).name === "AbortError") {

@@ -1,4 +1,4 @@
-import { clientIp, errorResponse, isSameOrigin, json, readJson } from "@/lib/api/http";
+import { clientIp, errorResponse, isSameOrigin, json, readJsonObject } from "@/lib/api/http";
 import { parseConsentCookie } from "@/lib/analytics";
 import { recordSignup } from "@/lib/analytics/server";
 import { setSessionCookie } from "@/lib/auth/server";
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     // Fail early if the cookie secret is missing in production.
     sessionSecret();
 
-    const body = (await readJson(request)) as { email?: unknown; code?: unknown };
+    const body = await readJsonObject(request);
     const email = String(body.email ?? "").trim().toLowerCase();
     if (!EMAIL_PATTERN.test(email)) throw new ValidationError("Enter a valid email address.", []);
 

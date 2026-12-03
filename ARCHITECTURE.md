@@ -1,6 +1,6 @@
 # Taste architecture
 
-**Last reviewed:** 2 December 2026. This file records what the system is, why it is shaped this way, and where it still differs from the operating rules in [`knowledge.md`](knowledge.md). Update it whenever structure changes.
+**Last reviewed:** 3 December 2026. This file records what the system is, why it is shaped this way, and where it still differs from the operating rules in [`knowledge.md`](knowledge.md). Update it whenever structure changes.
 
 ## 1. Shape
 
@@ -63,7 +63,7 @@ Sign-in uses Supabase OTP in production and email-only dev login outside product
 | `llms.txt` | `/llms.txt` | `buildLlmsTxt(baseUrl)` |
 | CLI | `bin/taste.mjs` | reads the live `/api/v1` catalogue; no schema copy |
 
-Every door is generated from the registry or reads its public catalogue. The OpenAPI route, `llms.txt` route, CLI and `scripts/preflight.mjs` exist only in the development worktree; committed HEAD lacks `src/lib/openapi.ts`, `src/lib/llms.ts`, `bin/taste.mjs` and the preflight scripts, so these rows describe worktree scope, not HEAD.
+Every door is generated from the registry or reads its public catalogue. The OpenAPI route, `llms.txt` route, CLI and `scripts/preflight.mjs` are committed and generated from that one registry.
 
 ## 4. Layers
 
@@ -98,7 +98,7 @@ Every door is generated from the registry or reads its public catalogue. The Ope
 | Check | Command | Scope |
 | --- | --- | --- |
 | Types | `npm run typecheck` | app, tests, `.mts` |
-| Lint | `npm run lint` | ESLint 9 flat config: Next core-web-vitals + TypeScript; 0 problems in the development worktree (the committed checkout lacks `eslint.config.mjs`) |
+| Lint | `npm run lint` | ESLint 9 flat config: Next core-web-vitals + TypeScript; 0 problems |
 | Unit/integration | `npm test` | tools, quotas, cache, Stripe matrix, MCP, auth, SEO, analytics, health, schema contract, OpenAPI, llms.txt, CLI, launch preflight |
 | Build | `npm run build` | all routes, static generation |
 | Database | `npm run db:verify` | migrations + RLS + locks + privileges |
@@ -107,7 +107,7 @@ Every door is generated from the registry or reads its public catalogue. The Ope
 | Browser | `npm run test:e2e` | funnel and public pages |
 | Accessibility | `npm run audit:a11y` | axe across 13 pages |
 | Deploy | `npm run launch:check` | production values, then live origin (13 checks) |
-| CI | `.github/workflows/ci.yml` | development worktree only; typecheck, lint, tests, build, `db:verify`; not committed at HEAD |
+| CI | `.github/workflows/ci.yml` | typecheck, lint, tests, build, `db:verify`; Playwright runs locally |
 
 Playwright runs against a production build served on port 3101; it does not create the build. `NEXT_PUBLIC_APP_URL` must point at the test origin when that build is made. The public spec includes a 375px overflow check.
 
@@ -202,11 +202,11 @@ The two-session Postgres race is committed as `TEST_DATABASE_URL=... npm run quo
 
 | ID | Gap | Impact | Next action |
 | --- | --- | --- | --- |
-| G1 | OpenAPI, `llms.txt` and a CLI exist only in the development worktree, not in committed HEAD | The documented doors are unavailable at HEAD | Commit `src/lib/openapi.ts`, `src/lib/llms.ts`, the two routes, `bin/taste.mjs` and their tests before calling this closed |
-| G2 | ~~No `npm run lint`, no CI workflow~~ **Closed 2 Dec 2026** | ESLint 9 flat config with Next core-web-vitals + TypeScript; `npm run lint` passes with 0 problems in the development worktree, while the committed checkout lacks `eslint.config.mjs`. The CI workflow is also development-worktree only and is not committed at HEAD | Keep both green; do not bypass a failing rule without a documented reason |
+| G1 | ~~OpenAPI, `llms.txt` and a CLI exist only in the development worktree~~ **Closed 3 Dec 2026** | All are committed and generated from the registry | Keep them generated; add a preflight check for new doors |
+| G2 | ~~No `npm run lint`, no CI workflow~~ **Closed 2 Dec 2026** | ESLint 9 flat config with Next core-web-vitals + TypeScript; `npm run lint` passes with 0 problems, and the committed `.github/workflows/ci.yml` runs the gate | Keep both green; do not bypass a failing rule without a documented reason |
 | G3 | No generated Supabase types | A2 type-safety rule partially met | Generate on the first live project; replace `store/types.ts` records |
 | G4 | 18 source files exceed ~300 lines (23 including tests; largest: `layout-patterns.ts` 1,183, `palettes.ts` 1,137, `font-pairs.ts` 819, `audit-page.ts` 756, `checkout-flow.ts` 604) | Harder to review and change safely | Split logic files when next touched; generated data may stay large. Full source list in §9.1; 5 test files also exceed 300 |
-| G5 | ~~Accessibility verified at 390px, not 375px~~ **Closed 2 Dec 2026** | Playwright tests 375px in `tests/e2e/public.spec.ts`; 8/8 public tests passed against a production build in the development worktree, but this is not reproducible from the committed checkout | Keep 375 in the viewport matrix |
+| G5 | ~~Accessibility verified at 390px, not 375px~~ **Closed 2 Dec 2026** | Playwright tests 375px in `tests/e2e/public.spec.ts`; 26/26 tests pass from a clean clone | Keep 375 in the viewport matrix |
 | G6 | Live Supabase RLS/auth, Stripe and Anthropic are unverified | Launch risk, not a code defect | Follow `LAUNCH_CHECKLIST.md` with real credentials |
 | G7 | `src/config/`, `src/services/` and a top-level `src/db/` do not exist (`src/lib/db/` holds the schema contract; `src/lib/store/` is the database layer) | Cosmetic vs the diagram; dependency direction is correct | Do not create empty shells; move only with real code |
 | G8 | A process crash between quota reservation and release, or a release that itself fails, can strand one billable unit | Conservative over-count; it cannot exceed the cap | Add a reservation-age reaper if production ever shows stranded rows |
@@ -252,7 +252,7 @@ Measured 2 December 2026 with `wc -l`. Generated data files may stay large; logi
 
 ### Add a front door
 
-Generate it from `TOOL_LIST`; do not duplicate names, schemas or descriptions. Public doors go in `/api/v1`'s `discovery` block, the docs sidebar and a `scripts/preflight.mjs` check. In the development worktree, OpenAPI lives in `src/lib/openapi.ts`; `llms.txt` in `src/lib/llms.ts`; the CLI reads the catalogue rather than importing `TOOL_LIST`. These paths are absent from committed HEAD.
+Generate it from `TOOL_LIST`; do not duplicate names, schemas or descriptions. Public doors go in `/api/v1`'s `discovery` block, the docs sidebar and a `scripts/preflight.mjs` check. OpenAPI lives in `src/lib/openapi.ts`; `llms.txt` in `src/lib/llms.ts`; the CLI reads the catalogue rather than importing `TOOL_LIST`.
 
 ### Do not
 

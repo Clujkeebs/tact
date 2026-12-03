@@ -1,4 +1,4 @@
-import { errorResponse, isSameOrigin, json, preflight, readJson } from "@/lib/api/http";
+import { errorResponse, isSameOrigin, json, preflight, readJsonObject } from "@/lib/api/http";
 import { getSessionUser } from "@/lib/auth/server";
 import { runCheckoutFlow, type BillingStripe } from "@/lib/billing/checkout-flow";
 import { getStripe, priceIdForPlan } from "@/lib/billing/stripe";
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = (await readJson(request)) as { plan?: unknown };
+    const body = await readJsonObject(request);
     const plan = isPlan(body.plan) ? body.plan : null;
     const priceId = plan ? priceIdForPlan(plan) : null;
     if (!plan || plan === "free" || !priceId) {

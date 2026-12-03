@@ -288,6 +288,22 @@ export async function readJson(request: Request, maxBytes = 512_000): Promise<un
 }
 
 /**
+ * Read a body that must be a JSON object. `null`, arrays and primitives are a
+ * client error, not an internal one: parsing succeeds but field access would
+ * throw. Field-level validation still belongs to the route.
+ */
+export async function readJsonObject(
+  request: Request,
+  maxBytes = 512_000,
+): Promise<Record<string, unknown>> {
+  const body = await readJson(request, maxBytes);
+  if (body === null || typeof body !== "object" || Array.isArray(body)) {
+    throw new ValidationError("Request body must be a JSON object.", []);
+  }
+  return body as Record<string, unknown>;
+}
+
+/**
  * Same-origin check for cookie-authenticated mutations (keys, login, billing).
  *
  * Compares against the public origin rather than the URL the Node process sees,

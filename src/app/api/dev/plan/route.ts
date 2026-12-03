@@ -1,4 +1,4 @@
-import { errorResponse, isSameOrigin, json, readJson } from "@/lib/api/http";
+import { errorResponse, isSameOrigin, json, readJsonObject } from "@/lib/api/http";
 import { getSessionUser } from "@/lib/auth/server";
 import { authMode } from "@/lib/env";
 import { AuthError, ServiceError, ValidationError } from "@/lib/errors";
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     const user = await getSessionUser();
     if (!user) throw new AuthError("Sign in first.");
 
-    const body = (await readJson(request)) as { plan?: unknown };
+    const body = await readJsonObject(request);
     if (!isPlan(body.plan)) throw new ValidationError('plan must be "free", "pro" or "builder".', []);
 
     const store = getStore();

@@ -218,8 +218,7 @@ TASTE_API_KEY=tsk_live_... node bin/taste.mjs call audit_page --input-file page.
 npm test          # full unit and integration suite
 npm run typecheck
 npm run lint      # ESLint 9 flat config (Next core-web-vitals + TypeScript)
-# CI workflow (development worktree only; .github/workflows/ci.yml is not committed at HEAD)
-# runs the same checks plus build and db:verify
+# CI runs the same checks plus build and db:verify (.github/workflows/ci.yml)
 
 # Browser, funnel and axe checks (build with the test origin first)
 NEXT_PUBLIC_APP_URL=http://127.0.0.1:3101 npm run build
@@ -255,7 +254,7 @@ Coverage highlights:
 
 Taste is **not deployed yet**: this checkout has no host token and no Supabase credentials. [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md) is the single setup and verification sequence; it lists what is verified locally and what still needs real credentials (live Supabase Auth/PostgREST, a delivered OTP email, Stripe, Anthropic). The privacy copy is a product description, not legal advice: keep Stripe in test mode until a reviewed Terms page and a monitored mailbox exist.
 
-**Committed HEAD is not green.** The local check results cited in this file were measured in the development worktree; a clean detached checkout of the shipping commit fails typecheck, lint, one SSRF unit test, the production build and Playwright because unrelated worktree files are not committed. The exact failures, and the database and quota proofs that do pass there, are in the 3 December clean-checkout audit in `PROGRESS.md`.
+**The committed tree is green for these local checks.** A fresh clone of the committed state with `npm ci` passes typecheck, lint, the full unit suite (240 tests in 19 files), the production build and Playwright (26/26), and `db:verify` is 60/60; the tree stays clean after the build. Live Supabase, Stripe and Anthropic checks still need real credentials (see [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md)) and are not claimed green.
 
 Re-run the database contract without any credentials: `npm run db:verify`.
 

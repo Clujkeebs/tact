@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { POST as consentRoute } from "../src/app/api/analytics/consent/route";
 import { POST as eventsRoute } from "../src/app/api/analytics/events/route";
 import type { AnalyticsEventRecord } from "../src/lib/types";
 
@@ -12,6 +13,14 @@ function request(body: unknown, cookie?: string): Request {
       "Content-Type": "application/json",
       ...(cookie ? { cookie } : {}),
     },
+    body: JSON.stringify(body),
+  });
+}
+
+function consentRequest(body: unknown): Request {
+  return new Request("http://localhost:3001/api/analytics/consent", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
 }
@@ -78,5 +87,23 @@ describe("POST /api/analytics/events", () => {
     );
     expect(response.status).toBe(400);
     expect(await storedEvents(dir)).toEqual([]);
+  });
+
+  it("rejects null and array bodies as client errors", async () => {
+    for (const body of [null, []]) {
+      const response = await eventsRoute(request(body, "taste_analytics_consent=granted"));
+      expect(response.status).toBe(400);
+    }
+  });
+});
+
+describe("POST /api/analytics/consent", () => {
+  it("rejects a null body with 400 instead of an internal error", async () => {
+    const response = await consentRoute(consentRequest(null));
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
   });
 });

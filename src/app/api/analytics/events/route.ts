@@ -1,5 +1,5 @@
 import { loadAccount } from "@/lib/account";
-import { clientIp, errorResponse, isSameOrigin, readJson } from "@/lib/api/http";
+import { clientIp, errorResponse, isSameOrigin, readJsonObject } from "@/lib/api/http";
 import { isClientEventName, parseConsentCookie, sanitizeProperties } from "@/lib/analytics";
 import { recordEvent } from "@/lib/analytics/server";
 import { getSessionUser } from "@/lib/auth/server";
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
       });
     }
 
-    const body = (await readJson(request, 4_000)) as { name?: unknown; properties?: unknown };
+    const body = await readJsonObject(request, 4_000);
     if (!isClientEventName(body.name)) {
       throw new ValidationError(
         'name must be "upgrade_click" or "upgrade_success".',
