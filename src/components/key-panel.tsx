@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CopyButton } from "./copy-button";
 
 export interface KeyInfo {
@@ -20,6 +20,7 @@ export function KeyPanel({
   initialPlain = null,
   variant = "card",
   onChange,
+  footer,
 }: {
   initial: KeyInfo;
   /** A key created earlier in this page session, so a remount keeps showing it. */
@@ -28,6 +29,8 @@ export function KeyPanel({
   variant?: "card" | "step";
   /** Fires once per create/rotate, for a parent that builds keyed examples. */
   onChange?: (key: CreatedKey) => void;
+  /** Live status at the point of action, so it is visible where focus lands. */
+  footer?: ReactNode;
 }) {
   const router = useRouter();
   const [masked, setMasked] = useState(initial.masked);
@@ -45,7 +48,11 @@ export function KeyPanel({
   useEffect(() => {
     if (!plain || !focusOnPlain.current) return;
     focusOnPlain.current = false;
-    plainBox.current?.querySelector("button")?.focus();
+    const button = plainBox.current?.querySelector("button");
+    button?.focus({ preventScroll: true });
+    // Centre the copy action so the key and the live status beside it are on
+    // screen at 375px instead of leaving the status below the fold.
+    button?.scrollIntoView({ block: "center" });
   }, [plain]);
 
   async function call(endpoint: "keys" | "keys/rotate") {
@@ -174,6 +181,8 @@ export function KeyPanel({
           </p>
         </div>
       ) : null}
+
+      {footer ? <div className="mt-4">{footer}</div> : null}
 
       {error ? <p className="mt-3 text-xs text-danger">{error}</p> : null}
     </>

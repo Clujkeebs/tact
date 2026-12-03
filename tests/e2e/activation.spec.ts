@@ -31,11 +31,20 @@ test("a new account goes from key to first call without a reload", async ({ page
   await expect(page.getByText("No active key yet.")).toBeVisible();
   await expect(page.getByText("The live check starts as soon as you create a key.")).toBeVisible();
 
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole("button", { name: "Create API key" }).click();
   const key = (await page.locator("p.break-all").first().textContent())?.trim() ?? "";
   expect(key).toMatch(/^tsk_live_[A-Za-z0-9_-]+$/);
   // The key appears without a navigation, so focus lands on its copy action.
   await expect(page.getByRole("button", { name: "Copy key" })).toBeFocused();
+  // The live wait sits in the key card, next to the action, not below the fold.
+  await expect(page.getByText("Waiting for your first call…")).toBeInViewport();
+  const createdOverflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  expect(createdOverflow.scrollWidth).toBeLessThanOrEqual(createdOverflow.innerWidth + 1);
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   // The snippets are keyed as soon as the key exists, no copy-paste of a placeholder.
   const mcp = page.locator("pre").filter({ hasText: "claude mcp add" });
@@ -59,14 +68,6 @@ test("a new account goes from key to first call without a reload", async ({ page
       nodes: violation.nodes.map((node) => node.target.join(" ")),
     })),
   ).toEqual([]);
-
-  await page.setViewportSize({ width: 375, height: 812 });
-  const overflow = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    innerWidth: window.innerWidth,
-  }));
-  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth + 1);
-  await page.setViewportSize({ width: 1280, height: 900 });
 
   // A unique input keeps this a real billable call; a cache hit is free and
   // would leave the quota meter at 0, hiding the dashboard update.
@@ -92,8 +93,10 @@ test("a new account goes from key to first call without a reload", async ({ page
   await expect(page.getByRole("cell", { name: "pick_fonts" }).first()).toBeVisible();
   await expect(page.getByText("No calls recorded")).toBeHidden();
 
-  // The one-time key survives the post-activation refresh.
+  // The one-time key survives the post-activation refresh, and the poll must
+  // not steal focus a second time.
   await expect(page.locator("p.break-all").first()).toHaveText(key);
+  await expect(page.getByRole("button", { name: "Copy key" })).not.toBeFocused();
 
   await page.setViewportSize({ width: 375, height: 812 });
   const compactOverflow = await page.evaluate(() => ({

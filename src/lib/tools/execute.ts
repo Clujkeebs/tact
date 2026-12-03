@@ -239,16 +239,22 @@ export async function executeTool(options: ExecuteOptions): Promise<ExecutionRes
 
   if (!options.skipMetering) {
     if (reservationId) {
+      const completion = {
+        tokensIn: result.tokensIn,
+        tokensOut: result.tokensOut,
+        latencyMs,
+      };
       try {
-        await options.store.completeUsage(reservationId, {
-          tokensIn: result.tokensIn,
-          tokensOut: result.tokensOut,
-          latencyMs,
-        });
-      } catch (error) {
-        // The reservation is already billable; returning the result is better
-        // than failing a call the user was charged for. The row keeps zeros.
-        console.error("[taste] usage reservation completion failed", error);
+        await options.store.completeUsage(reservationId, completion);
+      } catch (first) {
+        try {
+          await options.store.completeUsage(reservationId, completion);
+        } catch (error) {
+          // The call already succeeded and its unit is billable. Without the
+          // marker it is not counted as a call; the next completed call still
+          // activates the account, and the quota keeps the unit (G9).
+          console.error("[taste] usage reservation completion failed after retry", error, first);
+        }
       }
     } else {
       await options.store.recordUsage({

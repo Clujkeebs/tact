@@ -40,6 +40,8 @@ export default async function DashboardPage({
 
   const activeKey = keys.find((key) => !key.revoked_at) ?? null;
   const usagePercent = Math.min(100, Math.round((quota.used / quota.limit) * 100));
+  const callsInWindow = days.reduce((sum, day) => sum + day.calls, 0);
+  const billableInWindow = days.reduce((sum, day) => sum + day.billable, 0);
   const resetDate = quota.resets_at.slice(0, 10);
   const billingEnabled = stripeReadiness().ready;
   const devMode = authMode() === "dev";
@@ -100,7 +102,7 @@ export default async function DashboardPage({
         {/* Stats */}
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="card p-5">
-            <p className="eyebrow">Calls this month</p>
+            <p className="eyebrow">Quota used</p>
             <p className="mt-2 font-heading text-3xl font-semibold tracking-tight">
               {quota.used.toLocaleString("en-US")}
               <span className="text-base font-normal text-muted"> / {quota.limit.toLocaleString("en-US")}</span>
@@ -145,11 +147,11 @@ export default async function DashboardPage({
                 Calls, last 14 days
               </h2>
               <span className="font-mono text-[10px] uppercase tracking-wide text-muted">
-                {summary.total} total · {summary.billable} billable
+                {callsInWindow} total · {billableInWindow} billable
               </span>
             </div>
             <div className="mt-6">
-              {summary.total === 0 ? (
+              {callsInWindow === 0 ? (
                 <EmptyState
                   compact
                   title="No calls yet"

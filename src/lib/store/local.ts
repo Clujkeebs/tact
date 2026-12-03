@@ -107,8 +107,9 @@ export class LocalStore implements Store {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
         this.db = emptyDb();
       }
-      // Stores written before completed_at existed kept only rows that had
-      // finished (failures were released), so backfill them as completed.
+      // Stores written before completed_at existed: failures were released,
+      // so surviving rows are the calls that finished. A hold stranded by a
+      // crash is indistinguishable and is backfilled too (see G8).
       this.db.usage_logs = this.db.usage_logs.map((row) => ({
         ...row,
         completed_at: row.completed_at ?? row.created_at,

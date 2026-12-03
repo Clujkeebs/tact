@@ -41,7 +41,7 @@ function StepMark({ done, label }: { done: boolean; label: string }) {
  *
  * It stays mounted for the life of the dashboard page, so the one-time key in
  * its state survives the success refresh. While the account has no completed
- * call it shows the three-step flow; after one lands (or for an account that
+ * call it shows the two-step flow; after one lands (or for an account that
  * already has calls) it shows a compact connected card with the key and examples.
  */
 export function ActivationPanel({
@@ -171,6 +171,50 @@ export function ActivationPanel({
     );
   }
 
+  // The live state lives in the key card, next to the copy action, so a new
+  // user who has just created a key sees it without scrolling at 375px.
+  const liveFooter = !hasKey ? (
+    <p className="text-xs leading-relaxed text-muted">
+      The live check starts as soon as you create a key.
+    </p>
+  ) : live.kind === "error" ? (
+    <div role="alert" className="rounded-xl border border-line/60 bg-surface/60 p-4">
+      <p className="text-sm font-medium text-ink">The live check paused.</p>
+      <p className="mt-1 text-sm leading-relaxed text-muted">{live.message} It retries every 10 seconds.</p>
+      <button
+        type="button"
+        className="btn-ghost mt-3 !px-4 !py-2 text-[13px]"
+        onClick={() => void check()}
+        disabled={checking}
+      >
+        {checking ? "Checking…" : "Check now"}
+      </button>
+    </div>
+  ) : live.kind === "waiting" ? (
+    <div className="rounded-xl border border-accent/30 bg-accent/5 p-4">
+      <div className="flex items-center gap-2" role="status" aria-live="polite">
+        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent motion-safe:animate-pulse" />
+        <p className="text-sm font-medium text-ink">Waiting for your first call…</p>
+      </div>
+      <p className="mt-1 text-sm leading-relaxed text-muted">
+        Listening every 4 seconds. A cached call counts too — it proves the key works.
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          className="btn-ghost !px-4 !py-2 text-[13px]"
+          onClick={() => void check()}
+          disabled={checking}
+        >
+          {checking ? "Checking…" : "Check now"}
+        </button>
+        <p className="font-mono text-[10.5px] uppercase tracking-wide text-muted">
+          {live.checkedAt ? `Last checked ${live.checkedAt.toLocaleTimeString()}` : "First check running"}
+        </p>
+      </div>
+    </div>
+  ) : null;
+
   return (
     <section className="card p-5 sm:p-7" aria-labelledby="activation-heading">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -184,7 +228,7 @@ export function ActivationPanel({
           </p>
         </div>
         <span className="rounded-full border border-line/50 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wide text-muted">
-          {hasKey ? "Listening" : "Step 1 of 3"}
+          {hasKey ? "Listening" : "Step 1 of 2"}
         </span>
       </div>
 
@@ -197,56 +241,14 @@ export function ActivationPanel({
               {hasKey ? "Ready" : "Start here"}
             </span>
           </div>
-          <div className="mt-4 space-y-4">
-            <KeyPanel variant="step" initial={keyInfo} initialPlain={plainKey} onChange={handleKey} />
-            {hasKey && live.kind === "error" ? (
-              <div role="alert" className="rounded-xl border border-line/60 bg-surface/60 p-4">
-                <p className="text-sm font-medium text-ink">The live check paused.</p>
-                <p className="mt-1 text-sm leading-relaxed text-muted">
-                  {live.message} It retries every 10 seconds.
-                </p>
-                <button
-                  type="button"
-                  className="btn-ghost mt-3 !px-4 !py-2 text-[13px]"
-                  onClick={() => void check()}
-                  disabled={checking}
-                >
-                  {checking ? "Checking…" : "Check now"}
-                </button>
-              </div>
-            ) : hasKey && live.kind === "waiting" ? (
-              <div className="rounded-xl border border-accent/30 bg-accent/5 p-4">
-                <div className="flex items-center gap-2" role="status" aria-live="polite">
-                  <span
-                    aria-hidden="true"
-                    className="h-2 w-2 rounded-full bg-accent motion-safe:animate-pulse"
-                  />
-                  <p className="text-sm font-medium text-ink">Waiting for your first call…</p>
-                </div>
-                <p className="mt-1 text-sm leading-relaxed text-muted">
-                  Listening every 4 seconds. A cached call counts too — it proves the key works.
-                </p>
-                <div className="mt-3 flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    className="btn-ghost !px-4 !py-2 text-[13px]"
-                    onClick={() => void check()}
-                    disabled={checking}
-                  >
-                    {checking ? "Checking…" : "Check now"}
-                  </button>
-                  <p className="font-mono text-[10.5px] uppercase tracking-wide text-muted">
-                    {live.checkedAt
-                      ? `Last checked ${live.checkedAt.toLocaleTimeString()}`
-                      : "First check running"}
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <p className="text-xs leading-relaxed text-muted">
-                The live check starts as soon as you create a key.
-              </p>
-            )}
+          <div className="mt-4">
+            <KeyPanel
+              variant="step"
+              initial={keyInfo}
+              initialPlain={plainKey}
+              onChange={handleKey}
+              footer={liveFooter}
+            />
           </div>
         </li>
 
@@ -254,7 +256,7 @@ export function ActivationPanel({
           <div className="flex items-center gap-3">
             <StepMark done={hasKey} label="2" />
             <h3 className="font-heading text-base font-semibold tracking-tight">
-              Copy the MCP or curl example
+              Copy and run an example
             </h3>
           </div>
           <div className="mt-4">
@@ -272,19 +274,9 @@ export function ActivationPanel({
                 </>
               )}
             </p>
-          </div>
-        </li>
-
-        <li>
-          <div className="flex items-center gap-3">
-            <StepMark done={false} label="3" />
-            <h3 className="font-heading text-base font-semibold tracking-tight">Make your first call</h3>
-          </div>
-          <div className="mt-4 rounded-xl border border-line/40 bg-background/50 p-4">
-            <p className="text-sm leading-relaxed text-muted">
-              Run the curl above, or ask your agent to call{" "}
-              <code className="font-mono text-[12px] text-ink">{tool}</code>. The live check in step 1 turns
-              this panel into a connected card as soon as the call completes.
+            <p className="mt-2 text-xs leading-relaxed text-muted">
+              Run it, or ask your agent to call <code className="font-mono text-ink">{tool}</code>. The live
+              check above turns this panel into a connected card as soon as the call completes.
             </p>
           </div>
         </li>
