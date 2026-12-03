@@ -159,6 +159,8 @@ test("status page renders the live health contract and setup gaps", async ({ pag
   await expect(page.getByText("Needs configuration", { exact: true })).toBeVisible();
   await expect(page.getByText(/ALLOW_DEV_AUTH is enabled in production/i)).toBeVisible();
   await expect(page.getByText("Production database", { exact: true })).toBeVisible();
+  await expect(page.getByText("Hosting and domain", { exact: true })).toBeVisible();
+  await expect(page.getByText("Manual", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "/api/health" })).toHaveAttribute("href", "/api/health");
 });
 

@@ -97,33 +97,39 @@ export function StatusPanel() {
     { label: "Public origin", value: body.app_url ?? "unknown" },
   ];
 
-  const requirements = [
+  const requirements: { title: string; state: "ready" | "needed" | "manual"; detail: string }[] = [
     {
       title: "Production database",
-      done: body.storage === "supabase",
+      state: body.storage === "supabase" ? "ready" : "needed",
       detail:
         "Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY, run npm run db:print, then execute that SQL in the Supabase SQL editor.",
     },
     {
       title: "Email sign-in",
-      done: body.auth === "supabase",
+      state: body.auth === "supabase" ? "ready" : "needed",
       detail:
         "Add {{ .Token }} to the Supabase Magic Link template, connect SMTP, and test a real one-time code; dev sign-in is for local work only.",
     },
     {
-      title: "Hosting, domain and HTTPS origin",
-      done: originReady,
+      title: "HTTPS origin",
+      state: originReady ? "ready" : "needed",
       detail:
-        "Deploy the committed build to a Node host, point the domain's DNS at it, then set NEXT_PUBLIC_APP_URL to that HTTPS origin and rebuild.",
+        "NEXT_PUBLIC_APP_URL points at an HTTPS origin. A preview hostname is not your production domain; set it to the real domain before the final build.",
+    },
+    {
+      title: "Hosting and domain",
+      state: "manual",
+      detail:
+        "Deploy the committed build to a Node host, point the domain's DNS at it, then set NEXT_PUBLIC_APP_URL to that domain and rebuild. This page cannot verify DNS.",
     },
     {
       title: "Billing (optional)",
-      done: Boolean(body.features?.stripe),
+      state: body.features?.stripe ? "ready" : "needed",
       detail: "Set STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_PRO and STRIPE_PRICE_BUILDER to charge.",
     },
     {
       title: "Claude (optional)",
-      done: Boolean(body.features?.claude),
+      state: body.features?.claude ? "ready" : "needed",
       detail: "Set ANTHROPIC_API_KEY and the exact ANTHROPIC_MODEL to run optimize_copy live.",
     },
   ];
@@ -194,7 +200,7 @@ export function StatusPanel() {
               <div className="flex flex-wrap items-center gap-2">
                 <p className="font-medium text-ink">{requirement.title}</p>
                 <span className="rounded-full border border-line/50 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted">
-                  {requirement.done ? "Ready" : "Needed"}
+                  {requirement.state === "ready" ? "Ready" : requirement.state === "manual" ? "Manual" : "Needed"}
                 </span>
               </div>
               <p className="mt-1 text-sm leading-relaxed text-muted">{requirement.detail}</p>
