@@ -5,7 +5,7 @@
 Humans only use the website to sign up, pay, create a key, and watch usage.
 
 - Landing page with a live, unauthenticated tool call
-- Dashboard: API key create/rotate, 14-day usage chart, plan, Stripe portal
+- Dashboard: API key create/rotate, 14-day completed-call chart, plan, Stripe portal
 - Docs generated from the live schemas (no drift)
 - Stripe Checkout + Customer Portal + signed webhooks
 - Supabase Postgres with RLS (or a zero-dependency local JSON store)
@@ -37,7 +37,7 @@ Every successful response uses the same envelope:
     "latency_ms": 12,
     "tokens": 0,
     "model": null,
-    "usage": { "plan": "free", "used": 12, "limit": 50, "remaining": 38, "resets_at": "…" },
+    "usage": { "plan": "free", "used": 12, "limit": 50, "remaining": 38, "basis": "quota", "window": "month", "resets_at": "…" },
     "request_id": "…"
   }
 }
@@ -193,7 +193,7 @@ TASTE_API_KEY=tsk_live_... node bin/taste.mjs call audit_page --input-file page.
 ## Metering and caching
 
 - **Free** 50 calls/month · **Pro $9** 2,000 · **Builder $29** 10,000 + unlimited `audit_page`.
-- Monthly quotas are UTC calendar months, counted from billable `usage_logs`, and enforced **per account** across all of its keys (so rotation cannot reset a quota). Requests-per-minute limits are enforced per key.
+- Monthly quotas are UTC calendar months, counted from billable `usage_logs` (a reservation holds its unit until it completes; a stranded hold also stays counted), and enforced **per account** across all of its keys (so rotation cannot reset a quota). Requests-per-minute limits are enforced per key. `meta.usage` labels the meter with `basis: "quota"` and `window: "month"`. Completed-call reports (the 14-day chart, and `usage.calls.summary`/`usage.calls.days` on `/api/v1/me`, with `days_window: 14` and `summary_window: "month"`) filter on `completed_at`; `usage.quota` is the cap.
 - **Cache hits are free**: they are logged with `billable: false`, so repeat calls never consume quota. Deterministic tools cache 14–30 days, `audit_page` 1 hour, `optimize_copy` 7 days.
 - Per-key rate limits: 30 / 120 / 300 requests per minute by plan. These are in-process; on multi-instance serverless the effective RPM is per instance. The monthly quota is the authoritative ceiling and is always consistent.
 - When the quota is exhausted the API returns **429** with `code: "usage_limit_exceeded"` and an `upgrade` block whose `message` is written to be quoted by the agent. MCP returns the same payload with `isError: true`.
@@ -232,7 +232,9 @@ npm run audit:lighthouse
 Coverage highlights:
 
 - `tests/tools.test.ts` — every tool's output against its published zod schema, determinism, WCAG AA guarantees, audit scoring (good page > bad page, priorities reference real findings), layout aliases.
-- `tests/usage.test.ts` — 51st call blocked with an upgrade payload, cache hits free, Builder unlimited audits, upgrade copy and reset dates, API key auth and revocation, rate limiting, SSRF refusal.
+- `tests/usage.test.ts` — 51st call blocked with an upgrade payload, cache hits free, Builder unlimited audits, upgrade copy and reset dates, API key auth and revocation, rate limiting, SSRF refusal, and the quota `basis`/`window` labels.
+- `tests/completion-recovery.test.ts` — a real store with injected write failures: a failed first write is retried; a write that commits but loses its response updates the same row; two lost responses still leave exactly one row and return a retryable 503; two failed writes return no 200 and leave the hold (quota over-count, never a hidden call).
+- `tests/call-reporting.test.ts` — `/api/v1/me` keeps the monthly quota meter separate from completed calls, includes a completed call outside the 14-day window in the monthly summary and excludes it from `days`.
 - `tests/stripe.test.ts` — signature verification (valid, tampered, missing, wrong secret), price→plan mapping, checkout linking, unpaid async checkout rejection, upgrades/downgrades, `past_due` retention in both legacy and current invoice shapes, one-off invoice isolation, watermark ordering, stale-event and replay protection, and a failure-injection test proving a transient error releases the claim so the retry applies the plan.
 - `tests/plan-change.test.ts` — the full status matrix (`none`, `active`, `trialing`, `past_due`, `paused`, `unpaid`, `incomplete`, `incomplete_expired`, `canceled`) decides checkout / recover / in-place upgrade / portal, and only a terminal or absent subscription can ever start Checkout.
 - `tests/portal-route.test.ts` — the dashboard portal shares one expiry/creation owner with the checkout flow: it closes open sessions before opening the portal, and returns typed 503s when Stripe is unavailable or billing is unconfigured.
@@ -256,7 +258,7 @@ Coverage highlights:
 
 Taste is **not deployed yet**: this checkout has no host token and no Supabase credentials. [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md) is the single setup and verification sequence; it lists what is verified locally and what still needs real credentials (live Supabase Auth/PostgREST, a delivered OTP email, Stripe, Anthropic). The privacy copy is a product description, not legal advice: keep Stripe in test mode until a reviewed Terms page and a monitored mailbox exist.
 
-**The committed tree is green for these local checks.** A fresh clone of the committed state with `npm ci` passes typecheck, lint, the full unit suite (278 tests in 22 files), the production build and Playwright (32/32), and `db:verify` is 61/61; the tree stays clean after the build. Live Supabase, Stripe and Anthropic checks still need real credentials (see [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md)) and are not claimed green.
+**The committed tree is green for these local checks.** A fresh clone of the committed state with `npm ci` passes typecheck, lint, the full unit suite (286 tests in 24 files), the production build and Playwright (32/32), and `db:verify` is 61/61; the tree stays clean after the build. Live Supabase, Stripe and Anthropic checks still need real credentials (see [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md)) and are not claimed green.
 
 Re-run the database contract without any credentials: `npm run db:verify`.
 

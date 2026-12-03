@@ -274,7 +274,7 @@ try {
     "a quota hold must not appear as a completed call",
   );
   assert.equal((await store.usageSummary(userId, PERIOD)).total, 0, "a hold must not be in the call summary");
-  await store.completeUsage(hold.id, { tokensIn: 0, tokensOut: 0, latencyMs: 9 });
+  await store.completeUsage({ id: hold.id, ...usage() }, { tokensIn: 0, tokensOut: 0, latencyMs: 9 });
   const completed = await store.recentUsage(userId, 10);
   assert.equal(completed.length, 1);
   assert.ok(completed[0].completed_at, "completeUsage must stamp completed_at");

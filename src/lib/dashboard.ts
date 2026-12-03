@@ -1,7 +1,7 @@
 import { toActivationCall, type ActivationSnapshot } from "./activation";
 import { getStore } from "./store";
 import { currentPeriod, getQuota } from "./usage";
-import type { Plan, UsageRecord } from "./types";
+import type { Plan, UsageDay, UsageRecord } from "./types";
 
 /** One predicate for "has this account made a call", used by both readers. */
 function activationFrom(latest: UsageRecord | undefined): ActivationSnapshot {
@@ -9,6 +9,14 @@ function activationFrom(latest: UsageRecord | undefined): ActivationSnapshot {
     activated: latest !== undefined,
     latest: latest ? toActivationCall(latest) : null,
   };
+}
+
+/** Sum the completed-call buckets the 14-day chart already filters. */
+export function windowTotals(days: UsageDay[]): { total: number; billable: number } {
+  return days.reduce(
+    (totals, day) => ({ total: totals.total + day.calls, billable: totals.billable + day.billable }),
+    { total: 0, billable: 0 },
+  );
 }
 
 /**

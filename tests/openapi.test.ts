@@ -65,6 +65,17 @@ describe("OpenAPI generation", () => {
     expect(schemas.ResponseMeta).toBeDefined();
     expect(schemas.Error).toBeDefined();
 
+    const usage = schemas.Usage as {
+      required: string[];
+      properties: Record<string, { const?: string; description?: string }>;
+    };
+    expect(usage.required).toContain("basis");
+    expect(usage.required).toContain("window");
+    expect(usage.properties.basis.const).toBe("quota");
+    expect(usage.properties.window.const).toBe("month");
+    expect(usage.properties.used.description).toMatch(/quota/i);
+    expect(usage.properties.used.description).toMatch(/not completed/i);
+
     for (const status of ["400", "401", "404", "429", "500"]) {
       expect(operationFor("pick_fonts").responses[status]).toBeDefined();
     }

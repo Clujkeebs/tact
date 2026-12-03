@@ -5,7 +5,11 @@ export function UsageChart({ days }: { days: UsageDay[] }) {
   const max = Math.max(1, ...days.map((day) => day.calls));
   return (
     <div>
-      <div className="flex h-32 items-end gap-1.5" role="img" aria-label="Calls per day, last 14 days">
+      <div
+        className="flex h-32 items-end gap-1.5"
+        role="img"
+        aria-label="Completed calls per day, last 14 days"
+      >
         {days.map((day) => {
           const height = Math.max(2, Math.round((day.calls / max) * 100));
           return (
@@ -13,7 +17,7 @@ export function UsageChart({ days }: { days: UsageDay[] }) {
               <div
                 className={`w-full rounded-sm ${day.calls > 0 ? "bg-accent/80" : "bg-line/40"}`}
                 style={{ height: `${height}%` }}
-                title={`${day.date}: ${day.calls} calls`}
+                title={`${day.date}: ${day.calls} completed calls`}
               />
               <span className="pointer-events-none absolute -top-7 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-ink group-hover:block">
                 {day.calls}

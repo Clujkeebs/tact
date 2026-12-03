@@ -41,9 +41,17 @@ export async function GET(request: Request) {
         billing_portal: stripeConfig() ? `${appUrl()}/api/stripe/portal` : null,
       },
       usage: {
-        ...usageMeta(quota),
-        summary,
-        days,
+        // One object, one meaning: `quota` is the monthly cap (in-flight calls
+        // included); `calls` is completed calls only.
+        quota: { ...usageMeta(quota) },
+        calls: {
+          basis: "completed" as const,
+          period,
+          summary_window: "month" as const,
+          days_window: 14 as const,
+          summary,
+          days,
+        },
       },
       keys: keys.map((key) => ({
         id: key.id,

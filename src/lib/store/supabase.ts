@@ -386,18 +386,19 @@ export class SupabaseStore implements Store {
   }
 
   async completeUsage(
-    id: string,
+    record: Omit<UsageRecord, "completed_at">,
     input: { tokensIn: number; tokensOut: number; latencyMs: number },
   ): Promise<void> {
-    const { error } = await this.db
-      .from("usage_logs")
-      .update({
+    const { error } = await this.db.from("usage_logs").upsert(
+      {
+        ...record,
         tokens_in: input.tokensIn,
         tokens_out: input.tokensOut,
         latency_ms: input.latencyMs,
         completed_at: new Date().toISOString(),
-      })
-      .eq("id", id);
+      },
+      { onConflict: "id" },
+    );
     if (error) fail("completeUsage", error);
   }
 
@@ -417,13 +418,17 @@ export class SupabaseStore implements Store {
     return count ?? 0;
   }
 
-  async usageSummary(userId: string, period: string): Promise<UsageSummary> {
-    const { data, error } = await this.db
+  /** One definition of a completed call; every usage read goes through this. */
+  private completedUsage(userId: string) {
+    return this.db
       .from("usage_logs")
-      .select("tool,tokens_in,tokens_out,billable,cached")
+      .select("*")
       .eq("user_id", userId)
-      .eq("period_month", period)
       .not("completed_at", "is", null);
+  }
+
+  async usageSummary(userId: string, period: string): Promise<UsageSummary> {
+    const { data, error } = await this.completedUsage(userId).eq("period_month", period);
     if (error) fail("usageSummary", error);
     const rows = (data ?? []) as Row[];
     const byTool: Record<string, number> = {};
@@ -454,12 +459,7 @@ export class SupabaseStore implements Store {
     const start = new Date(
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - (days - 1)),
     );
-    const { data, error } = await this.db
-      .from("usage_logs")
-      .select("created_at,billable")
-      .eq("user_id", userId)
-      .not("completed_at", "is", null)
-      .gte("created_at", start.toISOString());
+    const { data, error } = await this.completedUsage(userId).gte("created_at", start.toISOString());
     if (error) fail("usageByDay", error);
     const buckets = new Map<string, UsageDay>();
     for (let i = 0; i < days; i += 1) {
@@ -478,11 +478,7 @@ export class SupabaseStore implements Store {
   }
 
   async recentUsage(userId: string, limit: number): Promise<UsageRecord[]> {
-    const { data, error } = await this.db
-      .from("usage_logs")
-      .select("*")
-      .eq("user_id", userId)
-      .not("completed_at", "is", null)
+    const { data, error } = await this.completedUsage(userId)
       .order("created_at", { ascending: false })
       .limit(limit);
     if (error) fail("recentUsage", error);

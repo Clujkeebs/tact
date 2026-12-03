@@ -8,17 +8,18 @@ export function RecentCalls({ recent }: { recent: UsageRecord[] }) {
     <section className="card p-5" aria-labelledby="recent-heading">
       <div className="flex items-center justify-between">
         <h2 id="recent-heading" className="font-heading text-lg font-semibold tracking-tight">
-          Recent calls
+          Recent completed calls
         </h2>
         <Link href="/docs" className="font-mono text-[10px] uppercase tracking-wide text-muted hover:text-ink">
           API docs
         </Link>
       </div>
+      <p className="mt-1 text-xs text-muted">Newest first. In-flight calls appear after they finish.</p>
       {recent.length === 0 ? (
         <div className="mt-4">
           <EmptyState
             compact
-            title="No calls recorded"
+            title="No completed calls"
             body="The first successful tool call — cached or billable — shows up here with its latency and billing status."
           />
         </div>

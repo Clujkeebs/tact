@@ -34,7 +34,11 @@ export function DocsLimits({ base }: { base: string }) {
       <h2 className="font-heading text-2xl font-semibold tracking-tight">Limits &amp; caching</h2>
       <p className="mt-3 text-sm leading-relaxed text-muted">
         Two limits apply: a per-minute request ceiling that stops runaway loops, and a monthly quota that stops surprise
-        bills. Quotas reset on the first of the month, UTC.
+        bills. A billable call holds its quota unit until it completes, so the quota meter can include a call that is
+        still running or was stranded and is not a completed call; <code className="font-mono text-ink">meta.usage</code> labels this with{" "}
+        <code className="font-mono text-ink">basis: &quot;quota&quot;</code>. Completed-call reports filter on{" "}
+        <code className="font-mono text-ink">completed_at</code>.
+        Quotas reset on the first of the month, UTC.
       </p>
       <div className="mt-4 overflow-hidden rounded-xl border border-line/40">
         <table className="w-full text-left text-sm">

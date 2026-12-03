@@ -6,10 +6,13 @@
 -- the recent-calls list must only count work that finished, so completion is
 -- recorded explicitly.
 --
--- Rows written before this migration are backfilled: failures were released, so
--- the surviving rows are the calls that completed. A row stranded by a crash
--- between reservation and release is counted as completed by this backfill; it
--- is the one documented conservative inaccuracy (G8).
+-- Rows written before this migration have no marker. Failures were released, so
+-- a surviving row is normally a completed call. A hold stranded by a crash
+-- between reservation and release is indistinguishable, and this one-time
+-- backfill marks it completed too: it will appear as a call once and can
+-- activate the account. Only rows that existed before 0007 are affected; after
+-- this migration a stranded hold keeps completed_at null and is never a call.
+-- This is the exact residual documented as G8.
 
 alter table public.usage_logs add column if not exists completed_at timestamptz;
 

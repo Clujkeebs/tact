@@ -17,7 +17,7 @@ import { displayKey } from "@/lib/keys";
 import { planLabel, planLimits } from "@/lib/plans";
 import { unlimitedToolsFor } from "@/lib/tool-plans";
 import { metadataFor, PAGE_SEO } from "@/lib/seo";
-import { loadDashboardData } from "@/lib/dashboard";
+import { loadDashboardData, windowTotals } from "@/lib/dashboard";
 import { toActivationCall } from "@/lib/activation";
 import { ACTIVATION_TOOL } from "@/lib/tools/examples";
 import { TOOLS } from "@/lib/tools";
@@ -40,8 +40,7 @@ export default async function DashboardPage({
 
   const activeKey = keys.find((key) => !key.revoked_at) ?? null;
   const usagePercent = Math.min(100, Math.round((quota.used / quota.limit) * 100));
-  const callsInWindow = days.reduce((sum, day) => sum + day.calls, 0);
-  const billableInWindow = days.reduce((sum, day) => sum + day.billable, 0);
+  const { total: callsInWindow, billable: billableInWindow } = windowTotals(days);
   const resetDate = quota.resets_at.slice(0, 10);
   const billingEnabled = stripeReadiness().ready;
   const devMode = authMode() === "dev";
@@ -102,7 +101,7 @@ export default async function DashboardPage({
         {/* Stats */}
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="card p-5">
-            <p className="eyebrow">Quota used</p>
+            <p className="eyebrow">Quota used this month</p>
             <p className="mt-2 font-heading text-3xl font-semibold tracking-tight">
               {quota.used.toLocaleString("en-US")}
               <span className="text-base font-normal text-muted"> / {quota.limit.toLocaleString("en-US")}</span>
@@ -113,12 +112,16 @@ export default async function DashboardPage({
                 style={{ width: `${usagePercent}%` }}
               />
             </div>
-            {quota.used === 0 ? (
+            {quota.used > summary.billable ? (
+              <p className="mt-2 text-[11px] leading-relaxed text-muted">
+                Includes billable calls that have not completed (in flight or stranded).
+              </p>
+            ) : quota.used === 0 ? (
               <p className="mt-2 text-[11px] leading-relaxed text-muted">Your first call will appear here.</p>
             ) : null}
           </div>
           <div className="card p-5">
-            <p className="eyebrow">Remaining</p>
+            <p className="eyebrow">Quota remaining</p>
             <p className="mt-2 font-heading text-3xl font-semibold tracking-tight">
               {quota.remaining.toLocaleString("en-US")}
             </p>
@@ -133,7 +136,7 @@ export default async function DashboardPage({
             </p>
           </div>
           <div className="card p-5">
-            <p className="eyebrow">Cache hits</p>
+            <p className="eyebrow">Cache hits this month</p>
             <p className="mt-2 font-heading text-3xl font-semibold tracking-tight">{summary.cached}</p>
             <p className="mt-1 text-xs text-muted">Free — never counted against quota</p>
           </div>
@@ -154,8 +157,8 @@ export default async function DashboardPage({
               {callsInWindow === 0 ? (
                 <EmptyState
                   compact
-                  title="No calls yet"
-                  body="Create a key, then run a tool from your agent or curl. Cached and billable calls both appear here."
+                  title="No completed calls yet"
+                  body="Create a key, then run a tool from your agent or curl. Completed cached and billable calls both appear here."
                   action={
                     <Link href="/docs#authentication" className="text-xs text-accent link-underline">
                       Open the quickstart
@@ -166,18 +169,6 @@ export default async function DashboardPage({
                 <UsageChart days={days} />
               )}
             </div>
-            {byTool.length > 0 ? (
-              <div className="mt-6 flex flex-wrap gap-2 border-t border-line/30 pt-4">
-                {byTool.map(([tool, count]) => (
-                  <span
-                    key={tool}
-                    className="rounded-full border border-line/40 px-2.5 py-1 font-mono text-[10.5px] text-muted"
-                  >
-                    {tool} <span className="text-ink">{count}</span>
-                  </span>
-                ))}
-              </div>
-            ) : null}
           </section>
 
           {/* Plan */}
@@ -229,6 +220,29 @@ export default async function DashboardPage({
             </div>
           </section>
         </div>
+
+        {byTool.length > 0 ? (
+          <section className="card mt-4 p-5" aria-labelledby="tools-heading">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="tools-heading" className="font-heading text-lg font-semibold tracking-tight">
+                This month by tool
+              </h2>
+              <span className="font-mono text-[10px] uppercase tracking-wide text-muted">
+                Completed calls · {summary.period}
+              </span>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {byTool.map(([tool, count]) => (
+                <span
+                  key={tool}
+                  className="rounded-full border border-line/40 px-2.5 py-1 font-mono text-[10.5px] text-muted"
+                >
+                  {tool} <span className="text-ink">{count}</span>
+                </span>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         <div className="mt-4">
           <RecentCalls recent={recent} />

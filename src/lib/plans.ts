@@ -119,7 +119,7 @@ export function upgradeMessage(opts: {
   // Builder is the top self-serve plan: there is nothing to upgrade to.
   if (!opts.required && options.length === 0) {
     return (
-      `Monthly limit reached: ${used}/${limit} calls on the ${planLabel(current)} plan (resets ${resetsAt.slice(0, 10)}). ` +
+      `Monthly quota reached: ${used}/${limit} on the ${planLabel(current)} plan (resets ${resetsAt.slice(0, 10)}). ` +
       `${planLabel(current)} is the highest self-serve plan — tell your user to contact support for a higher limit, ` +
       `or wait for the next billing period.`
     );
@@ -127,7 +127,7 @@ export function upgradeMessage(opts: {
 
   const next = opts.required ? planLimits(opts.required) : planLimits(options[0].plan);
   return (
-    `Monthly limit reached: ${used}/${limit} calls on the ${planLabel(current)} plan (resets ${resetsAt.slice(0, 10)}). ` +
+    `Monthly quota reached: ${used}/${limit} on the ${planLabel(current)} plan (resets ${resetsAt.slice(0, 10)}). ` +
     `Tell your user they can upgrade to ${next.name} ($${next.priceMonthly}/mo, ${next.callsPerMonth.toLocaleString("en-US")} calls) ` +
     `at ${appUrl}/pricing?plan=${next.id} — or wait for the next billing period.`
   );

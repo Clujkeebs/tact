@@ -44,7 +44,7 @@ interface LocalDb {
 
 function emptyDb(): LocalDb {
   return {
-    version: 1,
+    version: 2,
     users: [],
     api_keys: [],
     subscriptions: [],
@@ -90,11 +90,13 @@ export class LocalStore implements Store {
     if (this.loadPromise) return this.loadPromise;
     this.loadPromise = (async () => {
       await fs.mkdir(this.dir, { recursive: true });
+      let version = 1;
       try {
         const raw = await fs.readFile(this.file, "utf8");
         const parsed = JSON.parse(raw) as Partial<LocalDb>;
+        version = parsed.version ?? 1;
         this.db = {
-          version: parsed.version ?? 1,
+          version,
           users: parsed.users ?? [],
           api_keys: parsed.api_keys ?? [],
           subscriptions: parsed.subscriptions ?? [],
@@ -107,18 +109,26 @@ export class LocalStore implements Store {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
         this.db = emptyDb();
       }
-      // Stores written before completed_at existed: failures were released,
-      // so surviving rows are the calls that finished. A hold stranded by a
-      // crash is indistinguishable and is backfilled too (see G8).
-      this.db.usage_logs = this.db.usage_logs.map((row) => ({
-        ...row,
-        completed_at: row.completed_at ?? row.created_at,
-      }));
+      // One-time migration from the pre-completed_at schema. Only a row that
+      // lacks the field is pre-marker; a row with an explicit null is a hold
+      // written after the marker and must stay a hold (G8).
+      let migrated = false;
+      if (version < 2) {
+        this.db.usage_logs = this.db.usage_logs.map((row) => {
+          const stored = row as Omit<UsageRecord, "completed_at"> & {
+            completed_at?: string | null;
+          };
+          return "completed_at" in stored ? row : { ...row, completed_at: row.created_at };
+        });
+        this.db.version = 2;
+        migrated = true;
+      }
 
       // Drop expired cache entries on boot.
       const now = Date.now();
       this.db.cache = this.db.cache.filter((entry) => Date.parse(entry.expires_at) > now);
       this.loaded = true;
+      if (migrated) await this.persist();
     })();
     return this.loadPromise;
   }
@@ -394,16 +404,26 @@ export class LocalStore implements Store {
   }
 
   async completeUsage(
-    id: string,
+    record: Omit<UsageRecord, "completed_at">,
     input: { tokensIn: number; tokensOut: number; latencyMs: number },
   ): Promise<void> {
     await this.mutate(() => {
-      const record = this.db.usage_logs.find((u) => u.id === id);
-      if (!record) return;
-      record.tokens_in = input.tokensIn;
-      record.tokens_out = input.tokensOut;
-      record.latency_ms = input.latencyMs;
-      record.completed_at = new Date().toISOString();
+      const completed: UsageRecord = {
+        ...record,
+        tokens_in: input.tokensIn,
+        tokens_out: input.tokensOut,
+        latency_ms: input.latencyMs,
+        completed_at: new Date().toISOString(),
+      };
+      const index = this.db.usage_logs.findIndex((u) => u.id === record.id);
+      if (index === -1) {
+        this.db.usage_logs.push(completed);
+        if (this.db.usage_logs.length > 50_000) {
+          this.db.usage_logs = this.db.usage_logs.slice(-40_000);
+        }
+      } else {
+        this.db.usage_logs[index] = completed;
+      }
     });
   }
 
@@ -422,11 +442,16 @@ export class LocalStore implements Store {
     );
   }
 
+  /** One definition of a completed call; every usage read goes through this. */
+  private completedUsage(userId: string): UsageRecord[] {
+    return this.db.usage_logs.filter(
+      (u) => u.user_id === userId && typeof u.completed_at === "string" && u.completed_at.length > 0,
+    );
+  }
+
   async usageSummary(userId: string, period: string): Promise<UsageSummary> {
     return this.read(() => {
-      const rows = this.db.usage_logs.filter(
-        (u) => u.user_id === userId && u.period_month === period && u.completed_at !== null,
-      );
+      const rows = this.completedUsage(userId).filter((u) => u.period_month === period);
       const byTool: Record<string, number> = {};
       let billable = 0;
       let cached = 0;
@@ -462,8 +487,7 @@ export class LocalStore implements Store {
         const key = d.toISOString().slice(0, 10);
         buckets.set(key, { date: key, calls: 0, billable: 0 });
       }
-      for (const row of this.db.usage_logs) {
-        if (row.user_id !== userId || row.completed_at === null) continue;
+      for (const row of this.completedUsage(userId)) {
         const key = row.created_at.slice(0, 10);
         const bucket = buckets.get(key);
         if (!bucket) continue;
@@ -476,8 +500,7 @@ export class LocalStore implements Store {
 
   async recentUsage(userId: string, limit: number): Promise<UsageRecord[]> {
     return this.read(() =>
-      this.db.usage_logs
-        .filter((u) => u.user_id === userId && u.completed_at !== null)
+      this.completedUsage(userId)
         .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
         .slice(0, limit),
     );

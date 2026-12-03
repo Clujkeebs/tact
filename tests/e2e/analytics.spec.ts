@@ -151,8 +151,8 @@ test("new account: empty states, key, first API call, upgrade click and upgrade 
 
   await expect(page.locator("h1")).toHaveText("Dashboard");
   await expect(page.getByText("No active key yet.")).toBeVisible();
-  await expect(page.getByText("No calls yet", { exact: true })).toBeVisible();
-  await expect(page.getByText("No calls recorded", { exact: true })).toBeVisible();
+  await expect(page.getByText("No completed calls yet", { exact: true })).toBeVisible();
+  await expect(page.getByText("No completed calls", { exact: true })).toBeVisible();
 
   await expect
     .poll(async () => (await eventsFor(email)).filter((event) => event.name === "signup").length)

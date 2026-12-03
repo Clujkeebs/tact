@@ -150,12 +150,29 @@ export function buildOpenApi(baseUrl: string): OpenApiDocument {
         },
         Usage: {
           type: "object",
-          required: ["plan", "plan_name", "period", "used", "limit", "remaining", "unlimited", "resets_at"],
+          required: [
+            "plan",
+            "plan_name",
+            "period",
+            "basis",
+            "window",
+            "used",
+            "limit",
+            "remaining",
+            "unlimited",
+            "resets_at",
+          ],
           properties: {
             plan: { type: "string", enum: ["free", "pro", "builder"] },
             plan_name: { type: "string" },
             period: { type: "string", description: "YYYY-MM in UTC" },
-            used: { type: "number" },
+            basis: { const: "quota" },
+            window: { const: "month" },
+            used: {
+              type: "number",
+              description:
+                "Monthly billable quota units. Includes calls that have not completed (in flight or stranded), so it is not a completed-call count.",
+            },
             limit: { type: "number" },
             remaining: { type: "number" },
             unlimited: { type: "boolean" },

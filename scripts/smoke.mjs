@@ -190,7 +190,24 @@ check("invalid input → 400 with issues", badInput.response.status === 400 && b
 console.log("\nAccount snapshot");
 const me = await request("/api/v1/me", { headers: authHeaders });
 check("me reports the free plan", me.json?.account?.plan === "free", me.text.slice(0, 160));
-check("me counts the six billable calls", me.json?.usage?.used === 6, `used ${me.json?.usage?.used}`);
+check(
+  "me counts the six billable calls in the quota meter",
+  me.json?.usage?.quota?.used === 6,
+  `used ${me.json?.usage?.quota?.used}`,
+);
+check(
+  "me reports completed calls separately from quota",
+  me.json?.usage?.calls?.basis === "completed" &&
+    me.json?.usage?.calls?.summary?.billable === 6 &&
+    me.json?.usage?.calls?.summary?.total === 7 &&
+    me.json?.usage?.calls?.summary?.cached === 1,
+  JSON.stringify(me.json?.usage?.calls?.summary),
+);
+check(
+  "me labels the 14-day call window",
+  me.json?.usage?.calls?.days_window === 14 && me.json?.usage?.calls?.days?.length === 14,
+  `days ${me.json?.usage?.calls?.days?.length}`,
+);
 check("me exposes the masked key", me.json?.keys?.[0]?.masked?.startsWith("tsk_live_"));
 
 const urlAudit = await request("/api/v1/audit_page", {

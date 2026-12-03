@@ -91,7 +91,10 @@ test("a new account goes from key to first call without a reload", async ({ page
 
   await expect(page.getByText(/1\s*\/\s*50/).first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("cell", { name: "pick_fonts" }).first()).toBeVisible();
-  await expect(page.getByText("No calls recorded")).toBeHidden();
+  await expect(page.getByText("No completed calls")).toBeHidden();
+  await expect(page.getByText("Quota used this month")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recent completed calls" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "This month by tool" })).toBeVisible();
 
   // The one-time key survives the post-activation refresh, and the poll must
   // not steal focus a second time.

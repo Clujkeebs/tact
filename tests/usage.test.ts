@@ -368,6 +368,9 @@ describe("upgrade messaging", () => {
     const envelope = toolEnvelope({ ...result, quota: exhausted }, "https://taste.dev");
     expect("upgrade" in envelope.meta).toBe(true);
     expect(envelope.meta.usage.remaining).toBe(0);
+    // The field is a monthly quota meter, not a completed-call count.
+    expect(envelope.meta.usage.basis).toBe("quota");
+    expect(envelope.meta.usage.window).toBe("month");
   });
 });
 

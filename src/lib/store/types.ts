@@ -55,7 +55,15 @@ export interface Store {
     input: Omit<UsageRecord, "id" | "completed_at">,
     limit: number,
   ): Promise<{ id: string | null; allowed: boolean; used: number }>;
-  completeUsage(id: string, input: { tokensIn: number; tokensOut: number; latencyMs: number }): Promise<void>;
+  /**
+   * Upsert a completed call under its reservation id. Idempotent: a retry after
+   * a lost response updates the same row instead of adding a second, and a row
+   * missing after an ambiguous write is recreated completed.
+   */
+  completeUsage(
+    record: Omit<UsageRecord, "completed_at">,
+    input: { tokensIn: number; tokensOut: number; latencyMs: number },
+  ): Promise<void>;
   releaseUsage(id: string): Promise<void>;
   countBillableUsage(userId: string, period: string): Promise<number>;
   usageSummary(userId: string, period: string): Promise<UsageSummary>;

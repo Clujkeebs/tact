@@ -164,6 +164,11 @@ export function usageMeta(quota: QuotaState) {
     remaining: quota.remaining,
     unlimited: quota.unlimited,
     resets_at: quota.resets_at,
+    // `used` is the monthly cap, not a completed-call count: it includes
+    // billable rows that have not completed (in flight or stranded). Callers
+    // must not present it as "calls".
+    basis: "quota" as const,
+    window: "month" as const,
   };
 }
 

@@ -210,13 +210,24 @@ X-Api-Key: tsk_live_...   # alternative for clients that cannot set Authorizatio
       "limit": 50,
       "remaining": 38,
       "unlimited": false,
-      "resets_at": "${nextPeriodStart(examplePeriod)}"
+      "resets_at": "${nextPeriodStart(examplePeriod)}",
+      "basis": "quota",
+      "window": "month"
     },
     "request_id": "…"
   }
 }`}
                 />
               </div>
+              <p className="mt-3 text-xs leading-relaxed text-muted">
+                <code className="font-mono text-ink">meta.usage</code> is a monthly quota meter, not a call count:{" "}
+                <code className="font-mono text-ink">used</code> includes billable calls that have not completed (in
+                flight or stranded), and <code className="font-mono text-ink">basis</code>/{" "}
+                <code className="font-mono text-ink">window</code> say so. Completed calls only are reported by the
+                account snapshot at <code className="font-mono text-ink">/api/v1/me</code> under{" "}
+                <code className="font-mono text-ink">usage.calls</code> (<code className="font-mono text-ink">summary</code>{" "}
+                and <code className="font-mono text-ink">days</code>), and by the dashboard chart.
+              </p>
             </section>
 
             <DocsTools base={base} entries={entries} />

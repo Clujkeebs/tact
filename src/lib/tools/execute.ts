@@ -6,6 +6,7 @@ import type { Store } from "../store/types";
 import { hashInput } from "../keys";
 import { logSuppressed } from "../suppressed";
 import { getQuota, type QuotaState } from "../usage";
+import { recordCompletedCall } from "./complete-usage";
 import { releaseReservation, reserveToolQuota } from "./quota";
 
 /**
@@ -47,7 +48,6 @@ export interface ExecutionResult {
   requestId: string;
   version: string;
 }
-
 // Opportunistic GC: every 50 cache misses, drop expired rows. Keeps the Supabase
 // cache table bounded without a separate cron service.
 let cacheOps = 0;
@@ -239,23 +239,23 @@ export async function executeTool(options: ExecuteOptions): Promise<ExecutionRes
 
   if (!options.skipMetering) {
     if (reservationId) {
-      const completion = {
-        tokensIn: result.tokensIn,
-        tokensOut: result.tokensOut,
-        latencyMs,
-      };
-      try {
-        await options.store.completeUsage(reservationId, completion);
-      } catch (first) {
-        try {
-          await options.store.completeUsage(reservationId, completion);
-        } catch (error) {
-          // The call already succeeded and its unit is billable. Without the
-          // marker it is not counted as a call; the next completed call still
-          // activates the account, and the quota keeps the unit (G9).
-          console.error("[taste] usage reservation completion failed after retry", error, first);
-        }
-      }
+      await recordCompletedCall({
+        store: options.store,
+        reservationId,
+        usage: {
+          user_id: options.userId,
+          api_key_id: options.apiKeyId,
+          tool: options.tool,
+          tokens_in: 0,
+          tokens_out: 0,
+          latency_ms: 0,
+          cached: false,
+          billable: true,
+          period_month: quotaBefore.period,
+          created_at: now.toISOString(),
+        },
+        completion: { tokensIn: result.tokensIn, tokensOut: result.tokensOut, latencyMs },
+      });
     } else {
       await options.store.recordUsage({
         user_id: options.userId,
