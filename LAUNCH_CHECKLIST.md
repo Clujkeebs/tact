@@ -2,7 +2,7 @@
 
 Work top to bottom. Each line is verifiable; nothing here is aspirational.
 
-**Verified locally without external credentials:** 99 tests, `npx tsc --noEmit`, fresh `npm run build`, `node scripts/smoke.mjs` 35/35, no overflow at 1440/390, and sign-up → API key → usage on the JSON store. Billing branches are covered with an injected Stripe client.
+**Earlier development-worktree verification (initial ship, not committed HEAD):** 99 tests, `npx tsc --noEmit`, a fresh `npm run build`, `node scripts/smoke.mjs` 35/35, no overflow at 1440/390, and sign-up → API key → usage on the JSON store. Billing branches are covered with an injected Stripe client. A clean detached checkout of the current shipping commit fails typecheck, lint, the unit suite, the build and Playwright; see the clean-checkout audit in `PROGRESS.md`.
 
 **Not verified — requires real credentials:** every live Supabase, Stripe and Anthropic item below, including applying migrations 0001–0004, OTP login, the Postgres lock RPC, a real Checkout/upgrade/webhook replay, and a live Claude call.
 

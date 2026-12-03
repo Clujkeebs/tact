@@ -98,7 +98,7 @@ Every door is generated from the registry or reads its public catalogue. `script
 | Check | Command | Scope |
 | --- | --- | --- |
 | Types | `npm run typecheck` | app, tests, `.mts` |
-| Lint | `npm run lint` | ESLint 9 flat config: Next core-web-vitals + TypeScript, 0 problems |
+| Lint | `npm run lint` | ESLint 9 flat config: Next core-web-vitals + TypeScript; 0 problems in the development worktree (the committed checkout lacks `eslint.config.mjs`) |
 | Unit/integration | `npm test` | tools, quotas, cache, Stripe matrix, MCP, auth, SEO, analytics, health, schema contract, OpenAPI, llms.txt, CLI, launch preflight |
 | Build | `npm run build` | all routes, static generation |
 | Database | `npm run db:verify` | migrations + RLS + locks + privileges |
@@ -203,10 +203,10 @@ The two-session Postgres race is committed as `TEST_DATABASE_URL=... npm run quo
 | ID | Gap | Impact | Next action |
 | --- | --- | --- | --- |
 | G1 | ~~OpenAPI, `llms.txt` and a CLI were missing~~ **Closed 2 Dec 2026** | All three now generate from the registry; preflight checks the deployed routes | Keep them generated; never hand-edit the OpenAPI document, `llms.txt` or a tool list in the CLI |
-| G2 | ~~No `npm run lint`, no CI workflow~~ **Closed 2 Dec 2026** | ESLint 9 flat config with Next core-web-vitals + TypeScript; `npm run lint` passes with 0 problems. CI runs typecheck, lint, tests, build and `db:verify` | Keep both green; do not bypass a failing rule without a documented reason |
+| G2 | ~~No `npm run lint`, no CI workflow~~ **Closed 2 Dec 2026** | ESLint 9 flat config with Next core-web-vitals + TypeScript; `npm run lint` passes with 0 problems in the development worktree, while the committed checkout lacks `eslint.config.mjs`. CI runs typecheck, lint, tests, build and `db:verify` | Keep both green; do not bypass a failing rule without a documented reason |
 | G3 | No generated Supabase types | A2 type-safety rule partially met | Generate on the first live project; replace `store/types.ts` records |
 | G4 | 18 source files exceed ~300 lines (23 including tests; largest: `layout-patterns.ts` 1,183, `palettes.ts` 1,137, `font-pairs.ts` 819, `audit-page.ts` 756, `checkout-flow.ts` 604) | Harder to review and change safely | Split logic files when next touched; generated data may stay large. Full source list in §9.1; 5 test files also exceed 300 |
-| G5 | ~~Accessibility verified at 390px, not 375px~~ **Closed 2 Dec 2026** | Playwright tests 375px in `tests/e2e/public.spec.ts`; 8/8 public tests passed against a production build | Keep 375 in the viewport matrix |
+| G5 | ~~Accessibility verified at 390px, not 375px~~ **Closed 2 Dec 2026** | Playwright tests 375px in `tests/e2e/public.spec.ts`; 8/8 public tests passed against a production build in the development worktree, but this is not reproducible from the committed checkout | Keep 375 in the viewport matrix |
 | G6 | Live Supabase RLS/auth, Stripe and Anthropic are unverified | Launch risk, not a code defect | Follow `LAUNCH_CHECKLIST.md` with real credentials |
 | G7 | `src/config/`, `src/services/` and a top-level `src/db/` do not exist (`src/lib/db/` holds the schema contract; `src/lib/store/` is the database layer) | Cosmetic vs the diagram; dependency direction is correct | Do not create empty shells; move only with real code |
 | G8 | A process crash between quota reservation and release, or a release that itself fails, can strand one billable unit | Conservative over-count; it cannot exceed the cap | Add a reservation-age reaper if production ever shows stranded rows |
