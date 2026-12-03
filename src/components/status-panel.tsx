@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { assessReadiness } from "@/lib/status-readiness";
 
 interface HealthFeatures {
   claude?: boolean;
@@ -17,7 +18,7 @@ interface HealthBody {
   storage?: string;
   auth?: string;
   features?: HealthFeatures;
-  warnings?: string[];
+  warnings?: unknown;
   timestamp?: string;
 }
 
@@ -28,10 +29,6 @@ type PanelState =
 
 function configured(value: boolean | undefined): string {
   return value ? "Configured" : "Not configured";
-}
-
-function isProductionOrigin(url: string | undefined): boolean {
-  return Boolean(url && url.startsWith("https://") && !url.includes("localhost") && !url.includes("127.0.0.1"));
 }
 
 export function StatusPanel() {
@@ -85,11 +82,9 @@ export function StatusPanel() {
   }
 
   const { body, status } = state;
-  const warnings = body.warnings ?? [];
-  const originReady = isProductionOrigin(body.app_url);
   // Dev is healthy with the JSON store and dev auth, but production is not
   // configured until the required services below are real.
-  const operational = body.ok === true && body.storage === "supabase" && body.auth === "supabase" && originReady;
+  const { operational, originReady, warnings } = assessReadiness(body);
 
   const services = [
     { label: "API", value: body.name ? `${body.name} ${body.version ?? ""}`.trim() : "Unknown" },
@@ -107,19 +102,19 @@ export function StatusPanel() {
       title: "Production database",
       done: body.storage === "supabase",
       detail:
-        "Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY, then apply every migration with npm run db:print.",
+        "Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY, run npm run db:print, then execute that SQL in the Supabase SQL editor.",
     },
     {
       title: "Email sign-in",
       done: body.auth === "supabase",
       detail:
-        "Add {{ .Token }} to the Supabase Magic Link template and connect SMTP; dev sign-in is for local work only.",
+        "Add {{ .Token }} to the Supabase Magic Link template, connect SMTP, and test a real one-time code; dev sign-in is for local work only.",
     },
     {
-      title: "Production origin",
+      title: "Hosting, domain and HTTPS origin",
       done: originReady,
       detail:
-        "Set NEXT_PUBLIC_APP_URL to the final HTTPS origin before the production build so canonicals, sitemap and OG URLs use it.",
+        "Deploy the committed build to a Node host, point the domain's DNS at it, then set NEXT_PUBLIC_APP_URL to that HTTPS origin and rebuild.",
     },
     {
       title: "Billing (optional)",
@@ -158,8 +153,8 @@ export function StatusPanel() {
         </div>
         {body.timestamp ? (
           <p className="mt-5 font-mono text-[10.5px] uppercase tracking-wide text-muted">
-            Checked {new Date(body.timestamp).toLocaleTimeString()} · {body.warnings?.length ?? 0} warning
-            {(body.warnings?.length ?? 0) === 1 ? "" : "s"}
+            Checked {new Date(body.timestamp).toLocaleTimeString()} · {warnings.length} warning
+            {warnings.length === 1 ? "" : "s"}
           </p>
         ) : null}
       </div>
@@ -206,6 +201,11 @@ export function StatusPanel() {
             </li>
           ))}
         </ul>
+        <p className="mt-4 rounded-xl border border-line/40 bg-surface/60 p-4 text-sm leading-relaxed text-muted">
+          Also set <code className="font-mono text-[12px] text-ink">AUTH_SECRET</code> and{" "}
+          <code className="font-mono text-[12px] text-ink">API_KEY_PEPPER</code> in the host environment. A missing or
+          short AUTH_SECRET appears in the warnings above; the pepper falls back to AUTH_SECRET if omitted.
+        </p>
         <p className="mt-6 text-sm text-muted">
           Machine-readable health:{" "}
           <a href="/api/health" className="text-ink link-underline">

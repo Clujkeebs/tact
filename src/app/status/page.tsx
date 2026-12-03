@@ -2,13 +2,9 @@ import type { Metadata } from "next";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
 import { StatusPanel } from "@/components/status-panel";
+import { metadataFor, PAGE_SEO } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Deployment status",
-  description:
-    "Live configuration and availability for this Taste deployment: database, auth, billing, Claude, MCP and the exact remaining setup steps.",
-  robots: { index: false, follow: false },
-};
+export const metadata: Metadata = metadataFor(PAGE_SEO.status);
 
 export default function StatusPage() {
   return (

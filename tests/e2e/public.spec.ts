@@ -162,6 +162,18 @@ test("status page renders the live health contract and setup gaps", async ({ pag
   await expect(page.getByRole("link", { name: "/api/health" })).toHaveAttribute("href", "/api/health");
 });
 
+test("status page retries after a failed health request", async ({ page }) => {
+  await page.route("**/api/health", (route) => route.abort());
+  const response = await page.goto("/status", { waitUntil: "domcontentloaded" });
+  expect(response?.status()).toBe(200);
+  await expect(page.getByText("The status endpoint did not answer.")).toBeVisible();
+
+  await page.unroute("**/api/health");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("Needs configuration", { exact: true })).toBeVisible();
+  await expect(page.getByText("Production database", { exact: true })).toBeVisible();
+});
+
 test("unknown routes render the designed 404", async ({ page }) => {
   const response = await page.goto("/this-page-does-not-exist", { waitUntil: "domcontentloaded" });
   expect(response?.status()).toBe(404);

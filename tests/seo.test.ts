@@ -90,6 +90,7 @@ describe("search metadata", () => {
   it("keeps utility pages out of the index", () => {
     expect(metadataFor(PAGE_SEO.dashboard).robots).toEqual({ index: false, follow: false });
     expect(metadataFor(PAGE_SEO.login).robots).toEqual({ index: false, follow: false });
+    expect(metadataFor(PAGE_SEO.status).robots).toEqual({ index: false, follow: false });
   });
 });
 
@@ -224,6 +225,7 @@ describe("crawl surface", () => {
 
     expect(urls.some((url) => url.includes("/dashboard"))).toBe(false);
     expect(urls.some((url) => url.includes("/login"))).toBe(false);
+    expect(urls.some((url) => url.includes("/status"))).toBe(false);
   });
 
   it("points robots at the sitemap and blocks private routes", () => {

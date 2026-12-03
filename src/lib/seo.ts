@@ -66,6 +66,13 @@ export const PAGE_SEO = {
     description: "Your Taste plan, API key, quota and recent tool calls.",
     noindex: true,
   },
+  status: {
+    path: "/status",
+    title: "Deployment status",
+    description:
+      "Live configuration for this Taste deployment: database, auth, billing, Claude, MCP and the remaining production setup steps.",
+    noindex: true,
+  },
 } satisfies Record<string, PageSeo>;
 
 export const SITEMAP_PAGE_KEYS = ["home", "pricing", "docs", "blog", "privacy"] as const;

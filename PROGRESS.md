@@ -61,7 +61,7 @@ No product behavior was changed beyond the requested states, SEO, consent analyt
 | Unit + integration | `npm test` | **full suite green** |
 | TypeScript | `npx tsc --noEmit` | **exit 0** |
 | Production build | `next build` | **exit 0**, every route built |
-| Browser / funnel | `npm run test:e2e` | **28 passed / 28** |
+| Browser / funnel | `npm run test:e2e` | **29 passed / 29** |
 | Axe | `npm run audit:a11y` | **14 pages, 0 violations** |
 | Smoke | `node scripts/smoke.mjs` | **35 passed / 0 failed** |
 
@@ -115,7 +115,7 @@ The database contract is rerunnable from the repo with `npm run db:verify`: ever
 
 ---
 
-**Bottom line:** the requested states, SEO, consent analytics, three posts and report are built and verified by the unit suite, 28 browser tests, 14 axe pages, a production build and 35 smoke checks. Lighthouse is 97–98 performance / 100 accessibility / 100 SEO across the measured pages. The blockers to charging are credentials, legal copy (including terms and a real privacy mailbox), and the live-service checks listed above — not code that is known to fail.
+**Bottom line:** the requested states, SEO, consent analytics, three posts and report are built and verified by the unit suite, 29 browser tests, 14 axe pages, a production build and 35 smoke checks. Lighthouse is 97–98 performance / 100 accessibility / 100 SEO across the measured pages. The blockers to charging are credentials, legal copy (including terms and a real privacy mailbox), and the live-service checks listed above — not code that is known to fail.
 
 ---
 
@@ -159,7 +159,7 @@ The database contract is rerunnable from the repo with `npm run db:verify`: ever
 
 ## Clean-clone gate (3 December 2026)
 
-The worktree was committed with no test deleted, skipped or weakened and no check bypassed. The only lint suppressions are the documented root-error anchor exception (plain `<a>` in `src/app/global-error.tsx`, where `next/link` cannot be used once the root layout has failed) and two inline `no-html-link-for-pages` false positives for `/api/v1` JSON links; every other rule is active. A fresh clone of that state (cloned from a Git bundle of HEAD, then `npm ci`) passed, in this order: `npm run typecheck` (exit 0), `npm run lint` (exit 0), `npm test` (**243 tests / 20 files**), `NEXT_PUBLIC_APP_URL=http://127.0.0.1:3101 npm run build` (exit 0; `git status` stayed clean), `npm run test:e2e` (**26/26** at `d033225`; **28/28** at the later status-page commit) and `npm run db:verify` (**60/60**). The two opt-in database proofs exit **2** with `quota:race requires TEST_DATABASE_URL (a disposable, migrated database).` and `quota:http requires TEST_DATABASE_URL and POSTGREST_BIN.` because no disposable Postgres or PostgREST binary is present; they are not part of this gate. Still not green, because they need credentials absent here: live Supabase Auth/PostgREST/RLS and a delivered OTP email, Stripe Checkout/webhook/portal, a live Anthropic `optimize_copy`, and the deployed-origin `npm run launch:check -- --url https://…` (there is no deployment). None of those was mocked or is claimed green.
+The worktree was committed with no test deleted, skipped or weakened and no check bypassed. The only lint suppressions are the documented root-error anchor exception (plain `<a>` in `src/app/global-error.tsx`, where `next/link` cannot be used once the root layout has failed) and two inline `no-html-link-for-pages` false positives for `/api/v1` JSON links; every other rule is active. A fresh clone of that state (cloned from a Git bundle of HEAD, then `npm ci`) passed, in this order: `npm run typecheck` (exit 0), `npm run lint` (exit 0), `npm test` (**246 tests / 20 files**), `NEXT_PUBLIC_APP_URL=http://127.0.0.1:3101 npm run build` (exit 0; `git status` stayed clean), `npm run test:e2e` (**29/29**) and `npm run db:verify` (**60/60**). The two opt-in database proofs exit **2** with `quota:race requires TEST_DATABASE_URL (a disposable, migrated database).` and `quota:http requires TEST_DATABASE_URL and POSTGREST_BIN.` because no disposable Postgres or PostgREST binary is present; they are not part of this gate. Still not green, because they need credentials absent here: live Supabase Auth/PostgREST/RLS and a delivered OTP email, Stripe Checkout/webhook/portal, a live Anthropic `optimize_copy`, and the deployed-origin `npm run launch:check -- --url https://…` (there is no deployment). None of those was mocked or is claimed green.
 
 ---
 
@@ -167,5 +167,5 @@ The worktree was committed with no test deleted, skipped or weakened and no chec
 
 - `GET /status` is a real page now, not the raw `/api/health` JSON the footer used to link to. It shows the live health contract (API, storage, auth, billing, Claude, MCP, demo, origin), every warning, and a required/optional setup checklist with the exact env vars and migration command. It is `noindex`, not in the sitemap, and displays no secret.
 - The overall state is derived from required readiness, not `/api/health` alone: a dev server with the JSON store is healthy but still says “Needs configuration”, so the page cannot claim production is ready when the database and auth are local.
-- Added `tests/e2e/public.spec.ts` behaviour coverage (page 200, live warning, setup item, machine-readable link) and `/status` to the axe page list. Playwright is **28/28** and axe is **14 pages, 0 violations**; the 243-test unit suite, typecheck, lint and production build remain green.
+- Added `tests/e2e/public.spec.ts` behaviour coverage (page 200, live warning, setup item, machine-readable link, and a failed-health retry) and `/status` to the axe page list. Readiness is extracted to `src/lib/status-readiness.ts` and unit-tested for the dev shape, the production shape and malformed warnings. Playwright is **29/29** and axe is **14 pages, 0 violations**; the 246-test unit suite, typecheck, lint and production build remain green.
 - This does not provision anything. Supabase, Vercel and Stripe are still unconnected and no provider credential exists in this workspace; the page names what is missing instead of pretending it is configured.

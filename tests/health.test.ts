@@ -312,3 +312,43 @@ describe("health configuration probe", () => {
     expect(body.warnings).toBeUndefined();
   });
 });
+
+describe("status readiness", () => {
+  it("does not call a dev server production-ready just because health is ok", async () => {
+    const { assessReadiness } = await import("../src/lib/status-readiness");
+    const readiness = assessReadiness({
+      ok: true,
+      storage: "local",
+      auth: "dev",
+      app_url: "https://preview.example",
+    });
+    expect(readiness.operational).toBe(false);
+    expect(readiness.requiredReady).toBe(false);
+    expect(readiness.originReady).toBe(true);
+  });
+
+  it("is operational only with Supabase storage, Supabase auth, health and HTTPS", async () => {
+    const { assessReadiness } = await import("../src/lib/status-readiness");
+    const base = {
+      ok: true,
+      storage: "supabase",
+      auth: "supabase",
+      app_url: "https://taste.example",
+    };
+    expect(assessReadiness(base).operational).toBe(true);
+    expect(assessReadiness({ ...base, ok: false }).operational).toBe(false);
+    expect(assessReadiness({ ...base, storage: "local" }).operational).toBe(false);
+    expect(assessReadiness({ ...base, auth: "dev" }).operational).toBe(false);
+    expect(assessReadiness({ ...base, app_url: "http://taste.example" }).operational).toBe(false);
+  });
+
+  it("rejects lookalike origins and malformed warnings instead of crashing", async () => {
+    const { assessReadiness, cleanWarnings, hasHttpsOrigin } = await import("../src/lib/status-readiness");
+    expect(hasHttpsOrigin("not a url")).toBe(false);
+    expect(hasHttpsOrigin("http://127.0.0.1:3001")).toBe(false);
+    expect(hasHttpsOrigin("https://localhost:3001")).toBe(false);
+    expect(cleanWarnings("one warning")).toEqual([]);
+    expect(cleanWarnings([1, "real warning", "  "])).toEqual(["real warning"]);
+    expect(assessReadiness({ warnings: { not: "an array" } }).warnings).toEqual([]);
+  });
+});

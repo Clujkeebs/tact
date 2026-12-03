@@ -198,6 +198,13 @@ Playwright runs against a production build served on port 3101; it does not crea
 
 The two-session Postgres race is committed as `TEST_DATABASE_URL=... npm run quota:race`; the adapter proof is committed as `TEST_DATABASE_URL=... POSTGREST_BIN=... npm run quota:http`. Both scripts exit 2 when their required environment is unset, so a missing URL cannot look like a pass. CI still has no Postgres server, so `npm test` runs the local-store cases and the two database scripts remain opt-in.
 
+### ADR-012 — Status readiness is a pure contract, not a second health check
+
+**Decision:** `/api/health` owns configuration and warnings; `/status` renders that snapshot and derives its production claim from `src/lib/status-readiness.ts`.
+**Why:** a dev server is healthy with the JSON store and dev auth (`ok: true`) while still being unready for production. Keeping the rule pure lets the unit suite test that exact shape without a browser, and keeps the page from claiming readiness from `ok` alone.
+**Alternatives:** duplicate the checks inside the component (rejected: drifts from health); change `ok` to mean production-ready (rejected: health also answers “is the process serving?”).
+**Consequence:** adding a required production service means adding it to this contract and its unit test, not only to the health route.
+
 ## 9. Known gaps and debt
 
 | ID | Gap | Impact | Next action |
@@ -206,7 +213,7 @@ The two-session Postgres race is committed as `TEST_DATABASE_URL=... npm run quo
 | G2 | ~~No `npm run lint`, no CI workflow~~ **Closed 2 Dec 2026** | ESLint 9 flat config with Next core-web-vitals + TypeScript; `npm run lint` passes with 0 problems, and the committed `.github/workflows/ci.yml` runs the gate | Keep both green; do not bypass a failing rule without a documented reason |
 | G3 | No generated Supabase types | A2 type-safety rule partially met | Generate on the first live project; replace `store/types.ts` records |
 | G4 | 18 source files exceed ~300 lines (23 including tests; largest: `layout-patterns.ts` 1,183, `palettes.ts` 1,137, `font-pairs.ts` 819, `audit-page.ts` 756, `checkout-flow.ts` 604) | Harder to review and change safely | Split logic files when next touched; generated data may stay large. Full source list in §9.1; 5 test files also exceed 300 |
-| G5 | ~~Accessibility verified at 390px, not 375px~~ **Closed 2 Dec 2026** | Playwright tests 375px in `tests/e2e/public.spec.ts`; 28/28 tests pass from a clean clone | Keep 375 in the viewport matrix |
+| G5 | ~~Accessibility verified at 390px, not 375px~~ **Closed 2 Dec 2026** | Playwright tests 375px in `tests/e2e/public.spec.ts`; 29/29 tests pass from a clean clone | Keep 375 in the viewport matrix |
 | G6 | Live Supabase RLS/auth, Stripe and Anthropic are unverified | Launch risk, not a code defect | Follow `LAUNCH_CHECKLIST.md` with real credentials |
 | G7 | `src/config/`, `src/services/` and a top-level `src/db/` do not exist (`src/lib/db/` holds the schema contract; `src/lib/store/` is the database layer) | Cosmetic vs the diagram; dependency direction is correct | Do not create empty shells; move only with real code |
 | G8 | A process crash between quota reservation and release, or a release that itself fails, can strand one billable unit | Conservative over-count; it cannot exceed the cap | Add a reservation-age reaper if production ever shows stranded rows |
