@@ -219,7 +219,7 @@ Coverage highlights:
 
 ## Launch status (2 December 2026)
 
-**Verified locally, no external credentials:**
+**Earlier development-worktree verification (initial ship; not committed HEAD):** The current committed tree is not green; see the clean-checkout audit in `PROGRESS.md`.
 
 - 99 tests in 8 files, `npx tsc --noEmit`, `npm run build` and `node scripts/smoke.mjs` (35/35) on a clean server.
 - Landing, `/docs`, `/dashboard` and `/pricing` render without horizontal overflow at 1440px and 390px.
@@ -228,7 +228,7 @@ Coverage highlights:
 
 **Requires real credentials before charging anyone:**
 
-- Supabase: apply migrations 0001–0004 and verify RLS, OTP login and the `claim_checkout_lock` function on PostgreSQL.
+- Supabase: apply migrations 0001–0006 and verify RLS, OTP login and the `claim_checkout_lock` function on PostgreSQL.
 - Stripe test mode: two recurring prices, webhook events, Customer Portal, a real Checkout, an in-place upgrade, and a cancelled-subscription replay. The lock SQL has not run against Postgres here.
 - Anthropic: a live `optimize_copy` call with the configured Sonnet model.
 - Vercel: environment variables, `/api/health` showing `storage: "supabase"`, `stripe: true`, `claude: true`, and the production-domain smoke test.

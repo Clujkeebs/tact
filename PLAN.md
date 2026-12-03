@@ -42,7 +42,7 @@ No source, test, migration, dependency or configuration changes.
 - **Infrastructure provisioning.** Blocked: no Vercel/Supabase/Stripe MCP server or integration is connected, and no infrastructure credentials are present. The token-based sequence in `LAUNCH_CHECKLIST.md` remains the path. No deployment is claimed.
 - ~~**The missing front doors.**~~ Implemented in the second slice below, generated from the registry.
 - **Directory refactor.** No `src/tools/<name>/`, `services/`, `db/` or `src/config/` moves.
-- ~~**Lint and CI.**~~ Added in the second slice: ESLint flat config + `npm run lint` + `.github/workflows/ci.yml`.
+- ~~**Lint and CI.**~~ Added in the development worktree in the second slice: ESLint flat config + `npm run lint` + `.github/workflows/ci.yml`; the config and workflow are not committed at HEAD.
 - **Generated Supabase types.** Requires a live project; tracked as G3.
 - **File splits.** Files over 300 lines are listed in `ARCHITECTURE.md` G4 and split when touched.
 
@@ -80,4 +80,4 @@ No source, test, migration, dependency or configuration changes.
 
 ## Next slice (proposed, not started)
 
-**G2 done (2 December 2026):** ESLint flat config, `npm run lint` (0 problems) and `.github/workflows/ci.yml` running typecheck, lint, tests, build and `db:verify`. `scripts/preflight.mjs` was split into `preflight-{util,env,deploy,cli}.mjs`; `src/app/docs/page.tsx` was split into `docs-{tools,errors,limits,discovery}.tsx` and is now 255 lines.
+**G2 done in the development worktree (2 December 2026; not committed at HEAD):** ESLint flat config, `npm run lint` (0 problems) and `.github/workflows/ci.yml` running typecheck, lint, tests, build and `db:verify` are worktree-only. `scripts/preflight.mjs` was split into `preflight-{util,env,deploy,cli}.mjs`; `src/app/docs/page.tsx` was split into `docs-{tools,errors,limits,discovery}.tsx` and is now 255 lines.

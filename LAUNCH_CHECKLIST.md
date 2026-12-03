@@ -4,7 +4,7 @@ Work top to bottom. Each line is verifiable; nothing here is aspirational.
 
 **Earlier development-worktree verification (initial ship, not committed HEAD):** 99 tests, `npx tsc --noEmit`, a fresh `npm run build`, `node scripts/smoke.mjs` 35/35, no overflow at 1440/390, and sign-up → API key → usage on the JSON store. Billing branches are covered with an injected Stripe client. A clean detached checkout of the current shipping commit fails typecheck, lint, the unit suite, the build and Playwright; see the clean-checkout audit in `PROGRESS.md`.
 
-**Not verified — requires real credentials:** every live Supabase, Stripe and Anthropic item below, including applying migrations 0001–0004, OTP login, the Postgres lock RPC, a real Checkout/upgrade/webhook replay, and a live Claude call.
+**Not verified — requires real credentials:** every live Supabase, Stripe and Anthropic item below, including applying migrations 0001–0006, OTP login, the Postgres lock RPC, a real Checkout/upgrade/webhook replay, and a live Claude call.
 
 ## 1. Configuration
 
@@ -12,7 +12,7 @@ Work top to bottom. Each line is verifiable; nothing here is aspirational.
 - [ ] `API_KEY_PEPPER` set to a different 32+ random value
 - [ ] `NEXT_PUBLIC_APP_URL` points at the production domain (no trailing slash)
 - [ ] `ALLOW_DEV_AUTH` is **unset** in production
-- [ ] Supabase URL, anon key and service-role key set; all four migrations applied (0001–0004)
+- [ ] Supabase URL, anon key and service-role key set; all four migrations applied (0001–0006)
 - [ ] `ANTHROPIC_API_KEY` set; `ANTHROPIC_MODEL` matches an available Sonnet model
 - [ ] `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_PRO`, `STRIPE_PRICE_BUILDER` set
 - [ ] Stripe Customer Portal enabled in the dashboard
