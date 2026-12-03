@@ -109,9 +109,9 @@ export function SiteFooter() {
           <span aria-hidden="true" className="text-line">
             /
           </span>
-          <a href="/api/health" className="transition hover:text-ink">
+          <Link href="/status" className="transition hover:text-ink">
             status
-          </a>
+          </Link>
           <span aria-hidden="true" className="text-line">
             /
           </span>

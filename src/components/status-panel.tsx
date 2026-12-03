@@ -1,0 +1,223 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+interface HealthFeatures {
+  claude?: boolean;
+  stripe?: boolean;
+  demo?: boolean;
+  mcp?: boolean;
+}
+
+interface HealthBody {
+  ok?: boolean;
+  name?: string;
+  version?: string;
+  app_url?: string;
+  storage?: string;
+  auth?: string;
+  features?: HealthFeatures;
+  warnings?: string[];
+  timestamp?: string;
+}
+
+type PanelState =
+  | { kind: "loading" }
+  | { kind: "error"; message: string }
+  | { kind: "ready"; status: number; body: HealthBody };
+
+function configured(value: boolean | undefined): string {
+  return value ? "Configured" : "Not configured";
+}
+
+function isProductionOrigin(url: string | undefined): boolean {
+  return Boolean(url && url.startsWith("https://") && !url.includes("localhost") && !url.includes("127.0.0.1"));
+}
+
+export function StatusPanel() {
+  const [state, setState] = useState<PanelState>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/health", { cache: "no-store", headers: { accept: "application/json" } })
+      .then(async (response) => {
+        const body = (await response.json()) as HealthBody;
+        if (!cancelled) setState({ kind: "ready", status: response.status, body });
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setState({
+            kind: "error",
+            message: error instanceof Error ? error.message : "The health endpoint could not be reached.",
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt]);
+
+  function retry() {
+    setState({ kind: "loading" });
+    setAttempt((value) => value + 1);
+  }
+
+  if (state.kind === "loading") {
+    return (
+      <div className="card p-6 sm:p-8" role="status" aria-live="polite">
+        <p className="font-heading text-lg font-semibold">Checking the live health contract…</p>
+        <p className="mt-2 text-sm text-muted">Reading /api/health. No secrets are displayed.</p>
+      </div>
+    );
+  }
+
+  if (state.kind === "error") {
+    return (
+      <div className="card border-line/60 p-6 sm:p-8" role="alert">
+        <p className="font-heading text-lg font-semibold">The status endpoint did not answer.</p>
+        <p className="mt-2 text-sm text-muted">{state.message}</p>
+        <button type="button" className="btn-ghost mt-5" onClick={retry}>
+          Try again
+        </button>
+      </div>
+    );
+  }
+
+  const { body, status } = state;
+  const warnings = body.warnings ?? [];
+  const originReady = isProductionOrigin(body.app_url);
+  // Dev is healthy with the JSON store and dev auth, but production is not
+  // configured until the required services below are real.
+  const operational = body.ok === true && body.storage === "supabase" && body.auth === "supabase" && originReady;
+
+  const services = [
+    { label: "API", value: body.name ? `${body.name} ${body.version ?? ""}`.trim() : "Unknown" },
+    { label: "Storage", value: body.storage ?? "unknown" },
+    { label: "Auth", value: body.auth ?? "unknown" },
+    { label: "Billing", value: configured(body.features?.stripe) },
+    { label: "Claude", value: configured(body.features?.claude) },
+    { label: "MCP", value: configured(body.features?.mcp) },
+    { label: "Public demo", value: configured(body.features?.demo) },
+    { label: "Public origin", value: body.app_url ?? "unknown" },
+  ];
+
+  const requirements = [
+    {
+      title: "Production database",
+      done: body.storage === "supabase",
+      detail:
+        "Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY, then apply every migration with npm run db:print.",
+    },
+    {
+      title: "Email sign-in",
+      done: body.auth === "supabase",
+      detail:
+        "Add {{ .Token }} to the Supabase Magic Link template and connect SMTP; dev sign-in is for local work only.",
+    },
+    {
+      title: "Production origin",
+      done: originReady,
+      detail:
+        "Set NEXT_PUBLIC_APP_URL to the final HTTPS origin before the production build so canonicals, sitemap and OG URLs use it.",
+    },
+    {
+      title: "Billing (optional)",
+      done: Boolean(body.features?.stripe),
+      detail: "Set STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_PRO and STRIPE_PRICE_BUILDER to charge.",
+    },
+    {
+      title: "Claude (optional)",
+      done: Boolean(body.features?.claude),
+      detail: "Set ANTHROPIC_API_KEY and the exact ANTHROPIC_MODEL to run optimize_copy live.",
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="card p-6 sm:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-6">
+          <div className="max-w-2xl">
+            <p className="eyebrow">Overall</p>
+            <p className="mt-2 font-heading text-3xl font-semibold tracking-tight">
+              {operational ? "Operational" : "Needs configuration"}
+            </p>
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              {operational
+                ? "Every required service answered. Optional services may still be off; see below."
+                : "The app is serving, but a required setting is missing. The setup checks below are the exact blockers."}
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="font-mono text-[11px] uppercase tracking-wide text-muted">Health response</p>
+            <p className="mt-1 font-heading text-2xl font-semibold tabular-nums">{status}</p>
+            <button type="button" className="btn-ghost mt-3 !px-4 !py-2 text-[13px]" onClick={retry}>
+              Refresh
+            </button>
+          </div>
+        </div>
+        {body.timestamp ? (
+          <p className="mt-5 font-mono text-[10.5px] uppercase tracking-wide text-muted">
+            Checked {new Date(body.timestamp).toLocaleTimeString()} · {body.warnings?.length ?? 0} warning
+            {(body.warnings?.length ?? 0) === 1 ? "" : "s"}
+          </p>
+        ) : null}
+      </div>
+
+      <div className="card p-6 sm:p-8">
+        <h2 className="font-heading text-xl font-semibold tracking-tight">Services</h2>
+        <dl className="mt-4 divide-y divide-line/30">
+          {services.map((service) => (
+            <div key={service.label} className="grid gap-1 py-3 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-4">
+              <dt className="font-mono text-[11px] uppercase tracking-wide text-muted">{service.label}</dt>
+              <dd className="break-words text-sm text-ink">{service.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      {warnings.length > 0 ? (
+        <div className="card border-line/60 p-6 sm:p-8" role="alert">
+          <h2 className="font-heading text-xl font-semibold tracking-tight">Warnings</h2>
+          <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-muted marker:text-accent">
+            {warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      <div className="card p-6 sm:p-8">
+        <h2 className="font-heading text-xl font-semibold tracking-tight">What this deployment still needs</h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted">
+          Required items block production; optional items only block the feature they name. Analytics is first-party
+          and consent-gated, so it needs no third-party key.
+        </p>
+        <ul className="mt-5 space-y-4">
+          {requirements.map((requirement) => (
+            <li key={requirement.title} className="border-t border-line/30 pt-4 first:border-t-0 first:pt-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="font-medium text-ink">{requirement.title}</p>
+                <span className="rounded-full border border-line/50 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted">
+                  {requirement.done ? "Ready" : "Needed"}
+                </span>
+              </div>
+              <p className="mt-1 text-sm leading-relaxed text-muted">{requirement.detail}</p>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-6 text-sm text-muted">
+          Machine-readable health:{" "}
+          <a href="/api/health" className="text-ink link-underline">
+            /api/health
+          </a>
+          . Setup sequence:{" "}
+          <a href="/docs" className="text-ink link-underline">
+            docs
+          </a>
+          .
+        </p>
+      </div>
+    </div>
+  );
+}

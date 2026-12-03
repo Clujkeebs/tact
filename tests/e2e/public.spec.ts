@@ -118,6 +118,7 @@ test("sitemap and robots expose the public surface", async ({ request }) => {
   }
   expect(xml).not.toContain("/dashboard");
   expect(xml).not.toContain("/login");
+  expect(xml).not.toContain("/status");
 
   const robots = await request.get(`${ORIGIN}/robots.txt`);
   expect(robots.status()).toBe(200);
@@ -149,6 +150,16 @@ test("signed-out or forged dashboard requests get a real 307", async ({ request 
   });
   expect(forged.status()).toBe(307);
   expect(forged.headers()["location"]).toContain("/login?next=%2Fdashboard");
+});
+
+test("status page renders the live health contract and setup gaps", async ({ page }) => {
+  const response = await page.goto("/status", { waitUntil: "domcontentloaded" });
+  expect(response?.status()).toBe(200);
+  await expect(page.locator("h1")).toHaveText(/What this deployment has, and what it still needs/i);
+  await expect(page.getByText("Needs configuration", { exact: true })).toBeVisible();
+  await expect(page.getByText(/ALLOW_DEV_AUTH is enabled in production/i)).toBeVisible();
+  await expect(page.getByText("Production database", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "/api/health" })).toHaveAttribute("href", "/api/health");
 });
 
 test("unknown routes render the designed 404", async ({ page }) => {

@@ -105,7 +105,7 @@ Every door is generated from the registry or reads its public catalogue. The Ope
 | Quota race | `TEST_DATABASE_URL=... npm run quota:race` | opt-in two-session PostgreSQL proof on a disposable migrated database: RPC allow/refuse at 49/50 and 48/50, identical-tool race, idempotent release; exits 2 if the URL is unset |
 | Quota adapter | `TEST_DATABASE_URL=... POSTGREST_BIN=... npm run quota:http` | opt-in `SupabaseStore` HTTP proof through PostgREST on a disposable migrated database: 49/50 and 48/50 with forced cache misses, failed-handler release, idempotent release; exits 2 if either value is unset |
 | Browser | `npm run test:e2e` | funnel and public pages |
-| Accessibility | `npm run audit:a11y` | axe across 13 pages |
+| Accessibility | `npm run audit:a11y` | axe across 14 pages |
 | Deploy | `npm run launch:check` | production values, then live origin (13 checks) |
 | CI | `.github/workflows/ci.yml` | typecheck, lint, tests, build, `db:verify`; Playwright runs locally |
 
@@ -206,7 +206,7 @@ The two-session Postgres race is committed as `TEST_DATABASE_URL=... npm run quo
 | G2 | ~~No `npm run lint`, no CI workflow~~ **Closed 2 Dec 2026** | ESLint 9 flat config with Next core-web-vitals + TypeScript; `npm run lint` passes with 0 problems, and the committed `.github/workflows/ci.yml` runs the gate | Keep both green; do not bypass a failing rule without a documented reason |
 | G3 | No generated Supabase types | A2 type-safety rule partially met | Generate on the first live project; replace `store/types.ts` records |
 | G4 | 18 source files exceed ~300 lines (23 including tests; largest: `layout-patterns.ts` 1,183, `palettes.ts` 1,137, `font-pairs.ts` 819, `audit-page.ts` 756, `checkout-flow.ts` 604) | Harder to review and change safely | Split logic files when next touched; generated data may stay large. Full source list in §9.1; 5 test files also exceed 300 |
-| G5 | ~~Accessibility verified at 390px, not 375px~~ **Closed 2 Dec 2026** | Playwright tests 375px in `tests/e2e/public.spec.ts`; 26/26 tests pass from a clean clone | Keep 375 in the viewport matrix |
+| G5 | ~~Accessibility verified at 390px, not 375px~~ **Closed 2 Dec 2026** | Playwright tests 375px in `tests/e2e/public.spec.ts`; 28/28 tests pass from a clean clone | Keep 375 in the viewport matrix |
 | G6 | Live Supabase RLS/auth, Stripe and Anthropic are unverified | Launch risk, not a code defect | Follow `LAUNCH_CHECKLIST.md` with real credentials |
 | G7 | `src/config/`, `src/services/` and a top-level `src/db/` do not exist (`src/lib/db/` holds the schema contract; `src/lib/store/` is the database layer) | Cosmetic vs the diagram; dependency direction is correct | Do not create empty shells; move only with real code |
 | G8 | A process crash between quota reservation and release, or a release that itself fails, can strand one billable unit | Conservative over-count; it cannot exceed the cap | Add a reservation-age reaper if production ever shows stranded rows |

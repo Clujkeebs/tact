@@ -13,6 +13,7 @@ const PAGES = [
   "/color-palette-generator",
   "/landing-page-audit",
   "/privacy",
+  "/status",
   "/login",
   "/this-page-does-not-exist",
 ];
