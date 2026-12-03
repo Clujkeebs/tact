@@ -7,6 +7,8 @@
 export interface StatusSnapshot {
   ok?: boolean;
   storage?: string;
+  /** Health explicitly permits the local store on this host. */
+  local_store_allowed?: boolean;
   auth?: string;
   app_url?: string;
   warnings?: unknown;
@@ -49,7 +51,7 @@ export function assessReadiness(snapshot: StatusSnapshot): Readiness {
   // README supports ALLOW_LOCAL_STORE=true on a host with a persistent disk.
   // Health is green there (no warnings), so accept it rather than calling a
   // supported mode broken. A dev server still fails on authReady.
-  const localStoreAccepted = snapshot.storage === "local" && snapshot.ok === true && authReady;
+  const localStoreAccepted = snapshot.storage === "local" && snapshot.local_store_allowed === true && authReady;
   const databaseReady = snapshot.storage === "supabase" || localStoreAccepted;
   return {
     operational: snapshot.ok === true && databaseReady && authReady && originReady,

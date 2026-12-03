@@ -2,9 +2,9 @@
 
 This is the single setup and verification sequence. Work top to bottom; each line is verifiable.
 
-**Verified locally without external credentials:** the full test suite, `npx tsc --noEmit`, fresh `npm run build`, 29/29 Playwright tests, 14 axe pages with zero violations, Lighthouse 97–98 performance / 100 accessibility / 100 SEO, `node scripts/smoke.mjs` 35/35, no overflow at 1440/375, and sign-up → API key → usage on the JSON store. Billing branches are covered with an injected Stripe client. `npm run db:verify` executes every migration in order against a real PostgreSQL engine (PGlite) with Supabase's `auth.uid()` and roles stubbed, then runs the schema contract checks: every table and column the health probe expects, RLS per-user isolation, `claim_checkout_lock` fresh/concurrent/expired, check constraints, dedupe uniqueness, cascades and function privileges. It needs no Supabase project or credentials.
+**Verified locally without external credentials:** the full test suite, `npx tsc --noEmit`, fresh `npm run build`, 30/30 Playwright tests, 14 axe pages with zero violations, Lighthouse 97–98 performance / 100 accessibility / 100 SEO, `node scripts/smoke.mjs` 35/35, no overflow at 1440/375, and sign-up → API key → usage on the JSON store. Billing branches are covered with an injected Stripe client. `npm run db:verify` executes every migration in order against a real PostgreSQL engine (PGlite) with Supabase's `auth.uid()` and roles stubbed, then runs the schema contract checks: every table and column the health probe expects, RLS per-user isolation, `claim_checkout_lock` fresh/concurrent/expired, check constraints, dedupe uniqueness, cascades and function privileges. It needs no Supabase project or credentials.
 
-**These results are reproducible from the committed tree.** A fresh clone with `npm ci` passes typecheck, lint, the full unit suite (246/246), the production build and Playwright (29/29); `db:verify` is 60/60 and the tree stays clean afterwards. The live provider checks below still require real credentials and are not claimed green.
+**These results are reproducible from the committed tree.** A fresh clone with `npm ci` passes typecheck, lint, the full unit suite (246/246), the production build and Playwright (30/30); `db:verify` is 60/60 and the tree stays clean afterwards. The live provider checks below still require real credentials and are not claimed green.
 
 **Not verified — requires real credentials:** Supabase's PostgREST/Auth endpoints, a delivered sign-in email, OTP login, and every live Stripe and Anthropic item below, including a real Checkout/upgrade/webhook replay and a live Claude call. The 500 components have render tests, but the real Next boundary is not triggered by the browser suite.
 
@@ -84,7 +84,7 @@ curl -s https://YOUR-DOMAIN/api/mcp \
 
 ## 2. Security and local checks
 
-- [ ] `npm test` green, `npm run typecheck` clean, `npm run build` clean, `npm run test:e2e` 29/29, `npm run audit:a11y` clean (14 pages) and `npm run db:verify` passes
+- [ ] `npm test` green, `npm run typecheck` clean, `npm run build` clean, `npm run test:e2e` 30/30, `npm run audit:a11y` clean (14 pages) and `npm run db:verify` passes
 - [ ] `node -v` reports 24.x, matching `.nvmrc` and `engines`, so local, CI and Vercel run the same major
 - [ ] `.vercelignore` excludes `.data/`, `.logs/`, `.next/`, test output and env files, so a CLI deploy cannot upload local state
 - [ ] CI runs typecheck, lint, tests, build and `db:verify` on every push; the Playwright and axe checks are run locally

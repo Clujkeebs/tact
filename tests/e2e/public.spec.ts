@@ -178,6 +178,16 @@ test("status page retries after an unusable health payload", async ({ page }) =>
   await expect(page.getByText("Production database", { exact: true })).toBeVisible();
 });
 
+test("status page has a no-JavaScript path to the health JSON", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  const response = await page.goto("/status", { waitUntil: "domcontentloaded" });
+  expect(response?.status()).toBe(200);
+  await expect(page.getByText(/JavaScript is off/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Read the health JSON" })).toHaveAttribute("href", "/api/health");
+  await context.close();
+});
+
 test("unknown routes render the designed 404", async ({ page }) => {
   const response = await page.goto("/this-page-does-not-exist", { waitUntil: "domcontentloaded" });
   expect(response?.status()).toBe(404);

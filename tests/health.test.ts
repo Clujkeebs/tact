@@ -308,7 +308,7 @@ describe("health configuration probe", () => {
     });
 
     expect(response.status).toBe(200);
-    expect(body).toMatchObject({ ok: true, storage: "local", auth: "dev" });
+    expect(body).toMatchObject({ ok: true, storage: "local", local_store_allowed: true, auth: "dev" });
     expect(body.warnings).toBeUndefined();
   });
 });
@@ -319,6 +319,7 @@ describe("status readiness", () => {
     const readiness = assessReadiness({
       ok: true,
       storage: "local",
+      local_store_allowed: true,
       auth: "dev",
       app_url: "https://preview.example",
     });
@@ -336,8 +337,11 @@ describe("status readiness", () => {
       app_url: "https://taste.example",
     };
     expect(assessReadiness(base).operational).toBe(true);
-    expect(assessReadiness({ ...base, storage: "local" }).operational).toBe(true);
-    expect(assessReadiness({ ...base, storage: "local", ok: false }).operational).toBe(false);
+    expect(assessReadiness({ ...base, storage: "local", local_store_allowed: true }).operational).toBe(true);
+    expect(assessReadiness({ ...base, storage: "local" }).databaseReady).toBe(false);
+    const persistent = { ...base, storage: "local", local_store_allowed: true, ok: false };
+    expect(assessReadiness(persistent).databaseReady).toBe(true);
+    expect(assessReadiness(persistent).operational).toBe(false);
     expect(assessReadiness({ ...base, ok: false }).operational).toBe(false);
     expect(assessReadiness({ ...base, auth: "dev" }).operational).toBe(false);
     expect(assessReadiness({ ...base, app_url: "http://taste.example" }).operational).toBe(false);

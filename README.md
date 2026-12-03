@@ -254,7 +254,7 @@ Coverage highlights:
 
 Taste is **not deployed yet**: this checkout has no host token and no Supabase credentials. [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md) is the single setup and verification sequence; it lists what is verified locally and what still needs real credentials (live Supabase Auth/PostgREST, a delivered OTP email, Stripe, Anthropic). The privacy copy is a product description, not legal advice: keep Stripe in test mode until a reviewed Terms page and a monitored mailbox exist.
 
-**The committed tree is green for these local checks.** A fresh clone of the committed state with `npm ci` passes typecheck, lint, the full unit suite (246 tests in 20 files), the production build and Playwright (29/29), and `db:verify` is 60/60; the tree stays clean after the build. Live Supabase, Stripe and Anthropic checks still need real credentials (see [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md)) and are not claimed green.
+**The committed tree is green for these local checks.** A fresh clone of the committed state with `npm ci` passes typecheck, lint, the full unit suite (246 tests in 20 files), the production build and Playwright (30/30), and `db:verify` is 60/60; the tree stays clean after the build. Live Supabase, Stripe and Anthropic checks still need real credentials (see [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md)) and are not claimed green.
 
 Re-run the database contract without any credentials: `npm run db:verify`.
 

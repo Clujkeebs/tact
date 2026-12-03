@@ -16,6 +16,7 @@ interface HealthBody {
   version?: string;
   app_url?: string;
   storage?: string;
+  local_store_allowed?: boolean;
   auth?: string;
   features?: HealthFeatures;
   warnings?: unknown;

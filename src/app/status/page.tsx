@@ -26,6 +26,18 @@ export default function StatusPage() {
           </div>
         </section>
 
+        <noscript>
+          <div className="container-page pt-8">
+            <p className="card p-4 text-sm leading-relaxed text-muted">
+              JavaScript is off, so the live panel cannot load.{" "}
+              <a href="/api/health" className="text-ink link-underline">
+                Read the health JSON
+              </a>{" "}
+              for the same configuration and warnings.
+            </p>
+          </div>
+        </noscript>
+
         <div className="container-page py-12">
           <StatusPanel />
         </div>

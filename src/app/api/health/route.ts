@@ -251,6 +251,11 @@ export async function GET() {
   issues.push(...database.issues);
   const auth = authMode();
   const stripe = stripeReadiness();
+  const storage = driver();
+  // Say whether the local store is a supported choice here, instead of making
+  // /status infer it from the absence of warnings (an unrelated Stripe warning
+  // must not turn a valid persistent-disk deployment into “database missing”).
+  const localStoreAllowed = storage === "local" && (!isProduction || process.env.ALLOW_LOCAL_STORE === "true");
 
   return json(
     {
@@ -258,7 +263,8 @@ export async function GET() {
       name: "taste",
       version: TOOL_VERSION,
       app_url: appUrl(),
-      storage: driver(),
+      storage,
+      local_store_allowed: localStoreAllowed,
       auth,
       features: {
         claude: Boolean(anthropicConfig()),
