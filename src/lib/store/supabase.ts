@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
+  AnalyticsEventName,
   ApiKeyRecord,
   SubscriptionRecord,
   UsageDay,
@@ -42,6 +43,7 @@ function toUser(row: Row): UserRecord {
     email: String(row.email),
     created_at: String(row.created_at),
     stripe_customer_id: (row.stripe_customer_id as string | null) ?? null,
+    analytics_consent: Boolean(row.analytics_consent),
   };
 }
 
@@ -138,6 +140,32 @@ export class SupabaseStore implements Store {
       .update({ stripe_customer_id: customerId })
       .eq("id", userId);
     if (error) fail("setStripeCustomer", error);
+  }
+
+  async setAnalyticsConsent(userId: string, granted: boolean): Promise<void> {
+    const { error } = await this.db.from("users").update({ analytics_consent: granted }).eq("id", userId);
+    if (error) fail("setAnalyticsConsent", error);
+  }
+
+  async recordAnalyticsEvent(input: {
+    name: AnalyticsEventName;
+    userId: string | null;
+    dedupeKey: string | null;
+    properties?: Record<string, string | number | boolean>;
+  }): Promise<boolean> {
+    const { data, error } = await this.db
+      .from("analytics_events")
+      .insert({
+        name: input.name,
+        user_id: input.userId,
+        dedupe_key: input.dedupeKey,
+        properties: input.properties ?? {},
+      })
+      .select("id");
+    if (!error) return (data ?? []).length > 0;
+    // A duplicate dedupe key is the expected result of a retry, not a failure.
+    if (error.code === "23505") return false;
+    fail("recordAnalyticsEvent", error);
   }
 
   async claimStripeEvent(eventId: string, type: string): Promise<boolean> {
@@ -331,6 +359,48 @@ export class SupabaseStore implements Store {
       .single();
     if (error) fail("recordUsage", error);
     return toUsage(data as Row);
+  }
+
+  async reserveUsage(
+    input: Omit<UsageRecord, "id">,
+    limit: number,
+  ): Promise<{ id: string | null; allowed: boolean; used: number }> {
+    const { data, error } = await this.db.rpc("reserve_usage", {
+      p_user_id: input.user_id,
+      p_period: input.period_month,
+      p_limit: limit,
+      p_tool: input.tool,
+      p_api_key_id: input.api_key_id,
+      p_created_at: input.created_at,
+    });
+    if (error) fail("reserveUsage", error);
+    const row = (Array.isArray(data) ? data[0] : data) as Row | null;
+    if (!row) fail("reserveUsage", { message: "no reservation row returned" });
+    return {
+      id: row.id ? String(row.id) : null,
+      allowed: row.allowed === true,
+      used: Number(row.used ?? 0),
+    };
+  }
+
+  async completeUsage(
+    id: string,
+    input: { tokensIn: number; tokensOut: number; latencyMs: number },
+  ): Promise<void> {
+    const { error } = await this.db
+      .from("usage_logs")
+      .update({
+        tokens_in: input.tokensIn,
+        tokens_out: input.tokensOut,
+        latency_ms: input.latencyMs,
+      })
+      .eq("id", id);
+    if (error) fail("completeUsage", error);
+  }
+
+  async releaseUsage(id: string): Promise<void> {
+    const { error } = await this.db.from("usage_logs").delete().eq("id", id);
+    if (error) fail("releaseUsage", error);
   }
 
   async countBillableUsage(userId: string, period: string): Promise<number> {

@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import type {
+  AnalyticsEventName,
+  AnalyticsEventRecord,
   ApiKeyRecord,
   CacheRecord,
   SubscriptionRecord,
@@ -16,9 +18,11 @@ import type { Store } from "./types";
  * JSON-file store for local development and tests.
  *
  * Not intended for multi-instance production: writes are serialised per process
- * and the whole dataset lives in memory. It exists so `git clone && npm run dev`
- * works with zero external services, and so the test suite can exercise real
- * quota and cache behaviour without a Postgres instance.
+ * and the whole dataset lives in memory. Use one instance per directory (the
+ * resolver caches it); two instances over the same directory would not share the
+ * mutation lock. It exists so `git clone && npm run dev` works with zero external
+ * services, and so the test suite can exercise real quota and cache behaviour
+ * without a Postgres instance.
  */
 
 interface LocalDb {
@@ -28,6 +32,7 @@ interface LocalDb {
   subscriptions: SubscriptionRecord[];
   usage_logs: UsageRecord[];
   cache: CacheRecord[];
+  analytics_events: AnalyticsEventRecord[];
   stripe_events: {
     id: string;
     type: string;
@@ -45,6 +50,7 @@ function emptyDb(): LocalDb {
     subscriptions: [],
     usage_logs: [],
     cache: [],
+    analytics_events: [],
     stripe_events: [],
   };
 }
@@ -94,6 +100,7 @@ export class LocalStore implements Store {
           subscriptions: parsed.subscriptions ?? [],
           usage_logs: parsed.usage_logs ?? [],
           cache: parsed.cache ?? [],
+          analytics_events: parsed.analytics_events ?? [],
           stripe_events: parsed.stripe_events ?? [],
         };
       } catch (error) {
@@ -145,6 +152,7 @@ export class LocalStore implements Store {
         email,
         created_at: new Date().toISOString(),
         stripe_customer_id: null,
+        analytics_consent: false,
       };
       this.db.users.push(user);
       return user;
@@ -164,6 +172,39 @@ export class LocalStore implements Store {
     await this.mutate(() => {
       const user = this.db.users.find((u) => u.id === userId);
       if (user) user.stripe_customer_id = customerId;
+    });
+  }
+
+  async setAnalyticsConsent(userId: string, granted: boolean): Promise<void> {
+    await this.mutate(() => {
+      const user = this.db.users.find((u) => u.id === userId);
+      if (user) user.analytics_consent = granted;
+    });
+  }
+
+  async recordAnalyticsEvent(input: {
+    name: AnalyticsEventName;
+    userId: string | null;
+    dedupeKey: string | null;
+    properties?: Record<string, string | number | boolean>;
+  }): Promise<boolean> {
+    return this.mutate(() => {
+      if (input.dedupeKey && this.db.analytics_events.some((e) => e.dedupe_key === input.dedupeKey)) {
+        return false;
+      }
+      const record: AnalyticsEventRecord = {
+        id: randomUUID(),
+        name: input.name,
+        user_id: input.userId,
+        dedupe_key: input.dedupeKey,
+        properties: input.properties ?? {},
+        created_at: new Date().toISOString(),
+      };
+      this.db.analytics_events.push(record);
+      if (this.db.analytics_events.length > 20_000) {
+        this.db.analytics_events = this.db.analytics_events.slice(-15_000);
+      }
+      return true;
     });
   }
 
@@ -321,6 +362,45 @@ export class LocalStore implements Store {
         this.db.usage_logs = this.db.usage_logs.slice(-40_000);
       }
       return record;
+    });
+  }
+
+  async reserveUsage(
+    input: Omit<UsageRecord, "id">,
+    limit: number,
+  ): Promise<{ id: string | null; allowed: boolean; used: number }> {
+    // `mutate` runs its callback synchronously, so count + insert cannot
+    // interleave with another reservation in this process.
+    return this.mutate(() => {
+      const used = this.db.usage_logs.filter(
+        (u) => u.user_id === input.user_id && u.period_month === input.period_month && u.billable,
+      ).length;
+      if (used >= limit) return { id: null, allowed: false, used };
+      const record: UsageRecord = { ...input, id: randomUUID() };
+      this.db.usage_logs.push(record);
+      if (this.db.usage_logs.length > 50_000) {
+        this.db.usage_logs = this.db.usage_logs.slice(-40_000);
+      }
+      return { id: record.id, allowed: true, used: used + 1 };
+    });
+  }
+
+  async completeUsage(
+    id: string,
+    input: { tokensIn: number; tokensOut: number; latencyMs: number },
+  ): Promise<void> {
+    await this.mutate(() => {
+      const record = this.db.usage_logs.find((u) => u.id === id);
+      if (!record) return;
+      record.tokens_in = input.tokensIn;
+      record.tokens_out = input.tokensOut;
+      record.latency_ms = input.latencyMs;
+    });
+  }
+
+  async releaseUsage(id: string): Promise<void> {
+    await this.mutate(() => {
+      this.db.usage_logs = this.db.usage_logs.filter((u) => u.id !== id);
     });
   }
 

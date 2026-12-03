@@ -1,4 +1,5 @@
 import type {
+  AnalyticsEventName,
   ApiKeyRecord,
   CacheRecord,
   SubscriptionRecord,
@@ -41,6 +42,16 @@ export interface Store {
   ): Promise<SubscriptionRecord>;
 
   recordUsage(input: Omit<UsageRecord, "id">): Promise<UsageRecord>;
+  /**
+   * Atomically count billable rows and, when below `limit`, insert one
+   * reservation row. Concurrent callers cannot both take the last unit.
+   */
+  reserveUsage(
+    input: Omit<UsageRecord, "id">,
+    limit: number,
+  ): Promise<{ id: string | null; allowed: boolean; used: number }>;
+  completeUsage(id: string, input: { tokensIn: number; tokensOut: number; latencyMs: number }): Promise<void>;
+  releaseUsage(id: string): Promise<void>;
   countBillableUsage(userId: string, period: string): Promise<number>;
   usageSummary(userId: string, period: string): Promise<UsageSummary>;
   usageByDay(userId: string, days: number, now?: Date): Promise<UsageDay[]>;
@@ -67,6 +78,29 @@ export interface Store {
    */
   acquireCheckoutLock(userId: string, ttlSeconds: number): Promise<boolean>;
   releaseCheckoutLock(userId: string): Promise<void>;
+
+  /** Persist the account-level analytics choice made in the consent banner. */
+  setAnalyticsConsent(userId: string, granted: boolean): Promise<void>;
+
+  /**
+   * Append a product event. Returns false when `dedupeKey` was already recorded,
+   * so a retry or a second dashboard load cannot double count a conversion.
+   */
+  recordAnalyticsEvent(input: {
+    name: AnalyticsEventName;
+    userId: string | null;
+    dedupeKey: string | null;
+    properties?: Record<string, string | number | boolean>;
+  }): Promise<boolean>;
 }
 
-export type { ApiKeyRecord, CacheRecord, SubscriptionRecord, UsageDay, UsageRecord, UsageSummary, UserRecord };
+export type {
+  AnalyticsEventName,
+  ApiKeyRecord,
+  CacheRecord,
+  SubscriptionRecord,
+  UsageDay,
+  UsageRecord,
+  UsageSummary,
+  UserRecord,
+};

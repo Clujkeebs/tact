@@ -3,37 +3,57 @@
   "version": "1.0.0",
   "private": true,
   "description": "Taste — design & conversion intelligence API for AI agents (MCP + REST)",
+  "bin": {
+    "taste": "bin/taste.mjs"
+  },
   "engines": {
-    "node": ">=20"
+    "node": "24.x"
   },
   "scripts": {
     "dev": "next dev -p 3001 -H 0.0.0.0",
     "build": "next build",
     "start": "next start -p 3001 -H 0.0.0.0",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "node scripts/clean-e2e.mjs && node scripts/run-playwright.mjs",
+    "audit:a11y": "node scripts/run-playwright.mjs tests/e2e/axe.spec.ts",
+    "audit:lighthouse": "node scripts/lighthouse.mjs",
     "brand": "tsx scripts/generate-brand.ts",
-    "db:print": "node -e \"for (const f of ['0001_init.sql','0002_stripe_events.sql','0003_checkout_locks.sql','0004_last_event_at.sql']) console.log(require('fs').readFileSync('supabase/migrations/'+f,'utf8'))\""
+    "db:print": "node scripts/print-migrations.mjs",
+    "db:verify": "node scripts/verify-migrations.mjs",
+    "quota:race": "node scripts/verify-quota-race.mjs",
+    "quota:http": "tsx scripts/verify-supabase-store.ts",
+    "launch:check": "node scripts/preflight.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.32.1",
-    "@modelcontextprotocol/sdk": "^1.17.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@supabase/supabase-js": "^2.45.4",
     "cheerio": "^1.0.0",
-    "next": "^14.2.35",
-    "react": "18.3.1",
-    "react-dom": "18.3.1",
+    "next": "^16.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "stripe": "^17.4.0",
     "undici": "^7.30.2",
-    "zod": "^3.25.76",
-    "zod-to-json-schema": "^3.24.1"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@electric-sql/pglite": "^0.6.1",
+    "@playwright/test": "^1.65.2",
+    "@sparticuz/chromium": "^131.0.1",
     "@types/node": "^20.17.9",
-    "@types/react": "^18.3.12",
-    "@types/react-dom": "^18.3.1",
+    "@types/pg": "^8.15.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.20",
+    "chrome-launcher": "^1.2.3",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.0",
+    "lighthouse": "^12.8.2",
+    "pg": "^8.16.3",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.15",
     "tsx": "^4.19.2",

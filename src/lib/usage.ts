@@ -1,4 +1,5 @@
-import { isUnlimitedTool, planLabel, planLimits, upgradeOptions, upgradeMessage } from "./plans";
+import { planLabel, planLimits, upgradeOptions, upgradeMessage } from "./plans";
+import { isUnlimitedTool } from "./tool-plans";
 import type { Plan } from "./types";
 import type { Store } from "./store/types";
 
@@ -99,6 +100,34 @@ export async function getQuota(
   };
 }
 
+/** Build the structured 429 shared by the pre-check and the atomic reservation. */
+export function quotaLimitError(opts: {
+  plan: Plan;
+  tool: string;
+  appUrl: string;
+  used: number;
+  limit: number;
+  period: string;
+}): UsageLimitError {
+  const upgrade = buildUpgradeBlock({
+    plan: opts.plan,
+    used: opts.used,
+    limit: opts.limit,
+    period: opts.period,
+    appUrl: opts.appUrl,
+    tool: opts.tool,
+  });
+  return new UsageLimitError(upgrade.message, {
+    tool: opts.tool,
+    plan: opts.plan,
+    used: opts.used,
+    limit: opts.limit,
+    period: opts.period,
+    resets_at: nextPeriodStart(opts.period),
+    upgrade,
+  });
+}
+
 /**
  * Throw a structured 429 when the account is out of quota for this tool.
  * `known` lets the caller pass the quota it already read, avoiding a second COUNT.
@@ -114,22 +143,13 @@ export async function assertQuota(
 ): Promise<QuotaState> {
   const quota = known ?? (await getQuota(store, userId, plan, tool, now));
   if (quota.allowed) return quota;
-  const upgrade = buildUpgradeBlock({
+  throw quotaLimitError({
     plan,
-    used: quota.used,
-    limit: quota.limit,
-    period: quota.period,
+    tool,
     appUrl,
-    tool,
-  });
-  throw new UsageLimitError(upgrade.message, {
-    tool,
-    plan,
     used: quota.used,
     limit: quota.limit,
     period: quota.period,
-    resets_at: quota.resets_at,
-    upgrade,
   });
 }
 

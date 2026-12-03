@@ -4,12 +4,14 @@ import { TOOL_VERSION, TOOLS, type ToolName } from "./index";
 import type { Plan } from "../types";
 import type { Store } from "../store/types";
 import { hashInput } from "../keys";
-import { assertQuota, getQuota, type QuotaState } from "../usage";
+import { logSuppressed } from "../suppressed";
+import { getQuota, type QuotaState } from "../usage";
+import { releaseReservation, reserveToolQuota } from "./quota";
 
 /**
  * Tool execution pipeline:
  *
- *   validate → cache lookup → quota check → run → validate output → cache → meter
+ *   validate → cache lookup → reserve quota → run → validate output → cache → complete
  *
  * Cache hits are logged but are never billable: they cost no tokens and no CPU
  * worth charging for, and making them free is what keeps the free tier viable.
@@ -26,6 +28,8 @@ export interface ExecuteOptions {
   now?: Date;
   useCache?: boolean;
   allowLlm?: boolean;
+  /** Account-level consent. Without it, no analytics event is written. */
+  analyticsConsent?: boolean;
   /** Demo calls are metered against the demo key, not a user account. */
   skipQuota?: boolean;
   skipMetering?: boolean;
@@ -48,9 +52,36 @@ export interface ExecutionResult {
 // cache table bounded without a separate cron service.
 let cacheOps = 0;
 
-function formatZodIssues(error: { issues: { path: (string | number)[]; message: string; code: string }[] }) {
+// Dedupe first-call events within this process. The database has a unique
+// dedupe_key as the durable guard; this just avoids a write on every later call
+// for a plan where quota never advances (Builder's unlimited audit_page).
+const firstCallTracked = new Set<string>();
+
+async function trackFirstCall(
+  options: ExecuteOptions,
+  properties: Record<string, string | number | boolean>,
+): Promise<void> {
+  if (!options.analyticsConsent || options.skipMetering || options.skipQuota) return;
+  if (firstCallTracked.has(options.userId)) return;
+  firstCallTracked.add(options.userId);
+  try {
+    await options.store.recordAnalyticsEvent({
+      name: "first_api_call",
+      userId: options.userId,
+      dedupeKey: `first_api_call:${options.userId}`,
+      properties,
+    });
+  } catch (error) {
+    firstCallTracked.delete(options.userId);
+    console.warn("[taste] first_api_call analytics failed", error);
+  }
+}
+
+function formatZodIssues(error: {
+  issues: readonly { path: PropertyKey[]; message: string; code: string }[];
+}) {
   return error.issues.map((issue) => ({
-    path: issue.path.join(".") || "(root)",
+    path: issue.path.map(String).join(".") || "(root)",
     message: issue.message,
     code: issue.code,
   }));
@@ -59,12 +90,15 @@ function formatZodIssues(error: { issues: { path: (string | number)[]; message: 
 export async function executeTool(options: ExecuteOptions): Promise<ExecutionResult> {
   const definition = TOOLS[options.tool];
   if (!definition) throw new ApiError(404, "unknown_tool", `Unknown tool: ${options.tool}`);
+  if (options.skipMetering && !options.skipQuota) {
+    throw new ApiError(400, "invalid_options", "skipMetering is only valid together with skipQuota.");
+  }
 
   const parsed = definition.inputSchema.safeParse(options.input);
   if (!parsed.success) {
     throw new ValidationError(
       `Invalid input for ${options.tool}: ${parsed.error.issues
-        .map((issue) => `${issue.path.join(".") || "body"}: ${issue.message}`)
+        .map((issue) => `${issue.path.map(String).join(".") || "body"}: ${issue.message}`)
         .join("; ")}`,
       formatZodIssues(parsed.error),
     );
@@ -72,11 +106,15 @@ export async function executeTool(options: ExecuteOptions): Promise<ExecutionRes
 
   const now = options.now ?? new Date();
   const requestId = randomUUID();
+  // Demo/unmetered calls must not fall back to the read-only quota pre-check:
+  // that would make skipMetering a second, non-atomic quota path. The pair is
+  // required above, so there is exactly one atomic quota path for real calls.
+  const quotaSkipped = options.skipQuota === true;
   const cacheKey = hashInput({ tool: options.tool, version: TOOL_VERSION, input: parsed.data });
   const useCache = options.useCache !== false;
 
   // Quota is read before execution so the meta block is accurate even on a cache hit.
-  const quotaBefore = options.skipQuota
+  const quotaBefore = quotaSkipped
     ? ({
         plan: options.plan,
         period: "",
@@ -110,6 +148,9 @@ export async function executeTool(options: ExecuteOptions): Promise<ExecutionRes
             created_at: now.toISOString(),
           });
         }
+        if (quotaBefore.used === 0) {
+          await trackFirstCall(options, { tool: options.tool, plan: options.plan, cached: true });
+        }
         return {
           tool: options.tool,
           output: validation.data,
@@ -128,14 +169,30 @@ export async function executeTool(options: ExecuteOptions): Promise<ExecutionRes
     }
   }
 
-  if (!options.skipQuota) {
-    // Reuse the quota already read above: one COUNT per call, not two.
-    await assertQuota(options.store, options.userId, options.plan, options.tool, options.appUrl, now, quotaBefore);
+  let reservationId: string | null = null;
+  let reservedUsed: number | null = null;
+  if (!quotaSkipped) {
+    if (!quotaBefore.unlimited) {
+      // Count and insert happen under one lock in the store, so two concurrent
+      // calls cannot both take the final unit of quota.
+      const reservation = await reserveToolQuota({
+        store: options.store,
+        userId: options.userId,
+        apiKeyId: options.apiKeyId,
+        tool: options.tool,
+        plan: options.plan,
+        appUrl: options.appUrl,
+        quota: quotaBefore,
+        now,
+      });
+      reservationId = reservation.id;
+      reservedUsed = reservation.used;
+    }
   }
 
   cacheOps += 1;
   if (cacheOps % 50 === 0) {
-    void options.store.purgeExpiredCache(now).catch(() => {});
+    void options.store.purgeExpiredCache(now).catch((error) => logSuppressed("cache purge", error));
   }
 
   const started = Date.now();
@@ -147,6 +204,7 @@ export async function executeTool(options: ExecuteOptions): Promise<ExecutionRes
       allowLlm: options.allowLlm,
     });
   } catch (error) {
+    if (reservationId) await releaseReservation(options.store, reservationId);
     if (error instanceof ApiError) throw error;
     console.error(`[taste] ${options.tool} failed`, error);
     throw new ApiError(500, "tool_failed", `The ${options.tool} tool failed. Retry once.`, undefined, true);
@@ -159,41 +217,65 @@ export async function executeTool(options: ExecuteOptions): Promise<ExecutionRes
       `[taste] ${options.tool} produced an invalid response`,
       outputValidation.error.issues.slice(0, 5),
     );
+    if (reservationId) await releaseReservation(options.store, reservationId);
     throw new ApiError(500, "tool_contract_violation", "The tool produced an invalid response.", undefined, true);
   }
 
   if (useCache) {
-    await options.store.cacheSet({
-      key: cacheKey,
-      tool: options.tool,
-      output: outputValidation.data,
-      ttlSeconds: definition.cacheTtlSeconds,
-    });
+    try {
+      await options.store.cacheSet({
+        key: cacheKey,
+        tool: options.tool,
+        output: outputValidation.data,
+        ttlSeconds: definition.cacheTtlSeconds,
+      });
+    } catch (error) {
+      if (reservationId) await releaseReservation(options.store, reservationId);
+      throw error;
+    }
   }
 
   const billable = !quotaBefore.unlimited;
 
   if (!options.skipMetering) {
-    await options.store.recordUsage({
-      user_id: options.userId,
-      api_key_id: options.apiKeyId,
-      tool: options.tool,
-      tokens_in: result.tokensIn,
-      tokens_out: result.tokensOut,
-      latency_ms: latencyMs,
-      cached: false,
-      billable,
-      period_month: quotaBefore.period,
-      created_at: now.toISOString(),
-    });
+    if (reservationId) {
+      try {
+        await options.store.completeUsage(reservationId, {
+          tokensIn: result.tokensIn,
+          tokensOut: result.tokensOut,
+          latencyMs,
+        });
+      } catch (error) {
+        // The reservation is already billable; returning the result is better
+        // than failing a call the user was charged for. The row keeps zeros.
+        console.error("[taste] usage reservation completion failed", error);
+      }
+    } else {
+      await options.store.recordUsage({
+        user_id: options.userId,
+        api_key_id: options.apiKeyId,
+        tool: options.tool,
+        tokens_in: result.tokensIn,
+        tokens_out: result.tokensOut,
+        latency_ms: latencyMs,
+        cached: false,
+        billable,
+        period_month: quotaBefore.period,
+        created_at: now.toISOString(),
+      });
+    }
+    if (quotaBefore.used === 0) {
+      await trackFirstCall(options, { tool: options.tool, plan: options.plan, cached: false });
+    }
   }
 
+  const used = reservedUsed ?? (billable ? quotaBefore.used + 1 : quotaBefore.used);
   const quota: QuotaState = billable
     ? {
         ...quotaBefore,
-        used: quotaBefore.used + 1,
-        remaining: Math.max(0, quotaBefore.limit - (quotaBefore.used + 1)),
-        allowed: quotaBefore.unlimited || quotaBefore.used + 1 < quotaBefore.limit,
+        used,
+        remaining: Math.max(0, quotaBefore.limit - used),
+        allowed: quotaBefore.unlimited || used < quotaBefore.limit,
       }
     : quotaBefore;
 

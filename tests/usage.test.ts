@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authenticateApiRequest } from "../src/lib/api/http";
 import { keyPepper } from "../src/lib/env";
 import { generateApiKey } from "../src/lib/keys";
@@ -33,6 +33,29 @@ async function freshStore(): Promise<{ store: LocalStore; userId: string }> {
   const store = new LocalStore(dir);
   const user = await store.upsertUser({ email: `user-${Date.now()}-${Math.random()}@example.com` });
   return { store, userId: user.id };
+}
+
+/** Hold both cache lookups until each request has missed, so the race is real. */
+function withCacheBarrier(store: Store): Store {
+  let misses = 0;
+  let open!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return new Proxy(store, {
+    get(target, prop) {
+      if (prop === "cacheGet") {
+        return async (key: string) => {
+          misses += 1;
+          if (misses === 2) open();
+          await gate;
+          return target.cacheGet(key);
+        };
+      }
+      const value = Reflect.get(target, prop) as unknown;
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
 }
 
 function usage(userId: string, tool = "pick_fonts"): Omit<UsageRecord, "id"> {
@@ -76,6 +99,137 @@ describe("quotas", () => {
       expect(limit.details.upgrade.plans.map((plan) => plan.plan)).toEqual(["pro", "builder"]);
       expect(limit.details.resets_at).toMatch(/^\d{4}-\d{2}-01T/);
     }
+  });
+
+  it("reserves the final unit atomically when two calls race", async () => {
+    const { store, userId } = await freshStore();
+    for (let i = 0; i < 49; i += 1) await store.recordUsage(usage(userId));
+    const barred = withCacheBarrier(store);
+
+    const settled = await Promise.allSettled([
+      executeTool({
+        tool: "pick_fonts",
+        input: { vibe: "editorial and sharp", count: 1 },
+        store: barred,
+        userId,
+        apiKeyId: null,
+        plan: "free",
+        appUrl: "https://taste.dev",
+      }),
+      executeTool({
+        tool: "pick_fonts",
+        input: { vibe: "warm and human", count: 1 },
+        store: barred,
+        userId,
+        apiKeyId: null,
+        plan: "free",
+        appUrl: "https://taste.dev",
+      }),
+    ]);
+
+    const fulfilled = settled.filter((result) => result.status === "fulfilled");
+    const rejected = settled.filter((result) => result.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0].reason).toBeInstanceOf(UsageLimitError);
+    expect(await store.countBillableUsage(userId, currentPeriod())).toBe(50);
+  });
+
+  it("allows both calls when two units remain", async () => {
+    const { store, userId } = await freshStore();
+    for (let i = 0; i < 48; i += 1) await store.recordUsage(usage(userId));
+    const barred = withCacheBarrier(store);
+
+    const settled = await Promise.all([
+      executeTool({
+        tool: "pick_fonts",
+        input: { vibe: "quiet editorial", count: 1 },
+        store: barred,
+        userId,
+        apiKeyId: null,
+        plan: "free",
+        appUrl: "https://taste.dev",
+      }),
+      executeTool({
+        tool: "pick_fonts",
+        input: { vibe: "bright technical", count: 1 },
+        store: barred,
+        userId,
+        apiKeyId: null,
+        plan: "free",
+        appUrl: "https://taste.dev",
+      }),
+    ]);
+
+    expect(settled.map((result) => result.quota.used).sort()).toEqual([49, 50]);
+    expect(await store.countBillableUsage(userId, currentPeriod())).toBe(50);
+  });
+
+  it("reserves atomically when identical calls both miss the cache", async () => {
+    const { store, userId } = await freshStore();
+    for (let i = 0; i < 49; i += 1) await store.recordUsage(usage(userId));
+    const barred = withCacheBarrier(store);
+    const input = { vibe: "identical cache race", count: 1 };
+
+    const settled = await Promise.allSettled([
+      executeTool({ tool: "pick_fonts", input, store: barred, userId, apiKeyId: null, plan: "free", appUrl: "https://taste.dev" }),
+      executeTool({ tool: "pick_fonts", input, store: barred, userId, apiKeyId: null, plan: "free", appUrl: "https://taste.dev" }),
+    ]);
+
+    expect(settled.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    const rejected = settled.filter((result) => result.status === "rejected");
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0].reason).toBeInstanceOf(UsageLimitError);
+    expect(await store.countBillableUsage(userId, currentPeriod())).toBe(50);
+  });
+
+  it("releases a failed handler's unit and restores capacity", async () => {
+    const { store, userId } = await freshStore();
+    for (let i = 0; i < 49; i += 1) await store.recordUsage(usage(userId));
+
+    await expect(
+      executeTool({
+        tool: "audit_page",
+        input: { url: "http://127.0.0.1:9/" },
+        store,
+        userId,
+        apiKeyId: null,
+        plan: "free",
+        appUrl: "https://taste.dev",
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(await store.countBillableUsage(userId, currentPeriod())).toBe(49);
+
+    const next = await executeTool({
+      tool: "pick_fonts",
+      input: { vibe: "after a failed handler", count: 1 },
+      store,
+      userId,
+      apiKeyId: null,
+      plan: "free",
+      appUrl: "https://taste.dev",
+    });
+    expect(next.quota.used).toBe(50);
+    expect(await store.countBillableUsage(userId, currentPeriod())).toBe(50);
+  });
+
+  it("releases a reservation idempotently without double-counting", async () => {
+    const { store, userId } = await freshStore();
+    for (let i = 0; i < 49; i += 1) await store.recordUsage(usage(userId));
+
+    const reservation = await store.reserveUsage(usage(userId), 50);
+    expect(reservation.allowed).toBe(true);
+    expect(reservation.id).toBeTruthy();
+    expect(await store.countBillableUsage(userId, currentPeriod())).toBe(50);
+
+    await store.releaseUsage(reservation.id!);
+    await store.releaseUsage(reservation.id!);
+    expect(await store.countBillableUsage(userId, currentPeriod())).toBe(49);
+
+    const replacement = await store.reserveUsage(usage(userId), 50);
+    expect(replacement.allowed).toBe(true);
+    expect(replacement.used).toBe(50);
+    expect(await store.countBillableUsage(userId, currentPeriod())).toBe(50);
   });
 
   it("still allows a cached call at the limit, because cache hits are free", async () => {
@@ -284,5 +438,32 @@ describe("SSRF protection", () => {
     await expect(safeFetchHtml("http://169.254.169.254/latest/meta-data")).rejects.toThrow(/private/i);
     await expect(safeFetchHtml("http://10.0.0.5/admin")).rejects.toThrow(/private/i);
     await expect(safeFetchHtml("file:///etc/passwd")).rejects.toThrow(/http/i);
+  });
+
+  it("rejects IPv6 forms that embed a private IPv4 address", async () => {
+    await expect(safeFetchHtml("http://[::1]/")).rejects.toThrow(/private/i);
+    await expect(safeFetchHtml("http://[::ffff:127.0.0.1]/")).rejects.toThrow(/private/i);
+    await expect(safeFetchHtml("http://[::ffff:7f00:1]/")).rejects.toThrow(/private/i);
+    await expect(safeFetchHtml("http://[::127.0.0.1]/")).rejects.toThrow(/private/i);
+    await expect(safeFetchHtml("http://[64:ff9b::7f00:1]/")).rejects.toThrow(/private/i);
+    await expect(safeFetchHtml("http://[2002:7f00:1::]/")).rejects.toThrow(/private/i);
+  });
+
+  it("re-checks a redirect target instead of following it blindly", async () => {
+    const originalFetch = globalThis.fetch;
+    const calls = vi.fn(async () =>
+      new Response(null, {
+        status: 302,
+        headers: { location: "http://127.0.0.1/private" },
+      }),
+    );
+    vi.stubGlobal("fetch", calls);
+
+    try {
+      await expect(safeFetchHtml("http://93.184.216.34/")).rejects.toThrow(/private/i);
+      expect(calls).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.stubGlobal("fetch", originalFetch);
+    }
   });
 });

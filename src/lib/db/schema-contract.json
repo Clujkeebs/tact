@@ -1,0 +1,106 @@
+{
+  "tables": [
+    {
+      "name": "users",
+      "migration": "0001_init.sql",
+      "probe": "id",
+      "columns": ["id", "email", "stripe_customer_id", "created_at"],
+      "addedColumns": [{ "name": "analytics_consent", "migration": "0005_analytics.sql" }]
+    },
+    {
+      "name": "api_keys",
+      "migration": "0001_init.sql",
+      "probe": "id",
+      "columns": [
+        "id",
+        "user_id",
+        "name",
+        "key_hash",
+        "key_prefix",
+        "last_four",
+        "created_at",
+        "last_used_at",
+        "revoked_at"
+      ],
+      "addedColumns": []
+    },
+    {
+      "name": "subscriptions",
+      "migration": "0001_init.sql",
+      "probe": "id",
+      "columns": [
+        "id",
+        "user_id",
+        "plan",
+        "status",
+        "stripe_customer_id",
+        "stripe_subscription_id",
+        "current_period_end",
+        "updated_at"
+      ],
+      "addedColumns": [{ "name": "last_event_at", "migration": "0004_last_event_at.sql" }]
+    },
+    {
+      "name": "usage_logs",
+      "migration": "0001_init.sql",
+      "probe": "id",
+      "columns": [
+        "id",
+        "user_id",
+        "api_key_id",
+        "tool",
+        "tokens_in",
+        "tokens_out",
+        "latency_ms",
+        "cached",
+        "billable",
+        "period_month",
+        "created_at"
+      ],
+      "addedColumns": []
+    },
+    {
+      "name": "cache",
+      "migration": "0001_init.sql",
+      "probe": "key",
+      "columns": ["key", "tool", "output", "hits", "created_at", "expires_at"],
+      "addedColumns": []
+    },
+    {
+      "name": "stripe_events",
+      "migration": "0002_stripe_events.sql",
+      "probe": "id",
+      "columns": ["id", "type", "status", "claimed_at", "processed_at"],
+      "addedColumns": []
+    },
+    {
+      "name": "checkout_locks",
+      "migration": "0003_checkout_locks.sql",
+      "probe": "user_id",
+      "columns": ["user_id", "locked_until"],
+      "addedColumns": []
+    },
+    {
+      "name": "analytics_events",
+      "migration": "0005_analytics.sql",
+      "probe": "id",
+      "columns": ["id", "name", "user_id", "dedupe_key", "properties", "created_at"],
+      "addedColumns": []
+    }
+  ],
+  "functions": [
+    { "name": "touch_updated_at", "args": [], "kind": "trigger", "migration": "0001_init.sql" },
+    {
+      "name": "claim_checkout_lock",
+      "args": ["uuid", "int"],
+      "kind": "rpc",
+      "migration": "0003_checkout_locks.sql"
+    },
+    {
+      "name": "reserve_usage",
+      "args": ["uuid", "text", "integer", "text", "uuid", "timestamp with time zone"],
+      "kind": "rpc",
+      "migration": "0006_reserve_usage.sql"
+    }
+  ]
+}

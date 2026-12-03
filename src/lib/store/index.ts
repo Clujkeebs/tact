@@ -20,7 +20,7 @@ export function getStore(): Store {
   // every deploy. Self-hosters with a persistent volume can opt in explicitly.
   if (isProduction && process.env.ALLOW_LOCAL_STORE !== "true") {
     throw new Error(
-      "No database configured. Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (run all four migrations in supabase/migrations), or set ALLOW_LOCAL_STORE=true on a host with a writable persistent disk.",
+      "No database configured. Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (apply every migration in supabase/migrations; npm run db:print), or set ALLOW_LOCAL_STORE=true on a host with a writable persistent disk.",
     );
   }
 
