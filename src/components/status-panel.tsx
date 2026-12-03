@@ -39,8 +39,11 @@ export function StatusPanel() {
     let cancelled = false;
     fetch("/api/health", { cache: "no-store", headers: { accept: "application/json" } })
       .then(async (response) => {
-        const body = (await response.json()) as HealthBody;
-        if (!cancelled) setState({ kind: "ready", status: response.status, body });
+        const payload: unknown = await response.json();
+        if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+          throw new Error("The health endpoint returned an unexpected payload.");
+        }
+        if (!cancelled) setState({ kind: "ready", status: response.status, body: payload as HealthBody });
       })
       .catch((error: unknown) => {
         if (!cancelled) {
@@ -84,7 +87,7 @@ export function StatusPanel() {
   const { body, status } = state;
   // Dev is healthy with the JSON store and dev auth, but production is not
   // configured until the required services below are real.
-  const { operational, originReady, warnings } = assessReadiness(body);
+  const { operational, originReady, databaseReady, authReady, warnings } = assessReadiness(body);
 
   const services = [
     { label: "API", value: body.name ? `${body.name} ${body.version ?? ""}`.trim() : "Unknown" },
@@ -94,19 +97,23 @@ export function StatusPanel() {
     { label: "Claude", value: configured(body.features?.claude) },
     { label: "MCP", value: configured(body.features?.mcp) },
     { label: "Public demo", value: configured(body.features?.demo) },
+    {
+      label: "Analytics",
+      value: body.storage === "supabase" ? "first-party, consent-gated" : "first-party, local store only",
+    },
     { label: "Public origin", value: body.app_url ?? "unknown" },
   ];
 
   const requirements: { title: string; state: "ready" | "needed" | "manual"; detail: string }[] = [
     {
       title: "Production database",
-      state: body.storage === "supabase" ? "ready" : "needed",
+      state: databaseReady ? "ready" : "needed",
       detail:
         "Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY, run npm run db:print, then execute that SQL in the Supabase SQL editor.",
     },
     {
       title: "Email sign-in",
-      state: body.auth === "supabase" ? "ready" : "needed",
+      state: authReady ? "ready" : "needed",
       detail:
         "Add {{ .Token }} to the Supabase Magic Link template, connect SMTP, and test a real one-time code; dev sign-in is for local work only.",
     },
@@ -141,11 +148,11 @@ export function StatusPanel() {
           <div className="max-w-2xl">
             <p className="eyebrow">Overall</p>
             <p className="mt-2 font-heading text-3xl font-semibold tracking-tight">
-              {operational ? "Operational" : "Needs configuration"}
+              {operational ? "Services ready" : "Needs configuration"}
             </p>
             <p className="mt-2 text-sm leading-relaxed text-muted">
               {operational
-                ? "Every required service answered. Optional services may still be off; see below."
+                ? "Health is green and the required services are configured. Hosting and DNS remain a manual check below."
                 : "The app is serving, but a required setting is missing. The setup checks below are the exact blockers."}
             </p>
           </div>

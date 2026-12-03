@@ -164,11 +164,13 @@ test("status page renders the live health contract and setup gaps", async ({ pag
   await expect(page.getByRole("link", { name: "/api/health" })).toHaveAttribute("href", "/api/health");
 });
 
-test("status page retries after a failed health request", async ({ page }) => {
-  await page.route("**/api/health", (route) => route.abort());
+test("status page retries after an unusable health payload", async ({ page }) => {
+  await page.route("**/api/health", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: "null" }),
+  );
   const response = await page.goto("/status", { waitUntil: "domcontentloaded" });
   expect(response?.status()).toBe(200);
-  await expect(page.getByText("The status endpoint did not answer.")).toBeVisible();
+  await expect(page.getByText("The health endpoint returned an unexpected payload.")).toBeVisible();
 
   await page.unroute("**/api/health");
   await page.getByRole("button", { name: "Try again" }).click();
@@ -186,7 +188,7 @@ test("unknown routes render the designed 404", async ({ page }) => {
 });
 
 test("key pages have no horizontal overflow at 375px and 1440px", async ({ page }) => {
-  const paths = ["/", "/pricing", "/docs", "/blog", "/blog/mcp-design-sequence", "/font-pairing-generator", "/privacy"];
+  const paths = ["/", "/pricing", "/docs", "/blog", "/blog/mcp-design-sequence", "/font-pairing-generator", "/privacy", "/status"];
   for (const width of [375, 1440]) {
     await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
     for (const path of paths) {

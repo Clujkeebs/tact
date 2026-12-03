@@ -323,11 +323,11 @@ describe("status readiness", () => {
       app_url: "https://preview.example",
     });
     expect(readiness.operational).toBe(false);
-    expect(readiness.requiredReady).toBe(false);
+    expect(readiness.databaseReady).toBe(false);
     expect(readiness.originReady).toBe(true);
   });
 
-  it("is operational only with Supabase storage, Supabase auth, health and HTTPS", async () => {
+  it("accepts Supabase or the documented persistent local store, and nothing less", async () => {
     const { assessReadiness } = await import("../src/lib/status-readiness");
     const base = {
       ok: true,
@@ -336,8 +336,9 @@ describe("status readiness", () => {
       app_url: "https://taste.example",
     };
     expect(assessReadiness(base).operational).toBe(true);
+    expect(assessReadiness({ ...base, storage: "local" }).operational).toBe(true);
+    expect(assessReadiness({ ...base, storage: "local", ok: false }).operational).toBe(false);
     expect(assessReadiness({ ...base, ok: false }).operational).toBe(false);
-    expect(assessReadiness({ ...base, storage: "local" }).operational).toBe(false);
     expect(assessReadiness({ ...base, auth: "dev" }).operational).toBe(false);
     expect(assessReadiness({ ...base, app_url: "http://taste.example" }).operational).toBe(false);
   });

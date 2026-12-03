@@ -13,10 +13,12 @@ export interface StatusSnapshot {
 }
 
 export interface Readiness {
-  /** Production-ready: health is ok, Supabase backs storage and auth, HTTPS origin. */
+  /** Services are configured: health is ok, storage and auth are real, HTTPS origin. */
   operational: boolean;
-  requiredReady: boolean;
   originReady: boolean;
+  /** Supabase, or the documented persistent-disk local store with health otherwise green. */
+  databaseReady: boolean;
+  authReady: boolean;
   warnings: string[];
 }
 
@@ -43,11 +45,17 @@ export function cleanWarnings(value: unknown): string[] {
 
 export function assessReadiness(snapshot: StatusSnapshot): Readiness {
   const originReady = hasHttpsOrigin(snapshot.app_url);
-  const requiredReady = snapshot.storage === "supabase" && snapshot.auth === "supabase" && originReady;
+  const authReady = snapshot.auth === "supabase";
+  // README supports ALLOW_LOCAL_STORE=true on a host with a persistent disk.
+  // Health is green there (no warnings), so accept it rather than calling a
+  // supported mode broken. A dev server still fails on authReady.
+  const localStoreAccepted = snapshot.storage === "local" && snapshot.ok === true && authReady;
+  const databaseReady = snapshot.storage === "supabase" || localStoreAccepted;
   return {
-    operational: snapshot.ok === true && requiredReady,
-    requiredReady,
+    operational: snapshot.ok === true && databaseReady && authReady && originReady,
     originReady,
+    databaseReady,
+    authReady,
     warnings: cleanWarnings(snapshot.warnings),
   };
 }
