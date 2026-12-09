@@ -1,45 +1,33 @@
 import Link from "next/link";
+import { MobileMenu, NavLinks } from "./nav-menu";
 
 export function SiteNav({ variant = "default" }: { variant?: "default" | "minimal" }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-line/30 bg-background/80 backdrop-blur-md">
-      <nav className="container-page flex h-16 items-center justify-between gap-6" aria-label="Main">
-        <Link href="/" className="flex items-center gap-2.5" aria-label="Taste home">
+    // The header owns the top layer: an open mobile menu must stay clickable
+    // above the fixed consent card on short viewports.
+    <header className="sticky top-0 z-50 border-b border-line/40 bg-background/85 backdrop-blur-md">
+      <nav className="container-page flex h-20 items-center justify-between gap-6" aria-label="Main">
+        <Link href="/" className="flex items-center gap-3" aria-label="Tact home">
           <span className="grid h-6 w-6 grid-cols-2 gap-[3px]" aria-hidden="true">
             <span className="rounded-[2px] bg-accent" />
-            <span className="rounded-[2px] bg-accent/40" />
-            <span className="rounded-[2px] bg-accent/40" />
+            <span className="rounded-[2px] bg-accent/30" />
+            <span className="rounded-[2px] bg-accent/30" />
             <span className="rounded-[2px] bg-accent" />
           </span>
-          <span className="font-heading text-lg font-semibold tracking-tight">taste</span>
+          <span className="font-heading text-2xl leading-none tracking-tight">tact</span>
         </Link>
 
         {variant === "default" ? (
           <>
-            <div className="hidden items-center gap-7 text-sm text-muted md:flex">
-              <Link href="/docs" className="transition hover:text-ink">
-                Docs
-              </Link>
-              <Link href="/blog" className="transition hover:text-ink">
-                Blog
-              </Link>
-              <Link href="/#tools" className="transition hover:text-ink">
-                Tools
-              </Link>
-              <Link href="/pricing" className="transition hover:text-ink">
-                Pricing
-              </Link>
-              <Link href="/docs#mcp" className="transition hover:text-ink">
-                MCP
-              </Link>
-            </div>
+            <NavLinks className="hidden items-center gap-7 text-sm text-muted md:flex" />
             <div className="flex items-center gap-3">
               <Link href="/login" className="hidden text-sm text-muted transition hover:text-ink sm:block">
                 Sign in
               </Link>
-              <Link href="/login" className="btn-primary !px-4 !py-2 text-[13px]">
+              <Link href="/login" className="btn-primary !min-h-0 !px-4 !py-2 text-[13px]">
                 Get an API key
               </Link>
+              <MobileMenu />
             </div>
           </>
         ) : (

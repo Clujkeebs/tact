@@ -10,7 +10,7 @@ import type { AnalyticsEventName } from "../types";
  * account so server-side events can honour it too.
  */
 
-export const ANALYTICS_CONSENT_COOKIE = "taste_analytics_consent";
+export const ANALYTICS_CONSENT_COOKIE = "tact_analytics_consent";
 export const ANALYTICS_CONSENT_MAX_AGE_SECONDS = 60 * 60 * 24 * 180;
 
 export type ConsentValue = "granted" | "denied";
@@ -29,7 +29,7 @@ export const CLIENT_EVENT_NAMES = ["upgrade_click", "upgrade_success"] as const;
 export type ClientEventName = (typeof CLIENT_EVENT_NAMES)[number];
 
 /** Marks a checkout attempt so the dashboard can confirm the upgrade later. */
-export const UPGRADE_PENDING_KEY = "taste_upgrade_pending";
+export const UPGRADE_PENDING_KEY = "tact_upgrade_pending";
 
 export function parseConsentCookie(cookieHeader: string | null | undefined): ConsentValue | null {
   if (!cookieHeader) return null;

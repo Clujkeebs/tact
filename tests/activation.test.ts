@@ -13,7 +13,7 @@ const tool = "pick_fonts";
 const example = TOOLS.pick_fonts.examples[0];
 
 function build(apiKey: string | null = null) {
-  return buildActivationSnippets({ baseUrl: "https://taste.example", apiKey, tool, example });
+  return buildActivationSnippets({ baseUrl: "https://tact.example", apiKey, tool, example });
 }
 
 describe("activation snippets", () => {
@@ -27,13 +27,13 @@ describe("activation snippets", () => {
 
     expect(snippets.includesKey).toBe(false);
     expect(snippets.claudeCode).toBe(
-      `claude mcp add --transport http taste https://taste.example/api/mcp \\\n  --header "Authorization: Bearer ${ACTIVATION_KEY_ENV}"`,
+      `claude mcp add --transport http tact https://tact.example/api/mcp \\\n  --header "Authorization: Bearer ${ACTIVATION_KEY_ENV}"`,
     );
-    expect(snippets.curl).toContain("curl -s https://taste.example/api/v1/pick_fonts");
+    expect(snippets.curl).toContain("curl -s https://tact.example/api/v1/pick_fonts");
     expect(snippets.curl).toContain(`Authorization: Bearer ${ACTIVATION_KEY_ENV}`);
     expect(snippets.curl).toContain("Content-Type: application/json");
     expect(snippets.claudeDesktop).toBe(
-      `Name: taste\nURL: https://taste.example/api/mcp\nRequest header: Authorization: Bearer ${ACTIVATION_KEY_PLACEHOLDER}`,
+      `Name: tact\nURL: https://tact.example/api/mcp\nRequest header: Authorization: Bearer ${ACTIVATION_KEY_PLACEHOLDER}`,
     );
   });
 
@@ -41,10 +41,10 @@ describe("activation snippets", () => {
     const snippets = build();
 
     const config = JSON.parse(snippets.mcpJson) as {
-      mcpServers: { taste: { url: string; headers: { Authorization: string } } };
+      mcpServers: { tact: { url: string; headers: { Authorization: string } } };
     };
-    expect(config.mcpServers.taste.url).toBe("https://taste.example/api/mcp");
-    expect(config.mcpServers.taste.headers.Authorization).toBe(
+    expect(config.mcpServers.tact.url).toBe("https://tact.example/api/mcp");
+    expect(config.mcpServers.tact.headers.Authorization).toBe(
       `Bearer ${ACTIVATION_KEY_PLACEHOLDER}`,
     );
 
@@ -66,7 +66,7 @@ describe("activation snippets", () => {
   });
 
   it("injects a new key everywhere and drops both placeholders", () => {
-    const key = "tsk_live_abc123_DEF456";
+    const key = "tct_live_abc123_DEF456";
     const snippets = build(key);
 
     expect(snippets.includesKey).toBe(true);
@@ -87,13 +87,13 @@ describe("activation snippets", () => {
 
   it("normalises a trailing slash on the base URL", () => {
     const snippets = buildActivationSnippets({
-      baseUrl: "https://taste.example/",
+      baseUrl: "https://tact.example/",
       apiKey: null,
       tool,
       example,
     });
-    expect(snippets.claudeCode).toContain("https://taste.example/api/mcp");
-    expect(snippets.curl).toContain("https://taste.example/api/v1/pick_fonts");
+    expect(snippets.claudeCode).toContain("https://tact.example/api/mcp");
+    expect(snippets.curl).toContain("https://tact.example/api/v1/pick_fonts");
     expect(snippets.claudeCode).not.toContain("example//api");
   });
 
@@ -101,7 +101,7 @@ describe("activation snippets", () => {
     expect(shellSingleQuote("it's")).toBe("it'\\''s");
 
     const snippets = buildActivationSnippets({
-      baseUrl: "https://taste.example",
+      baseUrl: "https://tact.example",
       apiKey: null,
       tool: "custom_tool",
       example: { note: "it's fine" },

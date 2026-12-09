@@ -39,7 +39,7 @@ describe("POST /api/analytics/events", () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await fs.mkdtemp(path.join(os.tmpdir(), "taste-events-"));
+    dir = await fs.mkdtemp(path.join(os.tmpdir(), "tact-events-"));
     process.env.LOCAL_DATA_DIR = dir;
   });
 
@@ -55,14 +55,14 @@ describe("POST /api/analytics/events", () => {
 
   it("rejects server-only event names", async () => {
     const response = await eventsRoute(
-      request({ name: "signup" }, "taste_analytics_consent=granted"),
+      request({ name: "signup" }, "tact_analytics_consent=granted"),
     );
     expect(response.status).toBe(400);
     expect(await storedEvents(dir)).toEqual([]);
   });
 
   it("ignores upgrade_success from a signed-out visitor but records upgrade_click", async () => {
-    const cookie = "taste_analytics_consent=granted";
+    const cookie = "tact_analytics_consent=granted";
 
     expect((await eventsRoute(request({ name: "upgrade_success", properties: { plan: "pro" } }, cookie))).status).toBe(204);
     expect((await eventsRoute(request({ name: "upgrade_click", properties: { plan: "pro" } }, cookie))).status).toBe(204);
@@ -75,7 +75,7 @@ describe("POST /api/analytics/events", () => {
 
   it("rejects upgrade_click without a valid target plan", async () => {
     const response = await eventsRoute(
-      request({ name: "upgrade_click", properties: { owner: "someone" } }, "taste_analytics_consent=granted"),
+      request({ name: "upgrade_click", properties: { owner: "someone" } }, "tact_analytics_consent=granted"),
     );
     expect(response.status).toBe(400);
     expect(await storedEvents(dir)).toEqual([]);
@@ -83,7 +83,7 @@ describe("POST /api/analytics/events", () => {
 
   it("rejects unsanitised properties", async () => {
     const response = await eventsRoute(
-      request({ name: "upgrade_click", properties: { plan: { nested: true } } }, "taste_analytics_consent=granted"),
+      request({ name: "upgrade_click", properties: { plan: { nested: true } } }, "tact_analytics_consent=granted"),
     );
     expect(response.status).toBe(400);
     expect(await storedEvents(dir)).toEqual([]);
@@ -91,7 +91,7 @@ describe("POST /api/analytics/events", () => {
 
   it("rejects null and array bodies as client errors", async () => {
     for (const body of [null, []]) {
-      const response = await eventsRoute(request(body, "taste_analytics_consent=granted"));
+      const response = await eventsRoute(request(body, "tact_analytics_consent=granted"));
       expect(response.status).toBe(400);
     }
   });

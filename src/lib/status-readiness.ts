@@ -18,7 +18,7 @@ export interface Readiness {
   /** Services are configured: health is ok, storage and auth are real, HTTPS origin. */
   operational: boolean;
   originReady: boolean;
-  /** Supabase, or the documented persistent-disk local store with health otherwise green. */
+  /** Supabase, plain Postgres, or the documented persistent-disk local store with health otherwise green. */
   databaseReady: boolean;
   authReady: boolean;
   warnings: string[];
@@ -47,12 +47,16 @@ export function cleanWarnings(value: unknown): string[] {
 
 export function assessReadiness(snapshot: StatusSnapshot): Readiness {
   const originReady = hasHttpsOrigin(snapshot.app_url);
-  const authReady = snapshot.auth === "supabase";
+  // Public-launch auth is per-user: Supabase email codes, or passwords on plain
+  // Postgres. Access-code mode keeps the app usable for a private preview but is
+  // one shared secret, so it must not turn "Production database" or "Sign-in"
+  // green. Dev auth is never ready either.
+  const authReady = snapshot.auth === "supabase" || snapshot.auth === "password";
   // README supports ALLOW_LOCAL_STORE=true on a host with a persistent disk.
   // Health is green there (no warnings), so accept it rather than calling a
   // supported mode broken. A dev server still fails on authReady.
   const localStoreAccepted = snapshot.storage === "local" && snapshot.local_store_allowed === true && authReady;
-  const databaseReady = snapshot.storage === "supabase" || localStoreAccepted;
+  const databaseReady = snapshot.storage === "supabase" || snapshot.storage === "postgres" || localStoreAccepted;
   return {
     operational: snapshot.ok === true && databaseReady && authReady && originReady,
     originReady,

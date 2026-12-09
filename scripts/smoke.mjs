@@ -44,7 +44,7 @@ function sessionCookie(response) {
     typeof response.headers.getSetCookie === "function"
       ? response.headers.getSetCookie().join("; ")
       : response.headers.get("set-cookie") ?? "";
-  const match = raw.match(/taste_session=[^;]+/);
+  const match = raw.match(/tact_session=[^;]+/);
   return match ? match[0] : null;
 }
 
@@ -96,7 +96,7 @@ const GOOD_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 // Unique per run so calls are cache misses and the quota assertion is exact.
 const RUN = Date.now().toString(36);
 
-console.log(`\nTaste smoke test → ${BASE}\n`);
+console.log(`\nTact smoke test → ${BASE}\n`);
 
 /* 1. pages ----------------------------------------------------------------- */
 console.log("Pages");
@@ -109,10 +109,10 @@ for (const path of ["/", "/pricing", "/docs", "/login"]) {
 console.log("\nPublic API");
 const health = await request("/api/health");
 check("health ok", health.json?.ok === true, health.text.slice(0, 120));
-check("health reports a storage adapter", ["local", "supabase"].includes(health.json?.storage));
+check("health reports a storage adapter", ["local", "supabase", "postgres"].includes(health.json?.storage));
 
 const catalogue = await request("/api/v1");
-check("catalogue lists six tools", (catalogue.json?.tools ?? []).length === 6);
+check("catalogue lists all ten tools", (catalogue.json?.tools ?? []).length === 10);
 
 const demo = await request("/api/demo/pick_fonts", {
   method: "POST",
@@ -124,7 +124,7 @@ check("demo call returns a pair", demo.json?.ok === true && demo.json?.data?.pai
 console.log("\nAuth and keys");
 const login = await request("/api/auth/login", {
   method: "POST",
-  body: { email: `smoke-${Date.now()}@taste.test` },
+  body: { email: `smoke-${Date.now()}@tact.test` },
   headers: { origin: BASE },
 });
 check("dev login succeeds", login.json?.ok === true && login.json?.mode === "dev", login.text.slice(0, 160));
@@ -133,7 +133,7 @@ check("login sets a signed session cookie", Boolean(cookie));
 
 const keyResponse = await request("/api/keys", { method: "POST", cookie, headers: { origin: BASE } });
 const key = keyResponse.json?.key?.plain;
-check("key creation returns a tsk_live_ secret once", typeof key === "string" && key.startsWith("tsk_live_"), keyResponse.text.slice(0, 120));
+check("key creation returns a tct_live_ secret once", typeof key === "string" && key.startsWith("tct_live_"), keyResponse.text.slice(0, 120));
 check("key response includes a masked form", keyResponse.json?.key?.masked?.includes("••••"));
 
 const secondKey = await request("/api/keys", { method: "POST", cookie, headers: { origin: BASE } });
@@ -143,8 +143,8 @@ check("second create is refused with key_exists", secondKey.response.status === 
 console.log("\nTools over REST");
 const calls = [
   ["pick_fonts", { vibe: `technical, editorial, confident ${RUN}`, industry: "developer tools", use_case: "landing", count: 2 }],
-  ["pick_colors", { brand: `Taste ${RUN}`, mood: "technical, bold", industry: "developer tools", scheme: "dark", count: 2 }],
-  ["optimize_copy", { kind: "headline", product: `Taste ${RUN}, an API that gives agents design taste`, audience: "developers", benefit: "a page that looks designed", count: 3 }],
+  ["pick_colors", { brand: `Tact ${RUN}`, mood: "technical, bold", industry: "developer tools", scheme: "dark", count: 2 }],
+  ["optimize_copy", { kind: "headline", product: `Tact ${RUN}, an API that gives agents design taste`, audience: "developers", benefit: "a page that looks designed", count: 3 }],
   ["choose_images", { niche: `developer tools ${RUN}`, section: "hero", orientation: "landscape", count: 2 }],
   ["audit_page", { html: GOOD_HTML.replace("<main>", `<main><!-- ${RUN} -->`), goal: "signup" }],
   ["get_layout_patterns", { page_type: "saas_landing", industry: `developer tools ${RUN}`, style: "technical, minimal", include_markup: true }],
@@ -208,7 +208,7 @@ check(
   me.json?.usage?.calls?.days_window === 14 && me.json?.usage?.calls?.days?.length === 14,
   `days ${me.json?.usage?.calls?.days?.length}`,
 );
-check("me exposes the masked key", me.json?.keys?.[0]?.masked?.startsWith("tsk_live_"));
+check("me exposes the masked key", me.json?.keys?.[0]?.masked?.startsWith("tct_live_"));
 
 const urlAudit = await request("/api/v1/audit_page", {
   method: "POST",
@@ -230,14 +230,14 @@ const init = await mcp(key, {
   params: {
     protocolVersion: "2025-06-18",
     capabilities: {},
-    clientInfo: { name: "taste-smoke", version: "1.0.0" },
+    clientInfo: { name: "tact-smoke", version: "1.0.0" },
   },
 });
 check("initialize returns a protocol version", init.body?.result?.protocolVersion, JSON.stringify(init.body).slice(0, 200));
 
 const listed = await mcp(key, { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
 const toolNames = (listed.body?.result?.tools ?? []).map((tool) => tool.name).sort();
-check("tools/list returns all six tools", toolNames.length === 6, `got ${JSON.stringify(toolNames)}`);
+check("tools/list returns all ten tools", toolNames.length === 10, `got ${JSON.stringify(toolNames)}`);
 if (listed.body?.error) console.log("    mcp error:", JSON.stringify(listed.body.error));
 
 const called = await mcp(key, {

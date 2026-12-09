@@ -16,9 +16,9 @@ interface Bucket {
   resetAt: number;
 }
 
-const globalForLimiter = globalThis as unknown as { __tasteBuckets?: Map<string, Bucket> };
-const buckets: Map<string, Bucket> = globalForLimiter.__tasteBuckets ?? new Map();
-globalForLimiter.__tasteBuckets = buckets;
+const globalForLimiter = globalThis as unknown as { __tactBuckets?: Map<string, Bucket> };
+const buckets: Map<string, Bucket> = globalForLimiter.__tactBuckets ?? new Map();
+globalForLimiter.__tactBuckets = buckets;
 
 export interface RateLimitResult {
   allowed: boolean;

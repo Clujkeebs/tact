@@ -1,0 +1,208 @@
+import { googleFontsUrl } from "../text";
+import { pickColors } from "../tools/pick-colors";
+import { pickFonts } from "../tools/pick-fonts";
+import { PickColorsInput, PickFontsInput } from "../tools/schemas";
+import { getPack, PACKS, type ContentPack } from "./packs";
+import { PAGE_KINDS, type PageDoc, type PageKind, type PageStyle, type SectionId } from "./types";
+
+/**
+ * The template catalogue: every page kind × every content pack × three styles.
+ * A template is never stored — its slug is enough to rebuild it exactly, from
+ * the same palette and font engines the API uses. The quality gate
+ * (`npm run templates:index`) audits every one and publishes only A/B grades.
+ */
+
+export const KIND_LABELS: Record<PageKind, string> = {
+  saas_landing: "SaaS landing",
+  ai_landing: "AI product",
+  pricing: "Pricing",
+  waitlist: "Waitlist",
+  features: "Features",
+  about: "About",
+  portfolio: "Portfolio",
+  ecommerce_pdp: "Product page",
+  blog: "Blog",
+  docs: "Docs",
+  changelog: "Changelog",
+  careers: "Careers",
+  integrations: "Integrations",
+  dashboard: "Dashboard",
+  checkout: "Checkout",
+  thank_you: "Thank you",
+};
+
+export const KIND_SECTIONS: Record<PageKind, SectionId[]> = {
+  saas_landing: ["nav", "hero", "pills", "features", "steps", "visual", "quote", "faq", "cta", "footer"],
+  ai_landing: ["nav", "hero_split", "features", "steps", "faq", "cta", "footer"],
+  pricing: ["nav", "pricing", "compare", "faq", "cta", "footer"],
+  waitlist: ["nav", "hero_form", "features", "faq", "footer"],
+  features: ["nav", "hero", "features", "visual", "steps", "cta", "footer"],
+  about: ["nav", "hero", "values", "steps", "cta", "footer"],
+  portfolio: ["nav", "hero", "cases", "quote", "cta", "footer"],
+  ecommerce_pdp: ["nav", "product", "features", "faq", "cta", "footer"],
+  blog: ["nav", "hero", "articles", "cta", "footer"],
+  docs: ["nav", "docs", "footer"],
+  changelog: ["nav", "hero", "timeline", "cta", "footer"],
+  careers: ["nav", "hero", "values", "roles", "faq", "cta", "footer"],
+  integrations: ["nav", "hero", "directory", "faq", "cta", "footer"],
+  dashboard: ["dashboard"],
+  checkout: ["nav", "checkout", "faq", "footer"],
+  thank_you: ["nav", "next_steps", "faq", "footer"],
+};
+
+export const STYLE_IDS = ["signature", "minimal", "bold"] as const;
+export type StyleId = (typeof STYLE_IDS)[number];
+
+export const STYLE_LABELS: Record<StyleId, string> = { signature: "Signature", minimal: "Minimal", bold: "Bold" };
+
+interface StyleRecipe {
+  mood: (pack: ContentPack) => string;
+  scheme: (pack: ContentPack) => "light" | "dark";
+  radius: PageStyle["radius"];
+  /** Which ranked palette / font result to take, so styles differ. */
+  pick: number;
+}
+
+const STYLES: Record<StyleId, StyleRecipe> = {
+  signature: { mood: (p) => p.vibe, scheme: (p) => p.scheme, radius: "soft", pick: 0 },
+  minimal: { mood: () => "minimal, clean, calm, editorial", scheme: () => "light", radius: "sharp", pick: 1 },
+  bold: { mood: () => "bold, vivid, confident, modern", scheme: () => "dark", radius: "round", pick: 0 },
+};
+
+/** Page-specific headline tweaks so a pricing page doesn't repeat the landing hero. */
+function kindCopy(kind: PageKind, pack: ContentPack): Partial<PageDoc["content"]> {
+  const brand = pack.brand;
+  switch (kind) {
+    case "pricing":
+      return { eyebrow: "Pricing", headline: `${brand} pricing: pick the plan that fits` };
+    case "features":
+      return { eyebrow: "Features", headline: `Everything ${brand} does, in one place` };
+    case "about":
+      return { eyebrow: "About us", headline: `Why we built ${brand}` };
+    case "portfolio":
+      return { eyebrow: "Work", headline: `${brand}: ${pack.tagline}` };
+    case "blog":
+      return { eyebrow: "Guides", headline: `Notes and guides from ${brand}` };
+    case "changelog":
+      return { eyebrow: "Changelog", headline: `What's new in ${brand}` };
+    case "careers":
+      return {
+        eyebrow: "Careers",
+        headline: `Build ${brand} with us`,
+        cta: "Get job alerts",
+        closing: "Not the right role yet? Get an email when one opens.",
+        reassurance: "One email per new role · Unsubscribe any time",
+      };
+    case "integrations":
+      return { eyebrow: "Integrations", headline: `${brand} works with the tools you use` };
+    case "docs":
+      return { headline: `Get started with ${brand}` };
+    case "waitlist":
+      return { eyebrow: "Coming soon", cta: "Join the waitlist", reassurance: "One email when we launch · No spam, unsubscribe any time" };
+    default:
+      return {};
+  }
+}
+
+export interface TemplateRef {
+  slug: string;
+  kind: PageKind;
+  pack: string;
+  style: StyleId;
+}
+
+export function templateSlug(kind: PageKind, pack: string, style: StyleId): string {
+  return `${kind.replace(/_/g, "-")}--${pack}--${style}`;
+}
+
+export function parseTemplateSlug(slug: string): TemplateRef | null {
+  const [kindPart, pack, style] = slug.split("--");
+  const kind = kindPart?.replace(/-/g, "_") as PageKind;
+  if (!PAGE_KINDS.includes(kind) || !getPack(pack ?? "") || !STYLE_IDS.includes(style as StyleId)) return null;
+  return { slug, kind, pack, style: style as StyleId };
+}
+
+export function allTemplateRefs(): TemplateRef[] {
+  const refs: TemplateRef[] = [];
+  for (const kind of PAGE_KINDS) {
+    for (const pack of PACKS) {
+      for (const style of STYLE_IDS) refs.push({ slug: templateSlug(kind, pack.id, style), kind, pack: pack.id, style });
+    }
+  }
+  return refs;
+}
+
+/** Design tokens for a mood/industry/scheme, from the same engines as the API. */
+export function styleFor(input: {
+  mood: string;
+  industry: string;
+  scheme: "light" | "dark";
+  radius: PageStyle["radius"];
+  pick?: number;
+  seed?: string;
+  /** Keep an existing brand colour: the palette is derived from it. */
+  baseColor?: string;
+}): PageStyle {
+  const palettes = pickColors(
+    PickColorsInput.parse({ brand: input.seed, industry: input.industry, mood: input.mood, base_color: input.baseColor, scheme: input.scheme, count: 3 }),
+  ).palettes;
+  const palette = palettes[Math.min(input.pick ?? 0, palettes.length - 1)];
+  const pairs = pickFonts(PickFontsInput.parse({ vibe: input.mood, industry: input.industry, use_case: "landing", count: 3 })).pairs;
+  const pair = pairs[Math.min(input.pick ?? 0, pairs.length - 1)];
+  const r = palette.roles;
+  return {
+    scheme: input.scheme,
+    roles: {
+      background: r.background,
+      surface: r.surface,
+      border: r.border,
+      text: r.text,
+      textMuted: r.textMuted,
+      accent: r.accent,
+      accentText: r.accentText,
+      secondary: r.secondary,
+    },
+    paletteName: palette.name,
+    fonts: {
+      heading: pair.heading.family,
+      body: pair.body.family,
+      headingStack: pair.heading.stack,
+      bodyStack: pair.body.stack,
+      googleFontsUrl: googleFontsUrl(
+        pair.heading.family === pair.body.family
+          ? [{ family: pair.heading.family, weights: [...new Set([...pair.heading.weights, 400, 600])] }]
+          : [
+              { family: pair.heading.family, weights: pair.heading.weights },
+              { family: pair.body.family, weights: pair.body.weights.filter((w) => w <= 600) },
+            ],
+      ),
+    },
+    radius: input.radius,
+  };
+}
+
+export function buildTemplate(ref: TemplateRef): PageDoc {
+  const pack = getPack(ref.pack)!;
+  const recipe = STYLES[ref.style];
+  return {
+    version: 1,
+    kind: ref.kind,
+    brand: { name: pack.brand, tagline: pack.tagline },
+    style: styleFor({ mood: recipe.mood(pack), industry: pack.industry, scheme: recipe.scheme(pack), radius: recipe.radius, pick: recipe.pick, seed: pack.brand }),
+    sections: [...KIND_SECTIONS[ref.kind]],
+    content: { ...pack.content, ...kindCopy(ref.kind, pack) },
+  };
+}
+
+export function templateTitle(ref: TemplateRef): string {
+  const pack = getPack(ref.pack)!;
+  return `${KIND_LABELS[ref.kind]} · ${pack.label} · ${STYLE_LABELS[ref.style]}`;
+}
+
+/** The audit goal each page kind is judged against. */
+export function auditGoal(kind: PageKind): "signup" | "purchase" | "waitlist" | "read" {
+  if (kind === "waitlist") return "waitlist";
+  if (kind === "pricing" || kind === "ecommerce_pdp" || kind === "checkout") return "purchase";
+  if (kind === "blog" || kind === "docs" || kind === "changelog" || kind === "dashboard" || kind === "thank_you") return "read";
+  return "signup";
+}

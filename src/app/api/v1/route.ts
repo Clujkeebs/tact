@@ -12,7 +12,7 @@ export async function GET() {
   const base = appUrl();
   return json({
     ok: true,
-    name: "Taste",
+    name: "Tact",
     description:
       "Design and conversion intelligence for AI agents: fonts, colour, copy, imagery, layout and CRO audits as structured JSON.",
     version: TOOL_VERSION,
@@ -20,16 +20,19 @@ export async function GET() {
     mcp: {
       endpoint: `${base}/api/mcp`,
       transport: "streamable-http",
-      auth: "Authorization: Bearer tsk_live_...",
+      auth: "Authorization: Bearer tct_live_...",
     },
     rest: {
       base: `${base}/api/v1`,
-      auth: "Authorization: Bearer tsk_live_...",
+      auth: "Authorization: Bearer tct_live_...",
       shape: "POST {base}/{tool} with the tool's input fields as the JSON body",
     },
     discovery: {
       openapi: `${base}/openapi.json`,
       llms: `${base}/llms.txt`,
+      prompts: `${base}/api/v1/prompts`,
+      reprompt: `POST ${base}/api/v1/reprompt`,
+      changelog: `${base}/changelog.xml`,
     },
     plans: PLAN_ORDER.map((plan) => ({
       id: plan,

@@ -1,44 +1,49 @@
-# Taste — launch checklist
+# Tact — launch checklist
 
 This is the single setup and verification sequence. Work top to bottom; each line is verifiable.
 
-**Verified locally without external credentials:** the full test suite, `npx tsc --noEmit`, fresh `npm run build`, 32/32 Playwright tests, 14 public axe pages with zero violations (plus the activation panel in the flow suite), Lighthouse 97–98 performance / 100 accessibility / 100 SEO, `node scripts/smoke.mjs` 37/37 (against a development server), no overflow at 1440/375, and sign-up → API key → usage on the JSON store. Billing branches are covered with an injected Stripe client. `npm run db:verify` executes every migration in order against a real PostgreSQL engine (PGlite) with Supabase's `auth.uid()` and roles stubbed, then runs the schema contract checks: every table and column the health probe expects, RLS per-user isolation, `claim_checkout_lock` fresh/concurrent/expired, check constraints, dedupe uniqueness, cascades and function privileges. It needs no Supabase project or credentials.
+**Verified locally without external credentials:** the full test suite (**517 tests in 46 files**), `npx tsc --noEmit`, fresh `npm run build`, Playwright's **46 tests in 6 files** (counted with `npx playwright test --list`; the last full browser run was 46/46 on a test-origin build with dev auth), 14 public axe pages with zero violations (plus the activation panel in the flow suite), Lighthouse 97–98 performance / 100 accessibility / 100 SEO, `node scripts/smoke.mjs` 37/37 (against a development server), no overflow at 1440/375, sign-up → API key → usage on the JSON store, and self-serve account deletion (key revoked, key then 401, address refused at sign-in) on the running app. Billing branches are covered with an injected Stripe client. `npm run db:verify` executes every migration in order against a real PostgreSQL engine (PGlite) with Supabase's `auth.uid()` and roles stubbed, then runs the schema contract checks: every table and column the health probe expects, RLS per-user isolation, `claim_checkout_lock` fresh/concurrent/expired, check constraints, dedupe uniqueness, cascades and function privileges. It needs no Supabase project or credentials.
 
-**These results are reproducible from the committed tree.** A fresh clone with `npm ci` passes typecheck, lint, the full unit suite (286/286 in 24 files), the production build and Playwright (32/32); `db:verify` is 61/61 and the tree stays clean afterwards. The live provider checks below still require real credentials and are not claimed green.
+**Clean-clone status.** The last clean clone passed typecheck, lint, the full unit suite, the production build and Playwright. The current worktree is **517/517 in 46 files** (adds the template library, Studio, remix and the project tables), `db:verify` is **74/74**, and Playwright defines **46 tests in 6 files** (counted with `npx playwright test --list`, not re-run this pass). Live Stripe and Anthropic checks still require credentials and are not claimed green.
 
-**Not verified — requires real credentials:** Supabase's PostgREST/Auth endpoints, a delivered sign-in email, OTP login, and every live Stripe and Anthropic item below, including a real Checkout/upgrade/webhook replay and a live Claude call. The 500 components have render tests, but the real Next boundary is not triggered by the browser suite.
+**Not verified — requires real credentials:** every live Stripe and Anthropic item below, including a real Checkout/upgrade/webhook replay and a live Claude call. The Supabase adapter is covered by the schema contract but has not been run against a live Supabase project; the shipped production path is Neon + password. The 500 components have render tests, but the real Next boundary is not triggered by the browser suite.
 
 ## 0. Host and launch blockers
 
-- **No public deployment exists yet.**
-- **Target a Node host (Vercel is the natural fit); do not use Freebuff Sites for this app.** It needs a Node runtime — `audit_page` pins DNS through an `undici` dispatcher, and that SSRF protection does not survive a Workers runtime — plus a Postgres/Supabase database rather than D1/R2. The account's 6/6 Sites quota and its paused allowance do not affect a Vercel deployment.
-- **Supabase is required in production.** Without it, `/api/health` returns 503 and signup, the dashboard and the public demo cannot work. Do not set `ALLOW_DEV_AUTH` or `ALLOW_LOCAL_STORE` on a serverless host to bypass this.
-- **Keys alone are not enough for sign-in.** `signInWithOtp` sends the **Magic Link** email template, whose stock body contains only `{{ .ConfirmationURL }}` — add `{{ .Token }}` or the email arrives with a link and no code. Connect custom SMTP as well: the built-in sender is rate-limited, only delivers to project team members, and newer projects keep the template editor locked until SMTP is configured. Until both are done, every signup dead-ends at "check your email".
-- **Production dependency audit is clean:** after the Next 16.5 / React 19.3 / Zod 4.6 migration, `npm audit --omit=dev` reports 0 vulnerabilities. Re-run it before every deploy; the dev-only toolchain is audited separately.
-- **Set `NEXT_PUBLIC_APP_URL` before `next build`.** Canonicals, sitemap, robots, docs examples and root metadata are baked into static output at build time. Setting it only at runtime leaves `http://localhost:3001` in those files.
+- **Production exists.** https://tact-clujkeebs-projects.vercel.app runs on Vercel with Neon Postgres and email + password sign-in. The build applies every migration, `/api/health` is ok with `storage: "postgres"`, `auth: "password"` and no warnings, and the deployed-origin gate passes 14/14. Billing is the remaining revenue blocker: without the four Stripe values, `/pricing` says checkout is closed and no plan can be bought.
+- **Target a Node host (Vercel is the reference); do not use Freebuff Sites for this app.** `audit_page` pins DNS through an `undici` dispatcher and needs a real Postgres database, not Workers/D1.
+- **A database is required for public sign-up.** `DATABASE_URL`/`POSTGRES_URL` (the current Neon path, password sign-in) or Supabase URL + anon + service-role. Never set `ALLOW_LOCAL_STORE` or `ALLOW_DEV_AUTH` on a serverless host.
+- **Supabase-only sign-in step:** the Magic Link template needs `{{ .Token }}` and custom SMTP; without both the email arrives with no code. This does not apply to the current Neon deployment.
+- **Attribution must be live before any ads.** Migration `0010_acquisition.sql` adds `users.acquisition`; `/api/health` and `db:verify` check it, and production applied it on 7 December 2026. The attribution write is covered by the unit and Postgres tests and by the deployed HTTP funnel, but a real browser signup from a UTM link has **not** been exercised (this VM has no browser). Run that one check before spending. A visitor who declines analytics intentionally has no campaign label, so the app's signup count is a floor; re-verify on any new origin.
+- **Set `NEXT_PUBLIC_APP_URL` before `next build`.** Canonicals, sitemap, robots, docs examples and root metadata are baked in at build time.
+- **Production dependency audit is clean:** `npm audit --omit=dev` reports 0 vulnerabilities. Re-run it before every deploy.
 
 ## 1. Configuration, deploy and first signup
 
-**Values the operator must supply:** `VERCEL_TOKEN` (or an interactive `npx vercel login`), `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (anon/publishable) and `SUPABASE_SERVICE_ROLE_KEY` (service-role/secret). `AUTH_SECRET` and `API_KEY_PEPPER` are generated at deploy time; `NEXT_PUBLIC_APP_URL` is the final HTTPS origin.
+**Values the operator must supply:** `VERCEL_TOKEN` (or an interactive `npx vercel login`), and a database: either `DATABASE_URL` (plain Postgres; the Vercel Neon integration sets it, and sign-in becomes email + password) or `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (anon/publishable) and `SUPABASE_SERVICE_ROLE_KEY` (service-role/secret).
+
+**Current production (7 December 2026):** https://tact-clujkeebs-projects.vercel.app on Neon Postgres with password sign-in; all ten migrations are applied (including `0010_acquisition.sql`), `/api/health` is ok and the deployed-origin gate passes 14/14. Billing is not configured yet. `AUTH_SECRET` and `API_KEY_PEPPER` are generated at deploy time; `NEXT_PUBLIC_APP_URL` is the final HTTPS origin.
 
 **Where they go:** in this Freebuff workspace, **Settings → Project settings → Secrets** (saved values reach the next turn's commands). On a host you operate yourself, the Vercel project's Environment Variables, set for Production *and* Preview. Never commit them or paste them into chat.
 
-### Supabase (the only hard dependency)
+### Supabase (optional path; production uses Neon)
 
 - [ ] Create the project and wait for it to finish provisioning
-- [ ] **SQL Editor** → paste the entire output of `npm run db:print` (all migrations, in order) → **Run**. Expect "Success. No rows returned". Do not paste one file at a time out of order.
-- [ ] **Authentication → Email Templates → Magic Link**: add `{{ .Token }}`, e.g. `Your Taste sign-in code: {{ .Token }}`. The stock template only contains `{{ .ConfirmationURL }}`, so without this the email has no code.
+- [ ] **SQL Editor** → paste the entire output of `npm run --silent db:print` (pure SQL: all migrations, in order) → **Run**. Expect "Success. No rows returned". Do not paste one file at a time out of order, and do not paste npm's `> tact@1.0.0 db:print` banner — `--silent` removes it.
+- [ ] **Authentication → Email Templates → Magic Link**: add `{{ .Token }}`, e.g. `Your Tact sign-in code: {{ .Token }}`. The stock template only contains `{{ .ConfirmationURL }}`, so without this the email has no code.
 - [ ] **Authentication → SMTP Settings**: connect a real provider (Resend, Postmark, SES…). The built-in sender only emails project team members and is rate-limited; if the template editor is locked, connect SMTP first.
 - [ ] Copy **Project URL**, the **anon/publishable** key and the **service-role/secret** key
 - [ ] Leave **Authentication → Email OTP length** at its default (6 or 8 digits); the form accepts either
 
-### App environment (set before the first deploy)
+### Postgres (the current production path)
 
-- [ ] Create or link the Vercel project first: `npx vercel link --yes --project taste` (add `--scope <team>` if you belong to more than one). Without this the CLI names the project after the workspace folder.
-- [ ] `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` set for **Production and Preview** on the Vercel project. Freebuff Secrets only feed the agent's shell; the running app reads the Vercel project's values, so the agent copies them there before deploying.
+- [ ] Create or link the Vercel project first: `npx vercel link --yes --project tact` (add `--scope <team>` if you belong to more than one). Without this the CLI names the project after the workspace folder.
+- [ ] `DATABASE_URL` (or `POSTGRES_URL`) set for **Production and Preview** on the Vercel project. The Neon integration sets both; a plain Postgres connection string works too. Freebuff Secrets only feed the agent's shell; the running app reads the Vercel project's values, so the agent copies them there before deploying.
 - [ ] `AUTH_SECRET` and `API_KEY_PEPPER` set to two different 32+ character random values (`openssl rand -base64 32`); the agent can generate these at deploy time. Generate once and reuse them on every deploy: rotating `API_KEY_PEPPER` revokes every existing API key.
 - [ ] `NEXT_PUBLIC_APP_URL` points at the final production origin only — HTTPS, no path, query or trailing slash. With no custom domain it is unknown until the first deploy, so it is set in *Deploy and verify* once the project URL is printed.
 - [ ] `ALLOW_DEV_AUTH` and `ALLOW_LOCAL_STORE` are **unset** in production
+- [ ] Migrations run in the build (`vercel-build` → `npm run db:migrate`), or run `npm run db:migrate` yourself against the same `DATABASE_URL`. Sign-in is email + password; the first sign-in chooses the password.
+- [ ] **Supabase instead?** Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`, follow the optional Supabase section above, and expect `storage: "supabase"`, `auth: "supabase"` in health. Do not set both backends.
 - [ ] Stripe and Anthropic are **optional for the first deploy**. Set them before charging or before promising live AI calls; `stripe: true` and `claude: true` appear in health only once configured.
 - [ ] Anthropic (optional): set `ANTHROPIC_API_KEY` and the exact `ANTHROPIC_MODEL`, run one live `optimize_copy` call, and set a spend cap in the Anthropic console
 
@@ -48,23 +53,23 @@ This is the single setup and verification sequence. Work top to bottom; each lin
 - [ ] **First deploy without a custom domain:** `npx vercel deploy --prod --yes` publishes the linked project and prints its `*.vercel.app` URL. The first build may contain localhost or VERCEL_URL values; the next build fixes them.
 - [ ] Set `NEXT_PUBLIC_APP_URL` to that origin, then audit every production value before the real build: put them in `.env.production.local` (git-ignored, also loaded by Next in production) and run `npm run launch:check -- --env-file .env.production.local`. It fails on a missing or non-HTTPS origin, a short or development `AUTH_SECRET`, an incomplete Supabase pair, a partial Stripe setup, or `ALLOW_DEV_AUTH`/`ALLOW_LOCAL_STORE` left on, and it never prints a secret value.
 - [ ] Deploy again with the origin set: `npx vercel deploy --prod --yes`. If you already know the final domain, audit before the first deploy and deploy once.
-- [ ] `GET /api/health` returns 200 with `ok: true`, `storage: "supabase"`, `auth: "supabase"` — it returns 503 without a database, `AUTH_SECRET`, or a Supabase anon key in production, and when dev auth is enabled in production:
+- [ ] `GET /api/health` returns 200 with `ok: true` and the storage/auth pair for the chosen backend (`storage: "postgres"`, `auth: "password"` for the Neon path; `storage: "supabase"`, `auth: "supabase"` for the optional path). It returns 503 without a database or `AUTH_SECRET`, and when dev auth is enabled in production:
 
 ```bash
 curl -s https://YOUR-DOMAIN/api/health | jq
 ```
 
-- [ ] Post-deploy gate: `npm run launch:check -- --url https://YOUR-DOMAIN`. It checks health (200, Supabase storage and auth, no warnings), the baked canonical origin, security headers, sitemap/robots, the sign-in page, the dashboard redirect, the JSON catalogue, `/openapi.json`, `/llms.txt`, the REST and MCP auth gates, and the 404. Fix anything it names before inviting users.
-- [ ] Sign up for real on the deployed origin: request a code, confirm the email contains a numeric code (not just a link), verify it, create an API key, then make one REST call **and** one MCP `tools/call`. This is the only check covering Supabase Auth, the template, SMTP and the PostgREST store together; health alone does not.
+- [ ] Post-deploy gate: `npm run launch:check -- --url https://YOUR-DOMAIN`. It checks health (200, the configured storage/auth pair, no warnings), the baked canonical origin, security headers, sitemap/robots, the sign-in page, the dashboard redirect, the JSON catalogue, `/openapi.json`, `/llms.txt`, the REST and MCP auth gates, and the 404. Fix anything it names before inviting users.
+- [ ] Sign up for real on the deployed origin: with Postgres, enter an email and choose a password; with Supabase, request a code, confirm the email contains a numeric code (not just a link) and verify it. Then create an API key and make one REST call **and** one MCP `tools/call`. This is the only check covering the store and the sign-in path together; health alone does not.
 
 ```bash
-export TASTE_API_KEY=tsk_live_...
+export TACT_API_KEY=tct_live_...
 curl -s -X POST https://YOUR-DOMAIN/api/v1/pick_colors \
-  -H "Authorization: Bearer $TASTE_API_KEY" -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TACT_API_KEY" -H "Content-Type: application/json" \
   -d '{"mood":"calm, premium","scheme":"dark"}'
 
 curl -s https://YOUR-DOMAIN/api/mcp \
-  -H "Authorization: Bearer $TASTE_API_KEY" \
+  -H "Authorization: Bearer $TACT_API_KEY" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"launch-check","version":"1"}}}'
@@ -84,11 +89,11 @@ curl -s https://YOUR-DOMAIN/api/mcp \
 
 ## 2. Security and local checks
 
-- [ ] `npm test` green, `npm run typecheck` clean, `npm run build` clean, `npm run test:e2e` 32/32, `npm run audit:a11y` clean (14 pages) and `npm run db:verify` passes
+- [ ] `npm test` green (517 tests in 46 files), `npm run typecheck` clean, `npm run build` clean, `npm run test:e2e` 46/46, `npm run audit:a11y` clean (14 pages) and `npm run db:verify` passes (74/74)
 - [ ] `node -v` reports 24.x, matching `.nvmrc` and `engines`, so local, CI and Vercel run the same major
 - [ ] `.vercelignore` excludes `.data/`, `.logs/`, `.next/`, test output and env files, so a CLI deploy cannot upload local state
 - [ ] CI runs typecheck, lint, tests, build and `db:verify` on every push; the Playwright and axe checks are run locally
-- [ ] No secrets in `git grep -nE "sk_(live|test)_|tsk_live_|whsec_"` output
+- [ ] No secrets in `git grep -nE "sk_(live|test)_|tct_live_|whsec_"` output
 - [ ] `.env.local` and `.data/` are git-ignored
 - [ ] Sign in as two real accounts: each dashboard and `/api/v1/me` shows only its own key, usage and plan (live PostgREST RLS; `db:verify` simulates the policies but cannot prove the deployed project)
 - [ ] `users` is read-only to clients: a signed-in `PATCH /rest/v1/users?id=eq.<id>` changing `email` or `stripe_customer_id` is rejected (401/403) or affects 0 rows (no `users_update_own` policy; UPDATE revoked from `anon`/`authenticated`)
@@ -122,7 +127,7 @@ curl -s https://YOUR-DOMAIN/api/mcp \
 - [ ] Landing page loads in under 1.5s on a cold cache and the demo returns real JSON
 - [ ] Demo rate limit holds (25/IP/day by default)
 - [ ] Every tool called once over REST with the documented example body
-- [ ] `GET /api/v1` lists all six tools with schemas
+- [ ] `GET /api/v1` lists all ten tools with schemas
 - [ ] `/docs` examples render and match the live responses
 - [ ] MCP `initialize` + `tools/list` + `tools/call` succeed from Claude Code **and** Cursor
 - [ ] Unknown MCP tool name returns an error, not a crash
@@ -147,24 +152,32 @@ curl -s https://YOUR-DOMAIN/api/mcp \
 
 ## 6. Launch content and legal
 
-- [ ] **Gate:** Stripe live mode stays off until the Terms page below exists and `privacy@taste.example` is replaced with a monitored mailbox; test mode is fine before that
-- [ ] Replace the footer "Built with Taste" copy if the brand brief changes (`npm run brand`)
-- [ ] Support email or contact path is live and monitored
-- [ ] `/privacy` is linked in the footer; replace `privacy@taste.example` with a monitored mailbox and fill in the legal entity, address, jurisdiction, host and Supabase region
-- [ ] A reviewed **Terms of Service** page exists and is linked in the footer (required for Stripe and for trust; not yet built); add a Data Processing Agreement/subprocessor list if selling to businesses
-- [ ] A monitored support address is published (the pricing page promises email support)
+- [ ] **Gate:** Stripe live mode stays off until the Terms page below exists and `privacy@tact.example` is replaced with a monitored mailbox; test mode is fine before that
+- [ ] Replace the footer "Built with Tact" copy if the brand brief changes (`npm run brand`)
+- [x] Support email or contact path is published: `/terms` and `/privacy` render `SUPPORT_EMAIL`, which defaults to the operator address and must be a mailbox you read
+- [ ] `/privacy` is linked in the footer (**done**) and still needs the legal entity, address, jurisdiction, host and Supabase region filled in
+- [x] A **Terms of Service** page exists at `/terms` and is linked in the footer and sitemap, covering subscriptions, cancellation and refunds (required for Stripe); it should still be reviewed for the jurisdictions you sell into, and a Data Processing Agreement/subprocessor list added if selling to businesses
+- [ ] A monitored support address is published (**done**: `SUPPORT_EMAIL`) — confirm the default operator address is the mailbox you want public
 - [ ] Privacy and consent copy reviewed for the jurisdictions you sell into; analytics retention period set
 - [ ] Status/health URL is reachable
-- [ ] Define and test account deletion: keys, subscription and usage cascade; analytics events keep their counters with `user_id` set null; billing records may be retained
+- [x] Define and test account deletion: dashboard → **Delete account** → `POST /api/account/delete` with `confirm_email` revokes and removes keys, deletes usage and subscription rows, keeps analytics counters with `user_id` set null, cancels the Stripe subscription (only when Stripe is configured; without it the same request completes cleanly) and leaves a `users.deleted_at` tombstone so the address cannot silently register again. Verified on the running app: key 401 after deletion and the address refused at sign-in
 
 ## 7. Go-to-market (first MRR)
 
 - [ ] Post the "why agents need a design API" teardown in 2 communities where agents are built (r/mcp, Hacker News Show HN)
 - [ ] Ship a 60-second screen recording: Cursor → `pick_fonts` → page restyled → `audit_page` score
 - [ ] Add a public demo link to the MCP server directories (Smithery, mcp.so, Claude Code examples)
-- [ ] Publish one comparison page: "Taste vs prompting vs a design system" with real numbers from cached calls
+- [ ] Publish one comparison page: "Tact vs prompting vs a design system" with real numbers from cached calls
 - [ ] Set up a weekly usage email: signups, calls, cache hit rate, conversion to Pro
 - [ ] Instrument checkout → activation (first tool call) and report it weekly
+
+### Paid acquisition (`ADS_PLAYBOOK.md`)
+
+- [x] Typed campaign plan, budgets, copy policy, Google/Reddit exports and a deterministic decision engine are in the repo and tested
+- [x] First-touch attribution (`users.acquisition`) and the MRR-by-campaign query (`ads/attribution.sql`) exist
+- [ ] Checkout is open (Stripe keys and both prices) — spending before this is a donation
+- [ ] Create the Reddit and Google accounts, add billing, and import both campaigns paused
+- [ ] Run one 14-day cycle at $10/day ($150 ceiling), then stop — or repeat only with a paying account inside the $60 CAC target
 
 ## 8. Post-launch watchlist (first 7 days)
 

@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import brand from "@/data/brand.generated.json";
 import { InstallTabs } from "@/components/install-tabs";
 import { LiveDemo } from "@/components/live-demo";
 import { PricingCards } from "@/components/pricing-cards";
+import { Showcase } from "@/components/showcase";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
 import { COPY_FORMULAS } from "@/data/copy-formulas";
@@ -17,16 +19,23 @@ import { activationSnippetsFor } from "@/lib/tools/examples";
 
 export const metadata: Metadata = metadataFor(PAGE_SEO.home);
 
-const TOOL_META: Record<ToolName, { verb: string; blurb: string; sample: string }> = {
+/**
+ * The page follows the order `design_page` returns for a saas_landing brief:
+ * hero → proof → problem/solution → feature ladder → how it works → objection
+ * handling → final CTA. The demo and pricing sit inside that order because the
+ * product needs them to be usable; the bands themselves are hand-applied.
+ */
+
+const TOOL_META = {
   pick_fonts: {
     verb: "Type",
     blurb: "Ranked Google Fonts pairings with a full type scale, CSS variables, a Tailwind config and the reasoning.",
-    sample: '"heading": "Space Grotesk"',
+    sample: '"heading": "Instrument Serif"',
   },
   pick_colors: {
     verb: "Colour",
     blurb: "WCAG-checked palettes with semantic roles, measured contrast ratios and ready-to-paste tokens.",
-    sample: '"accent": "#D8F45C"',
+    sample: '"accent": "#FAFAF9"',
   },
   optimize_copy: {
     verb: "Copy",
@@ -43,33 +52,57 @@ const TOOL_META: Record<ToolName, { verb: string; blurb: string; sample: string 
     blurb: `${AUDIT_RULE_COUNT} deterministic checks scored 0–100 across hierarchy, CTA, trust, clarity, mobile and speed.`,
     sample: '"overall": 78',
   },
+  verify_fix: {
+    verb: "Verify",
+    blurb: "Audits the old and the new page with the same checks, then shows the score delta, resolved findings and any regressions.",
+    sample: '"verdict": "improved"',
+  },
   get_layout_patterns: {
     verb: "Layout",
     blurb: "The proven section order for the page type, with copy notes, conversion tips and Tailwind markup.",
     sample: '"page_type": "pricing"',
   },
-};
+  design_page: {
+    verb: "Design",
+    blurb: "One brief becomes a whole page spec: page grid, layout, type scale, WCAG palette, spacing tokens and section classes.",
+    sample: '"confidence": "exact"',
+  },
+  design_logo: {
+    verb: "Logo",
+    blurb: "Logo concepts as SVG — symbol, monogram or wordmark — with lockups, app icon, favicon and usage rules.",
+    sample: '"symbol": "stack"',
+  },
+  make_creatives: {
+    verb: "Creatives",
+    blurb: "On-brand social and ad images at every placement's exact size, with safe zones and copy-length checks.",
+    sample: '"format": "instagram_story"',
+  },
+} satisfies Record<ToolName, { verb: string; blurb: string; sample: string }>;
+
+// The ladder follows the registry: a new tool cannot be listed in the API and
+// forgotten on the landing page, and removing one cannot leave a stale card.
+const TOOLS = TOOL_LIST.map((tool) => ({ name: tool.name, ...TOOL_META[tool.name] }));
 
 const COMPARISON = [
   {
     dimension: "Same brief",
     prompt: "Different tokens on every call",
-    taste: "Deterministic dataset, same answer, cached",
+    tact: "Deterministic dataset, same answer, cached",
   },
   {
     dimension: "Accessibility",
-    prompt: '"Looks fine to me"',
-    taste: "Contrast ratios measured against WCAG 2.2 AA",
+    prompt: "“Looks fine to me”",
+    tact: "Contrast ratios measured against WCAG 2.2 AA",
   },
   {
     dimension: "Critique",
     prompt: "Generic advice, ranked by nothing",
-    taste: `${AUDIT_RULE_COUNT} checks, ordered by impact ÷ effort`,
+    tact: `${AUDIT_RULE_COUNT} checks, ordered by impact ÷ effort`,
   },
   {
     dimension: "Cost",
     prompt: "Full token spend every time",
-    taste: "Cache hits are free; Claude only writes copy",
+    tact: "Cache hits are free; Claude only writes copy",
   },
 ];
 
@@ -88,7 +121,7 @@ const FAQ = [
   },
   {
     q: "Where does the design data come from?",
-    a: "Curated, hand-checked datasets: 49 font pairings, 39 palettes, 16 layout patterns and 68 copy formulas. The colour tool recomputes contrast on every response, and the audit runs on your actual markup — the datasets are the starting point, not the answer.",
+    a: `Curated, hand-checked datasets: ${FONT_PAIRS.length} font pairings, ${PALETTES.length} palettes, ${LAYOUT_PATTERNS.length} layout patterns and ${COPY_FORMULAS.length} copy formulas. The colour tool recomputes contrast on every response, and the audit runs on your actual markup — the datasets are the starting point, not the answer.`,
   },
   {
     q: "Is my content used for training?",
@@ -96,36 +129,19 @@ const FAQ = [
   },
   {
     q: "Can I self-host it?",
-    a: "Yes. It is a Next.js app with a Supabase schema, or a local JSON store if you skip Supabase. The README covers local setup and deployment.",
+    a: "Yes. It is a Next.js app on Postgres (Neon, Supabase or any Postgres), or a local JSON store for development. The README covers local setup and deployment.",
   },
 ];
+
+const SPEC_SWATCHES = ["background", "surface", "elevated", "text", "accent", "border"] as const;
 
 export default function HomePage() {
   const base = appUrl();
   const billingEnabled = stripeReadiness().ready;
-
-  const session = `$ claude mcp add --transport http taste ${base}/api/mcp
-
-  ✓ connected · ${TOOL_LIST.length} tools
-
-> pick_fonts
-  { "vibe": "technical, editorial",
-    "industry": "developer tools" }
-
-{
-  "pairs": [{
-    "heading": { "family": "Space Grotesk" },
-    "body":    { "family": "Inter" },
-    "scale":   { "display": "3.75rem / 1.05" },
-    "rationale": "Quirky terminals make a
-      technical product feel opinionated;
-      Inter stays invisible in UI copy."
-  }],
-  "meta": { "usage": { "remaining": 49 } }
-}`;
+  const roles = brand.palette.roles;
 
   const stats = [
-    { value: "6", label: "tools, one key" },
+    { value: String(TOOL_LIST.length), label: "tools, one key" },
     { value: String(FONT_PAIRS.length), label: "font pairings" },
     { value: String(PALETTES.length), label: "accessible palettes" },
     { value: String(AUDIT_RULE_COUNT), label: "audit checks" },
@@ -134,29 +150,29 @@ export default function HomePage() {
   return (
     <>
       <SiteNav />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {/* Hero */}
-        <section className="relative overflow-hidden border-b border-line/30">
-          <div className="grid-bg absolute inset-0 opacity-[0.28]" aria-hidden="true" />
+        <section className="relative overflow-hidden border-b border-line/40">
+          <div className="grid-bg absolute inset-0 opacity-[0.22]" aria-hidden="true" />
           <div
-            className="absolute -top-48 left-1/2 h-96 w-[56rem] -translate-x-1/2 rounded-full bg-accent/[0.07] blur-3xl"
+            className="absolute -top-40 left-1/2 h-80 w-[52rem] -translate-x-1/2 rounded-full bg-ink/[0.03] blur-3xl"
             aria-hidden="true"
           />
-          <div className="container-page relative grid grid-cols-1 gap-14 py-20 lg:grid-cols-[1.06fr_0.94fr] lg:items-center lg:py-28">
+          <div className="container-page relative grid grid-cols-1 gap-14 py-16 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:py-24">
             <div className="min-w-0 animate-rise">
-              <p className="inline-flex items-center gap-2 rounded-full border border-line/50 bg-surface/60 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-muted">
-                <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
-                v1 · MCP + REST · for AI agents
+              <p className="inline-flex items-center gap-2.5 border border-line/60 bg-surface/60 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
+                <span className="h-1 w-1 bg-accent" aria-hidden="true" />
+                v1 · MCP + REST · design_page
               </p>
 
-              <h1 className="mt-6 text-display font-semibold text-ink">
-                Your agent can build a page.
-                <span className="block text-accent">Give it taste.</span>
+              <h1 className="mt-7 text-display text-ink">
+                Your agent can build a page.{" "}
+                <span className="block italic text-ink/90">Give it taste.</span>
               </h1>
 
-              <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
-                Taste is the design and conversion intelligence API for coding agents. The tools return structured
-                JSON for type, colour, copy, imagery, layout and CRO — WCAG-checked, cacheable, and ready to apply.
+              <p className="mt-6 max-w-[48ch] text-body leading-relaxed text-muted">
+                Tact is the design and conversion intelligence API for coding agents. Type, colour, copy, imagery,
+                layout and CRO audits — returned as structured JSON, checked against WCAG 2.2, and ready to apply.
               </p>
 
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -169,77 +185,176 @@ export default function HomePage() {
                 </a>
               </div>
 
-              <p className="mt-4 font-mono text-[11px] uppercase tracking-wide text-muted">
-                No card · 2-minute setup · Claude Code, Cursor, Claude Desktop
+              <p className="mt-5 font-mono text-[10.5px] uppercase tracking-[0.14em] text-muted">
+                No card · two-minute setup · Claude Code, Cursor, Claude Desktop
               </p>
             </div>
 
-            <div className="relative min-w-0">
-              <div className="absolute -inset-6 rounded-[2rem] bg-accent/[0.06] blur-2xl" aria-hidden="true" />
-              <div className="relative overflow-hidden rounded-2xl border border-line/50 bg-surface/80 shadow-2xl">
-                <div className="flex items-center gap-2 border-b border-line/40 px-4 py-2.5">
-                  <span className="h-2 w-2 rounded-full bg-danger/70" aria-hidden="true" />
-                  <span className="h-2 w-2 rounded-full bg-warning/70" aria-hidden="true" />
-                  <span className="h-2 w-2 rounded-full bg-success/70" aria-hidden="true" />
-                  <span className="ml-2 font-mono text-[11px] text-muted">claude · taste</span>
-                  <span className="ml-auto rounded-full border border-line/50 px-2 py-0.5 font-mono text-[9px] uppercase tracking-wide text-muted">
-                    illustrative
-                  </span>
+            <aside className="relative min-w-0">
+              <div className="relative rounded-panel border border-line/70 bg-surface/80 p-6">
+                <div className="flex items-center justify-between gap-4 font-mono text-[10px] uppercase tracking-[0.16em]">
+                  <span className="text-ink">design_page</span>
+                  <span className="text-muted">this page · v1</span>
                 </div>
-                <pre tabIndex={0} className="max-h-[430px] w-full max-w-full overflow-auto p-5 font-mono text-[11.5px] leading-relaxed text-ink/85">
-                  <code>{session}</code>
-                </pre>
+
+                <div className="mt-6 flex items-end justify-between gap-4 border-b border-line/50 pb-6">
+                  <span className="font-heading text-[92px] leading-[0.8] tracking-[-0.04em] text-ink">Aa</span>
+                  <div className="pb-1 text-right">
+                    <p className="font-heading text-2xl leading-tight text-ink">{brand.font.heading.family}</p>
+                    <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+                      / {brand.font.body.family}
+                    </p>
+                  </div>
+                </div>
+
+                <dl className="mt-5 space-y-3 text-sm">
+                  <div className="flex items-baseline justify-between gap-4">
+                    <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">Palette</dt>
+                    <dd className="text-ink">{brand.palette.name}</dd>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-4">
+                    <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">Contrast</dt>
+                    <dd className="whitespace-nowrap text-ink">
+                      {brand.palette.contrast.worst_ratio}:1 · {brand.palette.contrast.aaa_text ? "AAA" : "AA"}
+                    </dd>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-4">
+                    <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">Sections</dt>
+                    <dd className="text-ink">{brand.design.sections.length}</dd>
+                  </div>
+                </dl>
+
+                <div className="mt-4 flex gap-1.5" aria-hidden="true">
+                  {SPEC_SWATCHES.map((role) => (
+                    <span
+                      key={role}
+                      className="h-6 flex-1 rounded-sm border border-line/40"
+                      style={{ background: roles[role] }}
+                      title={`${role}: ${roles[role]}`}
+                    />
+                  ))}
+                </div>
+
+                <div className="mt-6 border-t border-line/50 pt-4">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">Section order</p>
+                  <ol className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 font-mono text-[10.5px] text-muted">
+                    {brand.design.sections.map((section) => (
+                      <li key={section.order} className="flex min-w-0 gap-2">
+                        <span className="text-muted">{String(section.order).padStart(2, "0")}</span>
+                        <span className="truncate">{section.name}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
               </div>
+              <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+                Generated by the tool it sells — not a mockup
+              </p>
+            </aside>
+          </div>
+        </section>
+
+        {/* Proof strip */}
+        <section className="border-b border-line/40 bg-surface">
+          <div className="container-page py-10">
+            <div className="grid grid-cols-2 gap-y-8 sm:grid-cols-4">
+              {stats.map((stat) => (
+                <div key={stat.label}>
+                  <p className="font-heading text-4xl leading-none tracking-tight text-ink">{stat.value}</p>
+                  <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">{stat.label}</p>
+                </div>
+              ))}
+            </div>
+            <p className="mt-8 max-w-[70ch] border-t border-line/40 pt-5 text-sm leading-relaxed text-muted">
+              No invented logos, no testimonial we have not earned. The proof is the dataset: deterministic output,
+              measured contrast, and one cacheable answer per brief.
+            </p>
+          </div>
+        </section>
+
+        {/* Problem → solution */}
+        <section className="border-b border-line/40 bg-surface">
+          <div className="container-page grid gap-10 py-16 sm:py-20 lg:grid-cols-2 lg:items-start">
+            <div>
+              <p className="eyebrow">Why not just prompt it</p>
+              <h2 className="mt-4 text-h2 text-ink">Prompting is good at prose. It is bad at guarantees.</h2>
+              <p className="mt-5 max-w-[52ch] text-body leading-relaxed text-muted">
+                The things that make a page convert — measured contrast, CTA placement, trust signals, section
+                order — are checkable, so they should be checked. A model that guessed at them yesterday can guess
+                differently today.
+              </p>
+              <p className="mt-4 max-w-[52ch] text-sm leading-relaxed text-muted">
+                Tact turns those decisions into data: a deterministic dataset, one published schema, the reasoning
+                attached. Judgement is a system, not a talent.
+              </p>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-sm">
+                <caption className="sr-only">Prompting compared with the Tact API</caption>
+                <thead>
+                  <tr className="border-b border-line/60">
+                    <th scope="col" className="py-3 pr-4 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+                      Dimension
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+                      Prompting
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-mono text-[10px] uppercase tracking-[0.14em] text-ink">
+                      Tact
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {COMPARISON.map((row) => (
+                    <tr key={row.dimension} className="border-b border-line/40 last:border-0">
+                      <th scope="row" className="py-4 pr-4 text-left font-medium text-ink">
+                        {row.dimension}
+                      </th>
+                      <td className="px-4 py-4 text-muted">{row.prompt}</td>
+                      <td className="px-4 py-4 text-ink">{row.tact}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         </section>
 
-        {/* Real numbers */}
-        <section className="border-b border-line/30">
-          <div className="container-page grid grid-cols-2 gap-y-8 py-10 sm:grid-cols-4">
-            {stats.map((stat) => (
-              <div key={stat.label}>
-                <p className="font-heading text-3xl font-semibold tracking-tight text-ink">{stat.value}</p>
-                <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">{stat.label}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Tools */}
-        <section id="tools" className="border-b border-line/30 py-20 lg:py-24">
+        {/* Feature ladder */}
+        <section id="tools" className="scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
           <div className="container-page">
-            <div className="max-w-2xl">
+            <div className="max-w-[62ch]">
               <p className="eyebrow">The toolkit</p>
-              <h2 className="mt-3 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-                Six decisions your agent should not guess at.
-              </h2>
-              <p className="mt-4 text-muted">
+              <h2 className="mt-4 text-h2 text-ink">{TOOLS.length} tools. One key. No guessing.</h2>
+              <p className="mt-5 text-body leading-relaxed text-muted">
                 Each tool returns the decision, the tokens to apply, and the reasoning — in one call, with a stable
                 schema.
               </p>
             </div>
 
-            <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {Object.entries(TOOL_META).map(([name, meta], index) => (
-                <article key={name} className="card group flex flex-col p-5 transition hover:border-line/70">
+            <div className="mt-12 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+              {TOOLS.map(({ name, ...meta }, index) => (
+                <article key={name} className="group border-t border-line/60 pt-5 transition hover:border-ink/60">
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-                      0{index + 1} · {meta.verb}
+                      {String(index + 1).padStart(2, "0")} · {meta.verb}
                     </span>
-                    <span className="font-mono text-[10px] text-muted/60">↗</span>
+                    <span className="font-mono text-[10px] text-muted" aria-hidden="true">
+                      ↗
+                    </span>
                   </div>
-                  <h3 className="mt-3 font-mono text-[13px] text-accent">{name}</h3>
-                  <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">{meta.blurb}</p>
-                  <p className="mt-4 truncate rounded-md border border-line/30 bg-background/60 px-2.5 py-1.5 font-mono text-[10.5px] text-ink/70">
+                  <h3 className="mt-3 font-mono text-[13px] text-ink">{name}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">{meta.blurb}</p>
+                  <p className="mt-4 truncate rounded-sm border border-line/40 bg-background/60 px-2.5 py-1.5 font-mono text-[10.5px] text-ink/70">
                     {meta.sample}
                   </p>
                 </article>
               ))}
             </div>
 
-            <div className="mt-6 flex flex-col gap-3 border-t border-line/30 pt-5 sm:flex-row sm:items-center sm:justify-between">
-              <p className="font-mono text-[11px] uppercase tracking-wide text-muted">
+            <div className="mt-10 flex flex-col gap-3 border-t border-line/40 pt-5 sm:flex-row sm:items-center sm:justify-between">
+              <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted">
                 + {LAYOUT_PATTERNS.length} layout patterns · {COPY_FORMULAS.length} copy formulas · one key
               </p>
               <p className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
@@ -257,20 +372,37 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Live demo */}
-        <section id="demo" className="border-b border-line/30 py-20 lg:py-24">
+        {/* Showcase */}
+        <section id="showcase" className="scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
           <div className="container-page">
             <div className="mb-10 flex flex-wrap items-end justify-between gap-6">
-              <div className="max-w-2xl">
-                <p className="eyebrow">Live demo</p>
-                <h2 className="mt-3 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-                  Real output, not a screenshot.
-                </h2>
-                <p className="mt-4 text-muted">
-                  Pick a vibe and run the call. This is the same handler, schema and cache the paid API uses.
+              <div className="max-w-[62ch]">
+                <p className="eyebrow">Made with Tact</p>
+                <h2 className="mt-4 text-h2 text-ink">A brief in, a brand out.</h2>
+                <p className="mt-5 text-body leading-relaxed text-muted">
+                  Three sample brands, each one design_logo call and one make_creatives call — the logo, app icon and
+                  link-preview ad below are the tools&apos; raw output, not mock-ups.
                 </p>
               </div>
-              <p className="font-mono text-[11px] uppercase tracking-wide text-muted">
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">fictional brands · real output</p>
+            </div>
+            <Showcase />
+          </div>
+        </section>
+
+        {/* Live demo */}
+        <section id="demo" className="scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
+          <div className="container-page">
+            <div className="mb-10 flex flex-wrap items-end justify-between gap-6">
+              <div className="max-w-[62ch]">
+                <p className="eyebrow">Live demo</p>
+                <h2 className="mt-4 text-h2 text-ink">Real output, not a screenshot.</h2>
+                <p className="mt-5 text-body leading-relaxed text-muted">
+                  Design a logo, make ad creatives, pick type and colour, or audit a live page. Every tab runs the same
+                  handler, schema and cache the paid API uses — and downloads the real files.
+                </p>
+              </div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
                 no key required · rate-limited per IP
               </p>
             </div>
@@ -278,84 +410,31 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Why a tool */}
-        <section className="border-b border-line/30 py-20 lg:py-24">
-          <div className="container-page grid gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:items-start">
+        {/* How it works */}
+        <section id="install" className="scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
+          <div className="container-page grid grid-cols-1 gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:items-start">
             <div>
-              <p className="eyebrow">Why not just prompt it</p>
-              <h2 className="mt-3 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-                Taste is a system, not a better prompt.
-              </h2>
-              <p className="mt-4 text-muted">
-                Prompting is great at prose and bad at guarantees. The things that make a page convert — measured
-                contrast, CTA placement, trust signals, section order — are checkable, so they should be checked.
-              </p>
-              <p className="mt-4 text-sm leading-relaxed text-muted">
-                Deterministic tools answer instantly and cost almost nothing. The one generative tool,{" "}
-                <code className="font-mono text-ink">optimize_copy</code>, uses Claude and falls back to curated
-                formulas if the model is unavailable.
-              </p>
-            </div>
-
-            <div className="overflow-hidden rounded-2xl border border-line/40">
-              <table className="w-full border-collapse text-left text-sm">
-                <caption className="sr-only">Prompting compared with the Taste API</caption>
-                <thead>
-                  <tr className="border-b border-line/40 bg-surface/60">
-                    <th scope="col" className="px-4 py-3 font-mono text-[10px] uppercase tracking-wide text-muted">
-                      Dimension
-                    </th>
-                    <th scope="col" className="px-4 py-3 font-mono text-[10px] uppercase tracking-wide text-muted">
-                      Prompting
-                    </th>
-                    <th scope="col" className="px-4 py-3 font-mono text-[10px] uppercase tracking-wide text-accent">
-                      Taste
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {COMPARISON.map((row) => (
-                    <tr key={row.dimension} className="border-b border-line/30 last:border-0">
-                      <th scope="row" className="px-4 py-3.5 text-left font-medium text-ink">
-                        {row.dimension}
-                      </th>
-                      <td className="px-4 py-3.5 text-muted">{row.prompt}</td>
-                      <td className="px-4 py-3.5 text-ink">{row.taste}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        {/* Install */}
-        <section id="install" className="border-b border-line/30 py-20 lg:py-24">
-          <div className="container-page grid grid-cols-1 gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:items-center">
-            <div>
-              <p className="eyebrow">Install</p>
-              <h2 className="mt-3 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-                Two minutes from key to first call.
-              </h2>
-              <ol className="mt-6 space-y-4 text-sm text-muted">
-                <li className="flex gap-3">
-                  <span className="font-mono text-accent">01</span>
+              <p className="eyebrow">How it works</p>
+              <h2 className="mt-4 text-h2 text-ink">Two minutes from key to first call.</h2>
+              <ol className="mt-7 space-y-5 text-sm text-muted">
+                <li className="flex gap-4 border-t border-line/40 pt-4">
+                  <span className="font-mono text-[10px] text-muted">01</span>
                   <span>
                     <span className="text-ink">Create a free key</span> in the dashboard. 50 calls a month, no card.
                   </span>
                 </li>
-                <li className="flex gap-3">
-                  <span className="font-mono text-accent">02</span>
+                <li className="flex gap-4 border-t border-line/40 pt-4">
+                  <span className="font-mono text-[10px] text-muted">02</span>
                   <span>
                     <span className="text-ink">Paste the snippet</span> for your client. The server is stateless
                     Streamable HTTP — nothing to run locally.
                   </span>
                 </li>
-                <li className="flex gap-3">
-                  <span className="font-mono text-accent">03</span>
+                <li className="flex gap-4 border-t border-line/40 pt-4">
+                  <span className="font-mono text-[10px] text-muted">03</span>
                   <span>
-                    <span className="text-ink">Ask your agent</span> to build the page. It will call the tools,
-                    apply the tokens, and audit the result.
+                    <span className="text-ink">Ask your agent</span> to design the page. It calls the tools, applies
+                    the tokens, then audits the result.
                   </span>
                 </li>
               </ol>
@@ -370,14 +449,12 @@ export default function HomePage() {
         </section>
 
         {/* Pricing */}
-        <section id="pricing" className="border-b border-line/30 py-20 lg:py-24">
+        <section id="pricing" className="scroll-mt-24 border-b border-line/40 bg-surface py-16 sm:py-20">
           <div className="container-page">
-            <div className="mx-auto max-w-2xl text-center">
+            <div className="mx-auto max-w-[58ch] text-center">
               <p className="eyebrow">Pricing</p>
-              <h2 className="mt-3 font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-                Priced per call, not per seat.
-              </h2>
-              <p className="mt-4 text-muted">
+              <h2 className="mt-4 text-h2 text-ink">Priced per call, not per seat.</h2>
+              <p className="mt-5 text-body leading-relaxed text-muted">
                 Start free. Upgrade when your agent gets busy. Cache hits never count against the quota.
               </p>
             </div>
@@ -385,26 +462,26 @@ export default function HomePage() {
               <PricingCards billingEnabled={billingEnabled} />
             </div>
             <p className="mt-6 text-center text-xs text-muted">
-              Every plan includes every tool, REST and MCP. Builder adds priority support and the
-              highest self-serve quota.
+              Every plan includes every tool, REST and MCP. Builder adds priority support and the highest self-serve
+              quota.
             </p>
           </div>
         </section>
 
-        {/* FAQ */}
-        <section id="faq" className="py-20 lg:py-24">
+        {/* Objection handling */}
+        <section id="faq" className="scroll-mt-24 py-16 sm:py-20">
           <div className="container-page grid gap-10 lg:grid-cols-[0.7fr_1.3fr]">
             <div>
-              <p className="eyebrow">FAQ</p>
-              <h2 className="mt-3 font-heading text-3xl font-semibold tracking-tight">The questions that decide it.</h2>
-              <p className="mt-4 text-sm leading-relaxed text-muted">
+              <p className="eyebrow">Objections</p>
+              <h2 className="mt-4 text-h2 text-ink">The questions that decide it.</h2>
+              <p className="mt-5 text-sm leading-relaxed text-muted">
                 Still unsure? The docs include every request and response, generated from the live schemas.
               </p>
-              <Link href="/docs" className="mt-4 inline-block text-sm text-accent link-underline">
+              <Link href="/docs" className="mt-4 inline-block text-sm text-ink link-underline">
                 Read the docs
               </Link>
             </div>
-            <div className="divide-y divide-line/30 border-y border-line/30">
+            <div className="divide-y divide-line/40 border-y border-line/40">
               {FAQ.map((item) => (
                 <details key={item.q} className="group py-4">
                   <summary className="flex cursor-pointer list-none items-start justify-between gap-4 text-sm font-medium text-ink">
@@ -421,14 +498,15 @@ export default function HomePage() {
         </section>
 
         {/* Final CTA */}
-        <section className="relative overflow-hidden border-t border-line/30 bg-surface/40">
+        <section className="relative overflow-hidden border-t border-line/40 bg-elevated">
           <div className="grid-bg absolute inset-0 opacity-20" aria-hidden="true" />
           <div className="container-page relative py-20 text-center">
-            <h2 className="mx-auto max-w-2xl font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
+            <p className="eyebrow">Start with 50 calls</p>
+            <h2 className="mx-auto mt-4 max-w-[26ch] text-h1 text-ink">
               The next page your agent ships can look designed.
             </h2>
-            <p className="mx-auto mt-4 max-w-xl text-muted">
-              50 calls, no card. One key unlocks the toolkit over REST and MCP.
+            <p className="mx-auto mt-5 max-w-[48ch] text-body text-muted">
+              One key unlocks the toolkit over REST and MCP. No card.
             </p>
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
               <Link href="/login?next=/dashboard" className="btn-primary">

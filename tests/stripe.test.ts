@@ -23,7 +23,7 @@ afterAll(async () => {
 });
 
 async function freshStore(): Promise<{ store: LocalStore; userId: string }> {
-  const dir = await mkdtemp(path.join(tmpdir(), "taste-stripe-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "tact-stripe-"));
   dirs.push(dir);
   const store = new LocalStore(dir);
   const user = await store.upsertUser({ email: `stripe-${Date.now()}-${Math.random()}@example.com` });

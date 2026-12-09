@@ -5,10 +5,10 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
  *
  * Keys are shown exactly once, at creation. Only an HMAC-SHA256 digest is stored,
  * so a database leak cannot be replayed against the API. The prefix is stored for
- * display ("tsk_live_ab12…"), never enough to reconstruct the key.
+ * display ("tct_live_ab12…"), never enough to reconstruct the key.
  */
 
-export const KEY_PREFIX = "tsk_live_";
+export const KEY_PREFIX = "tct_live_";
 const PREFIX_DISPLAY_LENGTH = KEY_PREFIX.length + 4;
 
 export interface GeneratedKey {
@@ -42,7 +42,7 @@ export function safeEqual(a: string, b: string): boolean {
 }
 
 export function looksLikeApiKey(value: string): boolean {
-  return /^tsk_live_[A-Za-z0-9_-]{16,}$/.test(value.trim());
+  return /^tct_live_[A-Za-z0-9_-]{16,}$/.test(value.trim());
 }
 
 export function displayKey(key: { key_prefix: string; last_four: string }): string {

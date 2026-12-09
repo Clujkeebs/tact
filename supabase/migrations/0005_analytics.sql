@@ -1,4 +1,4 @@
--- Taste — consent-gated product analytics
+-- Tact — consent-gated product analytics
 --
 -- The site records four first-party product events, and only after the account
 -- holder has granted analytics consent in the banner:

@@ -91,6 +91,7 @@ const MANAGED_ENV = [
   "API_KEY_PEPPER",
   "ALLOW_DEV_AUTH",
   "ALLOW_LOCAL_STORE",
+  "TACT_ACCESS_CODE",
   "NEXT_PUBLIC_SUPABASE_URL",
   "NEXT_PUBLIC_SUPABASE_ANON_KEY",
   "SUPABASE_SERVICE_ROLE_KEY",
@@ -111,7 +112,7 @@ const PRODUCTION_ENV = {
   NEXT_PUBLIC_SUPABASE_URL: "https://project.supabase.co",
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "public-anon-key",
   SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
-  NEXT_PUBLIC_APP_URL: "https://taste.example",
+  NEXT_PUBLIC_APP_URL: "https://tact.example",
 } as const;
 
 function setEnv() {
@@ -146,7 +147,7 @@ async function healthResponse(manifest: typeof REAL_CONTRACT) {
 }
 
 function verifierIssues(manifest: typeof REAL_CONTRACT) {
-  const dir = mkdtempSync(join(tmpdir(), "taste-contract-"));
+  const dir = mkdtempSync(join(tmpdir(), "tact-contract-"));
   try {
     mkdirSync(join(dir, "scripts"), { recursive: true });
     mkdirSync(join(dir, "src/lib/db"), { recursive: true });

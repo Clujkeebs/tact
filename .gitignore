@@ -27,3 +27,12 @@ supabase/.temp/
 next-env.d.ts
 .logs/
 artifacts/
+/freebuff-sites-build/
+/.open-next/
+/.wrangler/
+
+# Freebuff Sites build output and private secret files
+.secrets/
+freebuff-sites-build/
+.open-next/
+.wrangler/

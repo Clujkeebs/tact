@@ -16,6 +16,30 @@ import {
 } from "./preflight-util.mjs";
 
 /**
+ * A plain-Postgres connection string. Only the scheme and host are reported:
+ * the URL carries the password.
+ */
+function inspectPostgresUrl(raw) {
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return fail("database", "Database", "DATABASE_URL is not a valid URL.");
+  }
+  if (parsed.protocol !== "postgres:" && parsed.protocol !== "postgresql:") {
+    return fail("database", "Database", `DATABASE_URL must be postgres:// (found ${parsed.protocol}//).`);
+  }
+  if (isLocalHost(parsed.hostname)) {
+    return fail("database", "Database", `DATABASE_URL points at ${parsed.hostname}; production needs a reachable database.`);
+  }
+  return pass(
+    "database",
+    "Database",
+    `Postgres at ${parsed.hostname} with password sign-in; the build applies migrations (npm run db:migrate).`,
+  );
+}
+
+/**
  * Audit the values that will be present on the host. This is intentionally
  * stricter than "does the process start": a predictable secret, a localhost
  * origin or a half-configured Stripe account all produce a deployment that
@@ -110,13 +134,17 @@ export function inspectEnv(env = process.env) {
     checks.push(pass("key_pepper", "API_KEY_PEPPER", `set (${pepper.length} characters).`));
   }
 
-  // 4. Supabase: production storage and sign-in. All three values are needed.
+  // 4. Database: Supabase (store + email-code sign-in, all three values needed)
+  // or, with no Supabase keys at all, plain Postgres (store + password sign-in).
   const supabaseUrl = get("NEXT_PUBLIC_SUPABASE_URL") ?? get("SUPABASE_URL");
   const anonKey = get("NEXT_PUBLIC_SUPABASE_ANON_KEY") ?? get("SUPABASE_ANON_KEY");
   const serviceKey = get("SUPABASE_SERVICE_ROLE_KEY");
+  const postgresUrl = get("DATABASE_URL") ?? get("POSTGRES_URL");
   const supabaseProblems = [];
   const supabaseNotes = [];
-  if (!supabaseUrl) {
+  if (!supabaseUrl && !anonKey && !serviceKey && postgresUrl) {
+    checks.push(inspectPostgresUrl(postgresUrl));
+  } else if (!supabaseUrl) {
     supabaseProblems.push("NEXT_PUBLIC_SUPABASE_URL missing");
   } else {
     const parsed = describeOrigin(supabaseUrl);
@@ -145,12 +173,20 @@ export function inspectEnv(env = process.env) {
   if (anonKey && !anonKey.startsWith("eyJ") && !anonKey.startsWith("sb_publishable_")) {
     supabaseNotes.push("anon key is not a JWT or sb_publishable_ value");
   }
-  if (supabaseProblems.length > 0) {
-    checks.push(fail("supabase", "Supabase", supabaseProblems.join("; ")));
+  if (checks.some((entry) => entry.id === "database")) {
+    // Plain Postgres was inspected above.
+  } else if (supabaseProblems.length > 0) {
+    const none = !supabaseUrl && !anonKey && !serviceKey;
+    const detail = supabaseProblems.join("; ");
+    checks.push(
+      fail("database", "Database", none ? `set DATABASE_URL (Postgres), or Supabase: ${detail}` : `Supabase: ${detail}`),
+    );
   } else if (supabaseNotes.length > 0) {
-    checks.push(warn("supabase", "Supabase", `${supabaseNotes.join("; ")}.`));
+    checks.push(warn("database", "Database", `Supabase: ${supabaseNotes.join("; ")}.`));
   } else {
-    checks.push(pass("supabase", "Supabase", `${describeOrigin(supabaseUrl)}, anon and service-role keys set.`));
+    checks.push(
+      pass("database", "Database", `Supabase at ${describeOrigin(supabaseUrl)}, anon and service-role keys set.`),
+    );
   }
 
   // 5. Stripe. Optional, but a partial configuration makes health 503.

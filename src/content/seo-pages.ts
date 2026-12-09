@@ -1,7 +1,7 @@
 import type { ToolName } from "@/lib/tools";
 
 /**
- * Search landing pages. These target the three highest-intent tool queries and
+ * Search landing pages. These target the highest-intent tool queries and
  * exist to explain one capability in depth, link into the blog and docs, and
  * give an agent a page it can cite. Metadata for each lives here so the SEO test
  * can prove titles, descriptions and paths are unique.
@@ -374,6 +374,192 @@ export const SEO_PAGES: SeoPage[] = [
     relatedPosts: ["landing-page-section-order", "hero-copy-brief"],
     relatedPages: ["font-pairing-generator", "color-palette-generator"],
     keywords: ["landing page audit", "conversion rate audit", "CRO checklist", "landing page analyzer"],
+  },
+  {
+    slug: "logo-maker",
+    label: "Logo maker",
+    title: "Logo maker for developers and AI agents — SVG",
+    description:
+      "Generate logo concepts as clean SVG: a symbol, monogram or wordmark with lockups, a 512px app icon and a favicon. Contrast-checked, with usage rules.",
+    h1: "A logo maker that ships files, not mood boards",
+    eyebrow: "Free generator · design_logo",
+    intro:
+      "Give it the name, the industry and a few words for the feel. It returns logo concepts as real SVG files — mark, horizontal and stacked lockups, app icon, favicon and a one-colour version — in the same colours and type your agent uses for the rest of the page.",
+    tool: "design_logo",
+    output: {
+      title: "What one call returns",
+      bullets: [
+        "Up to four concepts: geometric symbols, a monogram and a wordmark",
+        "Six SVG files per concept: mark, horizontal, stacked, 512px app icon, favicon, one-colour",
+        "Colours from the same engine as the palette generator, with the mark checked at 3:1 against its background",
+        "A typeface from the font pairing engine, with weight and letter spacing",
+        "Usage rules: minimum sizes, clear space, do and don't",
+        "Install paths and the <head> tags for favicon and touch icon",
+      ],
+    },
+    example: {
+      title: "POST /api/v1/design_logo · trimmed response",
+      code: `{
+  "concepts": [{
+    "name": "Bracket mark",
+    "kind": "symbol",
+    "rationale": "Code brackets around a point — software with a centre, chosen for developer, api.",
+    "colors": { "primary": "#D8F45C", "ink": "#F3F4EF", "paper": "#0A0B0C" },
+    "contrast": { "mark_on_paper": 15.8, "ink_on_paper": 17.4, "passes": true },
+    "svg": {
+      "mark": "<svg … viewBox=\\"0 0 64 64\\">…</svg>",
+      "horizontal": "<svg …>…Forge</text></svg>",
+      "favicon": "<svg width=\\"32\\" height=\\"32\\" …>…</svg>"
+    }
+  }],
+  "install": { "head": "<link rel=\\"icon\\" href=\\"/favicon.svg\\" type=\\"image/svg+xml\\" />" }
+}`,
+    },
+    sections: [
+      {
+        heading: "Simple marks survive small sizes",
+        paragraphs: [
+          "Most logos are seen at 16 to 64 pixels: a browser tab, an avatar, a home-screen icon. Detailed illustrations turn to mush there. The symbols are built from a few bold shapes on a 64-pixel grid, so they still read as a favicon, and every concept ships its own favicon and app icon rather than leaving the agent to shrink the full lockup.",
+          "The symbol is chosen from the brief, not at random: brackets and tiles for developer tools, rising bars for analytics and finance, a leaf or wave for wellness. Ties are broken by the brand name, so the same brief always returns the same set.",
+        ],
+        bullets: [
+          "A mark should be recognisable as a silhouette in one colour.",
+          "A monogram is the most compact option for long or two-word names.",
+          "A wordmark works when the name is short and distinctive.",
+        ],
+      },
+      {
+        heading: "One system, not a separate brand exercise",
+        paragraphs: [
+          "The logo uses the same palette and typeface engines as the rest of Tact, so the mark, the page tokens and the social images agree. Pass a brand colour to keep it; the tool adjusts lightness only as far as needed to reach 3:1 contrast for graphics against the background.",
+          "After choosing a concept, use the colour palette generator for the full set of UI roles and the ad creative generator to put the mark on social and display images.",
+        ],
+        links: [
+          { text: "Accessible colour palette generator", href: "/color-palette-generator" },
+          { text: "Ad creative generator", href: "/ad-creative-generator" },
+        ],
+      },
+      {
+        heading: "What to do before you trademark it",
+        paragraphs: [
+          "These are starting concepts built from simple geometry, so similar shapes exist elsewhere. Before relying on one commercially, search your local trademark register, and convert the wordmark text to outlines in a design tool so it renders identically everywhere.",
+          "The usage block in each concept gives the minimum sizes and clear space to put in a brand guide, plus the do and don't rules agents and contractors should follow.",
+        ],
+      },
+    ],
+    faqs: [
+      {
+        q: "What file formats do I get?",
+        a: "SVG for every asset. Rasterise the app icon to PNG for app stores and apple-touch-icon with resvg, Sharp or a headless browser; the response says which file goes where.",
+      },
+      {
+        q: "Can I use my existing brand colour?",
+        a: "Yes. Pass base_color as a hex value. The mark uses it, adjusted only if needed to keep 3:1 contrast against the background you choose.",
+      },
+      {
+        q: "Will the wordmark render in the right font?",
+        a: "The SVG names the typeface and includes a fallback stack. Load the returned Google Fonts URL on your site, or convert the text to outlines for files that travel.",
+      },
+      {
+        q: "Is it the same result every time?",
+        a: "Yes. The same brief returns the same concepts, which is why results are cached for 30 days and repeat calls cost no quota.",
+      },
+    ],
+    relatedPosts: ["mcp-design-sequence"],
+    relatedPages: ["color-palette-generator", "ad-creative-generator"],
+    keywords: ["logo maker", "svg logo generator", "favicon generator", "logo generator for developers"],
+  },
+  {
+    slug: "ad-creative-generator",
+    label: "Ad creative generator",
+    title: "Ad creative generator for social and display ads",
+    description:
+      "Make on-brand ad and social images at every placement's exact size — Open Graph, X, LinkedIn, Instagram, Reddit and Google Display — with safe zones and copy checks.",
+    h1: "Ad creatives at every size, checked before they ship",
+    eyebrow: "Free generator · make_creatives",
+    intro:
+      "Write the headline (or the benefit) and the button. Get SVG creatives for each placement you choose, laid out for its aspect ratio, kept inside the platform's safe zone, and checked for contrast, headline length and truncation.",
+    tool: "make_creatives",
+    output: {
+      title: "What one call returns",
+      bullets: [
+        "One SVG per placement at its exact pixel size, named for upload",
+        "Layouts per aspect ratio: split for landscape, centred for square, vertical for stories",
+        "Safe-zone guidance for each platform (story UI, feed crops, display borders)",
+        "Checks on every creative: text and button contrast, headline length, truncation",
+        "Headline variants built only from your own words, plus alt text",
+      ],
+    },
+    example: {
+      title: "POST /api/v1/make_creatives · trimmed response",
+      code: `{
+  "copy": {
+    "headline": "Close your books in a day",
+    "headline_variants": ["Close your books in a day", "Ledger for freelancers"],
+    "alt_text": "Ledger: Close your books in a day. Button: Start free."
+  },
+  "creatives": [{
+    "format": "instagram_story",
+    "width": 1080, "height": 1920,
+    "file_name": "ledger-instagram_story-1080x1920.svg",
+    "safe_zone": "The top 250px and bottom 340px are covered by profile and reply UI.",
+    "checks": [
+      { "rule": "Text contrast ≥ 7:1", "ok": true, "detail": "17.4:1 headline on background" },
+      { "rule": "Headline ≤ 40 characters", "ok": true, "detail": "25 characters" }
+    ]
+  }]
+}`,
+    },
+    sections: [
+      {
+        heading: "Each placement is its own design problem",
+        paragraphs: [
+          "A 1200×630 link preview, a 1080×1920 story and a 300×250 display rectangle cannot share one layout. The generator picks a composition per aspect ratio — headline beside a brand panel for landscape, a centred stack for square, a vertical stack for stories — and sizes the headline to the largest size that fits without truncation.",
+          "Safe zones are applied, not just documented: stories keep text clear of the profile bar and reply box, and small display units get the one-pixel border ad networks require on light backgrounds.",
+        ],
+        bullets: [
+          "Keep one message per creative; the subhead supports it, never competes.",
+          "Name the outcome on the button, not the mechanism.",
+          "Test two headlines at a time with the image and button fixed.",
+        ],
+      },
+      {
+        heading: "Nothing invented",
+        paragraphs: [
+          "Ads are where made-up numbers do the most damage. Headline variants come only from the headline, benefit and audience you supply, and a proof line appears only if you pass one. That keeps agents from adding '10,000 customers' to an ad on a product with forty.",
+          "Every creative carries its checks in the response, so an agent can fix a failing headline before anything is uploaded — and the landing page the ad points to can be scored with the landing page audit.",
+        ],
+        links: [{ text: "Landing page audit", href: "/landing-page-audit" }],
+      },
+      {
+        heading: "From SVG to an uploaded ad",
+        paragraphs: [
+          "Ad platforms accept PNG or JPG. Rasterise each SVG at its width and height with the brand fonts installed (resvg, Sharp or a headless browser), then upload with the returned alt text. Pair it with a logo from the logo maker for a mark that matches the palette.",
+        ],
+        links: [{ text: "Logo maker", href: "/logo-maker" }],
+      },
+    ],
+    faqs: [
+      {
+        q: "Which sizes are supported?",
+        a: "Open Graph 1200×630, X 1600×900, LinkedIn 1200×627, Instagram/Facebook 1080×1080 and 1080×1920, Reddit 1200×628, and Google Display 300×250, 728×90 and 160×600.",
+      },
+      {
+        q: "Do I have to write the headline?",
+        a: "No. Pass the benefit instead and the headline is written from it. Either way, nothing beyond your own words is added.",
+      },
+      {
+        q: "Can it use my logo and colours?",
+        a: "Pass base_color for the palette and logo_symbol to place a design_logo mark; otherwise the creative uses a monogram from the product name.",
+      },
+      {
+        q: "Are the images ready to upload?",
+        a: "They are ready to rasterise. Convert each SVG to PNG at its exact size with your fonts installed, then upload with the alt text from the response.",
+      },
+    ],
+    relatedPosts: ["hero-copy-brief"],
+    relatedPages: ["logo-maker", "landing-page-audit"],
+    keywords: ["ad creative generator", "social media image generator", "open graph image generator", "display ad maker"],
   },
 ];
 

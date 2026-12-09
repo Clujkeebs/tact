@@ -39,7 +39,10 @@ export async function getSessionUser(): Promise<UserRecord | null> {
     const token = (await cookies()).get(SESSION_COOKIE)?.value;
     const payload = verifySessionValue(token, sessionSecret());
     if (!payload) return null;
-    return await getStore().getUserById(payload.uid);
+    const user = await getStore().getUserById(payload.uid);
+    // A deleted account keeps a tombstone row; its sessions are over.
+    if (!user || user.deleted_at) return null;
+    return user;
   } catch {
     // A missing, expired or forged cookie is an expected signed-out request.
     return null;

@@ -17,10 +17,10 @@ const GOOD_HTML = `<!doctype html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Taste — design intelligence for AI agents</title>
+  <title>Tact — design intelligence for AI agents</title>
   <meta name="description" content="Six tools that give your coding agent taste: fonts, colour, copy, imagery, layout and page audits over MCP and the REST API." />
   <link rel="canonical" href="https://example.com/" />
-  <meta property="og:title" content="Taste" />
+  <meta property="og:title" content="Tact" />
   <meta property="og:description" content="Design intelligence for AI agents." />
 </head>
 <body>
@@ -154,7 +154,7 @@ describe("optimize_copy", () => {
   it("produces variants with no unfilled placeholders", () => {
     const variants = deterministicVariants({
       kind: "headline",
-      product: "Taste",
+      product: "Tact",
       audience: "developers",
       benefit: "ship pages that convert",
       problem: "guessing at design",
@@ -170,7 +170,7 @@ describe("optimize_copy", () => {
   });
 
   it("skips formulas that would need data the caller did not provide", () => {
-    const variants = deterministicVariants({ kind: "cta", product: "Taste", count: 6 });
+    const variants = deterministicVariants({ kind: "cta", product: "Tact", count: 6 });
     for (const variant of variants) {
       expect(variant.text).not.toMatch(/undefined|null|\{\w+\}/);
       expect(variant.text).not.toMatch(/Start\s+free\s+free/i);
@@ -214,8 +214,8 @@ describe("choose_images", () => {
 
 describe("audit_page", () => {
   it("scores a good page higher than a bad one and prioritizes findings", async () => {
-    const good = await auditPage({ html: GOOD_HTML, goal: "signup", viewport: "both" });
-    const bad = await auditPage({ html: BAD_HTML, goal: "signup", viewport: "both" });
+    const good = await auditPage({ html: GOOD_HTML, goal: "signup" });
+    const bad = await auditPage({ html: BAD_HTML, goal: "signup" });
 
     expect(good.scores.overall).toBeGreaterThan(bad.scores.overall);
     expect(good.scores.overall).toBeGreaterThanOrEqual(70);
@@ -234,7 +234,7 @@ describe("audit_page", () => {
   });
 
   it("rejects documents with no parseable content", async () => {
-    await expect(auditPage({ html: "<html><head></head><body></body></html>", goal: "signup", viewport: "both" })).rejects.toMatchObject({
+    await expect(auditPage({ html: "<html><head></head><body></body></html>", goal: "signup" })).rejects.toMatchObject({
       code: "audit_empty_document",
     });
   });

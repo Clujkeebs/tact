@@ -1,7 +1,7 @@
 import { SiteNav } from "./site-nav";
 
 function Bar({ className = "" }: { className?: string }) {
-  return <div className={`rounded-md bg-line/25 ${className}`} aria-hidden="true" />;
+  return <div className={`rounded-control bg-line/25 ${className}`} aria-hidden="true" />;
 }
 
 function Card() {
@@ -28,7 +28,7 @@ export function PageSkeleton({
   return (
     <>
       <SiteNav variant={minimalNav ? "minimal" : "default"} />
-      <main aria-busy="true" className="container-page py-10 lg:py-14">
+      <main id="main-content" tabIndex={-1} aria-busy="true" className="container-page py-10 lg:py-14">
         <span className="sr-only">Loading…</span>
         {variant === "dashboard" ? (
           <>

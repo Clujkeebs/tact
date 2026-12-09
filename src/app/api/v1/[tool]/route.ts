@@ -1,4 +1,4 @@
-import { authenticateApiRequest, errorResponse, json, preflight, readJson } from "@/lib/api/http";
+import { authenticateApiRequest, errorResponse, json, maxJsonBodyBytes, preflight, readJson } from "@/lib/api/http";
 import { toolEnvelope } from "@/lib/api/envelope";
 import { NotFoundError } from "@/lib/errors";
 import { appUrl } from "@/lib/env";
@@ -48,8 +48,8 @@ export async function POST(request: Request, context: { params: Promise<{ tool: 
     const auth = await authenticateApiRequest(request, store);
     if (!auth.ok) return auth.response;
 
-    // audit_page accepts up to 1MB of HTML; the generic 512KB cap would reject it.
-    const body = await readJson(request, 1_100_000);
+    // The outer guard; the tool schemas enforce their own field limits.
+    const body = await readJson(request, maxJsonBodyBytes(tool));
     const result = await executeTool({
       tool,
       input: unwrapInput(body),
@@ -63,8 +63,8 @@ export async function POST(request: Request, context: { params: Promise<{ tool: 
 
     return json(toolEnvelope(result, appUrl()), 200, {
       ...rateHeaders(auth.rate),
-      "X-Taste-Cached": String(result.cached),
-      "X-Taste-Latency-Ms": String(result.latencyMs),
+      "X-Tact-Cached": String(result.cached),
+      "X-Tact-Latency-Ms": String(result.latencyMs),
       "X-Request-Id": result.requestId,
     });
   } catch (error) {

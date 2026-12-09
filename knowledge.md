@@ -1,4 +1,4 @@
-# Taste — engineering knowledge
+# Tact — engineering knowledge
 
 **Adopted:** 2 December 2026, from MASTER PROMPT v5, Part A. Read this file before changing code. Architecture decisions and known debt live in [`ARCHITECTURE.md`](ARCHITECTURE.md); the current slice and blockers live in [`PLAN.md`](PLAN.md); dated delivery reports live in [`PROGRESS.md`](PROGRESS.md).
 
@@ -53,8 +53,8 @@ These notes do not override Part A. They tell a new session where the rules meet
 
 ### Stack
 
-- **Next.js 16.5** App Router, Node runtime (no edge handlers), React 19.3, TypeScript 5.9 strict, Zod 4.6.
-- **Supabase** Postgres + email OTP auth in production; a JSON store under `.data/` locally.
+- **Next.js 16.4.6** (pinned: OpenNext 1.20.12 for Freebuff Sites breaks on 16.5) App Router, Node runtime except the Edge `src/middleware.ts` dashboard guard, React 19.3, TypeScript 5.9 strict, Zod 4.6.
+- **Postgres (Neon)** in production with email + password sign-in; **Supabase** (Postgres + email OTP) is a supported alternative; a JSON store under `.data/` locally.
 - **Stripe** (optional, checkout/webhooks/portal), **Anthropic** (optional, `optimize_copy`), MCP SDK 1.32.
 - **Node 24.x**, pinned in `.nvmrc` and `engines`; Vitest 2.1, Playwright 1.65, PGlite 0.6 for migration checks.
 
@@ -66,10 +66,15 @@ These notes do not override Part A. They tell a new session where the rules meet
 | `npm test` | Vitest unit + integration suite |
 | `npm run build` | production Next build (set `NEXT_PUBLIC_APP_URL` first for real canonicals) |
 | `npm run db:verify` | every migration against PostgreSQL (PGlite) + RLS, lock RPC, privileges, constraints |
+| `npm run ads:check` | the campaign plan's budgets, landing pages, copy limits and ad policy |
+| `npm run ads:export` | Google Ads Editor CSVs, Reddit worksheet, UTM links and the human brief in `ads/out/` |
+| `npm run ads:decide -- --metrics <csv>` | spend vs attributed signups/paid accounts, with pause/hold/scale inside the guardrails |
 | `TEST_DATABASE_URL=... npm run quota:race` | opt-in two-session PostgreSQL quota race; exits 2 if unset |
 | `TEST_DATABASE_URL=... POSTGREST_BIN=... npm run quota:http` | opt-in real `SupabaseStore` HTTP quota proof; exits 2 if unset |
 | `npm run launch:check -- --env-file …` | production values are complete and safe before a build |
 | `npm run launch:check -- --url https://…` | the deployed origin serves health, canonical, headers, SEO files, catalogue, OpenAPI, llms.txt, auth gates and 404 |
+| `npm run live` | the private access-code preview: tunnel, origin rewrite, rebuild, serve, health contract, deployed-origin gate, usability smoke, then supervision |
+| `npm run live:smoke` | access-code sign-in, dashboard, key, REST and MCP against the current preview origin |
 | `npm run test:e2e`, `npm run audit:a11y` | funnel flows and axe (need a production build on port 3101) |
 
 `npm run lint` uses ESLint 9 flat config with Next's core-web-vitals and TypeScript rules; it passes with zero problems. The committed `.github/workflows/ci.yml` runs typecheck, lint, tests, build and `db:verify`; the Playwright flow is run locally. `ARCHITECTURE.md` keeps the remaining gaps current.
@@ -78,19 +83,22 @@ These notes do not override Part A. They tell a new session where the rules meet
 
 - `src/app/` — routes, server components, route handlers.
 - `src/lib/tools/index.ts` — the **single tool registry** (`TOOL_NAMES`, `TOOLS`, `TOOL_LIST`, schemas, cache TTL, engine, examples, plan gate, rate cost, annotations, handler).
-- `src/lib/openapi.ts`, `src/lib/llms.ts`, `bin/taste.mjs` — generated front doors over the registry.
+- `src/lib/openapi.ts`, `src/lib/llms.ts`, `bin/tact.mjs` — generated front doors over the registry.
 - `src/lib/tools/execute.ts` — validate → cache → reserve quota → run → validate output → cache → complete.
 - `src/lib/store/` — `Store` interface plus Supabase and local adapters (the database layer).
 - `src/lib/api/` — envelope, bearer auth, same-origin checks, error mapping.
 - `src/lib/db/` — schema contract manifest, typed accessors and the one `.mjs` validator shared by health and `db:verify`.
 - `src/lib/billing/`, `src/lib/auth/`, `src/lib/analytics/` — domain services.
+- `src/lib/acquisition.ts` — first-touch UTM/referrer parsing, sanitisation and the `tact_acq` cookie.
+- `src/lib/ads/` — campaign plan, budget/policy validation, platform exports and the metrics decision engine; `ads/` holds the operator brief, attribution SQL, sample metrics and generated import kit.
 - `src/lib/env.ts`, `src/lib/plans.ts` — configuration and plan limits; `src/lib/tool-plans.ts` derives registry-backed gates so `plans.ts` stays pure.
-- `supabase/migrations/` — 0001–0007, applied in order; `scripts/verify-migrations.mjs` proves them.
+- `supabase/migrations/` — 0001–0010, applied in order; `scripts/verify-migrations.mjs` proves them.
 - `scripts/preflight*.mjs` — the launch gate, split into env audit, origin audit, CLI and shared helpers; `preflight.mjs` is the stable facade.
+- `scripts/live-preview.mjs` + `preview-processes.mjs` + `preview-smoke.mjs` — `npm run live`: the supervised public preview (owned children, env origin rewrite, build, serve, health contract, deployed-origin gate, smoke).
 
-### Infrastructure reality (2 December 2026)
+### Infrastructure reality (7 December 2026)
 
-No Vercel, Supabase or Stripe MCP server or integration is connected in this workspace, and no `VERCEL_TOKEN`, Supabase key or Stripe key is present in the environment. **Self-provisioning cannot run from here.** The launch path is the token-based sequence in [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md) and the open artifact “Taste — publish todolist”. Never claim a deployment, migration, price or webhook was created without a receipt from the provider.
+Vercel and Supabase integrations are connected. Tact is deployed at https://tact-clujkeebs-projects.vercel.app on Neon Postgres with password sign-in; deployment `dpl_4LydtrcrAAaAoWoR4766ASejRz4p` (7 December 2026) applied all ten migrations, `/api/health` is ok and the launch gate passes 14/14. Stripe and Anthropic are not configured, and no `VERCEL_TOKEN` is present in the shell, so the clean deploy path is still `npm run deploy:prod` with a token (or a normal git deploy). Never claim a deployment, migration, price or webhook was created without a receipt from the provider.
 
 ### Current deviations from A2
 
@@ -101,6 +109,8 @@ They are recorded as ADRs in `ARCHITECTURE.md`, not silently accepted:
 - Config lives in `src/lib/env.ts` and `src/lib/plans.ts`; the `src/config/` move is cosmetic and deferred.
 - Supabase types are hand-written in `src/lib/store/types.ts` until a live project exists to generate them.
 - OpenAPI, `llms.txt` and the CLI are generated from the registry (ADR-010). Do not hand-edit them or add a second tool list.
-- Several files exceed 300 lines; they are listed in `ARCHITECTURE.md` and should be split when touched. `src/lib/tools/index.ts` is 294 lines, just under the limit.
+- Several files exceed 300 lines; they are listed in `ARCHITECTURE.md` and should be split when touched. `src/lib/tools/index.ts` is 359 lines after the eighth tool and is now on that list; `design_page` is split across `design-page.ts` (289), `design-page-layout.ts` (104), `design-recipes.ts` (276), `design-shells.ts` (255) and `design-shells-content.ts` (67) to keep each piece focused. Its page contract is render-tested, not just string-tested: `tests/e2e/design-render.spec.ts` compiles the returned Tailwind theme and tokens and asserts measured geometry for docs, dashboard, checkout, PDP, single-column and fallback output.
+
+UI conventions: every `<main>` rendered under the root layout is `#main-content` with `tabIndex={-1}` (the standalone global error document keeps its own markup) and the root layout renders a skip link to it; displayed dates and prices go through `src/lib/format.ts` (fixed `en-US`/UTC) so server and client markup agree; the agent-facing quota message deliberately keeps the ISO reset date; the small-screen menu is a labelled disclosure with `aria-expanded`/`aria-controls`; install examples use the ARIA tab pattern with `aria-controls`/`aria-labelledby` and arrow keys; form errors are alerts tied to their field with `aria-describedby`.
 
 Do not “fix” these in a drive-by. A small, tested diff that keeps the single-registry invariant beats a large rename that does not ship.

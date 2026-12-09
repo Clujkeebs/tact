@@ -17,5 +17,11 @@ export default defineConfig([
     "test-results/**",
     "coverage/**",
     "next-env.d.ts",
+    // Freebuff Sites (OpenNext/Wrangler) build output and generated config.
+    ".open-next/**",
+    ".wrangler/**",
+    "freebuff-sites-build/**",
+    "freebuff.open-next.config.ts",
+    ".logs/**",
   ]),
 ]);

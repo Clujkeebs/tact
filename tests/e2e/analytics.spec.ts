@@ -47,7 +47,7 @@ async function signIn(page: Page, email: string, consent: "grant" | "decline") {
   await expect(banner).toBeHidden();
 
   await page.locator('input[type="email"]').fill(email);
-  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/dashboard");
 }
 
@@ -66,7 +66,7 @@ test("consent gates upgrade_click and can be changed from the footer", async ({ 
   await expect(banner).toBeHidden();
 
   const cookieAfterDecline = await page.evaluate(() => document.cookie);
-  expect(cookieAfterDecline).toContain("taste_analytics_consent=denied");
+  expect(cookieAfterDecline).toContain("tact_analytics_consent=denied");
 
   await page.getByRole("button", { name: "Choose Pro" }).click();
   await page.waitForTimeout(500);
@@ -76,7 +76,7 @@ test("consent gates upgrade_click and can be changed from the footer", async ({ 
   await expect(banner).toBeVisible();
   await banner.getByRole("button", { name: "Allow analytics" }).click();
   await expect(banner).toBeHidden();
-  expect(await page.evaluate(() => document.cookie)).toContain("taste_analytics_consent=granted");
+  expect(await page.evaluate(() => document.cookie)).toContain("tact_analytics_consent=granted");
 
   await page.getByRole("button", { name: "Choose Pro" }).click();
   await expect.poll(() => analyticsRequests.length, { timeout: 10_000 }).toBeGreaterThan(0);
@@ -109,7 +109,7 @@ test("revoking consent stops server-side events from agent calls", async ({ page
 
   await page.getByRole("button", { name: "Create API key" }).click();
   const key = (await page.locator("p.break-all").first().textContent())?.trim();
-  expect(key).toMatch(/^tsk_live_/);
+  expect(key).toMatch(/^tct_live_/);
 
   const first = await request.post("http://127.0.0.1:3101/api/v1/pick_fonts", {
     headers: { Authorization: `Bearer ${key}` },
@@ -164,7 +164,7 @@ test("new account: empty states, key, first API call, upgrade click and upgrade 
 
   await page.getByRole("button", { name: "Create API key" }).click();
   const keyText = await page.locator("p.break-all").first().textContent();
-  expect(keyText).toMatch(/^tsk_live_[A-Za-z0-9_-]+$/);
+  expect(keyText).toMatch(/^tct_live_[A-Za-z0-9_-]+$/);
 
   const api = await request.post("http://127.0.0.1:3101/api/v1/pick_fonts", {
     headers: { Authorization: `Bearer ${keyText!.trim()}` },
@@ -194,7 +194,7 @@ test("new account: empty states, key, first API call, upgrade click and upgrade 
     page.getByRole("button", { name: "pro", exact: true }).click(),
   ]);
   await expect.poll(async () => (await readStore()).users.find((entry) => entry.email === email)?.id).toBeTruthy();
-  await page.evaluate(() => sessionStorage.setItem("taste_upgrade_pending", "1"));
+  await page.evaluate(() => sessionStorage.setItem("tact_upgrade_pending", "1"));
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.getByText("Pro", { exact: true }).first()).toBeVisible();
 
@@ -235,7 +235,7 @@ test("declining consent records no signup and sends no browser events", async ({
   expect(store.analytics_events.filter((event) => event.user_id === user?.id)).toEqual([]);
 
   await page.getByRole("button", { name: "Create API key" }).click();
-  await expect(page.locator("p.break-all").first()).toContainText("tsk_live_");
+  await expect(page.locator("p.break-all").first()).toContainText("tct_live_");
   await page.goto("/pricing", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Choose Pro" }).click();
   await page.waitForTimeout(500);

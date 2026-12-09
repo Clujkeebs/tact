@@ -7,6 +7,7 @@ import { JsonLd } from "@/components/json-ld";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
 import { BLOG_POSTS, getPost, postPath } from "@/content/blog";
+import { formatLongDate } from "@/lib/format";
 import { getSeoPage, seoPath } from "@/content/seo-pages";
 import {
   articleSchema,
@@ -36,14 +37,6 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   });
 }
 
-function formatDate(value: string): string {
-  return new Date(`${value}T00:00:00Z`).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    timeZone: "UTC",
-  });
-}
 
 export default async function BlogPostPage({ params }: { params: Promise<{ slug: string }> }) {
   const post = getPost((await params).slug);
@@ -63,7 +56,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
   return (
     <>
       <SiteNav />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <article>
           <header className="relative overflow-hidden border-b border-line/30">
             <div className="grid-bg absolute inset-0 opacity-20" aria-hidden="true" />
@@ -72,13 +65,13 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
               <div className="mt-8 max-w-3xl">
                 <div className="flex flex-wrap items-center gap-3 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
                   <span className="rounded-full border border-accent/40 px-2.5 py-1 text-accent">{post.tag}</span>
-                  <time dateTime={post.date}>{formatDate(post.date)}</time>
+                  <time dateTime={post.date}>{formatLongDate(post.date)}</time>
                   <span aria-hidden="true" className="text-line">
                     /
                   </span>
                   <span>{post.readingMinutes} min read</span>
                 </div>
-                <h1 className="mt-5 font-heading text-4xl font-semibold tracking-tight sm:text-5xl">{post.title}</h1>
+                <h1 className="mt-5 font-heading text-4xl tracking-tight sm:text-5xl">{post.title}</h1>
                 <p className="mt-5 text-lg leading-relaxed text-muted">{post.excerpt}</p>
               </div>
             </div>
@@ -88,9 +81,9 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
             <div className="min-w-0 max-w-3xl">
               <ArticleBody blocks={post.blocks} />
 
-              <div className="mt-12 flex flex-col gap-4 rounded-2xl border border-line/40 bg-surface/60 p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="mt-12 flex flex-col gap-4 rounded-panel border border-line/40 bg-surface/60 p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="font-heading text-lg font-semibold tracking-tight">Run the examples yourself.</p>
+                  <p className="font-heading text-lg tracking-tight">Run the examples yourself.</p>
                   <p className="mt-1 text-sm text-muted">50 free calls, every tool, REST and MCP.</p>
                 </div>
                 <Link href="/login?next=/dashboard" className="btn-primary shrink-0">
@@ -139,7 +132,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           <section className="border-t border-line/30 py-12">
             <div className="container-page">
               <div className="flex flex-wrap items-end justify-between gap-4">
-                <h2 className="font-heading text-2xl font-semibold tracking-tight">Related reading</h2>
+                <h2 className="font-heading text-2xl tracking-tight">Related reading</h2>
                 <Link href="/blog" className="text-sm text-accent link-underline">
                   All posts
                 </Link>

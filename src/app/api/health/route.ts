@@ -7,15 +7,19 @@ import {
   stripeReadiness,
   supabaseConfig,
   appUrl,
+  databaseUrl,
 } from "@/lib/env";
 import type { SupabaseEnv } from "@/lib/env";
 import { json } from "@/lib/api/http";
+import { pgExecutor } from "@/lib/db/pg";
 import {
   columnChecks as COLUMN_CHECKS,
   contractIssues,
   functionChecks as FUNCTION_CHECKS,
+  schemaContract,
   tableChecks as TABLE_CHECKS,
 } from "@/lib/db/schema";
+import { inspectPostgresSchema } from "@/lib/store/postgres";
 import { logSuppressed } from "@/lib/suppressed";
 import { TOOL_VERSION } from "@/lib/tools";
 
@@ -88,6 +92,7 @@ const PROBE_CACHE_MS = 30_000;
  * out fourteen Supabase requests on every hit.
  */
 async function runDatabaseProbe(): Promise<DatabaseProbe> {
+  if (driver() === "postgres") return runPostgresProbe();
   const config = supabaseConfig();
   if (!config) return { ready: null, issues: [] };
 
@@ -183,6 +188,32 @@ async function runDatabaseProbe(): Promise<DatabaseProbe> {
   return { ready: issues.length === 0, issues };
 }
 
+/**
+ * Plain Postgres: one catalogue read compares the live schema with the same
+ * contract. A connection failure is reported, never thrown at the monitor.
+ */
+async function runPostgresProbe(): Promise<DatabaseProbe> {
+  const url = databaseUrl();
+  if (!url) return { ready: null, issues: [] };
+  try {
+    const issues = await Promise.race([
+      inspectPostgresSchema(pgExecutor(url), schemaContract),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("timed out after 5s")), 5_000).unref(),
+      ),
+    ]);
+    return { ready: issues.length === 0, issues };
+  } catch (error) {
+    // The public response stays generic (a driver error can name hosts and
+    // users); the server log keeps the cause.
+    console.error("[tact] health postgres probe failed:", error);
+    return {
+      ready: false,
+      issues: ["Database probe failed. Check DATABASE_URL and that the database is reachable."],
+    };
+  }
+}
+
 async function probeDatabase(): Promise<DatabaseProbe> {
   if (cachedProbe && Date.now() - cachedProbe.checkedAt < PROBE_CACHE_MS) {
     return cachedProbe.value;
@@ -218,7 +249,14 @@ function inspectConfiguration(): HealthConfiguration {
   }
 
   if (isProduction && authMode() === "unconfigured") {
-    issues.push("Sign-in is not configured. Set Supabase credentials before exposing this deployment.");
+    issues.push(
+      "Sign-in is not configured. Set DATABASE_URL (password sign-in) or Supabase credentials, or TACT_ACCESS_CODE for a private preview, before exposing this deployment.",
+    );
+  }
+
+  const accessCodeValue = optionalEnv("TACT_ACCESS_CODE");
+  if (accessCodeValue && accessCodeValue.length < 16) {
+    issues.push("TACT_ACCESS_CODE is shorter than 16 characters; private-preview sign-in is disabled.");
   }
 
   if (isProduction && process.env.ALLOW_DEV_AUTH === "true") {
@@ -233,7 +271,7 @@ function inspectConfiguration(): HealthConfiguration {
 
   if (storageMisconfigured) {
     issues.push(
-      "No database configured. Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (apply every migration; npm run db:print), or set ALLOW_LOCAL_STORE=true on a host with a persistent disk.",
+      "No database configured. Set DATABASE_URL (Postgres; npm run db:migrate) or NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (apply every migration; npm run db:print), or set ALLOW_LOCAL_STORE=true on a host with a persistent disk.",
     );
   }
 
@@ -260,7 +298,7 @@ export async function GET() {
   return json(
     {
       ok: issues.length === 0,
-      name: "taste",
+      name: "tact",
       version: TOOL_VERSION,
       app_url: appUrl(),
       storage,

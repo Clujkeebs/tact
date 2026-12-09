@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatTime } from "@/lib/format";
 import { assessReadiness } from "@/lib/status-readiness";
 
 interface HealthFeatures {
@@ -67,7 +68,7 @@ export function StatusPanel() {
   if (state.kind === "loading") {
     return (
       <div className="card p-6 sm:p-8" role="status" aria-live="polite">
-        <p className="font-heading text-lg font-semibold">Checking the live health contract…</p>
+        <p className="font-heading text-lg">Checking the live health contract…</p>
         <p className="mt-2 text-sm text-muted">Reading /api/health. No secrets are displayed.</p>
       </div>
     );
@@ -76,7 +77,7 @@ export function StatusPanel() {
   if (state.kind === "error") {
     return (
       <div className="card border-line/60 p-6 sm:p-8" role="alert">
-        <p className="font-heading text-lg font-semibold">The status endpoint did not answer.</p>
+        <p className="font-heading text-lg">The status endpoint did not answer.</p>
         <p className="mt-2 text-sm text-muted">{state.message}</p>
         <button type="button" className="btn-ghost mt-5" onClick={retry}>
           Try again
@@ -87,20 +88,36 @@ export function StatusPanel() {
 
   const { body, status } = state;
   // Dev is healthy with the JSON store and dev auth, but production is not
-  // configured until the required services below are real.
+  // configured until the required services below are real. Access-code mode is
+  // a working private preview, not a substitute for those services.
   const { operational, originReady, databaseReady, authReady, warnings } = assessReadiness(body);
+  const preview = body.auth === "access" && body.ok === true;
 
   const services = [
     { label: "API", value: body.name ? `${body.name} ${body.version ?? ""}`.trim() : "Unknown" },
-    { label: "Storage", value: body.storage ?? "unknown" },
-    { label: "Auth", value: body.auth ?? "unknown" },
+    {
+      label: "Storage",
+      value: body.storage === "local" ? "local (persistent disk)" : (body.storage ?? "unknown"),
+    },
+    {
+      label: "Auth",
+      value:
+        body.auth === "access"
+          ? "access code (private preview)"
+          : body.auth === "password"
+            ? "email and password"
+            : (body.auth ?? "unknown"),
+    },
     { label: "Billing", value: configured(body.features?.stripe) },
     { label: "Claude", value: configured(body.features?.claude) },
     { label: "MCP", value: configured(body.features?.mcp) },
     { label: "Public demo", value: configured(body.features?.demo) },
     {
       label: "Analytics",
-      value: body.storage === "supabase" ? "first-party, consent-gated" : "first-party, local store only",
+      value:
+        body.storage === "supabase" || body.storage === "postgres"
+          ? "first-party, consent-gated"
+          : "first-party, local store only",
     },
     { label: "Public origin", value: body.app_url ?? "unknown" },
   ];
@@ -110,13 +127,13 @@ export function StatusPanel() {
       title: "Production database",
       state: databaseReady ? "ready" : "needed",
       detail:
-        "Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY, run npm run db:print, then execute that SQL in the Supabase SQL editor.",
+        "Set DATABASE_URL to a Postgres database (npm run db:migrate applies the schema; Vercel builds run it), or set the three Supabase keys and execute npm run db:print in the Supabase SQL editor.",
     },
     {
-      title: "Email sign-in",
+      title: "Sign-in",
       state: authReady ? "ready" : "needed",
       detail:
-        "Add {{ .Token }} to the Supabase Magic Link template, connect SMTP, and test a real one-time code; dev sign-in is for local work only.",
+        "Postgres deployments use email and password. On Supabase, add {{ .Token }} to the Magic Link template, connect SMTP, and test a real one-time code; dev sign-in is for local work only.",
     },
     {
       title: "HTTPS origin",
@@ -148,18 +165,20 @@ export function StatusPanel() {
         <div className="flex flex-wrap items-start justify-between gap-6">
           <div className="max-w-2xl">
             <p className="eyebrow">Overall</p>
-            <p className="mt-2 font-heading text-3xl font-semibold tracking-tight">
-              {operational ? "Services ready" : "Needs configuration"}
+            <p className="mt-2 font-heading text-3xl tracking-tight">
+              {operational ? "Services ready" : preview ? "Private preview running" : "Needs configuration"}
             </p>
             <p className="mt-2 text-sm leading-relaxed text-muted">
               {operational
                 ? "Health is green and the required services are configured. Hosting and DNS remain a manual check below."
-                : "The app is serving, but a required setting is missing. The setup checks below are the exact blockers."}
+                : preview
+                  ? "The site and API are serving behind the shared access code. Production database and email sign-in are still unconfigured; the checks below are the production blockers."
+                  : "The app is serving, but a required setting is missing. The setup checks below are the exact blockers."}
             </p>
           </div>
           <div className="text-right">
             <p className="font-mono text-[11px] uppercase tracking-wide text-muted">Health response</p>
-            <p className="mt-1 font-heading text-2xl font-semibold tabular-nums">{status}</p>
+            <p className="mt-1 font-heading text-2xl tabular-nums">{status}</p>
             <button type="button" className="btn-ghost mt-3 !px-4 !py-2 text-[13px]" onClick={retry}>
               Refresh
             </button>
@@ -167,14 +186,14 @@ export function StatusPanel() {
         </div>
         {body.timestamp ? (
           <p className="mt-5 font-mono text-[10.5px] uppercase tracking-wide text-muted">
-            Checked {new Date(body.timestamp).toLocaleTimeString()} · {warnings.length} warning
+            Checked {formatTime(body.timestamp)} UTC · {warnings.length} warning
             {warnings.length === 1 ? "" : "s"}
           </p>
         ) : null}
       </div>
 
       <div className="card p-6 sm:p-8">
-        <h2 className="font-heading text-xl font-semibold tracking-tight">Services</h2>
+        <h2 className="font-heading text-xl tracking-tight">Services</h2>
         <dl className="mt-4 divide-y divide-line/30">
           {services.map((service) => (
             <div key={service.label} className="grid gap-1 py-3 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-4">
@@ -187,7 +206,7 @@ export function StatusPanel() {
 
       {warnings.length > 0 ? (
         <div className="card border-line/60 p-6 sm:p-8" role="alert">
-          <h2 className="font-heading text-xl font-semibold tracking-tight">Warnings</h2>
+          <h2 className="font-heading text-xl tracking-tight">Warnings</h2>
           <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-muted marker:text-accent">
             {warnings.map((warning) => (
               <li key={warning}>{warning}</li>
@@ -197,7 +216,7 @@ export function StatusPanel() {
       ) : null}
 
       <div className="card p-6 sm:p-8">
-        <h2 className="font-heading text-xl font-semibold tracking-tight">What this deployment still needs</h2>
+        <h2 className="font-heading text-xl tracking-tight">What this deployment still needs</h2>
         <p className="mt-2 text-sm leading-relaxed text-muted">
           Required items block production; optional items only block the feature they name. Analytics is first-party
           and consent-gated, so it needs no third-party key.
@@ -215,7 +234,7 @@ export function StatusPanel() {
             </li>
           ))}
         </ul>
-        <p className="mt-4 rounded-xl border border-line/40 bg-surface/60 p-4 text-sm leading-relaxed text-muted">
+        <p className="mt-4 rounded-card border border-line/40 bg-surface/60 p-4 text-sm leading-relaxed text-muted">
           Also set <code className="font-mono text-[12px] text-ink">AUTH_SECRET</code> and{" "}
           <code className="font-mono text-[12px] text-ink">API_KEY_PEPPER</code> in the host environment. A missing or
           short AUTH_SECRET appears in the warnings above; the pepper falls back to AUTH_SECRET if omitted.

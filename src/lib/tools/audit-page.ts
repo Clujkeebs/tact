@@ -106,6 +106,10 @@ interface Facts {
   status: number | null;
 }
 
+/** Findings whose evidence only exists for a fetched URL; `verify_fix` excludes them. */
+const SLOW_TTFB_RULE_ID = "slow-ttfb";
+export const URL_ONLY_FINDING_IDS: ReadonlySet<string> = new Set([SLOW_TTFB_RULE_ID]);
+
 interface Rule {
   id: string;
   category: Category;
@@ -177,7 +181,12 @@ function extractFacts(html: string, meta: { goal: string; ttfbMs: number | null;
   const forms = $("form").length;
   let maxFormFields = 0;
   $("form").each((_, el) => {
-    const count = $(el).find("input:not([type=hidden]), select, textarea").length;
+    // Fields hidden from people (spam honeypots, hidden or aria-hidden controls)
+    // are not part of what a visitor fills in.
+    const count = $(el)
+      .find("input:not([type=hidden]), select, textarea")
+      .filter((_, field) => $(field).closest("[hidden], [aria-hidden='true']").length === 0)
+      .length;
     if (count > maxFormFields) maxFormFields = count;
   });
 
@@ -188,7 +197,8 @@ function extractFacts(html: string, meta: { goal: string; ttfbMs: number | null;
   $("[style]").each((_, el) => {
     const style = $(el).attr("style") ?? "";
     inlineStyles += 1;
-    const widthMatch = style.match(/width\s*:\s*(\d{3,})px/i);
+    // `width` only: max-width and min-width are the fluid constraints the fix asks for.
+    const widthMatch = style.match(/(?:^|;)\s*width\s*:\s*(\d{3,})px/i);
     if (widthMatch && Number(widthMatch[1]) > 600) fixedWidths.push(`${widthMatch[1]}px on <${el.tagName}>`);
     const fontSize = style.match(/font-size\s*:\s*(\d+)px/i);
     if (fontSize && Number(fontSize[1]) < 12) smallFonts += 1;
@@ -420,7 +430,7 @@ const RULES: Rule[] = [
     id: "title-missing",
     category: "clarity",
     title: "Missing page title",
-    fix: "Write a <title> that states the outcome and the brand: 'Design intelligence for AI agents — Taste'.",
+    fix: "Write a <title> that states the outcome and the brand: 'Design intelligence for AI agents — Tact'.",
     impact: 4,
     effort: 1,
     test: (f) => (!f.title ? "No <title> or og:title found." : null),
@@ -567,7 +577,7 @@ const RULES: Rule[] = [
     },
   },
   {
-    id: "slow-ttfb",
+    id: SLOW_TTFB_RULE_ID,
     category: "speed",
     title: "Slow server response",
     fix: "Cache the HTML at the edge and cut blocking database work from the request path.",
@@ -747,7 +757,7 @@ export async function auditPage(input: Input): Promise<Output> {
     passed: passed.slice(0, 12),
     stats,
     next: [
-      "Fix the top three priorities, then re-audit to confirm the score moved",
+      "Fix the top three priorities, then verify_fix with the old and new page to prove the score moved",
       "optimize_copy for the hero headline and primary CTA labels",
       "get_layout_patterns to compare the page against the proven section order",
       "pick_colors to verify brand contrast once the palette is applied",

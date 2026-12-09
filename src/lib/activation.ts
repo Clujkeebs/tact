@@ -10,8 +10,8 @@
  *     error, never a silent "not activated" that would poll forever.
  */
 
-export const ACTIVATION_KEY_PLACEHOLDER = "tsk_live_YOUR_KEY";
-export const ACTIVATION_KEY_ENV = "$TASTE_API_KEY";
+export const ACTIVATION_KEY_PLACEHOLDER = "tct_live_YOUR_KEY";
+export const ACTIVATION_KEY_ENV = "$TACT_API_KEY";
 
 export interface ActivationSnippetInput {
   baseUrl: string;
@@ -54,14 +54,14 @@ export function buildActivationSnippets(input: ActivationSnippetInput): Activati
   const endpoint = `${base}/api/v1/${input.tool}`;
 
   const claudeCode = [
-    `claude mcp add --transport http taste ${base}/api/mcp \\`,
+    `claude mcp add --transport http tact ${base}/api/mcp \\`,
     `  --header "Authorization: Bearer ${shellKey}"`,
   ].join("\n");
 
   // Claude Desktop takes remote servers as account connectors, not through
   // claude_desktop_config.json. These are the three values its dialog asks for.
   const claudeDesktop = [
-    "Name: taste",
+    "Name: tact",
     `URL: ${base}/api/mcp`,
     `Request header: Authorization: Bearer ${jsonKey}`,
   ].join("\n");
@@ -69,7 +69,7 @@ export function buildActivationSnippets(input: ActivationSnippetInput): Activati
   const mcpJson = JSON.stringify(
     {
       mcpServers: {
-        taste: {
+        tact: {
           url: `${base}/api/mcp`,
           headers: { Authorization: `Bearer ${jsonKey}` },
         },

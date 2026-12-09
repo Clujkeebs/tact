@@ -1,7 +1,13 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
+  Acquisition,
   AnalyticsEventName,
   ApiKeyRecord,
+  LeadKind,
+  LeadRecord,
+  ProjectActivity,
+  ProjectRecord,
+  SavedPromptRecord,
   SubscriptionRecord,
   UsageDay,
   UsageRecord,
@@ -21,20 +27,20 @@ import type { Store } from "./types";
 
 type Row = Record<string, unknown>;
 
-const globalForSupabase = globalThis as unknown as { __tasteSupabase?: SupabaseClient };
+const globalForSupabase = globalThis as unknown as { __tactSupabase?: SupabaseClient };
 
 function client(url: string, serviceKey: string): SupabaseClient {
-  if (!globalForSupabase.__tasteSupabase) {
-    globalForSupabase.__tasteSupabase = createClient(url, serviceKey, {
+  if (!globalForSupabase.__tactSupabase) {
+    globalForSupabase.__tactSupabase = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
-      global: { headers: { "x-application-name": "taste-api" } },
+      global: { headers: { "x-application-name": "tact-api" } },
     });
   }
-  return globalForSupabase.__tasteSupabase;
+  return globalForSupabase.__tactSupabase;
 }
 
 function fail(operation: string, error: { message: string } | null): never {
-  throw new Error(`[taste] Supabase ${operation} failed: ${error?.message ?? "unknown error"}`);
+  throw new Error(`[tact] Supabase ${operation} failed: ${error?.message ?? "unknown error"}`);
 }
 
 function toUser(row: Row): UserRecord {
@@ -44,6 +50,8 @@ function toUser(row: Row): UserRecord {
     created_at: String(row.created_at),
     stripe_customer_id: (row.stripe_customer_id as string | null) ?? null,
     analytics_consent: Boolean(row.analytics_consent),
+    acquisition: (row.acquisition as Acquisition | null) ?? null,
+    deleted_at: (row.deleted_at as string | null) ?? null,
   };
 }
 
@@ -143,9 +151,235 @@ export class SupabaseStore implements Store {
     if (error) fail("setStripeCustomer", error);
   }
 
+  async getPasswordHash(userId: string): Promise<string | null> {
+    const { data, error } = await this.db
+      .from("users")
+      .select("password_hash")
+      .eq("id", userId)
+      .maybeSingle();
+    if (error) fail("getPasswordHash", error);
+    return (data?.password_hash as string | null | undefined) ?? null;
+  }
+
+  async setPasswordHashIfUnset(userId: string, hash: string): Promise<boolean> {
+    const { data, error } = await this.db
+      .from("users")
+      .update({ password_hash: hash })
+      .eq("id", userId)
+      .is("password_hash", null)
+      .select("id");
+    if (error) fail("setPasswordHashIfUnset", error);
+    return (data ?? []).length > 0;
+  }
+
   async setAnalyticsConsent(userId: string, granted: boolean): Promise<void> {
     const { error } = await this.db.from("users").update({ analytics_consent: granted }).eq("id", userId);
     if (error) fail("setAnalyticsConsent", error);
+  }
+
+  async recordAcquisition(userId: string, acquisition: Acquisition): Promise<void> {
+    // `is acquisition null` makes this first-touch: a later visit cannot
+    // reassign credit even if the browser sends a different campaign cookie.
+    const { error } = await this.db
+      .from("users")
+      .update({ acquisition })
+      .eq("id", userId)
+      .is("acquisition", null);
+    if (error) fail("recordAcquisition", error);
+  }
+
+  async listSavedPrompts(userId: string): Promise<SavedPromptRecord[]> {
+    const { data, error } = await this.db
+      .from("saved_prompts")
+      .select("*")
+      .eq("user_id", userId)
+      .order("updated_at", { ascending: false });
+    if (error) fail("listSavedPrompts", error);
+    return (data ?? []) as SavedPromptRecord[];
+  }
+
+  async upsertSavedPrompt(
+    input: { userId: string; name: string; title: string; body: string; base: string | null },
+    limit: number,
+  ): Promise<SavedPromptRecord | null> {
+    // PostgREST has no conditional insert; check the count first. Two parallel
+    // creates can exceed the limit by one, which the limit tolerates.
+    const existing = await this.listSavedPrompts(input.userId);
+    if (!existing.some((row) => row.name === input.name) && existing.length >= limit) return null;
+    const { data, error } = await this.db
+      .from("saved_prompts")
+      .upsert(
+        { user_id: input.userId, name: input.name, title: input.title, body: input.body, base: input.base },
+        { onConflict: "user_id,name" },
+      )
+      .select("*")
+      .single();
+    if (error) fail("upsertSavedPrompt", error);
+    return data as SavedPromptRecord;
+  }
+
+  async deleteSavedPrompt(userId: string, id: string): Promise<boolean> {
+    const { data, error } = await this.db
+      .from("saved_prompts")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", userId)
+      .select("id");
+    if (error) fail("deleteSavedPrompt", error);
+    return (data ?? []).length > 0;
+  }
+
+  async listProjects(userId: string): Promise<ProjectRecord[]> {
+    const { data, error } = await this.db.from("projects").select("*").eq("user_id", userId).order("updated_at", { ascending: false });
+    if (error) fail("listProjects", error);
+    return (data ?? []) as ProjectRecord[];
+  }
+
+  async getProject(userId: string, id: string): Promise<ProjectRecord | null> {
+    const { data, error } = await this.db.from("projects").select("*").eq("id", id).eq("user_id", userId).maybeSingle();
+    if (error) fail("getProject", error);
+    return (data as ProjectRecord | null) ?? null;
+  }
+
+  async createProject(
+    input: { userId: string; name: string; doc: unknown; template: string | null; sourceUrl: string | null; by: ProjectActivity["by"]; summary: string },
+    limit: number,
+  ): Promise<ProjectRecord | null> {
+    const { count, error: countError } = await this.db.from("projects").select("id", { count: "exact", head: true }).eq("user_id", input.userId);
+    if (countError) fail("createProject/count", countError);
+    if ((count ?? 0) >= limit) return null;
+    const { data, error } = await this.db
+      .from("projects")
+      .insert({
+        user_id: input.userId,
+        name: input.name,
+        doc: input.doc,
+        template: input.template,
+        source_url: input.sourceUrl,
+        updated_by: input.by,
+        activity: [{ at: new Date().toISOString(), by: input.by, summary: input.summary }],
+      })
+      .select("*")
+      .single();
+    if (error) fail("createProject", error);
+    return data as ProjectRecord;
+  }
+
+  async saveProject(
+    userId: string,
+    id: string,
+    input: { doc: unknown; name?: string; expectedVersion: number; by: ProjectActivity["by"]; summary: string },
+  ): Promise<{ project: ProjectRecord } | { conflict: true } | null> {
+    const current = await this.getProject(userId, id);
+    if (!current) return null;
+    if (current.version !== input.expectedVersion) return { conflict: true };
+    const activity = [{ at: new Date().toISOString(), by: input.by, summary: input.summary }, ...current.activity].slice(0, 40);
+    const { data, error } = await this.db
+      .from("projects")
+      .update({
+        doc: input.doc,
+        name: input.name ?? current.name,
+        version: current.version + 1,
+        updated_by: input.by,
+        updated_at: new Date().toISOString(),
+        activity,
+      })
+      .eq("id", id)
+      .eq("user_id", userId)
+      .eq("version", input.expectedVersion)
+      .select("*");
+    if (error) fail("saveProject", error);
+    const row = (data ?? [])[0];
+    return row ? { project: row as ProjectRecord } : { conflict: true };
+  }
+
+  async deleteProject(userId: string, id: string): Promise<boolean> {
+    const { data, error } = await this.db.from("projects").delete().eq("id", id).eq("user_id", userId).select("id");
+    if (error) fail("deleteProject", error);
+    return (data ?? []).length > 0;
+  }
+
+  async createLead(
+    input: Omit<LeadRecord, "id" | "status" | "created_at">,
+  ): Promise<{ lead: LeadRecord; duplicate: boolean }> {
+    const row = { ...input, email: input.email.trim().toLowerCase() };
+    if (input.kind === "waitlist") {
+      const { data: existing, error: readError } = await this.db
+        .from("leads")
+        .select("*")
+        .eq("kind", "waitlist")
+        .eq("email", row.email)
+        .maybeSingle();
+      if (readError) fail("createLead/read", readError);
+      if (existing) return { lead: existing as LeadRecord, duplicate: true };
+    }
+    const { data, error } = await this.db.from("leads").insert(row).select("*").single();
+    if (error) {
+      // A concurrent waitlist insert won the unique index; report it as a duplicate.
+      if (input.kind === "waitlist" && error.code === "23505") {
+        const { data: winner } = await this.db.from("leads").select("*").eq("kind", "waitlist").eq("email", row.email).single();
+        if (winner) return { lead: winner as LeadRecord, duplicate: true };
+      }
+      fail("createLead", error);
+    }
+    return { lead: data as LeadRecord, duplicate: false };
+  }
+
+  async listLeads(options: { kind?: LeadKind; limit: number }): Promise<LeadRecord[]> {
+    let query = this.db.from("leads").select("*").order("created_at", { ascending: false }).limit(options.limit);
+    if (options.kind) query = query.eq("kind", options.kind);
+    const { data, error } = await query;
+    if (error) fail("listLeads", error);
+    return (data ?? []) as LeadRecord[];
+  }
+
+  async countLeads(): Promise<Record<LeadKind, number>> {
+    const counts: Record<LeadKind, number> = { waitlist: 0, contact: 0 };
+    for (const kind of ["waitlist", "contact"] as const) {
+      const { count, error } = await this.db.from("leads").select("id", { count: "exact", head: true }).eq("kind", kind);
+      if (error) fail("countLeads", error);
+      counts[kind] = count ?? 0;
+    }
+    return counts;
+  }
+
+  async setLeadStatus(id: string, status: LeadRecord["status"]): Promise<boolean> {
+    const { data, error } = await this.db.from("leads").update({ status }).eq("id", id).select("id");
+    if (error) fail("setLeadStatus", error);
+    return (data ?? []).length > 0;
+  }
+
+  async deleteAccount(userId: string): Promise<{ deleted: boolean; revokedKeys: number }> {
+    const revokedKeys = await this.revokeApiKeys(userId);
+    const owner = await this.getUserById(userId);
+    if (owner) {
+      const { error } = await this.db.from("leads").delete().eq("email", owner.email.toLowerCase());
+      if (error) fail("deleteAccount/leads", error);
+    }
+
+    // Personal data goes; analytics counters stay without the account link.
+    const cleanup = [
+      this.db.from("api_keys").delete().eq("user_id", userId),
+      this.db.from("usage_logs").delete().eq("user_id", userId),
+      this.db.from("subscriptions").delete().eq("user_id", userId),
+      this.db.from("checkout_locks").delete().eq("user_id", userId),
+      this.db.from("saved_prompts").delete().eq("user_id", userId),
+      this.db.from("projects").delete().eq("user_id", userId),
+      this.db.from("analytics_events").update({ user_id: null }).eq("user_id", userId),
+    ];
+    for (const operation of cleanup) {
+      const { error } = await operation;
+      if (error) fail("deleteAccount", error);
+    }
+
+    const { data, error } = await this.db
+      .from("users")
+      .update({ deleted_at: new Date().toISOString(), password_hash: null, acquisition: null })
+      .eq("id", userId)
+      .is("deleted_at", null)
+      .select("id");
+    if (error) fail("deleteAccount/tombstone", error);
+    return { deleted: (data ?? []).length > 0, revokedKeys };
   }
 
   async recordAnalyticsEvent(input: {

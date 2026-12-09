@@ -1,5 +1,5 @@
 /**
- * Launch preflight for Taste — one command on both sides of a deploy.
+ * Launch preflight for Tact — one command on both sides of a deploy.
  *
  *   npm run launch:check                          # before deploying: are the production values complete and safe?
  *   npm run launch:check -- --env-file .env.local # same, reading values from a file instead of the shell

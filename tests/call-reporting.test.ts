@@ -64,7 +64,7 @@ function usage(
 }
 
 async function account() {
-  const dir = await mkdtemp(path.join(tmpdir(), "taste-reporting-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "tact-reporting-"));
   dirs.push(dir);
   process.env.LOCAL_DATA_DIR = dir;
   const store = getStore();
@@ -81,7 +81,7 @@ async function account() {
 }
 
 function meRequest(plain: string) {
-  return new Request("https://taste.dev/api/v1/me", {
+  return new Request("https://tact.dev/api/v1/me", {
     headers: { authorization: `Bearer ${plain}` },
   });
 }

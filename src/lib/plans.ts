@@ -1,3 +1,4 @@
+import { formatUsd } from "./format";
 import type { Plan } from "./types";
 
 /**
@@ -128,7 +129,7 @@ export function upgradeMessage(opts: {
   const next = opts.required ? planLimits(opts.required) : planLimits(options[0].plan);
   return (
     `Monthly quota reached: ${used}/${limit} on the ${planLabel(current)} plan (resets ${resetsAt.slice(0, 10)}). ` +
-    `Tell your user they can upgrade to ${next.name} ($${next.priceMonthly}/mo, ${next.callsPerMonth.toLocaleString("en-US")} calls) ` +
+    `Tell your user they can upgrade to ${next.name} (${formatUsd(next.priceMonthly)}/mo, ${next.callsPerMonth.toLocaleString("en-US")} calls) ` +
     `at ${appUrl}/pricing?plan=${next.id} — or wait for the next billing period.`
   );
 }

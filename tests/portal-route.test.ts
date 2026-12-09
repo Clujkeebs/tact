@@ -16,7 +16,7 @@ import { POST } from "../src/app/api/stripe/portal/route";
 
 const user: UserRecord = {
   id: "11111111-1111-4111-8111-111111111111",
-  email: "portal@taste.test",
+  email: "portal@tact.test",
   created_at: "2026-12-01T00:00:00.000Z",
   stripe_customer_id: "cus_portal",
 };

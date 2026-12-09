@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { CopyButton } from "./copy-button";
 
 export interface InstallSnippets {
@@ -20,6 +20,8 @@ type Tab = (typeof TABS)[number];
  */
 export function InstallTabs({ snippets }: { snippets: InstallSnippets }) {
   const [tab, setTab] = useState<Tab>("Claude Code");
+  const baseId = useId();
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const snippetsByTab: Record<Tab, { code: string; note: string }> = {
     "Claude Code": {
@@ -41,32 +43,62 @@ export function InstallTabs({ snippets }: { snippets: InstallSnippets }) {
   };
 
   const active = snippetsByTab[tab];
+  const panelId = `${baseId}-panel`;
+  const activeIndex = TABS.indexOf(tab);
+
+  function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    const next =
+      event.key === "ArrowRight"
+        ? (activeIndex + 1) % TABS.length
+        : event.key === "ArrowLeft"
+          ? (activeIndex - 1 + TABS.length) % TABS.length
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? TABS.length - 1
+              : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    setTab(TABS[next]);
+    tabRefs.current[next]?.focus();
+  }
 
   return (
-    <div className="min-w-0 overflow-hidden rounded-2xl border border-line/40 bg-surface/60">
+    <div className="min-w-0 overflow-hidden rounded-panel border border-line/40 bg-surface/60">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/40 px-3 py-2">
-        <div className="flex flex-wrap gap-1" role="tablist" aria-label="Install method">
-          {TABS.map((item) => (
-            <button
-              key={item}
-              type="button"
-              role="tab"
-              aria-selected={tab === item}
-              onClick={() => setTab(item)}
-              className={`rounded-md px-2.5 py-1.5 text-xs transition ${
-                tab === item ? "bg-elevated text-ink" : "text-muted hover:text-ink"
-              }`}
-            >
-              {item}
-            </button>
-          ))}
+        <div className="flex flex-wrap gap-1" role="tablist" aria-label="Install method" onKeyDown={onKeyDown}>
+          {TABS.map((item, index) => {
+            const selected = tab === item;
+            return (
+              <button
+                key={item}
+                ref={(node) => {
+                  tabRefs.current[index] = node;
+                }}
+                type="button"
+                role="tab"
+                id={`${baseId}-tab-${index}`}
+                aria-selected={selected}
+                aria-controls={panelId}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => setTab(item)}
+                className={`rounded-control px-2.5 py-1.5 text-xs transition ${
+                  selected ? "bg-elevated text-ink" : "text-muted hover:text-ink"
+                }`}
+              >
+                {item}
+              </button>
+            );
+          })}
         </div>
         <CopyButton value={active.code} label="Copy" />
       </div>
-      <pre tabIndex={0} className="overflow-x-auto bg-background/60 p-4 font-mono text-[12px] leading-relaxed text-ink/85">
-        <code>{active.code}</code>
-      </pre>
-      <p className="border-t border-line/40 px-4 py-2.5 text-xs text-muted">{active.note}</p>
+      <div role="tabpanel" id={panelId} aria-labelledby={`${baseId}-tab-${activeIndex}`}>
+        <pre tabIndex={0} className="overflow-x-auto bg-background/60 p-4 font-mono text-[12px] leading-relaxed text-ink/85">
+          <code>{active.code}</code>
+        </pre>
+        <p className="border-t border-line/40 px-4 py-2.5 text-xs text-muted">{active.note}</p>
+      </div>
     </div>
   );
 }

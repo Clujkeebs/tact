@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { BLOG_POSTS, postPath } from "@/content/blog";
 import { SEO_PAGES, seoPath } from "@/content/seo-pages";
 import { absoluteUrl, PAGE_SEO, SITE_UPDATED, SITEMAP_PAGE_KEYS } from "@/lib/seo";
+import { allLibraryEntries } from "@/lib/templates/library";
 
 const UPDATED = new Date(`${SITE_UPDATED}T00:00:00Z`);
 
@@ -9,7 +10,10 @@ const PRIORITY: Record<string, number> = {
   "/": 1,
   "/pricing": 0.9,
   "/docs": 0.9,
+  "/prompts": 0.8,
+  "/changelog": 0.5,
   "/blog": 0.8,
+  "/terms": 0.3,
   "/privacy": 0.3,
 };
 
@@ -28,6 +32,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.8,
   }));
 
+  const templates = allLibraryEntries().map((entry) => ({
+    url: absoluteUrl(`/templates/${entry.slug}`),
+    lastModified: UPDATED,
+    changeFrequency: "monthly" as const,
+    priority: 0.6,
+  }));
+
   const posts = BLOG_POSTS.map((post) => ({
     url: absoluteUrl(postPath(post.slug)),
     lastModified: new Date(`${post.updated ?? post.date}T00:00:00Z`),
@@ -35,5 +46,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.7,
   }));
 
-  return [...pages, ...tools, ...posts];
+  return [...pages, ...tools, ...templates, ...posts];
 }

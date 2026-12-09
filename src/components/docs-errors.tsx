@@ -15,12 +15,12 @@ const ERROR_CODES = [
 export function DocsErrors() {
   return (
     <section id="errors" className="mt-16 scroll-mt-24 border-t border-line/30 pt-10">
-      <h2 className="font-heading text-2xl font-semibold tracking-tight">Errors</h2>
+      <h2 className="font-heading text-2xl tracking-tight">Errors</h2>
       <p className="mt-3 text-sm leading-relaxed text-muted">
         Failures use the same envelope with <code className="font-mono text-ink">ok: false</code> and an{" "}
         <code className="font-mono text-ink">error</code> object. Validation errors include per-field issues.
       </p>
-      <div className="mt-4 overflow-x-auto rounded-xl border border-line/40">
+      <div role="region" tabIndex={0} aria-label="Error reference" className="mt-4 overflow-x-auto rounded-card border border-line/40">
         <table className="w-full min-w-[520px] text-left text-sm">
           <thead className="bg-surface/60 font-mono text-[10px] uppercase tracking-wide text-muted">
             <tr>

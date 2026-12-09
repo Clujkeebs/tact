@@ -73,7 +73,11 @@ export function PlanButton({
       >
         {loading ? "Opening checkout…" : label}
       </button>
-      {error ? <p className="mt-2 text-center text-[11px] leading-snug text-muted">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="mt-2 text-center text-[11px] leading-snug text-muted">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

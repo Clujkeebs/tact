@@ -1,10 +1,10 @@
 {
-  "name": "taste",
+  "name": "tact",
   "version": "1.0.0",
   "private": true,
-  "description": "Taste — design & conversion intelligence API for AI agents (MCP + REST)",
+  "description": "Tact — design & conversion intelligence API for AI agents (MCP + REST)",
   "bin": {
-    "taste": "bin/taste.mjs"
+    "tact": "bin/tact.mjs"
   },
   "engines": {
     "node": "24.x"
@@ -12,7 +12,12 @@
   "scripts": {
     "dev": "next dev -p 3001 -H 0.0.0.0",
     "build": "next build",
+    "vercel-build": "node scripts/db-migrate.mjs --if-configured && next build",
+    "db:migrate": "node scripts/db-migrate.mjs",
     "start": "next start -p 3001 -H 0.0.0.0",
+    "live": "node scripts/live-preview.mjs",
+    "deploy:prod": "node scripts/deploy-vercel.mjs",
+    "live:smoke": "node scripts/preview-smoke.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
@@ -21,18 +26,27 @@
     "audit:a11y": "node scripts/run-playwright.mjs tests/e2e/axe.spec.ts",
     "audit:lighthouse": "node scripts/lighthouse.mjs",
     "brand": "tsx scripts/generate-brand.ts",
+    "og": "tsx scripts/og-image.tsx",
+    "changelog": "tsx scripts/changelog.ts",
+    "templates:index": "tsx scripts/templates-index.ts",
     "db:print": "node scripts/print-migrations.mjs",
     "db:verify": "node scripts/verify-migrations.mjs",
     "quota:race": "node scripts/verify-quota-race.mjs",
     "quota:http": "tsx scripts/verify-supabase-store.ts",
+    "ads": "tsx scripts/ads.ts",
+    "ads:check": "tsx scripts/ads.ts check",
+    "ads:export": "tsx scripts/ads.ts export",
+    "ads:decide": "tsx scripts/ads.ts decide",
     "launch:check": "node scripts/preflight.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.32.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@opentelemetry/api": "^1.9.1",
     "@supabase/supabase-js": "^2.45.4",
     "cheerio": "^1.0.0",
-    "next": "^16.5.0",
+    "next": "16.4.6",
+    "pg": "^8.16.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "stripe": "^17.4.0",
@@ -42,6 +56,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@electric-sql/pglite": "^0.6.1",
+    "@opennextjs/cloudflare": "1.20.12",
     "@playwright/test": "^1.65.2",
     "@sparticuz/chromium": "^131.0.1",
     "@types/node": "^20.17.9",
@@ -51,13 +66,13 @@
     "autoprefixer": "^10.4.20",
     "chrome-launcher": "^1.2.3",
     "eslint": "^9.39.5",
-    "eslint-config-next": "^16.5.0",
+    "eslint-config-next": "16.4.6",
     "lighthouse": "^12.8.2",
-    "pg": "^8.16.3",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.15",
     "tsx": "^4.19.2",
     "typescript": "^5.6.3",
-    "vitest": "^2.1.8"
+    "vitest": "^2.1.8",
+    "wrangler": "4.148.0"
   }
 }

@@ -1,40 +1,30 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { CopyButton } from "./copy-button";
+import {
+  AuditResult,
+  ColorsResult,
+  CreativesResult,
+  FontsResult,
+  LogoResult,
+  type AuditData,
+  type ColorsData,
+  type CreativesData,
+  type FontsData,
+  type LogoData,
+  type RepromptMeta,
+} from "./demo-results";
 
-type DemoTool = "pick_fonts" | "pick_colors";
+import type { DemoTool } from "@/lib/demo-tools";
 
-interface FontFamily {
-  family: string;
-  stack: string;
-  google_fonts_url: string;
-  category: string;
-}
-
-interface FontPair {
-  id: string;
-  heading: FontFamily;
-  body: FontFamily;
-  scale: { name: string; size: string; line_height: string; weight: number }[];
-  rationale: string;
-}
-
-interface Palette {
-  id: string;
-  name: string;
-  roles: Record<string, string>;
-  contrast: { pair: string; ratio: number; level: string }[];
-  wcag: { aa_text: boolean; worst_ratio: number };
-  rationale: string;
-}
-
-interface DemoResponse {
-  ok?: boolean;
-  data?: { pairs?: FontPair[]; palettes?: Palette[] };
-  error?: { message?: string };
-  meta?: { cached?: boolean; latency_ms?: number };
-}
+const TABS: { tool: DemoTool; label: string; blurb: string }[] = [
+  { tool: "design_logo", label: "Logo", blurb: "Logo concepts with lockups, app icon and favicon." },
+  { tool: "make_creatives", label: "Creatives", blurb: "Social and ad images at each placement's exact size." },
+  { tool: "pick_fonts", label: "Fonts", blurb: "A Google Fonts pairing and type scale." },
+  { tool: "pick_colors", label: "Colour", blurb: "A WCAG-checked palette with roles." },
+  { tool: "audit_page", label: "Audit", blurb: "Score a live page and get the next prompt." },
+];
 
 const VIBES = [
   "technical, bold, editorial",
@@ -44,56 +34,103 @@ const VIBES = [
   "institutional, trustworthy, clean",
 ];
 
-const PALETTE_ROLES = ["background", "surface", "accent", "secondary", "text", "textMuted"] as const;
+interface DemoResponse {
+  ok?: boolean;
+  data?: unknown;
+  error?: { message?: string };
+  meta?: { cached?: boolean; latency_ms?: number; reprompt?: RepromptMeta; demo?: { calls_remaining_today?: number } };
+}
 
-export function LiveDemo() {
-  const [tool, setTool] = useState<DemoTool>("pick_fonts");
+const FIELD =
+  "mt-1.5 w-full rounded-control border border-line/50 bg-background/60 px-3 py-2.5 text-sm text-ink outline-none focus:border-accent";
+
+/**
+ * The keyless live demo. With `only`, it is a single embedded tool (the free
+ * generator pages); without it, the homepage's tabbed tour of every tool.
+ */
+export function LiveDemo({ only }: { only?: DemoTool } = {}) {
+  const [tool, setTool] = useState<DemoTool>(only ?? "design_logo");
   const [vibe, setVibe] = useState(VIBES[0]);
   const [industry, setIndustry] = useState("developer tools");
+  const [brand, setBrand] = useState("Northwind");
+  const [headline, setHeadline] = useState("Ship invoices in one click");
+  const [cta, setCta] = useState("Start free");
+  const [url, setUrl] = useState("https://example.com");
   const [view, setView] = useState<"preview" | "json">("preview");
   const [loading, setLoading] = useState(false);
-  const [response, setResponse] = useState<DemoResponse | null>(null);
+  const [responses, setResponses] = useState<Partial<Record<DemoTool, DemoResponse>>>({});
   const [error, setError] = useState<string | null>(null);
-  const fontLink = useRef<HTMLLinkElement | null>(null);
+  const response = responses[tool] ?? null;
 
-  const pair = response?.data?.pairs?.[0];
-  const palette = response?.data?.palettes?.[0];
+  function body(): Record<string, unknown> {
+    switch (tool) {
+      case "pick_fonts":
+        return { vibe, industry, use_case: "landing", count: 1 };
+      case "pick_colors":
+        return { brand, mood: vibe, industry, scheme: "dark", count: 1 };
+      case "design_logo":
+        return { brand, industry, vibe, scheme: "light", count: 3 };
+      case "make_creatives":
+        return {
+          product: brand,
+          headline,
+          cta,
+          vibe,
+          industry,
+          scheme: "dark",
+          formats: ["og", "instagram_square", "instagram_story", "display_mrec"],
+          logo_symbol: "stack",
+        };
+      case "audit_page":
+        return { url, goal: "signup" };
+    }
+  }
+
+  // Load the exact Google Fonts URLs the result returns, so previews render in
+  // the real faces and weights.
+  const fontUrls = (() => {
+    const data = response?.data as Record<string, unknown> | undefined;
+    if (!data) return [];
+    if (tool === "pick_fonts") {
+      const pair = (data as { pairs?: { heading: { google_fonts_url: string }; body: { google_fonts_url: string } }[] }).pairs?.[0];
+      return pair ? [pair.heading.google_fonts_url, pair.body.google_fonts_url] : [];
+    }
+    if (tool === "design_logo") return ((data as LogoData).concepts ?? []).slice(0, 1).map((concept) => concept.font.google_fonts_url);
+    if (tool === "make_creatives") {
+      const font = (data as { brand?: { font?: { google_fonts_url: string } } }).brand?.font;
+      return font ? [font.google_fonts_url] : [];
+    }
+    return [];
+  })();
+  const fontKey = [...new Set(fontUrls.filter((href) => href.startsWith("https://fonts.googleapis.com/")))].join(" ");
 
   useEffect(() => {
-    if (!pair?.heading.google_fonts_url) return;
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = `${pair.heading.google_fonts_url}&family=${encodeURIComponent(
-      pair.body.family.replace(/ /g, "+"),
-    )}:wght@400;600`;
-    link.dataset.tasteDemo = "fonts";
-    document.head.appendChild(link);
-    if (fontLink.current) fontLink.current.remove();
-    fontLink.current = link;
-    return () => {
-      link.remove();
-    };
-  }, [pair?.heading.google_fonts_url, pair?.body.family]);
+    if (!fontKey) return;
+    const links = fontKey.split(" ").map((href) => {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = href;
+      document.head.appendChild(link);
+      return link;
+    });
+    return () => links.forEach((link) => link.remove());
+  }, [fontKey]);
 
-  async function run() {
+  async function run(event?: React.FormEvent) {
+    event?.preventDefault();
     setLoading(true);
     setError(null);
     try {
       const res = await fetch(`/api/demo/${tool}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          tool === "pick_fonts"
-            ? { vibe, industry, use_case: "landing", count: 1 }
-            : { brand: "Demo", mood: vibe, industry, scheme: "dark", count: 1 },
-        ),
+        body: JSON.stringify(body()),
       });
       const payload = (await res.json()) as DemoResponse;
       if (!res.ok) {
         setError(payload.error?.message ?? "The demo is unavailable right now.");
-        setResponse(null);
       } else {
-        setResponse(payload);
+        setResponses((current) => ({ ...current, [tool]: payload }));
         setView("preview");
       }
     } catch {
@@ -103,206 +140,153 @@ export function LiveDemo() {
     }
   }
 
+  const curl = `curl https://YOUR-TACT-ORIGIN/api/v1/${tool} \\
+  -H "Authorization: Bearer $TACT_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '${JSON.stringify(body()).replace(/'/g, "'\\''")}'`;
+  const active = TABS.find((tab) => tab.tool === tool)!;
+
   return (
-    <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
-      <div className="card p-5">
-        <p className="eyebrow">Live call</p>
-        <h3 className="mt-2 font-heading text-xl font-semibold tracking-tight">Try the real thing</h3>
-        <p className="mt-2 text-sm leading-relaxed text-muted">
-          No key needed. This runs the same code path paying customers hit, rate-limited per IP.
-        </p>
-
-        <div className="mt-5 space-y-3">
-          <div className="grid grid-cols-2 gap-2 rounded-full border border-line/40 p-1">
-            <button
-              type="button"
-              onClick={() => setTool("pick_fonts")}
-              className={`rounded-full px-3 py-1.5 font-mono text-[11px] uppercase tracking-wide transition ${
-                tool === "pick_fonts" ? "bg-accent text-accent-ink" : "text-muted hover:text-ink"
-              }`}
-            >
-              pick_fonts
-            </button>
-            <button
-              type="button"
-              onClick={() => setTool("pick_colors")}
-              className={`rounded-full px-3 py-1.5 font-mono text-[11px] uppercase tracking-wide transition ${
-                tool === "pick_colors" ? "bg-accent text-accent-ink" : "text-muted hover:text-ink"
-              }`}
-            >
-              pick_colors
-            </button>
-          </div>
-
-          <label className="block">
-            <span className="eyebrow">Brand vibe</span>
-            <select
-              value={vibe}
-              onChange={(event) => setVibe(event.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-line/50 bg-background/60 px-3 py-2.5 text-sm text-ink outline-none focus:border-accent"
-            >
-              {VIBES.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="block">
-            <span className="eyebrow">Industry</span>
-            <input
-              value={industry}
-              onChange={(event) => setIndustry(event.target.value)}
-              maxLength={60}
-              className="mt-1.5 w-full rounded-lg border border-line/50 bg-background/60 px-3 py-2.5 text-sm text-ink outline-none focus:border-accent"
-            />
-          </label>
-
-          <button type="button" onClick={run} disabled={loading} className="btn-primary w-full disabled:opacity-60">
-            {loading ? "Running…" : `Run ${tool}`}
+    <div className="space-y-4">
+      <div role="tablist" aria-label="Demo tool" className={`flex flex-wrap gap-2 ${only ? "hidden" : ""}`}>
+        {TABS.map((tab) => (
+          <button
+            key={tab.tool}
+            type="button"
+            role="tab"
+            aria-selected={tool === tab.tool}
+            onClick={() => {
+              setTool(tab.tool);
+              setError(null);
+            }}
+            className={`rounded-full border px-4 py-2 text-sm transition ${
+              tool === tab.tool ? "border-accent bg-accent text-accent-ink" : "border-line/50 text-muted hover:text-ink"
+            }`}
+          >
+            {tab.label}
           </button>
-          <p className="text-center font-mono text-[10px] uppercase tracking-wide text-muted">
-            POST /api/demo/{tool}
-          </p>
-        </div>
+        ))}
       </div>
 
-      <div className="card overflow-hidden">
-        <div className="flex items-center justify-between gap-3 border-b border-line/40 px-4 py-2.5">
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setView("preview")}
-              className={`rounded-md px-2.5 py-1 text-xs transition ${
-                view === "preview" ? "bg-elevated text-ink" : "text-muted hover:text-ink"
-              }`}
-            >
-              Preview
-            </button>
-            <button
-              type="button"
-              onClick={() => setView("json")}
-              className={`rounded-md px-2.5 py-1 text-xs transition ${
-                view === "json" ? "bg-elevated text-ink" : "text-muted hover:text-ink"
-              }`}
-            >
-              JSON
-            </button>
-          </div>
-          <div className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-wide text-muted">
-            {response?.meta?.cached ? <span>cache hit</span> : null}
-            {typeof response?.meta?.latency_ms === "number" ? <span>{response.meta.latency_ms}ms</span> : null}
-            {response ? <CopyButton value={JSON.stringify(response.data, null, 2)} label="Copy JSON" /> : null}
-          </div>
-        </div>
+      <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
+        <form onSubmit={run} className="card space-y-3 p-5">
+          <p className="eyebrow">Live call · {tool}</p>
+          <p className="text-sm leading-relaxed text-muted">{active.blurb} Same handler and schema as the paid API; no key needed.</p>
 
-        <div className="min-h-[360px] p-4">
-          {error ? (
-            <div className="flex h-full min-h-[320px] items-center justify-center px-6 text-center">
-              <p className="max-w-sm text-sm leading-relaxed text-danger">{error}</p>
-            </div>
-          ) : !response ? (
-            <div className="flex h-full min-h-[320px] flex-col items-center justify-center gap-3 text-center">
-              <span className="grid h-10 w-10 grid-cols-2 gap-1">
-                <span className="rounded bg-accent/70" />
-                <span className="rounded bg-accent/25" />
-                <span className="rounded bg-accent/25" />
-                <span className="rounded bg-accent/70" />
-              </span>
-              <p className="text-sm text-muted">Run a call to see the exact response your agent gets.</p>
-            </div>
-          ) : view === "json" ? (
-            <pre tabIndex={0} className="max-h-[440px] overflow-auto rounded-lg bg-background/80 p-4 font-mono text-[11.5px] leading-relaxed text-ink/85">
-              {JSON.stringify(response.data, null, 2)}
-            </pre>
-          ) : pair ? (
-            <div className="space-y-4">
-              <div className="rounded-xl border border-line/40 bg-background/50 p-6">
-                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted">
-                  {pair.heading.family} / {pair.body.family}
-                </p>
-                <p
-                  className="mt-3 text-4xl leading-[1.05] tracking-tight"
-                  style={{ fontFamily: pair.heading.stack, fontWeight: 500 }}
-                >
-                  Design that ships.
-                </p>
-                <p className="mt-3 max-w-md text-sm leading-relaxed text-muted" style={{ fontFamily: pair.body.stack }}>
-                  Body copy set in {pair.body.family} at 17px with a 1.65 line height. The pairing is{" "}
-                  {pair.heading.category} display against a {pair.body.category} body.
-                </p>
-                <div className="mt-5 flex gap-2">
-                  <span className="rounded-full bg-accent px-4 py-2 text-xs font-medium text-accent-ink">
-                    Start free
-                  </span>
-                  <span className="rounded-full border border-line/60 px-4 py-2 text-xs text-ink">Read the docs</span>
-                </div>
-              </div>
-              <div className="grid gap-2 sm:grid-cols-4">
-                {pair.scale.slice(0, 4).map((step) => (
-                  <div key={step.name} className="rounded-lg border border-line/30 bg-surface/60 px-3 py-2">
-                    <p className="font-mono text-[10px] uppercase tracking-wide text-muted">{step.name}</p>
-                    <p className="mt-1 font-mono text-[11px] text-ink/80">
-                      {step.size.replace("clamp", "").slice(0, 16) || step.size} / {step.line_height}
-                    </p>
-                  </div>
-                ))}
-              </div>
-              <p className="text-xs leading-relaxed text-muted">
-                <span className="text-ink">Why:</span> {pair.rationale}
-              </p>
-            </div>
-          ) : palette ? (
-            <div className="space-y-4">
-              <div className="overflow-hidden rounded-xl border border-line/40">
-                <div className="flex">
-                  {PALETTE_ROLES.map((role) => (
-                    <div
-                      key={role}
-                      className="h-24 flex-1"
-                      style={{ background: palette.roles[role] }}
-                      title={`${role}: ${palette.roles[role]}`}
-                    />
+          {tool === "audit_page" ? (
+            <label className="block">
+              <span className="eyebrow">Page URL</span>
+              <input type="url" required value={url} onChange={(e) => setUrl(e.target.value)} className={FIELD} spellCheck={false} />
+            </label>
+          ) : (
+            <>
+              {tool !== "pick_fonts" ? (
+                <label className="block">
+                  <span className="eyebrow">{tool === "make_creatives" ? "Product" : "Brand"}</span>
+                  <input required maxLength={40} value={brand} onChange={(e) => setBrand(e.target.value)} className={FIELD} />
+                </label>
+              ) : null}
+              {tool === "make_creatives" ? (
+                <>
+                  <label className="block">
+                    <span className="eyebrow">Headline</span>
+                    <input required minLength={3} maxLength={90} value={headline} onChange={(e) => setHeadline(e.target.value)} className={FIELD} />
+                  </label>
+                  <label className="block">
+                    <span className="eyebrow">Button</span>
+                    <input required minLength={2} maxLength={24} value={cta} onChange={(e) => setCta(e.target.value)} className={FIELD} />
+                  </label>
+                </>
+              ) : null}
+              <label className="block">
+                <span className="eyebrow">Brand vibe</span>
+                <select value={vibe} onChange={(e) => setVibe(e.target.value)} className={FIELD}>
+                  {VIBES.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
                   ))}
-                </div>
-                <div
-                  className="p-6"
-                  style={{ background: palette.roles.background, color: palette.roles.text }}
+                </select>
+              </label>
+              <label className="block">
+                <span className="eyebrow">Industry</span>
+                <input maxLength={60} value={industry} onChange={(e) => setIndustry(e.target.value)} className={FIELD} />
+              </label>
+            </>
+          )}
+
+          <button type="submit" disabled={loading} className="btn-primary w-full disabled:opacity-60">
+            {loading ? "Running…" : `Run ${active.label.toLowerCase()}`}
+          </button>
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[10px] uppercase tracking-wide text-muted">POST /api/demo/{tool}</span>
+            <CopyButton value={curl} label="Copy curl" />
+          </div>
+        </form>
+
+        <div className="card overflow-hidden">
+          <div className="flex items-center justify-between gap-3 border-b border-line/40 px-4 py-2.5">
+            <div role="group" aria-label="Response view" className="flex items-center gap-1">
+              {(["preview", "json"] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={view === option}
+                  onClick={() => setView(option)}
+                  className={`rounded-control px-2.5 py-1 text-xs capitalize transition ${
+                    view === option ? "bg-elevated text-ink" : "text-muted hover:text-ink"
+                  }`}
                 >
-                  <p className="font-mono text-[10px] uppercase tracking-[0.16em]" style={{ color: palette.roles.textMuted }}>
-                    {palette.name}
-                  </p>
-                  <p className="mt-2 text-2xl tracking-tight">Accessible by default.</p>
-                  <p className="mt-2 max-w-sm text-sm leading-relaxed" style={{ color: palette.roles.textMuted }}>
-                    Every returned text pair passes WCAG AA. Worst ratio: {palette.wcag.worst_ratio}:1.
-                  </p>
-                  <span
-                    className="mt-4 inline-block rounded-full px-4 py-2 text-xs font-medium"
-                    style={{ background: palette.roles.accent, color: palette.roles.accentText }}
-                  >
-                    Primary action
-                  </span>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {PALETTE_ROLES.map((role) => (
-                  <div key={role} className="flex items-center gap-2 rounded-lg border border-line/30 px-2.5 py-2">
-                    <span
-                      className="h-4 w-4 shrink-0 rounded-sm border border-line/40"
-                      style={{ background: palette.roles[role] }}
-                    />
-                    <span className="truncate font-mono text-[10.5px] text-muted">
-                      {role} {palette.roles[role]}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <p className="text-xs leading-relaxed text-muted">
-                <span className="text-ink">Why:</span> {palette.rationale}
-              </p>
+                  {option === "json" ? "JSON" : "Preview"}
+                </button>
+              ))}
             </div>
-          ) : null}
+            <div className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-wide text-muted">
+              {response?.meta?.cached ? <span>cache hit</span> : null}
+              {typeof response?.meta?.latency_ms === "number" ? <span>{response.meta.latency_ms}ms</span> : null}
+              {typeof response?.meta?.demo?.calls_remaining_today === "number" ? (
+                <span className="hidden sm:inline">{response.meta.demo.calls_remaining_today} left today</span>
+              ) : null}
+              {response ? <CopyButton value={JSON.stringify(response.data, null, 2)} label="Copy JSON" /> : null}
+            </div>
+          </div>
+
+          <div className="min-h-[380px] p-4">
+            <p role="status" aria-live="polite" className="sr-only">
+              {loading ? "Running the demo call…" : response ? "Demo result updated." : ""}
+            </p>
+            {error ? (
+              <div className="flex min-h-[340px] items-center justify-center px-6 text-center">
+                <p role="alert" className="max-w-sm text-sm leading-relaxed text-danger">
+                  {error}
+                </p>
+              </div>
+            ) : !response ? (
+              <div className="flex min-h-[340px] flex-col items-center justify-center gap-3 text-center">
+                <span className="grid h-10 w-10 grid-cols-2 gap-1" aria-hidden="true">
+                  <span className="rounded-sm bg-accent/70" />
+                  <span className="rounded-sm bg-accent/25" />
+                  <span className="rounded-sm bg-accent/25" />
+                  <span className="rounded-sm bg-accent/70" />
+                </span>
+                <p className="text-sm text-muted">Run a call to see the exact response your agent gets.</p>
+              </div>
+            ) : view === "json" ? (
+              <pre tabIndex={0} className="max-h-[520px] overflow-auto rounded-control bg-background/80 p-4 font-mono text-[11.5px] leading-relaxed text-ink/85">
+                {JSON.stringify(response.data, null, 2)}
+              </pre>
+            ) : tool === "pick_fonts" ? (
+              <FontsResult data={response.data as FontsData} />
+            ) : tool === "pick_colors" ? (
+              <ColorsResult data={response.data as ColorsData} />
+            ) : tool === "design_logo" ? (
+              <LogoResult data={response.data as LogoData} brand={brand} />
+            ) : tool === "make_creatives" ? (
+              <CreativesResult data={response.data as CreativesData} />
+            ) : (
+              <AuditResult data={response.data as AuditData} reprompt={response.meta?.reprompt} />
+            )}
+          </div>
         </div>
       </div>
     </div>

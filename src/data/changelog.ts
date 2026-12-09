@@ -1,0 +1,199 @@
+/**
+ * The product changelog: one source for /changelog, /changelog.xml and the
+ * generated CHANGELOG.md (`npm run changelog`; a test fails if it is stale).
+ * Newest first. Write entries for the people who use the API, not for us.
+ */
+
+export type ChangeKind = "added" | "improved" | "fixed" | "security";
+
+export interface ChangelogEntry {
+  /** Release date, YYYY-MM-DD. Also the anchor id. */
+  date: string;
+  title: string;
+  summary: string;
+  changes: { kind: ChangeKind; text: string }[];
+}
+
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    date: "2026-12-09",
+    title: "1,152 audited templates, Studio and remix",
+    summary:
+      "A browsable library of finished pages, a shared workspace where you and your agent edit the same page, and a remix that rebuilds an existing site in a new style.",
+    changes: [
+      {
+        kind: "added",
+        text: "A template library of 1,152 pages across 16 page types, 24 industries and three styles. Every template is generated from the same palette and font engines as the API, scored by audit_page, and published only at grade A or B (the weakest is 81/100). Browse, filter and preview them at /templates.",
+      },
+      {
+        kind: "added",
+        text: "Studio: a project workspace for a whole page, with a live preview. You edit copy, colours, section order and page type in the browser; your agent creates and edits the same project over MCP with list_templates, create_project, get_project, update_project, export_project and list_projects. Each change lands as a small patch, so your edit and your agent's edit to different fields both survive, and the activity feed says who changed what.",
+      },
+      {
+        kind: "added",
+        text: "Remix: give Studio or remix_site a URL (or pasted HTML) and Tact keeps its headline, calls to action, features, steps, FAQs, pricing and brand colour, drops the sections it has nothing to fill, and rebuilds the page as an editable project in a new style. Scripts, markup and images from the source are never copied.",
+      },
+      {
+        kind: "added",
+        text: "Project export: any Studio project becomes one self-contained HTML file with inline CSS and no JavaScript, from the browser, REST at /api/v1/projects/{id}/html, or the export_project MCP tool.",
+      },
+      {
+        kind: "improved",
+        text: "Every template page has a live preview, its audit grade and score, its palette and fonts, and a copy-ready agent prompt. The sitemap lists the whole library.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-08",
+    title: "Logos, ad creatives, guided prompts and reprompting",
+    summary:
+      "Two new tools make brand assets as files, agents get a full brief for common jobs, and every audit now ends with the exact next instruction — including when to stop.",
+    changes: [
+      {
+        kind: "added",
+        text: "design_logo: logo concepts as SVG — a geometric symbol, monogram or wordmark — each with a mark, horizontal and stacked lockups, a 512px app icon, a favicon, a one-colour version and usage rules. Colours and type come from the same engines as pick_colors and pick_fonts, and every mark is contrast-checked.",
+      },
+      {
+        kind: "added",
+        text: "make_creatives: social and ad images as SVG at each placement's exact size (Open Graph, X, LinkedIn, Instagram square and story, Reddit, and three Google Display sizes), with safe zones and contrast, length and truncation checks. Copy comes only from your own words.",
+      },
+      {
+        kind: "added",
+        text: "A rebuilt live demo: logo, creatives, fonts, colour and a live page audit with its reprompt, rendered visually with downloads and a copy-as-curl for each call.",
+      },
+      {
+        kind: "added",
+        text: "Free logo maker and ad creative generator pages, plus About, Contact and Security pages, and a footer that links every page.",
+      },
+      {
+        kind: "added",
+        text: "A paid-plan waitlist on /pricing while checkout is closed, and a contact form; both are stored for the operator, who can review and export them as CSV.",
+      },
+      {
+        kind: "added",
+        text: "Nine workflow prompts — build_landing_page, waitlist_page, redesign_page, fix_audit_findings, brand_identity, brand_system, launch_creatives, conversion_copy and reprompt. Each names the tools to call in order, a definition of done and the rules that keep agents from inventing proof. They are MCP prompts (slash commands in Claude Code), REST at /api/v1/prompts, and a page at /prompts.",
+      },
+      {
+        kind: "added",
+        text: "Reprompting. audit_page and verify_fix responses carry meta.reprompt: up to five fixes in priority order, a check for each, and a status — done, retry, revert, fix_input or escalate. A three-attempt budget ends stuck loops with a report to the user. Also available as POST /api/v1/reprompt and the reprompt MCP prompt.",
+      },
+      {
+        kind: "added",
+        text: "Saved prompts. Keep up to 50 of your own briefs in the dashboard; your agent sees them as my_<name> prompts over MCP and at /api/v1/prompts with your key.",
+      },
+      { kind: "added", text: "This changelog, with an RSS feed at /changelog.xml." },
+      {
+        kind: "added",
+        text: "A \"Made with Tact\" showcase on the homepage: three sample brands' logos, app icons and ads, rendered live from design_logo and make_creatives.",
+      },
+      { kind: "improved", text: "The free logo maker, ad creative generator and landing page audit pages now run the tool inline, with no key." },
+      { kind: "improved", text: "API docs trim long example values (SVG files, CSS), cutting the page by about a fifth." },
+      { kind: "fixed", text: "audit_page no longer counts hidden spam-trap (honeypot) fields when it judges whether a form is too long." },
+      {
+        kind: "improved",
+        text: "Tact now runs on Cloudflare's edge through Freebuff Sites, with the same database, accounts and keys.",
+      },
+      { kind: "fixed", text: "The sign-in page description still mentioned one-time email codes; it now says email and password." },
+    ],
+  },
+  {
+    date: "2026-12-07",
+    title: "Campaign attribution and a client-IP fix",
+    summary: "Know which campaign produced each account, without tracking anyone who has not opted in.",
+    changes: [
+      {
+        kind: "added",
+        text: "First-touch campaign attribution. After analytics consent, one first-party cookie remembers the campaign labels that brought a visitor, and the account keeps them once. Declining sets nothing and removes an existing cookie.",
+      },
+      {
+        kind: "security",
+        text: "Per-IP limits now use the address the proxy appended, not the first X-Forwarded-For entry, which a client can set.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-05",
+    title: "Production on Postgres, passwords and account deletion",
+    summary: "Accounts, keys and usage live in Postgres, and you can delete your account yourself.",
+    changes: [
+      { kind: "added", text: "Email and password sign-in." },
+      {
+        kind: "added",
+        text: "Self-serve account deletion: keys are revoked immediately, usage and billing rows are removed, and the address cannot silently re-register.",
+      },
+      {
+        kind: "improved",
+        text: "A Postgres store with versioned migrations applied on deploy; quota reservations stay atomic under concurrent calls.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-04",
+    title: "A site designed by its own API",
+    summary: "Tact's own type, colour, spacing and section order now come from one design_page call.",
+    changes: [
+      { kind: "improved", text: "Renamed to Tact. API keys start with tct_live_ and the MCP server is named tact." },
+      {
+        kind: "improved",
+        text: "Accessibility pass: skip link, focus management, no horizontal scroll at 375px, and zero axe violations on every public page.",
+      },
+    ],
+  },
+  {
+    date: "2026-12-03",
+    title: "design_page, verify_fix and first-call activation",
+    summary: "One call for a whole page spec, and proof that a fix actually worked.",
+    changes: [
+      {
+        kind: "added",
+        text: "design_page: section order, fonts and type scale, a WCAG-checked palette, spacing, CSS variables, a Tailwind theme and section classes from one brief.",
+      },
+      {
+        kind: "added",
+        text: "verify_fix: audits a baseline and the current page and reports which findings were resolved, which persist and which are new.",
+      },
+      { kind: "added", text: "A dashboard flow from a new key to a completed first call, and a live deployment status page." },
+      { kind: "improved", text: "Only completed calls count against quota; a failed call never costs you one." },
+    ],
+  },
+  {
+    date: "2026-12-02",
+    title: "Launch",
+    summary: "Design and conversion intelligence for coding agents, over MCP and REST with one key.",
+    changes: [
+      {
+        kind: "added",
+        text: "pick_fonts, pick_colors, optimize_copy, choose_images, get_layout_patterns and audit_page, each returning structured JSON.",
+      },
+      { kind: "added", text: "50 free calls a month, with Pro and Builder plans for more." },
+      { kind: "added", text: "OpenAPI, llms.txt and a public tool catalogue at /api/v1 so agents can discover everything without a key." },
+    ],
+  },
+];
+
+export const CHANGE_LABELS: Record<ChangeKind, string> = {
+  added: "Added",
+  improved: "Improved",
+  fixed: "Fixed",
+  security: "Security",
+};
+
+/** CHANGELOG.md, generated so the repository and the site never disagree. */
+export function changelogMarkdown(entries: ChangelogEntry[] = CHANGELOG): string {
+  const lines = [
+    "# Changelog",
+    "",
+    "<!-- Generated from src/data/changelog.ts by `npm run changelog`. Edit that file, not this one. -->",
+    "",
+    "Product changes to Tact, newest first. Also at /changelog and /changelog.xml.",
+  ];
+  for (const entry of entries) {
+    lines.push("", `## ${entry.date} — ${entry.title}`, "", entry.summary);
+    for (const kind of Object.keys(CHANGE_LABELS) as ChangeKind[]) {
+      const items = entry.changes.filter((change) => change.kind === kind);
+      if (items.length === 0) continue;
+      lines.push("", `### ${CHANGE_LABELS[kind]}`, "", ...items.map((change) => `- ${change.text}`));
+    }
+  }
+  return `${lines.join("\n")}\n`;
+}

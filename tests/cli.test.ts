@@ -90,13 +90,13 @@ interface CliResult {
 function runCli(args: string[], env: Record<string, string> = {}, direct = false): Promise<CliResult> {
   return new Promise((resolve) => {
     const child = direct
-      ? spawn(join(ROOT, "bin/taste.mjs"), args, {
+      ? spawn(join(ROOT, "bin/tact.mjs"), args, {
           cwd: ROOT,
-          env: { ...process.env, TASTE_BASE_URL: baseUrl, TASTE_API_KEY: "", ...env },
+          env: { ...process.env, TACT_BASE_URL: baseUrl, TACT_API_KEY: "", ...env },
         })
-      : spawn(process.execPath, ["bin/taste.mjs", ...args], {
+      : spawn(process.execPath, ["bin/tact.mjs", ...args], {
           cwd: ROOT,
-          env: { ...process.env, TASTE_BASE_URL: baseUrl, TASTE_API_KEY: "", ...env },
+          env: { ...process.env, TACT_BASE_URL: baseUrl, TACT_API_KEY: "", ...env },
         });
     let stdout = "";
     let stderr = "";
@@ -122,7 +122,7 @@ function jsonBody(result: CliResult): Record<string, unknown> {
   return JSON.parse(result.stdout) as Record<string, unknown>;
 }
 
-describe("taste CLI", () => {
+describe("tact CLI", () => {
   it("lists the catalogue without an API key", async () => {
     const result = await runCli(["tools"]);
 
@@ -142,7 +142,7 @@ describe("taste CLI", () => {
 
   it("calls a tool with a bearer key and the parsed input", async () => {
     const result = await runCli(["call", "pick_fonts", "--input", '{"vibe":"technical, editorial"}'], {
-      TASTE_API_KEY: "tsk_test_key",
+      TACT_API_KEY: "tsk_test_key",
     });
 
     expect(result.status).toBe(0);
@@ -152,11 +152,11 @@ describe("taste CLI", () => {
   });
 
   it("reads the request body from --input-file", async () => {
-    const directory = mkdtempSync(join(tmpdir(), "taste-cli-"));
+    const directory = mkdtempSync(join(tmpdir(), "tact-cli-"));
     const file = join(directory, "input.json");
     writeFileSync(file, JSON.stringify({ industry: "fintech" }));
     try {
-      const result = await runCli(["call", "pick_fonts", "--input-file", file], { TASTE_API_KEY: "tsk_test_key" });
+      const result = await runCli(["call", "pick_fonts", "--input-file", file], { TACT_API_KEY: "tsk_test_key" });
 
       expect(result.status).toBe(0);
       expect(JSON.parse(seen.body ?? "{}")).toEqual({ industry: "fintech" });
@@ -169,11 +169,11 @@ describe("taste CLI", () => {
     const result = await runCli(["call", "pick_fonts", "--input", "{}"]);
 
     expect(result.status).toBe(2);
-    expect(result.stderr).toContain("TASTE_API_KEY");
+    expect(result.stderr).toContain("TACT_API_KEY");
   });
 
   it("rejects invalid JSON before making a request", async () => {
-    const result = await runCli(["call", "pick_fonts", "--input", "{not json"], { TASTE_API_KEY: "tsk_test_key" });
+    const result = await runCli(["call", "pick_fonts", "--input", "{not json"], { TACT_API_KEY: "tsk_test_key" });
 
     expect(result.status).toBe(2);
     expect(result.stderr).toContain("not valid JSON");
@@ -182,7 +182,7 @@ describe("taste CLI", () => {
 
   it("rejects both --input and --input-file", async () => {
     const result = await runCli(["call", "pick_fonts", "--input", "{}", "--input-file", "x.json"], {
-      TASTE_API_KEY: "tsk_test_key",
+      TACT_API_KEY: "tsk_test_key",
     });
 
     expect(result.status).toBe(2);
@@ -212,7 +212,7 @@ describe("taste CLI", () => {
   });
 
   it("returns 1 for an unknown tool response", async () => {
-    const result = await runCli(["call", "nope", "--input", "{}"], { TASTE_API_KEY: "tsk_test_key" });
+    const result = await runCli(["call", "nope", "--input", "{}"], { TACT_API_KEY: "tsk_test_key" });
 
     expect(result.status).toBe(1);
     expect(result.stdout).toContain("not_found");

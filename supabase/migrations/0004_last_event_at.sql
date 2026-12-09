@@ -1,4 +1,4 @@
--- Taste — subscription event watermark
+-- Tact — subscription event watermark
 -- Run after 0003_checkout_locks.sql.
 --
 -- Webhook handlers compare Stripe's event.created against this column, not

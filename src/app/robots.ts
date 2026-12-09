@@ -9,7 +9,7 @@ export default function robots(): MetadataRoute.Robots {
         userAgent: "*",
         allow: "/",
         // Private account surfaces, the API itself and the sign-in page.
-        disallow: ["/dashboard", "/api/", "/login"],
+        disallow: ["/dashboard", "/admin", "/studio", "/api/", "/login"],
       },
     ],
     sitemap: `${base}/sitemap.xml`,

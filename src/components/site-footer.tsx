@@ -1,107 +1,107 @@
 import Link from "next/link";
 import { SEO_PAGES, seoPath } from "@/content/seo-pages";
+import brand from "@/data/brand.generated.json";
 import { ConsentSettingsButton } from "./analytics-consent";
+
+type FooterLink = { href: string; label: string; raw?: boolean };
+
+const COLUMNS: { title: string; links: FooterLink[] }[] = [
+  {
+    title: "Product",
+    links: [
+      { href: "/#tools", label: "Tools" },
+      { href: "/templates", label: "Templates" },
+      { href: "/studio", label: "Studio" },
+      { href: "/#demo", label: "Live demo" },
+      { href: "/pricing", label: "Pricing" },
+      { href: "/pricing#waitlist", label: "Waitlist" },
+      { href: "/prompts", label: "Prompts" },
+      { href: "/changelog", label: "Changelog" },
+      { href: "/dashboard", label: "Dashboard" },
+    ],
+  },
+  {
+    title: "Free tools",
+    links: SEO_PAGES.map((page) => ({ href: seoPath(page.slug), label: page.label })),
+  },
+  {
+    title: "Developers",
+    links: [
+      { href: "/docs", label: "Documentation" },
+      { href: "/docs#mcp", label: "MCP setup" },
+      { href: "/docs#authentication", label: "Authentication" },
+      { href: "/docs#errors", label: "Errors & limits" },
+      // JSON and text endpoints, not pages: plain anchors avoid an RSC navigation.
+      { href: "/api/v1", label: "API catalogue", raw: true },
+      { href: "/openapi.json", label: "OpenAPI", raw: true },
+      { href: "/llms.txt", label: "llms.txt", raw: true },
+      { href: "/status", label: "Status" },
+    ],
+  },
+  {
+    title: "Company",
+    links: [
+      { href: "/about", label: "About" },
+      { href: "/blog", label: "Blog" },
+      { href: "/contact", label: "Contact" },
+      { href: "/security", label: "Security" },
+      { href: "/privacy", label: "Privacy policy" },
+      { href: "/terms", label: "Terms of service" },
+      { href: "/changelog.xml", label: "RSS", raw: true },
+    ],
+  },
+];
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-line/30">
-      <div className="container-page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-5">
+    <footer className="border-t border-line/40">
+      <div className="container-page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.3fr_repeat(4,minmax(0,1fr))]">
         <div>
-          <p className="font-heading text-lg font-semibold tracking-tight">taste</p>
-          <p className="mt-3 max-w-[24ch] text-sm leading-relaxed text-muted">
-            Design and conversion intelligence for AI agents.
+          <p className="font-heading text-2xl leading-none tracking-tight">tact</p>
+          <p className="mt-4 max-w-[26ch] text-sm leading-relaxed text-muted">
+            Design judgement for AI agents. Structured decisions, measured contrast, one key.
           </p>
-          <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
-            MCP · REST · JSON
+          <p className="mt-4 max-w-[30ch] text-xs leading-relaxed text-muted">
+            Tokens from one <code className="font-mono text-[11px] text-ink">design_page</code> brief:{" "}
+            {brand.font.heading.family} / {brand.font.body.family} on {brand.palette.name}.{" "}
+            <Link href="/about" className="link-underline">
+              Designed by itself
+            </Link>
+            .
           </p>
+          <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.16em] text-muted">MCP · REST · JSON</p>
         </div>
 
-        <div>
-          <p className="eyebrow">Product</p>
-          <ul className="mt-4 space-y-2.5 text-sm text-muted">
-            <li>
-              <Link href="/#tools" className="transition hover:text-ink">
-                Tools
-              </Link>
-            </li>
-            <li>
-              <Link href="/pricing" className="transition hover:text-ink">
-                Pricing
-              </Link>
-            </li>
-            <li>
-              <Link href="/blog" className="transition hover:text-ink">
-                Blog
-              </Link>
-            </li>
-            <li>
-              <Link href="/docs" className="transition hover:text-ink">
-                Documentation
-              </Link>
-            </li>
-            <li>
-              <Link href="/dashboard" className="transition hover:text-ink">
-                Dashboard
-              </Link>
-            </li>
-          </ul>
-        </div>
-
-        <div>
-          <p className="eyebrow">Free tools</p>
-          <ul className="mt-4 space-y-2.5 text-sm text-muted">
-            {SEO_PAGES.map((page) => (
-              <li key={page.slug}>
-                <Link href={seoPath(page.slug)} className="transition hover:text-ink">
-                  {page.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div>
-          <p className="eyebrow">Developers</p>
-          <ul className="mt-4 space-y-2.5 text-sm text-muted">
-            <li>
-              <Link href="/docs#mcp" className="transition hover:text-ink">
-                MCP setup
-              </Link>
-            </li>
-            <li>
-              <Link href="/docs#authentication" className="transition hover:text-ink">
-                Authentication
-              </Link>
-            </li>
-            <li>
-              <Link href="/docs#errors" className="transition hover:text-ink">
-                Errors &amp; limits
-              </Link>
-            </li>
-            <li>
-              {/* A JSON endpoint, not a page: a plain anchor avoids an RSC navigation. */}
-              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-              <a href="/api/v1" className="transition hover:text-ink">
-                API catalogue
-              </a>
-            </li>
-          </ul>
-        </div>
-
-        <div>
-          <p className="eyebrow">Built with Taste</p>
-          <p className="mt-4 text-sm leading-relaxed text-muted">
-            This site&apos;s pairing is{" "}
-            <span className="text-ink">Space Grotesk / Inter</span> and its palette is{" "}
-            <span className="text-ink">Signal Lime</span> — straight from{" "}
-            <code className="font-mono text-[12px] text-ink">pick_fonts</code> and{" "}
-            <code className="font-mono text-[12px] text-ink">pick_colors</code>.
-          </p>
-        </div>
+        {COLUMNS.map((column) => (
+          <nav key={column.title} aria-label={column.title}>
+            <p className="eyebrow">{column.title}</p>
+            <ul className="mt-4 space-y-2.5 text-sm text-muted">
+              {column.links.map((link) => (
+                <li key={link.href}>
+                  {link.raw ? (
+                    <a href={link.href} className="transition hover:text-ink">
+                      {link.label}
+                    </a>
+                  ) : (
+                    <Link href={link.href} className="transition hover:text-ink">
+                      {link.label}
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
       </div>
-      <div className="container-page flex flex-col gap-3 border-t border-line/30 py-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
-        <p>© {new Date().getFullYear()} Taste. All rights reserved.</p>
+      <div className="container-page flex flex-col gap-3 border-t border-line/40 py-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
+        <p>© {new Date().getFullYear()} Tact. All rights reserved.</p>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono">
+          <Link href="/terms" className="transition hover:text-ink">
+            terms
+          </Link>
+          <span aria-hidden="true" className="text-line">
+            /
+          </span>
           <Link href="/privacy" className="transition hover:text-ink">
             privacy
           </Link>

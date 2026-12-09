@@ -13,22 +13,22 @@ export default function GlobalError({
   reset: () => void;
 }) {
   const mono = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
-  const heading = '"Space Grotesk", ui-sans-serif, system-ui, sans-serif';
+  const heading = '"Instrument Serif", Georgia, "Times New Roman", serif';
   const body = '"Inter", ui-sans-serif, system-ui, sans-serif';
 
   return (
     <html lang="en">
       <head>
-        <title>Something broke · Taste</title>
+        <title>Something broke · Tact</title>
         <meta name="robots" content="noindex" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <style>{`
           @font-face {
-            font-family: "Space Grotesk";
+            font-family: "Instrument Serif";
             font-style: normal;
-            font-weight: 400 700;
+            font-weight: 400;
             font-display: swap;
-            src: url("/fonts/space-grotesk-latin.woff2") format("woff2");
+            src: url("/fonts/instrument-serif-latin.woff2") format("woff2");
           }
           @font-face {
             font-family: "Inter";
@@ -40,19 +40,19 @@ export default function GlobalError({
           :root { color-scheme: dark; }
           * { box-sizing: border-box; }
           body {
-            margin: 0; min-height: 100vh; background: #0A0B0C; color: #F3F4EF;
+            margin: 0; min-height: 100vh; background: #0C0A09; color: #FAFAF9;
             font-family: ${body}; -webkit-font-smoothing: antialiased;
           }
           .wrap { max-width: 1152px; margin: 0 auto; padding: 96px 24px; }
-          .eyebrow { font-family: ${mono}; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: #A6ABA2; }
-          .code { font-family: ${heading}; font-weight: 600; font-size: clamp(72px, 16vw, 144px); line-height: .85; letter-spacing: -.04em; color: #D8F45C; margin: 12px 0 0; }
+          .eyebrow { font-family: ${mono}; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: #A8A29E; }
+          .code { font-family: ${heading};  font-weight: 400; font-size: clamp(72px, 16vw, 144px); line-height: .85; letter-spacing: -.04em; color: #FAFAF9; margin: 12px 0 0; }
           h1 { font-family: ${heading}; font-size: 36px; line-height: 1.1; letter-spacing: -.03em; margin: 28px 0 0; }
-          p { max-width: 560px; color: #A6ABA2; line-height: 1.65; font-size: 16px; }
+          p { max-width: 560px; color: #A8A29E; line-height: 1.65; font-size: 16px; }
           .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
-          a, button { font: inherit; border-radius: 999px; padding: 12px 20px; cursor: pointer; text-decoration: none; }
-          .primary { background: #D8F45C; color: #0A0B0C; border: 1px solid #D8F45C; font-weight: 500; }
-          .ghost { background: transparent; color: #F3F4EF; border: 1px solid #57616B; }
-          .digest { font-family: ${mono}; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #A6ABA2; margin-top: 16px; }
+          a, button { font: inherit; border-radius: 12px; padding: 12px 20px; cursor: pointer; text-decoration: none; }
+          .primary { background: #FAFAF9; color: #0C0A09; border: 1px solid #FAFAF9; font-weight: 500; }
+          .ghost { background: transparent; color: #FAFAF9; border: 1px solid #665D57; }
+          .digest { font-family: ${mono}; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #A8A29E; margin-top: 16px; }
           .links { margin-top: 48px; padding-top: 24px; border-top: 1px solid rgba(87,97,107,.4); font-family: ${mono}; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; display: flex; gap: 24px; }
         `}</style>
       </head>

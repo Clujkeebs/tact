@@ -1,18 +1,39 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-type Mode = "supabase" | "dev" | "unconfigured";
+type Mode = "supabase" | "access" | "password" | "dev" | "unconfigured";
 
-export function LoginForm({ mode, next }: { mode: Mode; next: string }) {
+export function LoginForm({ mode, next, supportEmail }: { mode: Mode; next: string; supportEmail: string }) {
+  const isAccess = mode === "access";
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
-  const [step, setStep] = useState<"email" | "code">("email");
+  const [password, setPassword] = useState("");
+  const [existing, setExisting] = useState(false);
+  const [step, setStep] = useState<"email" | "code" | "password">("email");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const codeRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  // The second field only exists after the first response, so focus it once it
+  // renders instead of leaving focus on a disabled input.
+  useEffect(() => {
+    if (step === "code") codeRef.current?.focus();
+    if (step === "password") passwordRef.current?.focus();
+  }, [step]);
+
+  function fail(text: string) {
+    setError(text);
+    // Put the caret back in the field the error is about; the alert announces
+    // the message and the input's aria-describedby points at it.
+    const field = step === "code" ? codeRef : step === "password" ? passwordRef : emailRef;
+    field.current?.focus();
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -23,17 +44,20 @@ export function LoginForm({ mode, next }: { mode: Mode; next: string }) {
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(step === "code" ? { email, code } : { email }),
+        body: JSON.stringify(
+          step === "code" ? { email, code } : step === "password" ? { email, password } : { email },
+        ),
       });
       const payload = (await response.json()) as {
         ok?: boolean;
         step?: string;
+        existing?: boolean;
         next?: string;
         message?: string;
         error?: { message?: string };
       };
       if (!response.ok || !payload.ok) {
-        setError(payload.error?.message ?? "Something went wrong.");
+        fail(payload.error?.message ?? "Something went wrong. Try again.");
         return;
       }
       if (payload.step === "code") {
@@ -41,10 +65,16 @@ export function LoginForm({ mode, next }: { mode: Mode; next: string }) {
         setMessage(payload.message ?? "Check your email for a code.");
         return;
       }
+      if (payload.step === "password") {
+        setExisting(payload.existing === true);
+        setStep("password");
+        setMessage(payload.message ?? "Enter your password.");
+        return;
+      }
       router.push(payload.next ?? next);
       router.refresh();
     } catch {
-      setError("Network error. Try again.");
+      fail("Network error. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -52,7 +82,7 @@ export function LoginForm({ mode, next }: { mode: Mode; next: string }) {
 
   if (mode === "unconfigured") {
     return (
-      <div className="rounded-xl border border-line/40 bg-surface/60 p-5 text-sm leading-relaxed text-muted">
+      <div className="rounded-card border border-line/40 bg-surface/60 p-5 text-sm leading-relaxed text-muted">
         <p className="font-medium text-ink">Sign-in is not configured.</p>
         <p className="mt-2">
           Set <code className="font-mono text-ink">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
@@ -64,48 +94,119 @@ export function LoginForm({ mode, next }: { mode: Mode; next: string }) {
     );
   }
 
+  const errorProps = error ? { "aria-invalid": true as const, "aria-describedby": "login-error" } : {};
+
   return (
     <form onSubmit={submit} className="space-y-4">
       <label className="block">
         <span className="eyebrow">Email</span>
         <input
+          ref={emailRef}
+          id="login-email"
+          name="email"
           type="email"
           required
           autoComplete="email"
+          autoCapitalize="none"
+          spellCheck={false}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          disabled={step === "code"}
+          disabled={step !== "email"}
           placeholder="you@company.com"
-          className="mt-1.5 w-full rounded-lg border border-line/50 bg-background/60 px-3.5 py-3 text-sm text-ink outline-none transition focus:border-accent disabled:opacity-60"
+          className="mt-1.5 w-full rounded-control border border-line/50 bg-background/60 px-3.5 py-3 text-sm text-ink outline-none transition focus:border-accent disabled:opacity-60"
+          {...errorProps}
         />
       </label>
 
       {step === "code" ? (
         <label className="block">
-          <span className="eyebrow">Code from your email</span>
+          <span className="eyebrow">{isAccess ? "Access code" : "Code from your email"}</span>
           <input
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="[0-9]*"
-            maxLength={10}
+            ref={codeRef}
+            id="login-code"
+            name="code"
+            type={isAccess ? "password" : "text"}
+            inputMode={isAccess ? "text" : "numeric"}
+            autoComplete={isAccess ? "off" : "one-time-code"}
+            pattern={isAccess ? undefined : "[0-9]*"}
+            maxLength={isAccess ? 128 : 10}
             required
             value={code}
-            onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
-            placeholder="123456"
-            className="mt-1.5 w-full rounded-lg border border-line/50 bg-background/60 px-3.5 py-3 font-mono text-lg tracking-[0.35em] text-ink outline-none transition focus:border-accent"
+            onChange={(event) => setCode(isAccess ? event.target.value : event.target.value.replace(/\D/g, ""))}
+            placeholder={isAccess ? "Private access code" : "123456"}
+            className={`mt-1.5 w-full rounded-control border border-line/50 bg-background/60 px-3.5 py-3 text-ink outline-none transition focus:border-accent ${
+              isAccess ? "font-mono text-sm" : "font-mono text-lg tracking-[0.35em]"
+            }`}
+            {...errorProps}
+          />
+        </label>
+      ) : null}
+
+      {step === "password" ? (
+        <label className="block">
+          <span className="eyebrow">{existing ? "Password" : "Choose a password"}</span>
+          <input
+            ref={passwordRef}
+            id="login-password"
+            name="password"
+            type="password"
+            autoComplete={existing ? "current-password" : "new-password"}
+            minLength={existing ? undefined : 10}
+            maxLength={200}
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder={existing ? "Your password" : "10+ characters"}
+            className="mt-1.5 w-full rounded-control border border-line/50 bg-background/60 px-3.5 py-3 text-sm text-ink outline-none transition focus:border-accent"
+            {...errorProps}
           />
         </label>
       ) : null}
 
       <button type="submit" disabled={loading} className="btn-primary w-full disabled:opacity-60">
-        {loading ? "Working…" : step === "code" ? "Verify code" : mode === "dev" ? "Continue" : "Email me a code"}
+        {loading
+          ? "Working…"
+          : step === "code"
+            ? isAccess
+              ? "Unlock account"
+              : "Verify code"
+            : step === "password"
+              ? existing
+                ? "Sign in"
+                : "Create account"
+              : mode === "dev"
+                ? "Sign in"
+                : isAccess || mode === "password"
+                  ? "Continue"
+                  : "Email me a code"}
       </button>
 
-      {message ? <p className="text-xs leading-relaxed text-muted">{message}</p> : null}
-      {error ? <p className="text-xs leading-relaxed text-danger">{error}</p> : null}
+      {message ? (
+        <p role="status" className="text-xs leading-relaxed text-muted">
+          {message}
+        </p>
+      ) : null}
+      {error ? (
+        <p id="login-error" role="alert" className="text-xs leading-relaxed text-danger">
+          {error}
+        </p>
+      ) : null}
 
-      {mode === "dev" ? (
-        <p className="rounded-lg border border-line/40 bg-background/50 px-3 py-2 text-[11px] leading-relaxed text-muted">
+      {mode === "access" ? (
+        <p className="rounded-control border border-line/40 bg-background/50 px-3 py-2 text-[11px] leading-relaxed text-muted">
+          <span className="font-medium text-ink">Private preview.</span> One shared access code unlocks account
+          creation; no email is sent. Use Supabase for per-user email verification.
+        </p>
+      ) : mode === "password" ? (
+        <p className="text-[11px] leading-relaxed text-muted">
+          New accounts start on the free plan with 50 calls. Forgot your password? Email{" "}
+          <a href={`mailto:${supportEmail}?subject=${encodeURIComponent("Password reset")}`} className="text-ink link-underline">
+            {supportEmail}
+          </a>{" "}
+          from the address you signed up with.
+        </p>
+      ) : mode === "dev" ? (
+        <p className="rounded-control border border-line/40 bg-background/50 px-3 py-2 text-[11px] leading-relaxed text-muted">
           <span className="font-medium text-ink">Dev mode.</span> No email is sent and the password is never checked.
           Configure Supabase for real accounts.
         </p>

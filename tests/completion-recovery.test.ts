@@ -42,7 +42,7 @@ class FlakyCompletionStore extends LocalStore {
 }
 
 async function fresh(before: number, after = 0) {
-  const dir = await mkdtemp(path.join(tmpdir(), "taste-completion-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "tact-completion-"));
   dirs.push(dir);
   const store = new FlakyCompletionStore(dir, before, after);
   const user = await store.upsertUser({ email: `recovery-${Date.now()}-${Math.random()}@example.com` });
@@ -57,7 +57,7 @@ function run(store: Store, userId: string) {
     userId,
     apiKeyId: null,
     plan: "free",
-    appUrl: "https://taste.dev",
+    appUrl: "https://tact.dev",
   });
 }
 

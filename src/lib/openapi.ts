@@ -114,12 +114,12 @@ export function buildOpenApi(baseUrl: string): OpenApiDocument {
   return {
     openapi: "3.1.0",
     info: {
-      title: "Taste API",
+      title: "Tact API",
       version: TOOL_VERSION,
-      description: `Design and conversion intelligence for AI agents. ${TOOL_LIST.length} tools return structured JSON for fonts, colour, copy, imagery, layout and CRO audits. Authenticate with \`Authorization: Bearer tsk_live_...\`. The same capabilities are served over MCP at \`/api/mcp\`.`,
+      description: `Design and conversion intelligence for AI agents. ${TOOL_LIST.length} tools return structured JSON for fonts, colour, copy, imagery, layout and CRO audits. Authenticate with \`Authorization: Bearer tct_live_...\`. The same capabilities are served over MCP at \`/api/mcp\`.`,
       license: { name: "Proprietary" },
     },
-    servers: [{ url: base, description: "Taste deployment" }],
+    servers: [{ url: base, description: "Tact deployment" }],
     tags: [
       { name: "deterministic", description: "Curated datasets and rules; no model call, cached." },
       { name: "claude", description: "Claude when configured, curated formulas otherwise." },
@@ -130,7 +130,7 @@ export function buildOpenApi(baseUrl: string): OpenApiDocument {
         bearerAuth: {
           type: "http",
           scheme: "bearer",
-          bearerFormat: "tsk_live_...",
+          bearerFormat: "tct_live_...",
           description: "Create a key at /dashboard. Send it as `Authorization: Bearer <key>` or `X-Api-Key`.",
         },
       },

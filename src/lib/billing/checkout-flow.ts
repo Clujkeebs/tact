@@ -122,7 +122,7 @@ export async function expireOpenCheckoutSessions(
       startingAfter = page.data[page.data.length - 1].id;
     }
   } catch (error) {
-    console.error("[taste] could not list open checkout sessions", error);
+    console.error("[tact] could not list open checkout sessions", error);
     throw new ServiceError(
       "billing_unavailable",
       "Billing is temporarily unavailable. Try again in a minute.",
@@ -134,7 +134,7 @@ export async function expireOpenCheckoutSessions(
     try {
       await stripe.checkout.sessions.expire(session.id);
     } catch (error) {
-      console.error("[taste] could not expire an open checkout session", error);
+      console.error("[tact] could not expire an open checkout session", error);
       throw new ServiceError(
         "checkout_in_progress",
         "An earlier checkout could not be closed. Finish or cancel it, then try again.",
@@ -297,7 +297,7 @@ export async function openBillingPortal(deps: BillingPortalDeps): Promise<string
     return portal.url;
   } catch (error) {
     if (!subscriptionId) {
-      console.error("[taste] billing portal unavailable", error);
+      console.error("[tact] billing portal unavailable", error);
       throw new ServiceError(
         "billing_portal_unavailable",
         "The billing portal is unavailable right now. Contact support and we will fix your plan.",
@@ -315,7 +315,7 @@ export async function openBillingPortal(deps: BillingPortalDeps): Promise<string
     });
     return portal.url;
   } catch (error) {
-    console.error("[taste] billing portal unavailable", error);
+    console.error("[tact] billing portal unavailable", error);
     throw new ServiceError(
       "billing_portal_unavailable",
       "The billing portal is unavailable right now. Contact support and we will fix your plan.",
@@ -378,7 +378,7 @@ export async function runCheckoutFlow(deps: Deps): Promise<CheckoutFlowResult> {
         cancel_at_period_end: false,
       });
     } catch (error) {
-      console.error("[taste] direct upgrade failed; falling back to the portal", error);
+      console.error("[tact] direct upgrade failed; falling back to the portal", error);
       return openPortal(stripe, existingCustomer!, baseUrl, existing.plan, plan, existing.stripe_subscription_id);
     }
 
@@ -408,7 +408,7 @@ export async function runCheckoutFlow(deps: Deps): Promise<CheckoutFlowResult> {
     } catch (error) {
       // Money already moved. The webhook will retry entitlement; never send the
       // customer through a second plan change because a write failed.
-      console.error("[taste] upgrade applied in Stripe but local persistence failed", error);
+      console.error("[tact] upgrade applied in Stripe but local persistence failed", error);
     }
 
     return {
@@ -490,7 +490,7 @@ export async function runCheckoutFlow(deps: Deps): Promise<CheckoutFlowResult> {
     try {
       liveUnderLock = await listLiveSubscriptions(stripe, customerId);
     } catch (error) {
-      console.error("[taste] could not verify live subscriptions before checkout", error);
+      console.error("[tact] could not verify live subscriptions before checkout", error);
       throw new ServiceError(
         "checkout_unavailable",
         "Checkout is unavailable right now. Try again in a minute.",
@@ -520,7 +520,7 @@ export async function runCheckoutFlow(deps: Deps): Promise<CheckoutFlowResult> {
         startingAfter = result.data[result.data.length - 1].id;
       }
     } catch (error) {
-      console.error("[taste] could not list open checkout sessions", error);
+      console.error("[tact] could not list open checkout sessions", error);
       throw new ServiceError(
         "checkout_unavailable",
         "Checkout is unavailable right now. Try again in a minute.",
@@ -539,7 +539,7 @@ export async function runCheckoutFlow(deps: Deps): Promise<CheckoutFlowResult> {
       } catch (error) {
         // A second open session for another plan could be completed beside this
         // one. Block instead of risking two live subscriptions.
-        console.error("[taste] could not expire an open checkout session", error);
+        console.error("[tact] could not expire an open checkout session", error);
         throw new ServiceError(
           "checkout_in_progress",
           "Another checkout is already open. Finish or cancel it, then try again.",
@@ -560,7 +560,7 @@ export async function runCheckoutFlow(deps: Deps): Promise<CheckoutFlowResult> {
       metadata: { userId: user.id, plan },
       subscription_data: { metadata: { userId: user.id, plan } },
     };
-    const idempotencyKey = `taste-checkout-${user.id}-${Math.floor(now.getTime() / 60_000)}`;
+    const idempotencyKey = `tact-checkout-${user.id}-${Math.floor(now.getTime() / 60_000)}`;
     let session = await stripe.checkout.sessions.create(sessionParams, { idempotencyKey });
 
     if (session.status === "expired") {
@@ -598,7 +598,7 @@ export async function runCheckoutFlow(deps: Deps): Promise<CheckoutFlowResult> {
     return { mode: "checkout", plan, url: session.url };
   } finally {
     await store.releaseCheckoutLock(user.id).catch((error) => {
-      console.error("[taste] could not release checkout lock", error);
+      console.error("[tact] could not release checkout lock", error);
     });
   }
 }

@@ -41,7 +41,7 @@ export const PickFontsShape = {
 
 export const PickFontsInput = z.object(PickFontsShape);
 
-const FontFamilySchema = z.object({
+export const FontFamilySchema = z.object({
   family: z.string(),
   category: z.string(),
   weights: z.array(z.number()),
@@ -49,7 +49,7 @@ const FontFamilySchema = z.object({
   stack: z.string(),
 });
 
-const TypeStepSchema = z.object({
+export const TypeStepSchema = z.object({
   name: z.string(),
   size: z.string(),
   line_height: z.string(),
@@ -121,7 +121,7 @@ export const PickColorsShape = {
 
 export const PickColorsInput = z.object(PickColorsShape);
 
-const RolesSchema = z.object({
+export const PaletteRolesSchema = z.object({
   background: z.string(),
   surface: z.string(),
   elevated: z.string(),
@@ -151,7 +151,7 @@ export const PickColorsOutput = z.object({
         name: z.string(),
         scheme: z.enum(["light", "dark"]),
         origin: z.string(),
-        roles: RolesSchema,
+        roles: PaletteRolesSchema,
         contrast: z.array(
           z.object({
             pair: z.string(),
@@ -278,14 +278,38 @@ export const ChooseImagesOutput = z.object({
 /* audit_page                                                                  */
 /* -------------------------------------------------------------------------- */
 
+export const AUDIT_GOALS = ["signup", "purchase", "waitlist", "demo", "read"] as const;
+export const AUDIT_CATEGORIES = ["hierarchy", "cta", "trust", "clarity", "mobile", "speed"] as const;
+export const AUDIT_GRADES = ["A", "B", "C", "D", "F"] as const;
+
+export const AuditCategory = z.enum(AUDIT_CATEGORIES);
+export const AuditSeverity = z.enum(["critical", "high", "medium", "low"]);
+
+export const AuditScores = z.object({
+  overall: z.number().min(0).max(100),
+  hierarchy: z.number().min(0).max(100),
+  cta: z.number().min(0).max(100),
+  trust: z.number().min(0).max(100),
+  clarity: z.number().min(0).max(100),
+  mobile: z.number().min(0).max(100),
+  speed: z.number().min(0).max(100),
+});
+
+export const AuditFinding = z.object({
+  id: z.string(),
+  category: AuditCategory,
+  severity: AuditSeverity,
+  title: z.string(),
+  evidence: z.string(),
+  fix: z.string(),
+  impact: z.number().min(1).max(5),
+  effort: z.number().min(1).max(5),
+});
+
 export const AuditPageShape = {
   url: z.string().url().max(2048).optional().describe("Public http(s) URL to audit"),
   html: z.string().min(50).max(1_000_000).optional().describe("Raw HTML to audit instead of a URL"),
-  viewport: z.enum(["mobile", "desktop", "both"]).default("both"),
-  goal: z
-    .enum(["signup", "purchase", "waitlist", "demo", "read"])
-    .default("signup")
-    .describe("What the page is trying to make happen"),
+  goal: z.enum(AUDIT_GOALS).default("signup").describe("What the page is trying to make happen"),
 };
 
 export const AuditPageInput = z
@@ -295,8 +319,6 @@ export const AuditPageInput = z
     path: ["url"],
   });
 
-const Severity = z.enum(["critical", "high", "medium", "low"]);
-
 export const AuditPageOutput = z.object({
   source: z.object({
     type: z.enum(["url", "html"]),
@@ -305,34 +327,107 @@ export const AuditPageOutput = z.object({
     bytes: z.number(),
     ttfb_ms: z.number().nullable(),
   }),
-  scores: z.object({
-    overall: z.number().min(0).max(100),
-    hierarchy: z.number().min(0).max(100),
-    cta: z.number().min(0).max(100),
-    trust: z.number().min(0).max(100),
-    clarity: z.number().min(0).max(100),
-    mobile: z.number().min(0).max(100),
-    speed: z.number().min(0).max(100),
-  }),
-  grade: z.enum(["A", "B", "C", "D", "F"]),
-  findings: z.array(
-    z.object({
-      id: z.string(),
-      category: z.enum(["hierarchy", "cta", "trust", "clarity", "mobile", "speed"]),
-      severity: Severity,
-      title: z.string(),
-      evidence: z.string(),
-      fix: z.string(),
-      impact: z.number().min(1).max(5),
-      effort: z.number().min(1).max(5),
-    }),
-  ),
+  scores: AuditScores,
+  grade: z.enum(AUDIT_GRADES),
+  findings: z.array(AuditFinding),
   priorities: z.array(
     z.object({ rank: z.number(), finding_id: z.string(), why: z.string() }),
   ),
   quick_wins: z.array(z.string()),
   passed: z.array(z.string()),
   stats: z.record(z.string(), z.number()),
+  next: z.array(z.string()),
+});
+
+/* -------------------------------------------------------------------------- */
+/* verify_fix                                                                  */
+/* -------------------------------------------------------------------------- */
+
+const VERIFY_FIX_HTML_MAX_BYTES = 250_000;
+
+/** UTF-8 size, not character count: a 250k-character CJK snapshot is 750KB. */
+function withinInlineLimit(value: string | undefined): boolean {
+  return value === undefined || new TextEncoder().encode(value).length <= VERIFY_FIX_HTML_MAX_BYTES;
+}
+
+export const VerifyFixShape = {
+  before_url: z
+    .string()
+    .url()
+    .max(2048)
+    .optional()
+    .describe("Previous deployment URL to audit as the baseline"),
+  before_html: z
+    .string()
+    .min(50)
+    .optional()
+    .describe("Saved baseline HTML instead of a URL (max 250KB of UTF-8)"),
+  after_url: z.string().url().max(2048).optional().describe("Current deployment URL to audit"),
+  after_html: z
+    .string()
+    .min(50)
+    .optional()
+    .describe("Current HTML instead of a URL (max 250KB of UTF-8)"),
+  goal: z.enum(AUDIT_GOALS).default("signup").describe("What the page is trying to make happen"),
+};
+
+export const VerifyFixInput = z
+  .object(VerifyFixShape)
+  .refine((value) => Boolean(value.before_url) !== Boolean(value.before_html), {
+    message: "Provide exactly one of `before_url` or `before_html`.",
+    path: ["before_url"],
+  })
+  .refine((value) => Boolean(value.after_url) !== Boolean(value.after_html), {
+    message: "Provide exactly one of `after_url` or `after_html`.",
+    path: ["after_url"],
+  })
+  .refine((value) => withinInlineLimit(value.before_html), {
+    message: "`before_html` must be 250KB of UTF-8 or smaller.",
+    path: ["before_html"],
+  })
+  .refine((value) => withinInlineLimit(value.after_html), {
+    message: "`after_html` must be 250KB of UTF-8 or smaller.",
+    path: ["after_html"],
+  });
+
+const VerifySide = z.object({
+  source: z.enum(["url", "html"]),
+  value: z.string(),
+  status: z.number().nullable(),
+  bytes: z.number(),
+  ttfb_ms: z.number().nullable(),
+  scores: AuditScores,
+  grade: z.enum(AUDIT_GRADES),
+});
+
+const ScoreDelta = z.object({
+  overall: z.number().int(),
+  hierarchy: z.number().int(),
+  cta: z.number().int(),
+  trust: z.number().int(),
+  clarity: z.number().int(),
+  mobile: z.number().int(),
+  speed: z.number().int(),
+});
+
+export const VerifyFixOutput = z.object({
+  comparison: z.object({
+    verdict: z.enum(["improved", "mixed", "unchanged", "regressed"]),
+    summary: z.string(),
+    resolved_count: z.number().int().min(0),
+    persisting_count: z.number().int().min(0),
+    introduced_count: z.number().int().min(0),
+    excluded_findings: z.array(z.string()),
+    /** `delta` is the full audit score change, including any excluded rule. */
+    delta_basis: z.literal("full_audit"),
+  }),
+  before: VerifySide,
+  after: VerifySide,
+  delta: ScoreDelta,
+  resolved: z.array(AuditFinding),
+  persisting: z.array(AuditFinding),
+  introduced: z.array(AuditFinding),
+  notes: z.array(z.string()),
   next: z.array(z.string()),
 });
 
@@ -359,6 +454,11 @@ export const GetLayoutPatternsInput = z.object(GetLayoutPatternsShape);
 
 export const GetLayoutPatternsOutput = z.object({
   query: z.object({ page_type: z.string(), goal: z.string().nullable(), style: z.string().nullable() }),
+  resolution: z.object({
+    requested: z.string(),
+    resolved: z.string(),
+    confidence: z.enum(["exact", "alias", "fuzzy", "none"]),
+  }),
   pattern: z.object({
     id: z.string(),
     page_type: z.string(),

@@ -11,7 +11,7 @@ import type { UsageRecord } from "../src/lib/types";
 const dirs: string[] = [];
 
 async function fresh() {
-  const dir = await mkdtemp(path.join(tmpdir(), "taste-activation-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "tact-activation-"));
   dirs.push(dir);
   process.env.LOCAL_DATA_DIR = dir;
   const store = getStore();
@@ -131,7 +131,7 @@ describe("activation counts completed calls, not quota holds", () => {
 
 describe("the completed marker survives the disk", () => {
   async function dir() {
-    const created = await mkdtemp(path.join(tmpdir(), "taste-activation-disk-"));
+    const created = await mkdtemp(path.join(tmpdir(), "tact-activation-disk-"));
     dirs.push(created);
     return created;
   }

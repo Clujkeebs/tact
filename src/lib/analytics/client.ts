@@ -112,6 +112,9 @@ export async function rememberConsent(granted: boolean): Promise<boolean> {
       body: JSON.stringify({ granted }),
     });
     if (!response.ok) throw new Error(`consent save failed (${response.status})`);
+    // Attribution capture listens for this so an "Allow" on a campaign landing
+    // page can store the labels still present in the current URL.
+    window.dispatchEvent(new Event("tact:consent-changed"));
     return true;
   } catch (error) {
     logSuppressed("analytics consent save", error);

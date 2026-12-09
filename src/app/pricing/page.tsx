@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { JsonLd } from "@/components/json-ld";
+import { LeadForm } from "@/components/lead-form";
 import { PricingCards } from "@/components/pricing-cards";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
 import { loadCurrentAccount } from "@/lib/account";
 import { getSessionUser } from "@/lib/auth/server";
 import { stripeReadiness } from "@/lib/env";
+import { supportEmail } from "@/lib/support";
 import { breadcrumbSchema, breadcrumbs, metadataFor, PAGE_SEO } from "@/lib/seo";
 import type { Plan } from "@/lib/types";
 
@@ -44,13 +46,13 @@ export default async function PricingPage() {
   // so a missing database must not take the page down.
   const account = user ? await loadCurrentAccount(user) : null;
   const currentPlan: Plan | undefined = account?.plan;
-  const stripe = stripeReadiness();
-  const billingEnabled = stripe.ready;
+  const billingEnabled = stripeReadiness().ready;
+  const email = supportEmail();
 
   return (
     <>
       <SiteNav />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <section className="relative overflow-hidden border-b border-line/30">
           <div className="grid-bg absolute inset-0 opacity-20" aria-hidden="true" />
           <div className="container-page relative py-16 text-center lg:py-20">
@@ -58,7 +60,7 @@ export default async function PricingPage() {
               <Breadcrumbs items={breadcrumbs([{ name: "Pricing", path: "/pricing" }])} />
             </div>
             <p className="eyebrow">Pricing</p>
-            <h1 className="mx-auto mt-3 max-w-3xl font-heading text-4xl font-semibold tracking-tight sm:text-5xl">
+            <h1 className="mx-auto mt-3 max-w-3xl font-heading text-4xl tracking-tight sm:text-5xl">
               Pay for calls. Not seats, not plans you outgrow.
             </h1>
             <p className="mx-auto mt-4 max-w-xl text-muted">
@@ -71,27 +73,22 @@ export default async function PricingPage() {
         <section className="py-14">
           <div className="container-page">
             {!billingEnabled ? (
-              <div className="mb-6 rounded-xl border border-warning/40 bg-warning/5 px-4 py-3 text-sm text-muted">
-                <span className="font-medium text-ink">Billing is not fully configured on this deployment.</span>{" "}
-                {stripe.configured ? (
-                  <>
-                    Missing <code className="font-mono text-ink">{stripe.missing.join(", ")}</code>.
-                  </>
-                ) : (
-                  <>
-                    Add <code className="font-mono text-ink">STRIPE_SECRET_KEY</code>,{" "}
-                    <code className="font-mono text-ink">STRIPE_WEBHOOK_SECRET</code>,{" "}
-                    <code className="font-mono text-ink">STRIPE_PRICE_PRO</code> and{" "}
-                    <code className="font-mono text-ink">STRIPE_PRICE_BUILDER</code> to enable checkout.
-                  </>
-                )}
+              <div id="waitlist" className="mb-6 scroll-mt-24 rounded-card border border-accent/40 bg-accent/5 p-5">
+                <p className="font-heading text-xl tracking-tight text-ink">Paid plans open soon.</p>
+                <p className="mt-1 text-sm text-muted">
+                  The free plan works today. Join the waitlist for Pro or Builder and we&apos;ll email you once, when
+                  checkout opens — nothing can be charged until then.
+                </p>
+                <div className="mt-4">
+                  <LeadForm mode="waitlist" source="pricing" compact />
+                </div>
               </div>
             ) : null}
 
             <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="eyebrow">Plans</p>
-                <h2 className="mt-2 font-heading text-2xl font-semibold tracking-tight">
+                <h2 className="mt-2 font-heading text-2xl tracking-tight">
                   Three plans, the same tools.
                 </h2>
               </div>
@@ -132,7 +129,7 @@ export default async function PricingPage() {
           <div className="container-page grid gap-10 lg:grid-cols-[0.7fr_1.3fr]">
             <div>
               <p className="eyebrow">Billing questions</p>
-              <h2 className="mt-3 font-heading text-2xl font-semibold tracking-tight">
+              <h2 className="mt-3 font-heading text-2xl tracking-tight">
                 The parts people ask about before paying.
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-muted">
@@ -141,6 +138,17 @@ export default async function PricingPage() {
                   Read the limits documentation
                 </Link>
                 .
+              </p>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                Billing questions, invoices and refunds:{" "}
+                <a href={`mailto:${email}`} className="text-ink link-underline">
+                  {email}
+                </a>
+                . See the{" "}
+                <Link href="/terms" className="text-ink link-underline">
+                  terms
+                </Link>{" "}
+                for cancellation and refunds.
               </p>
             </div>
             <div className="divide-y divide-line/30 border-y border-line/30">

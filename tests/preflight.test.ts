@@ -8,7 +8,7 @@ import {
   summarize,
 } from "../scripts/preflight.mjs";
 
-const ORIGIN = "https://taste.app";
+const ORIGIN = "https://tact.app";
 
 const VALID_ENV: Record<string, string> = {
   NEXT_PUBLIC_APP_URL: ORIGIN,
@@ -30,7 +30,7 @@ const SECURITY_HEADERS = {
 
 const HEALTH_OK = {
   ok: true,
-  name: "taste",
+  name: "tact",
   version: "2026-12-01",
   app_url: ORIGIN,
   storage: "supabase",
@@ -39,10 +39,14 @@ const HEALTH_OK = {
   timestamp: "2026-12-02T00:00:00.000Z",
 };
 
-const HOME_HTML = `<!doctype html><html lang="en"><head><link rel="canonical" href="${ORIGIN}/"/></head><body>Taste</body></html>`;
+const HOME_HTML = `<!doctype html><html lang="en"><head><link rel="canonical" href="${ORIGIN}/"/></head><body>Tact</body></html>`;
+
+const TERMS_HTML = `<html><body><h1>Terms of service, billing and refunds</h1><p>You can cancel at any time from the customer portal.</p><p>Refunds within 14 days of a charge.</p><a href="mailto:support@tact.test">Email support</a></body></html>`;
+
+const PRIVACY_HTML = `<html><body><h1>Privacy</h1><a href="mailto:privacy@tact.test">Email privacy</a></body></html>`;
 
 const SITEMAP_XML = `<?xml version="1.0" encoding="UTF-8"?><urlset>${Array.from(
-  { length: 11 },
+  { length: 12 },
   (_, index) => `<url><loc>${ORIGIN}/${index === 0 ? "" : `page-${index}`}</loc></url>`,
 ).join("")}</urlset>`;
 
@@ -63,12 +67,12 @@ const CATALOGUE = {
 
 const OPENAPI = {
   openapi: "3.1.0",
-  info: { title: "Taste API", version: "2026-12-01" },
+  info: { title: "Tact API", version: "2026-12-01" },
   servers: [{ url: ORIGIN }],
   paths: Object.fromEntries(TOOLS.map((tool) => [`/api/v1/${tool.name}`, { post: {} }])),
 };
 
-const LLMS_TXT = `# Taste
+const LLMS_TXT = `# Tact
 
 > Design intelligence for agents.
 
@@ -115,6 +119,10 @@ function siteFetch(overrides: Record<string, Route> = {}): typeof fetch {
         return new Response(ROBOTS_TXT, { status: 200, headers: { "content-type": "text/plain" } });
       case "GET /sitemap.xml":
         return new Response(SITEMAP_XML, { status: 200, headers: { "content-type": "application/xml" } });
+      case "GET /terms":
+        return new Response(TERMS_HTML, { status: 200, headers: { "content-type": "text/html" } });
+      case "GET /privacy":
+        return new Response(PRIVACY_HTML, { status: 200, headers: { "content-type": "text/html" } });
       case "GET /login":
         return new Response("<h2>Sign in</h2>", { status: 200, headers: { "content-type": "text/html" } });
       case "GET /dashboard":
@@ -151,7 +159,7 @@ describe("launch preflight — production environment", () => {
       "app_url",
       "auth_secret",
       "key_pepper",
-      "supabase",
+      "database",
       "stripe",
       "anthropic",
       "dev_auth",
@@ -163,17 +171,17 @@ describe("launch preflight — production environment", () => {
     const result = inspectEnv({});
 
     expect(result.ok).toBe(false);
-    for (const id of ["app_url", "auth_secret", "supabase"]) {
+    for (const id of ["app_url", "auth_secret", "database"]) {
       expect(check(result, id).status).toBe("fail");
     }
-    expect(check(result, "supabase").detail).toContain("NEXT_PUBLIC_SUPABASE_URL");
-    expect(check(result, "supabase").detail).toContain("SUPABASE_SERVICE_ROLE_KEY");
+    expect(check(result, "database").detail).toContain("NEXT_PUBLIC_SUPABASE_URL");
+    expect(check(result, "database").detail).toContain("SUPABASE_SERVICE_ROLE_KEY");
     expect(check(result, "key_pepper").status).toBe("warn");
     expect(check(result, "stripe").status).toBe("pass");
   });
 
   it("rejects an http or localhost origin before it can be baked into a build", () => {
-    const insecure = inspectEnv({ ...VALID_ENV, NEXT_PUBLIC_APP_URL: "http://taste.app" });
+    const insecure = inspectEnv({ ...VALID_ENV, NEXT_PUBLIC_APP_URL: "http://tact.app" });
     expect(insecure.ok).toBe(false);
     expect(check(insecure, "app_url").detail).toContain("must be https");
 
@@ -185,7 +193,7 @@ describe("launch preflight — production environment", () => {
     expect(missing.ok).toBe(false);
     expect(check(missing, "app_url").status).toBe("fail");
 
-    const withPath = inspectEnv({ ...VALID_ENV, NEXT_PUBLIC_APP_URL: "https://taste.app/app" });
+    const withPath = inspectEnv({ ...VALID_ENV, NEXT_PUBLIC_APP_URL: "https://tact.app/app" });
     expect(withPath.ok).toBe(false);
     expect(check(withPath, "app_url").detail).toContain("origin only");
   });
@@ -194,7 +202,7 @@ describe("launch preflight — production environment", () => {
     const result = inspectEnv({
       ...VALID_ENV,
       NEXT_PUBLIC_APP_URL: undefined,
-      APP_URL: "https://taste.app",
+      APP_URL: "https://tact.app",
     });
 
     expect(result.ok).toBe(true);
@@ -232,14 +240,14 @@ describe("launch preflight — production environment", () => {
       NEXT_PUBLIC_SUPABASE_ANON_KEY: VALID_ENV.SUPABASE_SERVICE_ROLE_KEY,
     });
     expect(duplicated.ok).toBe(false);
-    expect(check(duplicated, "supabase").detail).toContain("identical");
+    expect(check(duplicated, "database").detail).toContain("identical");
 
     const publishableService = inspectEnv({
       ...VALID_ENV,
       SUPABASE_SERVICE_ROLE_KEY: "sb_publishable_not_a_service_key",
     });
     expect(publishableService.ok).toBe(false);
-    expect(check(publishableService, "supabase").detail).toContain("publishable");
+    expect(check(publishableService, "database").detail).toContain("publishable");
   });
 
   it("fails a partial Stripe setup because health returns 503 for it", () => {
@@ -293,6 +301,7 @@ describe("launch preflight — deployed origin", () => {
       "llms",
       "rest_auth",
       "mcp_auth",
+      "legal",
       "not_found",
     ]);
   });
@@ -383,7 +392,7 @@ describe("launch preflight — deployed origin", () => {
       fetchImpl: siteFetch({
         "GET /sitemap.xml": new Response(
           `<?xml version="1.0"?><urlset>${Array.from(
-            { length: 10 },
+            { length: 11 },
             (_, index) => `<url><loc>${ORIGIN}/page-${index}</loc></url>`,
           ).join("")}<url><loc>https://old.app/pricing</loc></url></urlset>`,
           { status: 200 },
@@ -464,7 +473,7 @@ describe("launch preflight — deployed origin", () => {
     const result = await inspectDeployment({
       baseUrl: ORIGIN,
       fetchImpl: siteFetch({
-        "GET /llms.txt": new Response("# Taste\n\nNo links yet.\n", { status: 200 }),
+        "GET /llms.txt": new Response("# Tact\n\nNo links yet.\n", { status: 200 }),
       }),
     });
 
@@ -482,6 +491,37 @@ describe("launch preflight — deployed origin", () => {
     expect(result.ok).toBe(false);
     expect(check(result, "rest_auth").status).toBe("fail");
     expect(check(result, "rest_auth").detail).toContain("401");
+  });
+
+  it("rejects a published placeholder contact address on the legal pages", async () => {
+    const result = await inspectDeployment({
+      baseUrl: ORIGIN,
+      fetchImpl: siteFetch({
+        "GET /terms": new Response(
+          `<html><body><p>You can cancel.</p><p>Refunds within 14 days.</p><a href="mailto:support@tact.example">Email</a></body></html>`,
+          { status: 200, headers: { "content-type": "text/html" } },
+        ),
+      }),
+    });
+
+    expect(result.ok).toBe(false);
+    expect(check(result, "legal").status).toBe("fail");
+    expect(check(result, "legal").detail).toContain("tact.example");
+  });
+
+  it("rejects a published terms page with no refund wording", async () => {
+    const result = await inspectDeployment({
+      baseUrl: ORIGIN,
+      fetchImpl: siteFetch({
+        "GET /terms": new Response(
+          `<html><body><p>Terms apply.</p><a href="mailto:support@tact.test">Email</a></body></html>`,
+          { status: 200, headers: { "content-type": "text/html" } },
+        ),
+      }),
+    });
+
+    expect(result.ok).toBe(false);
+    expect(check(result, "legal").detail).toContain("cancellation or refund");
   });
 
   it("rejects an MCP endpoint that does not fail closed without a key", async () => {
@@ -506,7 +546,7 @@ describe("launch preflight — deployed origin", () => {
     const result = await inspectDeployment({
       baseUrl: ORIGIN,
       fetchImpl: async () => {
-        throw new Error("getaddrinfo ENOTFOUND taste.app");
+        throw new Error("getaddrinfo ENOTFOUND tact.app");
       },
     });
 
@@ -533,7 +573,7 @@ describe("launch preflight — reporting and arguments", () => {
 
   it("parses a dotenv file without inventing values", () => {
     const values = parseEnvFile(`# comment
-NEXT_PUBLIC_APP_URL=https://taste.app
+NEXT_PUBLIC_APP_URL=https://tact.app
 AUTH_SECRET="quoted value" # trailing note
 API_KEY_PEPPER='single quoted'
 STRIPE_SECRET_KEY=sk_test_x # inline comment
@@ -541,7 +581,7 @@ EMPTY=
 `);
 
     expect(values).toEqual({
-      NEXT_PUBLIC_APP_URL: "https://taste.app",
+      NEXT_PUBLIC_APP_URL: "https://tact.app",
       AUTH_SECRET: "quoted value",
       API_KEY_PEPPER: "single quoted",
       STRIPE_SECRET_KEY: "sk_test_x",
@@ -550,13 +590,61 @@ EMPTY=
   });
 
   it("parses both --url forms and rejects unknown options", () => {
-    expect(parseArgs(["--url", "https://taste.app"])).toMatchObject({ url: "https://taste.app" });
-    expect(parseArgs(["--url=https://taste.app", "--json"])).toMatchObject({
-      url: "https://taste.app",
+    expect(parseArgs(["--url", "https://tact.app"])).toMatchObject({ url: "https://tact.app" });
+    expect(parseArgs(["--url=https://tact.app", "--json"])).toMatchObject({
+      url: "https://tact.app",
       json: true,
     });
     expect(parseArgs(["--env-file", ".env.local"])).toMatchObject({ envFile: ".env.local" });
     expect(() => parseArgs(["--url"])).toThrow("Missing value");
     expect(() => parseArgs(["--nope"])).toThrow("Unknown option");
+  });
+});
+
+describe("launch preflight — plain Postgres with password sign-in", () => {
+  const POSTGRES_ENV: Record<string, string> = {
+    NEXT_PUBLIC_APP_URL: ORIGIN,
+    AUTH_SECRET: "a".repeat(44),
+    API_KEY_PEPPER: "b".repeat(44),
+    DATABASE_URL: "postgres://user:secret-password@ep-x-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require",
+  };
+
+  it("accepts a Postgres database without reporting its password", () => {
+    const result = inspectEnv(POSTGRES_ENV);
+    expect(result.ok).toBe(true);
+    expect(check(result, "database").status).toBe("pass");
+    expect(check(result, "database").detail).toContain("ep-x-pooler.us-east-1.aws.neon.tech");
+    expect(formatChecks(result.checks)).not.toContain("secret-password");
+  });
+
+  it("rejects a non-Postgres or local database URL", () => {
+    expect(check(inspectEnv({ ...POSTGRES_ENV, DATABASE_URL: "mysql://db.example.com/x" }), "database").status).toBe(
+      "fail",
+    );
+    expect(
+      check(inspectEnv({ ...POSTGRES_ENV, DATABASE_URL: "postgres://u:p@localhost:5432/x" }), "database").status,
+    ).toBe("fail");
+  });
+
+  it("does not let a half-configured Supabase hide behind DATABASE_URL", () => {
+    const result = inspectEnv({ ...POSTGRES_ENV, NEXT_PUBLIC_SUPABASE_URL: "https://project.supabase.co" });
+    expect(check(result, "database").status).toBe("fail");
+    expect(check(result, "database").detail).toContain("SUPABASE_SERVICE_ROLE_KEY");
+  });
+
+  it("passes the deployed gate for storage postgres with password auth, and only that pair", async () => {
+    const launched = await inspectDeployment({
+      baseUrl: ORIGIN,
+      fetchImpl: siteFetch({ "GET /api/health": json({ ...HEALTH_OK, storage: "postgres", auth: "password" }) }),
+    });
+    expect(check(launched, "health").status).toBe("pass");
+    expect(check(launched, "health").detail).toContain("storage postgres, auth password");
+
+    const preview = await inspectDeployment({
+      baseUrl: ORIGIN,
+      fetchImpl: siteFetch({ "GET /api/health": json({ ...HEALTH_OK, storage: "postgres", auth: "access" }) }),
+    });
+    expect(check(preview, "health").status).toBe("fail");
+    expect(check(preview, "health").detail).toContain('auth is "access"');
   });
 });

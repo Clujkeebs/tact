@@ -5,6 +5,7 @@ import { JsonLd } from "@/components/json-ld";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
 import { breadcrumbSchema, breadcrumbs, metadataFor, PAGE_SEO } from "@/lib/seo";
+import { supportEmail } from "@/lib/support";
 
 export const metadata: Metadata = metadataFor(PAGE_SEO.privacy);
 
@@ -12,52 +13,61 @@ const crumbs = breadcrumbs([{ name: "Privacy", path: "/privacy" }]);
 
 const COOKIES = [
   {
-    name: "taste_session",
+    name: "tact_session",
     purpose: "Keeps you signed in to the dashboard.",
     life: "30 days",
     kind: "Essential",
   },
   {
-    name: "taste_analytics_consent",
+    name: "tact_analytics_consent",
     purpose: "Remembers whether you allowed product analytics.",
     life: "180 days",
     kind: "Preference",
   },
+  {
+    name: "tact_acq",
+    purpose:
+      "Only after you allow analytics, remembers the campaign that first brought you here so a signup can be credited to the right ad. Campaign labels only — no identifier.",
+    life: "30 days",
+    kind: "Measurement",
+  },
 ];
 
 export default function PrivacyPage() {
+  const email = supportEmail();
   return (
     <>
       <SiteNav />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <section className="relative overflow-hidden border-b border-line/30">
           <div className="grid-bg absolute inset-0 opacity-20" aria-hidden="true" />
           <div className="container-page relative py-12 lg:py-16">
             <Breadcrumbs items={crumbs} />
             <div className="mt-8 max-w-3xl">
               <p className="eyebrow">Privacy</p>
-              <h1 className="mt-3 font-heading text-4xl font-semibold tracking-tight sm:text-5xl">
+              <h1 className="mt-3 font-heading text-4xl tracking-tight sm:text-5xl">
                 Privacy, cookies and analytics consent.
               </h1>
               <p className="mt-4 text-lg leading-relaxed text-muted">
-                The short version: the API needs an email, a key digest and usage counts. Analytics is four product
-                events, first-party, and off until you allow it.
+                The short version: the API needs an email, a key digest and usage counts. One first-party cookie
+                records which campaign first brought you here. Analytics is four product events, first-party, and off
+                until you allow it.
               </p>
               <p className="mt-4 font-mono text-[10.5px] uppercase tracking-wide text-muted">
-                Effective 2 December 2026
+                Effective 7 December 2026
               </p>
             </div>
           </div>
         </section>
 
         <div className="container-page grid gap-12 py-12 lg:grid-cols-[minmax(0,1fr)_260px]">
-          <div className="prose-taste min-w-0 max-w-3xl">
+          <div className="prose-tact min-w-0 max-w-3xl">
             <h2>Who operates this deployment</h2>
             <p>
-              Taste is a design and conversion intelligence API. The operator of the deployment you are using is the
+              Tact is a design and conversion intelligence API. The operator of the deployment you are using is the
               data controller for account and usage data. Privacy questions and deletion requests go to{" "}
-              <a href="mailto:privacy@taste.example" className="text-ink link-underline">
-                privacy@taste.example
+              <a href={`mailto:${email}`} className="text-ink link-underline">
+                {email}
               </a>
               .
             </p>
@@ -68,6 +78,13 @@ export default function PrivacyPage() {
                 <strong className="text-ink">Account data.</strong> Your email address, the date the account was
                 created and your plan. If you pay, Stripe is the processor and we store the Stripe customer and
                 subscription identifiers — never card details.
+              </li>
+              <li>
+                <strong className="text-ink">Campaign attribution.</strong> When a link carries campaign labels (or
+                you arrive from another site), we store which campaign first brought you here: the source, medium and
+                campaign labels, the referring site&apos;s host and the landing path. There is no identifier, it is not
+                used for cross-site tracking, it is never shared with an advertising network, and it is cleared when
+                you delete your account.
               </li>
               <li>
                 <strong className="text-ink">API keys.</strong> Only an HMAC-SHA256 digest, a short prefix and the
@@ -89,11 +106,28 @@ export default function PrivacyPage() {
                 stores tool output, not your raw request. Copy briefs are sent to Anthropic only when you call
                 optimize_copy and an API key is configured.
               </li>
+              <li>
+                <strong className="text-ink">Saved prompts.</strong> Prompts you save in the dashboard are stored with
+                your account so your agent can use them; you can delete them at any time.
+              </li>
+              <li>
+                <strong className="text-ink">Waitlist and contact forms.</strong> If you join the paid-plan waitlist we
+                store your email and the plan you chose, and email you once when checkout opens. If you write to us we
+                store your name, email, topic and message to reply. Neither is used for marketing lists.
+              </li>
             </ul>
 
             <h2>Cookies</h2>
-            <p>We set two first-party cookies. There are no advertising or cross-site cookies.</p>
-            <div className="not-prose my-5 overflow-x-auto rounded-xl border border-line/40">
+            <p>
+              We set up to three first-party cookies. The campaign cookie exists only after you allow analytics.
+              There are no third-party, cross-site or advertising cookies, and no cookie from another domain.
+            </p>
+            <div
+              role="region"
+              tabIndex={0}
+              aria-label="Cookies used by Tact"
+              className="not-prose my-5 overflow-x-auto rounded-card border border-line/40"
+            >
               <table className="w-full min-w-[560px] text-left text-sm">
                 <thead className="bg-surface/60 font-mono text-[10px] uppercase tracking-wide text-muted">
                   <tr>
@@ -137,6 +171,13 @@ export default function PrivacyPage() {
               any tool output.
             </p>
             <p>
+              Campaign attribution uses the same consent. If you allow analytics, a first-party measurement cookie
+              stores only the campaign labels on the link that brought you here — never an identifier or a browsing
+              history — so a paid placement can be judged on signups rather than clicks. It is not shared with an
+              advertising network. If you decline, no attribution cookie is set, and an existing one is removed when
+              you change your choice.
+            </p>
+            <p>
               You can change your mind at any time with{" "}
               <strong className="text-ink">Cookie settings</strong> in the footer. Choosing “No thanks” turns the
               events off from that point; it does not delete events already recorded.
@@ -145,8 +186,9 @@ export default function PrivacyPage() {
             <h2>Processors</h2>
             <ul>
               <li>
-                <strong className="text-ink">Hosting and database.</strong> The deployment runs on a hosting provider;
-                when configured, accounts and usage live in Supabase (Postgres).
+                <strong className="text-ink">Hosting and database.</strong> The deployment runs on Vercel, and
+                accounts and usage live in Neon (Postgres). A self-hosted deployment may use Supabase (Postgres)
+                instead.
               </li>
               <li>
                 <strong className="text-ink">Stripe.</strong> Checkout, subscriptions, invoices and the customer
@@ -165,9 +207,11 @@ export default function PrivacyPage() {
             <h2>Retention</h2>
             <p>
               Account and usage data are kept while the account is active. Cache entries expire on their own — between
-              one hour and 30 days depending on the tool. If an account is deleted, its keys, subscription record and
-              usage rows are removed. Analytics events are retained without the account link (the schema sets the
-              user id to null), so aggregate funnel counts stay correct; they contain no email, key or tool input.
+              one hour and 30 days depending on the tool. If an account is deleted, its keys, subscription record,
+              usage rows, saved prompts, campaign attribution and any waitlist or contact entries under its email are
+              removed. Analytics events are retained without the account link
+              (the schema sets the user id to null), so aggregate funnel counts stay correct; they contain no email,
+              key or tool input.
               Billing records may be retained where a legal or accounting obligation requires it.
             </p>
 
@@ -193,11 +237,11 @@ export default function PrivacyPage() {
               the dashboard. Continuing to use the API after a change means you accept the updated policy.
             </p>
 
-            <p className="not-prose mt-10 rounded-xl border border-line/40 bg-surface/60 p-4 text-sm leading-relaxed text-muted">
+            <p className="not-prose mt-10 rounded-card border border-line/40 bg-surface/60 p-4 text-sm leading-relaxed text-muted">
               This page describes how the software behaves. Before charging real customers, the operator should have
-              it reviewed for the jurisdictions it sells into and replace the contact address with a monitored
-              mailbox. See <Link href="/docs" className="text-ink link-underline">the docs</Link> for the technical
-              data model.
+              it reviewed for the jurisdictions it sells into and add the legal entity name, registered address and
+              governing jurisdiction. See <Link href="/docs" className="text-ink link-underline">the docs</Link> for
+              the technical data model.
             </p>
           </div>
 
@@ -224,6 +268,11 @@ export default function PrivacyPage() {
                 <li>
                   <Link href="/pricing" className="text-muted transition hover:text-ink">
                     Pricing
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/terms" className="text-muted transition hover:text-ink">
+                    Terms of service
                   </Link>
                 </li>
                 <li>

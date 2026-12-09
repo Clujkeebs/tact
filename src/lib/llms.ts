@@ -1,5 +1,7 @@
+import { formatUsd } from "./format";
 import { PLANS, PLAN_ORDER } from "./plans";
 import { unlimitedToolsFor } from "./tool-plans";
+import { PROMPTS } from "./prompts/library";
 import { TOOL_LIST, TOOL_VERSION } from "./tools";
 
 /**
@@ -13,7 +15,7 @@ import { TOOL_LIST, TOOL_VERSION } from "./tools";
 export function buildLlmsTxt(baseUrl: string): string {
   const base = baseUrl.replace(/\/$/, "");
   const lines: string[] = [
-    "# Taste",
+    "# Tact",
     "",
     `> Design and conversion intelligence for AI agents. ${TOOL_LIST.length} tools return structured JSON for fonts, colour, copy, imagery, layout and conversion audits, over REST and MCP.`,
     "",
@@ -32,7 +34,7 @@ export function buildLlmsTxt(baseUrl: string): string {
     "## REST",
     "",
     `- Base URL: ${base}/api/v1`,
-    "- Authentication: `Authorization: Bearer tsk_live_...` (or `X-Api-Key`).",
+    "- Authentication: `Authorization: Bearer tct_live_...` (or `X-Api-Key`).",
     "- Call shape: `POST {base}/{tool}` with the tool's input fields as the JSON body.",
     `- Catalogue: ${base}/api/v1`,
     `- OpenAPI 3.1: ${base}/openapi.json`,
@@ -41,8 +43,17 @@ export function buildLlmsTxt(baseUrl: string): string {
     "## MCP",
     "",
     `- Endpoint: ${base}/api/mcp — Streamable HTTP, stateless.`,
-    "- Authentication: `Authorization: Bearer tsk_live_...`.",
+    "- Authentication: `Authorization: Bearer tct_live_...`.",
     "- Use `initialize`, then `tools/list`, then `tools/call`.",
+    "- `prompts/list` returns guided workflows (below) plus the account's saved prompts as `my_<name>`.",
+    "",
+    "## Prompts and reprompting",
+    "",
+    `- Catalogue: ${base}/api/v1/prompts (no key). Render: \`POST ${base}/api/v1/prompts/{name}\` with \`{"arguments": {...}}\`.`,
+    `- After audit_page or verify_fix, read \`meta.reprompt\` (status done | retry | revert | fix_input | escalate) or POST the result to ${base}/api/v1/reprompt.`,
+    `- Browse: ${base}/prompts`,
+    "",
+    ...PROMPTS.map((prompt) => `- **${prompt.name}** — ${prompt.description}`),
     "",
     "## Plans",
     "",
@@ -52,7 +63,7 @@ export function buildLlmsTxt(baseUrl: string): string {
     const unlimited = unlimitedToolsFor(plan);
     const calls = PLANS[plan].callsPerMonth.toLocaleString("en-US");
     lines.push(
-      `- ${PLANS[plan].name}: $${PLANS[plan].priceMonthly}/month, ${calls} calls/month${
+      `- ${PLANS[plan].name}: ${formatUsd(PLANS[plan].priceMonthly)}/month, ${calls} calls/month${
         unlimited.length > 0 ? `, ${unlimited.join(", ")} unlimited` : ""
       }.`,
     );
@@ -70,6 +81,7 @@ export function buildLlmsTxt(baseUrl: string): string {
     "- Cache hits never consume quota.",
     "- Limits are per account and monthly (UTC); per-key request limits are per minute.",
     "- Pricing: " + `${base}/pricing`,
+    "- Changelog: " + `${base}/changelog` + " (RSS: " + `${base}/changelog.xml)`,
     "",
   );
 

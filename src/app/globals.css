@@ -8,6 +8,18 @@
   html {
     -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;
+    /* The brand is dark-only: fixes native scrollbars, selects and form controls. */
+    color-scheme: dark;
+  }
+
+  /* Remove the 300ms double-tap-zoom delay on controls; pinch-zoom still works. */
+  a,
+  button,
+  summary,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
   }
 
   body {
@@ -26,6 +38,8 @@
   h4 {
     @apply font-heading;
     text-wrap: balance;
+    /* Instrument Serif ships one weight: never synthesise a bold it does not have. */
+    font-synthesis-weight: none;
   }
 
   p {
@@ -36,31 +50,37 @@
     outline: 2px solid var(--color-accent);
     outline-offset: 3px;
   }
+
+  /* The skip link focuses <main>, a landmark rather than a control: focus it
+     for assistive technology without drawing a page-sized outline. */
+  main:focus {
+    outline: none;
+  }
 }
 
 @layer components {
   .container-page {
-    @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
+    @apply mx-auto w-full max-w-page px-6 sm:px-8;
   }
 
   .eyebrow {
-    @apply font-mono text-[11px] uppercase tracking-[0.18em] text-muted;
+    @apply font-mono text-[10.5px] uppercase tracking-[0.2em] text-muted;
   }
 
   .card {
-    @apply rounded-2xl border border-line/40 bg-surface/70;
+    @apply rounded-card border border-line/60 bg-surface/80;
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-medium transition;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-5 py-3 text-sm font-medium transition;
   }
 
   .btn-primary {
-    @apply btn bg-accent text-accent-ink hover:brightness-105;
+    @apply btn bg-accent text-accent-ink hover:opacity-90;
   }
 
   .btn-ghost {
-    @apply btn border border-line/60 text-ink hover:border-ink/40 hover:bg-elevated/60;
+    @apply btn border border-line/80 text-ink hover:border-ink/50 hover:bg-elevated/70;
   }
 
   .link-underline {
@@ -68,47 +88,56 @@
   }
 
   .code-block {
-    @apply overflow-x-auto rounded-xl border border-line/40 bg-background/80 p-4 font-mono text-[12.5px] leading-relaxed text-ink/90;
+    @apply overflow-x-auto rounded-control border border-line/50 bg-background/80 p-4 font-mono text-[12.5px] leading-relaxed text-ink/90;
   }
 
   .grid-bg {
     background-image:
-      linear-gradient(to right, color-mix(in srgb, var(--color-border) 22%, transparent) 1px, transparent 1px),
-      linear-gradient(to bottom, color-mix(in srgb, var(--color-border) 22%, transparent) 1px, transparent 1px);
-    background-size: 64px 64px;
+      linear-gradient(to right, color-mix(in srgb, var(--color-border) 18%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--color-border) 18%, transparent) 1px, transparent 1px);
+    background-size: 72px 72px;
   }
 
   /* Long-form article rhythm, without pulling in a typography plugin. */
-  .prose-taste {
+  .prose-tact {
     @apply text-[15.5px] leading-[1.75] text-muted;
   }
 
-  .prose-taste > p {
+  .prose-tact > p {
     @apply mt-4;
   }
 
-  .prose-taste h2 {
-    @apply mt-10 font-heading text-2xl font-semibold tracking-tight text-ink;
+  .prose-tact h2 {
+    @apply mt-10 font-heading text-2xl tracking-tight text-ink;
   }
 
-  .prose-taste h3 {
-    @apply mt-7 font-heading text-lg font-semibold tracking-tight text-ink;
+  .prose-tact h3 {
+    @apply mt-7 font-heading text-lg tracking-tight text-ink;
   }
 
-  .prose-taste ul {
+  .prose-tact ul {
     @apply mt-4 list-disc space-y-2 pl-5 marker:text-accent;
   }
 
-  .prose-taste ol {
+  .prose-tact ol {
     @apply mt-4 list-decimal space-y-2 pl-5 marker:text-muted;
   }
 
-  .prose-taste strong {
+  .prose-tact strong {
     @apply font-medium text-ink;
   }
 
-  .prose-taste a {
+  .prose-tact a {
     @apply text-ink;
+  }
+}
+
+@layer utilities {
+  /* Instrument Serif ships a single 400 weight: keep the serif upright and
+     never synthesise a bold the family does not have. */
+  .font-heading {
+    font-weight: 400;
+    font-synthesis-weight: none;
   }
 }
 

@@ -9,7 +9,7 @@ export function inputJsonSchema(schema: z.ZodTypeAny): unknown {
   try {
     return z.toJSONSchema(schema, { target: "draft-07", io: "input" });
   } catch (error) {
-    console.error("[taste] input JSON Schema conversion failed", error);
+    console.error("[tact] input JSON Schema conversion failed", error);
     return null;
   }
 }
@@ -19,7 +19,7 @@ export function outputJsonSchema(schema: z.ZodTypeAny): unknown {
   try {
     return z.toJSONSchema(schema, { target: "draft-07", io: "output" });
   } catch (error) {
-    console.error("[taste] output JSON Schema conversion failed", error);
+    console.error("[tact] output JSON Schema conversion failed", error);
     return null;
   }
 }

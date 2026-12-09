@@ -1,22 +1,114 @@
+import { readAcquisitionCookie } from "@/lib/acquisition";
 import { clientIp, errorResponse, isSameOrigin, json, readJsonObject } from "@/lib/api/http";
 import { parseConsentCookie } from "@/lib/analytics";
 import { recordSignup } from "@/lib/analytics/server";
+import { verifyAccessCode } from "@/lib/auth/access";
+import { hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
 import { setSessionCookie } from "@/lib/auth/server";
 import { requestEmailCode, verifyEmailCode } from "@/lib/auth/supabase";
 import { authMode, sessionSecret } from "@/lib/env";
 import { AuthError, RateLimitError, ServiceError, ValidationError } from "@/lib/errors";
 import { checkRateLimit } from "@/lib/ratelimit";
 import { getStore } from "@/lib/store";
+import { supportEmail } from "@/lib/support";
+import type { UserRecord } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 
+type Store = Awaited<ReturnType<typeof getStore>>;
+
+/** Create or reuse the account, set its session and record the signup once. */
+async function finishSignIn(store: Store, request: Request, email: string, id?: string) {
+  const existing = await store.getUserByEmail(email);
+  const user = await store.upsertUser(id ? { email, id } : { email });
+  await startSession(store, request, user, !existing);
+}
+
+async function startSession(store: Store, request: Request, user: UserRecord, created: boolean) {
+  await setSessionCookie(user.id);
+  // First touch only, and best effort: an attribution write must never fail a
+  // sign-in. It is intentionally not gated on analytics consent — no identifier
+  // is stored, only the campaign labels already in the URL (see /privacy).
+  if (created) {
+    const acquisition = readAcquisitionCookie(request.headers.get("cookie"));
+    if (acquisition) {
+      try {
+        await store.recordAcquisition(user.id, acquisition);
+      } catch (error) {
+        console.warn("[tact] campaign attribution write failed", error);
+      }
+    }
+  }
+  await recordSignup(store, {
+    user,
+    created,
+    consent: parseConsentCookie(request.headers.get("cookie")),
+  });
+}
+
+const WRONG_PASSWORD = {
+  ok: false,
+  error: { code: "invalid_password", message: "That email and password do not match." },
+} as const;
+
+/**
+ * Password sign-in for plain-Postgres deployments: the second step either
+ * creates the account with this password or checks it against the stored one.
+ */
+async function passwordSignIn(
+  store: Store,
+  request: Request,
+  email: string,
+  password: string,
+  account: UserRecord | null,
+) {
+  if (account) {
+    const digest = await store.getPasswordHash(account.id);
+    if (!digest) {
+      // Created under another sign-in mode. Setting a password here would let
+      // whoever asks first take the account over.
+      return json(
+        {
+          ok: false,
+          error: {
+            code: "password_not_set",
+            message: `This account has no password yet. Email ${supportEmail()} from this address to set one.`,
+          },
+        },
+        403,
+      );
+    }
+    if (!(await verifyPassword(password, digest))) return json(WRONG_PASSWORD, 400);
+    await startSession(store, request, account, false);
+    return json({ ok: true, mode: "password", step: "done", next: "/dashboard" });
+  }
+
+  const problem = passwordProblem(password);
+  if (problem) {
+    return json({ ok: false, error: { code: "weak_password", message: problem } }, 400);
+  }
+  const user = await store.upsertUser({ email });
+  if (!(await store.setPasswordHashIfUnset(user.id, await hashPassword(password)))) {
+    // A simultaneous sign-up for the same address won; its password is the one.
+    const digest = await store.getPasswordHash(user.id);
+    if (!digest || !(await verifyPassword(password, digest))) return json(WRONG_PASSWORD, 400);
+    await startSession(store, request, user, false);
+    return json({ ok: true, mode: "password", step: "done", next: "/dashboard" });
+  }
+  await startSession(store, request, user, true);
+  return json({ ok: true, mode: "password", step: "done", next: "/dashboard" });
+}
+
 /**
  * Login in two steps, one endpoint:
- *   { email }              → sends a one-time code (Supabase mode) or signs in (dev mode)
+ *   { email }              → sends a one-time code (Supabase), asks for the shared
+ *                            preview code (access), asks for a password (password),
+ *                            or signs in (dev mode)
  *   { email, code }        → verifies the code and sets the session cookie
+ *   { email, password }    → signs in, or creates the account (password mode)
  */
 export async function POST(request: Request) {
   try {
@@ -25,7 +117,7 @@ export async function POST(request: Request) {
     if (mode === "unconfigured") {
       throw new ServiceError(
         "auth_unconfigured",
-        "Sign-in is not configured. Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, or run locally with dev auth.",
+        "Sign-in is not configured. Set DATABASE_URL (password sign-in) or NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, set TACT_ACCESS_CODE for a private preview, or run locally with dev auth.",
         503,
       );
     }
@@ -38,7 +130,27 @@ export async function POST(request: Request) {
     if (!EMAIL_PATTERN.test(email)) throw new ValidationError("Enter a valid email address.", []);
 
     const code = String(body.code ?? "").trim();
+    // Never trimmed: leading and trailing spaces are part of a password.
+    const password = typeof body.password === "string" ? body.password : "";
     const store = getStore();
+
+    // A deleted account keeps a tombstone so the same address cannot silently
+    // register again and inherit its billing history. Refuse before a code is
+    // sent or an account is created; support can clear the marker.
+    const account = await store.getUserByEmail(email);
+    if (account?.deleted_at) {
+      return json(
+        {
+          ok: false,
+          error: {
+            code: "account_deleted",
+            message:
+              "This account was deleted. Email support if you need it restored, or sign up with a different address.",
+          },
+        },
+        403,
+      );
+    }
 
     // Sign-in is unauthenticated: cap it per IP, and in real-auth mode cap code
     // sends and verification attempts per email so it cannot be used to bomb an
@@ -49,6 +161,15 @@ export async function POST(request: Request) {
         `Too many sign-in attempts. Retry in ${ipLimit.retryAfterSeconds}s.`,
         ipLimit.retryAfterSeconds,
       );
+    }
+    if (mode === "password" && password) {
+      const bucket = checkRateLimit(`login:password:${email}`, 10, 10 * 60_000);
+      if (!bucket.allowed) {
+        throw new RateLimitError(
+          `Too many password attempts for this address. Retry in ${bucket.retryAfterSeconds}s.`,
+          bucket.retryAfterSeconds,
+        );
+      }
     }
     if (mode === "supabase") {
       const bucket = checkRateLimit(
@@ -64,6 +185,43 @@ export async function POST(request: Request) {
           bucket.retryAfterSeconds,
         );
       }
+    }
+
+    // A private preview account is unlocked by one shared, high-entropy code.
+    // There is no email step: the first request only asks for the code, and the
+    // second verifies it before creating the account and session.
+    if (mode === "access") {
+      if (!code) {
+        return json({
+          ok: true,
+          mode,
+          step: "code",
+          message: "Enter the private access code for this site.",
+        });
+      }
+      if (!verifyAccessCode(code)) {
+        return json(
+          { ok: false, error: { code: "invalid_code", message: "That access code is not valid." } },
+          400,
+        );
+      }
+      await finishSignIn(store, request, email);
+      return json({ ok: true, mode, step: "done", next: "/dashboard" });
+    }
+
+    if (mode === "password") {
+      if (!password) {
+        return json({
+          ok: true,
+          mode,
+          step: "password",
+          existing: Boolean(account),
+          message: account
+            ? "Enter your password."
+            : "New here? Choose a password (10+ characters) to create your account.",
+        });
+      }
+      return await passwordSignIn(store, request, email, password, account);
     }
 
     if (mode === "supabase") {
@@ -84,27 +242,13 @@ export async function POST(request: Request) {
       if (!verified.ok) {
         return json({ ok: false, error: { code: "invalid_code", message: verified.message } }, 400);
       }
-      const existing = await store.getUserByEmail(verified.user.email);
-      const user = await store.upsertUser({ email: verified.user.email, id: verified.user.id });
-      await setSessionCookie(user.id);
-      await recordSignup(store, {
-        user,
-        created: !existing,
-        consent: parseConsentCookie(request.headers.get("cookie")),
-      });
+      await finishSignIn(store, request, verified.user.email, verified.user.id);
       return json({ ok: true, mode, step: "done", next: "/dashboard" });
     }
 
     // Dev mode: no email verification. Only reachable outside production unless
     // ALLOW_DEV_AUTH=true is set explicitly.
-    const existing = await store.getUserByEmail(email);
-    const user = await store.upsertUser({ email });
-    await setSessionCookie(user.id);
-    await recordSignup(store, {
-      user,
-      created: !existing,
-      consent: parseConsentCookie(request.headers.get("cookie")),
-    });
+    await finishSignIn(store, request, email);
     return json({ ok: true, mode: "dev", step: "done", next: "/dashboard" });
   } catch (error) {
     return errorResponse(error);

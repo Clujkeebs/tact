@@ -4,12 +4,14 @@ import type { SeoPage } from "@/content/seo-pages";
 import { getSeoPage, seoPath } from "@/content/seo-pages";
 import { breadcrumbSchema, breadcrumbs } from "@/lib/seo";
 import { Breadcrumbs } from "./breadcrumbs";
+import { isDemoTool } from "@/lib/demo-tools";
+import { LiveDemo } from "./live-demo";
 import { JsonLd } from "./json-ld";
 import { PostCard } from "./article";
 import { SiteFooter } from "./site-footer";
 import { SiteNav } from "./site-nav";
 
-/** Shared layout for the three tool landing pages. */
+/** Shared layout for the free-tool landing pages. */
 export function SeoLanding({ page }: { page: SeoPage }) {
   const crumbs = breadcrumbs([{ name: page.label, path: seoPath(page.slug) }]);
   const posts = page.relatedPosts.map(getPost).filter((post): post is NonNullable<typeof post> => Boolean(post));
@@ -20,7 +22,7 @@ export function SeoLanding({ page }: { page: SeoPage }) {
   return (
     <>
       <SiteNav />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <section className="relative overflow-hidden border-b border-line/30">
           <div className="grid-bg absolute inset-0 opacity-25" aria-hidden="true" />
           <div className="container-page relative py-12 lg:py-16">
@@ -28,7 +30,7 @@ export function SeoLanding({ page }: { page: SeoPage }) {
             <div className="mt-8 grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
               <div>
                 <p className="eyebrow">{page.eyebrow}</p>
-                <h1 className="mt-3 max-w-3xl font-heading text-4xl font-semibold tracking-tight sm:text-5xl">
+                <h1 className="mt-3 max-w-3xl font-heading text-4xl tracking-tight sm:text-5xl">
                   {page.h1}
                 </h1>
                 <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">{page.intro}</p>
@@ -62,7 +64,7 @@ export function SeoLanding({ page }: { page: SeoPage }) {
                     </div>
                     <div className="flex items-baseline justify-between gap-3 border-t border-line/25 pt-3">
                       <dt className="text-muted">Auth</dt>
-                      <dd className="font-mono text-ink">Bearer tsk_live_…</dd>
+                      <dd className="font-mono text-ink">Bearer tct_live_…</dd>
                     </div>
                     <div className="flex items-baseline justify-between gap-3 border-t border-line/25 pt-3">
                       <dt className="text-muted">Cache</dt>
@@ -75,10 +77,27 @@ export function SeoLanding({ page }: { page: SeoPage }) {
           </div>
         </section>
 
+        {isDemoTool(page.tool) ? (
+          <section id="try" className="scroll-mt-24 border-b border-line/30 py-14" aria-labelledby="try-heading">
+            <div className="container-page">
+              <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <p className="eyebrow">Try it</p>
+                  <h2 id="try-heading" className="mt-2 font-heading text-2xl tracking-tight">
+                    Run the {page.label.toLowerCase()} now — no key, no sign-up.
+                  </h2>
+                </div>
+                <p className="font-mono text-[10px] uppercase tracking-wide text-muted">free · rate-limited per IP</p>
+              </div>
+              <LiveDemo only={page.tool} />
+            </div>
+          </section>
+        ) : null}
+
         <section className="border-b border-line/30 py-14">
           <div className="container-page grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
             <div>
-              <h2 className="font-heading text-2xl font-semibold tracking-tight">{page.output.title}</h2>
+              <h2 className="font-heading text-2xl tracking-tight">{page.output.title}</h2>
               <ul className="mt-5 space-y-3 text-sm leading-relaxed text-muted">
                 {page.output.bullets.map((bullet) => (
                   <li key={bullet} className="flex gap-3">
@@ -90,7 +109,7 @@ export function SeoLanding({ page }: { page: SeoPage }) {
                 ))}
               </ul>
             </div>
-            <figure className="overflow-hidden rounded-xl border border-line/40">
+            <figure className="overflow-hidden rounded-card border border-line/40">
               <figcaption className="border-b border-line/40 bg-surface/60 px-4 py-2 font-mono text-[10px] uppercase tracking-wide text-muted">
                 {page.example.title}
               </figcaption>
@@ -105,7 +124,7 @@ export function SeoLanding({ page }: { page: SeoPage }) {
           <div className="container-page grid gap-12 lg:grid-cols-[0.8fr_1.2fr]">
             <div className="lg:sticky lg:top-24 lg:self-start">
               <p className="eyebrow">How it works</p>
-              <h2 className="mt-3 font-heading text-3xl font-semibold tracking-tight">
+              <h2 className="mt-3 font-heading text-3xl tracking-tight">
                 The thinking behind the tokens.
               </h2>
               <p className="mt-4 text-sm leading-relaxed text-muted">
@@ -116,7 +135,7 @@ export function SeoLanding({ page }: { page: SeoPage }) {
             <div className="space-y-10">
               {page.sections.map((section) => (
                 <section key={section.heading} className="border-t border-line/30 pt-8 first:border-0 first:pt-0">
-                  <h3 className="font-heading text-xl font-semibold tracking-tight text-ink">{section.heading}</h3>
+                  <h3 className="font-heading text-xl tracking-tight text-ink">{section.heading}</h3>
                   {section.paragraphs.map((paragraph) => (
                     <p key={paragraph} className="mt-3 text-sm leading-relaxed text-muted">
                       {paragraph}
@@ -155,7 +174,7 @@ export function SeoLanding({ page }: { page: SeoPage }) {
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <p className="eyebrow">Related reading</p>
-                  <h2 className="mt-2 font-heading text-2xl font-semibold tracking-tight">
+                  <h2 className="mt-2 font-heading text-2xl tracking-tight">
                     Go deeper before you ship.
                   </h2>
                 </div>
@@ -176,7 +195,7 @@ export function SeoLanding({ page }: { page: SeoPage }) {
           <div className="container-page grid gap-10 lg:grid-cols-[0.7fr_1.3fr]">
             <div>
               <p className="eyebrow">Questions</p>
-              <h2 className="mt-2 font-heading text-2xl font-semibold tracking-tight">The short answers.</h2>
+              <h2 className="mt-2 font-heading text-2xl tracking-tight">The short answers.</h2>
               <p className="mt-3 text-sm leading-relaxed text-muted">
                 Need the exact schema?{" "}
                 <Link href={`/docs#${page.tool}`} className="text-ink link-underline">
@@ -212,7 +231,7 @@ export function SeoLanding({ page }: { page: SeoPage }) {
                     className="card group flex flex-col p-5 transition hover:border-line/70"
                   >
                     <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">{sibling.eyebrow}</p>
-                    <h3 className="mt-2 font-heading text-lg font-semibold tracking-tight group-hover:text-accent">
+                    <h3 className="mt-2 font-heading text-lg tracking-tight group-hover:text-accent">
                       {sibling.h1}
                     </h3>
                     <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted">{sibling.intro}</p>
@@ -226,7 +245,7 @@ export function SeoLanding({ page }: { page: SeoPage }) {
         <section className="relative overflow-hidden border-t border-line/30 bg-surface/40">
           <div className="grid-bg absolute inset-0 opacity-20" aria-hidden="true" />
           <div className="container-page relative py-14 text-center">
-            <h2 className="mx-auto max-w-2xl font-heading text-3xl font-semibold tracking-tight">
+            <h2 className="mx-auto max-w-2xl font-heading text-3xl tracking-tight">
               Give your agent this decision in one call.
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm text-muted">

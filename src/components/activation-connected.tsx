@@ -29,7 +29,7 @@ export function ActivationConnected({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl">
           <p className="eyebrow">Activation</p>
-          <h2 id="activation-heading" className="mt-2 font-heading text-2xl font-semibold tracking-tight">
+          <h2 id="activation-heading" className="mt-2 font-heading text-2xl tracking-tight">
             Agent connected
           </h2>
           <div role={detected ? "status" : undefined} aria-live={detected ? "polite" : undefined}>
@@ -53,13 +53,13 @@ export function ActivationConnected({
       </div>
 
       <div className="mt-6">
-        <h3 className="font-heading text-base font-semibold tracking-tight">Your key</h3>
+        <h3 className="font-heading text-base tracking-tight">Your key</h3>
         <div className="mt-3">
           <KeyPanel variant="step" initial={keyInfo} initialPlain={plainKey} onChange={onChange} />
         </div>
       </div>
 
-      <details className="mt-5 rounded-xl border border-line/40">
+      <details className="mt-5 rounded-card border border-line/40">
         <summary className="cursor-pointer px-4 py-3 text-sm text-ink">MCP and curl examples</summary>
         <div className="px-4 pb-4">
           <InstallTabs snippets={snippets} />

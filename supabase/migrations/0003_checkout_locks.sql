@@ -1,4 +1,4 @@
--- Taste — per-account Checkout lock
+-- Tact — per-account Checkout lock
 -- Run after 0002_stripe_events.sql.
 --
 -- Stripe idempotency keys collapse identical requests, but two different-plan

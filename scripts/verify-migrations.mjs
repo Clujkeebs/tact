@@ -527,10 +527,10 @@ try {
   // The RLS group may have thrown before restoring the session; never let one
   // failure make every later check run as `authenticated`.
   await db.exec("reset role").catch((error) => {
-    console.warn(`[taste] cleanup: could not reset the database role — ${error instanceof Error ? error.message : error}`);
+    console.warn(`[tact] cleanup: could not reset the database role — ${error instanceof Error ? error.message : error}`);
   });
   await db.query("select set_config('request.jwt.claim.sub', '', false)").catch((error) => {
-    console.warn(`[taste] cleanup: could not clear the JWT claim — ${error instanceof Error ? error.message : error}`);
+    console.warn(`[tact] cleanup: could not clear the JWT claim — ${error instanceof Error ? error.message : error}`);
   });
 
   await group("cache", async () => {

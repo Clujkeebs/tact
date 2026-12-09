@@ -1,0 +1,15 @@
+date,campaign,impressions,clicks,spend_usd,signups,paid_signups,mrr_usd
+2026-12-08,reddit-launch,4300,88,5.00,3,0,0
+2026-12-09,reddit-launch,3900,74,5.00,2,0,0
+2026-12-10,reddit-launch,3600,69,5.00,1,0,0
+2026-12-11,reddit-launch,4100,81,5.00,2,1,9.00
+2026-12-12,reddit-launch,3800,72,5.00,1,0,0
+2026-12-13,reddit-launch,3400,64,5.00,2,0,0
+2026-12-14,reddit-launch,3700,70,5.00,1,0,0
+2026-12-08,google-search-launch,240,9,4.20,0,0,0
+2026-12-09,google-search-launch,210,8,3.90,0,0,0
+2026-12-10,google-search-launch,180,7,4.10,1,0,0
+2026-12-11,google-search-launch,230,9,4.40,0,0,0
+2026-12-12,google-search-launch,190,7,4.00,0,0,0
+2026-12-13,google-search-launch,200,8,4.20,0,0,0
+2026-12-14,google-search-launch,170,6,4.00,0,0,0

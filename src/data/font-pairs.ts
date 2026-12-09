@@ -1,7 +1,7 @@
 /**
  * Curated Google Fonts pairings.
  *
- * 44 hand-picked heading/body combinations. The `pick_fonts` tool scores these
+ * 49 hand-picked heading/body combinations. The `pick_fonts` tool scores these
  * deterministically against a brand brief, so results are stable enough to cache
  * and explain. Every family below is available on Google Fonts.
  */

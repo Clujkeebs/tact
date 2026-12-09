@@ -75,21 +75,50 @@ export function supabaseConfig(): SupabaseEnv | null {
   };
 }
 
-export type StorageDriver = "supabase" | "local";
-
-export function driver(): StorageDriver {
-  return supabaseConfig() ? "supabase" : "local";
+/**
+ * Connection string for a plain Postgres database (Neon, RDS, self-hosted).
+ * Vercel's Neon integration injects `DATABASE_URL` (pooled) and `POSTGRES_URL`.
+ */
+export function databaseUrl(): string | null {
+  return optionalEnv("DATABASE_URL") ?? optionalEnv("POSTGRES_URL") ?? null;
 }
 
-export type AuthMode = "supabase" | "dev" | "unconfigured";
+export type StorageDriver = "supabase" | "postgres" | "local";
+
+/** Supabase wins when both are set: it also provides email sign-in. */
+export function driver(): StorageDriver {
+  if (supabaseConfig()) return "supabase";
+  if (databaseUrl()) return "postgres";
+  return "local";
+}
+
+export type AuthMode = "supabase" | "access" | "password" | "dev" | "unconfigured";
+
+/**
+ * Shared code for a private preview with no external identity provider. This is
+ * deliberately not a substitute for per-user email verification: it unlocks
+ * account creation for people the operator trusts with the code. Use Supabase
+ * for a public launch.
+ */
+export function accessCode(): string | null {
+  const code = optionalEnv("TACT_ACCESS_CODE");
+  return code && code.length >= 16 ? code : null;
+}
 
 /** Dev login is only available outside production, or with an explicit opt-in. */
 export function devAuthAllowed(): boolean {
   return process.env.ALLOW_DEV_AUTH === "true" || !isProduction;
 }
 
+/**
+ * Supabase signs in with an emailed code. Without it, an access code keeps a
+ * deployment private; otherwise a plain Postgres database means public sign-up
+ * with a password, since there is no identity provider to send email.
+ */
 export function authMode(): AuthMode {
   if (supabaseConfig()) return "supabase";
+  if (accessCode()) return "access";
+  if (databaseUrl()) return "password";
   if (devAuthAllowed()) return "dev";
   return "unconfigured";
 }
@@ -166,4 +195,8 @@ export const CACHE_TTL_SECONDS = {
   choose_images: 60 * 60 * 24 * 14,
   optimize_copy: 60 * 60 * 24 * 7,
   audit_page: 60 * 60,
+  verify_fix: 60 * 60,
+  design_page: 60 * 60 * 24 * 30,
+  design_logo: 60 * 60 * 24 * 30,
+  make_creatives: 60 * 60 * 24 * 30,
 } as const;

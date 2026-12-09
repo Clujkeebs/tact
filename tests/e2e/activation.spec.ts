@@ -11,7 +11,7 @@ async function signIn(page: Page, email: string) {
   await expect(banner).toBeHidden();
 
   await page.locator('input[type="email"]').fill(email);
-  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/dashboard");
 }
 
@@ -34,7 +34,7 @@ test("a new account goes from key to first call without a reload", async ({ page
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole("button", { name: "Create API key" }).click();
   const key = (await page.locator("p.break-all").first().textContent())?.trim() ?? "";
-  expect(key).toMatch(/^tsk_live_[A-Za-z0-9_-]+$/);
+  expect(key).toMatch(/^tct_live_[A-Za-z0-9_-]+$/);
   // The key appears without a navigation, so focus lands on its copy action.
   await expect(page.getByRole("button", { name: "Copy key" })).toBeFocused();
   // The live wait sits in the key card, next to the action, not below the fold.

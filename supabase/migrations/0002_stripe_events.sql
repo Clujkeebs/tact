@@ -1,4 +1,4 @@
--- Taste — Stripe webhook idempotency
+-- Tact — Stripe webhook idempotency
 -- Run after 0001_init.sql.
 --
 -- Stripe delivers events at least once and does not guarantee ordering. An event

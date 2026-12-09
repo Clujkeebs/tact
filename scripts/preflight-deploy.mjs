@@ -17,7 +17,7 @@ import {
 } from "./preflight-util.mjs";
 
 const MINIMUM_TOOL_COUNT = 6;
-const SITEMAP_MINIMUM_URLS = 11;
+const SITEMAP_MINIMUM_URLS = 12;
 
 /**
  * Audit a deployed origin. Every check uses the public surface a launch would
@@ -42,7 +42,7 @@ export async function inspectDeployment({
       `${origin}${path}`,
       {
         ...init,
-        headers: { "user-agent": "taste-launch-check/1.0", ...(init.headers ?? {}) },
+        headers: { "user-agent": "tact-launch-check/1.0", ...(init.headers ?? {}) },
       },
       timeoutMs,
     );
@@ -71,13 +71,17 @@ export async function inspectDeployment({
       const reported = describeOrigin(String(body.app_url ?? ""));
       const problems = [];
       if (warnings.length > 0) problems.push(`health reported warnings: ${warnings.join(" ")}`);
-      if (body.storage !== "supabase") problems.push(`storage is "${body.storage}"`);
-      if (body.auth !== "supabase") problems.push(`auth is "${body.auth}"`);
+      // Launchable pairs: Supabase store with email codes, or plain Postgres
+      // with passwords. Access codes and the local store are previews.
+      const launchable =
+        (body.storage === "supabase" && body.auth === "supabase") ||
+        (body.storage === "postgres" && body.auth === "password");
+      if (!launchable) problems.push(`storage is "${body.storage}"; auth is "${body.auth}"`);
       if (body.features?.demo === false) problems.push("demo is disabled (database probe failed)");
       if (body.features?.mcp !== true) problems.push("mcp is reported unavailable");
       if (reported !== origin) problems.push(`app_url is ${body.app_url ?? "missing"}, expected ${origin}`);
       if (problems.length > 0) return fail("health", "GET /api/health", problems.join("; "));
-      return pass("health", "GET /api/health", `200, storage supabase, auth supabase, app_url ${origin}.`);
+      return pass("health", "GET /api/health", `200, storage ${body.storage}, auth ${body.auth}, app_url ${origin}.`);
     }),
 
     guard("home", "GET / (canonical origin)", async () => {
@@ -235,7 +239,7 @@ export async function inspectDeployment({
       const missing = [`${origin}/api/mcp`, `${origin}/openapi.json`].filter(
         (needle) => !bodyText.includes(needle),
       );
-      if (!bodyText.startsWith("# Taste")) missing.unshift("the # Taste heading");
+      if (!bodyText.startsWith("# Tact")) missing.unshift("the # Tact heading");
       const catalogueResponse = await request("/api/v1", { headers: { accept: "application/json" } });
       const catalogue = await catalogueResponse.json().catch(() => null);
       const names = Array.isArray(catalogue?.tools)
@@ -284,6 +288,45 @@ export async function inspectDeployment({
         );
       }
       return pass("mcp_auth", "POST /api/mcp (no key)", "401 missing_api_key.");
+    }),
+
+    guard("legal", "GET /terms and /privacy", async () => {
+      const terms = await request("/terms", { headers: { accept: "text/html" } });
+      const termsHtml = await terms.text();
+      if (terms.status !== 200) {
+        return fail("legal", "GET /terms and /privacy", `GET /terms returned HTTP ${terms.status}; expected 200.`);
+      }
+      if (!/cancel/i.test(termsHtml) || !/refund/i.test(termsHtml)) {
+        return fail(
+          "legal",
+          "GET /terms and /privacy",
+          "the terms page has no cancellation or refund wording; Stripe needs both before live mode.",
+        );
+      }
+      const privacy = await request("/privacy", { headers: { accept: "text/html" } });
+      const privacyHtml = await privacy.text();
+      if (privacy.status !== 200) {
+        return fail("legal", "GET /terms and /privacy", `GET /privacy returned HTTP ${privacy.status}; expected 200.`);
+      }
+      // A placeholder address is worse than none: it looks compliant and bounces
+      // every refund or deletion request.
+      const addresses = [...`${termsHtml}${privacyHtml}`.matchAll(/mailto:([^"'\s>?]+)/gi)].map((match) =>
+        match[1].toLowerCase(),
+      );
+      if (addresses.length === 0) {
+        return fail("legal", "GET /terms and /privacy", "no mailto: contact address on /terms or /privacy.");
+      }
+      const placeholder = addresses.find(
+        (address) => address.endsWith(".example") || address.includes("@example."),
+      );
+      if (placeholder) {
+        return fail("legal", "GET /terms and /privacy", `placeholder contact address ${placeholder} is published.`);
+      }
+      return pass(
+        "legal",
+        "GET /terms and /privacy",
+        `terms with cancellation and refunds; contact ${addresses[0]}.`,
+      );
     }),
 
     guard("not_found", "GET /<missing page>", async () => {

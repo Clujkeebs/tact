@@ -266,7 +266,7 @@ async function dispatchStripeEvent(
           // Another subscription went live beside the entitled one. Checkout
           // guards should make this impossible; if it happens, surface it for
           // support to cancel and refund the duplicate.
-          console.error("[taste] duplicate live Stripe subscription detected", {
+          console.error("[tact] duplicate live Stripe subscription detected", {
             userId,
             entitled: existing.stripe_subscription_id,
             duplicate: subscription.id,

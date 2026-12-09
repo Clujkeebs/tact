@@ -1,14 +1,19 @@
-# Taste
+# Tact
 
 **Design and conversion intelligence for AI agents.** Tools that let a coding agent make a page look designed and convert better — exposed over **MCP** (Streamable HTTP) and a plain **REST API**, returning compact JSON with the decisions, the tokens to apply, and the reasoning.
 
 Humans only use the website to sign up, pay, create a key, and watch usage.
 
 - Landing page with a live, unauthenticated tool call
+- Template library: **1,152 generated, audit-gated pages** across 16 page types, each with a live preview, HTML download and its own page
+- Studio: shared page editing where you and your agent work on the same Postgres-backed project, with a version history
+- Remix: rebuild a public page as a Tact template in a chosen style, then keep editing it in Studio
+- Guided prompts, reprompting and saved prompts for agents
 - Dashboard: API key create/rotate, 14-day completed-call chart, plan, Stripe portal
 - Docs generated from the live schemas (no drift)
 - Stripe Checkout + Customer Portal + signed webhooks
-- Supabase Postgres with RLS (or a zero-dependency local JSON store)
+- First-touch campaign attribution and a tested paid-ads operator (plan, exports, guardrails, decisions)
+- Postgres with RLS and per-user row ownership (Neon in production, Supabase supported) or a zero-dependency local JSON store
 - Unit and integration tests: every tool schema, quota enforcement, cache accounting, the full subscription-status matrix, checkout money-path branches and concurrency, Stripe webhook watermark/ordering/lifecycle, MCP handshake, SSRF protection, unique SEO metadata and breadcrumbs, consent-gated analytics, first-call dedupe, health configuration warnings and the 404/500 shells
 
 ---
@@ -22,7 +27,9 @@ Humans only use the website to sign up, pay, create a key, and watch usage.
 | `optimize_copy` | Headlines / CTAs / value props / subheads by named framework, with rationale | Claude, formula fallback (68 formulas) |
 | `choose_images` | Art direction, Unsplash + Pexels search URLs, alt text, generation prompt | Deterministic (19 niches + generic fallback) |
 | `audit_page` | 0–100 CRO score across 6 categories, 34 checks, prioritized fixes | Deterministic |
+| `verify_fix` | Before/after audit diff: score delta, resolved, persisting and new findings | Deterministic (2 audits) |
 | `get_layout_patterns` | Proven section order, copy notes, conversion tips, Tailwind markup | Deterministic (16 page types) |
+| `design_page` | One complete page spec: page grid and regions, layout, type scale, WCAG palette, spacing tokens, form and section classes, hero art direction | Deterministic (composes the four helpers) |
 
 Every successful response uses the same envelope:
 
@@ -30,7 +37,7 @@ Every successful response uses the same envelope:
 {
   "ok": true,
   "tool": "pick_fonts",
-  "version": "2026-12-01",
+  "version": "2026-12-03",
   "data": { "…": "tool output" },
   "meta": {
     "cached": false,
@@ -45,6 +52,18 @@ Every successful response uses the same envelope:
 
 ---
 
+## Templates, Studio and remix
+
+**1,152 audited templates.** `src/lib/templates/catalog.ts` builds a page from a page kind, a content pack and a style — 16 kinds × 24 industries × 3 styles. Nothing is stored: the slug rebuilds the exact page from the same `pick_colors` and `pick_fonts` engines the API uses. `npm run templates:index` audits every one with `audit_page` and publishes only grades A and B to `src/data/templates.generated.json` (990 A, 162 B, lowest score 81). Browse and filter them at `/templates`; each page has a live preview, its grade, its tokens, a download and a copy-ready agent prompt.
+
+**Studio is the shared workspace.** A project is one `PageDoc` in Postgres (`projects`, migration `0012_projects.sql`) with a version and an activity feed. A person edits it at `/studio/{id}` with a live preview; their agent edits the same project over MCP. Both send small patches (`src/lib/projects/patch.ts`), the server applies each patch to the latest version and retries a version conflict, so edits to different fields both land. Every path is allow-listed and the result is re-validated before it is saved.
+
+**Remix.** `remix_site` (MCP), `POST /api/v1/projects/remix` and the Studio form read a page with the same SSRF-safe fetcher as `audit_page`, keep its own words and structure, and rebuild it as an editable project in a new style. It never copies scripts, markup or images, and it drops a section rather than inventing content for it. Rate limit: 20 an hour.
+
+**Agent tools over MCP** (unmetered, scoped to the key's account): `list_templates`, `create_project`, `remix_site`, `list_projects`, `get_project`, `update_project`, `export_project`.
+
+---
+
 ## Quickstart (no external services)
 
 ```bash
@@ -53,16 +72,16 @@ cp .env.example .env.local     # optional for a local run
 npm run dev                    # http://localhost:3001
 ```
 
-Without Supabase the app uses a JSON store under `.data/` and a **dev login** (email only, no email is sent). In production the JSON store is refused unless `ALLOW_LOCAL_STORE=true`, because a serverless filesystem is read-only and ephemeral. Without Stripe the pricing buttons explain that billing is unconfigured. Without Anthropic, `optimize_copy` uses curated formulas and says so in `notes`.
+With no database configured, a local run uses a JSON store under `.data/` and a **dev login** (email only, no email is sent). In production the JSON store is refused unless `ALLOW_LOCAL_STORE=true`, because a serverless filesystem is read-only and ephemeral. Production uses Postgres: set `DATABASE_URL` (or `POSTGRES_URL`) and sign-in becomes email + password; `npm run db:migrate` applies the migrations (the Vercel `vercel-build` also runs it). Supabase remains a supported adapter when its three variables are set. For a private hosted preview without an identity provider, set `TACT_ACCESS_CODE` (16+ characters) and `ALLOW_LOCAL_STORE=true` on a host with a persistent disk: sign-in asks for an email and that shared code, with no email sent. This is a beta gate, not a substitute for per-user sign-in. Without Stripe the pricing buttons explain that billing is unconfigured. Without Anthropic, `optimize_copy` uses curated formulas and says so in `notes`.
 
 1. Open <http://localhost:3001/login>, enter any email, continue.
-2. On the dashboard, click **Create API key** and copy the `tsk_live_…` value.
+2. On the dashboard, click **Create API key** and copy the `tct_live_…` value.
 3. Try a call:
 
 ```bash
-export TASTE_API_KEY=tsk_live_...
+export TACT_API_KEY=tct_live_...
 curl -s http://localhost:3001/api/v1/pick_fonts \
-  -H "Authorization: Bearer $TASTE_API_KEY" \
+  -H "Authorization: Bearer $TACT_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"vibe":"technical, editorial","industry":"developer tools","use_case":"landing"}'
 ```
@@ -84,9 +103,11 @@ See `.env.example` for the full annotated list. Summary:
 | `API_KEY_PEPPER` | production | Pepper for API key HMACs (falls back to `AUTH_SECRET`) |
 | `ALLOW_DEV_AUTH` | never in prod | Enables email-only login outside dev |
 | `ALLOW_LOCAL_STORE` | never on serverless | Permits the JSON store in production on a host with a persistent disk |
-| `NEXT_PUBLIC_SUPABASE_URL` | **production** | Postgres + email OTP auth (health returns 503 without it) |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | **production** | Supabase auth client (health returns 503 without it) |
-| `SUPABASE_SERVICE_ROLE_KEY` | **production** | Server-side Postgres access; signup and the dashboard fail without it. Anon-key fallback is rejected by health |
+| `TACT_ACCESS_CODE` | private preview | Shared sign-in code (16+ chars) for a hosted beta without Supabase; not a substitute for per-user email verification |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase path | Postgres + email OTP auth when Supabase is the backend; not used by the Neon/password deployment |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase path | Supabase auth client; not used by the Neon/password deployment |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase path (or `DATABASE_URL`) | Server-side Supabase access. The Neon deployment uses `DATABASE_URL` instead |
+| `DATABASE_URL` | **production** (or Supabase) | Plain Postgres such as Neon. Enables the Postgres store and email + password sign-in; `npm run db:migrate` (run by `vercel-build`) applies the schema |
 | `ANTHROPIC_API_KEY` | optional | Enables Claude for `optimize_copy` |
 | `ANTHROPIC_MODEL` | optional | Defaults to `claude-sonnet-5-5` (Sonnet 4.5 was retired 30 Nov 2026) |
 | `STRIPE_SECRET_KEY` | optional | Enables billing |
@@ -96,13 +117,13 @@ See `.env.example` for the full annotated list. Summary:
 
 ---
 
-## Supabase (production DB + auth)
+## Supabase (optional DB + auth)
 
-Production uses Supabase for Postgres and email auth. The complete sequence — project, every migration, the `{{ .Token }}` Magic Link template, custom SMTP, the three keys and the real-signup check — is **step 1 of [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md)**, which is the single launch list; it is deliberately not duplicated here.
+Production uses Neon Postgres with email + password sign-in; Supabase remains a supported alternative (Postgres + email codes). The complete sequence — project, every migration, the `{{ .Token }}` Magic Link template, custom SMTP, the three keys and the real-signup check — is **step 1 of [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md)**, which is the single launch list; it is deliberately not duplicated here.
 
 Check the migration contract locally, with no Supabase project or credentials, via `npm run db:verify`: every migration against real PostgreSQL through PGlite, plus the schema, RLS, lock-RPC, constraint and privilege checks. For a Supabase-backed local run, put the same three keys in `.env.local` and restart; `/api/health` should then report `storage: "supabase"`.
 
-Database history: 0001 is the initial schema; 0002 adds webhook idempotency; 0003 adds the per-account Checkout lock; 0004 adds the webhook ordering watermark; 0005 adds the analytics consent flag and events table (RLS enabled, service-role only); 0006 adds the atomic monthly quota reservation RPC; 0007 adds the completed-call marker that activation and the recent-calls list require.
+Database history: 0001 is the initial schema; 0002 adds webhook idempotency; 0003 adds the per-account Checkout lock; 0004 adds the webhook ordering watermark; 0005 adds the analytics consent flag and events table (RLS enabled, service-role only); 0006 adds the atomic monthly quota reservation RPC; 0007 adds the completed-call marker that activation and the recent-calls list require; 0008 adds the deletion tombstone; 0009 adds password sign-in; 0010 adds first-touch campaign attribution.
 
 **Security model.** All writes use the service-role key from trusted server code only. RLS is enabled on every table with select-only policies scoped to the signed-in user (`users` by id, every other table by user_id), so the anon key cannot read another tenant's rows. `users` is read-only to clients — the service role owns email and billing identity — so a signed-in user cannot retarget `stripe_customer_id` or change their email through PostgREST. `cache` has RLS enabled with **no** policies — service role only. API keys are stored as HMAC-SHA256 digests; the plaintext is never persisted.
 
@@ -128,13 +149,13 @@ Late events from an old subscription are ignored, and each subscription stores t
 
 ## MCP setup
 
-Endpoint: `{APP_URL}/api/mcp` — Streamable HTTP, stateless. Auth: `Authorization: Bearer tsk_live_…`.
+Endpoint: `{APP_URL}/api/mcp` — Streamable HTTP, stateless. Auth: `Authorization: Bearer tct_live_…`.
 
 **Claude Code**
 
 ```bash
-claude mcp add --transport http taste https://YOUR-APP.vercel.app/api/mcp \
-  --header "Authorization: Bearer $TASTE_API_KEY"
+claude mcp add --transport http tact https://YOUR-APP.vercel.app/api/mcp \
+  --header "Authorization: Bearer $TACT_API_KEY"
 ```
 
 **Cursor** (`.cursor/mcp.json`) / **Claude Desktop** (developer config)
@@ -142,22 +163,22 @@ claude mcp add --transport http taste https://YOUR-APP.vercel.app/api/mcp \
 ```json
 {
   "mcpServers": {
-    "taste": {
+    "tact": {
       "url": "https://YOUR-APP.vercel.app/api/mcp",
-      "headers": { "Authorization": "Bearer tsk_live_YOUR_KEY" }
+      "headers": { "Authorization": "Bearer tct_live_YOUR_KEY" }
     }
   }
 }
 ```
 
 Older Claude Desktop builds that only support stdio servers can bridge with
-`npx -y mcp-remote https://YOUR-APP.vercel.app/api/mcp --header "Authorization: Bearer tsk_live_…"`.
+`npx -y mcp-remote https://YOUR-APP.vercel.app/api/mcp --header "Authorization: Bearer tct_live_…"`.
 
 Verify the handshake without a client:
 
 ```bash
 curl -s https://YOUR-APP.vercel.app/api/mcp \
-  -H "Authorization: Bearer $TASTE_API_KEY" \
+  -H "Authorization: Bearer $TACT_API_KEY" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}'
@@ -167,6 +188,24 @@ Then `tools/list` and `tools/call` with the same session-less POST.
 
 ---
 
+## Logos, creatives, waitlist and operator view
+
+- **`design_logo`** (`src/lib/tools/design-logo.ts`, symbols in `logo-symbols.ts`): up to four concepts — geometric symbol, monogram, wordmark — each as six SVGs (mark, horizontal, stacked, 512px app icon, favicon, one-colour), colours and type from the pick_colors/pick_fonts engines, mark contrast ≥ 3:1, usage rules and install paths.
+- **`make_creatives`** (`make-creatives.ts`): SVG creatives at each placement's exact size (OG, X, LinkedIn, Instagram square/story, Reddit, Google Display 300×250/728×90/160×600); headline fitted inside the safe zone, subhead dropped rather than overlapped; checks for contrast, length and truncation; copy only from the caller's words. `npm run ads:export` uses it to draw Tact's own Reddit and social creatives into `ads/out/creatives/`.
+- **Live demo** (`src/components/live-demo.tsx`, `demo-results.tsx`): Logo, Creatives, Fonts, Colour and Audit tabs on `/api/demo/*`, rendered visually (SVG via `<img>` data URLs, never injected), with downloads, copy-as-curl and the audit's `meta.reprompt`.
+- **Leads** (migration `0012_leads.sql`): the paid-plan waitlist on `/pricing` (while checkout is closed) and the `/contact` form post to `/api/leads` (same-origin, honeypot, 5 per 10 minutes per address); waitlist rows are unique per email. `/admin` and `/api/admin/leads` (JSON, CSV with formula-injection guard, status toggle) are visible only to `ADMIN_EMAILS`. Leads under a deleted account's email are deleted with it.
+- **Pages:** `/about`, `/contact`, `/security`, `/logo-maker`, `/ad-creative-generator`; the footer links every public page and endpoint.
+
+## Prompts, reprompting and saved prompts
+
+Agents do better with a brief than with a bare tool list, so Tact ships one for each common job. `src/lib/prompts/library.ts` is the registry: `build_landing_page`, `waitlist_page`, `redesign_page`, `fix_audit_findings`, `brand_system`, `conversion_copy` and `reprompt`. Each names the tools to call in order (with argument names a test checks against the real schemas), a definition of done and the no-invented-proof rules. They are MCP prompts (slash commands in Claude Code, e.g. `/mcp__tact__waitlist_page`), REST at `GET /api/v1/prompts` and `POST /api/v1/prompts/{name}`, and the `/prompts` page.
+
+**Reprompting** (`src/lib/prompts/reprompt.ts`) turns an `audit_page` or `verify_fix` result, or a Tact error body, into the next instruction: up to five findings in priority order, a check per fix, and a status (`done`, `retry`, `revert`, `fix_input`, `escalate`) with a three-attempt budget. It rides on those tools' envelopes as `meta.reprompt` and is also `POST /api/v1/reprompt`. Deterministic, free, per-IP limited (60/min).
+
+**Saved prompts** are full stack: `saved_prompts` table (migration `0011_saved_prompts.sql`), `listSavedPrompts`/`upsertSavedPrompt`/`deleteSavedPrompt` on all three stores, session routes `/api/prompts` (same-origin, `private, no-store`), the dashboard's "Your prompts" panel, and MCP/REST exposure to the owner's key as `my_<name>`. 50 per account, 8,000 characters each, deleted with the account.
+
+The product **changelog** lives in `src/data/changelog.ts` and renders `/changelog`, `/changelog.xml` (RSS) and `CHANGELOG.md` (`npm run changelog`; a test fails when the file is stale).
+
 ## Discovery and CLI
 
 Every capability is defined once in `src/lib/tools/` and exposed through four generated front doors:
@@ -174,19 +213,19 @@ Every capability is defined once in `src/lib/tools/` and exposed through four ge
 - `GET /api/v1` — public catalogue: tool list, JSON Schemas, plans, rate costs, plan gates and examples.
 - `GET /openapi.json` — OpenAPI 3.1 for every tool, including request examples and response schemas.
 - `GET /llms.txt` — the agent-readable map of tools, endpoints, plans and examples.
-- `node bin/taste.mjs` — a CLI that reads the catalogue instead of keeping its own tool list.
+- `node bin/tact.mjs` — a CLI that reads the catalogue instead of keeping its own tool list.
 
 ```bash
-node bin/taste.mjs tools
+node bin/tact.mjs tools
 
-TASTE_API_KEY=tsk_live_... node bin/taste.mjs call pick_fonts \
+TACT_API_KEY=tct_live_... node bin/tact.mjs call pick_fonts \
   --input '{"vibe":"technical, editorial","industry":"developer tools"}'
 
 # Read a large body (for example audit_page HTML) from a file
-TASTE_API_KEY=tsk_live_... node bin/taste.mjs call audit_page --input-file page.json
+TACT_API_KEY=tct_live_... node bin/tact.mjs call audit_page --input-file page.json
 ```
 
-`--base-url` or `TASTE_BASE_URL` points the CLI at a deployment; the default is `http://localhost:3001`. The package also declares `bin.taste`, so `npm link` installs it as `taste`.
+`--base-url` or `TACT_BASE_URL` points the CLI at a deployment; the default is `http://localhost:3001`. The package also declares `bin.tact`, so `npm link` installs it as `tact`.
 
 ---
 
@@ -194,7 +233,7 @@ TASTE_API_KEY=tsk_live_... node bin/taste.mjs call audit_page --input-file page.
 
 - **Free** 50 calls/month · **Pro $9** 2,000 · **Builder $29** 10,000 + unlimited `audit_page`.
 - Monthly quotas are UTC calendar months, counted from billable `usage_logs` (a reservation holds its unit until it completes; a stranded hold also stays counted), and enforced **per account** across all of its keys (so rotation cannot reset a quota). Requests-per-minute limits are enforced per key. `meta.usage` labels the meter with `basis: "quota"` and `window: "month"`. Completed-call reports (the 14-day chart, and `usage.calls.summary`/`usage.calls.days` on `/api/v1/me`, with `days_window: 14` and `summary_window: "month"`) filter on `completed_at`; `usage.quota` is the cap.
-- **Cache hits are free**: they are logged with `billable: false`, so repeat calls never consume quota. Deterministic tools cache 14–30 days, `audit_page` 1 hour, `optimize_copy` 7 days.
+- **Cache hits are free**: they are logged with `billable: false`, so repeat calls never consume quota. Deterministic tools cache 14–30 days, `audit_page` and `verify_fix` 1 hour, `optimize_copy` 7 days.
 - Per-key rate limits: 30 / 120 / 300 requests per minute by plan. These are in-process; on multi-instance serverless the effective RPM is per instance. The monthly quota is the authoritative ceiling and is always consistent.
 - When the quota is exhausted the API returns **429** with `code: "usage_limit_exceeded"` and an `upgrade` block whose `message` is written to be quoted by the agent. MCP returns the same payload with `isError: true`.
 
@@ -205,8 +244,8 @@ TASTE_API_KEY=tsk_live_... node bin/taste.mjs call audit_page --input-file page.
 - API keys: HMAC-SHA256 with a server-side pepper, constant-time comparisons, prefix-only display. Rotation revokes immediately.
 - Session cookies: HMAC-signed, `httpOnly`, `SameSite=Lax`, `Secure` in production, 30-day expiry.
 - Stripe: raw-body signature verification; no secret reaches the client.
-- Input: zod schemas on every tool; 1.1MB JSON body cap (4MB for MCP) so the 1MB `audit_page` HTML limit is reachable; 64KB cap on the public demo.
-- SSRF: `audit_page` resolves DNS, rejects private/loopback/link-local ranges, **pins the validated IP for the actual connection** (no rebinding window), re-checks every redirect, refuses non-HTML, caps bodies at 600KB and times out at 8s.
+- Input: zod schemas on every tool; 1.1MB JSON body cap (4MB for MCP, and for `verify_fix`'s two inline snapshots) so the 1MB `audit_page` HTML limit is reachable; 64KB cap on the public demo.
+- SSRF: `audit_page` and `verify_fix` resolve DNS, rejects private/loopback/link-local ranges, **pins the validated IP for the actual connection** (no rebinding window), re-checks every redirect, refuses non-HTML, caps bodies at 600KB and times out at 8s.
 - Same-origin checks on cookie-authenticated mutations (keys, login, checkout, portal).
 - No secrets in client code: only `NEXT_PUBLIC_APP_URL` and the Supabase anon key are public.
 
@@ -231,7 +270,13 @@ npm run audit:lighthouse
 
 Coverage highlights:
 
+- `tests/brand.test.ts` — the site's tokens are the product: the entire committed brand JSON and CSS equal a fresh build from the committed brief (palette, type scale, spacing/container/radii and section order), and the palette is still WCAG AA.
 - `tests/tools.test.ts` — every tool's output against its published zod schema, determinism, WCAG AA guarantees, audit scoring (good page > bad page, priorities reference real findings), layout aliases.
+- `tests/design-page.test.ts` — the composition contract: the spec parses its own published schema, is deterministic, and its font, palette and section order match `pick_fonts`, `pick_colors` and `get_layout_patterns` for the same brief; every CSS variable its classes reference is defined and the spacing values match the structured scale; page-level placement is asserted for docs, dashboard, checkout and the PDP; form and prose classes are checked; the Tailwind roles and 4px spacing scale are complete; hero-only imagery matches `choose_images`; unknown page types are reported as `none` instead of hidden; `max_sections` truncates and says so; `base_color` derives and stays at AA; light and dark differ; and the registry example runs and validates.
+- `tests/e2e/design-render.spec.ts` — the render proof: builds docs, dashboard, checkout, PDP, single-column and unknown-type output, compiles the returned `tokens.css` and Tailwind theme with the repo's Tailwind/PostCSS, renders the returned `page.wrapper`, `page.grid` and section classes in Chromium, checks that every `page.regions` entry resolves to the rendered section with that region, and measures layout instead of matching class strings: the docs header/sidebar/prose/TOC occupy distinct columns, the prose column is narrower than its container, and nav/TOC stay at the sticky offset after a long body is scrolled; the dashboard sidebar occupies column one through the KPI row; checkout payment and summary are separate columns and the summary stays at its sticky offset after scrolling; the PDP gallery and buy box share a row; the single-column and fallback pages stack full-width sections. It does not judge visual quality.
+- `tests/ui-guidelines.test.ts` — the interface contract: dates, times and prices format deterministically in `en-US`/UTC; unparseable strings are returned unchanged and an invalid `Date` renders empty; the sign-in fields carry names, autocomplete hints and no autocorrect; every install tab is wired to its single panel with one tab stop; the default site header marks the current page and ships a collapsed, labelled mobile menu.
+- `tests/e2e/interface.spec.ts` — the interaction contract in Chromium: the skip link moves focus to `#main-content` and the next Tab enters the page content; the small-screen menu closes on an outside pointer, on Escape (restoring focus) and on navigation; install tabs move with Arrow/Home/End and point at their panel; a rejected sign-in announces the error, marks the field, focuses it, and the code step focuses the code field; a refused clipboard write reports failure in the button and a live region; and a 375×320 viewport still leaves the header clickable below the capped consent card.
+- `tests/verify-fix.test.ts` — the before/after contract: findings partition into resolved, persisting and introduced by stable rule id, the four findings-based verdicts (including a mixed result where the score rose while a new finding appeared, and a TTFB-only difference that must stay `unchanged`), URL and inline-HTML sides, the same-URL warning, side-named fetch failures, and one fetch per URL.
 - `tests/usage.test.ts` — 51st call blocked with an upgrade payload, cache hits free, Builder unlimited audits, upgrade copy and reset dates, API key auth and revocation, rate limiting, SSRF refusal, and the quota `basis`/`window` labels.
 - `tests/completion-recovery.test.ts` — a real store with injected write failures: a failed first write is retried; a write that commits but loses its response updates the same row; two lost responses still leave exactly one row and return a retryable 503; two failed writes return no 200 and leave the hold (quota over-count, never a hidden call).
 - `tests/call-reporting.test.ts` — `/api/v1/me` keeps the monthly quota meter separate from completed calls, includes a completed call outside the 14-day window in the monthly summary and excludes it from `days`.
@@ -251,38 +296,61 @@ Coverage highlights:
 - `tests/activation.test.ts` — the activation snippets use the registry's example (the curl body round-trips, a new key replaces both placeholders, apostrophes cannot break the shell command) and the live snapshot parser rejects contradictory or malformed payloads.
 - `tests/activation-store.test.ts` — activation counts completed calls only: a quota reservation does not activate the panel or appear in the call summary and daily chart, `completeUsage` does, a released hold leaves it inactive, a cache hit is complete at insert, the marker survives a store reopen, and a row written before migration 0007 is backfilled on load.
 - `tests/analytics.test.ts` also proves a failed consent write propagates so the banner can retry instead of claiming success.
+- `tests/acquisition.test.ts` — first-touch parsing and normalisation, the cookie round-trip, rejection of tampered cookies, first-touch persistence and deletion clearing.
+- `tests/ads.test.ts` — the plan's budgets and copy policy, Google/Reddit exports, UTM construction, metrics aggregation and every pause/hold/scale path.
+- `tests/client-ip.test.ts` — a spoofed forwarding chain cannot create a fresh demo or login bucket.
 
 ---
 
-## Launch status (2 December 2026; reviewed 3 December 2026)
+## Launch status (9 December 2026)
 
-Taste is **not deployed yet**: this checkout has no host token and no Supabase credentials. [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md) is the single setup and verification sequence; it lists what is verified locally and what still needs real credentials (live Supabase Auth/PostgREST, a delivered OTP email, Stripe, Anthropic). The privacy copy is a product description, not legal advice: keep Stripe in test mode until a reviewed Terms page and a monitored mailbox exist.
+Tact is **live on Freebuff Sites** at [tact.freebuff.site](https://tact.freebuff.site) (Cloudflare Workers, site id in `freebuff-site.json`) with the same Neon Postgres database, session secret and key pepper as Vercel, so accounts and API keys work on both. That origin passes the deployed-origin gate **14/14** and the 17-step HTTPS funnel. The Vercel deployment at [tact-clujkeebs-projects.vercel.app](https://tact-clujkeebs-projects.vercel.app) is still up; it was the reference origin until this date: `/api/health` reports `storage: "postgres"`, `auth: "password"` and no warnings; the deployed-origin gate passes **14/14**; and a real HTTPS funnel (sign-up, key, REST, MCP, usage, sign-out, deletion) passed.
 
-**The committed tree is green for these local checks.** A fresh clone of the committed state with `npm ci` passes typecheck, lint, the full unit suite (286 tests in 24 files), the production build and Playwright (32/32), and `db:verify` is 61/61; the tree stays clean after the build. Live Supabase, Stripe and Anthropic checks still need real credentials (see [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md)) and are not claimed green.
+The current tree adds **first-touch campaign attribution** (`users.acquisition`, migration `0010_acquisition.sql`), the **paid-ads operator** (typed plan, platform exports, guardrails and a metrics decision engine) and a fix for spoofable client IPs in the per-IP limits. Production runs this build: `vercel-build` applied migration `0010_acquisition.sql`, `/api/health` passes its acquisition probe, and the deployed-origin gate is 14/14.
 
-Re-run the database contract without any credentials: `npm run db:verify`.
+**Not configured yet:** Stripe (checkout is closed and `features.stripe` is false), Anthropic, and a custom domain. Those need operator credentials, not code. A Supabase deployment is supported but still unverified against a live project.
+
+**Current tree:** `typecheck` 0, `lint` 0, **517 tests in 46 files**, production build 0, `db:verify` **74/74**. The template library holds **1,152 published templates** (990 A, 162 B, lowest 81), and `npm run templates:index -- --check` confirms the committed index is current. Playwright defines **46 tests in 6 files** (counted, not re-run this pass). The private preview (`npm run live`) remains available for inspection; production is the reference origin.
+
+See [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md) for the operator sequence and [`ADS_PLAYBOOK.md`](ADS_PLAYBOOK.md) for the paid-acquisition rules.
+
+## Growth and paid acquisition
+
+Paid traffic is an experiment with a hard stop, not a channel to leave running. The code is the operator:
+
+```bash
+npm run ads:check     # budgets, landing pages, copy length and ad-policy lint
+npm run ads:export    # six native Editor CSVs, Reddit worksheet, UTM links, brief
+npm run ads:decide -- --metrics ads/metrics/2026-12-15.csv
+```
+
+`src/lib/ads/plan.ts` is the single source of truth for campaigns, $10/day, copy and guardrails. `src/lib/ads/metrics.ts` joins platform spend to app-attributed signups and active paid accounts, then recommends pause/hold/scale inside those guardrails. Attribution is first-touch and consent-gated: after analytics consent, a small `tact_acq` cookie stores campaign labels, and `users.acquisition` keeps them once on the account. `ads/attribution.sql` reports signups and MRR by source, campaign and ad group; `ads/AGENT.md` is the day-to-day operator brief. Read [`ADS_PLAYBOOK.md`](ADS_PLAYBOOK.md) before spending anything.
 
 ---
 
 ## Deployment
 
-Taste runs on any Node host; Vercel is the reference. The deploy sequence — environment values, the `NEXT_PUBLIC_APP_URL` build-time requirement, the deploy command, DNS and the post-deploy real-signup check — is **step 1 of [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md)**, kept in one place so it cannot drift.
+**Freebuff Sites (current production).** `freebuff sites prepare_next` builds the Worker with OpenNext (webpack build, set in `open-next.config.ts`), then `freebuff sites deploy` uploads `freebuff-sites-build/manifest.json`. The public origin comes from a git-ignored `.env.production.local` holding only `NEXT_PUBLIC_APP_URL`/`APP_URL`; `DATABASE_URL`, `AUTH_SECRET` and `API_KEY_PEPPER` are Sites secrets. Three constraints keep the Worker build working, each noted at its source: Next is pinned to **16.4.6** (OpenNext 1.20.12 predates 16.5's runtime manifest lookup), the dashboard guard is Edge `src/middleware.ts` (Workers do not run Node `proxy.ts` reliably), and the social card is a static `public/opengraph-image.png` (`npm run og`) because `next/og` adds WASM and a font module Sites rejects. On Workers, Postgres uses one short-lived client per query and `audit_page` relies on Cloudflare's public-only outbound fetch instead of DNS pinning.
 
-One command covers either side of the deploy: `npm run launch:check -- --env-file .env.production.local` audits the production values once the final origin is known, and `npm run launch:check -- --url https://YOUR-DOMAIN` verifies the live origin (health, canonical origin, security headers, sitemap/robots, sign-in page, dashboard redirect, catalogue, OpenAPI, llms.txt, REST and MCP auth gates, 404). It exits 1 on any failure and never prints a secret.
+Tact also runs on any Node host; Vercel was the first reference. The deploy sequence — environment values, the `NEXT_PUBLIC_APP_URL` build-time requirement, the deploy command, DNS and the post-deploy real-signup check — is **step 1 of [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md)**, kept in one place so it cannot drift.
 
-Runtime: Next.js 16.5, React 19.3, Zod 4.6. `npm audit --omit=dev` is clean; the `/api/v1` JSON schemas are generated with Zod's native converter.
+One command covers either side of the deploy: `npm run launch:check -- --env-file .env.live.local` audits the production values once the final origin is known, and `npm run launch:check -- --url https://YOUR-DOMAIN` verifies the live origin (health, canonical origin, security headers, sitemap/robots, sign-in page, dashboard redirect, catalogue, OpenAPI, llms.txt, REST and MCP auth gates, 404). It exits 1 on any failure and never prints a secret.
+
+While no Node host is available, `npm run live` runs the private access-code preview in one command: it opens the tunnel, reads the announced origin, rewrites `NEXT_PUBLIC_APP_URL`/`APP_URL` in the env file, rebuilds so the canonicals match, serves on port 3001 and runs the same deployed-origin gate — in preview mode, where `health` must report exactly `storage: "local"`, `auth: "access"`, `local_store_allowed: true` and the tunnel origin. It refuses to announce an origin until `/api/health` reports exactly the preview contract, every other deployed-origin check passes, and a browserless smoke (`scripts/preview-smoke.mjs`, so it can run on every reconnect) has signed in, loaded the dashboard, created or rotated a key, completed a REST call and finished the MCP handshake. It then supervises: a closed tunnel or three failed public probes repeat that sequence, while a busy port or a failed build exits with the reason. The access code goes to `.logs/live-access.txt` (mode 600) once the origin passes, and is never printed.
+
+Runtime: Next.js 16.4.6 (pinned for the Workers adapter), React 19.3, Zod 4.6. `npm audit --omit=dev` is clean; the `/api/v1` JSON schemas are generated with Zod's native converter.
 
 ---
 
 ## Dogfooding
 
-The site's type pairing (`Space Grotesk` / `Inter`) and palette (`Signal Lime`) are generated by the product, not hand-picked. `npm run brand` runs `pick_fonts`, `pick_colors` and `optimize_copy` with a fixed brief and writes:
+The site's design tokens come from the product, not a hand-picked theme. `npm run brand` makes **one `design_page` call** with the brief in `src/data/brand-brief.ts` and writes its output to:
 
-- `src/data/brand.generated.json` — the exact tool responses
-- `src/app/brand.css` — CSS variables from the palette
-- `tailwind.config.ts` consumes the same JSON
+- `src/data/brand.generated.json` — the exact spec: brief, palette, type scale, spacing tokens and section order
+- `src/app/brand.css` — the spec's CSS variables
+- `tailwind.config.ts` consumes the same JSON for colours, families, type steps, radii and the container width
 
-Changing the brief and re-running regenerates the whole visual system. The landing page also follows the `get_layout_patterns` section order for `saas_landing`.
+The current result is **Instrument Serif / Inter on Monochrome Press**: a warm ink palette, a 4.5rem serif display, WCAG AAA text pairs. The landing page renders its hero specimen from that JSON, follows the spec's section order (hero → proof → problem/solution → feature ladder → how it works → objections → final CTA), and its container, radii, colours and type scale are the generated tokens. The layout, spacing between sections, fonts, icon and OG face are applied by hand from that spec. `tests/brand.test.ts` re-runs the same brief and fails if any committed token, spacing step, section order or CSS declaration drifts. Changing the brief and re-running regenerates the spec and CSS; the hand-applied assets would need matching files if the pairing or palette changed.
 
 ---
 
@@ -319,13 +387,20 @@ src/
     billing/                 Stripe client + webhook handler
     auth/                    session signing + Supabase OTP
     api/                     envelope, auth, HTTP helpers
+    ads/                     campaign plan, policy, exports, metrics and decisions
+    acquisition.ts           first-touch attribution parsing and cookie handling
     usage.ts                 quotas, upgrade payloads
     wcag.ts                  contrast maths
     fetch-safe.ts            SSRF-safe fetcher
-supabase/migrations/             0001 init, 0002 webhook events, 0003 checkout lock, 0004 event watermark, 0005 analytics, 0006 quota reservation, 0007 completed calls
-bin/taste.mjs                    CLI over the public catalogue
+supabase/migrations/             0001 init … 0007 completed calls, 0008 deletion, 0009 password auth, 0010 attribution
+ads/                            operator brief, attribution SQL, sample metrics, generated import kit
+scripts/ads.ts                  npm run ads (plan, check, export, decide)
+bin/tact.mjs                    CLI over the public catalogue
 tests/
 scripts/generate-brand.ts
+scripts/live-preview.mjs          npm run live (origin rewrite, health contract, gate, supervision)
+scripts/preview-processes.mjs     the owned tunnel, build and server children
+scripts/preview-smoke.mjs         npm run live:smoke (sign-in, key, REST, MCP)
 scripts/preflight*.mjs           npm run launch:check (env, origin, CLI facade)
 scripts/verify-migrations.mjs    npm run db:verify (Postgres migration + RLS checks)
 ```

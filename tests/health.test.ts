@@ -6,6 +6,7 @@ const MANAGED_ENV = [
   "API_KEY_PEPPER",
   "ALLOW_DEV_AUTH",
   "ALLOW_LOCAL_STORE",
+  "TACT_ACCESS_CODE",
   "NEXT_PUBLIC_SUPABASE_URL",
   "NEXT_PUBLIC_SUPABASE_ANON_KEY",
   "SUPABASE_SERVICE_ROLE_KEY",
@@ -27,7 +28,7 @@ const HEALTHY_DB = {
   NEXT_PUBLIC_SUPABASE_URL: "https://project.supabase.co",
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "public-anon-key",
   SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
-  NEXT_PUBLIC_APP_URL: "https://taste.example",
+  NEXT_PUBLIC_APP_URL: "https://tact.example",
 } as const;
 
 function setEnv(values: Partial<Record<(typeof MANAGED_ENV)[number], string | undefined>>) {
@@ -104,7 +105,7 @@ describe("health configuration probe", () => {
       ok: true,
       storage: "supabase",
       auth: "supabase",
-      app_url: "https://taste.example",
+      app_url: "https://tact.example",
       features: { stripe: false },
     });
     expect(body.warnings).toBeUndefined();
@@ -114,7 +115,7 @@ describe("health configuration probe", () => {
     const { response, body } = await health({
       NODE_ENV: "production",
       AUTH_SECRET: "a-production-session-secret-with-length",
-      NEXT_PUBLIC_APP_URL: "https://taste.example",
+      NEXT_PUBLIC_APP_URL: "https://tact.example",
     });
 
     expect(response.status).toBe(503);
@@ -201,7 +202,7 @@ describe("health configuration probe", () => {
       AUTH_SECRET: "a-production-session-secret-with-length",
       ALLOW_DEV_AUTH: "true",
       ALLOW_LOCAL_STORE: "true",
-      NEXT_PUBLIC_APP_URL: "https://taste.example",
+      NEXT_PUBLIC_APP_URL: "https://tact.example",
     });
 
     expect(response.status).toBe(503);
@@ -311,6 +312,41 @@ describe("health configuration probe", () => {
     expect(body).toMatchObject({ ok: true, storage: "local", local_store_allowed: true, auth: "dev" });
     expect(body.warnings).toBeUndefined();
   });
+
+  it("stays green for a private access-code deployment on a persistent local store", async () => {
+    const { response, body } = await health({
+      NODE_ENV: "production",
+      AUTH_SECRET: "a-production-session-secret-with-length",
+      API_KEY_PEPPER: "a-production-key-pepper-with-length",
+      TACT_ACCESS_CODE: "a-private-preview-code-with-entropy",
+      ALLOW_LOCAL_STORE: "true",
+      NEXT_PUBLIC_APP_URL: "https://tact.example",
+    });
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({
+      ok: true,
+      storage: "local",
+      local_store_allowed: true,
+      auth: "access",
+      app_url: "https://tact.example",
+    });
+    expect(body.warnings).toBeUndefined();
+  });
+
+  it("refuses a too-short private access code", async () => {
+    const { response, body } = await health({
+      NODE_ENV: "production",
+      AUTH_SECRET: "a-production-session-secret-with-length",
+      TACT_ACCESS_CODE: "too-short",
+      ALLOW_LOCAL_STORE: "true",
+      NEXT_PUBLIC_APP_URL: "https://tact.example",
+    });
+
+    expect(response.status).toBe(503);
+    expect(body.ok).toBe(false);
+    expect(body.warnings.join(" ")).toContain("TACT_ACCESS_CODE is shorter than 16 characters");
+  });
 });
 
 describe("status readiness", () => {
@@ -334,7 +370,7 @@ describe("status readiness", () => {
       ok: true,
       storage: "supabase",
       auth: "supabase",
-      app_url: "https://taste.example",
+      app_url: "https://tact.example",
     };
     expect(assessReadiness(base).operational).toBe(true);
     expect(assessReadiness({ ...base, storage: "local", local_store_allowed: true }).operational).toBe(true);
@@ -344,7 +380,17 @@ describe("status readiness", () => {
     expect(assessReadiness(persistent).operational).toBe(false);
     expect(assessReadiness({ ...base, ok: false }).operational).toBe(false);
     expect(assessReadiness({ ...base, auth: "dev" }).operational).toBe(false);
-    expect(assessReadiness({ ...base, app_url: "http://taste.example" }).operational).toBe(false);
+    // Access-code mode is a working private preview, not production email auth.
+    const accessPreview = assessReadiness({
+      ...base,
+      storage: "local",
+      local_store_allowed: true,
+      auth: "access",
+    });
+    expect(accessPreview.operational).toBe(false);
+    expect(accessPreview.authReady).toBe(false);
+    expect(accessPreview.databaseReady).toBe(false);
+    expect(assessReadiness({ ...base, app_url: "http://tact.example" }).operational).toBe(false);
   });
 
   it("rejects lookalike origins and malformed warnings instead of crashing", async () => {

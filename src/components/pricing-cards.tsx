@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatUsd } from "@/lib/format";
 import { PLANS, PLAN_ORDER } from "@/lib/plans";
 import type { Plan } from "@/lib/types";
 import { PlanButton } from "./plan-button";
@@ -19,9 +20,9 @@ export function PricingCards({
         return (
           <article
             key={plan.id}
-            className={`relative flex flex-col rounded-2xl border p-6 ${
+            className={`relative flex flex-col rounded-panel border p-6 ${
               highlighted
-                ? "border-accent/50 bg-elevated/80 shadow-[0_0_0_1px_rgba(216,244,92,0.08)]"
+                ? "border-accent/50 bg-elevated/80 ring-1 ring-accent/15"
                 : "border-line/40 bg-surface/60"
             }`}
           >
@@ -31,7 +32,7 @@ export function PricingCards({
               </span>
             ) : null}
             <div className="flex items-baseline justify-between">
-              <h3 className="font-heading text-lg font-semibold tracking-tight">{plan.name}</h3>
+              <h3 className="font-heading text-lg tracking-tight">{plan.name}</h3>
               {isCurrent ? (
                 <span className="rounded-full border border-line/50 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted">
                   Current
@@ -40,7 +41,9 @@ export function PricingCards({
             </div>
             <p className="mt-1 text-xs text-muted">{plan.tagline}</p>
             <p className="mt-5 flex items-baseline gap-1">
-              <span className="font-heading text-4xl font-semibold tracking-tight">${plan.priceMonthly}</span>
+              <span className="font-heading text-4xl tabular-nums tracking-tight">
+                {formatUsd(plan.priceMonthly)}
+              </span>
               <span className="text-xs text-muted">/month</span>
             </p>
             <p className="mt-1 font-mono text-[11px] uppercase tracking-wide text-muted">

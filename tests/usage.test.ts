@@ -28,7 +28,7 @@ afterAll(async () => {
 });
 
 async function freshStore(): Promise<{ store: LocalStore; userId: string }> {
-  const dir = await mkdtemp(path.join(tmpdir(), "taste-usage-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "tact-usage-"));
   dirs.push(dir);
   const store = new LocalStore(dir);
   const user = await store.upsertUser({ email: `user-${Date.now()}-${Math.random()}@example.com` });
@@ -84,18 +84,18 @@ describe("quotas", () => {
     expect(quota.remaining).toBe(0);
     expect(quota.allowed).toBe(false);
 
-    await expect(assertQuota(store, userId, "free", "pick_fonts", "https://taste.dev")).rejects.toBeInstanceOf(
+    await expect(assertQuota(store, userId, "free", "pick_fonts", "https://tact.dev")).rejects.toBeInstanceOf(
       UsageLimitError,
     );
 
     try {
-      await assertQuota(store, userId, "free", "pick_fonts", "https://taste.dev");
+      await assertQuota(store, userId, "free", "pick_fonts", "https://tact.dev");
       throw new Error("expected a limit error");
     } catch (error) {
       const limit = error as UsageLimitError;
       expect(limit.code).toBe("usage_limit_exceeded");
       expect(limit.details.upgrade.message).toContain("$9");
-      expect(limit.details.upgrade.url).toBe("https://taste.dev/pricing?plan=pro");
+      expect(limit.details.upgrade.url).toBe("https://tact.dev/pricing?plan=pro");
       expect(limit.details.upgrade.plans.map((plan) => plan.plan)).toEqual(["pro", "builder"]);
       expect(limit.details.resets_at).toMatch(/^\d{4}-\d{2}-01T/);
     }
@@ -114,7 +114,7 @@ describe("quotas", () => {
         userId,
         apiKeyId: null,
         plan: "free",
-        appUrl: "https://taste.dev",
+        appUrl: "https://tact.dev",
       }),
       executeTool({
         tool: "pick_fonts",
@@ -123,7 +123,7 @@ describe("quotas", () => {
         userId,
         apiKeyId: null,
         plan: "free",
-        appUrl: "https://taste.dev",
+        appUrl: "https://tact.dev",
       }),
     ]);
 
@@ -148,7 +148,7 @@ describe("quotas", () => {
         userId,
         apiKeyId: null,
         plan: "free",
-        appUrl: "https://taste.dev",
+        appUrl: "https://tact.dev",
       }),
       executeTool({
         tool: "pick_fonts",
@@ -157,7 +157,7 @@ describe("quotas", () => {
         userId,
         apiKeyId: null,
         plan: "free",
-        appUrl: "https://taste.dev",
+        appUrl: "https://tact.dev",
       }),
     ]);
 
@@ -172,8 +172,8 @@ describe("quotas", () => {
     const input = { vibe: "identical cache race", count: 1 };
 
     const settled = await Promise.allSettled([
-      executeTool({ tool: "pick_fonts", input, store: barred, userId, apiKeyId: null, plan: "free", appUrl: "https://taste.dev" }),
-      executeTool({ tool: "pick_fonts", input, store: barred, userId, apiKeyId: null, plan: "free", appUrl: "https://taste.dev" }),
+      executeTool({ tool: "pick_fonts", input, store: barred, userId, apiKeyId: null, plan: "free", appUrl: "https://tact.dev" }),
+      executeTool({ tool: "pick_fonts", input, store: barred, userId, apiKeyId: null, plan: "free", appUrl: "https://tact.dev" }),
     ]);
 
     expect(settled.filter((result) => result.status === "fulfilled")).toHaveLength(1);
@@ -195,7 +195,7 @@ describe("quotas", () => {
         userId,
         apiKeyId: null,
         plan: "free",
-        appUrl: "https://taste.dev",
+        appUrl: "https://tact.dev",
       }),
     ).rejects.toMatchObject({ status: 400 });
     expect(await store.countBillableUsage(userId, currentPeriod())).toBe(49);
@@ -207,7 +207,7 @@ describe("quotas", () => {
       userId,
       apiKeyId: null,
       plan: "free",
-      appUrl: "https://taste.dev",
+      appUrl: "https://tact.dev",
     });
     expect(next.quota.used).toBe(50);
     expect(await store.countBillableUsage(userId, currentPeriod())).toBe(50);
@@ -243,7 +243,7 @@ describe("quotas", () => {
       userId,
       apiKeyId: null,
       plan: "free",
-      appUrl: "https://taste.dev",
+      appUrl: "https://tact.dev",
     });
     expect(first.cached).toBe(false);
 
@@ -257,7 +257,7 @@ describe("quotas", () => {
       userId,
       apiKeyId: null,
       plan: "free",
-      appUrl: "https://taste.dev",
+      appUrl: "https://tact.dev",
     });
     expect(cached.cached).toBe(true);
     expect(await store.countBillableUsage(userId, currentPeriod())).toBe(50);
@@ -270,7 +270,7 @@ describe("quotas", () => {
         userId,
         apiKeyId: null,
         plan: "free",
-        appUrl: "https://taste.dev",
+        appUrl: "https://tact.dev",
       }),
     ).rejects.toBeInstanceOf(UsageLimitError);
   });
@@ -285,7 +285,7 @@ describe("quotas", () => {
       userId,
       apiKeyId: null,
       plan: "free" as const,
-      appUrl: "https://taste.dev",
+      appUrl: "https://tact.dev",
     };
     const one = await executeTool(args);
     const two = await executeTool(args);
@@ -300,12 +300,12 @@ describe("quotas", () => {
     const builderAudit = await getQuota(stub, "user", "builder", "audit_page");
     expect(builderAudit.unlimited).toBe(true);
     expect(builderAudit.allowed).toBe(true);
-    await expect(assertQuota(stub, "user", "builder", "audit_page", "https://taste.dev")).resolves.toBeTruthy();
+    await expect(assertQuota(stub, "user", "builder", "audit_page", "https://tact.dev")).resolves.toBeTruthy();
 
-    await expect(assertQuota(stub, "user", "builder", "pick_fonts", "https://taste.dev")).rejects.toBeInstanceOf(
+    await expect(assertQuota(stub, "user", "builder", "pick_fonts", "https://tact.dev")).rejects.toBeInstanceOf(
       UsageLimitError,
     );
-    await expect(assertQuota(stub, "user", "pro", "audit_page", "https://taste.dev")).rejects.toBeInstanceOf(
+    await expect(assertQuota(stub, "user", "pro", "audit_page", "https://tact.dev")).rejects.toBeInstanceOf(
       UsageLimitError,
     );
   });
@@ -317,7 +317,7 @@ describe("upgrade messaging", () => {
     used: 50,
     limit: 50,
     period: "2026-12",
-    appUrl: "https://taste.dev",
+    appUrl: "https://tact.dev",
     tool: "pick_fonts",
   };
 
@@ -326,14 +326,14 @@ describe("upgrade messaging", () => {
     expect(block.resets_at).toBe("2027-01-01T00:00:00.000Z");
     expect(block.message).toContain("resets 2027-01-01");
     expect(block.message).toContain("$9");
-    expect(block.url).toBe("https://taste.dev/pricing?plan=pro");
+    expect(block.url).toBe("https://tact.dev/pricing?plan=pro");
   });
 
   it("does not tell a Builder customer to upgrade to Builder", () => {
     const block = buildUpgradeBlock({ ...base, plan: "builder", used: 10_000, limit: 10_000 });
     expect(block.recommended_plan).toBeNull();
     expect(block.plans).toEqual([]);
-    expect(block.url).toBe("https://taste.dev/pricing");
+    expect(block.url).toBe("https://tact.dev/pricing");
     expect(block.message).toContain("highest self-serve plan");
     expect(block.message).not.toContain("upgrade to Builder");
   });
@@ -362,10 +362,10 @@ describe("upgrade messaging", () => {
       version: "2026-12-01",
     } as unknown as ExecutionResult;
 
-    expect("upgrade" in toolEnvelope(result, "https://taste.dev").meta).toBe(false);
+    expect("upgrade" in toolEnvelope(result, "https://tact.dev").meta).toBe(false);
 
     const exhausted = { ...almost, used: 50, remaining: 0, allowed: false };
-    const envelope = toolEnvelope({ ...result, quota: exhausted }, "https://taste.dev");
+    const envelope = toolEnvelope({ ...result, quota: exhausted }, "https://tact.dev");
     expect("upgrade" in envelope.meta).toBe(true);
     expect(envelope.meta.usage.remaining).toBe(0);
     // The field is a monthly quota meter, not a completed-call count.
@@ -386,7 +386,7 @@ describe("api key auth", () => {
       lastFour: generated.lastFour,
     });
 
-    const request = new Request("https://taste.dev/api/v1/pick_fonts", {
+    const request = new Request("https://tact.dev/api/v1/pick_fonts", {
       method: "POST",
       headers: { authorization: `Bearer ${generated.plain}` },
     });
@@ -399,15 +399,15 @@ describe("api key auth", () => {
     }
 
     const unknown = await authenticateApiRequest(
-      new Request("https://taste.dev/api/v1/pick_fonts", {
-        headers: { authorization: `Bearer tsk_live_${"a".repeat(32)}` },
+      new Request("https://tact.dev/api/v1/pick_fonts", {
+        headers: { authorization: `Bearer tct_live_${"a".repeat(32)}` },
       }),
       store,
     );
     expect(unknown.ok).toBe(false);
     if (!unknown.ok) expect(unknown.response.status).toBe(401);
 
-    const missing = await authenticateApiRequest(new Request("https://taste.dev/api/v1/pick_fonts"), store);
+    const missing = await authenticateApiRequest(new Request("https://tact.dev/api/v1/pick_fonts"), store);
     expect(missing.ok).toBe(false);
 
     await store.revokeApiKeys(userId);

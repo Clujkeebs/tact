@@ -1,24 +1,26 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/lib/auth/constants";
-import { verifySessionValue } from "@/lib/auth/session";
+import { verifySessionValueEdge } from "@/lib/auth/session-edge";
 import { sessionSecret } from "@/lib/env";
 import { logSuppressed } from "@/lib/suppressed";
 
 /**
- * Reject a missing, forged or expired session before the dashboard page starts
+ * Edge middleware, not a Node `proxy.ts`: Cloudflare Workers (Freebuff Sites)
+ * only run Edge middleware reliably, and Vercel runs either.
+ *
+ * Reject a missing, forged or expired session before the dashboard (or the
+ * operator's /admin) starts
  * streaming. Without this, the App Router's loading boundary commits a 200 and
  * the page's redirect arrives as a meta refresh. The page still verifies that
  * the user exists; this is the fast path, not a replacement for that check.
  */
-export function proxy(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   let signedIn = false;
   try {
-    signedIn = Boolean(
-      verifySessionValue(request.cookies.get(SESSION_COOKIE)?.value, sessionSecret()),
-    );
+    signedIn = await verifySessionValueEdge(request.cookies.get(SESSION_COOKIE)?.value, sessionSecret());
   } catch (error) {
     // A missing AUTH_SECRET must not turn the dashboard into a 500; fail closed.
-    logSuppressed("dashboard session check", error);
+    logSuppressed("session check", error);
     signedIn = false;
   }
   if (signedIn) return NextResponse.next();
@@ -26,10 +28,10 @@ export function proxy(request: NextRequest) {
   const url = request.nextUrl.clone();
   url.pathname = "/login";
   url.search = "";
-  url.searchParams.set("next", "/dashboard");
+  url.searchParams.set("next", request.nextUrl.pathname);
   return NextResponse.redirect(url, 307);
 }
 
 export const config = {
-  matcher: ["/dashboard"],
+  matcher: ["/dashboard", "/admin", "/studio", "/studio/:path*"],
 };

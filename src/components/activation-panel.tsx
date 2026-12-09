@@ -7,6 +7,7 @@ import {
   parseActivationSnapshot,
   type ActivationCallSummary,
 } from "@/lib/activation";
+import { formatTime } from "@/lib/format";
 import { ActivationConnected } from "./activation-connected";
 import { InstallTabs } from "./install-tabs";
 import { KeyPanel, type CreatedKey, type KeyInfo } from "./key-panel";
@@ -178,7 +179,7 @@ export function ActivationPanel({
       The live check starts as soon as you create a key.
     </p>
   ) : live.kind === "error" ? (
-    <div role="alert" className="rounded-xl border border-line/60 bg-surface/60 p-4">
+    <div role="alert" className="rounded-card border border-line/60 bg-surface/60 p-4">
       <p className="text-sm font-medium text-ink">The live check paused.</p>
       <p className="mt-1 text-sm leading-relaxed text-muted">{live.message} It retries every 10 seconds.</p>
       <button
@@ -191,7 +192,7 @@ export function ActivationPanel({
       </button>
     </div>
   ) : live.kind === "waiting" ? (
-    <div className="rounded-xl border border-accent/30 bg-accent/5 p-4">
+    <div className="rounded-card border border-accent/30 bg-accent/5 p-4">
       <div className="flex items-center gap-2" role="status" aria-live="polite">
         <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent motion-safe:animate-pulse" />
         <p className="text-sm font-medium text-ink">Waiting for your first call…</p>
@@ -209,7 +210,7 @@ export function ActivationPanel({
           {checking ? "Checking…" : "Check now"}
         </button>
         <p className="font-mono text-[10.5px] uppercase tracking-wide text-muted">
-          {live.checkedAt ? `Last checked ${live.checkedAt.toLocaleTimeString()}` : "First check running"}
+          {live.checkedAt ? `Last checked ${formatTime(live.checkedAt)} UTC` : "First check running"}
         </p>
       </div>
     </div>
@@ -220,7 +221,7 @@ export function ActivationPanel({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl">
           <p className="eyebrow">Activation</p>
-          <h2 id="activation-heading" className="mt-2 font-heading text-2xl font-semibold tracking-tight">
+          <h2 id="activation-heading" className="mt-2 font-heading text-2xl tracking-tight">
             From key to first call
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
@@ -236,7 +237,7 @@ export function ActivationPanel({
         <li>
           <div className="flex items-center gap-3">
             <StepMark done={hasKey} label="1" />
-            <h3 className="font-heading text-base font-semibold tracking-tight">Create your key</h3>
+            <h3 className="font-heading text-base tracking-tight">Create your key</h3>
             <span className="ml-auto font-mono text-[10px] uppercase tracking-wide text-muted">
               {hasKey ? "Ready" : "Start here"}
             </span>
@@ -255,7 +256,7 @@ export function ActivationPanel({
         <li>
           <div className="flex items-center gap-3">
             <StepMark done={hasKey} label="2" />
-            <h3 className="font-heading text-base font-semibold tracking-tight">
+            <h3 className="font-heading text-base tracking-tight">
               Copy and run an example
             </h3>
           </div>
@@ -269,7 +270,7 @@ export function ActivationPanel({
                 </>
               ) : (
                 <>
-                  Shell examples read <code className="font-mono text-ink">$TASTE_API_KEY</code>; the JSON and
+                  Shell examples read <code className="font-mono text-ink">$TACT_API_KEY</code>; the JSON and
                   connector fields need the key pasted in. Create a key above to fill them in automatically.
                 </>
               )}

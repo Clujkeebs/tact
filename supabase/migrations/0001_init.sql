@@ -1,4 +1,4 @@
--- Taste — initial schema
+-- Tact — initial schema
 -- Run in the Supabase SQL editor, or with `supabase db push`.
 --
 -- Security model:

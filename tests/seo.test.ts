@@ -8,6 +8,7 @@ import {
   breadcrumbSchema,
   metadataFor,
   PAGE_SEO,
+  SITE_TITLE,
   SITEMAP_PAGE_KEYS,
 } from "../src/lib/seo";
 
@@ -44,7 +45,7 @@ function allMetadata() {
 
 describe("search metadata", () => {
   beforeEach(() => {
-    process.env.NEXT_PUBLIC_APP_URL = "https://taste.test";
+    process.env.NEXT_PUBLIC_APP_URL = "https://tact.test";
   });
 
   it("has a unique title, description and canonical for every indexable page", () => {
@@ -80,11 +81,15 @@ describe("search metadata", () => {
   it("builds absolute canonical and social URLs", () => {
     const entry = metadataFor(PAGE_SEO.pricing);
     expect(entry.alternates?.canonical).toBe("/pricing");
-    expect(entry.openGraph?.url).toBe("https://taste.test/pricing");
+    expect(entry.openGraph?.url).toBe("https://tact.test/pricing");
     expect(entry.openGraph?.images).toEqual([
-      expect.objectContaining({ url: "/opengraph-image", width: 1200, height: 630 }),
+      expect.objectContaining({ url: "/opengraph-image.png", width: 1200, height: 630 }),
     ]);
     expect(entry.twitter).toMatchObject({ card: "summary_large_image" });
+
+    const home = metadataFor(PAGE_SEO.home);
+    expect(home.openGraph?.title).toBe(SITE_TITLE);
+    expect(String(home.openGraph?.title)).not.toContain("Tact — design judgement for AI agents · Tact");
   });
 
   it("keeps utility pages out of the index", () => {
@@ -96,7 +101,7 @@ describe("search metadata", () => {
 
 describe("content graph", () => {
   beforeEach(() => {
-    process.env.NEXT_PUBLIC_APP_URL = "https://taste.test";
+    process.env.NEXT_PUBLIC_APP_URL = "https://tact.test";
   });
 
   it("has three substantial posts with unique slugs and titles", () => {
@@ -112,8 +117,8 @@ describe("content graph", () => {
     }
   });
 
-  it("has three SEO pages targeting distinct tools and paths", () => {
-    expect(SEO_PAGES).toHaveLength(3);
+  it("has five SEO pages targeting distinct tools and paths", () => {
+    expect(SEO_PAGES).toHaveLength(5);
     expect(new Set(SEO_PAGES.map((page) => page.slug)).size).toBe(SEO_PAGES.length);
     expect(new Set(SEO_PAGES.map((page) => page.tool)).size).toBe(SEO_PAGES.length);
     for (const page of SEO_PAGES) {
@@ -169,7 +174,7 @@ describe("content graph", () => {
 
 describe("structured data", () => {
   beforeEach(() => {
-    process.env.NEXT_PUBLIC_APP_URL = "https://taste.test";
+    process.env.NEXT_PUBLIC_APP_URL = "https://tact.test";
   });
 
   it("builds an ordered BreadcrumbList with absolute item URLs", () => {
@@ -179,25 +184,25 @@ describe("structured data", () => {
     ]);
     expect(schema["@type"]).toBe("BreadcrumbList");
     expect(schema.itemListElement).toEqual([
-      { "@type": "ListItem", position: 1, name: "Home", item: "https://taste.test/" },
-      { "@type": "ListItem", position: 2, name: "Blog", item: "https://taste.test/blog" },
-      { "@type": "ListItem", position: 3, name: "A post", item: "https://taste.test/blog/a-post" },
+      { "@type": "ListItem", position: 1, name: "Home", item: "https://tact.test/" },
+      { "@type": "ListItem", position: 2, name: "Blog", item: "https://tact.test/blog" },
+      { "@type": "ListItem", position: 3, name: "A post", item: "https://tact.test/blog/a-post" },
     ]);
   });
 
   it("normalises absolute URLs", () => {
-    expect(absoluteUrl("/")).toBe("https://taste.test/");
-    expect(absoluteUrl("/pricing")).toBe("https://taste.test/pricing");
-    expect(absoluteUrl("pricing")).toBe("https://taste.test/pricing");
+    expect(absoluteUrl("/")).toBe("https://tact.test/");
+    expect(absoluteUrl("/pricing")).toBe("https://tact.test/pricing");
+    expect(absoluteUrl("pricing")).toBe("https://tact.test/pricing");
   });
 
   it("falls back to the platform-provided origin", () => {
     const explicit = process.env.NEXT_PUBLIC_APP_URL;
     const appOrigin = process.env.APP_ORIGIN;
     delete process.env.NEXT_PUBLIC_APP_URL;
-    process.env.APP_ORIGIN = "https://taste.preview.example";
+    process.env.APP_ORIGIN = "https://tact.preview.example";
     try {
-      expect(absoluteUrl("/pricing")).toBe("https://taste.preview.example/pricing");
+      expect(absoluteUrl("/pricing")).toBe("https://tact.preview.example/pricing");
     } finally {
       if (explicit === undefined) delete process.env.NEXT_PUBLIC_APP_URL;
       else process.env.NEXT_PUBLIC_APP_URL = explicit;
@@ -209,7 +214,7 @@ describe("structured data", () => {
 
 describe("crawl surface", () => {
   beforeEach(() => {
-    process.env.NEXT_PUBLIC_APP_URL = "https://taste.test";
+    process.env.NEXT_PUBLIC_APP_URL = "https://tact.test";
   });
 
   it("lists every public page, tool page and post in the sitemap exactly once", () => {
@@ -218,21 +223,23 @@ describe("crawl surface", () => {
     expect(new Set(urls).size).toBe(urls.length);
 
     for (const key of SITEMAP_PAGE_KEYS) {
-      expect(urls).toContain(`https://taste.test${PAGE_SEO[key].path === "/" ? "/" : PAGE_SEO[key].path}`);
+      expect(urls).toContain(`https://tact.test${PAGE_SEO[key].path === "/" ? "/" : PAGE_SEO[key].path}`);
     }
-    for (const page of SEO_PAGES) expect(urls).toContain(`https://taste.test${seoPath(page.slug)}`);
-    for (const post of BLOG_POSTS) expect(urls).toContain(`https://taste.test${postPath(post.slug)}`);
+    for (const page of SEO_PAGES) expect(urls).toContain(`https://tact.test${seoPath(page.slug)}`);
+    for (const post of BLOG_POSTS) expect(urls).toContain(`https://tact.test${postPath(post.slug)}`);
 
-    expect(urls.some((url) => url.includes("/dashboard"))).toBe(false);
-    expect(urls.some((url) => url.includes("/login"))).toBe(false);
-    expect(urls.some((url) => url.includes("/status"))).toBe(false);
+    // Match the path, not the whole URL: /templates/dashboard--… is public.
+    const paths = urls.map((url) => new URL(url).pathname);
+    expect(paths.some((path) => path.startsWith("/dashboard"))).toBe(false);
+    expect(paths.some((path) => path.startsWith("/login"))).toBe(false);
+    expect(paths.some((path) => path.startsWith("/status"))).toBe(false);
   });
 
   it("points robots at the sitemap and blocks private routes", () => {
     const config = robots();
-    expect(config.sitemap).toBe("https://taste.test/sitemap.xml");
+    expect(config.sitemap).toBe("https://tact.test/sitemap.xml");
     expect(config.rules).toEqual([
-      expect.objectContaining({ allow: "/", disallow: ["/dashboard", "/api/", "/login"] }),
+      expect.objectContaining({ allow: "/", disallow: ["/dashboard", "/admin", "/studio", "/api/", "/login"] }),
     ]);
   });
 });

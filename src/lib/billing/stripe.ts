@@ -8,15 +8,15 @@ import type { Plan } from "../types";
  * a broken checkout button).
  */
 
-const globalForStripe = globalThis as unknown as { __tasteStripe?: Stripe | null };
+const globalForStripe = globalThis as unknown as { __tactStripe?: Stripe | null };
 
 export function getStripe(): Stripe | null {
-  if (globalForStripe.__tasteStripe !== undefined) return globalForStripe.__tasteStripe;
+  if (globalForStripe.__tactStripe !== undefined) return globalForStripe.__tactStripe;
   const config = stripeConfig();
-  globalForStripe.__tasteStripe = config
+  globalForStripe.__tactStripe = config
     ? new Stripe(config.secretKey, { maxNetworkRetries: 2, timeout: 20_000 })
     : null;
-  return globalForStripe.__tasteStripe;
+  return globalForStripe.__tactStripe;
 }
 
 export function priceIdForPlan(plan: Plan): string | null {

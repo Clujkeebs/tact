@@ -1,0 +1,288 @@
+import type { PageDoc, SectionId } from "./types";
+
+/**
+ * Render a PageDoc to one self-contained HTML document: tokens as CSS custom
+ * properties, one small stylesheet, semantic sections, no JavaScript. Every
+ * string from the document is escaped, so a remix of someone else's page or an
+ * agent's edit can never inject markup.
+ *
+ * Pure and isomorphic: Studio runs it in the browser for instant previews and
+ * the server runs it for the library, exports and the quality gate.
+ */
+
+const esc = (value: string): string =>
+  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+const RADIUS = { sharp: ["2px", "4px"], soft: ["10px", "16px"], round: ["999px", "24px"] } as const;
+
+function css(doc: PageDoc): string {
+  const r = doc.style.roles;
+  const [control, card] = RADIUS[doc.style.radius];
+  return `:root{--bg:${r.background};--surface:${r.surface};--border:${r.border};--text:${r.text};--muted:${r.textMuted};--accent:${r.accent};--accent-text:${r.accentText};--secondary:${r.secondary};--font-heading:${doc.style.fonts.headingStack};--font-body:${doc.style.fonts.bodyStack};--r-control:${control};--r-card:${card};color-scheme:${doc.style.scheme}}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:1.0625rem;line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+img,svg{max-width:100%;display:block}
+h1,h2,h3{font-family:var(--font-heading);line-height:1.1;letter-spacing:-0.015em;font-weight:600}
+h1{font-size:clamp(2.3rem,5.5vw,4.25rem);text-wrap:balance}
+h2{font-size:clamp(1.7rem,3.4vw,2.6rem);text-wrap:balance}
+h3{font-size:1.15rem}
+p{text-wrap:pretty}
+.wrap{width:min(1120px,100% - 3rem);margin-inline:auto}
+.narrow{max-width:780px}
+.section{padding:clamp(3.5rem,8vw,6.5rem) 0}
+.section+.section{border-top:1px solid var(--border)}
+.eyebrow{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.lede{color:var(--muted);font-size:1.15rem;max-width:40rem}
+.muted{color:var(--muted)}
+.center{text-align:center}.center .lede{margin-inline:auto}
+.stack>*+*{margin-top:1rem}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:2.9rem;padding:.75rem 1.4rem;border-radius:var(--r-control);font-weight:600;font-size:1rem;text-decoration:none;border:1px solid transparent;cursor:pointer;font-family:inherit}
+.btn-primary{background:var(--accent);color:var(--accent-text)}
+.btn-ghost{border-color:var(--border);color:var(--text);background:transparent}
+.btn:hover{filter:brightness(1.06)}
+.actions{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:2rem}
+.center .actions{justify-content:center}
+.note{margin-top:.9rem;font-size:.85rem;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-card);padding:1.6rem}
+.grid{display:grid;gap:1.25rem}
+@media(min-width:720px){.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.split{grid-template-columns:1.05fr .95fr;align-items:center}}
+.nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:4.25rem}
+.brand{display:flex;align-items:center;gap:.6rem;font-family:var(--font-heading);font-weight:700;font-size:1.15rem;text-decoration:none}
+.mark{width:1.6rem;height:1.6rem;border-radius:calc(var(--r-control) / 2 + 4px);background:var(--accent);display:grid;place-items:center;color:var(--accent-text);font-size:.8rem}
+.nav .btn{min-height:2.4rem;padding:.5rem 1.05rem;font-size:.92rem}
+.links{display:none;gap:1.75rem;font-size:.95rem;color:var(--muted)}
+.links a{text-decoration:none}
+@media(min-width:820px){.links{display:flex}}
+.hero{padding:clamp(4rem,10vw,7.5rem) 0 clamp(3.5rem,8vw,6rem)}
+.hero h1{margin-top:1rem;max-width:18ch}
+.center.hero h1{margin-inline:auto}
+.hero .lede{margin-top:1.4rem}
+.pills{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:center}
+.pill{border:1px solid var(--border);border-radius:999px;padding:.45rem .95rem;font-size:.9rem;color:var(--muted)}
+.icon{width:2.4rem;height:2.4rem;border-radius:var(--r-control);background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);display:grid;place-items:center;font-weight:700;margin-bottom:1rem}
+.step-n{font-family:var(--font-heading);font-size:2.2rem;color:var(--accent);line-height:1}
+.visual{border-radius:var(--r-card);border:1px solid var(--border);background:linear-gradient(160deg,var(--surface),color-mix(in srgb,var(--accent) 10%,var(--surface)));padding:1.25rem;min-height:18rem}
+.visual .bar{height:.7rem;border-radius:999px;background:color-mix(in srgb,var(--text) 12%,transparent);margin:.7rem 0}
+.visual .bar.a{background:var(--accent);width:62%}.visual .bar.b{width:84%}.visual .bar.c{width:45%}
+.visual .row{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem;margin-top:1.25rem}
+.visual .tile{height:5.5rem;border-radius:min(var(--r-card),18px);background:color-mix(in srgb,var(--text) 7%,transparent);border:1px solid var(--border)}
+.visual .tile.on{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.tier{display:flex;flex-direction:column}
+.tier.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.price{font-family:var(--font-heading);font-size:2.6rem;margin:.6rem 0 .2rem}
+.price small{font-size:1rem;color:var(--muted);font-family:var(--font-body)}
+.ticks{list-style:none;padding:0;margin:1.2rem 0 1.6rem;display:grid;gap:.55rem;font-size:.97rem}
+.ticks li::before{content:"✓";color:var(--accent);font-weight:700;margin-right:.55rem}
+.tier .btn{margin-top:auto}
+table{width:100%;border-collapse:collapse;font-size:.97rem}
+th,td{text-align:left;padding:.85rem .5rem;border-bottom:1px solid var(--border)}
+th{font-weight:600}
+td:not(:first-child),th:not(:first-child){text-align:center}
+details{border-bottom:1px solid var(--border);padding:1.1rem 0}
+summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:1rem}
+summary::after{content:"+";color:var(--accent)}
+details[open] summary::after{content:"–"}
+details p{margin-top:.6rem;color:var(--muted)}
+.quote blockquote{font-family:var(--font-heading);font-size:clamp(1.4rem,2.6vw,2rem);line-height:1.3;max-width:42rem;margin-inline:auto}
+.quote figcaption{margin-top:1rem;color:var(--muted);font-size:.92rem}
+.form{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:2rem}
+.center .form{justify-content:center}
+.form input{flex:1 1 15rem;max-width:22rem;min-height:2.9rem;padding:.7rem 1rem;border-radius:var(--r-control);border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit}
+.form input:focus,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.final{background:var(--surface)}
+.media{aspect-ratio:4/3;border-radius:var(--r-card);border:1px solid var(--border);background:radial-gradient(circle at 30% 30%,color-mix(in srgb,var(--accent) 35%,transparent),transparent 60%),var(--surface)}
+.thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem;margin-top:.6rem}
+.thumbs span{aspect-ratio:1;border-radius:var(--r-control);border:1px solid var(--border);background:var(--surface)}
+.meta-row{display:flex;justify-content:space-between;gap:1rem;font-size:.9rem;color:var(--muted)}
+.timeline{border-left:2px solid var(--border);padding-left:1.5rem;display:grid;gap:2.2rem}
+.timeline time{font-size:.85rem;color:var(--accent);font-weight:600}
+.docs{display:grid;gap:2.5rem}
+@media(min-width:860px){.docs{grid-template-columns:14rem 1fr}}
+.docs nav a{display:block;padding:.35rem 0;color:var(--muted);text-decoration:none}
+.docs pre{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-control);padding:1rem;overflow:auto;font-size:.9rem}
+.app{display:grid;min-height:100vh}
+@media(min-width:860px){.app{grid-template-columns:15rem 1fr}}
+.side{border-right:1px solid var(--border);padding:1.5rem;background:var(--surface)}
+.side a{display:block;padding:.5rem .6rem;border-radius:var(--r-control);color:var(--muted);text-decoration:none}
+.side a.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--text)}
+.main{padding:2rem clamp(1rem,3vw,2.5rem)}
+.kpi{font-family:var(--font-heading);font-size:2rem;margin-top:.3rem}
+.footer{padding:3.5rem 0;border-top:1px solid var(--border);font-size:.95rem;color:var(--muted)}
+.footer .wrap{display:grid;gap:2rem}
+@media(min-width:720px){.footer .wrap{grid-template-columns:2fr 1fr 1fr}}
+.footer a{display:block;padding:.2rem 0;text-decoration:none}
+.footer a:hover,.links a:hover{color:var(--text)}
+.legal{margin-top:2rem;font-size:.85rem}
+.placeholder{border:1px dashed var(--border);border-radius:var(--r-control);padding:.2rem .5rem;font-size:.8rem;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}`;
+}
+
+const mark = (doc: PageDoc) => `<span class="mark" aria-hidden="true">${esc(doc.brand.name.slice(0, 1).toUpperCase())}</span>`;
+
+function heading(level: 2 | 3, text: string): string {
+  return `<h${level}>${esc(text)}</h${level}>`;
+}
+
+function actions(doc: PageDoc, secondary = true): string {
+  const c = doc.content;
+  return `<div class="actions"><a class="btn btn-primary" href="#start">${esc(c.cta)}</a>${
+    secondary ? `<a class="btn btn-ghost" href="#how">${esc(c.ctaSecondary)}</a>` : ""
+  }</div><p class="note">${esc(c.reassurance)}</p>`;
+}
+
+function emailForm(doc: PageDoc, label = doc.content.cta): string {
+  return `<form class="form" action="#" method="post"><input type="email" name="email" placeholder="you@company.com" aria-label="Email address" autocomplete="email" required><button class="btn btn-primary" type="submit">${esc(label)}</button></form>`;
+}
+
+const SECTIONS: Record<SectionId, (doc: PageDoc) => string> = {
+  nav: (doc) =>
+    `<header class="nav"><div class="wrap"><a class="brand" href="#top">${mark(doc)}${esc(doc.brand.name)}</a><nav class="links" aria-label="Main"><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav><a class="btn btn-primary" href="#start">${esc(doc.content.cta)}</a></div></header>`,
+  hero: (doc) =>
+    `<section class="hero center" id="top"><div class="wrap"><p class="eyebrow">${esc(doc.content.eyebrow)}</p><h1>${esc(doc.content.headline)}</h1><p class="lede">${esc(doc.content.subhead)}</p>${actions(doc)}</div></section>`,
+  hero_split: (doc) =>
+    `<section class="hero" id="top"><div class="wrap grid split"><div><p class="eyebrow">${esc(doc.content.eyebrow)}</p><h1>${esc(doc.content.headline)}</h1><p class="lede">${esc(doc.content.subhead)}</p>${actions(doc)}</div>${SECTIONS.visual(doc).replace(/^<section[^>]*><div class="wrap">|<\/div><\/section>$/g, "")}</div></section>`,
+  hero_form: (doc) =>
+    `<section class="hero center" id="top"><div class="wrap"><p class="eyebrow">${esc(doc.content.eyebrow)}</p><h1>${esc(doc.content.headline)}</h1><p class="lede">${esc(doc.content.subhead)}</p>${emailForm(doc)}<p class="note">${esc(doc.content.reassurance)}</p></div></section>`,
+  pills: (doc) =>
+    `<section class="section" aria-label="Highlights"><div class="wrap"><div class="pills">${doc.content.features
+      .slice(0, 6)
+      .map((item) => `<span class="pill">${esc(item.title)}</span>`)
+      .join("")}</div></div></section>`,
+  features: (doc) =>
+    `<section class="section" id="features"><div class="wrap"><p class="eyebrow">Why ${esc(doc.brand.name)}</p>${heading(2, doc.brand.tagline)}<div class="grid g3" style="margin-top:2.5rem">${doc.content.features
+      .map((item, i) => `<article class="card"><div class="icon" aria-hidden="true">${i + 1}</div>${heading(3, item.title)}<p class="muted" style="margin-top:.5rem">${esc(item.body)}</p></article>`)
+      .join("")}</div></div></section>`,
+  steps: (doc) =>
+    `<section class="section" id="how"><div class="wrap"><p class="eyebrow">How it works</p>${heading(2, "Three steps to get started")}<div class="grid g3" style="margin-top:2.5rem">${doc.content.steps
+      .map((item, i) => `<div class="stack"><p class="step-n">0${i + 1}</p>${heading(3, item.title)}<p class="muted">${esc(item.body)}</p></div>`)
+      .join("")}</div></div></section>`,
+  visual: () =>
+    `<section class="section" aria-label="Product preview"><div class="wrap"><div class="visual" role="img" aria-label="Product interface preview"><div class="bar a"></div><div class="bar b"></div><div class="bar c"></div><div class="row"><div class="tile on"></div><div class="tile"></div><div class="tile"></div></div><div class="row"><div class="tile"></div><div class="tile on"></div><div class="tile"></div></div></div></div></section>`,
+  pricing: (doc) =>
+    // As the first section after the nav (a pricing page), it carries the H1.
+    `<section class="${doc.sections[1] === "pricing" ? "hero" : "section"}" id="pricing"><div class="wrap"><div class="center"><p class="eyebrow">${esc(doc.sections[1] === "pricing" ? doc.content.eyebrow : "Pricing")}</p>${
+      doc.sections[1] === "pricing" ? `<h1 style="margin-inline:auto;max-width:20ch">${esc(doc.content.headline)}</h1>` : heading(2, "Simple plans, no surprises")
+    }<p class="lede" style="margin-top:1rem">${esc(doc.sections[1] === "pricing" ? doc.content.subhead : doc.content.reassurance)}</p>${
+      doc.sections[1] === "pricing" ? `<p class="note">${esc(doc.content.reassurance)}</p>` : ""
+    }</div><div class="grid g3" style="margin-top:2.5rem">${doc.content.tiers
+      .map(
+        (t) =>
+          `<article class="card tier${t.highlight ? " on" : ""}">${t.highlight ? `<p class="eyebrow">Most popular</p>` : ""}${heading(3, t.name)}<p class="price">${esc(t.price)}<small>${esc(t.period)}</small></p><p class="muted">${esc(t.blurb)}</p><ul class="ticks">${t.features.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><a class="btn ${t.highlight ? "btn-primary" : "btn-ghost"}" href="#start">Choose ${esc(t.name)}</a></article>`,
+      )
+      .join("")}</div></div></section>`,
+  compare: (doc) => {
+    const tiers = doc.content.tiers;
+    const rows = [...new Set(tiers.flatMap((t) => t.features))].slice(0, 8);
+    return `<section class="section" aria-labelledby="compare"><div class="wrap"><h2 id="compare">Compare plans</h2><div style="overflow:auto;margin-top:2rem"><table><thead><tr><th scope="col">Feature</th>${tiers
+      .map((t) => `<th scope="col">${esc(t.name)}</th>`)
+      .join("")}</tr></thead><tbody>${rows
+      .map((row) => `<tr><th scope="row">${esc(row)}</th>${tiers.map((t) => `<td>${t.features.includes(row) ? "✓" : "—"}</td>`).join("")}</tr>`)
+      .join("")}</tbody></table></div></div></section>`;
+  },
+  quote: () =>
+    `<section class="section quote center" aria-label="Customer quote"><div class="wrap"><figure><blockquote>“Add a real customer quote here — one specific result, in their words.”</blockquote><figcaption><span class="placeholder">Name, role, company</span></figcaption></figure></div></section>`,
+  faq: (doc) =>
+    `<section class="section" id="faq"><div class="wrap narrow"><p class="eyebrow">FAQ</p>${heading(2, "Questions, answered")}<div style="margin-top:2rem">${doc.content.faqs
+      .map((x) => `<details><summary>${esc(x.q)}</summary><p>${esc(x.a)}</p></details>`)
+      .join("")}</div></div></section>`,
+  cta: (doc) =>
+    `<section class="section final center" id="start"><div class="wrap">${heading(2, doc.content.closing)}<p class="lede" style="margin-top:1rem">${esc(doc.content.subhead)}</p>${emailForm(doc)}<p class="note">${esc(doc.content.reassurance)}</p></div></section>`,
+  cases: (doc) =>
+    `<section class="section" id="work"><div class="wrap"><p class="eyebrow">Selected work</p>${heading(2, "Recent projects")}<div class="grid g3" style="margin-top:2.5rem">${doc.content.items
+      .map((item) => `<article><div class="media" role="img" aria-label="${esc(item.title)} project image"></div>${heading(3, item.title).replace("<h3>", '<h3 style="margin-top:1rem">')}<p class="muted">${esc(item.body)}</p></article>`)
+      .join("")}</div></div></section>`,
+  values: (doc) =>
+    `<section class="section" id="values"><div class="wrap"><p class="eyebrow">What we believe</p>${heading(2, `How ${doc.brand.name} works`)}<div class="grid g2" style="margin-top:2.5rem">${doc.content.features
+      .slice(0, 4)
+      .map((item) => `<div class="card">${heading(3, item.title)}<p class="muted" style="margin-top:.5rem">${esc(item.body)}</p></div>`)
+      .join("")}</div></div></section>`,
+  product: (doc) =>
+    `<section class="hero" id="top"><div class="wrap grid split"><div><div class="media" role="img" aria-label="${esc(doc.content.product.name)} photo"></div><div class="thumbs" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div><div><p class="eyebrow">${esc(doc.brand.name)}</p><h1>${esc(doc.content.product.name)}</h1><p class="price">${esc(doc.content.product.price)}</p><p class="lede">${esc(doc.content.product.detail)}</p><div class="actions"><a class="btn btn-primary" href="#start">Add to cart — ${esc(doc.content.product.price)}</a></div><p class="note">${esc(doc.content.reassurance)}</p><ul class="ticks">${doc.content.features
+      .slice(0, 3)
+      .map((x) => `<li>${esc(x.title)}</li>`)
+      .join("")}</ul></div></div></section>`,
+  articles: (doc) =>
+    `<section class="section" id="articles"><div class="wrap"><p class="eyebrow">Latest</p>${heading(2, `Notes from ${doc.brand.name}`)}<div class="grid g3" style="margin-top:2.5rem">${doc.content.features
+      .map((item) => `<article class="card"><p class="eyebrow">Guide · 5 min read</p>${heading(3, item.title).replace("<h3>", '<h3 style="margin-top:.6rem">')}<p class="muted" style="margin-top:.5rem">${esc(item.body)}</p><a class="btn btn-ghost" style="margin-top:1rem" href="#start">Read the guide</a></article>`)
+      .join("")}</div></div></section>`,
+  docs: (doc) =>
+    `<section class="section" id="top"><div class="wrap docs"><nav aria-label="Documentation">${doc.content.steps
+      .concat(doc.content.features.slice(0, 4))
+      .map((x) => `<a href="#start">${esc(x.title)}</a>`)
+      .join("")}</nav><article class="stack"><p class="eyebrow">Getting started</p><h1>${esc(doc.content.headline)}</h1><p class="lede">${esc(doc.content.subhead)}</p>${doc.content.steps
+      .map((x, i) => `${heading(2, `${i + 1}. ${x.title}`)}<p>${esc(x.body)}</p>`)
+      .join("")}<pre><code>curl -X POST https://api.example.com/v1/start \\\n  -H "Authorization: Bearer $API_KEY"</code></pre>${heading(2, "Common questions")}${doc.content.faqs
+      .slice(0, 3)
+      .map((x) => `${heading(3, x.q)}<p class="muted">${esc(x.a)}</p>`)
+      .join("")}<div class="actions"><a class="btn btn-primary" href="#start">${esc(doc.content.cta)}</a></div></article></div></section>`,
+  timeline: (doc) =>
+    `<section class="section" id="updates"><div class="wrap narrow">${heading(2, "Recent updates")}<div class="timeline" style="margin-top:2rem">${doc.content.features
+      .map((x, i) => `<article><time>Release ${doc.content.features.length - i}</time>${heading(3, x.title).replace("<h3>", '<h3 style="margin-top:.3rem">')}<p class="muted">${esc(x.body)}</p></article>`)
+      .join("")}</div></div></section>`,
+  roles: () =>
+    `<section class="section" id="roles"><div class="wrap">${heading(2, "Open roles")}<div class="grid" style="margin-top:2rem">${["Senior engineer", "Product designer", "Customer lead", "Operations manager"]
+      .map((role, i) => `<article class="card meta-row"><div>${heading(3, role)}<p class="muted">Remote · Full time</p></div><a class="btn ${i === 0 ? "btn-primary" : "btn-ghost"}" href="#start">Apply now</a></article>`)
+      .join("")}</div></div></section>`,
+  directory: (doc) =>
+    `<section class="section" id="integrations"><div class="wrap"><div class="pills" style="justify-content:flex-start">${["All", "Popular", "Data", "Messaging", "Payments"]
+      .map((x) => `<span class="pill">${x}</span>`)
+      .join("")}</div><div class="grid g3" style="margin-top:2rem">${doc.content.items
+      .map((x) => `<article class="card"><div class="icon" aria-hidden="true">${esc(x.title.slice(0, 1))}</div>${heading(3, x.title)}<p class="muted" style="margin-top:.4rem">${esc(x.body)}</p></article>`)
+      .join("")}</div></div></section>`,
+  dashboard: (doc) =>
+    `<div class="app" id="top"><aside class="side"><a class="brand" href="#top" style="margin-bottom:1.5rem">${mark(doc)}${esc(doc.brand.name)}</a><nav aria-label="App">${["Overview", "Activity", "Reports", "Team", "Settings"]
+      .map((x, i) => `<a href="#top"${i === 0 ? ' class="on" aria-current="page"' : ""}>${x}</a>`)
+      .join("")}</nav></aside><main class="main"><div class="meta-row"><h1 style="font-size:2rem">Overview</h1><a class="btn btn-primary" href="#start">${esc(doc.content.cta)}</a></div><p class="muted" style="margin-top:.5rem">${esc(doc.content.subhead)}</p><div class="grid g4" style="margin-top:2rem">${doc.content.features
+      .slice(0, 4)
+      .map((x) => `<div class="card"><p class="eyebrow">${esc(x.title)}</p><p class="kpi">—</p></div>`)
+      .join("")}</div><div class="card" style="margin-top:1.25rem">${heading(2, "Recent activity").replace("<h2>", '<h2 style="font-size:1.3rem">')}<table style="margin-top:1rem"><thead><tr><th scope="col">Item</th><th scope="col">Status</th><th scope="col">Updated</th></tr></thead><tbody>${doc.content.items
+      .slice(0, 5)
+      .map((x, i) => `<tr><td>${esc(x.title)}</td><td>${i % 2 ? "In review" : "Done"}</td><td>${i + 1}h ago</td></tr>`)
+      .join("")}</tbody></table></div><section class="card" style="margin-top:1.25rem" aria-labelledby="setup">${heading(2, "Finish setting up").replace("<h2>", '<h2 id="setup" style="font-size:1.3rem">')}<ol class="grid g3" style="margin-top:1rem;padding-left:1.2rem">${doc.content.steps
+      .map((x) => `<li><strong>${esc(x.title)}</strong><p class="muted">${esc(x.body)}</p></li>`)
+      .join("")}</ol></section><p class="note">${esc(doc.content.reassurance)}</p><footer class="legal muted" style="margin-top:2rem"><a href="#start">Contact support</a> · <a href="#top">Privacy policy</a> · <a href="#top">Terms of service</a></footer></main></div>`,
+  checkout: (doc) =>
+    `<section class="section" id="start"><div class="wrap grid split"><form class="card stack" action="#" method="post"><h1 style="font-size:2rem">Checkout</h1><p class="muted">${esc(doc.content.reassurance)}</p><label>Email<br><input class="field" type="email" name="email" autocomplete="email" required style="width:100%;margin-top:.4rem;min-height:2.9rem;padding:.6rem .9rem;border-radius:var(--r-control);border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit"></label><label>Card details<br><input type="text" name="card" inputmode="numeric" autocomplete="cc-number" required style="width:100%;margin-top:.4rem;min-height:2.9rem;padding:.6rem .9rem;border-radius:var(--r-control);border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit"></label><button class="btn btn-primary" type="submit">Pay ${esc(doc.content.product.price)}</button></form><aside class="card">${heading(2, "Order summary").replace("<h2>", '<h2 style="font-size:1.3rem">')}<div class="meta-row" style="margin-top:1rem"><span>${esc(doc.content.product.name)}</span><strong>${esc(doc.content.product.price)}</strong></div><p class="muted" style="margin-top:.75rem">${esc(doc.content.product.detail)}</p><ul class="ticks">${doc.content.features
+      .slice(0, 3)
+      .map((x) => `<li>${esc(x.title)}</li>`)
+      .join("")}</ul></aside></div></section>`,
+  next_steps: (doc) =>
+    `<section class="hero center" id="top"><div class="wrap"><p class="eyebrow">You're in</p><h1>Welcome to ${esc(doc.brand.name)}</h1><p class="lede">${esc(doc.content.subhead)}</p><div class="grid g3" style="margin-top:2.5rem;text-align:left">${doc.content.steps
+      .map((x, i) => `<div class="card"><p class="step-n">0${i + 1}</p>${heading(2, x.title).replace("<h2>", '<h2 style="font-size:1.2rem;margin-top:.6rem">')}<p class="muted" style="margin-top:.4rem">${esc(x.body)}</p></div>`)
+      .join("")}</div><div class="actions"><a class="btn btn-primary" href="#start">Get started now</a></div></div></section>`,
+  footer: (doc) =>
+    `<footer class="footer"><div class="wrap"><div><a class="brand" href="#top">${mark(doc)}${esc(doc.brand.name)}</a><p style="margin-top:.8rem;max-width:30ch">${esc(doc.brand.tagline)}</p></div><nav aria-label="Company"><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav><nav aria-label="Legal"><a href="#start">Contact us</a><a href="#top">Privacy policy</a><a href="#top">Terms of service</a></nav></div><div class="wrap legal">© ${esc(doc.brand.name)}. Template by Tact.</div></footer>`,
+};
+
+export function renderSections(doc: PageDoc): string {
+  return doc.sections.map((id) => SECTIONS[id](doc)).join("\n");
+}
+
+/** A full, self-contained HTML document for the page. */
+export function renderPage(doc: PageDoc, options: { canonical?: string } = {}): string {
+  const title = `${doc.brand.name} — ${doc.brand.tagline}`;
+  const description = doc.content.subhead;
+  const canonical = options.canonical ? `<link rel="canonical" href="${esc(options.canonical)}">` : "";
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:type" content="website">
+${canonical}
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="${esc(doc.style.fonts.googleFontsUrl)}">
+<style>${css(doc)}</style>
+</head>
+<body>
+${renderSections(doc)}
+</body>
+</html>`;
+}

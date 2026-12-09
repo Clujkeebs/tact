@@ -54,6 +54,6 @@ export async function releaseReservation(store: Store, id: string): Promise<void
   } catch (error) {
     // The row stays reserved, so the account is charged one unit for a failed
     // call. Log loudly; silently losing a unit is worse than a visible error.
-    console.error("[taste] usage reservation release failed", error);
+    console.error("[tact] usage reservation release failed", error);
   }
 }

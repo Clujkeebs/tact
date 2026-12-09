@@ -14,7 +14,7 @@ import { executeTool } from "../src/lib/tools/execute";
 import type { AnalyticsEventRecord } from "../src/lib/types";
 
 async function tempDir(): Promise<string> {
-  return fs.mkdtemp(path.join(os.tmpdir(), "taste-analytics-"));
+  return fs.mkdtemp(path.join(os.tmpdir(), "tact-analytics-"));
 }
 
 async function readEvents(dir: string): Promise<AnalyticsEventRecord[]> {
@@ -175,7 +175,7 @@ describe("first_api_call", () => {
       userId: user.id,
       apiKeyId: null,
       plan: "free",
-      appUrl: "https://taste.test",
+      appUrl: "https://tact.test",
       analyticsConsent: options.consent,
       useCache: false,
       allowLlm: false,
@@ -201,7 +201,7 @@ describe("first_api_call", () => {
       userId: first.user.id,
       apiKeyId: null,
       plan: "free",
-      appUrl: "https://taste.test",
+      appUrl: "https://tact.test",
       analyticsConsent: true,
       useCache: false,
       allowLlm: false,

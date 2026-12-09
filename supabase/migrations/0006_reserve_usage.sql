@@ -1,4 +1,4 @@
--- Taste — atomic monthly quota reservation
+-- Tact — atomic monthly quota reservation
 -- Run after 0005_analytics.sql.
 --
 -- Check-then-insert in application code lets two concurrent calls both pass at

@@ -42,7 +42,7 @@ export function exampleFor(name: ToolName): Promise<Example> {
     const request = definition.examples[0];
     if (!request) throw new Error(`No example input declared for ${name}`);
     const result = await definition.run(request, {
-      appUrl: "https://taste.dev",
+      appUrl: "https://tact.dev",
       now: new Date("2026-12-01T00:00:00.000Z"),
       allowLlm: false,
     });

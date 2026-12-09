@@ -1,4 +1,4 @@
--- Taste — mark completed calls
+-- Tact — mark completed calls
 -- Run after 0006_reserve_usage.sql.
 --
 -- A billable usage row is inserted as a quota hold before the tool runs. That

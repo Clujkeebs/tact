@@ -1,8 +1,10 @@
 import { checkRateLimit } from "@/lib/ratelimit";
 import { clientIp, errorResponse, json, preflight, readJson } from "@/lib/api/http";
 import { appUrl, demoDailyLimit } from "@/lib/env";
+import { PLANS } from "@/lib/plans";
 import { NotFoundError } from "@/lib/errors";
 import { getStore } from "@/lib/store";
+import { buildReprompt } from "@/lib/prompts/reprompt";
 import { executeTool } from "@/lib/tools/execute";
 import { TOOL_NAMES, TOOL_VERSION, type ToolName } from "@/lib/tools";
 
@@ -17,7 +19,17 @@ export const maxDuration = 30;
  * cached by the same cache as the paid API. This is the best conversion surface on
  * the site: the visitor sees the exact JSON their agent will get.
  */
-const DEMO_TOOLS = new Set<ToolName>(["pick_fonts", "pick_colors", "get_layout_patterns", "choose_images"]);
+const DEMO_TOOLS = new Set<ToolName>([
+  "pick_fonts",
+  "pick_colors",
+  "get_layout_patterns",
+  "choose_images",
+  "design_logo",
+  "make_creatives",
+  // Deterministic, but it fetches the page: same SSRF-safe fetcher and the
+  // same daily per-IP cap as everything else here.
+  "audit_page",
+]);
 
 function millisecondsUntilUtcMidnight(now: Date): number {
   const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
@@ -36,7 +48,7 @@ export async function POST(request: Request, context: { params: Promise<{ tool: 
           ok: false,
           error: {
             code: "demo_not_available",
-            message: `${tool} needs an API key. Create a free key at ${appUrl()}/login — 50 calls, no card.`,
+            message: `${tool} needs an API key. Create a free key at ${appUrl()}/login — ${PLANS.free.callsPerMonth} calls, no card.`,
           },
         },
         403,
@@ -58,7 +70,7 @@ export async function POST(request: Request, context: { params: Promise<{ tool: 
           ok: false,
           error: {
             code: "demo_limit_reached",
-            message: `That is ${limit} demo calls today. Create a free API key for ${50} calls a month: ${appUrl()}/login`,
+            message: `That is ${limit} demo calls today. Create a free API key for ${PLANS.free.callsPerMonth} calls a month: ${appUrl()}/login`,
           },
         },
         429,
@@ -91,6 +103,9 @@ export async function POST(request: Request, context: { params: Promise<{ tool: 
           cached: result.cached,
           latency_ms: result.latencyMs,
           request_id: result.requestId,
+          ...(result.tool === "audit_page" || result.tool === "verify_fix"
+            ? { reprompt: buildReprompt({ result: result.output }) }
+            : {}),
           demo: {
             calls_remaining_today: rate.remaining,
             calls_limit_per_day: limit,

@@ -3,10 +3,14 @@ import { CACHE_TTL_SECONDS } from "../env";
 import type { Plan } from "../types";
 import { auditPage } from "./audit-page";
 import { chooseImages } from "./choose-images";
+import { designLogo } from "./design-logo";
+import { designPage } from "./design-page";
+import { makeCreatives } from "./make-creatives";
 import { getLayoutPatterns } from "./layout-patterns";
 import { optimizeCopy } from "./optimize-copy";
 import { pickColors } from "./pick-colors";
 import { pickFonts } from "./pick-fonts";
+import { verifyFix } from "./verify-fix";
 import {
   AuditPageInput,
   AuditPageOutput,
@@ -26,7 +30,19 @@ import {
   PickFontsInput,
   PickFontsOutput,
   PickFontsShape,
+  VerifyFixInput,
+  VerifyFixOutput,
+  VerifyFixShape,
 } from "./schemas";
+import { DesignPageInput, DesignPageOutput, DesignPageShape } from "./schemas-design";
+import {
+  DesignLogoInput,
+  DesignLogoOutput,
+  DesignLogoShape,
+  MakeCreativesInput,
+  MakeCreativesOutput,
+  MakeCreativesShape,
+} from "./schemas-brand";
 
 /**
  * Tool registry — the single source of truth for the REST API, the MCP server and
@@ -40,12 +56,16 @@ export const TOOL_NAMES = [
   "optimize_copy",
   "choose_images",
   "audit_page",
+  "verify_fix",
   "get_layout_patterns",
+  "design_page",
+  "design_logo",
+  "make_creatives",
 ] as const;
 
 export type ToolName = (typeof TOOL_NAMES)[number];
 
-export const TOOL_VERSION = "2026-12-01";
+export const TOOL_VERSION = "2026-12-08";
 
 export interface ToolContext {
   appUrl: string;
@@ -135,7 +155,7 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
     engine: "deterministic",
     examples: [
       {
-        brand: "Taste",
+        brand: "Tact",
         mood: "technical, bold, editorial",
         industry: "developer tools",
         scheme: "dark",
@@ -165,7 +185,7 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
     examples: [
       {
         kind: "headline",
-        product: "Taste, an API that gives AI agents design taste",
+        product: "Tact, an API that gives AI agents design taste",
         audience: "developers shipping with Claude, Cursor or custom agents",
         benefit: "a landing page that looks designed and actually converts",
         problem: "generic pages that no one believes",
@@ -262,6 +282,31 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
       return { output: await auditPage(parsed), tokensIn: 0, tokensOut: 0, model: null };
     },
   },
+  verify_fix: {
+    name: "verify_fix",
+    title: "Compare a page before and after a fix",
+    description:
+      "Audit a before and after copy of the same page with the same 34 deterministic checks, then return the overall and per-category score delta, the findings that were resolved, the ones that persist and any new problems. Use after applying audit_page fixes: pass the previous deployment URL (or a saved HTML snapshot) and the current URL. Findings match by stable rule id, so a resolved check is the same check, not a re-worded title. The verdict comes from those comparable findings: improved when findings were resolved and none appeared, mixed when both, regressed when new findings appeared with none resolved, unchanged when no comparable finding changed. The before document is caller-supplied: `resolved` means the check no longer fires on the after page, not that one change caused it. The URL-only `slow-ttfb` rule is excluded from the diff because response time varies between fetches; the score still includes it. The audit parses markup; colour contrast and real layout shift stay out of scope.",
+    inputSchema: VerifyFixInput,
+    inputShape: VerifyFixShape,
+    outputSchema: VerifyFixOutput,
+    cacheTtlSeconds: CACHE_TTL_SECONDS.verify_fix,
+    engine: "deterministic",
+    examples: [
+      {
+        before_html: `<!doctype html><html><head><title>Acme</title></head><body><h1>Welcome</h1><h1>Our product</h1><p>Click here to learn more about the product and why it matters to your team.</p><img src="/hero.png"></body></html>`,
+        after_html: `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Acme — ship pages that convert</title><meta name="description" content="Acme helps teams launch a landing page in an afternoon, with proof and a clear next step."></head><body><h1>Ship pages that convert</h1><a href="/signup">Start free</a><p>Used by 1,200 teams. No card required for the trial.</p><footer><a href="/contact">Contact</a><a href="/privacy">Privacy</a></footer></body></html>`,
+        goal: "signup",
+      },
+    ],
+    planGate: { unlimitedFor: [] },
+    rateCost: 1,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    run: async (input) => {
+      const parsed = VerifyFixInput.parse(input);
+      return { output: await verifyFix(parsed), tokensIn: 0, tokensOut: 0, model: null };
+    },
+  },
   get_layout_patterns: {
     name: "get_layout_patterns",
     title: "Get a proven page layout pattern",
@@ -288,6 +333,83 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
       tokensOut: 0,
       model: null,
     }),
+  },
+  design_page: {
+    name: "design_page",
+    title: "Design a complete page from one brief",
+    description:
+      "Compose a complete page design from one brief: the curated layout pattern and section order, a Google Fonts pairing with a full type scale, a WCAG-checked palette, a 4px spacing scale, CSS variables, a Tailwind theme, per-section layout recipes with Tailwind classes, a page-level grid with regions and form classes where the pattern needs an input, and hero art direction. Deterministic: the same brief returns the same spec, and the font and palette match pick_fonts and pick_colors for that brief. It returns a specification, not rendered HTML; use audit_page on the built page and verify_fix to prove a fix.",
+    inputSchema: DesignPageInput,
+    inputShape: DesignPageShape,
+    outputSchema: DesignPageOutput,
+    cacheTtlSeconds: CACHE_TTL_SECONDS.design_page,
+    engine: "deterministic",
+    examples: [
+      {
+        brief: "Tact, an API that gives coding agents design taste",
+        page_type: "saas_landing",
+        industry: "developer tools",
+        audience: "developers shipping with Claude, Cursor or custom agents",
+        vibe: "technical, editorial, confident",
+        goal: "signup",
+        scheme: "dark",
+        max_sections: 6,
+      },
+    ],
+    planGate: { unlimitedFor: [] },
+    rateCost: 1,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (input) => ({
+      output: designPage(DesignPageInput.parse(input)),
+      tokensIn: 0,
+      tokensOut: 0,
+      model: null,
+    }),
+  },
+  design_logo: {
+    name: "design_logo",
+    title: "Design logo concepts as SVG",
+    description:
+      "Return logo concepts for a brand as ready-to-ship SVG: a geometric symbol, monogram or wordmark, each with a mark, horizontal and stacked lockups, a 512px app icon, a favicon and a one-colour version. Colours and typeface come from the same engines as pick_colors and pick_fonts, every mark is contrast-checked against its background, and each concept includes usage rules and install paths. Use when a product has no logo, needs a favicon, or before make_creatives. Deterministic and cached.",
+    inputSchema: DesignLogoInput,
+    inputShape: DesignLogoShape,
+    outputSchema: DesignLogoOutput,
+    cacheTtlSeconds: CACHE_TTL_SECONDS.design_logo,
+    engine: "deterministic",
+    examples: [{ brand: "Tact", industry: "developer tools", vibe: "technical, editorial, confident", scheme: "dark", count: 3 }],
+    planGate: { unlimitedFor: [] },
+    rateCost: 1,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (input) => ({ output: designLogo(DesignLogoInput.parse(input)), tokensIn: 0, tokensOut: 0, model: null }),
+  },
+  make_creatives: {
+    name: "make_creatives",
+    title: "Make social and ad creatives",
+    description:
+      "Produce on-brand social and ad images as SVG at each placement's exact size: Open Graph, X, LinkedIn, Instagram square and story, Reddit, and Google Display (300×250, 728×90, 160×600). Headlines are wrapped and sized to fit inside each platform's safe zone, and every creative reports contrast, headline length and truncation checks. Copy variants are built only from the supplied headline, benefit and audience; proof is printed only if supplied. Use for launch posts, ads and link previews. Deterministic and cached.",
+    inputSchema: MakeCreativesInput,
+    inputShape: MakeCreativesShape,
+    outputSchema: MakeCreativesOutput,
+    cacheTtlSeconds: CACHE_TTL_SECONDS.make_creatives,
+    engine: "deterministic",
+    examples: [
+      {
+        product: "Tact",
+        headline: "Give your coding agent taste",
+        benefit: "fonts, colour, copy and audits as JSON your agent applies",
+        audience: "developers shipping with Claude Code",
+        cta: "Start free",
+        url: "tact.dev",
+        formats: ["og", "instagram_square", "display_mrec"],
+        vibe: "technical, editorial, confident",
+        scheme: "dark",
+        logo_symbol: "stack",
+      },
+    ],
+    planGate: { unlimitedFor: [] },
+    rateCost: 1,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (input) => ({ output: makeCreatives(MakeCreativesInput.parse(input)), tokensIn: 0, tokensOut: 0, model: null }),
   },
 };
 

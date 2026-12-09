@@ -4,13 +4,13 @@ import { buildLlmsTxt } from "../src/lib/llms";
 import { PLANS, PLAN_ORDER } from "../src/lib/plans";
 import { TOOL_LIST, TOOL_VERSION } from "../src/lib/tools";
 
-const ORIGIN = "https://taste.example";
+const ORIGIN = "https://tact.example";
 
 describe("llms.txt generation", () => {
   const text = buildLlmsTxt(ORIGIN);
 
   it("opens with the convention's title and summary", () => {
-    expect(text.startsWith("# Taste\n\n> ")).toBe(true);
+    expect(text.startsWith("# Tact\n\n> ")).toBe(true);
     expect(text).toContain(`Version: ${TOOL_VERSION}`);
   });
 

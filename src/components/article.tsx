@@ -31,7 +31,7 @@ function InlineContent({ children }: { children: Inline[] }) {
 
 export function ArticleBody({ blocks }: { blocks: Block[] }) {
   return (
-    <div className="prose-taste">
+    <div className="prose-tact">
       {blocks.map((block, index) => {
         switch (block.type) {
           case "h2":
@@ -66,7 +66,7 @@ export function ArticleBody({ blocks }: { blocks: Block[] }) {
             );
           case "code":
             return (
-              <figure key={index} className="not-prose my-6 overflow-hidden rounded-xl border border-line/40">
+              <figure key={index} className="not-prose my-6 overflow-hidden rounded-card border border-line/40">
                 {block.title ? (
                   <figcaption className="border-b border-line/40 bg-surface/60 px-4 py-2 font-mono text-[10px] uppercase tracking-wide text-muted">
                     {block.title}
@@ -85,7 +85,7 @@ export function ArticleBody({ blocks }: { blocks: Block[] }) {
             );
           case "callout":
             return (
-              <aside key={index} className="not-prose my-6 rounded-xl border border-accent/30 bg-accent/5 p-4">
+              <aside key={index} className="not-prose my-6 rounded-card border border-accent/30 bg-accent/5 p-4">
                 <p className="font-mono text-[10px] uppercase tracking-wide text-accent">{block.title}</p>
                 <p className="mt-2 text-sm leading-relaxed text-muted">{block.body}</p>
               </aside>
@@ -108,7 +108,7 @@ export function PostCard({ post, featured = false }: { post: BlogPost; featured?
         </span>
         <span>{post.readingMinutes} min read</span>
       </div>
-      <h3 className={`mt-3 font-heading font-semibold tracking-tight ${featured ? "text-2xl sm:text-3xl" : "text-lg"}`}>
+      <h3 className={`mt-3 font-heading tracking-tight ${featured ? "text-2xl sm:text-3xl" : "text-lg"}`}>
         <Link href={`/blog/${post.slug}`} className="transition group-hover:text-accent">
           {post.title}
         </Link>

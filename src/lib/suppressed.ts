@@ -6,5 +6,5 @@
  * still belongs in the logs. See ADR-009 in ARCHITECTURE.md.
  */
 export function logSuppressed(operation: string, error: unknown): void {
-  console.warn(`[taste] ${operation} failed (non-critical):`, error);
+  console.warn(`[tact] ${operation} failed (non-critical):`, error);
 }

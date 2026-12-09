@@ -73,7 +73,7 @@ async function trackFirstCall(
     });
   } catch (error) {
     firstCallTracked.delete(options.userId);
-    console.warn("[taste] first_api_call analytics failed", error);
+    console.warn("[tact] first_api_call analytics failed", error);
   }
 }
 
@@ -165,7 +165,7 @@ export async function executeTool(options: ExecuteOptions): Promise<ExecutionRes
         };
       }
       // Corrupt/incompatible cache entry: ignore and recompute.
-      console.warn(`[taste] discarding invalid cache entry for ${options.tool}`);
+      console.warn(`[tact] discarding invalid cache entry for ${options.tool}`);
     }
   }
 
@@ -206,7 +206,7 @@ export async function executeTool(options: ExecuteOptions): Promise<ExecutionRes
   } catch (error) {
     if (reservationId) await releaseReservation(options.store, reservationId);
     if (error instanceof ApiError) throw error;
-    console.error(`[taste] ${options.tool} failed`, error);
+    console.error(`[tact] ${options.tool} failed`, error);
     throw new ApiError(500, "tool_failed", `The ${options.tool} tool failed. Retry once.`, undefined, true);
   }
   const latencyMs = Date.now() - started;
@@ -214,7 +214,7 @@ export async function executeTool(options: ExecuteOptions): Promise<ExecutionRes
   const outputValidation = definition.outputSchema.safeParse(result.output);
   if (!outputValidation.success) {
     console.error(
-      `[taste] ${options.tool} produced an invalid response`,
+      `[tact] ${options.tool} produced an invalid response`,
       outputValidation.error.issues.slice(0, 5),
     );
     if (reservationId) await releaseReservation(options.store, reservationId);

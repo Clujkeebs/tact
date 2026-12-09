@@ -44,12 +44,12 @@ export async function recordCompletedCall(args: {
     } catch (error) {
       lastError = error;
       if (attempt < COMPLETION_ATTEMPTS - 1) {
-        console.warn("[taste] usage completion failed; retrying", error);
+        console.warn("[tact] usage completion failed; retrying", error);
       }
     }
   }
 
-  console.error("[taste] usage completion failed after retry", lastError);
+  console.error("[tact] usage completion failed after retry", lastError);
   throw new ApiError(
     503,
     "usage_unrecorded",

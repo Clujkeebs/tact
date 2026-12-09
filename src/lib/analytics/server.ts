@@ -25,7 +25,7 @@ export async function recordEvent(
       properties: input.properties,
     });
   } catch (error) {
-    console.warn(`[taste] analytics event ${input.name} failed`, error);
+    console.warn(`[tact] analytics event ${input.name} failed`, error);
     return false;
   }
 }
@@ -46,7 +46,7 @@ export async function recordSignup(
       await store.setAnalyticsConsent(input.user.id, true);
     }
   } catch (error) {
-    console.warn("[taste] analytics consent write failed", error);
+    console.warn("[tact] analytics consent write failed", error);
     return false;
   }
   return recordEvent(store, {

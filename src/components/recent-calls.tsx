@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatDateTime } from "@/lib/format";
 import type { UsageRecord } from "@/lib/types";
 import { EmptyState } from "./empty-state";
 
@@ -7,7 +8,7 @@ export function RecentCalls({ recent }: { recent: UsageRecord[] }) {
   return (
     <section className="card p-5" aria-labelledby="recent-heading">
       <div className="flex items-center justify-between">
-        <h2 id="recent-heading" className="font-heading text-lg font-semibold tracking-tight">
+        <h2 id="recent-heading" className="font-heading text-lg tracking-tight">
           Recent completed calls
         </h2>
         <Link href="/docs" className="font-mono text-[10px] uppercase tracking-wide text-muted hover:text-ink">
@@ -47,7 +48,7 @@ export function RecentCalls({ recent }: { recent: UsageRecord[] }) {
                 <tr key={entry.id} className="border-b border-line/20 last:border-0">
                   <td className="py-2.5 pr-3 font-mono text-[11px] text-ink">{entry.tool}</td>
                   <td className="py-2.5 pr-3 text-muted">
-                    {new Date(entry.created_at).toISOString().slice(5, 16).replace("T", " ")}
+                    {formatDateTime(entry.created_at)}
                   </td>
                   <td className="py-2.5 pr-3 font-mono text-[11px] text-muted">{entry.latency_ms}ms</td>
                   <td className="py-2.5">

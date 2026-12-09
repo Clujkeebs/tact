@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { parseConsentCookie } from "@/lib/analytics";
 import { rememberConsent } from "@/lib/analytics/client";
 
-const REOPEN_EVENT = "taste:consent-settings";
+const REOPEN_EVENT = "tact:consent-settings";
 
 function subscribeToConsent(onChange: () => void): () => void {
   window.addEventListener("storage", onChange);
@@ -59,23 +59,30 @@ export function AnalyticsConsent() {
   return (
     <section
       aria-label="Analytics consent"
-      className="fixed inset-x-0 bottom-0 z-50 p-3 sm:p-4"
+      // Below the header/menu on purpose: navigation must never be trapped
+      // behind the banner.
+      className="fixed inset-x-0 bottom-0 z-40 p-3 sm:p-4"
     >
       <div className="container-page">
-        <div className="card border-line/60 bg-surface/95 p-4 shadow-2xl backdrop-blur-md sm:p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="max-w-2xl">
-              <p className="eyebrow text-accent">Your call</p>
-              <p className="mt-1 text-sm leading-relaxed text-ink">
-                We record four product events — signup, first API call, upgrade click, upgrade success — to see where
-                the funnel leaks. Only if you allow it. No third-party trackers, no ad pixels, no cross-site cookies.
-              </p>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
-                The API and your account work exactly the same either way. Details in the{" "}
-                <Link href="/privacy" className="text-ink link-underline">
-                  privacy page
-                </Link>
-                .
+        <div className="card max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain border-line/60 bg-surface/95 p-2.5 shadow-2xl backdrop-blur-md sm:p-4">
+          <div className="flex items-center gap-2 sm:justify-between sm:gap-3">
+            <div className="min-w-0 flex-1 sm:max-w-3xl">
+              <p className="text-xs leading-relaxed text-ink sm:text-sm">
+                <span className="sm:hidden">
+                  Analytics? Four events, only with your OK.{" "}
+                  <Link href="/privacy" className="text-ink link-underline">
+                    Details
+                  </Link>
+                  .
+                </span>
+                <span className="hidden sm:inline">
+                  Four product events — signup, first API call, upgrade click, upgrade success — only if you allow it. No
+                  third-party trackers or ad pixels, and the API works the same either way. Details in the{" "}
+                  <Link href="/privacy" className="text-ink link-underline">
+                    privacy page
+                  </Link>
+                  .
+                </span>
               </p>
               {saveError ? (
                 <p role="alert" className="mt-2 text-[11px] leading-relaxed text-accent">
@@ -86,19 +93,23 @@ export function AnalyticsConsent() {
             <div className="flex shrink-0 gap-2">
               <button
                 type="button"
+                aria-label="No thanks"
                 disabled={saving}
                 onClick={() => decide(false)}
-                className="btn-ghost !px-4 !py-2 text-[13px] disabled:opacity-60"
+                className="btn-ghost !px-3 !py-2 text-[13px] disabled:opacity-60 sm:!px-4"
               >
-                No thanks
+                <span className="sm:hidden">No</span>
+                <span className="hidden sm:inline">No thanks</span>
               </button>
               <button
                 type="button"
+                aria-label="Allow analytics"
                 disabled={saving}
                 onClick={() => decide(true)}
-                className="btn-primary !px-4 !py-2 text-[13px] disabled:opacity-60"
+                className="btn-primary !px-3 !py-2 text-[13px] disabled:opacity-60 sm:!px-4"
               >
-                {saving ? "Saving…" : "Allow analytics"}
+                <span className="sm:hidden">{saving ? "Saving…" : "Allow"}</span>
+                <span className="hidden sm:inline">{saving ? "Saving…" : "Allow analytics"}</span>
               </button>
             </div>
           </div>

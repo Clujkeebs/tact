@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Taste CLI — a thin client over the REST API.
+ * Tact CLI — a thin client over the REST API.
  *
  * The CLI deliberately contains no tool list, schemas or plan data. It reads the
  * public catalogue from `/api/v1`, so every tool added to the registry is
@@ -13,25 +13,25 @@ import { pathToFileURL } from "node:url";
 const DEFAULT_BASE_URL = "http://localhost:3001";
 const REQUEST_TIMEOUT_MS = 60_000;
 
-const USAGE = `Taste CLI — design intelligence for agents
+const USAGE = `Tact CLI — design intelligence for agents
 
 Usage:
-  taste tools [--json]
-  taste call <tool> [--input <json> | --input-file <path>]
+  tact tools [--json]
+  tact call <tool> [--input <json> | --input-file <path>]
 
 Options:
-  --base-url <url>   API origin (default: TASTE_BASE_URL or ${DEFAULT_BASE_URL})
+  --base-url <url>   API origin (default: TACT_BASE_URL or ${DEFAULT_BASE_URL})
   --json             Print the raw catalogue JSON for "tools"
   --help, -h         Show this help
   --version, -v      Print the package version
 
 Environment:
-  TASTE_API_KEY      Required for "call"; create one in the dashboard
-  TASTE_BASE_URL     API origin used when --base-url is omitted
+  TACT_API_KEY      Required for "call"; create one in the dashboard
+  TACT_BASE_URL     API origin used when --base-url is omitted
 
 Examples:
-  taste tools
-  TASTE_API_KEY=tsk_live_... taste call pick_fonts \\
+  tact tools
+  TACT_API_KEY=tct_live_... tact call pick_fonts \\
     --input '{"vibe":"technical, editorial","industry":"developer tools"}'
 `;
 
@@ -89,14 +89,14 @@ export function parseArgs(argv) {
     positional.push(arg);
   }
 
-  if (positional.length > 2) throw new Error("Too many arguments. Run `taste --help`.");
+  if (positional.length > 2) throw new Error("Too many arguments. Run `tact --help`.");
   options.command = positional[0];
   options.tool = positional[1];
   return options;
 }
 
 export function resolveConfig(options, env = process.env) {
-  const raw = (options.baseUrl ?? env.TASTE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
+  const raw = (options.baseUrl ?? env.TACT_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
   let parsed;
   try {
     parsed = new URL(raw);
@@ -106,7 +106,7 @@ export function resolveConfig(options, env = process.env) {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new Error(`Base URL must be http or https: ${raw}`);
   }
-  const key = env.TASTE_API_KEY?.trim();
+  const key = env.TACT_API_KEY?.trim();
   return { baseUrl: raw, apiKey: key ? key : undefined };
 }
 
@@ -150,10 +150,10 @@ async function requestJson(url, init, fetchImpl) {
 
 function printHttpError(io, response, body, text) {
   if (body && typeof body === "object" && body.error && typeof body.error.message === "string") {
-    io.error(`taste: ${body.error.message}`);
+    io.error(`tact: ${body.error.message}`);
     return;
   }
-  io.error(`taste: HTTP ${response.status} ${response.statusText}`.trim());
+  io.error(`tact: HTTP ${response.status} ${response.statusText}`.trim());
   if (text) io.error(text);
 }
 
@@ -186,19 +186,19 @@ async function listTools(options, env, io, fetchImpl) {
 
 async function callTool(options, env, io, fetchImpl) {
   if (!options.tool) {
-    io.error("taste: call needs a tool name. Run `taste tools` to list them.");
+    io.error("tact: call needs a tool name. Run `tact tools` to list them.");
     return 2;
   }
   const config = resolveConfig(options, env);
   if (!config.apiKey) {
-    io.error("taste: TASTE_API_KEY is required. Create a key in the dashboard, then export it.");
+    io.error("tact: TACT_API_KEY is required. Create a key in the dashboard, then export it.");
     return 2;
   }
   let input;
   try {
     input = readInput(options, process.cwd());
   } catch (error) {
-    io.error(`taste: ${error instanceof Error ? error.message : String(error)}`);
+    io.error(`tact: ${error instanceof Error ? error.message : String(error)}`);
     return 2;
   }
   const { response, body, text } = await requestJson(
@@ -215,7 +215,7 @@ async function callTool(options, env, io, fetchImpl) {
     fetchImpl,
   );
   if (body === undefined) {
-    io.error(text || `taste: HTTP ${response.status} ${response.statusText}`.trim());
+    io.error(text || `tact: HTTP ${response.status} ${response.statusText}`.trim());
     return 1;
   }
   const ok = response.ok && body?.ok === true;
@@ -238,7 +238,7 @@ export async function run(
   try {
     options = parseArgs(argv);
   } catch (error) {
-    io.error(`taste: ${error instanceof Error ? error.message : String(error)}`);
+    io.error(`tact: ${error instanceof Error ? error.message : String(error)}`);
     io.error(USAGE);
     return 2;
   }
@@ -259,11 +259,11 @@ export async function run(
   try {
     if (options.command === "tools") return await listTools(options, env, io, fetchImpl);
     if (options.command === "call") return await callTool(options, env, io, fetchImpl);
-    io.error(`taste: unknown command "${options.command}".`);
+    io.error(`tact: unknown command "${options.command}".`);
     io.error(USAGE);
     return 2;
   } catch (error) {
-    io.error(`taste: ${error instanceof Error ? error.message : String(error)}`);
+    io.error(`tact: ${error instanceof Error ? error.message : String(error)}`);
     return 1;
   }
 }
@@ -283,7 +283,7 @@ if (isMain()) {
       process.exitCode = code;
     })
     .catch((error) => {
-      console.error(`taste: ${error instanceof Error ? error.message : String(error)}`);
+      console.error(`tact: ${error instanceof Error ? error.message : String(error)}`);
       process.exitCode = 1;
     });
 }

@@ -1,6 +1,6 @@
-import { lookup } from "node:dns/promises";
 import { isIP, type LookupFunction } from "node:net";
-import { Agent } from "undici";
+import type { Agent } from "undici";
+import { isWorkersRuntime } from "./runtime";
 import { logSuppressed } from "./suppressed";
 
 /**
@@ -11,6 +11,11 @@ import { logSuppressed } from "./suppressed";
  * We resolve DNS first, reject private/loopback/link-local ranges, follow
  * redirects manually while re-checking every hop, cap the body size and time,
  * and refuse non-HTML responses.
+ *
+ * On Cloudflare Workers (Freebuff Sites) there is no DNS API or socket-level
+ * agent, and outbound `fetch` cannot reach private networks or the host. There
+ * the literal hostname/IP checks still apply on every hop and the platform
+ * enforces the rest; Node keeps the resolve-and-pin defence.
  */
 
 export class UnsafeUrlError extends Error {
@@ -134,6 +139,7 @@ async function assertPublicResolution(hostname: string): Promise<{ address: stri
 
   let addresses: { address: string; family: number }[];
   try {
+    const { lookup } = await import("node:dns/promises");
     addresses = await lookup(host, { all: true, verbatim: true });
   } catch {
     throw new UnsafeUrlError(`Could not resolve ${host}.`);
@@ -152,11 +158,12 @@ async function assertPublicResolution(hostname: string): Promise<{ address: stri
 }
 
 /** A one-shot undici agent whose DNS lookup always returns the pinned address. */
-function createPinnedAgent(address: string, family: number): Agent {
+async function createPinnedAgent(address: string, family: number): Promise<Agent> {
   const pinnedLookup: LookupFunction = (_hostname, options, callback) => {
     if (options.all) callback(null, [{ address, family }]);
     else callback(null, address, family);
   };
+  const { Agent } = await import("undici");
   return new Agent({ connect: { lookup: pinnedLookup } });
 }
 
@@ -206,21 +213,24 @@ export async function safeFetchHtml(rawUrl: string, options: SafeFetchOptions = 
   const timeoutMs = options.timeoutMs ?? 8000;
   const maxBytes = options.maxBytes ?? 600_000;
   const maxRedirects = options.maxRedirects ?? 3;
-  const userAgent = options.userAgent ?? "TasteAuditBot/1.0 (+https://taste.dev/docs/audit)";
+  const userAgent = options.userAgent ?? "TactAuditBot/1.0 (+https://tact.dev/docs/audit)";
 
   let current = normalizeUrl(rawUrl);
   const started = Date.now();
   let ttfbMs = 0;
 
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
-    const pinned = await assertPublicResolution(current.hostname);
-    const agent = createPinnedAgent(pinned.address, pinned.family);
+    let agent: Agent | undefined;
+    if (!isWorkersRuntime) {
+      const pinned = await assertPublicResolution(current.hostname);
+      agent = await createPinnedAgent(pinned.address, pinned.family);
+    }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     // `dispatcher` is undici's extension to RequestInit; a typed intersection
     // keeps the SSRF boundary honest without a double cast.
-    const init: RequestInit & { dispatcher: Agent } = {
+    const init: RequestInit & { dispatcher?: Agent } = {
       method: "GET",
       redirect: "manual",
       signal: controller.signal,
@@ -230,7 +240,7 @@ export async function safeFetchHtml(rawUrl: string, options: SafeFetchOptions = 
         "accept-language": "en-US,en;q=0.8",
       },
       // Connect to the address we already validated, not a fresh lookup.
-      dispatcher: agent,
+      ...(agent ? { dispatcher: agent } : {}),
     };
 
     try {
@@ -274,7 +284,7 @@ export async function safeFetchHtml(rawUrl: string, options: SafeFetchOptions = 
       };
     } finally {
       clearTimeout(timer);
-      agent.destroy();
+      agent?.destroy();
     }
   }
 

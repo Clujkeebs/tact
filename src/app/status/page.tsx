@@ -10,12 +10,12 @@ export default function StatusPage() {
   return (
     <>
       <SiteNav />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <section className="relative overflow-hidden border-b border-line/30">
           <div className="grid-bg absolute inset-0 opacity-20" aria-hidden="true" />
           <div className="container-page relative py-12 lg:py-16">
             <p className="eyebrow">Status</p>
-            <h1 className="mt-3 max-w-3xl font-heading text-4xl font-semibold tracking-tight sm:text-5xl">
+            <h1 className="mt-3 max-w-3xl font-heading text-4xl tracking-tight sm:text-5xl">
               What this deployment has, and what it still needs.
             </h1>
             <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">

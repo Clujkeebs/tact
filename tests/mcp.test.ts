@@ -4,7 +4,7 @@ import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createTasteMcpServer } from "../src/lib/mcp/server";
+import { createTactMcpServer, WORKSPACE_TOOL_NAMES } from "../src/lib/mcp/server";
 import { LocalStore } from "../src/lib/store/local";
 import { TOOL_NAMES } from "../src/lib/tools";
 import type { UsageRecord } from "../src/lib/types";
@@ -23,23 +23,23 @@ afterAll(async () => {
 });
 
 async function connect(store: LocalStore, userId: string) {
-  const server = createTasteMcpServer({
+  const server = createTactMcpServer({
     store,
     userId,
     apiKeyId: null,
     plan: "free",
-    appUrl: "https://taste.dev",
+    appUrl: "https://tact.dev",
     now: new Date("2026-12-01T00:00:00.000Z"),
   });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);
-  const client = new Client({ name: "taste-test", version: "1.0.0" });
+  const client = new Client({ name: "tact-test", version: "1.0.0" });
   await client.connect(clientTransport);
   return { client, server };
 }
 
 async function fresh(): Promise<{ store: LocalStore; userId: string; dir: string }> {
-  const dir = await mkdtemp(path.join(tmpdir(), "taste-mcp-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "tact-mcp-"));
   dirs.push(dir);
   const store = new LocalStore(dir);
   const user = await store.upsertUser({ email: `mcp-${Date.now()}-${Math.random()}@example.com` });
@@ -60,7 +60,7 @@ describe("MCP server", () => {
     try {
       const listed = await client.listTools();
       const names = listed.tools.map((tool) => tool.name).sort();
-      expect(names).toEqual([...TOOL_NAMES].sort());
+      expect(names).toEqual([...TOOL_NAMES, ...WORKSPACE_TOOL_NAMES].sort());
       for (const tool of listed.tools) {
         expect(tool.description && tool.description.length > 40).toBe(true);
         expect(tool.inputSchema?.type).toBe("object");

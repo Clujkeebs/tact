@@ -45,7 +45,7 @@ export async function POST(request: Request) {
       stripe,
     });
   } catch (error) {
-    console.warn("[taste] Stripe signature rejected:", (error as Error).message);
+    console.warn("[tact] Stripe signature rejected:", (error as Error).message);
     return json(
       { ok: false, error: { code: "invalid_signature", message: (error as Error).message } },
       400,
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
     const outcome = await handleStripeEvent(event, getStore());
     return json({ ok: true, received: true, action: outcome.action });
   } catch (error) {
-    console.error("[taste] Stripe webhook handler failed", error);
+    console.error("[tact] Stripe webhook handler failed", error);
     // 500 makes Stripe retry with exponential backoff.
     return json({ ok: false, error: { code: "webhook_failed", message: "Handler failed." } }, 500);
   }

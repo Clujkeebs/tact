@@ -1,7 +1,13 @@
 import type {
+  Acquisition,
   AnalyticsEventName,
   ApiKeyRecord,
   CacheRecord,
+  LeadKind,
+  LeadRecord,
+  ProjectActivity,
+  ProjectRecord,
+  SavedPromptRecord,
   SubscriptionRecord,
   UsageDay,
   UsageRecord,
@@ -10,8 +16,9 @@ import type {
 } from "../types";
 
 /**
- * Storage contract. Two adapters implement it:
- *  - `SupabaseStore` (production: Postgres + RLS)
+ * Storage contract. Three adapters implement it:
+ *  - `SupabaseStore` (production: Postgres + RLS through PostgREST)
+ *  - `PostgresStore` (production: any Postgres, e.g. Neon, over a direct connection)
  *  - `LocalStore` (local development and tests: a JSON file under .data/)
  *
  * The interface is deliberately small and JSON-shaped so both adapters stay in
@@ -22,6 +29,18 @@ export interface Store {
   getUserById(id: string): Promise<UserRecord | null>;
   getUserByEmail(email: string): Promise<UserRecord | null>;
   setStripeCustomer(userId: string, customerId: string | null): Promise<void>;
+
+  /**
+   * Password sign-in (plain Postgres deployments). Only the scrypt digest is
+   * stored, and it is kept off `UserRecord` so it never reaches a page or log.
+   */
+  getPasswordHash(userId: string): Promise<string | null>;
+  /**
+   * Set the digest only if the account has none, and report whether this call
+   * set it. Two simultaneous sign-ups for one new address cannot overwrite each
+   * other: the loser must verify against the winner's password.
+   */
+  setPasswordHashIfUnset(userId: string, hash: string): Promise<boolean>;
 
   createApiKey(input: {
     userId: string;
@@ -97,6 +116,67 @@ export interface Store {
   setAnalyticsConsent(userId: string, granted: boolean): Promise<void>;
 
   /**
+   * Store the first-touch campaign snapshot. Only the first call has an effect:
+   * a later visit with different labels must not rewrite acquisition history.
+   * Best-effort at the call site — attribution never fails a sign-in.
+   */
+  recordAcquisition(userId: string, acquisition: Acquisition): Promise<void>;
+
+  /** Saved prompts, most recently updated first. */
+  listSavedPrompts(userId: string): Promise<SavedPromptRecord[]>;
+  /**
+   * Create or update (by `name`) one of the account's saved prompts. Returns
+   * null when the name is new and the account already holds `limit` prompts.
+   */
+  upsertSavedPrompt(
+    input: { userId: string; name: string; title: string; body: string; base: string | null },
+    limit: number,
+  ): Promise<SavedPromptRecord | null>;
+  /** Delete one of the account's prompts; false when it was not theirs or is gone. */
+  deleteSavedPrompt(userId: string, id: string): Promise<boolean>;
+
+  /**
+   * Store a public-form lead. Waitlist rows are unique per (lowercased) email:
+   * a repeat sign-up returns the existing row with `duplicate: true`.
+   */
+  createLead(
+    input: Omit<LeadRecord, "id" | "status" | "created_at">,
+  ): Promise<{ lead: LeadRecord; duplicate: boolean }>;
+  /** Newest first, optionally one kind only. Operator view. */
+  listLeads(options: { kind?: LeadKind; limit: number }): Promise<LeadRecord[]>;
+  countLeads(): Promise<Record<LeadKind, number>>;
+  /** Mark a lead handled (or new again); false when it does not exist. */
+  setLeadStatus(id: string, status: LeadRecord["status"]): Promise<boolean>;
+
+  /** The account's projects, newest edit first, without their documents' history. */
+  listProjects(userId: string): Promise<ProjectRecord[]>;
+  getProject(userId: string, id: string): Promise<ProjectRecord | null>;
+  /** Null when the account already holds `limit` projects. */
+  createProject(
+    input: { userId: string; name: string; doc: unknown; template: string | null; sourceUrl: string | null; by: ProjectActivity["by"]; summary: string },
+    limit: number,
+  ): Promise<ProjectRecord | null>;
+  /**
+   * Save a new document if the stored version still equals `expectedVersion`.
+   * `conflict` means someone else saved first: re-read, re-apply, retry.
+   */
+  saveProject(
+    userId: string,
+    id: string,
+    input: { doc: unknown; name?: string; expectedVersion: number; by: ProjectActivity["by"]; summary: string },
+  ): Promise<{ project: ProjectRecord } | { conflict: true } | null>;
+  deleteProject(userId: string, id: string): Promise<boolean>;
+
+  /**
+   * Self-serve account deletion. Revokes and removes every API key, deletes the
+   * account's usage, subscription, saved-prompt, project and lead rows, unlinks (but keeps) analytics
+   * counters, and leaves a tombstone row so the same address cannot silently
+   * register again. Returns how many keys were revoked so the caller can report
+   * it; `deleted` is false when the account was already gone.
+   */
+  deleteAccount(userId: string): Promise<{ deleted: boolean; revokedKeys: number }>;
+
+  /**
    * Append a product event. Returns false when `dedupeKey` was already recorded,
    * so a retry or a second dashboard load cannot double count a conversion.
    */
@@ -112,6 +192,7 @@ export type {
   AnalyticsEventName,
   ApiKeyRecord,
   CacheRecord,
+  SavedPromptRecord,
   SubscriptionRecord,
   UsageDay,
   UsageRecord,

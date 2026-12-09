@@ -115,7 +115,7 @@ export async function generateCopyWithLlm(request: LlmCopyRequest): Promise<LlmC
       tokensOut: response.usage?.output_tokens ?? 0,
     };
   } catch (error) {
-    console.warn("[taste] Claude copy generation failed, falling back to formulas:", (error as Error).message);
+    console.warn("[tact] Claude copy generation failed, falling back to formulas:", (error as Error).message);
     return null;
   }
 }

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { formatDate } from "@/lib/format";
 import { CopyButton } from "./copy-button";
 
 export interface KeyInfo {
@@ -97,7 +98,7 @@ export function KeyPanel({
     <>
       <div className="flex items-start justify-between gap-4">
         <div>
-          <Heading id="key-heading" className="font-heading text-base font-semibold tracking-tight">
+          <Heading id="key-heading" className="font-heading text-base tracking-tight">
             API key
           </Heading>
           <p className="mt-1 text-sm text-muted">
@@ -105,18 +106,18 @@ export function KeyPanel({
           </p>
         </div>
         <span className="rounded-full border border-line/50 px-2 py-1 font-mono text-[10px] uppercase tracking-wide text-muted">
-          tsk_live
+          tct_live
         </span>
       </div>
 
-      <div className="mt-4 rounded-xl border border-line/40 bg-background/50 p-4">
+      <div className="mt-4 rounded-card border border-line/40 bg-background/50 p-4">
         {masked ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="font-mono text-sm text-ink">{masked}</p>
               {createdAt ? (
                 <p className="mt-1 font-mono text-[10px] uppercase tracking-wide text-muted">
-                  created {new Date(createdAt).toISOString().slice(0, 10)}
+                  created {formatDate(createdAt)}
                 </p>
               ) : null}
             </div>
@@ -164,7 +165,7 @@ export function KeyPanel({
       </div>
 
       {plain ? (
-        <div ref={plainBox} className="mt-4 rounded-xl border border-accent/40 bg-accent/5 p-4">
+        <div ref={plainBox} className="mt-4 rounded-card border border-accent/40 bg-accent/5 p-4">
           <div className="flex items-center justify-between gap-3">
             <p
               role="status"

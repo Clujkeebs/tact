@@ -1,3 +1,4 @@
+import { formatShortDate } from "@/lib/format";
 import type { UsageDay } from "@/lib/types";
 
 /** A dependency-free bar chart: 14 days of calls, billable highlighted. */
@@ -19,7 +20,7 @@ export function UsageChart({ days }: { days: UsageDay[] }) {
                 style={{ height: `${height}%` }}
                 title={`${day.date}: ${day.calls} completed calls`}
               />
-              <span className="pointer-events-none absolute -top-7 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-ink group-hover:block">
+              <span className="pointer-events-none absolute -top-7 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded-control bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-ink group-hover:block">
                 {day.calls}
               </span>
             </div>
@@ -27,7 +28,7 @@ export function UsageChart({ days }: { days: UsageDay[] }) {
         })}
       </div>
       <div className="mt-2 flex justify-between font-mono text-[10px] text-muted">
-        <span>{days[0]?.date.slice(5)}</span>
+        <span>{days[0] ? formatShortDate(days[0].date) : ""}</span>
         <span>today</span>
       </div>
     </div>

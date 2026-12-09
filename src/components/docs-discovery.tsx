@@ -6,7 +6,7 @@ import { CodeBlock } from "@/components/code-block";
 export function DocsDiscovery() {
   return (
     <section id="discovery" className="mt-14 scroll-mt-24">
-      <h2 className="font-heading text-2xl font-semibold tracking-tight">Discovery &amp; CLI</h2>
+      <h2 className="font-heading text-2xl tracking-tight">Discovery &amp; CLI</h2>
       <p className="mt-3 text-sm leading-relaxed text-muted">
         Every front door is generated from one registry, so they cannot drift: REST, MCP, OpenAPI,{" "}
         <code className="font-mono text-ink">llms.txt</code> and the CLI. Adding a tool updates all of them at once.
@@ -25,20 +25,20 @@ export function DocsDiscovery() {
           — the agent-readable map: tools, REST and MCP endpoints, plans and canonical examples.
         </li>
         <li>
-          <code className="font-mono text-ink">node bin/taste.mjs</code> — a thin CLI that reads the public catalogue,
+          <code className="font-mono text-ink">node bin/tact.mjs</code> — a thin CLI that reads the public catalogue,
           so it knows every tool without a second registry.
         </li>
       </ul>
       <div className="mt-5">
         <CodeBlock
           title="shell"
-          code={`node bin/taste.mjs tools
+          code={`node bin/tact.mjs tools
 
-TASTE_API_KEY=tsk_live_... node bin/taste.mjs call pick_fonts \\
+TACT_API_KEY=tct_live_... node bin/tact.mjs call pick_fonts \\
   --input '{"vibe":"technical, editorial","industry":"developer tools"}'
 
 # or read the body from a file
-TASTE_API_KEY=tsk_live_... node bin/taste.mjs call audit_page --input-file page.json`}
+TACT_API_KEY=tct_live_... node bin/tact.mjs call audit_page --input-file page.json`}
         />
       </div>
     </section>

@@ -1,0 +1,119 @@
+import {
+  AuthError,
+  errorResponse,
+  isSameOrigin,
+  json,
+  preflight,
+  readJsonObject,
+} from "@/lib/api/http";
+import { clearSessionCookie, getSessionUser } from "@/lib/auth/server";
+import { getStripe } from "@/lib/billing/stripe";
+import { ServiceError, ValidationError } from "@/lib/errors";
+import { getStore } from "@/lib/store";
+import { logSuppressed } from "@/lib/suppressed";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/**
+ * Self-serve account deletion.
+ *
+ * A signed-in user deletes their own account by sending their email as
+ * `confirm_email` — the same two-step confirmation the dashboard uses to rotate
+ * a key, so a stray click cannot destroy an account.
+ *
+ * Order matters:
+ *   1. Cancel the Stripe subscription (only when Stripe is configured). A
+ *      deletion that leaves a live subscription would keep invoicing someone who
+ *      can no longer sign in, so a real cancellation failure aborts the whole
+ *      request with 502 instead of half-deleting.
+ *   2. Remove the data through the store: keys are revoked and deleted, usage and
+ *      subscription rows go, analytics counters stay without the account link.
+ *   3. Leave a tombstone row so the address cannot silently register again, then
+ *      clear the session cookie.
+ *
+ * Without Stripe configured the same request completes cleanly: there is no
+ * customer and no subscription to cancel.
+ */
+
+function isMissingResource(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { code?: string }).code === "resource_missing"
+  );
+}
+
+export async function POST(request: Request) {
+  try {
+    if (!isSameOrigin(request)) throw new AuthError("Cross-origin request rejected.", 403, "invalid_origin");
+    const user = await getSessionUser();
+    if (!user) throw new AuthError("Sign in to delete your account.");
+
+    const body = await readJsonObject(request);
+    const confirmation = String(body.confirm_email ?? "").trim().toLowerCase();
+    if (!confirmation) {
+      throw new ValidationError(
+        "Deletion needs confirmation. Send the account email as `confirm_email`.",
+        [],
+      );
+    }
+    if (confirmation !== user.email.trim().toLowerCase()) {
+      throw new ValidationError(
+        "The confirmation does not match the signed-in email. Nothing was deleted.",
+        [],
+      );
+    }
+
+    const store = getStore();
+    const stripe = getStripe();
+    const subscription = await store.getSubscription(user.id);
+    let subscriptionCanceled = false;
+
+    if (stripe && subscription?.stripe_subscription_id) {
+      try {
+        // Immediate, not at period end: the account and its access are going away.
+        await stripe.subscriptions.cancel(subscription.stripe_subscription_id);
+        subscriptionCanceled = true;
+      } catch (error) {
+        // Already cancelled in Stripe: nothing left that can raise an invoice.
+        if (!isMissingResource(error)) {
+          console.error("[tact] account deletion could not cancel the subscription", error);
+          throw new ServiceError(
+            "subscription_cancel_failed",
+            "The subscription could not be cancelled, so the account was not deleted. Try again, or email support and we will finish it for you.",
+            502,
+          );
+        }
+      }
+    }
+
+    if (stripe && user.stripe_customer_id) {
+      // Keep the customer record for refunds and tax, but mark it so support can
+      // see the account is gone.
+      try {
+        await stripe.customers.update(user.stripe_customer_id, {
+          metadata: { tact_deleted_at: new Date().toISOString(), tact_account_id: user.id },
+        });
+      } catch (error) {
+        logSuppressed("Stripe customer deletion marker", error);
+      }
+    }
+
+    const result = await store.deleteAccount(user.id);
+    await clearSessionCookie();
+
+    return json({
+      ok: true,
+      deleted: result.deleted,
+      revoked_keys: result.revokedKeys,
+      subscription_canceled: subscriptionCanceled,
+    });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
+export async function OPTIONS() {
+  return preflight();
+}

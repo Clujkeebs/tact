@@ -14,7 +14,7 @@ export function EmptyState({
 }) {
   return (
     <div
-      className={`flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-line/40 bg-background/30 px-5 text-center ${
+      className={`flex flex-col items-center justify-center gap-3 rounded-card border border-dashed border-line/40 bg-background/30 px-5 text-center ${
         compact ? "py-6" : "py-10"
       }`}
     >

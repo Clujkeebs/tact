@@ -165,7 +165,7 @@ class FakeStripe {
 }
 
 async function setup() {
-  const dir = await mkdtemp(path.join(tmpdir(), "taste-checkout-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "tact-checkout-"));
   dirs.push(dir);
   const store = new LocalStore(dir);
   let user = await store.upsertUser({ email: `checkout-${Date.now()}-${Math.random()}@example.com` });
@@ -211,7 +211,7 @@ function deps(
     user,
     plan,
     priceId: plan === "builder" ? "price_builder" : "price_pro",
-    baseUrl: "https://taste.test",
+    baseUrl: "https://tact.test",
     now: new Date("2026-12-02T00:00:00Z"),
   };
 }
@@ -342,7 +342,7 @@ describe("checkout flow", () => {
   it("refuses to replay a just-completed checkout session", async () => {
     const ctx = await setup();
     const user = await ctx.withCustomer();
-    const key = `taste-checkout-${user.id}-${Math.floor(new Date("2026-12-02T00:00:00Z").getTime() / 60_000)}`;
+    const key = `tact-checkout-${user.id}-${Math.floor(new Date("2026-12-02T00:00:00Z").getTime() / 60_000)}`;
     ctx.fake.seedIdempotent(key, "complete");
 
     await expect(runCheckoutFlow(deps(ctx, user))).rejects.toThrow(/just completed/);
@@ -352,7 +352,7 @@ describe("checkout flow", () => {
   it("creates a fresh session when the idempotent replay has expired", async () => {
     const ctx = await setup();
     const user = await ctx.withCustomer();
-    const key = `taste-checkout-${user.id}-${Math.floor(new Date("2026-12-02T00:00:00Z").getTime() / 60_000)}`;
+    const key = `tact-checkout-${user.id}-${Math.floor(new Date("2026-12-02T00:00:00Z").getTime() / 60_000)}`;
     ctx.fake.seedIdempotent(key, "expired");
 
     const result = await runCheckoutFlow(deps(ctx, user));

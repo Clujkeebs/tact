@@ -96,7 +96,7 @@ export function errorResponse(error: unknown): Response {
       error.status,
     );
   }
-  console.error("[taste] unhandled API error", error);
+  console.error("[tact] unhandled API error", error);
   return json(
     {
       ok: false,
@@ -143,12 +143,12 @@ export async function authenticateApiRequest(
           error: {
             code: "missing_api_key",
             message:
-              "Missing API key. Send `Authorization: Bearer tsk_live_...`. Create a key at /dashboard.",
+              "Missing API key. Send `Authorization: Bearer tct_live_...`. Create a key at /dashboard.",
             retryable: false,
           },
         },
         401,
-        { "WWW-Authenticate": 'Bearer realm="taste"' },
+        { "WWW-Authenticate": 'Bearer realm="tact"' },
       ),
     };
   }
@@ -160,7 +160,7 @@ export async function authenticateApiRequest(
           ok: false,
           error: {
             code: "invalid_api_key",
-            message: "That does not look like a Taste key. Keys start with `tsk_live_`.",
+            message: "That does not look like a Tact key. Keys start with `tct_live_`.",
           },
         },
         401,
@@ -214,7 +214,9 @@ export async function authenticateApiRequest(
   }
 
   const user = await store.getUserById(key.user_id);
-  if (!user) {
+  // Keys are deleted with the account, but a tombstone must never authenticate
+  // even if a stale row survives a partial cleanup.
+  if (!user || user.deleted_at) {
     return {
       ok: false,
       response: json(
@@ -262,11 +264,53 @@ export async function authenticateApiRequest(
   };
 }
 
-/** Client IP for per-IP limits. Trusts the platform proxy's forwarding headers. */
+/**
+ * Client IP for per-IP limits.
+ *
+ * Order matters. `x-forwarded-for` is append-by-proxy: the leftmost value is
+ * whatever the client sent, so trusting it lets a script rotate a fake IP and
+ * bypass the demo and login limits. Prefer the values the platform sets from
+ * the connection (`x-real-ip`, `x-vercel-forwarded-for`), and when only a
+ * forwarding chain is available take its rightmost hop.
+ */
 export function clientIp(request: Request): string {
+  // `x-real-ip` is trustworthy only because Vercel's edge overwrites it. A
+  // self-hosted deployment must terminate at a proxy that does the same;
+  // without one, a direct client can set these headers and rotate its bucket.
+  const real = request.headers.get("x-real-ip");
+  if (real?.trim()) return normalizeIp(real);
+
+  const vercel = request.headers.get("x-vercel-forwarded-for");
+  if (vercel?.trim()) return normalizeIp(lastHop(vercel));
+
   const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
-  return request.headers.get("x-real-ip") ?? "unknown";
+  if (forwarded?.trim()) return normalizeIp(lastHop(forwarded));
+
+  return "unknown";
+}
+
+function lastHop(chain: string): string {
+  const hops = chain.split(",").map((hop) => hop.trim()).filter(Boolean);
+  return hops[hops.length - 1] ?? "";
+}
+
+function normalizeIp(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed.startsWith("[")) {
+    const end = trimmed.indexOf("]");
+    return end > 0 ? trimmed.slice(1, end) : trimmed.slice(0, 64);
+  }
+  const ipv4WithPort = /^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/.exec(trimmed);
+  return (ipv4WithPort?.[1] ?? trimmed).slice(0, 64);
+}
+
+/**
+ * Outer JSON body cap by tool. `audit_page` needs room for one 1MB HTML
+ * document; `verify_fix` needs two 250KB UTF-8 snapshots plus JSON escaping.
+ * MCP already allows 4MB for every tool.
+ */
+export function maxJsonBodyBytes(tool: string): number {
+  return tool === "verify_fix" ? 4_000_000 : 1_100_000;
 }
 
 /** Read a JSON body with a size cap and a useful error on malformed input. */
@@ -353,7 +397,7 @@ export function isSameOrigin(request: Request): boolean {
   const ok = allowed.has(parsed.origin);
   if (!ok) {
     console.warn(
-      "[taste] cross-origin rejected",
+      "[tact] cross-origin rejected",
       JSON.stringify({
         origin,
         host: request.headers.get("host"),

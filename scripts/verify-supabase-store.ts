@@ -30,7 +30,7 @@ if (!dbUrl || !postgrestBin) {
 
 const REST_PORT = Number(process.env.POSTGREST_PORT ?? 3102);
 const PROXY_PORT = REST_PORT + 1;
-const JWT_SECRET = process.env.POSTGREST_JWT_SECRET ?? "taste-quota-http-test-secret-0123456789";
+const JWT_SECRET = process.env.POSTGREST_JWT_SECRET ?? "tact-quota-http-test-secret-0123456789";
 const PERIOD = new Date().toISOString().slice(0, 7);
 const runId = randomUUID();
 const userId = randomUUID();
@@ -199,7 +199,7 @@ try {
       userId,
       apiKeyId: null,
       plan: "free",
-      appUrl: "https://taste.dev",
+      appUrl: "https://tact.dev",
     });
 
   await seed(49);
@@ -239,7 +239,7 @@ try {
       userId,
       apiKeyId: null,
       plan: "free",
-      appUrl: "https://taste.dev",
+      appUrl: "https://tact.dev",
     }),
     (error: unknown) => error instanceof Error && "status" in error && error.status === 400,
   );

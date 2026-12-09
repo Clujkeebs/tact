@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildOpenApi } from "../src/lib/openapi";
 import { TOOL_LIST, TOOL_VERSION } from "../src/lib/tools";
 
-const ORIGIN = "https://taste.example";
+const ORIGIN = "https://tact.example";
 
 function operationFor(name: string) {
   const operation = buildOpenApi(ORIGIN).paths[`/api/v1/${name}`]?.post;
@@ -16,9 +16,9 @@ describe("OpenAPI generation", () => {
     const spec = buildOpenApi(ORIGIN);
 
     expect(spec.openapi).toBe("3.1.0");
-    expect(spec.info.title).toBe("Taste API");
+    expect(spec.info.title).toBe("Tact API");
     expect(spec.info.version).toBe(TOOL_VERSION);
-    expect(spec.servers).toEqual([{ url: ORIGIN, description: "Taste deployment" }]);
+    expect(spec.servers).toEqual([{ url: ORIGIN, description: "Tact deployment" }]);
     expect(JSON.stringify(spec)).not.toContain("localhost");
   });
 

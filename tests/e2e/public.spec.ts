@@ -14,7 +14,7 @@ const ROUTES = [
   { path: "/color-palette-generator", h1: /accessible colour palette generator/i },
   { path: "/landing-page-audit", h1: /Landing page audit/i },
   { path: "/privacy", h1: /Privacy, cookies and analytics consent/i },
-  { path: "/login", h1: /One key\. Six decisions/i },
+  { path: "/login", h1: /One key\. Every design decision/i },
 ];
 
 test("every public page is 200 with unique title, description and canonical", async ({ page }) => {
@@ -100,6 +100,26 @@ test("blog posts link into SEO pages and the SEO pages link back", async ({ page
   await expect(page).toHaveURL(/\/blog\/mcp-design-sequence$/);
 });
 
+test("the small-screen menu opens, links to a page and closes after navigation", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.getByLabel("Analytics consent")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("header").getByRole("link", { name: "Pricing", exact: true })).toBeHidden();
+
+  await menu.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  const pricing = page.locator("header").getByRole("link", { name: "Pricing", exact: true });
+  await expect(pricing).toBeVisible();
+
+  await pricing.click();
+  await expect(page).toHaveURL(/\/pricing$/);
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+});
+
 test("sitemap and robots expose the public surface", async ({ request }) => {
   const sitemap = await request.get(`${ORIGIN}/sitemap.xml`);
   expect(sitemap.status()).toBe(200);
@@ -146,7 +166,7 @@ test("signed-out or forged dashboard requests get a real 307", async ({ request 
 
   const forged = await request.get(`${ORIGIN}/dashboard`, {
     maxRedirects: 0,
-    headers: { cookie: "taste_session=forged.value" },
+    headers: { cookie: "tact_session=forged.value" },
   });
   expect(forged.status()).toBe(307);
   expect(forged.headers()["location"]).toContain("/login?next=%2Fdashboard");

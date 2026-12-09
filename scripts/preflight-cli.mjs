@@ -74,7 +74,7 @@ export function parseArgs(argv) {
 }
 
 function printUsage() {
-  console.log(`Taste launch preflight
+  console.log(`Tact launch preflight
 
 Usage:
   npm run launch:check                          audit the production environment in this shell

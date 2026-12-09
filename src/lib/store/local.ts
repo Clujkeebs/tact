@@ -2,10 +2,16 @@ import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import type {
+  Acquisition,
   AnalyticsEventName,
   AnalyticsEventRecord,
   ApiKeyRecord,
   CacheRecord,
+  LeadKind,
+  LeadRecord,
+  ProjectActivity,
+  ProjectRecord,
+  SavedPromptRecord,
   SubscriptionRecord,
   UsageDay,
   UsageRecord,
@@ -33,6 +39,11 @@ interface LocalDb {
   usage_logs: UsageRecord[];
   cache: CacheRecord[];
   analytics_events: AnalyticsEventRecord[];
+  saved_prompts: SavedPromptRecord[];
+  leads: LeadRecord[];
+  projects: ProjectRecord[];
+  /** scrypt digests by user id, kept apart from `users` so a record never carries one. */
+  passwords: Record<string, string>;
   stripe_events: {
     id: string;
     type: string;
@@ -51,6 +62,10 @@ function emptyDb(): LocalDb {
     usage_logs: [],
     cache: [],
     analytics_events: [],
+    saved_prompts: [],
+    leads: [],
+    projects: [],
+    passwords: {},
     stripe_events: [],
   };
 }
@@ -61,11 +76,11 @@ export function localDataDir(): string {
     : path.join(process.cwd(), ".data");
 }
 
-const globalForLocal = globalThis as unknown as { __tasteLocalStores?: Map<string, LocalStore> };
+const globalForLocal = globalThis as unknown as { __tactLocalStores?: Map<string, LocalStore> };
 
 /** One instance per directory per process, so writes never interleave. */
 export function localStore(dir: string = localDataDir()): LocalStore {
-  const map = (globalForLocal.__tasteLocalStores ??= new Map());
+  const map = (globalForLocal.__tactLocalStores ??= new Map());
   const existing = map.get(dir);
   if (existing) return existing;
   const store = new LocalStore(dir);
@@ -103,6 +118,10 @@ export class LocalStore implements Store {
           usage_logs: parsed.usage_logs ?? [],
           cache: parsed.cache ?? [],
           analytics_events: parsed.analytics_events ?? [],
+          saved_prompts: parsed.saved_prompts ?? [],
+          leads: parsed.leads ?? [],
+          projects: parsed.projects ?? [],
+          passwords: parsed.passwords ?? {},
           stripe_events: parsed.stripe_events ?? [],
         };
       } catch (error) {
@@ -143,7 +162,7 @@ export class LocalStore implements Store {
       })
       .catch((error) => {
         // Surface write failures in dev logs without breaking the request.
-        console.error("[taste] local store write failed", error);
+        console.error("[tact] local store write failed", error);
       });
     return this.writeChain;
   }
@@ -193,10 +212,226 @@ export class LocalStore implements Store {
     });
   }
 
+  async getPasswordHash(userId: string): Promise<string | null> {
+    return this.read(() => this.db.passwords[userId] ?? null);
+  }
+
+  async setPasswordHashIfUnset(userId: string, hash: string): Promise<boolean> {
+    return this.mutate(() => {
+      if (this.db.passwords[userId]) return false;
+      this.db.passwords[userId] = hash;
+      return true;
+    });
+  }
+
   async setAnalyticsConsent(userId: string, granted: boolean): Promise<void> {
     await this.mutate(() => {
       const user = this.db.users.find((u) => u.id === userId);
       if (user) user.analytics_consent = granted;
+    });
+  }
+
+  async recordAcquisition(userId: string, acquisition: Acquisition): Promise<void> {
+    await this.mutate(() => {
+      const user = this.db.users.find((u) => u.id === userId);
+      // First touch wins: never overwrite an existing snapshot.
+      if (user && !user.acquisition) user.acquisition = acquisition;
+    });
+  }
+
+  async listSavedPrompts(userId: string): Promise<SavedPromptRecord[]> {
+    return this.read(() =>
+      this.db.saved_prompts
+        .filter((row) => row.user_id === userId)
+        .sort((a, b) => (a.updated_at === b.updated_at ? a.name.localeCompare(b.name) : a.updated_at < b.updated_at ? 1 : -1))
+        .map((row) => ({ ...row })),
+    );
+  }
+
+  async upsertSavedPrompt(
+    input: { userId: string; name: string; title: string; body: string; base: string | null },
+    limit: number,
+  ): Promise<SavedPromptRecord | null> {
+    return this.mutate(() => {
+      const now = new Date().toISOString();
+      const mine = this.db.saved_prompts.filter((row) => row.user_id === input.userId);
+      const existing = mine.find((row) => row.name === input.name);
+      if (existing) {
+        Object.assign(existing, { title: input.title, body: input.body, base: input.base, updated_at: now });
+        return { ...existing };
+      }
+      if (mine.length >= limit) return null;
+      const record: SavedPromptRecord = {
+        id: randomUUID(),
+        user_id: input.userId,
+        name: input.name,
+        title: input.title,
+        body: input.body,
+        base: input.base,
+        created_at: now,
+        updated_at: now,
+      };
+      this.db.saved_prompts.push(record);
+      return { ...record };
+    });
+  }
+
+  async deleteSavedPrompt(userId: string, id: string): Promise<boolean> {
+    return this.mutate(() => {
+      const before = this.db.saved_prompts.length;
+      this.db.saved_prompts = this.db.saved_prompts.filter((row) => !(row.id === id && row.user_id === userId));
+      return this.db.saved_prompts.length < before;
+    });
+  }
+
+  async listProjects(userId: string): Promise<ProjectRecord[]> {
+    return this.read(() =>
+      this.db.projects
+        .filter((row) => row.user_id === userId)
+        .sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1))
+        .map((row) => structuredClone(row)),
+    );
+  }
+
+  async getProject(userId: string, id: string): Promise<ProjectRecord | null> {
+    return this.read(() => {
+      const row = this.db.projects.find((item) => item.id === id && item.user_id === userId);
+      return row ? structuredClone(row) : null;
+    });
+  }
+
+  async createProject(
+    input: { userId: string; name: string; doc: unknown; template: string | null; sourceUrl: string | null; by: ProjectActivity["by"]; summary: string },
+    limit: number,
+  ): Promise<ProjectRecord | null> {
+    return this.mutate(() => {
+      if (this.db.projects.filter((row) => row.user_id === input.userId).length >= limit) return null;
+      const now = new Date().toISOString();
+      const record: ProjectRecord = {
+        id: randomUUID(),
+        user_id: input.userId,
+        name: input.name,
+        doc: structuredClone(input.doc),
+        template: input.template,
+        source_url: input.sourceUrl,
+        version: 1,
+        updated_by: input.by,
+        activity: [{ at: now, by: input.by, summary: input.summary }],
+        created_at: now,
+        updated_at: now,
+      };
+      this.db.projects.push(record);
+      return structuredClone(record);
+    });
+  }
+
+  async saveProject(
+    userId: string,
+    id: string,
+    input: { doc: unknown; name?: string; expectedVersion: number; by: ProjectActivity["by"]; summary: string },
+  ): Promise<{ project: ProjectRecord } | { conflict: true } | null> {
+    return this.mutate(() => {
+      const row = this.db.projects.find((item) => item.id === id && item.user_id === userId);
+      if (!row) return null;
+      if (row.version !== input.expectedVersion) return { conflict: true as const };
+      const now = new Date().toISOString();
+      row.doc = structuredClone(input.doc);
+      if (input.name) row.name = input.name;
+      row.version += 1;
+      row.updated_by = input.by;
+      row.updated_at = now;
+      row.activity = [{ at: now, by: input.by, summary: input.summary }, ...row.activity].slice(0, 40);
+      return { project: structuredClone(row) };
+    });
+  }
+
+  async deleteProject(userId: string, id: string): Promise<boolean> {
+    return this.mutate(() => {
+      const before = this.db.projects.length;
+      this.db.projects = this.db.projects.filter((row) => !(row.id === id && row.user_id === userId));
+      return this.db.projects.length < before;
+    });
+  }
+
+  async createLead(
+    input: Omit<LeadRecord, "id" | "status" | "created_at">,
+  ): Promise<{ lead: LeadRecord; duplicate: boolean }> {
+    return this.mutate(() => {
+      const email = input.email.trim().toLowerCase();
+      if (input.kind === "waitlist") {
+        const existing = this.db.leads.find((row) => row.kind === "waitlist" && row.email === email);
+        if (existing) return { lead: { ...existing }, duplicate: true };
+      }
+      const lead: LeadRecord = { ...input, email, id: randomUUID(), status: "new", created_at: new Date().toISOString() };
+      this.db.leads.push(lead);
+      return { lead: { ...lead }, duplicate: false };
+    });
+  }
+
+  async listLeads(options: { kind?: LeadKind; limit: number }): Promise<LeadRecord[]> {
+    return this.read(() =>
+      this.db.leads
+        .map((row, index) => ({ row, index }))
+        .filter(({ row }) => !options.kind || row.kind === options.kind)
+        // Insertion order breaks a same-millisecond tie, newest first.
+        .sort((a, b) =>
+          a.row.created_at === b.row.created_at
+            ? b.index - a.index
+            : a.row.created_at < b.row.created_at
+              ? 1
+              : -1,
+        )
+        .slice(0, options.limit)
+        .map(({ row }) => ({ ...row })),
+    );
+  }
+
+  async countLeads(): Promise<Record<LeadKind, number>> {
+    return this.read(() => ({
+      waitlist: this.db.leads.filter((row) => row.kind === "waitlist").length,
+      contact: this.db.leads.filter((row) => row.kind === "contact").length,
+    }));
+  }
+
+  async setLeadStatus(id: string, status: LeadRecord["status"]): Promise<boolean> {
+    return this.mutate(() => {
+      const lead = this.db.leads.find((row) => row.id === id);
+      if (!lead) return false;
+      lead.status = status;
+      return true;
+    });
+  }
+
+  async deleteAccount(userId: string): Promise<{ deleted: boolean; revokedKeys: number }> {
+    return this.mutate(() => {
+      const now = new Date().toISOString();
+      let revokedKeys = 0;
+      for (const key of this.db.api_keys) {
+        if (key.user_id === userId && !key.revoked_at) {
+          key.revoked_at = now;
+          revokedKeys += 1;
+        }
+      }
+      this.db.api_keys = this.db.api_keys.filter((key) => key.user_id !== userId);
+      this.db.usage_logs = this.db.usage_logs.filter((row) => row.user_id !== userId);
+      this.db.subscriptions = this.db.subscriptions.filter((row) => row.user_id !== userId);
+      this.checkoutLocks.delete(userId);
+      this.db.saved_prompts = this.db.saved_prompts.filter((row) => row.user_id !== userId);
+      this.db.projects = this.db.projects.filter((row) => row.user_id !== userId);
+      const owner = this.db.users.find((row) => row.id === userId);
+      if (owner) this.db.leads = this.db.leads.filter((row) => row.email !== owner.email.toLowerCase());
+      delete this.db.passwords[userId];
+      // Analytics counters survive without the account link, as /privacy says.
+      for (const event of this.db.analytics_events) {
+        if (event.user_id === userId) event.user_id = null;
+      }
+      const user = this.db.users.find((row) => row.id === userId);
+      const alreadyDeleted = Boolean(user?.deleted_at);
+      if (user) user.acquisition = null;
+      if (user && !alreadyDeleted) user.deleted_at = now;
+      // A retry reports the account as already deleted instead of pretending it
+      // transitioned twice.
+      return { deleted: Boolean(user) && !alreadyDeleted, revokedKeys };
     });
   }
 

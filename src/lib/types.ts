@@ -2,6 +2,22 @@
 
 export type Plan = "free" | "pro" | "builder";
 
+/**
+ * First-touch campaign attribution, stored once on the account at signup.
+ * Campaign labels come from utm_* query parameters; `referrer` is a host only,
+ * and there is deliberately no per-visitor identifier here.
+ */
+export interface Acquisition {
+  source: string;
+  medium?: string;
+  campaign?: string;
+  content?: string;
+  term?: string;
+  referrer?: string;
+  landing_path?: string;
+  captured_at?: string;
+}
+
 export type SubscriptionStatus =
   | "active"
   | "trialing"
@@ -23,6 +39,17 @@ export interface UserRecord {
    * rows and in local stores created before this field existed; treat as false.
    */
   analytics_consent?: boolean;
+  /**
+   * Which campaign first produced this account. Written once on creation and
+   * cleared on deletion; absent on rows and stores created before it existed.
+   */
+  acquisition?: Acquisition | null;
+  /**
+   * Set when the account holder deleted their account. Every row that holds
+   * their data is gone; this tombstone survives so the address cannot silently
+   * register again. A deleted user is never a session or an API key owner.
+   */
+  deleted_at?: string | null;
 }
 
 export interface ApiKeyRecord {
@@ -109,4 +136,55 @@ export interface AnalyticsEventRecord {
   dedupe_key: string | null;
   properties: Record<string, string | number | boolean>;
   created_at: string;
+}
+
+/** An account's own agent brief, served to its MCP client as `my_<name>`. */
+export interface SavedPromptRecord {
+  id: string;
+  user_id: string;
+  name: string;
+  title: string;
+  body: string;
+  /** The library prompt it was started from, if any. */
+  base: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type LeadKind = "waitlist" | "contact";
+export type LeadTopic = "support" | "sales" | "partnership" | "press" | "security" | "other";
+
+/** A waitlist sign-up or contact message from a public form. */
+export interface LeadRecord {
+  id: string;
+  kind: LeadKind;
+  email: string;
+  name: string | null;
+  topic: LeadTopic | null;
+  plan: "pro" | "builder" | null;
+  message: string | null;
+  source: string | null;
+  status: "new" | "done";
+  created_at: string;
+}
+
+export interface ProjectActivity {
+  at: string;
+  by: "user" | "agent";
+  summary: string;
+}
+
+/** A Studio page document shared by a user and their agent. `doc` is a PageDoc. */
+export interface ProjectRecord {
+  id: string;
+  user_id: string;
+  name: string;
+  doc: unknown;
+  template: string | null;
+  source_url: string | null;
+  version: number;
+  updated_by: "user" | "agent";
+  activity: ProjectActivity[];
+  created_at: string;
+  updated_at: string;
 }

@@ -34,6 +34,9 @@ export default defineConfig({
     env: {
       ALLOW_LOCAL_STORE: "true",
       ALLOW_DEV_AUTH: "true",
+      // Ignore any TACT_ACCESS_CODE in .env.production.local: the interface
+      // suite deliberately exercises the dev sign-in flow and its copy.
+      TACT_ACCESS_CODE: "",
       AUTH_SECRET: "e2e-session-secret-not-for-production",
       API_KEY_PEPPER: "e2e-key-pepper-not-for-production",
       NEXT_PUBLIC_APP_URL: baseURL,

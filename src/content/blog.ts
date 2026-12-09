@@ -60,7 +60,7 @@ export const BLOG_POSTS: BlogPost[] = [
         "A coding agent can write a complete landing page in under a minute. The hard part starts after that: the type is whatever the model saw most often in training, the palette is a purple gradient, and every generation invents a different set of tokens. Nothing is measured, so nothing is defensible.",
       ),
       p(
-        "The fix is not a longer prompt. It is a short, ordered set of tool calls that turn design decisions into data the agent can apply and check. Taste exposes its tools over ",
+        "The fix is not a longer prompt. It is a short, ordered set of tool calls that turn design decisions into data the agent can apply and check. Tact exposes its tools over ",
         link("MCP", "/docs#mcp"),
         "; this is the sequence that works.",
       ),
@@ -283,7 +283,7 @@ export const BLOG_POSTS: BlogPost[] = [
         title: "POST /api/v1/optimize_copy",
         code: `{
   "kind": "headline",
-  "product": "Taste, a design API for coding agents",
+  "product": "Tact, a design API for coding agents",
   "audience": "engineers shipping with Claude Code and Cursor",
   "problem": "agents invent a different design system on every run",
   "benefit": "ship pages with tokens you can defend",

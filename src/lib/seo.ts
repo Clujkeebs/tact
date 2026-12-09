@@ -7,13 +7,14 @@ import { appUrl } from "./env";
  * duplicate or missing description is a test failure rather than an oversight.
  */
 
-export const SITE_NAME = "Taste";
-export const SITE_TAGLINE = "Design & conversion intelligence for AI agents";
+export const SITE_NAME = "Tact";
+export const SITE_TAGLINE = "Design judgement for AI agents";
+export const SITE_TITLE = "Tact — design judgement for AI agents";
 export const SITE_DESCRIPTION =
-  "Taste is the design and conversion intelligence API for coding agents. The tools return structured JSON for type, colour, copy, imagery, layout and CRO audits — WCAG-checked and cacheable.";
+  "Tact is the design and conversion intelligence API for coding agents. The tools return structured JSON for type, colour, copy, imagery, layout and CRO audits — WCAG-checked and cacheable.";
 
 /** Bumped when the marketing pages change; used by the sitemap. */
-export const SITE_UPDATED = "2026-12-02";
+export const SITE_UPDATED = "2026-12-09";
 
 export interface PageSeo {
   path: string;
@@ -26,26 +27,26 @@ export interface PageSeo {
 export const PAGE_SEO = {
   home: {
     path: "/",
-    title: "Design & conversion intelligence for AI agents",
+    title: SITE_TITLE,
     description: SITE_DESCRIPTION,
   },
   pricing: {
     path: "/pricing",
     title: "Pricing — 50 free calls, then $9 a month",
     description:
-      "Usage-based pricing for the Taste API: 50 free calls a month, Pro at $9 for 2,000 calls, Builder at $29 for 10,000 calls.",
+      "Usage-based pricing for the Tact API: 50 free calls a month, Pro at $9 for 2,000 calls, Builder at $29 for 10,000 calls.",
   },
   docs: {
     path: "/docs",
     title: "API documentation — every tool, one key",
     description:
-      "Every Taste tool, its input schema, its response shape and every error code, generated from the live definitions. REST and MCP with one bearer key.",
+      "Every Tact tool, its input schema, its response shape and every error code, generated from the live definitions. REST and MCP with one bearer key.",
   },
   login: {
     path: "/login",
     title: "Sign in or create your account",
     description:
-      "Create a Taste account, generate an API key and start with 50 free calls a month. Email one-time code, no password to remember.",
+      "Create a Tact account with your email and a password, generate an API key and start with 50 free calls a month.",
     noindex: true,
   },
   blog: {
@@ -54,28 +55,95 @@ export const PAGE_SEO = {
     description:
       "Practical notes on giving coding agents a design system: MCP workflows, landing-page section order, hero copy and conversion audits.",
   },
+  terms: {
+    path: "/terms",
+    title: "Terms of service, billing and refunds",
+    description:
+      "The commercial terms for the Tact API: monthly plans, cancellation from the customer portal, refunds within 14 days, acceptable use and liability.",
+  },
   privacy: {
     path: "/privacy",
     title: "Privacy, cookies and analytics consent",
     description:
-      "What Taste stores, the two cookies it sets, the four consent-gated product events it records and how to decline analytics.",
+      "What Tact stores, the three cookies it sets, first-touch campaign attribution, the four consent-gated product events it records and how to decline analytics.",
+  },
+  prompts: {
+    path: "/prompts",
+    title: "Prompts and reprompting for coding agents",
+    description:
+      "Guided workflow prompts that tell your coding agent which Tact tool to call, in what order, and when it is done — plus reprompts that turn an audit into the next fix.",
+  },
+  changelog: {
+    path: "/changelog",
+    title: "Changelog — what changed in Tact",
+    description:
+      "Every product change to the Tact API, newest first: new tools, prompts and reprompting, fixes and security updates. Also available as an RSS feed.",
+  },
+  templates: {
+    path: "/templates",
+    title: "Website templates — 1,152, every one audited",
+    description:
+      "Landing pages, pricing, waitlists, docs, dashboards and checkouts across 24 industries. Every template passes audit_page at grade A or B. Remix in Studio or with your agent.",
+  },
+  studio: {
+    path: "/studio",
+    title: "Studio",
+    description: "Edit a page while your agent edits it too, with a live preview.",
+    noindex: true,
+  },
+  about: {
+    path: "/about",
+    title: "About Tact — design judgement as an API",
+    description:
+      "Why Tact exists, the principles behind it — decisions not suggestions, deterministic and measured, nothing invented — and how the site is designed by its own API.",
+  },
+  contact: {
+    path: "/contact",
+    title: "Contact Tact — support, sales and security",
+    description:
+      "Questions about the API, plans, partnerships or a security issue. Send a message and a person replies within two working days.",
+  },
+  security: {
+    path: "/security",
+    title: "Security — how Tact protects keys and data",
+    description:
+      "How Tact stores API keys and passwords, limits requests, fetches URLs safely and protects account data — and how to report a vulnerability.",
+  },
+  admin: {
+    path: "/admin",
+    title: "Operator",
+    description: "Waitlist sign-ups and contact messages for this Tact deployment.",
+    noindex: true,
   },
   dashboard: {
     path: "/dashboard",
     title: "Dashboard",
-    description: "Your Taste plan, API key, quota and recent tool calls.",
+    description: "Your Tact plan, API key, quota and recent tool calls.",
     noindex: true,
   },
   status: {
     path: "/status",
     title: "Deployment status",
     description:
-      "Live configuration for this Taste deployment: database, auth, billing, Claude, MCP and the remaining production setup steps.",
+      "Live configuration for this Tact deployment: database, auth, billing, Claude, MCP and the remaining production setup steps.",
     noindex: true,
   },
 } satisfies Record<string, PageSeo>;
 
-export const SITEMAP_PAGE_KEYS = ["home", "pricing", "docs", "blog", "privacy"] as const;
+export const SITEMAP_PAGE_KEYS = [
+  "home",
+  "pricing",
+  "docs",
+  "templates",
+  "prompts",
+  "changelog",
+  "blog",
+  "about",
+  "contact",
+  "security",
+  "terms",
+  "privacy",
+] as const;
 
 export function absoluteUrl(path: string): string {
   const base = appUrl().replace(/\/$/, "");
@@ -100,8 +168,8 @@ export function metadataFor(page: PageSeo, options: MetadataOptions = {}): Metad
   const description = options.description ?? page.description;
   const path = options.path ?? page.path;
   const noindex = options.noindex ?? page.noindex ?? false;
-  const ogTitle = `${title} · ${SITE_NAME}`;
-  const image = { url: "/opengraph-image", width: 1200, height: 630, alt: `${SITE_NAME} — ${SITE_TAGLINE}` };
+  const ogTitle = title.includes(SITE_NAME) ? title : `${title} · ${SITE_NAME}`;
+  const image = { url: "/opengraph-image.png", width: 1200, height: 630, alt: `${SITE_NAME} — ${SITE_TAGLINE}` };
 
   const openGraph: NonNullable<Metadata["openGraph"]> = {
     title: ogTitle,
@@ -181,7 +249,7 @@ export function articleSchema(input: {
     author: { "@type": "Organization", name: SITE_NAME, url: absoluteUrl("/") },
     publisher: { "@type": "Organization", name: SITE_NAME, url: absoluteUrl("/") },
     isPartOf: { "@type": "WebSite", name: SITE_NAME, url: absoluteUrl("/") },
-    image: absoluteUrl("/opengraph-image"),
+    image: absoluteUrl("/opengraph-image.png"),
   };
 }
 

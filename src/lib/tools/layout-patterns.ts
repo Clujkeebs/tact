@@ -156,6 +156,11 @@ export function getLayoutPatterns(input: Input): Output {
       goal: input.goal ?? null,
       style: input.style ?? null,
     },
+    resolution: {
+      requested: input.page_type,
+      resolved: base.page_type,
+      confidence: resolved.confidence,
+    },
     pattern: toPatternOut(base, input.include_markup, input.max_sections),
     alternatives,
     next,

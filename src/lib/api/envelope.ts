@@ -1,5 +1,9 @@
 import { buildUpgradeBlock, usageMeta } from "../usage";
 import type { ExecutionResult } from "../tools/execute";
+import { buildReprompt } from "../prompts/reprompt";
+
+/** Tools whose output an agent loops on; their envelope carries the next step. */
+const REPROMPT_TOOLS = new Set(["audit_page", "verify_fix"]);
 
 /**
  * The success envelope returned by both the REST API and MCP.
@@ -13,6 +17,7 @@ export function toolEnvelope(result: ExecutionResult, appUrl: string) {
   // Only warn once the account has actually exhausted this month's quota. A
   // "limit reached" block at 45/50 makes agents tell users something false.
   const exhausted = !quota.unlimited && !quota.allowed;
+  const reprompt = REPROMPT_TOOLS.has(result.tool) ? buildReprompt({ result: result.output }) : null;
 
   return {
     ok: true as const,
@@ -26,6 +31,7 @@ export function toolEnvelope(result: ExecutionResult, appUrl: string) {
       model: result.model,
       usage: usageMeta(quota),
       request_id: result.requestId,
+      ...(reprompt ? { reprompt } : {}),
       ...(exhausted
         ? {
             upgrade: buildUpgradeBlock({
