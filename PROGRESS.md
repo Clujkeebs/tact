@@ -1,4 +1,4 @@
-> **Current tree counts (9 December 2026):** `npm test` reports **517 tests in 46 files**; Playwright defines **46 tests in 6 files** (`npx playwright test --list`) and its last full browser run was 46/46; `npm run db:verify` is **74/74**; the template index is **1,152 published, 0 rejected**. Production is live at https://tact-e0tly3.freebuff.site (Freebuff Sites on Cloudflare Workers, Neon Postgres, password sign-in; launch gate 14/14). The dated entries below record the numbers that were true for their own date.
+> **Current tree counts (9 December 2026):** `npm test` reports **521 tests in 47 files**; Playwright defines **46 tests in 6 files** (`npx playwright test --list`) and its last full browser run was 46/46; `npm run db:verify` is **74/74**; the template index is **1,152 published, 0 rejected**. Production is live at https://tact.freebuff.site (Freebuff Sites on Cloudflare Workers, Neon Postgres, password sign-in; launch gate 14/14). The dated entries below record the numbers that were true for their own date.
 
 # Tact — Phase 5 + 6 final report
 
@@ -425,3 +425,16 @@ Note: a workspace checkpoint restore removed `node_modules`; `npm ci` from the l
 **Verified:** typecheck 0, lint 0, **517 tests / 46 files**, `db:verify` **74/74**, `templates:index -- --check` **1,152 published / 0 rejected**, Next production build 0. Local workerd + the **production Neon database**: `/api/health` (`storage: postgres`), library, template detail, changelog and sitemap 200. Browser: account created, remix of `https://example.com/` created a project, headline edited and saved as V2, persisted after reload, activity feed showed both events; the test account was then deleted and the database confirms 0 projects and 0 leads left. Library at 1440px: four 272px columns, 24 previews, no horizontal overflow. Template detail: preview text rendered, grade A 94/100.
 
 **Not verified:** no agent edited a Studio project through a real MCP client session this pass (the MCP tools are unit-tested with the official client). **The new build is not uploaded:** Sites refused both preview and production deploys with `sites_usage_limit` — the account used **20,868 of its 20,000 daily site requests**, state `suspended`, reset **2026-12-10 00:00 UTC**. The live origin therefore still serves the 8 December build and returns 429 until then; deploy again after the reset. No Stripe keys, so checkout remains closed.
+
+## Studio with a live MCP agent (9 December 2026)
+
+**Tested a person and an agent on one page at the same time.** A production build (`next start`, JSON store) ran behind a tunnel so the cloud browser could keep a Studio project open while an agent edited it through the official MCP client over Streamable HTTP with a real API key (`list_templates` → `create_project` → `update_project` × many → `get_project` → `export_project`). Results:
+
+- An agent edit reached the open page in ~1.3 s (one 2.5 s poll), with the notice, version and preview updated.
+- Simultaneous edits to different fields (person: brand, agent: tagline, same second) both landed; browser, preview and server agreed.
+- Same-field conflict: last write wins per field; the browser ended identical to the server and the activity feed records both.
+- Structural edits (section order, colours) re-rendered the preview live; the agent's `export_project` HTML contained both sides' edits.
+
+**Fixes from the test.** (1) An agent change that arrived in the response to the person's own save was shown silently; notices now come from agent activity newer than the last one shown, whichever request brought it. (2) Unsaved typing during a save blocked the agent's change from rendering until the next save; the server copy now has pending local edits laid on top (`src/lib/projects/sync.ts`). (3) The status read "Saved" while later keystrokes were still waiting; it stays "Saving…" until nothing is pending. (4) Contrast warnings only appeared for the person's own edits; they are now computed from the document shown (`src/lib/projects/contrast.ts`), and the Style tab shows a marker, so an agent's unreadable button is visible to the person and clears when fixed.
+
+**Verified:** typecheck 0, lint 0, **521 tests / 47 files**, `db:verify` **74/74**, template index 1,152 / 0 rejected, production build 0. Scenarios re-run in the browser after the fixes. Not tested: a hosted LLM client (Claude Code, Cursor) driving the session; the agent side was driven step by step through the official MCP SDK client.

@@ -310,7 +310,7 @@ The current tree adds **first-touch campaign attribution** (`users.acquisition`,
 
 **Not configured yet:** Stripe (checkout is closed and `features.stripe` is false), Anthropic, and a custom domain. Those need operator credentials, not code. A Supabase deployment is supported but still unverified against a live project.
 
-**Current tree:** `typecheck` 0, `lint` 0, **517 tests in 46 files**, production build 0, `db:verify` **74/74**. The template library holds **1,152 published templates** (990 A, 162 B, lowest 81), and `npm run templates:index -- --check` confirms the committed index is current. Playwright defines **46 tests in 6 files** (counted, not re-run this pass). The private preview (`npm run live`) remains available for inspection; production is the reference origin.
+**Current tree:** `typecheck` 0, `lint` 0, **521 tests in 47 files**, production build 0, `db:verify` **74/74**. The template library holds **1,152 published templates** (990 A, 162 B, lowest 81), and `npm run templates:index -- --check` confirms the committed index is current. Playwright defines **46 tests in 6 files** (counted, not re-run this pass). The private preview (`npm run live`) remains available for inspection; production is the reference origin.
 
 See [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md) for the operator sequence and [`ADS_PLAYBOOK.md`](ADS_PLAYBOOK.md) for the paid-acquisition rules.
 

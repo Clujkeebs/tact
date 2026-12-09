@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { contrastWarnings } from "@/lib/projects/contrast";
+import { newAgentActivity, setPath, withPending } from "@/lib/projects/sync";
 import { renderPage } from "@/lib/templates/render";
 import { SECTION_IDS, type PageDoc, type SectionId } from "@/lib/templates/types";
 import { CopyButton } from "./copy-button";
@@ -8,8 +10,8 @@ import { CopyButton } from "./copy-button";
 /**
  * Tact Studio: the person edits here while their agent edits the same project
  * over MCP. Local edits apply instantly and are sent as small patches; the
- * page polls for newer versions and folds in the agent's changes when nothing
- * local is waiting to save.
+ * page polls for newer versions and folds in the agent's changes, keeping any
+ * local edits that are still waiting to save on top.
  */
 
 interface Activity {
@@ -53,15 +55,6 @@ function get(doc: PageDoc, path: string): string {
   return String(path.split(".").reduce<unknown>((node, key) => (node as Record<string, unknown>)?.[key], doc) ?? "");
 }
 
-function setLocal(doc: PageDoc, path: string, value: unknown): PageDoc {
-  const next = structuredClone(doc) as unknown as Record<string, unknown>;
-  const keys = path.split(".");
-  let node = next;
-  for (const key of keys.slice(0, -1)) node = node[key] as Record<string, unknown>;
-  node[keys[keys.length - 1]] = value;
-  return next as unknown as PageDoc;
-}
-
 function timeAgo(at: string): string {
   const seconds = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 1000));
   if (seconds < 60) return `${seconds}s ago`;
@@ -77,7 +70,6 @@ export function StudioEditor({ initial, mcpUrl }: { initial: StudioProject; mcpU
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [status, setStatus] = useState<"saved" | "saving" | "error">("saved");
   const [notice, setNotice] = useState<string | null>(null);
-  const [warnings, setWarnings] = useState<string[]>([]);
   const [mood, setMood] = useState(MOODS[0]);
   const [audit, setAudit] = useState<{ grade: string; score: number; top: string[] } | null>(null);
   const pending = useRef<SetMap>({});
@@ -89,13 +81,18 @@ export function StudioEditor({ initial, mcpUrl }: { initial: StudioProject; mcpU
   }, [version]);
 
   const html = useMemo(() => renderPage(doc), [doc]);
+  const warnings = useMemo(() => contrastWarnings(doc), [doc]);
 
-  const accept = useCallback((project: StudioProject, fromAgent: boolean) => {
+  const seenAt = useRef(initial.activity[0]?.at);
+
+  const accept = useCallback((project: StudioProject) => {
     setVersion(project.version);
     setActivity(project.activity);
-    if (Object.keys(pending.current).length === 0) setDoc(project.doc);
-    if (fromAgent && project.activity[0]?.by === "agent") {
-      setNotice(`Your agent: ${project.activity[0].summary}`);
+    setDoc(withPending(project.doc, pending.current));
+    const fresh = newAgentActivity(project.activity, seenAt.current);
+    seenAt.current = project.activity[0]?.at ?? seenAt.current;
+    if (fresh.length > 0) {
+      setNotice(`Your agent: ${fresh[0].summary}${fresh.length > 1 ? ` (+${fresh.length - 1} more)` : ""}`);
       setTimeout(() => setNotice(null), 6000);
     }
   }, []);
@@ -110,15 +107,15 @@ export function StudioEditor({ initial, mcpUrl }: { initial: StudioProject; mcpU
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(patch),
         });
-        const payload = (await response.json()) as { project?: StudioProject; warnings?: string[]; error?: { message?: string } };
+        const payload = (await response.json()) as { project?: StudioProject; error?: { message?: string } };
         if (!response.ok || !payload.project) {
           setStatus("error");
           setNotice(payload.error?.message ?? "Could not save that change.");
           return;
         }
-        setWarnings(payload.warnings ?? []);
-        accept(payload.project, false);
-        setStatus("saved");
+        accept(payload.project);
+        // Typing that arrived during this save is still waiting for its own.
+        setStatus(Object.keys(pending.current).length > 0 ? "saving" : "saved");
       } catch {
         setStatus("error");
       } finally {
@@ -137,7 +134,7 @@ export function StudioEditor({ initial, mcpUrl }: { initial: StudioProject; mcpU
 
   const edit = useCallback(
     (path: string, value: unknown) => {
-      setDoc((current) => setLocal(current, path, value));
+      setDoc((current) => setPath(current, path, value));
       pending.current[path] = value;
       setStatus("saving");
       if (timer.current) clearTimeout(timer.current);
@@ -153,7 +150,7 @@ export function StudioEditor({ initial, mcpUrl }: { initial: StudioProject; mcpU
       try {
         const response = await fetch(`/api/projects/${initial.id}?since=${versionRef.current}`, { cache: "no-store" });
         const payload = (await response.json()) as { unchanged?: boolean; project?: StudioProject };
-        if (payload.project) accept(payload.project, true);
+        if (payload.project) accept(payload.project);
       } catch {
         // Offline for a moment; the next tick retries.
       }
@@ -216,6 +213,7 @@ export function StudioEditor({ initial, mcpUrl }: { initial: StudioProject; mcpU
               className={`rounded-control px-2 py-1.5 text-xs capitalize ${tab === option ? "bg-elevated text-ink" : "text-muted hover:text-ink"}`}
             >
               {option}
+              {option === "style" && warnings.length > 0 ? <span className="ml-1 text-warning"><span aria-hidden="true">●</span><span className="sr-only"> ({warnings.length} contrast warning{warnings.length > 1 ? "s" : ""})</span></span> : null}
             </button>
           ))}
         </div>

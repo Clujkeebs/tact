@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { contrastRatio } from "../wcag";
+import { contrastWarnings } from "./contrast";
 import { KIND_SECTIONS, styleFor } from "../templates/catalog";
 import { PAGE_KINDS, SECTION_IDS, type PageDoc } from "../templates/types";
 
@@ -194,11 +194,5 @@ export function applyPatch(current: PageDoc, patch: ProjectPatch): PatchResult {
   if (!parsed.success) throw new PatchError("The patch makes an invalid page.", parsed.error.issues);
   const result = parsed.data as PageDoc;
 
-  const warnings: string[] = [];
-  const r = result.style.roles;
-  const textRatio = contrastRatio(r.text, r.background);
-  const buttonRatio = contrastRatio(r.accentText, r.accent);
-  if (textRatio < 4.5) warnings.push(`Body text contrast is ${textRatio.toFixed(2)}:1; WCAG AA needs 4.5:1.`);
-  if (buttonRatio < 4.5) warnings.push(`Button text contrast is ${buttonRatio.toFixed(2)}:1; WCAG AA needs 4.5:1.`);
-  return { doc: result, summary: describe(patch), warnings };
+  return { doc: result, summary: describe(patch), warnings: contrastWarnings(result) };
 }
