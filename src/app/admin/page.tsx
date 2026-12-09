@@ -12,7 +12,7 @@ import { getStore } from "@/lib/store";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = metadataFor(PAGE_SEO.admin);
 
-/** Operator view of waitlist sign-ups and contact messages. ADMIN_EMAILS only. */
+/** Operator view of waitlist sign-ups and contact messages. Admins only (the owner plus ADMIN_EMAILS). */
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
   const user = await requireUser("/admin");
   if (!isAdmin(user.email)) notFound();

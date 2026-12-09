@@ -7,7 +7,7 @@ import { getStore } from "@/lib/store";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Operator export: JSON by default, CSV with ?format=csv. ADMIN_EMAILS only. */
+/** Operator export: JSON by default, CSV with ?format=csv. Admins only (the owner plus ADMIN_EMAILS). */
 export async function GET(request: Request) {
   try {
     const user = await getSessionUser();

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { optionalEnv } from "./env";
 import type { LeadRecord } from "./types";
+import { OWNER_EMAIL } from "./support";
 
 /**
  * Public-form leads: the paid-plan waitlist and the contact form. Validation,
@@ -34,12 +35,16 @@ export const LeadInput = z.discriminatedUnion("kind", [
 ]);
 export type LeadInput = z.infer<typeof LeadInput>;
 
-/** Operator addresses from ADMIN_EMAILS (comma-separated), lowercased. */
+/**
+ * Operator addresses, lowercased: the owner (always) plus ADMIN_EMAILS
+ * (comma-separated). Admins see /admin and get the owner account limits.
+ */
 export function adminEmails(): string[] {
-  return (optionalEnv("ADMIN_EMAILS") ?? "")
+  const extra = (optionalEnv("ADMIN_EMAILS") ?? "")
     .split(",")
     .map((value) => value.trim().toLowerCase())
     .filter(Boolean);
+  return [...new Set([OWNER_EMAIL, ...extra])];
 }
 
 export function isAdmin(userEmail: string | null | undefined): boolean {

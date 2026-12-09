@@ -1,5 +1,6 @@
 import type { Plan, SubscriptionRecord, UserRecord } from "./types";
 import type { Store } from "./store/types";
+import { isAdmin } from "./leads";
 import { getStore } from "./store";
 
 /**
@@ -22,11 +23,14 @@ export interface Account {
   user: UserRecord;
   subscription: SubscriptionRecord | null;
   plan: Plan;
+  /** Operator account: top plan, no monthly cap, higher Studio limits. */
+  admin: boolean;
 }
 
 export async function loadAccount(store: Store, user: UserRecord): Promise<Account> {
   const subscription = await store.getSubscription(user.id);
-  return { user, subscription, plan: planForSubscription(subscription) };
+  const admin = isAdmin(user.email);
+  return { user, subscription, plan: admin ? "builder" : planForSubscription(subscription), admin };
 }
 
 /** UI entry point: owns the store lookup so pages never import the DB layer. */

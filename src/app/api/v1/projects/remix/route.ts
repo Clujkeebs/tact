@@ -14,7 +14,7 @@ export async function POST(request: Request) {
     const store = getStore();
     const auth = await authenticateApiRequest(request, store);
     if (!auth.ok) return auth.response;
-    const { project, kept, dropped } = await remixToProject(store, auth.user.id, await readJsonObject(request, 1_100_000), "agent");
+    const { project, kept, dropped } = await remixToProject(store, auth.user.id, await readJsonObject(request, 1_100_000), "agent", auth.account.admin);
     return json({ ok: true, project: projectView(project, { appUrl: appUrl() }), kept, dropped }, 201);
   } catch (error) {
     return errorResponse(error);

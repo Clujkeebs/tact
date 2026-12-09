@@ -10,6 +10,9 @@ import { optionalEnv } from "./env";
  */
 export const DEFAULT_SUPPORT_EMAIL = "clujkeebs@aol.com";
 
+/** The operator's own account: always an admin, on the top plan, unmetered. */
+export const OWNER_EMAIL = "clujkeebs@aol.com";
+
 export function supportEmail(): string {
   return optionalEnv("SUPPORT_EMAIL") ?? DEFAULT_SUPPORT_EMAIL;
 }

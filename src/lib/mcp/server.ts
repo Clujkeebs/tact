@@ -28,6 +28,8 @@ export interface McpContext {
   userId: string;
   apiKeyId: string | null;
   plan: Plan;
+  /** Admin account: tool calls are not counted against the monthly cap and Studio limits are higher. */
+  admin?: boolean;
   appUrl: string;
   analyticsConsent?: boolean;
   now?: Date;
@@ -114,6 +116,7 @@ export function createTactMcpServer(context: McpContext): McpServer {
             userId: context.userId,
             apiKeyId: context.apiKeyId,
             plan: context.plan,
+            unmetered: context.admin,
             appUrl: context.appUrl,
             analyticsConsent: context.analyticsConsent === true,
             now: context.now,
@@ -238,7 +241,7 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
     },
     wrap("create_project", async (args: { template?: string; kind?: (typeof PAGE_KINDS)[number]; name?: string }) => {
       const input = CreateProjectInput.parse(args);
-      const project = await createProject(context.store, context.userId, { ...input, by: "agent" });
+      const project = await createProject(context.store, context.userId, { ...input, by: "agent", admin: context.admin });
       return ok({ project: projectView(project, { appUrl: context.appUrl }) });
     }),
   );
@@ -259,7 +262,7 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
     wrap("remix_site", async (args: Record<string, unknown>) => {
-      const { project, kept, dropped } = await remixToProject(context.store, context.userId, args, "agent");
+      const { project, kept, dropped } = await remixToProject(context.store, context.userId, args, "agent", context.admin);
       return ok({ project: projectView(project, { includeDoc: false, appUrl: context.appUrl }), kept, dropped });
     }),
   );

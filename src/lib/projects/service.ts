@@ -15,6 +15,12 @@ import { applyPatch, PageDocSchema, PatchError, ProjectPatch } from "./patch";
  */
 
 export const PROJECT_LIMIT = 25;
+/** Admin (operator) accounts keep far more projects. */
+export const ADMIN_PROJECT_LIMIT = 500;
+
+export function projectLimit(admin: boolean | undefined): number {
+  return admin ? ADMIN_PROJECT_LIMIT : PROJECT_LIMIT;
+}
 const MAX_RETRIES = 4;
 
 export const CreateProjectInput = z
@@ -33,7 +39,7 @@ function blankDoc(kind: (typeof PAGE_KINDS)[number]): PageDoc {
 export async function createProject(
   store: Store,
   userId: string,
-  input: { template?: string; kind?: (typeof PAGE_KINDS)[number]; name?: string; doc?: PageDoc; sourceUrl?: string; by: ProjectActivity["by"]; summary?: string },
+  input: { template?: string; kind?: (typeof PAGE_KINDS)[number]; name?: string; doc?: PageDoc; sourceUrl?: string; by: ProjectActivity["by"]; summary?: string; admin?: boolean },
 ): Promise<ProjectRecord> {
   let doc: PageDoc;
   let template: string | null = null;
@@ -48,6 +54,7 @@ export async function createProject(
   } else {
     doc = blankDoc(input.kind ?? "saas_landing");
   }
+  const limit = projectLimit(input.admin);
   const project = await store.createProject(
     {
       userId,
@@ -58,9 +65,9 @@ export async function createProject(
       by: input.by,
       summary: input.summary ?? (template ? `Started from template ${template}` : "Started a blank page"),
     },
-    PROJECT_LIMIT,
+    limit,
   );
-  if (!project) throw new ApiError(409, "project_limit_reached", `You can keep ${PROJECT_LIMIT} projects. Delete one to start another.`);
+  if (!project) throw new ApiError(409, "project_limit_reached", `You can keep ${limit} projects. Delete one to start another.`);
   return project;
 }
 

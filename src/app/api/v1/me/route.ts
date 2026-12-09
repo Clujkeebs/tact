@@ -18,7 +18,7 @@ export async function GET(request: Request) {
 
     const period = currentPeriod();
     const [quota, summary, days, keys] = await Promise.all([
-      getQuota(store, auth.user.id, auth.account.plan, "pick_fonts"),
+      getQuota(store, auth.user.id, auth.account.plan, "pick_fonts", undefined, { unmetered: auth.account.admin }),
       store.usageSummary(auth.user.id, period),
       store.usageByDay(auth.user.id, 14),
       store.listApiKeys(auth.user.id),
@@ -31,6 +31,7 @@ export async function GET(request: Request) {
         email: auth.user.email,
         plan: auth.account.plan,
         plan_name: planLabel(auth.account.plan),
+        admin: auth.account.admin,
         limits: {
           calls_per_month: limits.callsPerMonth,
           rate_limit_per_minute: limits.rateLimitPerMinute,

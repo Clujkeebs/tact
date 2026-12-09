@@ -83,11 +83,12 @@ export async function getQuota(
   plan: Plan,
   tool: string,
   now: Date = new Date(),
+  options: { unmetered?: boolean } = {},
 ): Promise<QuotaState> {
   const period = currentPeriod(now);
   const limit = planLimits(plan).callsPerMonth;
   const used = await store.countBillableUsage(userId, period);
-  const unlimited = isUnlimitedTool(plan, tool);
+  const unlimited = options.unmetered === true || isUnlimitedTool(plan, tool);
   return {
     plan,
     period,

@@ -23,12 +23,12 @@ export function windowTotals(days: UsageDay[]): { total: number; billable: numbe
  * Dashboard read models. Pages and the activation endpoint call this instead of
  * the Store so "what is a call" and the quota period stay in one service.
  */
-export async function loadDashboardData(userId: string, plan: Plan) {
+export async function loadDashboardData(userId: string, plan: Plan, options: { unmetered?: boolean } = {}) {
   const store = getStore();
   const period = currentPeriod();
 
   const [quota, summary, days, keys, recent] = await Promise.all([
-    getQuota(store, userId, plan, "pick_fonts"),
+    getQuota(store, userId, plan, "pick_fonts", undefined, options),
     store.usageSummary(userId, period),
     store.usageByDay(userId, 14),
     store.listApiKeys(userId),

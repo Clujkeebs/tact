@@ -6,7 +6,8 @@ import { StudioNewButton } from "@/components/studio-new";
 import { RemixForm } from "@/components/remix-form";
 import { requireUser } from "@/lib/auth/server";
 import { formatDateTime } from "@/lib/format";
-import { PROJECT_LIMIT } from "@/lib/projects/service";
+import { isAdmin } from "@/lib/leads";
+import { projectLimit } from "@/lib/projects/service";
 import { metadataFor, PAGE_SEO } from "@/lib/seo";
 import { getStore } from "@/lib/store";
 import { KIND_LABELS } from "@/lib/templates/catalog";
@@ -29,7 +30,7 @@ export default async function StudioHome() {
             <h1 className="mt-2 font-heading text-3xl tracking-tight">Your pages</h1>
             <p className="mt-1 max-w-xl text-sm text-muted">
               Edit here while your agent edits the same page over MCP — every change shows up on both sides.{" "}
-              {projects.length} of {PROJECT_LIMIT} projects.
+              {projects.length} of {projectLimit(isAdmin(user.email))} projects.
             </p>
           </div>
           <Link href="/templates" className="btn-ghost !min-h-0 !py-2.5">

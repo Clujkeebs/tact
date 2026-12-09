@@ -61,6 +61,7 @@ async function handle(request: Request): Promise<Response> {
     userId: auth.user.id,
     apiKeyId: auth.key.id,
     plan: auth.account.plan,
+    admin: auth.account.admin,
     appUrl: appUrl(),
     analyticsConsent: auth.user.analytics_consent === true,
     savedPrompts: (await wantsPrompts(request)) ? await store.listSavedPrompts(auth.user.id) : [],

@@ -43,7 +43,7 @@ export default async function DashboardPage({
   const limits = planLimits(account.plan);
   const unlimited = unlimitedToolsFor(account.plan);
   const [{ quota, summary, days, keys, recent, activated }, savedPrompts] = await Promise.all([
-    loadDashboardData(user.id, account.plan),
+    loadDashboardData(user.id, account.plan, { unmetered: account.admin }),
     getStore().listSavedPrompts(user.id),
   ]);
 
@@ -74,6 +74,11 @@ export default async function DashboardPage({
               {user.email}
               <span className="mx-2 text-line">/</span>
               <span className="text-ink">{planLabel(account.plan)}</span>
+              {account.admin ? (
+                <span className="ml-2 rounded-full border border-accent/50 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-accent">
+                  Admin
+                </span>
+              ) : null}
               {account.subscription?.status ? (
                 <span className="ml-2 font-mono text-[10px] uppercase tracking-wide text-muted">
                   {account.subscription.status}
@@ -82,6 +87,14 @@ export default async function DashboardPage({
             </p>
           </div>
           <div className="flex items-center gap-5">
+            {account.admin ? (
+              <Link href="/admin" className="text-sm text-muted transition hover:text-ink">
+                Admin
+              </Link>
+            ) : null}
+            <Link href="/studio" className="text-sm text-muted transition hover:text-ink">
+              Studio
+            </Link>
             <Link href="/docs" className="text-sm text-muted transition hover:text-ink">
               Docs
             </Link>
@@ -132,7 +145,7 @@ export default async function DashboardPage({
           <div className="card p-5">
             <p className="eyebrow">Quota remaining</p>
             <p className="mt-2 font-heading text-3xl tracking-tight">
-              {quota.remaining.toLocaleString("en-US")}
+              {account.admin ? "Unlimited" : quota.remaining.toLocaleString("en-US")}
             </p>
             <p className="mt-1 text-xs text-muted">Resets {resetDate}</p>
           </div>
@@ -141,7 +154,7 @@ export default async function DashboardPage({
             <p className="mt-2 font-heading text-3xl tracking-tight">{planLabel(account.plan)}</p>
             <p className="mt-1 text-xs text-muted">
               {limits.rateLimitPerMinute} req/min
-              {unlimited.length > 0 ? ` · ${unlimited.join(", ")} unlimited` : ""}
+              {account.admin ? " · owner account, no monthly cap" : unlimited.length > 0 ? ` · ${unlimited.join(", ")} unlimited` : ""}
             </p>
           </div>
           <div className="card p-5">
@@ -202,7 +215,11 @@ export default async function DashboardPage({
             </ul>
 
             <div className="mt-5 space-y-2">
-              {account.plan === "free" ? (
+              {account.admin ? (
+                <p className="text-xs leading-relaxed text-muted">
+                  Owner account: every tool, no monthly cap, 500 Studio projects and 200 remixes an hour. No billing needed.
+                </p>
+              ) : account.plan === "free" ? (
                 <Link
                   href="/pricing"
                   className="block w-full rounded-full bg-accent py-2.5 text-center text-sm font-medium text-accent-ink"

@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     if (!auth.ok) return auth.response;
     const parsed = CreateProjectInput.safeParse(await readJsonObject(request, 4_000));
     if (!parsed.success) throw new ValidationError(parsed.error.issues[0]?.message ?? "Invalid project.", parsed.error.issues);
-    const project = await createProject(store, auth.user.id, { ...parsed.data, by: "agent" });
+    const project = await createProject(store, auth.user.id, { ...parsed.data, by: "agent", admin: auth.account.admin });
     return json({ ok: true, project: projectView(project, { appUrl: appUrl() }) }, 201);
   } catch (error) {
     return errorResponse(error);

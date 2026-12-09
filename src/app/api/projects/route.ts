@@ -4,6 +4,7 @@ import { appUrl } from "@/lib/env";
 import { ValidationError } from "@/lib/errors";
 import { createProject, CreateProjectInput, projectView } from "@/lib/projects/service";
 import { getStore } from "@/lib/store";
+import { isAdmin } from "@/lib/leads";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
     if (!user) throw new AuthError("Sign in to use Studio.");
     const parsed = CreateProjectInput.safeParse(await readJsonObject(request, 4_000));
     if (!parsed.success) throw new ValidationError(parsed.error.issues[0]?.message ?? "Invalid project.", parsed.error.issues);
-    const project = await createProject(getStore(), user.id, { ...parsed.data, by: "user" });
+    const project = await createProject(getStore(), user.id, { ...parsed.data, by: "user", admin: isAdmin(user.email) });
     return json({ ok: true, project: projectView(project, { appUrl: appUrl() }) }, 201, PRIVATE);
   } catch (error) {
     return errorResponse(error);

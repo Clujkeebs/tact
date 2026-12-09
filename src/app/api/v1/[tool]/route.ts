@@ -57,6 +57,7 @@ export async function POST(request: Request, context: { params: Promise<{ tool: 
       userId: auth.user.id,
       apiKeyId: auth.key.id,
       plan: auth.account.plan,
+      unmetered: auth.account.admin,
       appUrl: appUrl(),
       analyticsConsent: auth.user.analytics_consent === true,
     });

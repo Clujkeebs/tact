@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 const Body = z.object({ status: z.enum(["new", "done"]) });
 
-/** Mark a lead handled or new. ADMIN_EMAILS only. */
+/** Mark a lead handled or new. Admins only (the owner plus ADMIN_EMAILS). */
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     if (!isSameOrigin(request)) throw new AuthError("Cross-origin request rejected.", 403, "invalid_origin");

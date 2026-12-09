@@ -34,6 +34,8 @@ export interface ExecuteOptions {
   /** Demo calls are metered against the demo key, not a user account. */
   skipQuota?: boolean;
   skipMetering?: boolean;
+  /** Admin accounts: calls are recorded but never count against the monthly cap. */
+  unmetered?: boolean;
 }
 
 export interface ExecutionResult {
@@ -125,7 +127,7 @@ export async function executeTool(options: ExecuteOptions): Promise<ExecutionRes
         allowed: true,
         resets_at: "",
       } as QuotaState)
-    : await getQuota(options.store, options.userId, options.plan, options.tool, now);
+    : await getQuota(options.store, options.userId, options.plan, options.tool, now, { unmetered: options.unmetered });
 
   if (useCache) {
     const started = Date.now();
