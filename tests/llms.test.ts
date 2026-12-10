@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildLlmsTxt } from "../src/lib/llms";
 import { PLANS, PLAN_ORDER } from "../src/lib/plans";
 import { TOOL_LIST, TOOL_VERSION } from "../src/lib/tools";
+import { WORKSPACE_TOOL_CATALOGUE } from "../src/lib/mcp/workspace-catalogue";
 
 const ORIGIN = "https://tact.example";
 
@@ -18,6 +19,13 @@ describe("llms.txt generation", () => {
     for (const tool of TOOL_LIST) {
       expect(text).toContain(`**${tool.name}**`);
       expect(text).toContain(tool.description);
+    }
+  });
+
+  it("lists the MCP-only Studio tools, so agents can discover how to build with the user", () => {
+    expect(text).toContain("## Studio tools (MCP only)");
+    for (const tool of WORKSPACE_TOOL_CATALOGUE) {
+      expect(text).toContain(`**${tool.name}** — ${tool.description}`);
     }
   });
 

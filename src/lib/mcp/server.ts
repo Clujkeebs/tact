@@ -8,6 +8,7 @@ import { PromptArgumentError, PROMPTS, renderPrompt } from "../prompts";
 import { mcpNameForSaved } from "../prompts/saved";
 import { CreateProjectInput, createProject, patchProject, projectHtml, projectView, requireProject } from "../projects/service";
 import { remixToProject } from "../projects/remix-handler";
+import { workspaceToolMeta, WORKSPACE_TOOL_NAMES } from "./workspace-catalogue";
 import { searchLibrary } from "../templates/library";
 import { PAGE_KINDS } from "../templates/types";
 import { UsageLimitError } from "../usage";
@@ -174,16 +175,8 @@ export function createTactMcpServer(context: McpContext): McpServer {
 }
 
 
-/** Studio workspace tools: unmetered, scoped to the key's account. */
-export const WORKSPACE_TOOL_NAMES = [
-  "list_templates",
-  "create_project",
-  "remix_site",
-  "list_projects",
-  "get_project",
-  "update_project",
-  "export_project",
-] as const;
+/** Studio workspace tools: unmetered, scoped to the key's account. Metadata lives in workspace-catalogue.ts. */
+export { WORKSPACE_TOOL_NAMES };
 
 function ok(value: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify({ ok: true, ...(value as object) }) }] };
@@ -205,8 +198,7 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
   server.registerTool(
     "list_templates",
     {
-      title: "Browse the template library",
-      description: "Search Tact's 1,000+ audited page templates (every one graded A or B by audit_page) by page type, industry, style or text. Returns slugs to pass to create_project. Free.",
+      ...workspaceToolMeta("list_templates"),
       inputSchema: {
         kind: z.enum(PAGE_KINDS).optional(),
         industry: z.string().max(40).optional().describe("Content pack id, e.g. coffee, devtools, fintech"),
@@ -230,8 +222,7 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
   server.registerTool(
     "create_project",
     {
-      title: "Start a Studio project",
-      description: "Create a page project in the user's Tact Studio from a template slug (see list_templates) or a blank page kind. The user can open studio_url to watch and edit alongside you. Free.",
+      ...workspaceToolMeta("create_project"),
       inputSchema: {
         template: z.string().max(120).optional(),
         kind: z.enum(PAGE_KINDS).optional(),
@@ -249,9 +240,7 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
   server.registerTool(
     "remix_site",
     {
-      title: "Remix a site into a Studio project",
-      description:
-        "Read an existing page (URL or HTML) and rebuild it as an editable Tact page in a new style: keeps its headline, calls to action, features, steps, FAQs, pricing and brand colour; drops sections it has nothing to fill. Only remix pages the user owns or may use. Returns the project and what was kept or dropped. 20 per hour.",
+      ...workspaceToolMeta("remix_site"),
       inputSchema: {
         url: z.string().url().max(2048).optional(),
         html: z.string().min(50).max(1_000_000).optional(),
@@ -269,7 +258,7 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
 
   server.registerTool(
     "list_projects",
-    { title: "List Studio projects", description: "The user's Studio projects, newest first, with versions and recent activity.", inputSchema: {}, annotations: readOnly },
+    { ...workspaceToolMeta("list_projects"), inputSchema: {}, annotations: readOnly },
     wrap("list_projects", async () => {
       const projects = await context.store.listProjects(context.userId);
       return ok({ projects: projects.map((project) => projectView(project, { includeDoc: false, appUrl: context.appUrl })) });
@@ -279,8 +268,7 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
   server.registerTool(
     "get_project",
     {
-      title: "Read a Studio project",
-      description: "The project's full page document (brand, style tokens, sections, content) and recent activity, including edits the user just made in Studio. Read it before editing.",
+      ...workspaceToolMeta("get_project"),
       inputSchema: { project_id: z.string().uuid() },
       annotations: readOnly,
     },
@@ -293,9 +281,7 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
   server.registerTool(
     "update_project",
     {
-      title: "Edit a Studio project",
-      description:
-        "Apply a small patch; the user sees it live in Studio. `set` maps paths to values: brand.name, brand.tagline, content.headline, content.subhead, content.cta, content.ctaSecondary, content.reassurance, content.closing, content.eyebrow, content.product.{name,price,detail}, style.roles.{background,surface,border,text,textMuted,accent,accentText,secondary} (6-digit hex), style.radius (sharp|soft|round), and whole arrays content.features|steps|faqs|tiers|items or sections. `restyle` re-picks palette and fonts from a mood. `kind` switches page type. Always pass a one-line `summary`. Never invent testimonials or numbers. Returns contrast warnings if a colour change hurts readability.",
+      ...workspaceToolMeta("update_project"),
       inputSchema: {
         project_id: z.string().uuid(),
         set: z.record(z.string(), z.unknown()).optional(),
@@ -323,8 +309,7 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
   server.registerTool(
     "export_project",
     {
-      title: "Export a Studio project as HTML",
-      description: "The finished page as one self-contained HTML document (inline CSS, Google Fonts link, no JavaScript). Write it to the user's codebase or hand it to a host.",
+      ...workspaceToolMeta("export_project"),
       inputSchema: { project_id: z.string().uuid() },
       annotations: readOnly,
     },

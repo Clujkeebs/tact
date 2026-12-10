@@ -3,6 +3,7 @@ import { PLANS, PLAN_ORDER } from "./plans";
 import { unlimitedToolsFor } from "./tool-plans";
 import { PROMPTS } from "./prompts/library";
 import { TOOL_LIST, TOOL_VERSION } from "./tools";
+import { WORKSPACE_TOOL_CATALOGUE } from "./mcp/workspace-catalogue";
 
 /**
  * `llms.txt` — the agent-facing map of the API, generated from the registry.
@@ -26,6 +27,17 @@ export function buildLlmsTxt(baseUrl: string): string {
   ];
 
   for (const tool of TOOL_LIST) {
+    lines.push(`- **${tool.name}** — ${tool.description}`);
+  }
+
+  lines.push(
+    "",
+    "## Studio tools (MCP only)",
+    "",
+    "Build a page with the user in Tact Studio. Unmetered; they act only on the key's own account. REST mirrors them under /api/v1/projects and /api/v1/templates.",
+    "",
+  );
+  for (const tool of WORKSPACE_TOOL_CATALOGUE) {
     lines.push(`- **${tool.name}** — ${tool.description}`);
   }
 

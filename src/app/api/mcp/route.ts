@@ -23,6 +23,12 @@ function withCors(response: Response): Response {
   const headers = new Headers(response.headers);
   for (const [key, value] of Object.entries(CORS_HEADERS)) headers.set(key, value);
   headers.set("Cache-Control", "no-store");
+  // Browser-based MCP clients need to read the bearer challenge.
+  headers.set("Access-Control-Expose-Headers", "WWW-Authenticate");
+  // Every 401 from this endpoint is a bearer challenge, including a malformed or unknown key.
+  if (response.status === 401 && !headers.has("WWW-Authenticate")) {
+    headers.set("WWW-Authenticate", 'Bearer realm="tact"');
+  }
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -86,12 +92,23 @@ export async function POST(request: Request) {
   return handle(request);
 }
 
+/**
+ * The server is stateless and never pushes messages, so it offers no server-to-client
+ * SSE stream (GET) and has no session to terminate (DELETE). The spec answers both
+ * with 405. Authenticate first, so an unauthenticated probe still gets the challenge.
+ */
+async function notOffered(request: Request): Promise<Response> {
+  const auth = await authenticateApiRequest(request, getStore());
+  if (!auth.ok) return withCors(auth.response);
+  return withCors(new Response(null, { status: 405, headers: { Allow: "POST, OPTIONS" } }));
+}
+
 export async function GET(request: Request) {
-  return handle(request);
+  return notOffered(request);
 }
 
 export async function DELETE(request: Request) {
-  return handle(request);
+  return notOffered(request);
 }
 
 export async function OPTIONS() {
