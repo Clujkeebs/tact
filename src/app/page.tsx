@@ -154,10 +154,7 @@ export default function HomePage() {
         {/* Hero */}
         <section className="relative overflow-hidden border-b border-line/40">
           <div className="grid-bg absolute inset-0 opacity-[0.22]" aria-hidden="true" />
-          <div
-            className="absolute -top-40 left-1/2 h-80 w-[52rem] -translate-x-1/2 rounded-full bg-ink/[0.03] blur-3xl"
-            aria-hidden="true"
-          />
+          <div className="hero-atmosphere" aria-hidden="true" />
           <div className="container-page relative grid grid-cols-1 gap-14 py-16 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:py-24">
             <div className="min-w-0 animate-rise">
               <p className="inline-flex items-center gap-2.5 border border-line/60 bg-surface/60 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
@@ -191,7 +188,7 @@ export default function HomePage() {
             </div>
 
             <aside className="relative min-w-0">
-              <div className="relative rounded-panel border border-line/70 bg-surface/80 p-6">
+              <div className="relative rounded-panel border border-line/70 bg-surface/80 p-6 shadow-[0_40px_120px_-40px_rgba(250,250,249,0.22)]">
                 <div className="flex items-center justify-between gap-4 font-mono text-[10px] uppercase tracking-[0.16em]">
                   <span className="text-ink">design_page</span>
                   <span className="text-muted">this page · v1</span>
@@ -335,7 +332,7 @@ export default function HomePage() {
 
             <div className="mt-12 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
               {TOOLS.map(({ name, ...meta }, index) => (
-                <article key={name} className="group border-t border-line/60 pt-5 transition hover:border-ink/60">
+                <article key={name} className="group border-t border-line/60 pt-5 transition duration-300 hover:-translate-y-1 hover:border-ink/60">
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
                       {String(index + 1).padStart(2, "0")} · {meta.verb}
