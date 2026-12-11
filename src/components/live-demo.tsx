@@ -234,7 +234,7 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
         </form>
 
         <div className="card overflow-hidden">
-          <div className="flex items-center justify-between gap-3 border-b border-line/40 px-4 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line/40 px-4 py-2.5">
             <div role="group" aria-label="Response view" className="flex items-center gap-1">
               {(["preview", "json"] as const).map((option) => (
                 <button
@@ -250,7 +250,7 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-wide text-muted">
+            <div className="flex items-center gap-3 whitespace-nowrap font-mono text-[10px] uppercase tracking-wide text-muted">
               {response?.meta?.cached ? <span>cache hit</span> : null}
               {typeof response?.meta?.latency_ms === "number" ? <span>{response.meta.latency_ms}ms</span> : null}
               {typeof response?.meta?.demo?.calls_remaining_today === "number" ? (

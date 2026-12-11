@@ -79,6 +79,48 @@ const TOOL_META = {
   },
 } satisfies Record<ToolName, { verb: string; blurb: string; sample: string }>;
 
+// Plain stroke glyphs in the house style: 1.5px, round caps, currentColor. Keyed
+// by tool, so the registry-driven ladder cannot show a card without one.
+const ICONS: Record<ToolName, React.ReactNode> = {
+  pick_fonts: <path d="M4 6V4h16v2M9 20h6M12 4v16" />,
+  pick_colors: (
+    <>
+      <circle cx="9" cy="12" r="5" />
+      <circle cx="15" cy="12" r="5" />
+    </>
+  ),
+  optimize_copy: <path d="M4 6h16M4 12h10M4 18h13" />,
+  choose_images: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 16l5-5 4 4 3-3 6 6" />
+    </>
+  ),
+  audit_page: (
+    <>
+      <path d="M21 12a9 9 0 1 1-9-9" />
+      <path d="M12 12l5-5" />
+    </>
+  ),
+  verify_fix: <path d="M4 12l5 5L20 6" />,
+  get_layout_patterns: (
+    <>
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+      <rect x="14" y="14" width="7" height="7" rx="1" />
+    </>
+  ),
+  design_page: <path d="M4 20l4-1 11-11-3-3L5 16l-1 4zM14 6l3 3" />,
+  design_logo: <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />,
+  make_creatives: (
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="3" />
+      <path d="M12 8v8M8 12h8" />
+    </>
+  ),
+};
+
 // The ladder follows the registry: a new tool cannot be listed in the API and
 // forgotten on the landing page, and removing one cannot leave a stale card.
 const TOOLS = TOOL_LIST.map((tool) => ({ name: tool.name, ...TOOL_META[tool.name] }));
@@ -319,7 +361,7 @@ export default function HomePage() {
         </section>
 
         {/* Feature ladder */}
-        <section id="tools" className="scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
+        <section id="tools" className="reveal scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
           <div className="container-page">
             <div className="max-w-[62ch]">
               <p className="eyebrow">The toolkit</p>
@@ -341,7 +383,17 @@ export default function HomePage() {
                       ↗
                     </span>
                   </div>
-                  <h3 className="mt-3 font-mono text-[13px] text-ink">{name}</h3>
+                  <div className="mt-4 flex items-center gap-3">
+                    <span
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control border border-line/60 bg-surface text-ink transition duration-300 group-hover:border-ink/60 group-hover:bg-elevated"
+                      aria-hidden="true"
+                    >
+                      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                        {ICONS[name]}
+                      </svg>
+                    </span>
+                    <h3 className="font-mono text-[13px] text-ink">{name}</h3>
+                  </div>
                   <p className="mt-2 text-sm leading-relaxed text-muted">{meta.blurb}</p>
                   <p className="mt-4 truncate rounded-sm border border-line/40 bg-background/60 px-2.5 py-1.5 font-mono text-[10.5px] text-ink/70">
                     {meta.sample}
@@ -370,7 +422,7 @@ export default function HomePage() {
         </section>
 
         {/* Showcase */}
-        <section id="showcase" className="scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
+        <section id="showcase" className="reveal scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
           <div className="container-page">
             <div className="mb-10 flex flex-wrap items-end justify-between gap-6">
               <div className="max-w-[62ch]">
@@ -388,7 +440,7 @@ export default function HomePage() {
         </section>
 
         {/* Live demo */}
-        <section id="demo" className="scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
+        <section id="demo" className="reveal scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
           <div className="container-page">
             <div className="mb-10 flex flex-wrap items-end justify-between gap-6">
               <div className="max-w-[62ch]">
@@ -408,7 +460,7 @@ export default function HomePage() {
         </section>
 
         {/* How it works */}
-        <section id="install" className="scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
+        <section id="install" className="reveal scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
           <div className="container-page grid grid-cols-1 gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:items-start">
             <div>
               <p className="eyebrow">How it works</p>
@@ -446,7 +498,7 @@ export default function HomePage() {
         </section>
 
         {/* Pricing */}
-        <section id="pricing" className="scroll-mt-24 border-b border-line/40 bg-surface py-16 sm:py-20">
+        <section id="pricing" className="reveal scroll-mt-24 border-b border-line/40 bg-surface py-16 sm:py-20">
           <div className="container-page">
             <div className="mx-auto max-w-[58ch] text-center">
               <p className="eyebrow">Pricing</p>
@@ -466,7 +518,7 @@ export default function HomePage() {
         </section>
 
         {/* Objection handling */}
-        <section id="faq" className="scroll-mt-24 py-16 sm:py-20">
+        <section id="faq" className="reveal scroll-mt-24 py-16 sm:py-20">
           <div className="container-page grid gap-10 lg:grid-cols-[0.7fr_1.3fr]">
             <div>
               <p className="eyebrow">Objections</p>

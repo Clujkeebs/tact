@@ -191,3 +191,25 @@
     transform: translate3d(3%, 2%, 0) scale(1.08);
   }
 }
+
+/* Scroll reveal: sections rise as they enter the viewport. Browsers without
+   scroll-driven animations show the content as-is, and reduced motion gets the
+   global override above. */
+@supports (animation-timeline: view()) {
+  .reveal {
+    animation: reveal-in linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 30%;
+  }
+}
+
+@keyframes reveal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
