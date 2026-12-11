@@ -116,6 +116,15 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
     return () => links.forEach((link) => link.remove());
   }, [fontKey]);
 
+  // The homepage tour opens on a real result instead of an empty frame. The
+  // default call is cached server-side, so repeat visits cost nothing.
+  useEffect(() => {
+    if (only) return;
+    void run();
+    // Mount-only by design: later changes come from the visitor pressing Run.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   async function run(event?: React.FormEvent) {
     event?.preventDefault();
     setLoading(true);
