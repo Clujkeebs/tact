@@ -26,6 +26,7 @@
     "audit:a11y": "node scripts/run-playwright.mjs tests/e2e/axe.spec.ts",
     "audit:lighthouse": "node scripts/lighthouse.mjs",
     "brand": "tsx scripts/generate-brand.ts",
+    "brand:fonts": "tsx scripts/fetch-brand-fonts.ts",
     "og": "tsx scripts/og-image.tsx",
     "changelog": "tsx scripts/changelog.ts",
     "templates:index": "tsx scripts/templates-index.ts",

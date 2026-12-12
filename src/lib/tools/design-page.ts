@@ -77,12 +77,15 @@ export function designPage(input: Input): Output {
     max_sections: input.max_sections,
   });
 
+  // Variation n takes the (n+1)th ranked pairing and palette. Both rankings are
+  // deterministic, so a variation is repeatable, and the default (0) is unchanged.
+  const variation = input.variation ?? 0;
   const fonts = pickFonts({
     vibe: input.vibe,
     industry: input.industry,
     use_case: USE_CASE_BY_PAGE_TYPE[layout.pattern.page_type] ?? "landing",
     tone: input.scheme,
-    count: 1,
+    count: variation + 1,
   });
   const colors = pickColors({
     brand: input.brand,
@@ -90,11 +93,11 @@ export function designPage(input: Input): Output {
     mood: input.vibe,
     base_color: input.base_color,
     scheme: input.scheme,
-    count: 1,
+    count: variation + 1,
   });
 
-  const pair = fonts.pairs[0]!;
-  const palette = colors.palettes[0]!;
+  const pair = fonts.pairs[variation % fonts.pairs.length]!;
+  const palette = colors.palettes[variation % colors.palettes.length]!;
   const SPACING = {
     base_px: 4,
     steps: SPACING_STEPS,

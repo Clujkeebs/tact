@@ -37,6 +37,15 @@ export const DesignPageShape = {
     .optional()
     .describe("Optional brand hex; the palette is derived from it"),
   max_sections: z.number().int().min(1).max(16).optional().describe("Trim the layout pattern to this many sections"),
+  variation: z
+    .number()
+    .int()
+    .min(0)
+    .max(23)
+    .default(0)
+    .describe(
+      "Which of the ranked looks to use for this brief. 0 is the best match; each step picks the next font pairing and palette, so the same brief gives a different, still deterministic, look per variation.",
+    ),
 };
 
 export const DesignPageInput = z.object(DesignPageShape);

@@ -8,7 +8,8 @@
     "audience": "AI coding agents and the developers who run them",
     "vibe": "editorial, premium, confident",
     "scheme": "dark",
-    "max_sections": 8
+    "max_sections": 8,
+    "variation": 2
   },
   "design": {
     "spacing": {
@@ -120,26 +121,27 @@
     ]
   },
   "font": {
-    "pair_id": "instrument-inter",
+    "pair_id": "newsreader-inter-tight",
     "heading": {
-      "family": "Instrument Serif",
+      "family": "Newsreader",
       "category": "serif",
-      "weights": [
-        400
-      ],
-      "google_fonts_url": "https://fonts.googleapis.com/css2?family=Instrument+Serif&display=swap",
-      "stack": "\"Instrument Serif\", ui-serif, Georgia, 'Times New Roman', serif"
-    },
-    "body": {
-      "family": "Inter",
-      "category": "sans",
       "weights": [
         400,
         500,
-        600
+        700
       ],
-      "google_fonts_url": "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap",
-      "stack": "\"Inter\", ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif"
+      "google_fonts_url": "https://fonts.googleapis.com/css2?family=Newsreader:wght@400;500;700&display=swap",
+      "stack": "\"Newsreader\", ui-serif, Georgia, 'Times New Roman', serif"
+    },
+    "body": {
+      "family": "Inter Tight",
+      "category": "sans",
+      "weights": [
+        400,
+        500
+      ],
+      "google_fonts_url": "https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500&display=swap",
+      "stack": "\"Inter Tight\", ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif"
     },
     "scale": [
       {
@@ -171,7 +173,7 @@
         "size": "1.375rem",
         "line_height": "1.3",
         "letter_spacing": "-0.01em",
-        "weight": 400,
+        "weight": 500,
         "usage": "card / sub-section title"
       },
       {
@@ -195,30 +197,30 @@
         "size": "0.75rem",
         "line_height": "1.4",
         "letter_spacing": "0.08em",
-        "weight": 600,
+        "weight": 500,
         "usage": "eyebrow / overline, uppercase"
       }
     ]
   },
   "palette": {
-    "palette_id": "monochrome-press-dark",
-    "name": "Monochrome Press",
+    "palette_id": "black-coffee-dark",
+    "name": "Black Coffee",
     "roles": {
-      "background": "#0C0A09",
-      "surface": "#161412",
-      "elevated": "#211E1B",
-      "border": "#665D57",
-      "text": "#FAFAF9",
-      "textMuted": "#A8A29E",
-      "accent": "#FAFAF9",
-      "accentText": "#0C0A09",
-      "secondary": "#D6D3D1",
+      "background": "#0F0B07",
+      "surface": "#17110B",
+      "elevated": "#201810",
+      "border": "#75593E",
+      "text": "#F6EFE4",
+      "textMuted": "#BBAC97",
+      "accent": "#E8B37F",
+      "accentText": "#170E05",
+      "secondary": "#BEF264",
       "success": "#4ADE80",
       "warning": "#FBBF24",
       "danger": "#F87171"
     },
     "contrast": {
-      "worst_ratio": 7.14,
+      "worst_ratio": 7.09,
       "aa_text": true,
       "aaa_text": true,
       "adjusted": true
@@ -226,29 +228,29 @@
   },
   "tailwind": {
     "colors": {
-      "background": "#0C0A09",
-      "surface": "#161412",
-      "elevated": "#211E1B",
-      "border": "#665D57",
-      "text": "#FAFAF9",
-      "text-muted": "#A8A29E",
-      "accent": "#FAFAF9",
-      "accent-text": "#0C0A09",
-      "secondary": "#D6D3D1",
+      "background": "#0F0B07",
+      "surface": "#17110B",
+      "elevated": "#201810",
+      "border": "#75593E",
+      "text": "#F6EFE4",
+      "text-muted": "#BBAC97",
+      "accent": "#E8B37F",
+      "accent-text": "#170E05",
+      "secondary": "#BEF264",
       "success": "#4ADE80",
       "warning": "#FBBF24",
       "danger": "#F87171"
     },
     "fontFamily": {
       "heading": [
-        "Instrument Serif",
+        "Newsreader",
         "ui-serif",
         "Georgia",
         "'Times New Roman'",
         "serif"
       ],
       "body": [
-        "Inter",
+        "Inter Tight",
         "ui-sans-serif",
         "system-ui",
         "-apple-system",

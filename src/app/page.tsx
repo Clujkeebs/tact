@@ -30,7 +30,7 @@ const TOOL_META = {
   pick_fonts: {
     verb: "Type",
     blurb: "Ranked Google Fonts pairings with a full type scale, CSS variables, a Tailwind config and the reasoning.",
-    sample: '"heading": "Instrument Serif"',
+    sample: `"heading": "${brand.font.heading.family}"`,
   },
   pick_colors: {
     verb: "Colour",

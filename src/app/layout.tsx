@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { AcquisitionCapture } from "@/components/acquisition-capture";
 import { AnalyticsConsent } from "@/components/analytics-consent";
 import brand from "@/data/brand.generated.json";
+import { brandFontFaces } from "@/lib/brand-fonts";
 import { appUrl } from "@/lib/env";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from "@/lib/seo";
 import "./fonts.css";
@@ -49,27 +50,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className="scroll-smooth">
       <head>
         {/* Self-hosted brand fonts: preload the faces used above the fold. */}
-        <link
-          rel="preload"
-          href="/fonts/instrument-serif-latin.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
-          href="/fonts/instrument-serif-italic-latin.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
-          href="/fonts/inter-latin.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
+        {brandFontFaces(brand)
+          .filter((face) => face.role === "heading" || (face.role === "body" && face.weight === 400))
+          .map((face) => (
+            <link
+              key={face.path}
+              rel="preload"
+              href={face.path}
+              as="font"
+              type="font/woff2"
+              crossOrigin="anonymous"
+            />
+          ))}
       </head>
       <body>
         <a

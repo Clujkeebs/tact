@@ -3,6 +3,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import brand from "@/data/brand.generated.json";
 import { buildBrand } from "@/lib/brand";
+import { BRAND_BRIEF } from "@/data/brand-brief";
+import { designPage } from "@/lib/tools/design-page";
+import { brandFontFaces, renderFontsCss } from "@/lib/brand-fonts";
+import { existsSync } from "node:fs";
 import config from "../tailwind.config";
 
 /**
@@ -59,9 +63,31 @@ describe("the committed brand artifact is generated", () => {
     expect(brand.palette.contrast.worst_ratio).toBeGreaterThanOrEqual(4.5);
     expect(brand.palette.roles.background).toMatch(/^#[0-9A-F]{6}$/);
     expect(brand.palette.roles.accentText).toMatch(/^#[0-9A-F]{6}$/);
-    expect(brand.font.heading.family).toBe("Instrument Serif");
-    expect(brand.font.body.family).toBe("Inter");
-    expect(brand.tailwind.fontFamily.heading[0]).toBe("Instrument Serif");
-    expect(brand.tailwind.fontFamily.body[0]).toBe("Inter");
+    expect(brand.font.heading.family).toBe("Newsreader");
+    expect(brand.font.body.family).toBe("Inter Tight");
+    expect(brand.tailwind.fontFamily.heading[0]).toBe("Newsreader");
+    expect(brand.tailwind.fontFamily.body[0]).toBe("Inter Tight");
+  });
+
+  it("serves the brand's own font files, with @font-face rules that point at them", () => {
+    const css = readFileSync(join(process.cwd(), "src/app/fonts.css"), "utf8");
+    expect(css).toBe(renderFontsCss(fresh.brand));
+    for (const face of brandFontFaces(brand)) {
+      expect(css).toContain(`url("${face.path}")`);
+      expect(existsSync(join(process.cwd(), "public", face.path))).toBe(true);
+    }
+    expect(css).toContain('font-family: "Newsreader";');
+    expect(css).toContain('font-family: "JetBrains Mono";');
+  });
+
+  it("gives each variation its own pairing and palette, repeatably", () => {
+    const base = { ...BRAND_BRIEF, variation: undefined };
+    const looks = [0, 1, 2, 3, 4].map((variation) => {
+      const spec = designPage({ ...base, variation } as never);
+      return `${spec.tokens.typography.pair_id}|${spec.tokens.palette.id}`;
+    });
+    expect(new Set(looks).size).toBe(looks.length);
+    const again = designPage({ ...base, variation: 2 } as never);
+    expect(`${again.tokens.typography.pair_id}|${again.tokens.palette.id}`).toBe(looks[2]);
   });
 });

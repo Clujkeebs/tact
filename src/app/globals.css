@@ -38,7 +38,7 @@
   h4 {
     @apply font-heading;
     text-wrap: balance;
-    /* Instrument Serif ships one weight: never synthesise a bold it does not have. */
+    /* The brand heading face ships one upright weight: never synthesise a bold it does not have. */
     font-synthesis-weight: none;
   }
 
@@ -164,7 +164,7 @@
 }
 
 @layer utilities {
-  /* Instrument Serif ships a single 400 weight: keep the serif upright and
+  /* The brand heading face is loaded at 400 only: keep it upright and
      never synthesise a bold the family does not have. */
   .font-heading {
     font-weight: 400;

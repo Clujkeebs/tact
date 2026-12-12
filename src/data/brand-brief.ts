@@ -16,4 +16,7 @@ export const BRAND_BRIEF = {
   vibe: "editorial, premium, confident",
   scheme: "dark",
   max_sections: 8,
+  // Ranked look 2: Newsreader with Inter Tight on espresso and amber. Each
+  // variation is a different deterministic pairing; change it and regenerate.
+  variation: 2,
 } as const;
