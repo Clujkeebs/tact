@@ -115,3 +115,6 @@ export interface PageDoc {
   sections: SectionId[];
   content: PageContent;
 }
+
+/** How many ranked looks one mood offers (`restyle.variant` 0-23): the same range as design_page's `variation`. */
+export const LOOK_VARIANTS = 24;

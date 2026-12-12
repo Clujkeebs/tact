@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { contrastWarnings } from "@/lib/projects/contrast";
 import { newAgentActivity, setPath, withPending } from "@/lib/projects/sync";
 import { renderPage } from "@/lib/templates/render";
-import { SECTION_IDS, type PageDoc, type SectionId } from "@/lib/templates/types";
+import { LOOK_VARIANTS, SECTION_IDS, type PageDoc, type SectionId } from "@/lib/templates/types";
 import { CopyButton } from "./copy-button";
 
 /**
@@ -55,8 +55,14 @@ function get(doc: PageDoc, path: string): string {
   return String(path.split(".").reduce<unknown>((node, key) => (node as Record<string, unknown>)?.[key], doc) ?? "");
 }
 
-function timeAgo(at: string): string {
-  const seconds = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 1000));
+/**
+ * Relative time against a clock the client owns. `now` is null until mount, so
+ * the server and the first client render print the same thing and hydration
+ * cannot fail on a second ticking over.
+ */
+function timeAgo(at: string, now: number | null): string {
+  if (now === null) return "";
+  const seconds = Math.max(0, Math.round((now - Date.parse(at)) / 1000));
   if (seconds < 60) return `${seconds}s ago`;
   if (seconds < 3600) return `${Math.round(seconds / 60)}m ago`;
   return `${Math.round(seconds / 3600)}h ago`;
@@ -71,6 +77,18 @@ export function StudioEditor({ initial, mcpUrl }: { initial: StudioProject; mcpU
   const [status, setStatus] = useState<"saved" | "saving" | "error">("saved");
   const [notice, setNotice] = useState<string | null>(null);
   const [mood, setMood] = useState(MOODS[0]);
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const update = () => setNow(Date.now());
+    const first = setTimeout(update, 0);
+    const tick = setInterval(update, 15_000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(tick);
+    };
+  }, []);
+  // Which ranked look for this mood the page shows; 0 is the best match.
+  const [look, setLook] = useState(0);
   const [audit, setAudit] = useState<{ grade: string; score: number; top: string[] } | null>(null);
   const pending = useRef<SetMap>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -257,7 +275,14 @@ export function StudioEditor({ initial, mcpUrl }: { initial: StudioProject; mcpU
           <div className="mt-4 space-y-4">
             <div>
               <p className="eyebrow">Restyle from a mood</p>
-              <select value={mood} onChange={(e) => setMood(e.target.value)} className={FIELD}>
+              <select
+                value={mood}
+                onChange={(e) => {
+                  setMood(e.target.value);
+                  setLook(0);
+                }}
+                className={FIELD}
+              >
                 {MOODS.map((option) => (
                   <option key={option}>{option}</option>
                 ))}
@@ -267,14 +292,33 @@ export function StudioEditor({ initial, mcpUrl }: { initial: StudioProject; mcpU
                   <button
                     key={scheme}
                     type="button"
-                    onClick={() => void send({ restyle: { mood, scheme }, summary: `Restyled as ${mood} (${scheme})` })}
+                    onClick={() => {
+                      setLook(0);
+                      void send({ restyle: { mood, scheme }, summary: `Restyled as ${mood} (${scheme})` });
+                    }}
                     className="btn-ghost !min-h-0 !px-2 !py-2 text-xs capitalize"
                   >
                     {scheme}
                   </button>
                 ))}
               </div>
-              <p className="mt-1 text-[11px] text-muted">Re-picks palette and fonts with the pick_colors and pick_fonts engines.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = (look + 1) % LOOK_VARIANTS;
+                  setLook(next);
+                  void send({
+                    restyle: { mood, scheme: doc.style.scheme, variant: next },
+                    summary: `Look ${next + 1} for ${mood}`,
+                  });
+                }}
+                className="btn-primary mt-2 w-full !min-h-0 !py-2 text-xs"
+              >
+                Next look <span className="font-mono opacity-70">{look + 1}/{LOOK_VARIANTS}</span>
+              </button>
+              <p className="mt-1 text-[11px] text-muted">
+                Re-picks palette and fonts with the pick_colors and pick_fonts engines. Next look keeps your words and tries the next ranked pairing and palette.
+              </p>
             </div>
             <div>
               <p className="eyebrow">Colours</p>
@@ -427,7 +471,9 @@ export function StudioEditor({ initial, mcpUrl }: { initial: StudioProject; mcpU
                 {item.by === "agent" ? "agent" : "you"}
               </span>
               <span className="text-ink">{item.summary}</span>
-              <span className="mt-1 block font-mono text-[10px] text-muted">{timeAgo(item.at)}</span>
+              <time dateTime={item.at} className="mt-1 block min-h-[15px] font-mono text-[10px] text-muted">
+                {timeAgo(item.at, now)}
+              </time>
             </li>
           ))}
         </ol>

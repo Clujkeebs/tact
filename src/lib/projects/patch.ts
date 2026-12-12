@@ -123,7 +123,13 @@ export const ProjectPatch = z
         industry: z.string().trim().min(2).max(80).optional(),
         scheme: z.enum(["light", "dark"]).optional(),
         radius: z.enum(["sharp", "soft", "round"]).optional(),
-        variant: z.number().int().min(0).max(2).optional(),
+        variant: z
+          .number()
+          .int()
+          .min(0)
+          .max(23)
+          .optional()
+          .describe("Which ranked look for the mood: 0 is the best match, each step the next pairing and palette"),
       })
       .optional()
       .describe("Re-pick palette and fonts from a mood, like pick_colors + pick_fonts"),

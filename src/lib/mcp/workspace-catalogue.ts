@@ -39,7 +39,7 @@ export const WORKSPACE_TOOL_CATALOGUE = [
     name: "update_project",
     title: "Edit a Studio project",
     description:
-      "Apply a small patch; the user sees it live in Studio. `set` maps paths to values: brand.name, brand.tagline, content.headline, content.subhead, content.cta, content.ctaSecondary, content.reassurance, content.closing, content.eyebrow, content.product.{name,price,detail}, style.roles.{background,surface,border,text,textMuted,accent,accentText,secondary} (6-digit hex), style.radius (sharp|soft|round), and whole arrays content.features|steps|faqs|tiers|items or sections. `restyle` re-picks palette and fonts from a mood. `kind` switches page type. Always pass a one-line `summary`. Never invent testimonials or numbers. Returns contrast warnings if a colour change hurts readability.",
+      "Apply a small patch; the user sees it live in Studio. `set` maps paths to values: brand.name, brand.tagline, content.headline, content.subhead, content.cta, content.ctaSecondary, content.reassurance, content.closing, content.eyebrow, content.product.{name,price,detail}, style.roles.{background,surface,border,text,textMuted,accent,accentText,secondary} (6-digit hex), style.radius (sharp|soft|round), and whole arrays content.features|steps|faqs|tiers|items or sections. `restyle` re-picks palette and fonts from a mood; add `variant` (0-23) for the next ranked look on the same mood. `kind` switches page type. Always pass a one-line `summary`. Never invent testimonials or numbers. Returns contrast warnings if a colour change hurts readability.",
   },
   {
     name: "export_project",

@@ -3,7 +3,7 @@ import { pickColors } from "../tools/pick-colors";
 import { pickFonts } from "../tools/pick-fonts";
 import { PickColorsInput, PickFontsInput } from "../tools/schemas";
 import { getPack, PACKS, type ContentPack } from "./packs";
-import { PAGE_KINDS, type PageDoc, type PageKind, type PageStyle, type SectionId } from "./types";
+import { LOOK_VARIANTS, PAGE_KINDS, type PageDoc, type PageKind, type PageStyle, type SectionId } from "./types";
 
 /**
  * The template catalogue: every page kind × every content pack × three styles.
@@ -132,6 +132,15 @@ export function allTemplateRefs(): TemplateRef[] {
   return refs;
 }
 
+/**
+ * Ask the rankers for enough looks to reach `pick`, and never fewer than three.
+ * Both rankings are greedy and stable, so asking for more never changes the
+ * earlier picks: templates built with pick 0-2 keep exactly the same look.
+ */
+function lookCount(pick: number | undefined): number {
+  return Math.max(3, Math.min((pick ?? 0) + 1, LOOK_VARIANTS));
+}
+
 /** Design tokens for a mood/industry/scheme, from the same engines as the API. */
 export function styleFor(input: {
   mood: string;
@@ -144,11 +153,18 @@ export function styleFor(input: {
   baseColor?: string;
 }): PageStyle {
   const palettes = pickColors(
-    PickColorsInput.parse({ brand: input.seed, industry: input.industry, mood: input.mood, base_color: input.baseColor, scheme: input.scheme, count: 3 }),
+    {
+      // The public schema caps count at 3; validate the brief there, then ask the ranker for as many looks as the pick needs.
+      ...PickColorsInput.parse({ brand: input.seed, industry: input.industry, mood: input.mood, base_color: input.baseColor, scheme: input.scheme, count: 3 }),
+      count: lookCount(input.pick),
+    },
   ).palettes;
-  const palette = palettes[Math.min(input.pick ?? 0, palettes.length - 1)];
-  const pairs = pickFonts(PickFontsInput.parse({ vibe: input.mood, industry: input.industry, use_case: "landing", count: 3 })).pairs;
-  const pair = pairs[Math.min(input.pick ?? 0, pairs.length - 1)];
+  const palette = palettes[(input.pick ?? 0) % palettes.length];
+  const pairs = pickFonts({
+    ...PickFontsInput.parse({ vibe: input.mood, industry: input.industry, use_case: "landing", count: 3 }),
+    count: lookCount(input.pick),
+  }).pairs;
+  const pair = pairs[(input.pick ?? 0) % pairs.length];
   const r = palette.roles;
   return {
     scheme: input.scheme,

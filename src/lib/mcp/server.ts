@@ -291,7 +291,7 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
             industry: z.string().optional(),
             scheme: z.enum(["light", "dark"]).optional(),
             radius: z.enum(["sharp", "soft", "round"]).optional(),
-            variant: z.number().int().min(0).max(2).optional(),
+            variant: z.number().int().min(0).max(23).optional(),
           })
           .optional(),
         kind: z.enum(PAGE_KINDS).optional(),
