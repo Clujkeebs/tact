@@ -372,9 +372,9 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div className="mt-12 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-12 grid grid-cols-2 gap-x-4 gap-y-7 sm:gap-x-8 sm:gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
               {TOOLS.map(({ name, ...meta }, index) => (
-                <article key={name} className="group border-t border-line/60 pt-5 transition duration-300 hover:-translate-y-1 hover:border-ink/60">
+                <article key={name} className="group flex flex-col border-t border-line/60 pt-4 transition duration-300 hover:-translate-y-1 hover:border-ink/60 sm:pt-5">
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
                       {String(index + 1).padStart(2, "0")} · {meta.verb}
@@ -383,7 +383,7 @@ export default function HomePage() {
                       ↗
                     </span>
                   </div>
-                  <div className="mt-4 flex items-center gap-3">
+                  <div className="mt-4 flex flex-col items-start gap-2.5 sm:flex-row sm:items-center sm:gap-3">
                     <span
                       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control border border-line/60 bg-surface text-ink transition duration-300 group-hover:border-ink/60 group-hover:bg-elevated"
                       aria-hidden="true"
@@ -392,10 +392,10 @@ export default function HomePage() {
                         {ICONS[name]}
                       </svg>
                     </span>
-                    <h3 className="font-mono text-[13px] text-ink">{name}</h3>
+                    <h3 className="break-words font-mono text-[12.5px] text-ink sm:text-[13px]">{name}</h3>
                   </div>
-                  <p className="mt-2 text-sm leading-relaxed text-muted">{meta.blurb}</p>
-                  <p className="mt-4 truncate rounded-sm border border-line/40 bg-background/60 px-2.5 py-1.5 font-mono text-[10.5px] text-ink/70">
+                  <p className="mt-2 hidden text-sm leading-relaxed text-muted sm:block">{meta.blurb}</p>
+                  <p className="mt-4 hidden truncate rounded-sm border border-line/40 bg-background/60 px-2.5 py-1.5 font-mono text-[10.5px] text-ink/70 sm:block">
                     {meta.sample}
                   </p>
                 </article>
