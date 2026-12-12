@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import brand from "../src/data/brand.generated.json";
+import { ogHeadingFontPath } from "../src/lib/brand-fonts";
 
 const size = { width: 1200, height: 630 };
 
@@ -20,7 +21,8 @@ const size = { width: 1200, height: 630 };
  */
 function opengraphImage() {
   const { roles } = brand.palette;
-  const heading = readFileSync(join(process.cwd(), "public/fonts/instrument-serif-latin.ttf"));
+  const heading = readFileSync(join(process.cwd(), "public", ogHeadingFontPath(brand)));
+  const family = brand.font.heading.family;
 
   return new ImageResponse(
     (
@@ -34,7 +36,7 @@ function opengraphImage() {
           background: roles.background,
           color: roles.text,
           padding: "64px 72px",
-          fontFamily: "Instrument Serif",
+          fontFamily: family,
           position: "relative",
         }}
       >
@@ -119,7 +121,7 @@ function opengraphImage() {
     ),
     {
       ...size,
-      fonts: [{ name: "Instrument Serif", data: heading, style: "normal", weight: 400 }],
+      fonts: [{ name: family, data: heading, style: "normal", weight: 400 }],
     },
   );
 }

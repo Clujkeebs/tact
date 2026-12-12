@@ -11,7 +11,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import brand from "../src/data/brand.generated.json";
-import { brandFontFaces, brandFontFamilies } from "../src/lib/brand-fonts";
+import { brandFontFaces, brandFontFamilies, ogHeadingFontPath } from "../src/lib/brand-fonts";
 
 const root = process.cwd();
 const fontDir = path.join(root, "public/fonts");
@@ -33,6 +33,15 @@ async function main() {
     const url = `https://cdn.jsdelivr.net/npm/@fontsource/${face.id}@5/files/${file}`;
     writeFileSync(target, await download(url));
     console.log(`fetched ${face.path}`);
+  }
+
+  // The social card renderer cannot read WOFF2, so the heading also ships as WOFF.
+  const ogFont = ogHeadingFontPath(brand);
+  const ogTarget = path.join(root, "public", ogFont);
+  if (!existsSync(ogTarget)) {
+    const id = path.basename(ogFont).replace(/-latin-400-normal\.woff$/, "");
+    writeFileSync(ogTarget, await download(`https://cdn.jsdelivr.net/npm/@fontsource/${id}@5/files/${path.basename(ogFont)}`));
+    console.log(`fetched ${ogFont}`);
   }
 
   for (const family of brandFontFamilies(brand)) {

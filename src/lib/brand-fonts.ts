@@ -79,6 +79,14 @@ export function brandFontFaces(brand: BrandFontsInput): BrandFontFace[] {
   return [...heading, ...body, mono];
 }
 
+/**
+ * The heading face as WOFF for the social card: Satori (next/og) reads TTF,
+ * OTF and WOFF, not WOFF2. Served path, like the faces above.
+ */
+export function ogHeadingFontPath(brand: BrandFontsInput): string {
+  return `/fonts/${fontsourceId(brand.font.heading.family)}-latin-400-normal.woff`;
+}
+
 /** Families that need a download from @fontsource (mono is committed). */
 export function brandFontFamilies(brand: BrandFontsInput): { family: string; id: string }[] {
   const seen = new Map<string, { family: string; id: string }>();
