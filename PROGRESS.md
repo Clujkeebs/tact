@@ -455,3 +455,13 @@ The daily site-request cap that blocked this deploy reset on 10 December. The pr
 - Test accounts from the checks were deleted (each delete revoked its key and returned `deleted: true`; the SQL check found no active test accounts left). No projects or keys remain for them.
 
 **Not changed:** no application code changed in this pass, so the 525 tests, typecheck, lint, `db:verify` 74/74 and template index results from 9 December still describe this tree. Stripe is still unconfigured, so checkout remains closed.
+
+### Soft 404 and audit retryability (12 December 2026)
+
+An audit of the deploy found three defects, all fixed and redeployed the same day.
+
+- **`/templates/<unknown>` was a soft 404.** It answered **200** with the designed 404 body, the listing title and two robots tags. The route is dynamic, and the root `src/app/loading.tsx` boundary streamed the shell before `notFound()` ran, so the status was already committed as 200. Removing that one root boundary fixes the status (the blog and dashboard keep their own `loading.tsx` skeletons); `generateMetadata` now also calls `notFound()`, and the 404's two robots tags are both `noindex`. Verified on the deployed Worker: unknown slug **404** with the designed page, valid slug 200, `/blog/no-such-post` 404. A Playwright case covers it (`tests/e2e/public.spec.ts`).
+- **`audit_page` called permanent errors retryable.** A private IP, a metadata address, an http downgrade or a PDF returned `audit_fetch_failed` with `retryable: true`, which sends agents into a loop of metered calls. Only a timeout or an upstream 429/5xx is retryable now; verified on the Worker (`127.0.0.1` and `169.254.169.254` → 400, `retryable: false`).
+- **Pre-rendering all 1,152 template pages was tried first** and cannot ship: the Sites manifest accepts at most 1,000 cache entries, and 1,152 pages made the deploy fail with `invalid_site_request`. The bundle was rebuilt without pre-rendering.
+
+Checks after the fix: typecheck 0, lint 0, **525 tests / 48 files**, production build 0, Workers build 0, gate **14/14**, 12-step Studio/MCP funnel PASS, and the invalid-slug status above. The Playwright case was not executed here (no Chromium in this VM).
