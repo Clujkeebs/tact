@@ -3,6 +3,7 @@ import Link from "next/link";
 import brand from "@/data/brand.generated.json";
 import { InstallTabs } from "@/components/install-tabs";
 import { LiveDemo } from "@/components/live-demo";
+import { LookGallery } from "@/components/look-gallery";
 import { PricingCards } from "@/components/pricing-cards";
 import { Showcase } from "@/components/showcase";
 import { SiteFooter } from "@/components/site-footer";
@@ -422,6 +423,17 @@ export default function HomePage() {
         </section>
 
         {/* Showcase */}
+        <section id="looks" className="reveal scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
+          <div className="container-page">
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">Looks · one brief</p>
+            <h2 className="mt-4 max-w-[22ch] text-h2 text-ink">The same brief, a different look every time.</h2>
+            <p className="mt-4 max-w-prose text-muted">
+              Each variation is a ranked font pairing and palette, chosen deterministically. Pass <code className="font-mono text-[13px] text-ink">variation</code> to design_page and the look changes; the same number always returns the same look.
+            </p>
+            <LookGallery />
+          </div>
+        </section>
+
         <section id="showcase" className="reveal scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
           <div className="container-page">
             <div className="mb-10 flex flex-wrap items-end justify-between gap-6">
