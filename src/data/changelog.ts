@@ -23,6 +23,10 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       {
         kind: "added",
+        text: "A GitHub Action design gate: add clujkeebs/tact to a workflow and every preview deploy is graded with audit_page. The scores and top fixes go to the job summary, and the check fails below the grade you set (B by default). See the CI design gate section of the docs.",
+      },
+      {
+        kind: "added",
         text: "Mission mode: start_mission turns a goal into a short plan and returns the first step with its tools, skills and a check. The agent does the step and calls next_step with the outcome; each reply is its next instruction, so it keeps working until the mission is complete. A failed step gets one retry with a different approach; a blocked step stops with one clear question for you. Also available as the mission_mode prompt.",
       },
       {

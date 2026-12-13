@@ -1,0 +1,45 @@
+name: Tact design gate
+description: Grade a deployed page for design, copy and conversion with Tact, and fail the check below a grade.
+author: Cluj Keebs
+branding:
+  icon: check-circle
+  color: gray-dark
+
+inputs:
+  url:
+    description: The deployed page to grade, for example your preview deployment URL.
+    required: true
+  api-key:
+    description: A Tact API key. Store it as a repository secret.
+    required: true
+  min-grade:
+    description: The lowest grade that passes (A, B, C, D or F).
+    required: false
+    default: B
+  base-url:
+    description: The Tact server to call.
+    required: false
+    default: https://tact-mcp.up.railway.app
+
+outputs:
+  grade:
+    description: The page's letter grade.
+    value: ${{ steps.gate.outputs.grade }}
+  score:
+    description: The overall score out of 100.
+    value: ${{ steps.gate.outputs.score }}
+  passed:
+    description: Whether the grade met min-grade.
+    value: ${{ steps.gate.outputs.passed }}
+
+runs:
+  using: composite
+  steps:
+    - id: gate
+      shell: bash
+      run: node "${{ github.action_path }}/action/gate.mjs"
+      env:
+        TACT_URL: ${{ inputs.url }}
+        TACT_API_KEY: ${{ inputs.api-key }}
+        TACT_MIN_GRADE: ${{ inputs.min-grade }}
+        TACT_BASE_URL: ${{ inputs.base-url }}

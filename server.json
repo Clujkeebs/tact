@@ -1,0 +1,26 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.clujkeebs/tact",
+  "title": "Tact MCP",
+  "description": "Design and conversion gate for coding agents: page specs, copy, CRO audits, fix checks.",
+  "version": "1.0.0",
+  "websiteUrl": "https://tact-mcp.up.railway.app",
+  "repository": {
+    "url": "https://github.com/clujkeebs/tact",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://tact-mcp.up.railway.app/api/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer token: your Tact API key, from the dashboard.",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

@@ -27,6 +27,20 @@ export const metadata: Metadata = metadataFor(PAGE_SEO.docs);
  * CSS blocks) and long arrays are shortened with a note of what was cut. The
  * full response is one curl away.
  */
+const CI_GATE_WORKFLOW = `name: Tact design gate
+on: deployment_status
+
+jobs:
+  grade:
+    if: github.event.deployment_status.state == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: clujkeebs/tact@main
+        with:
+          url: \${{ github.event.deployment_status.environment_url }}
+          api-key: \${{ secrets.TACT_API_KEY }}
+          min-grade: B`;
+
 function trimForDocs(value: unknown, depth = 0): unknown {
   if (typeof value === "string") {
     return value.length > 280 ? `${value.slice(0, 140)}… (${value.length.toLocaleString("en-US")} characters)` : value;
@@ -79,6 +93,11 @@ export default async function DocsPage() {
                   <li>
                     <a href="#prompts" className="hover:text-ink">
                       Prompts &amp; reprompting
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#ci-gate" className="hover:text-ink">
+                      CI design gate
                     </a>
                   </li>
                   <li>
@@ -227,6 +246,25 @@ X-Api-Key: tct_live_...   # alternative for clients that cannot set Authorizatio
                   Browse and try the prompts
                 </Link>
                 .
+              </p>
+            </section>
+
+            {/* CI gate */}
+            <section id="ci-gate" className="mt-14 scroll-mt-24">
+              <h2 className="font-heading text-2xl tracking-tight">CI design gate</h2>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                Grade every preview deploy before it merges. The GitHub Action calls audit_page on the deployed URL,
+                writes the scores and the top fixes to the job summary, and fails the check when the grade is below{" "}
+                <code className="font-mono text-ink">min-grade</code> (default B). Each run is one audit_page call.
+                Store your API key as the <code className="font-mono text-ink">TACT_API_KEY</code> repository secret.
+              </p>
+              <div className="mt-5">
+                <CodeBlock title=".github/workflows/tact.yml" code={CI_GATE_WORKFLOW} />
+              </div>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                Outputs: <code className="font-mono text-ink">grade</code>, <code className="font-mono text-ink">score</code>{" "}
+                and <code className="font-mono text-ink">passed</code>. When it fails, hand the summary to your agent and
+                finish with verify_fix to prove the score moved.
               </p>
             </section>
 
