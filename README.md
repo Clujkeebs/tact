@@ -188,6 +188,21 @@ Then `tools/list` and `tools/call` with the same session-less POST.
 
 ---
 
+### Sign in with OAuth
+
+Clients that connect to remote MCP servers by signing in (no pasted key) work against the same `/mcp` endpoint:
+OAuth 2.1 authorization code with PKCE, dynamic client registration at `/api/oauth/register`, discovery at
+`/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`. The user approves on
+`/oauth/authorize`; connected apps are listed on the dashboard and can be disconnected at once. Access tokens last an
+hour, refresh tokens 60 days (single-use, rotated). State lives in the cache table, so there is no migration. Code:
+`src/lib/oauth/`.
+
+### Memory, plan review and rules
+
+`recall`, `remember` and `forget` keep a private per-account memory (rules, preferences, stack, brand facts,
+permissions, lessons). `review_plan` challenges a plan before work starts and `export_rules` writes the memory into
+the client's rules file. Failed mission steps save a lesson automatically. Code: `src/lib/agent/memory.ts`.
+
 ## Logos, creatives, waitlist and operator view
 
 - **`design_logo`** (`src/lib/tools/design-logo.ts`, symbols in `logo-symbols.ts`): up to four concepts — geometric symbol, monogram, wordmark — each as six SVGs (mark, horizontal, stacked, 512px app icon, favicon, one-colour), colours and type from the pick_colors/pick_fonts engines, mark contrast ≥ 3:1, usage rules and install paths.
