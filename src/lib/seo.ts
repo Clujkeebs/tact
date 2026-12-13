@@ -86,6 +86,12 @@ export const PAGE_SEO = {
     description:
       "Landing pages, pricing, waitlists, docs, dashboards and checkouts across 24 industries. Every template passes audit_page at grade A or B. Remix in Studio or with your agent.",
   },
+  skills: {
+    path: "/skills",
+    title: "Agent skills library — 200+ playbooks for coding agents",
+    description:
+      "Design, copy, conversion, accessibility, SEO, launch and layout playbooks your coding agent can call over MCP, each with steps and a check it runs itself.",
+  },
   studio: {
     path: "/studio",
     title: "Studio",
@@ -136,6 +142,7 @@ export const SITEMAP_PAGE_KEYS = [
   "pricing",
   "docs",
   "templates",
+  "skills",
   "prompts",
   "changelog",
   "blog",

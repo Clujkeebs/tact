@@ -13,6 +13,7 @@ Give your agent a goal and Tact walks it through the job one checked step at a t
 - Mission mode: start_mission turns a goal into a short plan and returns the first step with its tools, skills and a check. The agent does the step and calls next_step with the outcome; each reply is its next instruction, so it keeps working until the mission is complete. A failed step gets one retry with a different approach; a blocked step stops with one clear question for you. Also available as the mission_mode prompt.
 - A skills library of over 200 playbooks across design, copy, conversion, accessibility, performance, SEO, motion, brand, research, launch, app UI, docs, email, pricing, security, testing and deployment, plus every section of Tact's proven page layouts. Search with find_skills, read with get_skill.
 - find_mcp_servers searches the official MCP Registry live when your agent needs a capability it does not have, and checks every result: active, source repository, remote endpoint or package, updated in the last year, with a trust level and a link to the registry entry.
+- Browse every skill at /skills, and see mission mode's real output on the homepage.
 - check_sources fetches up to five public pages and confirms the exact quote a claim relies on is really there, so agents state outside facts only when the source checks out.
 
 ### Improved

@@ -35,6 +35,10 @@ export const CHANGELOG: ChangelogEntry[] = [
       },
       {
         kind: "added",
+        text: "Browse every skill at /skills, and see mission mode's real output on the homepage.",
+      },
+      {
+        kind: "added",
         text: "check_sources fetches up to five public pages and confirms the exact quote a claim relies on is really there, so agents state outside facts only when the source checks out.",
       },
       {

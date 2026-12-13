@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 const NAV_LINKS = [
   { href: "/templates", label: "Templates" },
+  { href: "/skills", label: "Skills" },
   { href: "/docs", label: "Docs" },
   { href: "/prompts", label: "Prompts" },
   { href: "/blog", label: "Blog" },

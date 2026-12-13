@@ -1,3 +1,4 @@
+import { MissionDemo } from "@/components/mission-demo";
 import { SKILLS } from "@/lib/agent/skills";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -421,6 +422,18 @@ export default function HomePage() {
                 </Link>
               </p>
             </div>
+          </div>
+        </section>
+
+        <section id="missions" className="reveal scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
+          <div className="container-page">
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">Mission mode</p>
+            <h2 className="mt-4 max-w-[24ch] text-h2 text-ink">Give it a goal. It finishes the job.</h2>
+            <p className="mt-4 max-w-prose text-muted">
+              Your agent calls <code className="font-mono text-[13px] text-ink">start_mission</code> once and Tact feeds it
+              one checked step at a time, with the right skills for each, until the work is done.
+            </p>
+            <MissionDemo />
           </div>
         </section>
 
