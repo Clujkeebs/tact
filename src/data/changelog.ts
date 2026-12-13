@@ -23,6 +23,18 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       {
         kind: "added",
+        text: "Memory: remember saves a rule, preference, stack choice, brand fact, permission or lesson; recall returns it as a briefing at the start of every session, ranked for the task; forget deletes one or all. A failed or blocked mission step saves its reason as a lesson automatically, and start_mission now opens with what Tact knows about you and any job left unfinished. Private to your account. Free keeps 25 memories, Pro 300, Builder 1,000.",
+      },
+      {
+        kind: "added",
+        text: "review_plan challenges a plan before work starts: no check that proves the work, deletes, deploys, messages or payments with nothing guarding them, secrets without a home, too many steps for one context, plus your own rules and past mistakes that apply.",
+      },
+      {
+        kind: "added",
+        text: "export_rules writes what Tact has learned into the rules file your client reads on its own (CLAUDE.md, Cursor rules, AGENTS.md, Windsurf or Copilot instructions), with a safe permission list for Claude Code.",
+      },
+      {
+        kind: "added",
         text: "Context management for long jobs: save_checkpoint stores a compact state of the work (goal, done, decisions, next steps, key files and the mission token), load_checkpoint returns it as a resume prompt after a context compaction or in a new session, and context_budget tells your agent how full its window is and what to drop or condense first. Checkpoints are private, kept 30 days and free.",
       },
       {

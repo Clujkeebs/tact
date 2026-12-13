@@ -100,6 +100,35 @@ export const WORKSPACE_TOOL_CATALOGUE = [
     description:
       "List what is in your context window (files, tool outputs, logs, conversation) with rough sizes and get back how full it is, a status (ok, watch, compact_now) and an ordered plan of what to drop or condense first and how. Deterministic estimates, about four characters per token. Free.",
   },
+  {
+    name: "recall",
+    title: "Read what Tact knows about the user",
+    description:
+      "Call this first in every session. Returns a briefing of what Tact has learned about the person you work for: their rules, preferences, stack, brand facts, permissions and lessons from past mistakes, ranked for the task you describe. Apply it without being asked. Private to the account. Free.",
+  },
+  {
+    name: "remember",
+    title: "Remember something about the user",
+    description:
+      "Save one thing worth knowing next time: a rule ('never use em dashes'), a preference, a stack choice, a brand fact, a permission (what you may do without asking), or a lesson (a mistake and what fixed it). Call it whenever the user states one or you find the cause of a failure. It appears in every future briefing. Free keeps 25, Pro 300, Builder 1,000. Free to call.",
+  },
+  {
+    name: "forget",
+    title: "Delete a memory",
+    description: "Delete one memory by id, or all of them. Use it when the user says something no longer applies. Free.",
+  },
+  {
+    name: "review_plan",
+    title: "Challenge a plan before starting",
+    description:
+      "Pass the goal and your plan as steps. Returns a verdict (ready, ready_with_notes, revise), the gaps to fix (no check that proves the work, deletes or deploys or messages or payments with nothing guarding them, secrets without a home, too many steps for one context, interface work with no graded audit), the user's rules and past mistakes that apply to this plan, and questions that push past the literal ask. Fix must_fix gaps, then start. Free.",
+  },
+  {
+    name: "export_rules",
+    title: "Write the user's rules file",
+    description:
+      "Turn everything Tact has learned about the user into the rules file your client reads on its own (CLAUDE.md, .cursor/rules, AGENTS.md, Windsurf or Copilot instructions): a working agreement plus their rules, permissions, lessons, preferences, stack and brand facts. For Claude Code it also returns a safe permission allowlist. Write it only with the user's go-ahead. Free.",
+  },
 ] as const;
 
 export type WorkspaceToolName = (typeof WORKSPACE_TOOL_CATALOGUE)[number]["name"];

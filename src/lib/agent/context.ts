@@ -142,6 +142,11 @@ export async function loadCheckpoint(store: Store, userId: string, rawInput: Loa
   };
 }
 
+/** The account's saved jobs, newest first. */
+export async function listCheckpoints(store: Store, userId: string): Promise<IndexEntry[]> {
+  return readIndex(store, userId);
+}
+
 /** Remove every checkpoint for an account (called on account deletion). */
 export async function clearCheckpoints(store: Store, userId: string): Promise<number> {
   const index = await readIndex(store, userId);

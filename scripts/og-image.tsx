@@ -90,7 +90,7 @@ function opengraphImage() {
               maxWidth: 900,
             }}
           >
-            Your agent builds fast. Tact makes it lock in.
+            Bring any model. Tact makes it your agent.
           </div>
         </div>
 
@@ -107,13 +107,13 @@ function opengraphImage() {
           }}
         >
           <div style={{ display: "flex", gap: 28 }}>
+            <span>Memory</span>
+            <span>Plan review</span>
             <span>Mission mode</span>
-            <span>200+ skills</span>
-            <span>Design spec</span>
             <span>Quality gate</span>
           </div>
           <div style={{ display: "flex", color: roles.text }}>
-            Free to start · 50 calls
+            Free to start · then $7 a month
           </div>
         </div>
       </div>

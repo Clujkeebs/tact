@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.clujkeebs/tact",
   "title": "Tact MCP",
-  "description": "Design and conversion gate for coding agents: page specs, copy, CRO audits, fix checks.",
+  "description": "Coach any coding agent: memory, plan review, missions, design specs and a graded quality gate.",
   "version": "1.0.0",
   "websiteUrl": "https://tact-mcp.up.railway.app",
   "repository": {

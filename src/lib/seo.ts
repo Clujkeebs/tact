@@ -8,11 +8,11 @@ import { appUrl } from "./env";
  */
 
 export const SITE_NAME = "Tact";
-export const SITE_TAGLINE = "Coach your coding agent to ship better pages";
+export const SITE_TAGLINE = "Bring any model. Tact makes it your agent";
 export const SITE_BYLINE = "Tact MCP by Cluj Keebs";
-export const SITE_TITLE = "Tact MCP — coach your coding agent to ship better pages";
+export const SITE_TITLE = "Tact MCP — bring any model, Tact makes it your agent";
 export const SITE_DESCRIPTION =
-  "The coach for coding agents: checked steps that keep it locked in, a full design spec, and a quality gate that grades every page until it earns a B. In Claude Code, Cursor or CI.";
+  "One MCP server that coaches any coding agent: it learns your rules, reviews plans, keeps the thread, remembers mistakes and grades every page until it earns a B. From $7 a month.";
 
 /** Bumped when the marketing pages change; used by the sitemap. */
 export const SITE_UPDATED = "2026-12-13";

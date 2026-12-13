@@ -33,6 +33,7 @@ export const PLANS: Record<Plan, PlanLimits> = {
     tagline: "Evaluate the whole toolkit",
     features: [
       "50 calls / month",
+      "Memory, plan review and rules export (25 memories)",
       "All tools",
       "Mission mode, 200+ skills and checkpoints, unmetered",
       "Full JSON + MCP access",
@@ -50,6 +51,7 @@ export const PLANS: Record<Plan, PlanLimits> = {
     tagline: "For one agent, in production",
     features: [
       "2,000 calls / month",
+      "Memory, plan review and rules export (300 memories)",
       "All tools",
       "Mission mode, 200+ skills and checkpoints, unmetered",
       "60 MCP searches + 30 source checks / hour",
@@ -68,6 +70,7 @@ export const PLANS: Record<Plan, PlanLimits> = {
     tagline: "For teams shipping with agents",
     features: [
       "10,000 calls / month",
+      "Memory, plan review and rules export (1,000 memories)",
       "Priority rate limit (300/min) + support",
       "All tools, all endpoints",
       "Mission mode, 200+ skills and checkpoints, unmetered",

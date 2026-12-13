@@ -16,7 +16,22 @@ import { RateLimitError } from "../errors";
 import { checkRateLimit } from "../ratelimit";
 import { planLimits } from "../plans";
 import { ContextBudgetInput, LoadCheckpointInput, SaveCheckpointInput, contextBudget, loadCheckpoint, saveCheckpoint } from "../agent/context";
-import { NextStepInput, StartMissionInput, nextStep, startMission, MISSION_KINDS } from "../agent/mission";
+import { NextStepInput, StartMissionInput, missionPosition, nextStep, startMission, MISSION_KINDS } from "../agent/mission";
+import {
+  ExportRulesInput,
+  ForgetInput,
+  RecallInput,
+  RememberInput,
+  ReviewPlanInput,
+  exportRulesFor,
+  forget,
+  missionMemory,
+  recall,
+  recordLesson,
+  remember,
+  reviewPlanFor,
+} from "../agent/memory";
+import { listCheckpoints } from "../agent/context";
 import { getSkill, searchSkills, skillCategories, SKILLS } from "../agent/skills";
 import { readSkillStats, recordSkillOutcome } from "../agent/learning";
 import { findMcpServers } from "../agent/mcp-registry";
@@ -59,7 +74,7 @@ Use it before writing UI:
 
 To build a page together with the user, use the Studio workspace tools: list_templates to find a starting point, create_project (or remix_site for an existing URL), then update_project with small patches — the user watches each change live in Tact Studio and can edit at the same time. export_project returns the finished HTML.
 
-Mission mode: for any multi-step job, call start_mission with the goal. Do the step it returns, run its check, then call next_step with the mission token, the outcome and the skills you used. Each reply is your next instruction: keep going without waiting for the user until status is complete, retry once when told to, and ask the user only when status is needs_user. Steps marked with a quality gate complete only with evidence: pass evidence.grade from audit_page (B or better) or evidence.verdict from verify_fix; below the bar, fix the top priorities and audit again. find_skills and get_skill give you 200+ playbooks; find_mcp_servers finds MCP servers in the official registry when you lack a capability; check_sources confirms outside facts before you state them. Long jobs: call save_checkpoint after each milestone; in a new session or after your context is compacted, call load_checkpoint first and follow its resume_prompt; call context_budget when your context is getting full.
+Mission mode: for any multi-step job, call start_mission with the goal. Do the step it returns, run its check, then call next_step with the mission token, the outcome and the skills you used. Each reply is your next instruction: keep going without waiting for the user until status is complete, retry once when told to, and ask the user only when status is needs_user. Steps marked with a quality gate complete only with evidence: pass evidence.grade from audit_page (B or better) or evidence.verdict from verify_fix; below the bar, fix the top priorities and audit again. find_skills and get_skill give you 200+ playbooks; find_mcp_servers finds MCP servers in the official registry when you lack a capability; check_sources confirms outside facts before you state them. Long jobs: call save_checkpoint after each milestone; in a new session or after your context is compacted, call load_checkpoint first and follow its resume_prompt; call context_budget when your context is getting full. Memory: call recall at the start of every session and apply its briefing (the user's rules, preferences, stack, brand facts, permissions and lessons from past mistakes); call remember whenever the user states one of those or you find the cause of a failure; call review_plan before a plan of more than three steps or anything risky and fix its must_fix gaps; export_rules turns the memory into the rules file your client reads on its own.
 
 For a whole job, start from a prompt (prompts/list): build_landing_page, waitlist_page, redesign_page, fix_audit_findings, brand_system or conversion_copy. Each names the tools to call in order and a definition of done.
 After audit_page or verify_fix, read meta.reprompt in the response (or use the reprompt prompt): it lists what to fix next, how to check it, and when to stop. Follow its status: done = report and stop, retry = fix and verify again, revert = undo the last change, escalate = stop and tell the user.
@@ -369,16 +384,40 @@ function registerMissionTools(server: McpServer, context: McpContext) {
   server.registerTool(
     "start_mission",
     { ...workspaceToolMeta("start_mission"), inputSchema: StartMissionInput.shape, annotations: local },
-    wrap("start_mission", async (args: { goal: string; kind?: (typeof MISSION_KINDS)[number] }) =>
-      startMission(args, await readSkillStats(context.store)),
-    ),
+    wrap("start_mission", async (args: { goal: string; kind?: (typeof MISSION_KINDS)[number] }) => {
+      const mission = startMission(args, await readSkillStats(context.store));
+      // Proactive: a new mission starts with what Tact already knows and any job left unfinished.
+      const [memory, checkpoints] = await Promise.all([
+        missionMemory(context.store, context.userId, mission.goal).catch(() => null),
+        listCheckpoints(context.store, context.userId).catch(() => []),
+      ]);
+      return {
+        ...mission,
+        ...(memory ? { memory } : {}),
+        ...(checkpoints.length > 0
+          ? {
+              unfinished_jobs: {
+                checkpoints: checkpoints.slice(0, 5),
+                note: "Saved jobs exist. If one of them is this job, call load_checkpoint with its name and continue it instead of starting over.",
+              },
+            }
+          : {}),
+      };
+    }),
   );
 
   server.registerTool(
     "next_step",
     { ...workspaceToolMeta("next_step"), inputSchema: NextStepInput.shape, annotations: { ...local, idempotentHint: false } },
     wrap("next_step", async (args: NextStepInput) => {
+      const position = missionPosition(args.mission);
       const result = nextStep(args);
+      // Learn from mistakes: a failed or blocked step with a reason becomes a lesson in this account's memory.
+      if ((args.outcome === "failed" || args.outcome === "blocked") && args.note && position) {
+        const lesson = `${args.outcome === "failed" ? "Failed" : "Blocked"} at "${position.step}" (${position.kind}: ${position.goal.slice(0, 80)}): ${args.note}`;
+        const lessonSaved = await recordLesson(context.store, context.userId, context.plan, lesson);
+        if (lessonSaved) Object.assign(result, { lesson_saved: "This is now in memory. When you find the cause or the fix, call remember with kind lesson so it is not repeated." });
+      }
       if ((args.outcome === "done" || args.outcome === "failed") && args.skills_used?.length) {
         const recorded = await recordSkillOutcome(context.store, args.skills_used, args.outcome === "done");
         return { ...result, learning: { outcome: args.outcome, recorded } };
@@ -406,6 +445,41 @@ function registerMissionTools(server: McpServer, context: McpContext) {
     "context_budget",
     { ...workspaceToolMeta("context_budget"), inputSchema: ContextBudgetInput.shape, annotations: local },
     wrap("context_budget", async (args: ContextBudgetInput) => contextBudget(args)),
+  );
+
+  const writes = { ...local, readOnlyHint: false, idempotentHint: false };
+
+  server.registerTool(
+    "remember",
+    { ...workspaceToolMeta("remember"), inputSchema: RememberInput.shape, annotations: writes },
+    wrap("remember", async (args: RememberInput) => {
+      limitedPerHour(context, "memories", 120);
+      return remember(context.store, context.userId, context.plan, args);
+    }),
+  );
+
+  server.registerTool(
+    "recall",
+    { ...workspaceToolMeta("recall"), inputSchema: RecallInput.shape, annotations: local },
+    wrap("recall", async (args: RecallInput) => recall(context.store, context.userId, args)),
+  );
+
+  server.registerTool(
+    "forget",
+    { ...workspaceToolMeta("forget"), inputSchema: ForgetInput.shape, annotations: { ...writes, destructiveHint: true } },
+    wrap("forget", async (args: ForgetInput) => forget(context.store, context.userId, args)),
+  );
+
+  server.registerTool(
+    "review_plan",
+    { ...workspaceToolMeta("review_plan"), inputSchema: ReviewPlanInput.shape, annotations: local },
+    wrap("review_plan", async (args: ReviewPlanInput) => reviewPlanFor(context.store, context.userId, args)),
+  );
+
+  server.registerTool(
+    "export_rules",
+    { ...workspaceToolMeta("export_rules"), inputSchema: ExportRulesInput.shape, annotations: local },
+    wrap("export_rules", async (args: ExportRulesInput) => exportRulesFor(context.store, context.userId, args)),
   );
 
   server.registerTool(

@@ -93,7 +93,7 @@ describe("Studio tools over MCP", () => {
         expect(tool?.title).toBe(entry.title);
         expect(tool?.description).toBe(entry.description);
       }
-      expect(WORKSPACE_TOOL_NAMES).toHaveLength(16);
+      expect(WORKSPACE_TOOL_NAMES).toHaveLength(21);
     } finally {
       await close();
     }

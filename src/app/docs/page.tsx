@@ -96,6 +96,11 @@ export default async function DocsPage() {
                     </a>
                   </li>
                   <li>
+                    <a href="#memory" className="hover:text-ink">
+                      Memory &amp; plan review
+                    </a>
+                  </li>
+                  <li>
                     <a href="#ci-gate" className="hover:text-ink">
                       CI design gate
                     </a>
@@ -246,6 +251,43 @@ X-Api-Key: tct_live_...   # alternative for clients that cannot set Authorizatio
                   Browse and try the prompts
                 </Link>
                 .
+              </p>
+            </section>
+
+            {/* Memory */}
+            <section id="memory" className="mt-14 scroll-mt-24">
+              <h2 className="font-heading text-2xl tracking-tight">Memory &amp; plan review</h2>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                Five MCP tools make any model work like your agent. They are free to call and private to your account.
+              </p>
+              <ul className="mt-4 space-y-3 text-sm leading-relaxed text-muted">
+                <li>
+                  <code className="font-mono text-ink">recall</code> returns a briefing of what Tact knows about you:
+                  rules, permissions, lessons from past mistakes, preferences, stack and brand facts, ranked for the
+                  task. Agents call it first in every session.
+                </li>
+                <li>
+                  <code className="font-mono text-ink">remember</code> saves one sentence with a kind (rule, preference,
+                  stack, brand, permission, lesson, fact) and a scope: global, or a project name. When a mission step is
+                  reported failed or blocked, its reason is saved as a lesson for you.
+                </li>
+                <li>
+                  <code className="font-mono text-ink">forget</code> deletes one memory by id, or all of them.
+                </li>
+                <li>
+                  <code className="font-mono text-ink">review_plan</code> takes a goal and steps and returns a verdict
+                  (ready, ready_with_notes, revise), the gaps to fix, the memories that apply and questions that push
+                  past the literal ask.
+                </li>
+                <li>
+                  <code className="font-mono text-ink">export_rules</code> writes the memory into CLAUDE.md, Cursor
+                  rules, AGENTS.md, Windsurf or Copilot instructions, and a starting permission list for Claude Code.
+                  Your agent shows you the file before writing it.
+                </li>
+              </ul>
+              <p className="mt-4 text-sm leading-relaxed text-muted">
+                Limits: Free keeps 25 memories, Pro 300, Builder 1,000. Memories are kept for a year after the last
+                change and removed when you delete your account.
               </p>
             </section>
 

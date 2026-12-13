@@ -1,5 +1,5 @@
+import { PLANS } from "@/lib/plans";
 import { MissionDemo } from "@/components/mission-demo";
-import { SKILLS } from "@/lib/agent/skills";
 import type { Metadata } from "next";
 import Link from "next/link";
 import brand from "@/data/brand.generated.json";
@@ -128,6 +128,39 @@ const ICONS: Record<ToolName, React.ReactNode> = {
 // forgotten on the landing page, and removing one cannot leave a stale card.
 const TOOLS = TOOL_LIST.map((tool) => ({ name: tool.name, ...TOOL_META[tool.name] }));
 
+const COACH = [
+  {
+    tool: "recall · remember",
+    title: "It learns you",
+    body: "Your rules, your stack, your brand facts, how you like things done. Said once, applied in every session after, in every client.",
+  },
+  {
+    tool: "lessons",
+    title: "It learns from its mistakes",
+    body: "When a step fails, the reason is saved. The next plan that touches the same thing gets the warning before it starts.",
+  },
+  {
+    tool: "review_plan",
+    title: "It thinks before it builds",
+    body: "Plans are challenged first: no check that proves the work, a delete or deploy with nothing guarding it, a smaller version that ships today.",
+  },
+  {
+    tool: "start_mission · next_step",
+    title: "It finishes the job",
+    body: "A goal becomes checked steps. Every reply is the next instruction, so the agent keeps going instead of handing work back half done.",
+  },
+  {
+    tool: "save_checkpoint · context_budget",
+    title: "It keeps the thread",
+    body: "State is saved at each milestone and loaded back after a compaction or in a new session. It also says what to drop when context fills up.",
+  },
+  {
+    tool: "export_rules",
+    title: "It runs your rules and permissions",
+    body: "One call writes CLAUDE.md, Cursor rules or AGENTS.md from what it has learned, with a safe permission list, so the rules hold even without a tool call.",
+  },
+] as const;
+
 const COMPARISON = [
   {
     dimension: "Same brief",
@@ -204,18 +237,19 @@ export default function HomePage() {
             <div className="min-w-0 animate-rise">
               <p className="inline-flex items-center gap-2.5 border border-line/60 bg-surface/60 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
                 <span className="h-1 w-1 bg-accent" aria-hidden="true" />
-                New · Quality gates · {SKILLS.length} skills
+                New · Memory · Plan review · Quality gates
               </p>
 
               <h1 className="mt-7 text-display text-ink">
-                Your agent builds fast.{" "}
-                <span className="block italic text-ink/90">Tact makes it lock in.</span>
+                Bring any model.{" "}
+                <span className="block italic text-ink/90">Tact makes it your agent.</span>
               </h1>
 
               <p className="mt-6 max-w-[48ch] text-body leading-relaxed text-muted">
-                Tact is the coach for coding agents. It turns a goal into checked steps, hands over the design spec, and
-                won&apos;t let the agent call it done until the page grades B or better on {AUDIT_RULE_COUNT} checks. Run it in Claude
-                Code or Cursor, or as a GitHub check that blocks merges below a B.
+                Tact is one MCP server that coaches whatever model you use. It learns your rules and your stack,
+                challenges weak plans, keeps the thread across sessions, remembers its mistakes, and won&apos;t call a
+                page done until it grades B or better on {AUDIT_RULE_COUNT} checks. Free to start, ${PLANS.pro.priceMonthly} a
+                month after.
               </p>
 
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -312,6 +346,27 @@ export default function HomePage() {
               No invented logos, no testimonial we have not earned. The proof is the dataset: deterministic output,
               measured contrast, and one cacheable answer per brief.
             </p>
+          </div>
+        </section>
+
+        {/* What the coach does */}
+        <section id="coach" className="scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
+          <div className="container-page">
+            <p className="eyebrow">What it does for your agent</p>
+            <h2 className="mt-4 max-w-[24ch] text-h2 text-ink">The model is smart. Tact makes it tactical.</h2>
+            <p className="mt-4 max-w-prose text-muted">
+              A model starts every session knowing nothing about you and stops when it thinks it is done. Tact fixes
+              both, in Claude Code, Cursor, Codex or anything else that speaks MCP.
+            </p>
+            <ul className="mt-10 grid gap-px border border-line/50 bg-line/50 sm:grid-cols-2 lg:grid-cols-3">
+              {COACH.map((item) => (
+                <li key={item.title} className="bg-background p-6">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">{item.tool}</p>
+                  <h3 className="mt-3 font-heading text-xl leading-snug text-ink">{item.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">{item.body}</p>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 

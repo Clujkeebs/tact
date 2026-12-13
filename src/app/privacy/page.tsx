@@ -127,6 +127,13 @@ export default function PrivacyPage() {
                 them all.
               </li>
               <li>
+                <strong className="text-ink">Memory.</strong> When your agent calls remember, the sentence it sends (a
+                rule, preference, tool choice, brand fact, permission or lesson) is stored with your account so future
+                sessions start with it. When a mission step is reported failed or blocked, the one-line reason is saved
+                as a lesson. Memories are private to your account, never used across accounts, and kept for a year
+                after the last change. The forget tool removes one or all, and deleting your account removes them all.
+              </li>
+              <li>
                 <strong className="text-ink">Waitlist and contact forms.</strong> If you join the paid-plan waitlist we
                 store your email and the plan you chose, and email you once when checkout opens. If you write to us we
                 store your name, email, topic and message to reply. Neither is used for marketing lists.

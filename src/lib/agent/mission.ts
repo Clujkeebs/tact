@@ -359,6 +359,8 @@ export const MISSION_RULES = [
   "Stay on the current step. Do not start the next one, summarise early or hand work back to the user until next_step tells you to.",
   "Protect the thread: call save_checkpoint (with this mission token) after each milestone, and load_checkpoint first if your context was compacted or the session is new.",
   "Report honestly: outcome failed is useful, it is how Tact learns which skills work.",
+  "Learn the user: apply the memory briefing, and call remember when they state a rule, preference, tool choice or brand fact, or when you find the cause of a failure (kind lesson).",
+  "Think past the literal ask: before a plan of more than three steps or anything risky, call review_plan and fix its must_fix gaps.",
 ];
 
 // ---------------------------------------------------------------- token
@@ -388,6 +390,17 @@ function decode(token: string): MissionState {
     return TokenSchema.parse(JSON.parse(Buffer.from(token.slice(3), "base64url").toString("utf8")));
   } catch {
     throw new ValidationError("mission token is damaged. Pass the exact token from the last response, or start_mission again.", null);
+  }
+}
+
+/** Where a mission is, for callers that record what happened on a step. Null for a bad or finished token. */
+export function missionPosition(token: string): { kind: MissionKind; goal: string; step: string } | null {
+  try {
+    const state = decode(token);
+    const step = PLANS[state.k][state.i];
+    return step ? { kind: state.k, goal: state.g, step: step.id } : null;
+  } catch {
+    return null;
   }
 }
 
