@@ -4,6 +4,21 @@
 
 Product changes to Tact, newest first. Also at /changelog and /changelog.xml.
 
+## 2026-12-13 — Mission mode, 200+ skills and MCP research
+
+Give your agent a goal and Tact walks it through the job one checked step at a time, with a skills library, live MCP server search and source checking built in.
+
+### Added
+
+- Mission mode: start_mission turns a goal into a short plan and returns the first step with its tools, skills and a check. The agent does the step and calls next_step with the outcome; each reply is its next instruction, so it keeps working until the mission is complete. A failed step gets one retry with a different approach; a blocked step stops with one clear question for you. Also available as the mission_mode prompt.
+- A skills library of over 200 playbooks across design, copy, conversion, accessibility, performance, SEO, motion, brand, research, launch, app UI, docs, email, pricing, security, testing and deployment, plus every section of Tact's proven page layouts. Search with find_skills, read with get_skill.
+- find_mcp_servers searches the official MCP Registry live when your agent needs a capability it does not have, and checks every result: active, source repository, remote endpoint or package, updated in the last year, with a trust level and a link to the registry entry.
+- check_sources fetches up to five public pages and confirms the exact quote a claim relies on is really there, so agents state outside facts only when the source checks out.
+
+### Improved
+
+- Skills learn from outcomes: when agents report which skills they used and whether the step worked, find_skills ranks the ones that keep working higher. Only skill ids and counts are kept, never your project.
+
 ## 2026-12-09 — 1,152 audited templates, Studio and remix
 
 A browsable library of finished pages, a shared workspace where you and your agent edit the same page, and a remix that rebuilds an existing site in a new style.

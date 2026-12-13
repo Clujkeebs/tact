@@ -69,6 +69,42 @@ const LOOP_STEP =
 
 export const PROMPTS: WorkflowPrompt[] = [
   {
+    name: "mission_mode",
+    title: "Mission mode: plan, do, check, repeat",
+    description:
+      "Hand Tact any goal. It plans concrete steps and feeds you one at a time with tools, skills and a check; you keep going until it reports complete, asking the user only when blocked.",
+    category: "loop",
+    arguments: [
+      { name: "goal", description: "The job, in your words", required: true, example: "build a waitlist page for my coffee subscription app" },
+    ],
+    tools: ["start_mission", "next_step", "find_skills", "get_skill", "find_mcp_servers", "check_sources"],
+    render: (args) =>
+      lines([
+        "## Mission mode",
+        `**Goal:** ${clean(args.goal) ?? "TODO: state the goal"}`,
+        "",
+        section(
+          "Loop",
+          [
+            "Call `start_mission` with the goal. Read `step`: what to do, the tools, the skills and the check.",
+            "Read each listed skill with `get_skill` if you have not used it before; use `find_skills` when you need a playbook the step did not list.",
+            "Do the step. Run its check yourself.",
+            "Call `next_step` with the `mission` token, `outcome` (done, failed, blocked or skipped), a one-line `note` and `skills_used`.",
+            "Follow `next` in the reply exactly. Repeat until `status` is `complete`, then send the final report.",
+          ],
+          true,
+        ),
+        "",
+        section("Rules", [
+          "Do not stop to ask permission for reversible work. Ask the user only when `status` is `needs_user`, and ask everything you need at once.",
+          "Before stating any outside fact, confirm it with `check_sources` and cite the URL.",
+          "When you lack a capability, call `find_mcp_servers`, recommend the best-checked server, and wait for the user before connecting it.",
+          "Report failures honestly; Tact uses them to rank skills.",
+          ...RULES,
+        ]),
+      ]),
+  },
+  {
     name: "build_landing_page",
     title: "Build a landing page that converts",
     description:

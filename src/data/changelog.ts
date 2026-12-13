@@ -16,6 +16,34 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-13",
+    title: "Mission mode, 200+ skills and MCP research",
+    summary:
+      "Give your agent a goal and Tact walks it through the job one checked step at a time, with a skills library, live MCP server search and source checking built in.",
+    changes: [
+      {
+        kind: "added",
+        text: "Mission mode: start_mission turns a goal into a short plan and returns the first step with its tools, skills and a check. The agent does the step and calls next_step with the outcome; each reply is its next instruction, so it keeps working until the mission is complete. A failed step gets one retry with a different approach; a blocked step stops with one clear question for you. Also available as the mission_mode prompt.",
+      },
+      {
+        kind: "added",
+        text: "A skills library of over 200 playbooks across design, copy, conversion, accessibility, performance, SEO, motion, brand, research, launch, app UI, docs, email, pricing, security, testing and deployment, plus every section of Tact's proven page layouts. Search with find_skills, read with get_skill.",
+      },
+      {
+        kind: "added",
+        text: "find_mcp_servers searches the official MCP Registry live when your agent needs a capability it does not have, and checks every result: active, source repository, remote endpoint or package, updated in the last year, with a trust level and a link to the registry entry.",
+      },
+      {
+        kind: "added",
+        text: "check_sources fetches up to five public pages and confirms the exact quote a claim relies on is really there, so agents state outside facts only when the source checks out.",
+      },
+      {
+        kind: "improved",
+        text: "Skills learn from outcomes: when agents report which skills they used and whether the step worked, find_skills ranks the ones that keep working higher. Only skill ids and counts are kept, never your project.",
+      },
+    ],
+  },
+  {
     date: "2026-12-09",
     title: "1,152 audited templates, Studio and remix",
     summary:

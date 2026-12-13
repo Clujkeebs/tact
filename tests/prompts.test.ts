@@ -11,6 +11,7 @@ import { buildReprompt } from "../src/lib/prompts/reprompt";
 import { SAVED_PROMPT_LIMIT, SavedPromptInput } from "../src/lib/prompts/saved";
 import { LocalStore } from "../src/lib/store/local";
 import { TOOLS, isToolName } from "../src/lib/tools";
+import { WORKSPACE_TOOL_NAMES } from "../src/lib/mcp/workspace-catalogue";
 import { auditPage } from "../src/lib/tools/audit-page";
 import type { ExecutionResult } from "../src/lib/tools/execute";
 
@@ -54,7 +55,8 @@ describe("workflow prompt library", () => {
     for (const prompt of PROMPTS) {
       expect(prompt.description.length).toBeGreaterThan(40);
       expect(prompt.arguments.some((arg) => arg.required)).toBe(true);
-      for (const tool of prompt.tools) expect(isToolName(tool), `${prompt.name}: ${tool}`).toBe(true);
+      for (const tool of prompt.tools)
+        expect(isToolName(tool) || (WORKSPACE_TOOL_NAMES as readonly string[]).includes(tool), `${prompt.name}: ${tool}`).toBe(true);
     }
   });
 

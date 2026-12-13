@@ -12,6 +12,13 @@ import { workspaceToolMeta, WORKSPACE_TOOL_NAMES } from "./workspace-catalogue";
 import { searchLibrary } from "../templates/library";
 import { PAGE_KINDS } from "../templates/types";
 import { UsageLimitError } from "../usage";
+import { RateLimitError } from "../errors";
+import { checkRateLimit } from "../ratelimit";
+import { NextStepInput, StartMissionInput, nextStep, startMission, MISSION_KINDS } from "../agent/mission";
+import { getSkill, searchSkills, skillCategories, SKILLS } from "../agent/skills";
+import { readSkillStats, recordSkillOutcome } from "../agent/learning";
+import { findMcpServers } from "../agent/mcp-registry";
+import { checkSources } from "../agent/sources";
 import type { Store } from "../store/types";
 import type { Plan, SavedPromptRecord } from "../types";
 
@@ -49,6 +56,8 @@ Use it before writing UI:
 6. verify_fix after applying them, comparing the previous deployment or saved HTML with the current page.
 
 To build a page together with the user, use the Studio workspace tools: list_templates to find a starting point, create_project (or remix_site for an existing URL), then update_project with small patches — the user watches each change live in Tact Studio and can edit at the same time. export_project returns the finished HTML.
+
+Mission mode: for any multi-step job, call start_mission with the goal. Do the step it returns, run its check, then call next_step with the mission token, the outcome and the skills you used. Each reply is your next instruction: keep going without waiting for the user until status is complete, retry once when told to, and ask the user only when status is needs_user. find_skills and get_skill give you 200+ playbooks; find_mcp_servers finds MCP servers in the official registry when you lack a capability; check_sources confirms outside facts before you state them.
 
 For a whole job, start from a prompt (prompts/list): build_landing_page, waitlist_page, redesign_page, fix_audit_findings, brand_system or conversion_copy. Each names the tools to call in order and a definition of done.
 After audit_page or verify_fix, read meta.reprompt in the response (or use the reprompt prompt): it lists what to fix next, how to check it, and when to stop. Follow its status: done = report and stop, retry = fix and verify again, revert = undo the last change, escalate = stop and tell the user.
@@ -136,6 +145,7 @@ export function createTactMcpServer(context: McpContext): McpServer {
   }
 
   registerWorkspaceTools(server, context);
+  registerMissionTools(server, context);
 
   for (const prompt of PROMPTS) {
     const argsSchema: Record<string, z.ZodString | z.ZodOptional<z.ZodString>> = {};
@@ -316,6 +326,130 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
     wrap("export_project", async (args: { project_id: string }) => {
       const project = await requireProject(context.store, context.userId, args.project_id);
       return ok({ project_id: project.id, version: project.version, html: projectHtml(project) });
+    }),
+  );
+}
+
+function limited(key: string, limit: number, label: string) {
+  const rate = checkRateLimit(key, limit, 60 * 60_000);
+  if (!rate.allowed) {
+    throw new RateLimitError(`That's ${limit} ${label} this hour; try again in ${Math.ceil(rate.retryAfterSeconds / 60)} minutes.`, rate.retryAfterSeconds);
+  }
+}
+
+/** Mission mode, skills, MCP research and source checks: unmetered, rate-limited where they reach the network. */
+function registerMissionTools(server: McpServer, context: McpContext) {
+  const wrap =
+    <A,>(name: string, fn: (args: A) => Promise<unknown> | unknown) =>
+    async (args: A) => {
+      try {
+        return ok(await fn(args));
+      } catch (error) {
+        return { isError: true, content: [{ type: "text" as const, text: JSON.stringify(errorPayload(name, error)) }] };
+      }
+    };
+  const local = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+  const web = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
+
+  server.registerTool(
+    "start_mission",
+    { ...workspaceToolMeta("start_mission"), inputSchema: StartMissionInput.shape, annotations: local },
+    wrap("start_mission", async (args: { goal: string; kind?: (typeof MISSION_KINDS)[number] }) =>
+      startMission(args, await readSkillStats(context.store)),
+    ),
+  );
+
+  server.registerTool(
+    "next_step",
+    { ...workspaceToolMeta("next_step"), inputSchema: NextStepInput.shape, annotations: { ...local, idempotentHint: false } },
+    wrap("next_step", async (args: { mission: string; outcome: "done" | "failed" | "blocked" | "skipped"; note?: string; skills_used?: string[] }) => {
+      const result = nextStep(args);
+      if ((args.outcome === "done" || args.outcome === "failed") && args.skills_used?.length) {
+        const recorded = await recordSkillOutcome(context.store, args.skills_used, args.outcome === "done");
+        return { ...result, learning: { outcome: args.outcome, recorded } };
+      }
+      return result;
+    }),
+  );
+
+  server.registerTool(
+    "find_skills",
+    {
+      ...workspaceToolMeta("find_skills"),
+      inputSchema: {
+        query: z.string().trim().max(200).default("").describe("What you are about to do, e.g. 'pricing page copy' or 'fix low contrast'"),
+        category: z.string().max(40).optional().describe("Limit to one category; leave out to search all"),
+        limit: z.number().int().min(1).max(25).default(8),
+      },
+      annotations: local,
+    },
+    wrap("find_skills", async (args: { query?: string; category?: string; limit?: number }) => {
+      const stats = await readSkillStats(context.store);
+      const results = searchSkills(args.query ?? "", { category: args.category, limit: args.limit ?? 8, stats });
+      return {
+        total_skills: SKILLS.length,
+        categories: skillCategories(),
+        skills: results.map((entry) => ({
+          id: entry.skill.id,
+          category: entry.skill.category,
+          title: entry.skill.title,
+          when: entry.skill.when,
+          success_rate: entry.success_rate,
+          uses: entry.uses,
+        })),
+        next: "Call get_skill with an id to read its steps and check.",
+      };
+    }),
+  );
+
+  server.registerTool(
+    "get_skill",
+    { ...workspaceToolMeta("get_skill"), inputSchema: { id: z.string().max(120) }, annotations: local },
+    wrap("get_skill", async (args: { id: string }) => {
+      const skill = getSkill(args.id);
+      if (!skill) throw new ApiError(404, "not_found", `No skill "${args.id}". Search with find_skills.`);
+      const stats = (await readSkillStats(context.store))[skill.id];
+      return { skill, outcomes: stats ?? { wins: 0, losses: 0 } };
+    }),
+  );
+
+  server.registerTool(
+    "find_mcp_servers",
+    {
+      ...workspaceToolMeta("find_mcp_servers"),
+      inputSchema: {
+        query: z.string().trim().min(2).max(80).describe("The capability you need, e.g. 'postgres', 'figma', 'stripe', 'email'"),
+        limit: z.number().int().min(1).max(50).default(15),
+        remote_only: z.boolean().default(false).describe("Only servers with a hosted remote endpoint"),
+      },
+      annotations: web,
+    },
+    wrap("find_mcp_servers", async (args: { query: string; limit?: number; remote_only?: boolean }) => {
+      limited(`mcp-registry:${context.userId}`, context.admin ? 600 : 60, "MCP searches");
+      return findMcpServers(args, { store: context.store, now: context.now });
+    }),
+  );
+
+  server.registerTool(
+    "check_sources",
+    {
+      ...workspaceToolMeta("check_sources"),
+      inputSchema: {
+        sources: z
+          .array(
+            z.object({
+              url: z.string().url().max(2048),
+              quote: z.string().trim().min(3).max(500).optional().describe("Exact words the claim relies on"),
+            }),
+          )
+          .min(1)
+          .max(5),
+      },
+      annotations: web,
+    },
+    wrap("check_sources", async (args: { sources: { url: string; quote?: string }[] }) => {
+      limited(`sources:${context.userId}`, context.admin ? 300 : 30, "source checks");
+      return checkSources(args, { now: context.now });
     }),
   );
 }

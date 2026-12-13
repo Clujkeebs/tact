@@ -47,6 +47,41 @@ export const WORKSPACE_TOOL_CATALOGUE = [
     description:
       "The finished page as one self-contained HTML document (inline CSS, Google Fonts link, no JavaScript). Write it to the user's codebase or hand it to a host.",
   },
+  {
+    name: "start_mission",
+    title: "Start mission mode",
+    description:
+      "Turn a goal (\"build a waitlist page for my coffee app\", \"find an MCP for Postgres\") into a short plan of concrete steps and get the first one, with the tools to call, the skills to follow and a check. Then do the step and call next_step: every reply is your next instruction, so you keep going until the mission is complete. Free.",
+  },
+  {
+    name: "next_step",
+    title: "Report a step and get the next one",
+    description:
+      "Pass the mission token, the outcome (done, failed, blocked, skipped), a one-line note and the skill ids you used. Returns the next step, a retry with a different approach after a failure, a question for the user when blocked, or the final summary. Reported outcomes train skill ranking. Free.",
+  },
+  {
+    name: "find_skills",
+    title: "Search the skills library",
+    description:
+      "Search 200+ playbooks for design, copy, conversion, accessibility, performance, SEO, motion, brand, research, launch, app UI, docs, email, pricing, security, testing, deployment and every section of Tact's proven page layouts. Ranked by match and by how often agents reported each skill worked. Free.",
+  },
+  {
+    name: "get_skill",
+    title: "Read a skill",
+    description: "One skill's steps, the check that proves it worked, and the Tact tools it uses. Free.",
+  },
+  {
+    name: "find_mcp_servers",
+    title: "Find MCP servers for a capability",
+    description:
+      "Search the official MCP Registry live for servers that add a capability (database, payments, design files, email, analytics...). Each result is checked: active, source repository, remote endpoint or package, updated in the last year, with a trust level and a link to its registry entry. Recommend; never connect one without the user's go-ahead. 60 per hour.",
+  },
+  {
+    name: "check_sources",
+    title: "Check sources before stating facts",
+    description:
+      "Fetch up to 5 public pages and confirm each exact quote appears on the page. Returns confirmed, quote_not_found, reachable, unreachable or blocked per source. Only state outside facts whose source is confirmed. 30 per hour.",
+  },
 ] as const;
 
 export type WorkspaceToolName = (typeof WORKSPACE_TOOL_CATALOGUE)[number]["name"];
