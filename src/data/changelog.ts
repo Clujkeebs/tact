@@ -26,6 +26,10 @@ export const CHANGELOG: ChangelogEntry[] = [
         text: "Sign in instead of pasting a key: the MCP endpoint now supports OAuth 2.1 (authorization code with PKCE, dynamic client registration, discovery at /.well-known/oauth-protected-resource). Add the /mcp URL as a connector in a client that supports sign-in, approve it on Tact, and you are connected. Connected apps are listed on the dashboard and can be disconnected at once. API keys work exactly as before.",
       },
       {
+        kind: "improved",
+        text: "Missions no longer accept an unchanged retry. A failed step needs a one-line reason; the same failure twice stops and asks you, and a different failure earns one more attempt aimed at the new problem.",
+      },
+      {
         kind: "fixed",
         text: "After signing in from a page that asked you to (Studio, an app approval), you now return to that page instead of the dashboard.",
       },

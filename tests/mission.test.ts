@@ -158,16 +158,31 @@ describe("mission mode", () => {
     expect(ok.status).toBe("in_progress");
   });
 
-  it("retries once with a different approach, then hands over to the user", () => {
+  it("stops an unchanged retry after the same failure twice", () => {
     const { mission } = startMission({ goal: "improve my page", kind: "improve" });
     const first = nextStep({ mission, outcome: "failed", note: "audit timed out" });
     expect(first.status).toBe("retry");
-    expect(first.retry_hint).toBeTruthy();
-    const second = nextStep({ mission: first.mission, outcome: "failed" });
+    expect(first.retry_hint).toContain("change one thing");
+    const second = nextStep({ mission: first.mission, outcome: "failed", note: "Audit timed out." });
     expect(second.status).toBe("needs_user");
+    expect(second.ask_user).toContain("the same way twice");
     const skipped = nextStep({ mission: second.mission, outcome: "skipped" });
     expect(skipped.status).toBe("in_progress");
     expect(skipped.step?.number).toBe(2);
+  });
+
+  it("allows one more attempt when the failure changed, and asks for a reason when none is given", () => {
+    const { mission } = startMission({ goal: "improve my page", kind: "improve" });
+    const noReason = nextStep({ mission, outcome: "failed" });
+    expect(noReason.status).toBe("retry");
+    expect(noReason.retry_hint).toContain("Say what failed");
+    const first = nextStep({ mission: noReason.mission, outcome: "failed", note: "audit timed out" });
+    const second = nextStep({ mission: first.mission, outcome: "failed", note: "page returned 404 after redeploy" });
+    expect(second.status).toBe("retry");
+    expect(second.retry_hint).toContain("different failure");
+    const third = nextStep({ mission: second.mission, outcome: "failed", note: "robots.txt blocks the audit fetch" });
+    expect(third.status).toBe("needs_user");
+    expect(third.ask_user).toContain("failed 3 times");
   });
 
   it("asks the user when blocked and rejects a forged token", () => {

@@ -377,6 +377,8 @@ const TokenSchema = z.object({
   q: z.enum(GRADE_ORDER).optional(),
   /** Gated steps that were skipped below the bar. */
   x: z.array(z.string().max(20)).max(20).optional(),
+  /** Fingerprint of the last failure on the current step, to spot an unchanged retry. */
+  f: z.string().max(60).optional(),
 });
 type MissionState = z.infer<typeof TokenSchema>;
 
@@ -536,6 +538,13 @@ export interface NextStepResult {
   learning?: { outcome: string; skills: string[] };
 }
 
+/** Failed attempts allowed on one step when each failure is different. The same failure twice stops at two. */
+const FAILURE_ATTEMPTS = 3;
+
+function failureFingerprint(note: string): string {
+  return note.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 60);
+}
+
 export function nextStep(rawInput: NextStepInput): NextStepResult {
   const input = NextStepInput.parse(rawInput);
   const state = decode(input.mission);
@@ -573,15 +582,28 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
     (input.outcome === "done" ? next.d : next.s).push(current.id);
     next.i += 1;
     next.a = 0;
+    delete next.f;
     status = next.i >= plan.length ? "complete" : "in_progress";
+  } else if (input.outcome === "failed" && (input.note ?? "").length < 10) {
+    // A failure with no reason teaches nothing and cannot be told apart from the next one.
+    status = "retry";
+    retryHint = `Say what failed on "${current.id}" in note (the error, or what did not happen), then call next_step again. This did not count as an attempt.`;
   } else if (input.outcome === "failed") {
+    const fingerprint = failureFingerprint(input.note ?? "");
+    const sameAsBefore = state.f !== undefined && state.f === fingerprint;
     next.a += 1;
+    next.f = fingerprint;
     if (next.a < 2) {
       status = "retry";
-      retryHint = current.fallback;
+      retryHint = `${current.fallback} Do not repeat the same attempt: change one thing first (a different tool, a smaller scope, different input) and say what you changed in the note.`;
+    } else if (!sameAsBefore && next.a < FAILURE_ATTEMPTS) {
+      status = "retry";
+      retryHint = `A different failure this time, so the new approach got further. One more attempt: fix "${input.note}" specifically. ${current.fallback}`;
     } else {
       status = "needs_user";
-      question = `Step "${current.id}" failed twice${input.note ? ` (${input.note})` : ""}. Tell the user what you tried and ask how to proceed, or call next_step with outcome "skipped" to move on.`;
+      question = sameAsBefore
+        ? `Step "${current.id}" failed the same way twice (${input.note}): the approach did not change. Tell the user what you tried and ask how to proceed, or call next_step with outcome "skipped" to move on.`
+        : `Step "${current.id}" failed ${next.a} times (last: ${input.note}). Tell the user what you tried and ask how to proceed, or call next_step with outcome "skipped" to move on.`;
     }
   } else {
     status = "needs_user";

@@ -25,6 +25,7 @@ Give your agent a goal and Tact walks it through the job one checked step at a t
 
 ### Improved
 
+- Missions no longer accept an unchanged retry. A failed step needs a one-line reason; the same failure twice stops and asks you, and a different failure earns one more attempt aimed at the new problem.
 - Lower prices: Pro is now $7 a month for 2,000 calls and Builder $19 a month for 10,000 calls. Free still includes 50 calls.
 - Faster pages: the stylesheet is inlined and the hero text paints immediately instead of fading in.
 - Skills learn from outcomes: when agents report which skills they used and whether the step worked, find_skills ranks the ones that keep working higher. Only skill ids and counts are kept, never your project.
