@@ -74,13 +74,13 @@ export const WORKSPACE_TOOL_CATALOGUE = [
     name: "find_mcp_servers",
     title: "Find MCP servers for a capability",
     description:
-      "Search the official MCP Registry live for servers that add a capability (database, payments, design files, email, analytics...). Each result is checked: active, source repository, remote endpoint or package, updated in the last year, with a trust level and a link to its registry entry. Recommend; never connect one without the user's go-ahead. 60 per hour.",
+      "Search the official MCP Registry live for servers that add a capability (database, payments, design files, email, analytics...). Each result is checked: active, source repository, remote endpoint or package, updated in the last year, with a trust level and a link to its registry entry. Recommend; never connect one without the user's go-ahead. 20 per hour on Free, 60 on Pro, 300 on Builder.",
   },
   {
     name: "check_sources",
     title: "Check sources before stating facts",
     description:
-      "Fetch up to 5 public pages and confirm each exact quote appears on the page. Returns confirmed, quote_not_found, reachable, unreachable or blocked per source. Only state outside facts whose source is confirmed. 30 per hour.",
+      "Fetch up to 5 public pages and confirm each exact quote appears on the page. Returns confirmed, quote_not_found, reachable, unreachable or blocked per source. Only state outside facts whose source is confirmed. 10 per hour on Free, 30 on Pro, 150 on Builder.",
   },
 ] as const;
 

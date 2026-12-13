@@ -18,6 +18,8 @@ export interface PlanLimits {
   priority: boolean;
   tagline: string;
   features: string[];
+  /** Hourly caps for the network-reaching research tools (find_mcp_servers, check_sources). */
+  research: { mcpSearchesPerHour: number; sourceChecksPerHour: number };
 }
 
 export const PLANS: Record<Plan, PlanLimits> = {
@@ -32,9 +34,11 @@ export const PLANS: Record<Plan, PlanLimits> = {
     features: [
       "50 calls / month",
       "All tools",
+      "Mission mode + 200+ skills, unmetered",
       "Full JSON + MCP access",
       "Community support",
     ],
+    research: { mcpSearchesPerHour: 20, sourceChecksPerHour: 10 },
   },
   pro: {
     id: "pro",
@@ -47,9 +51,12 @@ export const PLANS: Record<Plan, PlanLimits> = {
     features: [
       "2,000 calls / month",
       "All tools",
+      "Mission mode + 200+ skills, unmetered",
+      "60 MCP searches + 30 source checks / hour",
       "Cache hits are free",
       "Email support, 2 business days",
     ],
+    research: { mcpSearchesPerHour: 60, sourceChecksPerHour: 30 },
   },
   builder: {
     id: "builder",
@@ -63,7 +70,10 @@ export const PLANS: Record<Plan, PlanLimits> = {
       "10,000 calls / month",
       "Priority rate limit (300/min) + support",
       "All tools, all endpoints",
+      "Mission mode + 200+ skills, unmetered",
+      "300 MCP searches + 150 source checks / hour",
     ],
+    research: { mcpSearchesPerHour: 300, sourceChecksPerHour: 150 },
   },
 };
 

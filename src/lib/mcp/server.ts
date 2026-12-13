@@ -14,6 +14,7 @@ import { PAGE_KINDS } from "../templates/types";
 import { UsageLimitError } from "../usage";
 import { RateLimitError } from "../errors";
 import { checkRateLimit } from "../ratelimit";
+import { planLimits } from "../plans";
 import { NextStepInput, StartMissionInput, nextStep, startMission, MISSION_KINDS } from "../agent/mission";
 import { getSkill, searchSkills, skillCategories, SKILLS } from "../agent/skills";
 import { readSkillStats, recordSkillOutcome } from "../agent/learning";
@@ -330,10 +331,16 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
   );
 }
 
-function limited(key: string, limit: number, label: string) {
-  const rate = checkRateLimit(key, limit, 60 * 60_000);
+function limited(context: McpContext, kind: "mcpSearchesPerHour" | "sourceChecksPerHour", label: string) {
+  const limit = context.admin ? 1000 : planLimits(context.plan).research[kind];
+  const rate = checkRateLimit(`${kind}:${context.userId}`, limit, 60 * 60_000);
   if (!rate.allowed) {
-    throw new RateLimitError(`That's ${limit} ${label} this hour; try again in ${Math.ceil(rate.retryAfterSeconds / 60)} minutes.`, rate.retryAfterSeconds);
+    const upgrade =
+      context.admin || context.plan === "builder" ? "" : ` Higher plans allow more: ${context.appUrl.replace(/\/$/, "")}/pricing`;
+    throw new RateLimitError(
+      `That's ${limit} ${label} this hour; try again in ${Math.ceil(rate.retryAfterSeconds / 60)} minutes.${upgrade}`,
+      rate.retryAfterSeconds,
+    );
   }
 }
 
@@ -425,7 +432,7 @@ function registerMissionTools(server: McpServer, context: McpContext) {
       annotations: web,
     },
     wrap("find_mcp_servers", async (args: { query: string; limit?: number; remote_only?: boolean }) => {
-      limited(`mcp-registry:${context.userId}`, context.admin ? 600 : 60, "MCP searches");
+      limited(context, "mcpSearchesPerHour", "MCP searches");
       return findMcpServers(args, { store: context.store, now: context.now });
     }),
   );
@@ -448,7 +455,7 @@ function registerMissionTools(server: McpServer, context: McpContext) {
       annotations: web,
     },
     wrap("check_sources", async (args: { sources: { url: string; quote?: string }[] }) => {
-      limited(`sources:${context.userId}`, context.admin ? 300 : 30, "source checks");
+      limited(context, "sourceChecksPerHour", "source checks");
       return checkSources(args, { now: context.now });
     }),
   );

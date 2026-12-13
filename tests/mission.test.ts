@@ -232,3 +232,28 @@ describe("mission tools over MCP", () => {
     }
   });
 });
+
+describe("research limits by plan", () => {
+  it("caps free accounts lower and points them at pricing", async () => {
+    resetRateLimits();
+    const store = await freshStore();
+    const user = await store.upsertUser({ email: "limits@example.com" });
+    const server = createTactMcpServer({ store, userId: user.id, apiKeyId: null, plan: "free", appUrl: "https://tact.example" });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "1.0.0" });
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+    try {
+      let last: Awaited<ReturnType<typeof client.callTool>> | undefined;
+      // Loopback URLs are refused before any network call, so these are cheap.
+      for (let i = 0; i < 11; i += 1) {
+        last = await client.callTool({ name: "check_sources", arguments: { sources: [{ url: "http://127.0.0.1/" }] } });
+      }
+      const body = JSON.parse((last!.content as { text: string }[])[0].text);
+      expect(body.error.code).toBe("rate_limited");
+      expect(body.error.message).toContain("https://tact.example/pricing");
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+});
