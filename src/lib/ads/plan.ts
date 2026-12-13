@@ -8,9 +8,9 @@
  * no credentials in the repository, and the first launch is a documented manual
  * import (see ADS_PLAYBOOK.md).
  *
- * Budget discipline is the point. At $9–29/month, a paid signup that costs $100
- * does not clear a three-month payback on Pro (11 months at $9); only a Builder
- * account does (3.4 months). The plan therefore caps the whole test at $150, runs
+ * Budget discipline is the point. At $7–19/month, a paid signup that costs $100
+ * does not clear a three-month payback on Pro (about 14 months at $7) or Builder
+ * (about 5 months); only a CAC near $60 on Builder does. The plan therefore caps the whole test at $150, runs
  * two channels that can produce developer traffic, and stops rather than
  * "optimising" spend it cannot justify.
  */

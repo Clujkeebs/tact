@@ -79,7 +79,7 @@ function opengraphImage() {
               textTransform: "uppercase",
             }}
           >
-            Design judgement for coding agents
+            The coach for coding agents
           </div>
           <div
             style={{
@@ -90,7 +90,7 @@ function opengraphImage() {
               maxWidth: 900,
             }}
           >
-            Your agent can build a page. Give it taste.
+            Your agent builds fast. Tact makes it lock in.
           </div>
         </div>
 
@@ -109,9 +109,8 @@ function opengraphImage() {
           <div style={{ display: "flex", gap: 28 }}>
             <span>Mission mode</span>
             <span>200+ skills</span>
-            <span>Design</span>
-            <span>Copy</span>
-            <span>Audit</span>
+            <span>Design spec</span>
+            <span>Quality gate</span>
           </div>
           <div style={{ display: "flex", color: roles.text }}>
             Free to start · 50 calls

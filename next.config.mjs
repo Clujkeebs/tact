@@ -2,6 +2,9 @@
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Inline the (Tailwind, ~50 KB) stylesheet: most visitors are first-time
+  // visitors from links and ads, and this removes the render-blocking request.
+  experimental: { inlineCss: true },
   serverExternalPackages: ["cheerio", "@modelcontextprotocol/sdk"],
   // `pg` loads its Workers socket (pg-cloudflare) through a `workerd` export
   // condition the tracer cannot see; without this the Freebuff Sites bundle

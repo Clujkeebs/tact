@@ -91,7 +91,12 @@ describe("mission mode", () => {
     let token = started.mission;
     const total = started.step.of;
     for (let n = 1; n < total; n += 1) {
-      const reply = nextStep({ mission: token, outcome: "done", skills_used: ["agent.mission"] });
+      const reply = nextStep({
+        mission: token,
+        outcome: "done",
+        skills_used: ["agent.mission"],
+        evidence: { grade: "A", verdict: "improved" },
+      });
       expect(reply.status).toBe("in_progress");
       expect(reply.step?.number).toBe(n + 1);
       token = reply.mission;
@@ -99,6 +104,58 @@ describe("mission mode", () => {
     const last = nextStep({ mission: token, outcome: "done" });
     expect(last.status).toBe("complete");
     expect(last.summary?.done).toHaveLength(total);
+    expect(last.summary?.best_grade).toBe("A");
+  });
+
+  it("holds a quality-gated step until the audit grade reaches B", () => {
+    const { mission } = startMission({ goal: "improve my page", kind: "improve" });
+    // audit, research, fix -> the gated verify step
+    let token = mission;
+    for (let n = 0; n < 3; n += 1) token = nextStep({ mission: token, outcome: "done" }).mission;
+    const noEvidence = nextStep({ mission: token, outcome: "done" });
+    expect(noEvidence.status).toBe("retry");
+    expect(noEvidence.step?.id).toBe("verify");
+    expect(noEvidence.step?.gate).toContain("Quality gate");
+    expect(noEvidence.retry_hint).toContain("evidence.grade");
+
+    const low = nextStep({ mission: noEvidence.mission, outcome: "done", evidence: { grade: "C", score: 74 } });
+    expect(low.status).toBe("retry");
+    expect(low.retry_hint).toContain("below B");
+    const cantSkip = nextStep({ mission: low.mission, outcome: "skipped" });
+    expect(cantSkip.status).toBe("retry");
+    expect(cantSkip.retry_hint).toContain("cannot be skipped");
+
+    const passed = nextStep({ mission: low.mission, outcome: "done", evidence: { grade: "B", score: 84 } });
+    expect(passed.status).toBe("in_progress");
+    expect(passed.step?.id).toBe("report");
+  });
+
+  it("hands a page stuck below the bar to the user and records the skipped gate", () => {
+    const { mission } = startMission({ goal: "improve my page", kind: "improve" });
+    let token = mission;
+    for (let n = 0; n < 3; n += 1) token = nextStep({ mission: token, outcome: "done" }).mission;
+    let reply = nextStep({ mission: token, outcome: "done", evidence: { grade: "D" } });
+    reply = nextStep({ mission: reply.mission, outcome: "done", evidence: { grade: "D" } });
+    reply = nextStep({ mission: reply.mission, outcome: "done", evidence: { grade: "C" } });
+    expect(reply.status).toBe("needs_user");
+    const skipped = nextStep({ mission: reply.mission, outcome: "skipped" });
+    const done = nextStep({ mission: skipped.mission, outcome: "done" });
+    expect(done.status).toBe("complete");
+    expect(done.summary?.gates_not_met).toEqual(["verify"]);
+    expect(done.summary?.best_grade).toBe("C");
+  });
+
+  it("gates a redesign comparison on the verify_fix verdict", () => {
+    const { mission } = startMission({ goal: "redesign my site", kind: "redesign" });
+    let token = mission;
+    const plan = missionPlan("redesign");
+    const compareIndex = plan.findIndex((step) => step.id === "compare");
+    for (let n = 0; n < compareIndex; n += 1) token = nextStep({ mission: token, outcome: "done", evidence: { grade: "A" } }).mission;
+    const regressed = nextStep({ mission: token, outcome: "done", evidence: { verdict: "regressed" } });
+    expect(regressed.status).toBe("retry");
+    expect(regressed.retry_hint).toContain("regressed");
+    const ok = nextStep({ mission: regressed.mission, outcome: "done", evidence: { verdict: "improved" } });
+    expect(ok.status).toBe("in_progress");
   });
 
   it("retries once with a different approach, then hands over to the user", () => {

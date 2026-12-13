@@ -57,7 +57,7 @@ export const WORKSPACE_TOOL_CATALOGUE = [
     name: "next_step",
     title: "Report a step and get the next one",
     description:
-      "Pass the mission token, the outcome (done, failed, blocked, skipped), a one-line note and the skill ids you used. Returns the next step, a retry with a different approach after a failure, a question for the user when blocked, or the final summary. Reported outcomes train skill ranking. Free.",
+      "Pass the mission token, the outcome (done, failed, blocked, skipped), a one-line note, the skill ids you used and, on quality-gated steps, evidence (the audit_page grade or verify_fix verdict). Gated steps complete only at grade B or better or with no regression; below the bar you get the fixes and go again. Returns the next step, a retry with a different approach after a failure, a question for the user when blocked, or the final summary. Reported outcomes train skill ranking. Free.",
   },
   {
     name: "find_skills",

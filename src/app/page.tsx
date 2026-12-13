@@ -204,18 +204,18 @@ export default function HomePage() {
             <div className="min-w-0 animate-rise">
               <p className="inline-flex items-center gap-2.5 border border-line/60 bg-surface/60 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
                 <span className="h-1 w-1 bg-accent" aria-hidden="true" />
-                New · CI design gate · Mission mode · {SKILLS.length} skills
+                New · Quality gates · {SKILLS.length} skills
               </p>
 
               <h1 className="mt-7 text-display text-ink">
-                Your agent can build a page.{" "}
-                <span className="block italic text-ink/90">Give it taste.</span>
+                Your agent builds fast.{" "}
+                <span className="block italic text-ink/90">Tact makes it lock in.</span>
               </h1>
 
               <p className="mt-6 max-w-[48ch] text-body leading-relaxed text-muted">
-                Tact is the design and conversion gate for agent-built pages. It specs the page, grades what your agent
-                ships on 34 deterministic checks, hands back the fixes and proves the score moved. Run it in Claude Code
-                or Cursor, or as a GitHub check that blocks merges below a B.
+                Tact is the coach for coding agents. It turns a goal into checked steps, hands over the design spec, and
+                won&apos;t let the agent call it done until the page grades B or better on {AUDIT_RULE_COUNT} checks. Run it in Claude
+                Code or Cursor, or as a GitHub check that blocks merges below a B.
               </p>
 
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -427,11 +427,12 @@ export default function HomePage() {
 
         <section id="missions" className="reveal scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
           <div className="container-page">
-            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">Mission mode</p>
-            <h2 className="mt-4 max-w-[24ch] text-h2 text-ink">Give it a goal. It finishes the job.</h2>
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">Mission mode · the coach</p>
+            <h2 className="mt-4 max-w-[24ch] text-h2 text-ink">Give it a goal. It locks in until the page passes.</h2>
             <p className="mt-4 max-w-prose text-muted">
-              Your agent calls <code className="font-mono text-[13px] text-ink">start_mission</code> once and Tact feeds it
-              one checked step at a time, with the right skills for each, until the work is done.
+              Your agent calls <code className="font-mono text-[13px] text-ink">start_mission</code> once and Tact coaches
+              it one checked step at a time, with the right skills for each. It can&apos;t call the page done until the
+              audit says so.
             </p>
             <MissionDemo />
           </div>

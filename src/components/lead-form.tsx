@@ -113,8 +113,8 @@ export function LeadForm({
         <label className="block">
           <span className="eyebrow">Plan</span>
           <select value={plan} onChange={(e) => setPlan(e.target.value)} className={FIELD_CLASS}>
-            <option value="pro">Pro · $9/mo</option>
-            <option value="builder">Builder · $29/mo</option>
+            <option value="pro">Pro · $7/mo</option>
+            <option value="builder">Builder · $19/mo</option>
           </select>
         </label>
       ) : (

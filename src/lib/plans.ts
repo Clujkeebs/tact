@@ -43,7 +43,7 @@ export const PLANS: Record<Plan, PlanLimits> = {
   pro: {
     id: "pro",
     name: "Pro",
-    priceMonthly: 9,
+    priceMonthly: 7,
     callsPerMonth: 2000,
     rateLimitPerMinute: 120,
     priority: false,
@@ -61,7 +61,7 @@ export const PLANS: Record<Plan, PlanLimits> = {
   builder: {
     id: "builder",
     name: "Builder",
-    priceMonthly: 29,
+    priceMonthly: 19,
     callsPerMonth: 10000,
     rateLimitPerMinute: 300,
     priority: true,

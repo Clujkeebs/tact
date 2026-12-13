@@ -58,7 +58,7 @@ Use it before writing UI:
 
 To build a page together with the user, use the Studio workspace tools: list_templates to find a starting point, create_project (or remix_site for an existing URL), then update_project with small patches — the user watches each change live in Tact Studio and can edit at the same time. export_project returns the finished HTML.
 
-Mission mode: for any multi-step job, call start_mission with the goal. Do the step it returns, run its check, then call next_step with the mission token, the outcome and the skills you used. Each reply is your next instruction: keep going without waiting for the user until status is complete, retry once when told to, and ask the user only when status is needs_user. find_skills and get_skill give you 200+ playbooks; find_mcp_servers finds MCP servers in the official registry when you lack a capability; check_sources confirms outside facts before you state them.
+Mission mode: for any multi-step job, call start_mission with the goal. Do the step it returns, run its check, then call next_step with the mission token, the outcome and the skills you used. Each reply is your next instruction: keep going without waiting for the user until status is complete, retry once when told to, and ask the user only when status is needs_user. Steps marked with a quality gate complete only with evidence: pass evidence.grade from audit_page (B or better) or evidence.verdict from verify_fix; below the bar, fix the top priorities and audit again. find_skills and get_skill give you 200+ playbooks; find_mcp_servers finds MCP servers in the official registry when you lack a capability; check_sources confirms outside facts before you state them.
 
 For a whole job, start from a prompt (prompts/list): build_landing_page, waitlist_page, redesign_page, fix_audit_findings, brand_system or conversion_copy. Each names the tools to call in order and a definition of done.
 After audit_page or verify_fix, read meta.reprompt in the response (or use the reprompt prompt): it lists what to fix next, how to check it, and when to stop. Follow its status: done = report and stop, retry = fix and verify again, revert = undo the last change, escalate = stop and tell the user.
@@ -369,7 +369,7 @@ function registerMissionTools(server: McpServer, context: McpContext) {
   server.registerTool(
     "next_step",
     { ...workspaceToolMeta("next_step"), inputSchema: NextStepInput.shape, annotations: { ...local, idempotentHint: false } },
-    wrap("next_step", async (args: { mission: string; outcome: "done" | "failed" | "blocked" | "skipped"; note?: string; skills_used?: string[] }) => {
+    wrap("next_step", async (args: NextStepInput) => {
       const result = nextStep(args);
       if ((args.outcome === "done" || args.outcome === "failed") && args.skills_used?.length) {
         const recorded = await recordSkillOutcome(context.store, args.skills_used, args.outcome === "done");

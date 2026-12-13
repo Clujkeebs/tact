@@ -8,11 +8,11 @@ The target is **$1,000 a month** in recurring revenue. That takes paying account
 
 | Mix | Accounts | Monthly revenue |
 | --- | --- | --- |
-| Builder only ($29) | 35 | $1,015 |
-| Pro only ($9) | 112 | $1,008 |
-| Realistic mix | 20 Builder + 47 Pro | $1,003 |
+| Builder only ($19) | 53 | $1,007 |
+| Pro only ($7) | 143 | $1,001 |
+| Realistic mix | 30 Builder + 62 Pro | $1,004 |
 
-Judge X spend on cost per **paying** account. A Pro account earns $9 a month, so paying $30 to get one takes over three months to recover. Push the Builder plan and mission mode in ads, because that's where the payback is.
+Judge X spend on cost per **paying** account. A Pro account earns $7 a month, so paying $30 to get one takes over four months to recover. Push the Builder plan and mission mode in ads, because that's where the payback is.
 
 ## 1. Set up the X pixel (10 minutes)
 

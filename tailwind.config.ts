@@ -64,9 +64,12 @@ export default {
         page: `${brand.design.spacing.container_px}px`,
       },
       keyframes: {
+        // Movement only, no fade: text that starts at opacity 0 never counts as
+        // painted, which pushed the hero's Largest Contentful Paint to the
+        // cookie bar that renders after hydration.
         rise: {
-          from: { opacity: "0", transform: "translateY(10px)" },
-          to: { opacity: "1", transform: "translateY(0)" },
+          from: { transform: "translateY(10px)" },
+          to: { transform: "translateY(0)" },
         },
       },
       animation: {

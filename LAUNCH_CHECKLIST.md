@@ -81,7 +81,7 @@ curl -s https://YOUR-DOMAIN/api/mcp \
 
 ### Billing (optional until you charge)
 
-- [ ] Create two recurring prices: **Pro $9/month** and **Builder $29/month**
+- [ ] Create two recurring prices: **Pro $7/month** and **Builder $19/month**
 - [ ] Set `STRIPE_SECRET_KEY`, `STRIPE_PRICE_PRO` and `STRIPE_PRICE_BUILDER` for Production and Preview, then redeploy
 - [ ] Add webhook `{NEXT_PUBLIC_APP_URL}/api/stripe/webhook` subscribed to `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted` and `invoice.payment_failed`
 - [ ] Copy the signing secret into `STRIPE_WEBHOOK_SECRET` and redeploy

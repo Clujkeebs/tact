@@ -23,6 +23,18 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       {
         kind: "added",
+        text: "Quality gates in mission mode: the steps that judge the page complete only with proof. Pass evidence.grade from audit_page (B or better) or evidence.verdict from verify_fix to next_step; below the bar, your agent gets the top fixes and goes again, up to three rounds before it asks you. The final summary reports the best grade and any gate that was skipped.",
+      },
+      {
+        kind: "improved",
+        text: "Lower prices: Pro is now $7 a month for 2,000 calls and Builder $19 a month for 10,000 calls. Free still includes 50 calls.",
+      },
+      {
+        kind: "improved",
+        text: "Faster pages: the stylesheet is inlined and the hero text paints immediately instead of fading in.",
+      },
+      {
+        kind: "added",
         text: "A GitHub Action design gate: add clujkeebs/tact to a workflow and every preview deploy is graded with audit_page. The scores and top fixes go to the job summary, and the check fails below the grade you set (B by default). See the CI design gate section of the docs.",
       },
       {

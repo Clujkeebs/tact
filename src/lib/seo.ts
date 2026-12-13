@@ -8,11 +8,11 @@ import { appUrl } from "./env";
  */
 
 export const SITE_NAME = "Tact";
-export const SITE_TAGLINE = "Give your coding agent taste";
+export const SITE_TAGLINE = "Coach your coding agent to ship better pages";
 export const SITE_BYLINE = "Tact MCP by Cluj Keebs";
-export const SITE_TITLE = "Tact MCP — give your coding agent taste";
+export const SITE_TITLE = "Tact MCP — coach your coding agent to ship better pages";
 export const SITE_DESCRIPTION =
-  "The design and conversion MCP for coding agents: type, colour, copy, layout and CRO audits as ready-to-apply JSON, plus mission mode and 200+ skills so your agent finishes the job.";
+  "The coach for coding agents: checked steps that keep it locked in, a full design spec, and a quality gate that grades every page until it earns a B. In Claude Code, Cursor or CI.";
 
 /** Bumped when the marketing pages change; used by the sitemap. */
 export const SITE_UPDATED = "2026-12-13";
@@ -33,9 +33,9 @@ export const PAGE_SEO = {
   },
   pricing: {
     path: "/pricing",
-    title: "Pricing — 50 free calls, then $9 a month",
+    title: "Pricing — 50 free calls, then $7 a month",
     description:
-      "Usage-based pricing for the Tact API: 50 free calls a month, Pro at $9 for 2,000 calls, Builder at $29 for 10,000 calls.",
+      "Usage-based pricing for the Tact API: 50 free calls a month, Pro at $7 for 2,000 calls, Builder at $19 for 10,000 calls.",
   },
   docs: {
     path: "/docs",

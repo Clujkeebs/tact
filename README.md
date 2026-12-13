@@ -231,7 +231,7 @@ TACT_API_KEY=tct_live_... node bin/tact.mjs call audit_page --input-file page.js
 
 ## Metering and caching
 
-- **Free** 50 calls/month · **Pro $9** 2,000 · **Builder $29** 10,000 + unlimited `audit_page`.
+- **Free** 50 calls/month · **Pro $7** 2,000 · **Builder $19** 10,000 + unlimited `audit_page`.
 - Monthly quotas are UTC calendar months, counted from billable `usage_logs` (a reservation holds its unit until it completes; a stranded hold also stays counted), and enforced **per account** across all of its keys (so rotation cannot reset a quota). Requests-per-minute limits are enforced per key. `meta.usage` labels the meter with `basis: "quota"` and `window: "month"`. Completed-call reports (the 14-day chart, and `usage.calls.summary`/`usage.calls.days` on `/api/v1/me`, with `days_window: 14` and `summary_window: "month"`) filter on `completed_at`; `usage.quota` is the cap.
 - **Cache hits are free**: they are logged with `billable: false`, so repeat calls never consume quota. Deterministic tools cache 14–30 days, `audit_page` and `verify_fix` 1 hour, `optimize_copy` 7 days.
 - Per-key rate limits: 30 / 120 / 300 requests per minute by plan. These are in-process; on multi-instance serverless the effective RPM is per instance. The monthly quota is the authoritative ceiling and is always consistent.

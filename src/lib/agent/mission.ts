@@ -25,7 +25,18 @@ interface StepTemplate {
   skills: string[];
   /** Shown on a retry: a different way to get the same result. */
   fallback: string;
+  /**
+   * A quality gate. "grade": the step completes only with an audit_page grade
+   * of B or better as evidence. "no_regression": only with a verify_fix
+   * verdict that is not regressed or mixed.
+   */
+  gate?: "grade" | "no_regression";
 }
+
+export const GATE_MIN_GRADE = "B";
+const GRADE_ORDER = ["F", "D", "C", "B", "A"] as const;
+/** Fix-and-recheck rounds a gate allows before it hands over to the user. */
+export const GATE_ATTEMPTS = 3;
 
 const RESEARCH_STEP: StepTemplate = {
   id: "research",
@@ -97,6 +108,7 @@ const PLANS: Record<MissionKind, StepTemplate[]> = {
       check: "verify_fix shows no regressions and the grade is A or B.",
       skills: ["conversion.audit-loop", "agent.small-steps", "agent.stop-rule"],
       fallback: "Fix only the single highest-severity finding, verify, then continue.",
+      gate: "grade",
     },
     REPORT_STEP,
   ],
@@ -134,6 +146,7 @@ const PLANS: Record<MissionKind, StepTemplate[]> = {
       check: "The new grade is at least the baseline and no finding got worse.",
       skills: ["agent.verify"],
       fallback: "Compare the two audit_page results by hand, finding by finding.",
+      gate: "no_regression",
     },
     REPORT_STEP,
   ],
@@ -162,6 +175,7 @@ const PLANS: Record<MissionKind, StepTemplate[]> = {
       check: "Status is done, or you stopped at the attempt budget with a summary.",
       skills: ["agent.verify", "agent.stop-rule"],
       fallback: "Re-run audit_page and compare the findings by hand.",
+      gate: "grade",
     },
     REPORT_STEP,
   ],
@@ -246,6 +260,7 @@ const PLANS: Record<MissionKind, StepTemplate[]> = {
       check: "No critical findings on the homepage, pricing and signup.",
       skills: ["conversion.audit-loop", "perf.lcp", "seo.title-meta"],
       fallback: "Audit only the homepage and fix critical findings.",
+      gate: "grade",
     },
     {
       id: "announce",
@@ -340,6 +355,8 @@ export const MISSION_RULES = [
   "Confirm any outside fact with check_sources before you state it; cite the URL.",
   "If you lack a capability, call find_mcp_servers and recommend a server; never connect or install one without the user's go-ahead.",
   "Never invent testimonials, numbers, logos or ratings.",
+  "Quality gates are not optional: a gated step completes only with evidence (an audit_page grade of B or better, or a verify_fix verdict that did not regress). Below the bar, fix the top priorities and audit again.",
+  "Stay on the current step. Do not start the next one, summarise early or hand work back to the user until next_step tells you to.",
   "Report honestly: outcome failed is useful, it is how Tact learns which skills work.",
 ];
 
@@ -353,6 +370,10 @@ const TokenSchema = z.object({
   a: z.number().int().min(0).max(10),
   d: z.array(z.string().max(20)).max(20),
   s: z.array(z.string().max(20)).max(20),
+  /** Best audit grade reported so far. */
+  q: z.enum(GRADE_ORDER).optional(),
+  /** Gated steps that were skipped below the bar. */
+  x: z.array(z.string().max(20)).max(20).optional(),
 });
 type MissionState = z.infer<typeof TokenSchema>;
 
@@ -382,6 +403,14 @@ export const NextStepInput = z.object({
   outcome: z.enum(["done", "failed", "blocked", "skipped"]).describe("How the current step went"),
   note: z.string().trim().max(300).optional().describe("One line: what you did, what failed, or what you need from the user"),
   skills_used: z.array(z.string().max(120)).max(10).optional().describe("Skill ids you followed for this step"),
+  evidence: z
+    .object({
+      grade: z.enum(GRADE_ORDER).optional().describe("The grade from your latest audit_page call"),
+      score: z.number().min(0).max(100).optional().describe("The overall score from that audit_page call"),
+      verdict: z.enum(["improved", "unchanged", "mixed", "regressed"]).optional().describe("The verdict from verify_fix"),
+    })
+    .optional()
+    .describe("Proof for a quality-gated step: the audit_page grade and, for comparisons, the verify_fix verdict"),
 });
 export type NextStepInput = z.input<typeof NextStepInput>;
 
@@ -397,11 +426,51 @@ function stepView(kind: MissionKind, index: number) {
     do: step.do,
     tools: step.tools,
     check: step.check,
+    ...(step.gate ? { gate: gateText(step.gate) } : {}),
     skills: step.skills
       .map((id) => getSkill(id))
       .filter((skill) => skill !== null)
       .map((skill) => ({ id: skill.id, title: skill.title, steps: skill.steps, check: skill.check })),
   };
+}
+
+function gateText(gate: NonNullable<StepTemplate["gate"]>): string {
+  return gate === "grade"
+    ? `Quality gate: report evidence.grade from audit_page. ${GATE_MIN_GRADE} or better passes; anything lower sends you back to fix and re-audit.`
+    : "Quality gate: report evidence.verdict from verify_fix (and evidence.grade). Improved or unchanged passes; mixed or regressed sends you back to fix the new findings.";
+}
+
+function meetsGrade(grade: string): boolean {
+  return GRADE_ORDER.indexOf(grade as (typeof GRADE_ORDER)[number]) >= GRADE_ORDER.indexOf(GATE_MIN_GRADE);
+}
+
+/** Why a gated step cannot complete yet, or null when its evidence passes. */
+function gateProblem(
+  gate: NonNullable<StepTemplate["gate"]>,
+  evidence: z.infer<typeof NextStepInput>["evidence"],
+): { missing: boolean; hint: string } | null {
+  if (gate === "grade") {
+    if (!evidence?.grade) {
+      return { missing: true, hint: "This step is a quality gate. Run audit_page on the page and call next_step again with evidence.grade (and evidence.score)." };
+    }
+    if (!meetsGrade(evidence.grade)) {
+      return {
+        missing: false,
+        hint: `Grade ${evidence.grade} is below ${GATE_MIN_GRADE}. Fix the top three priorities from that audit_page result (meta.reprompt lists them in order), re-run audit_page, then report the new grade.`,
+      };
+    }
+    return null;
+  }
+  if (!evidence?.verdict) {
+    return { missing: true, hint: "This step is a quality gate. Run verify_fix with the old and new page and call next_step again with evidence.verdict." };
+  }
+  if (evidence.verdict === "regressed" || evidence.verdict === "mixed") {
+    return {
+      missing: false,
+      hint: `verify_fix says ${evidence.verdict}: new findings appeared. Fix the findings listed under new problems, run verify_fix again, then report the verdict.`,
+    };
+  }
+  return null;
 }
 
 function instruction(status: MissionStatus, token: string): string {
@@ -465,8 +534,28 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
   let retryHint: string | undefined;
   let question: string | undefined;
   const next: MissionState = { ...state, d: [...state.d], s: [...state.s] };
+  const reported = input.evidence?.grade;
+  if (reported && (!next.q || GRADE_ORDER.indexOf(reported) > GRADE_ORDER.indexOf(next.q))) next.q = reported;
+  const problem = current.gate && input.outcome === "done" ? gateProblem(current.gate, input.evidence) : null;
+  const gatedSkip = current.gate && input.outcome === "skipped" && state.a < GATE_ATTEMPTS - 1;
 
-  if (input.outcome === "done" || input.outcome === "skipped") {
+  if (problem && problem.missing) {
+    status = "retry";
+    retryHint = problem.hint;
+  } else if (problem) {
+    next.a += 1;
+    if (next.a < GATE_ATTEMPTS) {
+      status = "retry";
+      retryHint = `${problem.hint} (Round ${next.a + 1} of ${GATE_ATTEMPTS}.)`;
+    } else {
+      status = "needs_user";
+      question = `The page is still below the bar after ${GATE_ATTEMPTS} rounds on "${current.id}". Show the user the latest grade and the findings left, and ask whether to keep going or ship as is (then call next_step with outcome "skipped").`;
+    }
+  } else if (gatedSkip) {
+    status = "retry";
+    retryHint = `"${current.id}" is a quality gate and cannot be skipped yet. ${gateText(current.gate!)} Skipping is allowed after ${GATE_ATTEMPTS} rounds below the bar.`;
+  } else if (input.outcome === "done" || input.outcome === "skipped") {
+    if (current.gate && input.outcome === "skipped") next.x = [...(next.x ?? []), current.id];
     (input.outcome === "done" ? next.d : next.s).push(current.id);
     next.i += 1;
     next.a = 0;
@@ -505,6 +594,12 @@ function summary(state: MissionState) {
     kind: state.k,
     done: state.d,
     skipped: state.s,
-    note: state.s.length > 0 ? "Mention the skipped steps and why in the final report." : "Every step was completed.",
+    ...(state.q ? { best_grade: state.q } : {}),
+    ...(state.x?.length ? { gates_not_met: state.x } : {}),
+    note: state.x?.length
+      ? "A quality gate was skipped below the bar. Say so plainly in the final report, with the grade and the findings left."
+      : state.s.length > 0
+        ? "Mention the skipped steps and why in the final report."
+        : "Every step was completed.",
   };
 }

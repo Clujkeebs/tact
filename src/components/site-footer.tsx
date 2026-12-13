@@ -80,11 +80,11 @@ export function SiteFooter() {
               {column.links.map((link) => (
                 <li key={link.href}>
                   {link.raw ? (
-                    <a href={link.href} className="transition hover:text-ink">
+                    <a href={link.href} className="inline-block py-1.5 transition hover:text-ink">
                       {link.label}
                     </a>
                   ) : (
-                    <Link href={link.href} className="transition hover:text-ink">
+                    <Link href={link.href} className="inline-block py-1.5 transition hover:text-ink">
                       {link.label}
                     </Link>
                   )}
@@ -97,26 +97,26 @@ export function SiteFooter() {
       <div className="container-page flex flex-col gap-3 border-t border-line/40 py-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
         <p>© {new Date().getFullYear()} Tact MCP by Cluj Keebs. All rights reserved.</p>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono">
-          <Link href="/terms" className="transition hover:text-ink">
+          <Link href="/terms" className="inline-block py-1.5 transition hover:text-ink">
             terms
           </Link>
           <span aria-hidden="true" className="text-line">
             /
           </span>
-          <Link href="/privacy" className="transition hover:text-ink">
+          <Link href="/privacy" className="inline-block py-1.5 transition hover:text-ink">
             privacy
           </Link>
           <ConsentSettingsButton />
           <span aria-hidden="true" className="text-line">
             /
           </span>
-          <Link href="/status" className="transition hover:text-ink">
+          <Link href="/status" className="inline-block py-1.5 transition hover:text-ink">
             status
           </Link>
           <span aria-hidden="true" className="text-line">
             /
           </span>
-          <a href="https://modelcontextprotocol.io" className="transition hover:text-ink">
+          <a href="https://modelcontextprotocol.io" className="inline-block py-1.5 transition hover:text-ink">
             mcp
           </a>
         </p>

@@ -12,6 +12,15 @@ const GOAL = "build a waitlist page for my coffee subscription app";
 export function MissionDemo() {
   const started = startMission({ goal: GOAL });
   const second = nextStep({ mission: started.mission, outcome: "done", skills_used: ["agent.mission"] });
+  // Walk the same mission to its quality gate and report a page that is not good enough yet.
+  let token = second.mission;
+  let atGate = second;
+  while (atGate.step && !atGate.step.gate) {
+    atGate = nextStep({ mission: token, outcome: "done", evidence: { grade: "A" } });
+    token = atGate.mission;
+  }
+  const belowBar = nextStep({ mission: token, outcome: "done", evidence: { grade: "C", score: 74 } });
+  const passed = nextStep({ mission: belowBar.mission, outcome: "done", evidence: { grade: "B", score: 86 } });
   const categories = skillCategories()
     .filter((entry) => entry.category !== "sections" && entry.category !== "pages")
     .slice(0, 8);
@@ -54,6 +63,22 @@ export function MissionDemo() {
               </>
             ) : null}
           </div>
+          {atGate.step ? (
+            <div className="border-t border-line/40 pt-4">
+              <p className="text-muted">
+                <span className="text-accent">step {atGate.step.number}</span> · {atGate.step.id} · quality gate
+              </p>
+              <p className="mt-2 text-muted">
+                <span className="text-accent">next_step</span> evidence grade “C” → status{" "}
+                <span className="text-ink">{belowBar.status}</span>
+              </p>
+              <p className="mt-1 break-words font-sans text-[13px] text-ink/90">{belowBar.retry_hint}</p>
+              <p className="mt-3 text-muted">
+                <span className="text-accent">next_step</span> evidence grade “B” → status{" "}
+                <span className="text-ink">{passed.status}</span> · {passed.progress}
+              </p>
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -66,6 +91,10 @@ export function MissionDemo() {
           <li>
             <span className="text-ink">It keeps going.</span> Every reply is the next instruction. A failed step gets one
             retry with a different approach; a blocked step stops with one clear question for you.
+          </li>
+          <li>
+            <span className="text-ink">It won&apos;t let the agent quit early.</span> Quality-gated steps only complete
+            with proof: an audit grade of B or better. Below the bar, the agent gets the fixes and goes again.
           </li>
           <li>
             <span className="text-ink">It checks its sources.</span> check_sources confirms a quote is really on the page

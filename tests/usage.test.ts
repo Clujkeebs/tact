@@ -94,7 +94,7 @@ describe("quotas", () => {
     } catch (error) {
       const limit = error as UsageLimitError;
       expect(limit.code).toBe("usage_limit_exceeded");
-      expect(limit.details.upgrade.message).toContain("$9");
+      expect(limit.details.upgrade.message).toContain("$7");
       expect(limit.details.upgrade.url).toBe("https://tact.dev/pricing?plan=pro");
       expect(limit.details.upgrade.plans.map((plan) => plan.plan)).toEqual(["pro", "builder"]);
       expect(limit.details.resets_at).toMatch(/^\d{4}-\d{2}-01T/);
@@ -325,7 +325,7 @@ describe("upgrade messaging", () => {
     const block = buildUpgradeBlock(base);
     expect(block.resets_at).toBe("2027-01-01T00:00:00.000Z");
     expect(block.message).toContain("resets 2027-01-01");
-    expect(block.message).toContain("$9");
+    expect(block.message).toContain("$7");
     expect(block.url).toBe("https://tact.dev/pricing?plan=pro");
   });
 

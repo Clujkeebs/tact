@@ -10,6 +10,7 @@ Give your agent a goal and Tact walks it through the job one checked step at a t
 
 ### Added
 
+- Quality gates in mission mode: the steps that judge the page complete only with proof. Pass evidence.grade from audit_page (B or better) or evidence.verdict from verify_fix to next_step; below the bar, your agent gets the top fixes and goes again, up to three rounds before it asks you. The final summary reports the best grade and any gate that was skipped.
 - A GitHub Action design gate: add clujkeebs/tact to a workflow and every preview deploy is graded with audit_page. The scores and top fixes go to the job summary, and the check fails below the grade you set (B by default). See the CI design gate section of the docs.
 - Mission mode: start_mission turns a goal into a short plan and returns the first step with its tools, skills and a check. The agent does the step and calls next_step with the outcome; each reply is its next instruction, so it keeps working until the mission is complete. A failed step gets one retry with a different approach; a blocked step stops with one clear question for you. Also available as the mission_mode prompt.
 - A skills library of over 200 playbooks across design, copy, conversion, accessibility, performance, SEO, motion, brand, research, launch, app UI, docs, email, pricing, security, testing and deployment, plus every section of Tact's proven page layouts. Search with find_skills, read with get_skill.
@@ -19,6 +20,8 @@ Give your agent a goal and Tact walks it through the job one checked step at a t
 
 ### Improved
 
+- Lower prices: Pro is now $7 a month for 2,000 calls and Builder $19 a month for 10,000 calls. Free still includes 50 calls.
+- Faster pages: the stylesheet is inlined and the hero text paints immediately instead of fading in.
 - Skills learn from outcomes: when agents report which skills they used and whether the step worked, find_skills ranks the ones that keep working higher. Only skill ids and counts are kept, never your project.
 
 ## 2026-12-09 — 1,152 audited templates, Studio and remix

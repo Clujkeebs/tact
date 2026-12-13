@@ -1,6 +1,6 @@
 # Tact ads playbook
 
-Tact sells a $9–29/month API to developers. Paid acquisition is therefore a
+Tact sells a $7–19/month API to developers. Paid acquisition is therefore a
 narrow, budgeted experiment — not a growth engine you can leave running. This
 playbook is the operating manual: what to run, what it may cost, how a signup is
 attributed, when to stop, and what has to be true before a single dollar is
@@ -75,16 +75,16 @@ Ads to a product that cannot take money is a donation. All four must be true:
 At a $20 target CPA per signup, the CAC depends entirely on how many signups
 become paying accounts:
 
-| Signup → paid | CAC per paid account | Payback at Pro $9/mo | Payback at Builder $29/mo |
+| Signup → paid | CAC per paid account | Payback at Pro $7/mo | Payback at Builder $19/mo |
 | ---: | ---: | ---: | ---: |
-| 10% | $200 | 22.2 months | 6.9 months |
-| 20% | $100 | 11.1 months | 3.4 months |
-| 30% | $67 | 7.4 months | 2.3 months |
-| 50% | $40 | 4.4 months | 1.4 months |
+| 10% | $200 | 28.6 months | 10.5 months |
+| 20% | $100 | 14.3 months | 5.3 months |
+| 30% | $67 | 9.6 months | 3.5 months |
+| 50% | $40 | 5.7 months | 2.1 months |
 
 Read that table before choosing a channel. **Paid traffic only makes sense if it
-produces Builder accounts.** A $9 Pro subscriber cannot repay a realistic Google
-click; a $29 Builder can, and a team on Builder can repay several. If the first
+produces Builder accounts.** A $7 Pro subscriber cannot repay a realistic Google
+click; a $19 Builder can, and a team on Builder can repay several. If the first
 cycle produces only Pro signups, the correct decision is to stop, not to scale.
 
 The $20 CPA / $60 CAC / 3-month payback targets in `src/lib/ads/plan.ts` come
