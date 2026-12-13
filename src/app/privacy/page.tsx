@@ -1,3 +1,4 @@
+import { X_PIXEL_ENABLED } from "@/lib/x-pixel-config";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/breadcrumbs";
@@ -10,6 +11,14 @@ import { supportEmail } from "@/lib/support";
 export const metadata: Metadata = metadataFor(PAGE_SEO.privacy);
 
 const crumbs = breadcrumbs([{ name: "Privacy", path: "/privacy" }]);
+
+const X_PIXEL_COOKIE = {
+  name: "_twclid, personalization_id (X)",
+  purpose:
+    "Only after you allow analytics: set by the X (Twitter) ads pixel so X can credit a signup or upgrade to the X ad you clicked. Governed by X's privacy policy.",
+  life: "Up to 2 years (set by X)",
+  kind: "Advertising",
+};
 
 const COOKIES = [
   {
@@ -31,6 +40,7 @@ const COOKIES = [
     life: "30 days",
     kind: "Measurement",
   },
+  ...(X_PIXEL_ENABLED ? [X_PIXEL_COOKIE] : []),
 ];
 
 export default function PrivacyPage() {
@@ -120,7 +130,9 @@ export default function PrivacyPage() {
             <h2>Cookies</h2>
             <p>
               We set up to three first-party cookies. The campaign cookie exists only after you allow analytics.
-              There are no third-party, cross-site or advertising cookies, and no cookie from another domain.
+              {X_PIXEL_ENABLED
+                ? " If you allow analytics, we also load the X (Twitter) ads pixel, which sets X's own advertising cookies (listed below) and tells X when you sign up or upgrade so we can measure our X ads. Declining loads nothing from X."
+                : " There are no third-party, cross-site or advertising cookies, and no cookie from another domain."}
             </p>
             <div
               role="region"
@@ -173,8 +185,10 @@ export default function PrivacyPage() {
             <p>
               Campaign attribution uses the same consent. If you allow analytics, a first-party measurement cookie
               stores only the campaign labels on the link that brought you here — never an identifier or a browsing
-              history — so a paid placement can be judged on signups rather than clicks. It is not shared with an
-              advertising network. If you decline, no attribution cookie is set, and an existing one is removed when
+              history — so a paid placement can be judged on signups rather than clicks.
+              {X_PIXEL_ENABLED
+                ? " The campaign cookie itself is not shared; the X pixel described above is the only advertising network that receives an event, and only with your consent."
+                : " It is not shared with an advertising network."} If you decline, no attribution cookie is set, and an existing one is removed when
               you change your choice.
             </p>
             <p>

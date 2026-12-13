@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { AcquisitionCapture } from "@/components/acquisition-capture";
 import { AnalyticsConsent } from "@/components/analytics-consent";
+import { XPixel } from "@/components/x-pixel";
 import brand from "@/data/brand.generated.json";
 import { brandFontFaces } from "@/lib/brand-fonts";
 import { appUrl } from "@/lib/env";
@@ -73,6 +74,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <AcquisitionCapture />
         <AnalyticsConsent />
+        <XPixel />
       </body>
     </html>
   );

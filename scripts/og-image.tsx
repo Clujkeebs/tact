@@ -66,7 +66,7 @@ function opengraphImage() {
               color: roles.textMuted,
             }}
           >
-            MCP + REST
+            MCP · by Cluj Keebs
           </div>
         </div>
 
@@ -79,7 +79,7 @@ function opengraphImage() {
               textTransform: "uppercase",
             }}
           >
-            Design judgement for AI agents
+            Design judgement for coding agents
           </div>
           <div
             style={{
@@ -107,14 +107,14 @@ function opengraphImage() {
           }}
         >
           <div style={{ display: "flex", gap: 28 }}>
-            <span>Fonts</span>
-            <span>Colour</span>
+            <span>Mission mode</span>
+            <span>200+ skills</span>
+            <span>Design</span>
             <span>Copy</span>
-            <span>Layout</span>
             <span>Audit</span>
           </div>
           <div style={{ display: "flex", color: roles.text }}>
-            {brand.font.heading.family} / {brand.font.body.family} · {brand.palette.name}
+            Free to start · 50 calls
           </div>
         </div>
       </div>

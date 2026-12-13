@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { trackXConversion } from "@/lib/x-pixel";
 import { useEffect, useRef, useState } from "react";
 
 type Mode = "supabase" | "access" | "password" | "dev" | "unconfigured";
@@ -52,6 +53,7 @@ export function LoginForm({ mode, next, supportEmail }: { mode: Mode; next: stri
         ok?: boolean;
         step?: string;
         existing?: boolean;
+        created?: boolean;
         next?: string;
         message?: string;
         error?: { message?: string };
@@ -71,6 +73,7 @@ export function LoginForm({ mode, next, supportEmail }: { mode: Mode; next: stri
         setMessage(payload.message ?? "Enter your password.");
         return;
       }
+      if (payload.created) trackXConversion("signup");
       router.push(payload.next ?? next);
       router.refresh();
     } catch {

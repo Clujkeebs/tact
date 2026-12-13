@@ -1,3 +1,4 @@
+import { SKILLS } from "@/lib/agent/skills";
 import type { Metadata } from "next";
 import Link from "next/link";
 import brand from "@/data/brand.generated.json";
@@ -202,7 +203,7 @@ export default function HomePage() {
             <div className="min-w-0 animate-rise">
               <p className="inline-flex items-center gap-2.5 border border-line/60 bg-surface/60 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
                 <span className="h-1 w-1 bg-accent" aria-hidden="true" />
-                v1 · MCP + REST · design_page
+                New · Mission mode · {SKILLS.length} skills
               </p>
 
               <h1 className="mt-7 text-display text-ink">
@@ -211,8 +212,9 @@ export default function HomePage() {
               </h1>
 
               <p className="mt-6 max-w-[48ch] text-body leading-relaxed text-muted">
-                Tact is the design and conversion intelligence API for coding agents. Type, colour, copy, imagery,
-                layout and CRO audits — returned as structured JSON, checked against WCAG 2.2, and ready to apply.
+                Tact is the design and conversion MCP for coding agents. Type, colour, copy, layout and CRO audits come
+                back as ready-to-apply JSON, checked against WCAG 2.2. Mission mode walks your agent through the whole
+                job, step by checked step.
               </p>
 
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">

@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import type { Plan } from "@/lib/types";
 import { trackEvent, takeUpgradePending } from "@/lib/analytics/client";
+import { trackXConversion } from "@/lib/x-pixel";
+import { PLANS } from "@/lib/plans";
 
 /**
  * Upgrade confirmation. The dashboard renders this with the plan the server
@@ -19,6 +21,7 @@ export function ConversionEvents({ plan, checkoutSuccess }: { plan: Plan; checko
     const pending = takeUpgradePending();
     if (!pending && !checkoutSuccess) return;
     trackEvent("upgrade_success", { plan });
+    trackXConversion("purchase", { value: PLANS[plan].priceMonthly, currency: "USD" });
   }, [plan, checkoutSuccess]);
 
   // The Stripe webhook usually lands seconds after the redirect. Without this,

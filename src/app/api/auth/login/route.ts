@@ -99,7 +99,7 @@ async function passwordSignIn(
     return json({ ok: true, mode: "password", step: "done", next: "/dashboard" });
   }
   await startSession(store, request, user, true);
-  return json({ ok: true, mode: "password", step: "done", next: "/dashboard" });
+  return json({ ok: true, mode: "password", step: "done", next: "/dashboard", created: true });
 }
 
 /**

@@ -94,7 +94,7 @@ export function SiteFooter() {
         ))}
       </div>
       <div className="container-page flex flex-col gap-3 border-t border-line/40 py-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
-        <p>© {new Date().getFullYear()} Tact. All rights reserved.</p>
+        <p>© {new Date().getFullYear()} Tact MCP by Cluj Keebs. All rights reserved.</p>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono">
           <Link href="/terms" className="transition hover:text-ink">
             terms

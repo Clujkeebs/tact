@@ -8,13 +8,14 @@ import { appUrl } from "./env";
  */
 
 export const SITE_NAME = "Tact";
-export const SITE_TAGLINE = "Design judgement for AI agents";
-export const SITE_TITLE = "Tact — design judgement for AI agents";
+export const SITE_TAGLINE = "Give your coding agent taste";
+export const SITE_BYLINE = "Tact MCP by Cluj Keebs";
+export const SITE_TITLE = "Tact MCP — give your coding agent taste";
 export const SITE_DESCRIPTION =
-  "Tact is the design and conversion intelligence API for coding agents. The tools return structured JSON for type, colour, copy, imagery, layout and CRO audits — WCAG-checked and cacheable.";
+  "The design and conversion MCP for coding agents: type, colour, copy, layout and CRO audits as ready-to-apply JSON, plus mission mode and 200+ skills so your agent finishes the job.";
 
 /** Bumped when the marketing pages change; used by the sitemap. */
-export const SITE_UPDATED = "2026-12-09";
+export const SITE_UPDATED = "2026-12-13";
 
 export interface PageSeo {
   path: string;
