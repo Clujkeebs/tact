@@ -62,7 +62,7 @@ export interface McpContext {
   savedPrompts?: SavedPromptRecord[];
 }
 
-const INSTRUCTIONS = `Tact is a design and conversion intelligence API for coding agents.
+const INSTRUCTIONS = `Tact coaches coding agents: memory of the user, plan review, missions with quality gates, checkpoints, and a design and conversion intelligence API.
 
 Use it before writing UI:
 1. design_page for a complete page spec in one call (layout, type, colour, spacing, CSS and section classes), or get_layout_patterns when you only need the section order.
@@ -121,7 +121,7 @@ function errorPayload(tool: string, error: unknown) {
 
 export function createTactMcpServer(context: McpContext): McpServer {
   const server = new McpServer(
-    { name: "tact", version: "1.0.0", title: "Tact — design & conversion intelligence" },
+    { name: "tact", version: "1.0.0", title: "Tact — the coach for coding agents" },
     { instructions: INSTRUCTIONS },
   );
 
