@@ -23,6 +23,14 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       {
         kind: "added",
+        text: "Sign in instead of pasting a key: the MCP endpoint now supports OAuth 2.1 (authorization code with PKCE, dynamic client registration, discovery at /.well-known/oauth-protected-resource). Add the /mcp URL as a connector in a client that supports sign-in, approve it on Tact, and you are connected. Connected apps are listed on the dashboard and can be disconnected at once. API keys work exactly as before.",
+      },
+      {
+        kind: "fixed",
+        text: "After signing in from a page that asked you to (Studio, an app approval), you now return to that page instead of the dashboard.",
+      },
+      {
+        kind: "added",
         text: "Memory: remember saves a rule, preference, stack choice, brand fact, permission or lesson; recall returns it as a briefing at the start of every session, ranked for the task; forget deletes one or all. A failed or blocked mission step saves its reason as a lesson automatically, and start_mission now opens with what Tact knows about you and any job left unfinished. Private to your account. Free keeps 25 memories, Pro 300, Builder 1,000.",
       },
       {

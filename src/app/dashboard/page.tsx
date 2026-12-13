@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActivationPanel } from "@/components/activation-panel";
 import { ConversionEvents } from "@/components/conversion-events";
+import { ConnectedApps } from "@/components/connected-apps";
 import { DeleteAccount } from "@/components/delete-account";
+import { listGrants } from "@/lib/oauth";
 import { DevPlanSwitch } from "@/components/dev-plan-switch";
 import { EmptyState } from "@/components/empty-state";
 import { PortalButton } from "@/components/portal-button";
@@ -291,6 +293,8 @@ export default async function DashboardPage({
         </div>
 
         <div className="mt-4">
+          <ConnectedApps grants={await listGrants(getStore(), user.id).catch(() => [])} />
+
           <DeleteAccount email={user.email} />
         </div>
       </main>

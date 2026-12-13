@@ -55,7 +55,7 @@ describe("POST /api/mcp authentication", () => {
   it("challenges a request with no key using the bearer scheme", async () => {
     const response = await POST(post(INITIALIZE, null));
     expect(response.status).toBe(401);
-    expect(response.headers.get("www-authenticate")).toBe('Bearer realm="tact"');
+    expect(response.headers.get("www-authenticate")).toMatch(/^Bearer realm="tact", resource_metadata="https?:\/\/[^"]+\/\.well-known\/oauth-protected-resource"$/);
     await expect(response.json()).resolves.toMatchObject({ ok: false, error: { code: "missing_api_key" } });
   });
 
@@ -65,7 +65,7 @@ describe("POST /api/mcp authentication", () => {
   ])("challenges %s too, so clients know to send a bearer key", async (_label, authorization, code) => {
     const response = await POST(post(INITIALIZE, authorization));
     expect(response.status).toBe(401);
-    expect(response.headers.get("www-authenticate")).toBe('Bearer realm="tact"');
+    expect(response.headers.get("www-authenticate")).toMatch(/^Bearer realm="tact", resource_metadata="https?:\/\/[^"]+\/\.well-known\/oauth-protected-resource"$/);
     await expect(response.json()).resolves.toMatchObject({ ok: false, error: { code } });
   });
 
@@ -144,7 +144,7 @@ describe("GET and DELETE /api/mcp", () => {
   it("still challenges an unauthenticated GET rather than revealing the method refusal", async () => {
     const response = await GET(new Request(ENDPOINT, { method: "GET" }));
     expect(response.status).toBe(401);
-    expect(response.headers.get("www-authenticate")).toBe('Bearer realm="tact"');
+    expect(response.headers.get("www-authenticate")).toMatch(/^Bearer realm="tact", resource_metadata="https?:\/\/[^"]+\/\.well-known\/oauth-protected-resource"$/);
   });
 });
 

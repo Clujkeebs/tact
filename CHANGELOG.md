@@ -10,6 +10,7 @@ Give your agent a goal and Tact walks it through the job one checked step at a t
 
 ### Added
 
+- Sign in instead of pasting a key: the MCP endpoint now supports OAuth 2.1 (authorization code with PKCE, dynamic client registration, discovery at /.well-known/oauth-protected-resource). Add the /mcp URL as a connector in a client that supports sign-in, approve it on Tact, and you are connected. Connected apps are listed on the dashboard and can be disconnected at once. API keys work exactly as before.
 - Memory: remember saves a rule, preference, stack choice, brand fact, permission or lesson; recall returns it as a briefing at the start of every session, ranked for the task; forget deletes one or all. A failed or blocked mission step saves its reason as a lesson automatically, and start_mission now opens with what Tact knows about you and any job left unfinished. Private to your account. Free keeps 25 memories, Pro 300, Builder 1,000.
 - review_plan challenges a plan before work starts: no check that proves the work, deletes, deploys, messages or payments with nothing guarding them, secrets without a home, too many steps for one context, plus your own rules and past mistakes that apply.
 - export_rules writes what Tact has learned into the rules file your client reads on its own (CLAUDE.md, Cursor rules, AGENTS.md, Windsurf or Copilot instructions), with a safe permission list for Claude Code.
@@ -27,6 +28,10 @@ Give your agent a goal and Tact walks it through the job one checked step at a t
 - Lower prices: Pro is now $7 a month for 2,000 calls and Builder $19 a month for 10,000 calls. Free still includes 50 calls.
 - Faster pages: the stylesheet is inlined and the hero text paints immediately instead of fading in.
 - Skills learn from outcomes: when agents report which skills they used and whether the step worked, find_skills ranks the ones that keep working higher. Only skill ids and counts are kept, never your project.
+
+### Fixed
+
+- After signing in from a page that asked you to (Studio, an app approval), you now return to that page instead of the dashboard.
 
 ## 2026-12-09 — 1,152 audited templates, Studio and remix
 

@@ -127,6 +127,12 @@ export default function PrivacyPage() {
                 them all.
               </li>
               <li>
+                <strong className="text-ink">Connected apps.</strong> When you approve an app through sign-in, we store
+                the app&apos;s name, when you connected it and a hashed refresh token, so the app can keep calling Tact
+                as you. The app never receives your password or API keys. Disconnecting it on the dashboard, or
+                deleting your account, ends its access immediately.
+              </li>
+              <li>
                 <strong className="text-ink">Memory.</strong> When your agent calls remember, the sentence it sends (a
                 rule, preference, tool choice, brand fact, permission or lesson) is stored with your account so future
                 sessions start with it. When a mission step is reported failed or blocked, the one-line reason is saved

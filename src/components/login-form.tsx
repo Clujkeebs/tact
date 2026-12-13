@@ -74,7 +74,8 @@ export function LoginForm({ mode, next, supportEmail }: { mode: Mode; next: stri
         return;
       }
       if (payload.created) trackXConversion("signup");
-      router.push(payload.next ?? next);
+      // The page's own return path wins (an approval page, Studio); the API only knows the default.
+      router.push(next !== "/dashboard" ? next : (payload.next ?? next));
       router.refresh();
     } catch {
       fail("Network error. Check your connection and try again.");

@@ -1,6 +1,12 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { authenticateApiRequest, CORS_HEADERS, preflight } from "@/lib/api/http";
-import { appUrl } from "@/lib/env";
+import { loadAccount } from "@/lib/account";
+import { authenticateApiRequest, CORS_HEADERS, json, preflight, type AuthResult } from "@/lib/api/http";
+import { appUrl, sessionSecret } from "@/lib/env";
+import { extractApiKey } from "@/lib/keys";
+import { ACCESS_PREFIX, verifyAccessToken } from "@/lib/oauth";
+import { planLimits } from "@/lib/plans";
+import { checkRateLimit } from "@/lib/ratelimit";
+import type { Store } from "@/lib/store/types";
 import { logSuppressed } from "@/lib/suppressed";
 import { createTactMcpServer } from "@/lib/mcp/server";
 import { getStore } from "@/lib/store";
@@ -26,14 +32,63 @@ function withCors(response: Response): Response {
   // Browser-based MCP clients need to read the bearer challenge.
   headers.set("Access-Control-Expose-Headers", "WWW-Authenticate");
   // Every 401 from this endpoint is a bearer challenge, including a malformed or unknown key.
-  if (response.status === 401 && !headers.has("WWW-Authenticate")) {
-    headers.set("WWW-Authenticate", 'Bearer realm="tact"');
+  // The challenge also tells OAuth-capable clients where to find the sign-in flow.
+  if (response.status === 401) {
+    const metadata = `${appUrl().replace(/\/$/, "")}/.well-known/oauth-protected-resource`;
+    headers.set("WWW-Authenticate", `Bearer realm="tact", resource_metadata="${metadata}"`);
   }
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
     headers,
   });
+}
+
+type McpAuth =
+  | { ok: false; response: Response }
+  | { ok: true; user: Extract<AuthResult, { ok: true }>["user"]; account: Extract<AuthResult, { ok: true }>["account"]; apiKeyId: string | null };
+
+/**
+ * Two ways in: an API key (`tct_live_...`), or an OAuth access token issued
+ * after the user approved an app on /oauth/authorize. Both end at the same
+ * account, plan and limits.
+ */
+async function authenticate(request: Request, store: Store): Promise<McpAuth> {
+  const bearer = extractApiKey(request.headers);
+  if (!bearer?.startsWith(ACCESS_PREFIX)) {
+    const auth = await authenticateApiRequest(request, store);
+    return auth.ok ? { ok: true, user: auth.user, account: auth.account, apiKeyId: auth.key.id } : auth;
+  }
+
+  const denied = (code: string, message: string) => ({
+    ok: false as const,
+    response: json({ ok: false, error: { code, message } }, 401),
+  });
+  const token = await verifyAccessToken(store, bearer, sessionSecret());
+  if (!token) return denied("invalid_token", "This access token is expired or was disconnected. Connect again.");
+  const user = await store.getUserById(token.userId);
+  if (!user || user.deleted_at) return denied("invalid_token", "This connection no longer has an account.");
+
+  const account = await loadAccount(store, user);
+  const rate = checkRateLimit(`grant:${token.grantId}`, planLimits(account.plan).rateLimitPerMinute, 60_000);
+  if (!rate.allowed) {
+    return {
+      ok: false,
+      response: json(
+        {
+          ok: false,
+          error: {
+            code: "rate_limited",
+            message: `Too many requests per minute for the ${account.plan} plan. Retry in ${rate.retryAfterSeconds}s.`,
+            retry_after_seconds: rate.retryAfterSeconds,
+          },
+        },
+        429,
+        { "Retry-After": String(rate.retryAfterSeconds) },
+      ),
+    };
+  }
+  return { ok: true, user, account, apiKeyId: null };
 }
 
 /**
@@ -59,13 +114,13 @@ async function wantsPrompts(request: Request): Promise<boolean> {
 
 async function handle(request: Request): Promise<Response> {
   const store = getStore();
-  const auth = await authenticateApiRequest(request, store);
+  const auth = await authenticate(request, store);
   if (!auth.ok) return withCors(auth.response);
 
   const server = createTactMcpServer({
     store,
     userId: auth.user.id,
-    apiKeyId: auth.key.id,
+    apiKeyId: auth.apiKeyId,
     plan: auth.account.plan,
     admin: auth.account.admin,
     appUrl: appUrl(),
@@ -98,7 +153,7 @@ export async function POST(request: Request) {
  * with 405. Authenticate first, so an unauthenticated probe still gets the challenge.
  */
 async function notOffered(request: Request): Promise<Response> {
-  const auth = await authenticateApiRequest(request, getStore());
+  const auth = await authenticate(request, getStore());
   if (!auth.ok) return withCors(auth.response);
   return withCors(new Response(null, { status: 405, headers: { Allow: "POST, OPTIONS" } }));
 }

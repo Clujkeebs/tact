@@ -1,5 +1,6 @@
 import { clearCheckpoints } from "@/lib/agent/context";
 import { clearMemory } from "@/lib/agent/memory";
+import { revokeGrants } from "@/lib/oauth";
 import {
   AuthError,
   errorResponse,
@@ -111,6 +112,11 @@ export async function POST(request: Request) {
       await clearMemory(store, user.id);
     } catch (error) {
       logSuppressed("Memory cleanup", error);
+    }
+    try {
+      await revokeGrants(store, user.id);
+    } catch (error) {
+      logSuppressed("Connected app cleanup", error);
     }
     const result = await store.deleteAccount(user.id);
     await clearSessionCookie();

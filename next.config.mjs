@@ -16,6 +16,11 @@ const nextConfig = {
     return [
       // Canonical MCP endpoint: POST /mcp (also served at /api/mcp).
       { source: "/mcp", destination: "/api/mcp" },
+      // OAuth discovery for MCP clients (RFC 9728 and RFC 8414).
+      { source: "/.well-known/oauth-protected-resource", destination: "/api/oauth/metadata/resource" },
+      { source: "/.well-known/oauth-protected-resource/:path*", destination: "/api/oauth/metadata/resource/:path*" },
+      { source: "/.well-known/oauth-authorization-server", destination: "/api/oauth/metadata/server" },
+      { source: "/.well-known/oauth-authorization-server/:path*", destination: "/api/oauth/metadata/server/:path*" },
     ];
   },
   async redirects() {

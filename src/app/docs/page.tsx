@@ -96,6 +96,11 @@ export default async function DocsPage() {
                     </a>
                   </li>
                   <li>
+                    <a href="#oauth" className="hover:text-ink">
+                      Sign in with OAuth
+                    </a>
+                  </li>
+                  <li>
                     <a href="#memory" className="hover:text-ink">
                       Memory &amp; plan review
                     </a>
@@ -252,6 +257,33 @@ X-Api-Key: tct_live_...   # alternative for clients that cannot set Authorizatio
                 </Link>
                 .
               </p>
+            </section>
+
+            {/* OAuth */}
+            <section id="oauth" className="mt-14 scroll-mt-24">
+              <h2 className="font-heading text-2xl tracking-tight">Sign in with OAuth</h2>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                Clients that connect to remote MCP servers by signing in need no key. Add{" "}
+                <code className="font-mono text-ink">/mcp</code> as a connector, sign in to Tact when the client opens
+                the approval page, and choose Allow. The connection uses your account, plan and limits, and you can
+                remove it under Connected apps on the dashboard.
+              </p>
+              <ul className="mt-4 space-y-2 text-sm leading-relaxed text-muted">
+                <li>
+                  Flow: OAuth 2.1 authorization code with PKCE (S256) for public clients. Dynamic client registration
+                  at <code className="font-mono text-ink">/api/oauth/register</code>.
+                </li>
+                <li>
+                  Discovery: <code className="font-mono text-ink">/.well-known/oauth-protected-resource</code> and{" "}
+                  <code className="font-mono text-ink">/.well-known/oauth-authorization-server</code>. A 401 from the
+                  MCP endpoint points to the first.
+                </li>
+                <li>
+                  Tokens: access tokens last one hour; refresh tokens last 60 days, are single-use and rotate on every
+                  refresh. Reusing an old refresh token ends the connection.
+                </li>
+                <li>API keys keep working on the same endpoint. Use whichever your client supports.</li>
+              </ul>
             </section>
 
             {/* Memory */}
