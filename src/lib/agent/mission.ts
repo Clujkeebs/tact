@@ -357,6 +357,7 @@ export const MISSION_RULES = [
   "Never invent testimonials, numbers, logos or ratings.",
   "Quality gates are not optional: a gated step completes only with evidence (an audit_page grade of B or better, or a verify_fix verdict that did not regress). Below the bar, fix the top priorities and audit again.",
   "Stay on the current step. Do not start the next one, summarise early or hand work back to the user until next_step tells you to.",
+  "Protect the thread: call save_checkpoint (with this mission token) after each milestone, and load_checkpoint first if your context was compacted or the session is new.",
   "Report honestly: outcome failed is useful, it is how Tact learns which skills work.",
 ];
 

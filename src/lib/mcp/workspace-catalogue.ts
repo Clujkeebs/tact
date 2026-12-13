@@ -82,6 +82,24 @@ export const WORKSPACE_TOOL_CATALOGUE = [
     description:
       "Fetch up to 5 public pages and confirm each exact quote appears on the page. Returns confirmed, quote_not_found, reachable, unreachable or blocked per source. Only state outside facts whose source is confirmed. 10 per hour on Free, 30 on Pro, 150 on Builder.",
   },
+  {
+    name: "save_checkpoint",
+    title: "Save the job's state",
+    description:
+      "Save a compact state of the job (goal, what is done, decisions, what is next, key files, open questions and the mission token) under a short name. Call it after each milestone and before your context fills up, so a compaction or a new session never loses the thread. Private to the account, kept 30 days. Free.",
+  },
+  {
+    name: "load_checkpoint",
+    title: "Resume from a saved state",
+    description:
+      "Load a saved checkpoint (the most recent one by default) as a resume prompt you can follow with no other context: what is done, what was decided, what to do next and how to continue the mission. Call it first in a new session or right after your context was compacted. Free.",
+  },
+  {
+    name: "context_budget",
+    title: "Plan what to keep in context",
+    description:
+      "List what is in your context window (files, tool outputs, logs, conversation) with rough sizes and get back how full it is, a status (ok, watch, compact_now) and an ordered plan of what to drop or condense first and how. Deterministic estimates, about four characters per token. Free.",
+  },
 ] as const;
 
 export type WorkspaceToolName = (typeof WORKSPACE_TOOL_CATALOGUE)[number]["name"];

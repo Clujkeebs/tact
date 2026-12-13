@@ -10,6 +10,7 @@ Give your agent a goal and Tact walks it through the job one checked step at a t
 
 ### Added
 
+- Context management for long jobs: save_checkpoint stores a compact state of the work (goal, done, decisions, next steps, key files and the mission token), load_checkpoint returns it as a resume prompt after a context compaction or in a new session, and context_budget tells your agent how full its window is and what to drop or condense first. Checkpoints are private, kept 30 days and free.
 - Quality gates in mission mode: the steps that judge the page complete only with proof. Pass evidence.grade from audit_page (B or better) or evidence.verdict from verify_fix to next_step; below the bar, your agent gets the top fixes and goes again, up to three rounds before it asks you. The final summary reports the best grade and any gate that was skipped.
 - A GitHub Action design gate: add clujkeebs/tact to a workflow and every preview deploy is graded with audit_page. The scores and top fixes go to the job summary, and the check fails below the grade you set (B by default). See the CI design gate section of the docs.
 - Mission mode: start_mission turns a goal into a short plan and returns the first step with its tools, skills and a check. The agent does the step and calls next_step with the outcome; each reply is its next instruction, so it keeps working until the mission is complete. A failed step gets one retry with a different approach; a blocked step stops with one clear question for you. Also available as the mission_mode prompt.

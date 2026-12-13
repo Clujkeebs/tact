@@ -1,3 +1,4 @@
+import { clearCheckpoints } from "@/lib/agent/context";
 import {
   AuthError,
   errorResponse,
@@ -100,6 +101,11 @@ export async function POST(request: Request) {
       }
     }
 
+    try {
+      await clearCheckpoints(store, user.id);
+    } catch (error) {
+      logSuppressed("Checkpoint cleanup", error);
+    }
     const result = await store.deleteAccount(user.id);
     await clearSessionCookie();
 

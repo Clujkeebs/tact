@@ -15,6 +15,7 @@ import { UsageLimitError } from "../usage";
 import { RateLimitError } from "../errors";
 import { checkRateLimit } from "../ratelimit";
 import { planLimits } from "../plans";
+import { ContextBudgetInput, LoadCheckpointInput, SaveCheckpointInput, contextBudget, loadCheckpoint, saveCheckpoint } from "../agent/context";
 import { NextStepInput, StartMissionInput, nextStep, startMission, MISSION_KINDS } from "../agent/mission";
 import { getSkill, searchSkills, skillCategories, SKILLS } from "../agent/skills";
 import { readSkillStats, recordSkillOutcome } from "../agent/learning";
@@ -58,7 +59,7 @@ Use it before writing UI:
 
 To build a page together with the user, use the Studio workspace tools: list_templates to find a starting point, create_project (or remix_site for an existing URL), then update_project with small patches — the user watches each change live in Tact Studio and can edit at the same time. export_project returns the finished HTML.
 
-Mission mode: for any multi-step job, call start_mission with the goal. Do the step it returns, run its check, then call next_step with the mission token, the outcome and the skills you used. Each reply is your next instruction: keep going without waiting for the user until status is complete, retry once when told to, and ask the user only when status is needs_user. Steps marked with a quality gate complete only with evidence: pass evidence.grade from audit_page (B or better) or evidence.verdict from verify_fix; below the bar, fix the top priorities and audit again. find_skills and get_skill give you 200+ playbooks; find_mcp_servers finds MCP servers in the official registry when you lack a capability; check_sources confirms outside facts before you state them.
+Mission mode: for any multi-step job, call start_mission with the goal. Do the step it returns, run its check, then call next_step with the mission token, the outcome and the skills you used. Each reply is your next instruction: keep going without waiting for the user until status is complete, retry once when told to, and ask the user only when status is needs_user. Steps marked with a quality gate complete only with evidence: pass evidence.grade from audit_page (B or better) or evidence.verdict from verify_fix; below the bar, fix the top priorities and audit again. find_skills and get_skill give you 200+ playbooks; find_mcp_servers finds MCP servers in the official registry when you lack a capability; check_sources confirms outside facts before you state them. Long jobs: call save_checkpoint after each milestone; in a new session or after your context is compacted, call load_checkpoint first and follow its resume_prompt; call context_budget when your context is getting full.
 
 For a whole job, start from a prompt (prompts/list): build_landing_page, waitlist_page, redesign_page, fix_audit_findings, brand_system or conversion_copy. Each names the tools to call in order and a definition of done.
 After audit_page or verify_fix, read meta.reprompt in the response (or use the reprompt prompt): it lists what to fix next, how to check it, and when to stop. Follow its status: done = report and stop, retry = fix and verify again, revert = undo the last change, escalate = stop and tell the user.
@@ -344,6 +345,13 @@ function limited(context: McpContext, kind: "mcpSearchesPerHour" | "sourceChecks
   }
 }
 
+function limitedPerHour(context: McpContext, kind: string, limit: number) {
+  const rate = checkRateLimit(`${kind}:${context.userId}`, limit, 60 * 60_000);
+  if (!rate.allowed) {
+    throw new RateLimitError(`That's ${limit} ${kind} this hour; try again in ${Math.ceil(rate.retryAfterSeconds / 60)} minutes.`, rate.retryAfterSeconds);
+  }
+}
+
 /** Mission mode, skills, MCP research and source checks: unmetered, rate-limited where they reach the network. */
 function registerMissionTools(server: McpServer, context: McpContext) {
   const wrap =
@@ -377,6 +385,27 @@ function registerMissionTools(server: McpServer, context: McpContext) {
       }
       return result;
     }),
+  );
+
+  server.registerTool(
+    "save_checkpoint",
+    { ...workspaceToolMeta("save_checkpoint"), inputSchema: SaveCheckpointInput.shape, annotations: { ...local, readOnlyHint: false } },
+    wrap("save_checkpoint", async (args: SaveCheckpointInput) => {
+      limitedPerHour(context, "checkpoints", 120);
+      return saveCheckpoint(context.store, context.userId, args);
+    }),
+  );
+
+  server.registerTool(
+    "load_checkpoint",
+    { ...workspaceToolMeta("load_checkpoint"), inputSchema: LoadCheckpointInput.shape, annotations: { ...local, readOnlyHint: false } },
+    wrap("load_checkpoint", async (args: LoadCheckpointInput) => loadCheckpoint(context.store, context.userId, args)),
+  );
+
+  server.registerTool(
+    "context_budget",
+    { ...workspaceToolMeta("context_budget"), inputSchema: ContextBudgetInput.shape, annotations: local },
+    wrap("context_budget", async (args: ContextBudgetInput) => contextBudget(args)),
   );
 
   server.registerTool(

@@ -97,6 +97,11 @@ export function MissionDemo() {
             with proof: an audit grade of B or better. Below the bar, the agent gets the fixes and goes again.
           </li>
           <li>
+            <span className="text-ink">It keeps the thread.</span> save_checkpoint stores the job&apos;s state; after a
+            context compaction or in a new session, load_checkpoint hands it back as a resume prompt. context_budget
+            says what to drop before the window fills.
+          </li>
+          <li>
             <span className="text-ink">It checks its sources.</span> check_sources confirms a quote is really on the page
             before the agent states it, and find_mcp_servers searches the official MCP Registry when a capability is
             missing.

@@ -23,6 +23,10 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       {
         kind: "added",
+        text: "Context management for long jobs: save_checkpoint stores a compact state of the work (goal, done, decisions, next steps, key files and the mission token), load_checkpoint returns it as a resume prompt after a context compaction or in a new session, and context_budget tells your agent how full its window is and what to drop or condense first. Checkpoints are private, kept 30 days and free.",
+      },
+      {
+        kind: "added",
         text: "Quality gates in mission mode: the steps that judge the page complete only with proof. Pass evidence.grade from audit_page (B or better) or evidence.verdict from verify_fix to next_step; below the bar, your agent gets the top fixes and goes again, up to three rounds before it asks you. The final summary reports the best grade and any gate that was skipped.",
       },
       {

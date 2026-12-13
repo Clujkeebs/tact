@@ -34,7 +34,7 @@ export const PLANS: Record<Plan, PlanLimits> = {
     features: [
       "50 calls / month",
       "All tools",
-      "Mission mode + 200+ skills, unmetered",
+      "Mission mode, 200+ skills and checkpoints, unmetered",
       "Full JSON + MCP access",
       "Community support",
     ],
@@ -51,7 +51,7 @@ export const PLANS: Record<Plan, PlanLimits> = {
     features: [
       "2,000 calls / month",
       "All tools",
-      "Mission mode + 200+ skills, unmetered",
+      "Mission mode, 200+ skills and checkpoints, unmetered",
       "60 MCP searches + 30 source checks / hour",
       "Cache hits are free",
       "Email support, 2 business days",
@@ -70,7 +70,7 @@ export const PLANS: Record<Plan, PlanLimits> = {
       "10,000 calls / month",
       "Priority rate limit (300/min) + support",
       "All tools, all endpoints",
-      "Mission mode + 200+ skills, unmetered",
+      "Mission mode, 200+ skills and checkpoints, unmetered",
       "300 MCP searches + 150 source checks / hour",
     ],
     research: { mcpSearchesPerHour: 300, sourceChecksPerHour: 150 },

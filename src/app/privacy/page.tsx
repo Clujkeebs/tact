@@ -121,6 +121,12 @@ export default function PrivacyPage() {
                 your account so your agent can use them; you can delete them at any time.
               </li>
               <li>
+                <strong className="text-ink">Checkpoints.</strong> When your agent calls save_checkpoint, the job state it
+                sends (goal, progress, decisions, next steps, file paths and notes) is stored with your account for 30
+                days so it can resume later. load_checkpoint with forget removes one, and deleting your account removes
+                them all.
+              </li>
+              <li>
                 <strong className="text-ink">Waitlist and contact forms.</strong> If you join the paid-plan waitlist we
                 store your email and the plan you chose, and email you once when checkout opens. If you write to us we
                 store your name, email, topic and message to reply. Neither is used for marketing lists.
