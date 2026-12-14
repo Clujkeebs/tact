@@ -616,20 +616,20 @@ Tact is the manager for your coding agent. On every task it hands Claude Code, C
 ```
 Hi Product Hunt. I'm the maker of Tact MCP.
 
-Coding agents forget your rules after a few compactions. Installed skills never fire. Lessons get written down and never read again. Dozens of servers are loaded and nobody knows which earn their place. Tact is one MCP server that manages all of that.
+Coding agents forget your rules after a few compactions. Installed skills sit unused. Lessons get written down and never read again. Dozens of servers are loaded and nobody knows which earn their place. Tact is one MCP server that manages all of that.
 
 How it works:
 - start: the agent sends the task as you wrote it and gets one brief back: your rules, the skills that apply, which servers, plugins and connectors to use, a plan with checks, and the lessons from last time
-- finish: the agent reports what worked and what went wrong, and Tact keeps it for the next run
+- finish: the agent reports what worked and what went wrong, with evidence, and Tact keeps it for the next run
 - setup: once per client, the agent records what you have installed
 
 What it manages: skills; servers, plugins and connectors; rules and memory; design; plans and checks.
 
 Tact does not write your code, draw your logo or design your page. Your agent does. Tact makes it do the job your way, every time.
 
-It works with Claude Code, Grok Build (the app that was Cursor until 30 November 2026), Codex and any MCP client. You can try the demo on the home page without an account.
+It works with Claude Code, Grok Build (the app that was Cursor until 30 November 2026), Codex and any MCP client. The home page shows a real start response, and you can try the page tools there without an account.
 
-Free: 50 calls a month. Pro: $7 a month. Builder: $19 a month. A run is one call.
+Free: 50 calls a month. Pro: $7 a month. Builder: $19 a month. A run is one call; finish, setup and memory are free.
 
 I'd like to know what your agent keeps forgetting, and which client you would connect Tact to first.
 ```
