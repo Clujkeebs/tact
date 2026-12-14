@@ -12,7 +12,7 @@
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://www.tactmcp.com/api/mcp",
+      "url": "https://www.tactmcp.com/mcp",
       "headers": [
         {
           "name": "Authorization",
