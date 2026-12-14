@@ -23,6 +23,11 @@ export const LOGO_SYMBOLS = [
   "leaf",
   "hex",
   "bars",
+  "loop",
+  "arc",
+  "peak",
+  "bloom",
+  "grid",
   "monogram",
   "wordmark",
 ] as const;

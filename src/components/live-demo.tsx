@@ -79,7 +79,6 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
           industry,
           scheme: "dark",
           formats: ["og", "instagram_square", "instagram_story", "display_mrec"],
-          logo_symbol: "stack",
         };
       case "audit_page":
         return { url, goal: "signup" };

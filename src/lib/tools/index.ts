@@ -65,7 +65,7 @@ export const TOOL_NAMES = [
 
 export type ToolName = (typeof TOOL_NAMES)[number];
 
-export const TOOL_VERSION = "2026-12-08";
+export const TOOL_VERSION = "2026-12-14";
 
 export interface ToolContext {
   appUrl: string;

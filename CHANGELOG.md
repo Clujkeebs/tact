@@ -18,6 +18,8 @@ The template library used to be one layout in three colourways. It is now six ar
 - Every template now comes in six art directions: Editorial, Kinetic, Product, Poster, Organic and Blueprint. A direction changes the layout from the hero down, the graphics that lead the page and how it moves, so two takes on one page no longer look like recolours of each other. The library grows from 1,152 to 2,304 audited pages.
 - The home page showcase is now live: pick a brief, change the direction and the real page rebuilds in front of you. The library no longer lists several takes on one brand side by side.
 - Pricing cards compare the plans line by line and show the price per 1,000 calls.
+- design_logo draws better logos. Names are set in the real typeface and converted to outlines, so a logo looks the same in a browser tab, an image viewer or an email, with or without the font installed. Marks are one colour with tints instead of two clashing colours, there are 14 symbols instead of 9, and monograms can be built from a single geometric stroke (tile, line, ring or disc).
+- make_creatives has three art directions chosen from the vibe (poster, flood and frame), a large cropped brand mark as the graphic, headlines fitted by measuring the real letters, and type as outlines, so rasterising needs no fonts. Without logo_symbol it uses the mark design_logo would recommend.
 
 ### Fixed
 

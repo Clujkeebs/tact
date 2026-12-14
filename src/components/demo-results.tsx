@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { CopyButton } from "./copy-button";
 
 /**
@@ -134,44 +135,81 @@ export interface LogoData {
 
 export function LogoResult({ data, brand }: { data: LogoData; brand: string }) {
   const concepts = data.concepts ?? [];
+  const [chosen, setChosen] = useState(0);
+  const concept = concepts[Math.min(chosen, concepts.length - 1)];
+  if (!concept) return null;
   const slug = brand.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "logo";
+  const { paper, ink, primary } = concept.colors;
   return (
     <div className="space-y-3">
-      {concepts.map((concept) => (
-        <article key={concept.id} className="overflow-hidden rounded-card border border-line/40">
-          <div className="grid gap-px bg-line/30 sm:grid-cols-[minmax(0,1fr)_120px]">
-            <div className="flex min-h-[120px] items-center justify-center p-5" style={{ background: concept.colors.paper }}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- generated SVG, not a static asset */}
-              <img src={svgDataUrl(concept.svg.horizontal)} alt={`${concept.name} for ${brand}`} className="max-h-16 max-w-full" />
-            </div>
-            <div className="flex items-center justify-center gap-3 p-4" style={{ background: concept.colors.paper }}>
+      {/* The chosen concept as a brand sheet: lockup, icon, one-colour and reversed. */}
+      <div className="overflow-hidden rounded-card border border-line/40">
+        <div className="grid gap-px bg-line/30 sm:grid-cols-3">
+          <div className="flex min-h-[190px] items-center justify-center p-8 sm:col-span-2" style={{ background: paper }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- generated SVG, not a static asset */}
+            <img src={svgDataUrl(concept.svg.horizontal)} alt={`${concept.name} for ${brand}`} className="max-h-24 max-w-full" />
+          </div>
+          <div className="flex min-h-[190px] items-center justify-center p-6" style={{ background: primary }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- generated SVG */}
+            <img src={svgDataUrl(concept.svg.app_icon)} alt="App icon" className="h-28 w-28 rounded-[22%] shadow-[0_10px_30px_rgba(0,0,0,0.25)] ring-1 ring-white/20" />
+          </div>
+          <div className="flex min-h-[110px] items-center justify-center p-5" style={{ background: ink }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- generated SVG */}
+            <img src={svgDataUrl(concept.svg.mono.split(ink).join(paper))} alt="Mark reversed on the dark colour" className="h-14 w-14" />
+          </div>
+          <div className="flex min-h-[110px] items-center justify-center p-5" style={{ background: paper }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- generated SVG */}
+            <img src={svgDataUrl(concept.svg.mono)} alt="Mark in one colour" className="h-14 w-14" />
+          </div>
+          <div className="flex min-h-[110px] items-center justify-center bg-surface p-5">
+            {/* A browser tab, to judge the favicon at its real size. */}
+            <div className="flex w-full max-w-[190px] items-center gap-2 rounded-t-lg border border-b-0 border-line/50 bg-background px-3 py-2">
               {/* eslint-disable-next-line @next/next/no-img-element -- generated SVG */}
-              <img src={svgDataUrl(concept.svg.app_icon)} alt="App icon" className="h-14 w-14" />
-              {/* eslint-disable-next-line @next/next/no-img-element -- generated SVG */}
-              <img src={svgDataUrl(concept.svg.favicon)} alt="Favicon" className="h-5 w-5" />
+              <img src={svgDataUrl(concept.svg.favicon)} alt="Favicon at 16 pixels" className="h-4 w-4" />
+              <span className="truncate text-xs text-ink">{brand}</span>
+              <span className="ml-auto text-xs text-muted" aria-hidden="true">
+                ×
+              </span>
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-surface/60 px-4 py-3">
-            <div className="min-w-0">
-              <p className="text-sm text-ink">
-                {concept.name}
-                {data.recommendation?.concept_id === concept.id ? (
-                  <span className="ml-2 rounded-full border border-accent/50 px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-wide text-accent">
-                    recommended
-                  </span>
-                ) : null}
-              </p>
-              <p className="mt-0.5 text-xs leading-relaxed text-muted">{concept.rationale}</p>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              <Download svg={concept.svg.horizontal} name={`${slug}-logo.svg`} label="Logo" />
-              <Download svg={concept.svg.mark} name={`${slug}-mark.svg`} label="Mark" />
-              <Download svg={concept.svg.favicon} name="favicon.svg" label="Favicon" />
-              <Download svg={concept.svg.app_icon} name={`${slug}-icon-512.svg`} label="Icon" />
-            </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-surface/60 px-4 py-3">
+          <div className="min-w-0 max-w-[60ch]">
+            <p className="text-sm text-ink">
+              {concept.name}
+              {data.recommendation?.concept_id === concept.id ? (
+                <span className="ml-2 rounded-full border border-accent/50 px-2 py-0.5 text-[11px] text-accent">Recommended</span>
+              ) : null}
+            </p>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted">{concept.rationale}</p>
           </div>
-        </article>
-      ))}
+          <div className="flex flex-wrap gap-1.5">
+            <Download svg={concept.svg.horizontal} name={`${slug}-logo.svg`} label="Logo" />
+            <Download svg={concept.svg.mark} name={`${slug}-mark.svg`} label="Mark" />
+            <Download svg={concept.svg.favicon} name="favicon.svg" label="Favicon" />
+            <Download svg={concept.svg.app_icon} name={`${slug}-icon-512.svg`} label="Icon" />
+          </div>
+        </div>
+      </div>
+      {concepts.length > 1 ? (
+        <div role="group" aria-label="Logo concepts" className="grid gap-2 sm:grid-cols-3">
+          {concepts.map((option, index) => (
+            <button
+              key={option.id}
+              type="button"
+              aria-pressed={index === chosen}
+              onClick={() => setChosen(index)}
+              className={`flex h-20 items-center justify-center rounded-control border p-3 transition ${
+                index === chosen ? "border-accent ring-1 ring-accent" : "border-line/40 hover:border-line"
+              }`}
+              style={{ background: option.colors.paper }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- generated SVG */}
+              <img src={svgDataUrl(option.svg.horizontal)} alt={option.name} className="max-h-10 max-w-full" />
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

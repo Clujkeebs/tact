@@ -4,7 +4,19 @@ import { pickColors } from "./pick-colors";
 import { pickFonts } from "./pick-fonts";
 import { PickColorsInput, PickFontsInput } from "./schemas";
 import type { DesignLogoInput, DesignLogoOutput } from "./schemas-brand";
-import { drawMonogram, drawSymbol, SYMBOLS, type SymbolName } from "./logo-symbols";
+import {
+  drawGlyphTile,
+  drawLettermark,
+  drawMonogram,
+  drawSymbol,
+  hasLetterform,
+  LETTERMARK_STYLES,
+  rankSymbols,
+  SYMBOLS,
+  type LettermarkStyle,
+  type SymbolName,
+} from "./logo-symbols";
+import { outlineSvg, outlineText } from "./logo-type";
 import { escapeXml, hashString, initials, n, svgDoc, textWidth } from "./svg";
 
 type Input = z.infer<typeof DesignLogoInput>;
@@ -24,26 +36,41 @@ type Concept = Output["concepts"][number];
 
 const DEFAULT_VIBE = "modern, clear, confident";
 
-function rankSymbols(input: Input): SymbolName[] {
-  const text = `${input.industry ?? ""} ${input.vibe ?? ""}`.toLowerCase();
-  return SYMBOLS.map((symbol) => ({
-    name: symbol.name,
-    score: symbol.keywords.filter((word) => text.includes(word)).length,
-    tiebreak: hashString(`${symbol.name}:${input.brand.toLowerCase()}`),
-  }))
-    .sort((a, b) => b.score - a.score || a.tiebreak - b.tiebreak)
-    .map((entry) => entry.name);
-}
+/** How a monogram is built: a constructed single-stroke letter, or the typeface's own glyphs in a tile. */
+type Treatment = LettermarkStyle | "type";
 
 interface Plan {
   kind: Concept["kind"];
   symbol: Concept["symbol"];
+  treatment?: Treatment;
+}
+
+const SOFT_WORDS = ["warm", "friendly", "playful", "calm", "soft", "wellness", "organic", "bright", "gentle", "kind", "cosy", "cozy"];
+
+function isSoft(input: Input): boolean {
+  const text = `${input.industry ?? ""} ${input.vibe ?? ""}`.toLowerCase();
+  return SOFT_WORDS.some((word) => text.includes(word));
+}
+
+function monogramPlans(input: Input): Plan[] {
+  const letters = initials(input.brand);
+  const type: Plan = { kind: "monogram", symbol: "monogram", treatment: "type" };
+  if (!hasLetterform(letters[0])) return [type];
+  // Rotate the constructions by brand so two brands with the same initial differ.
+  const start = hashString(input.brand.toLowerCase()) % LETTERMARK_STYLES.length;
+  const built: Plan[] = LETTERMARK_STYLES.map((_, index) => ({
+    kind: "monogram",
+    symbol: "monogram",
+    treatment: LETTERMARK_STYLES[(start + index) % LETTERMARK_STYLES.length],
+  }));
+  // Two initials read best set in the brand typeface; one initial is worth constructing.
+  return letters.length > 1 ? [type, ...built] : [built[0], type, ...built.slice(1)];
 }
 
 function planConcepts(input: Input): Plan[] {
-  const ranked = rankSymbols(input);
+  const ranked = rankSymbols(input.brand, input.industry, input.vibe);
   const symbols: Plan[] = ranked.map((symbol) => ({ kind: "symbol", symbol }));
-  const monogram: Plan = { kind: "monogram", symbol: "monogram" };
+  const monograms = monogramPlans(input);
   const wordmark: Plan = { kind: "wordmark", symbol: "wordmark" };
   // `style` chooses which kind leads; the rest of the set stays varied so the
   // user still has real alternatives to compare.
@@ -51,10 +78,10 @@ function planConcepts(input: Input): Plan[] {
     input.style === "symbol"
       ? symbols
       : input.style === "monogram"
-        ? [monogram, ...symbols]
+        ? [...monograms, ...symbols]
         : input.style === "wordmark"
-          ? [wordmark, ...symbols]
-          : [symbols[0], monogram, symbols[1], wordmark, symbols[2]];
+          ? [wordmark, monograms[0], ...symbols]
+          : [symbols[0], monograms[0], symbols[1], wordmark, symbols[2]];
   return order.slice(0, input.count);
 }
 
@@ -86,47 +113,89 @@ function fontFor(input: Input) {
   return { family: heading.family, stack: heading.stack, weight, letter_spacing_em: letterSpacing, google_fonts_url: heading.google_fonts_url };
 }
 
-function markBody(plan: Plan, brand: string, primary: string, secondary: string, paper: string, fontStack: string): string {
-  if (plan.symbol === "monogram") return drawMonogram(initials(brand), primary, paper, fontStack);
-  if (plan.symbol === "wordmark") return drawMonogram(initials(brand).slice(0, 1), primary, paper, fontStack);
-  return drawSymbol(plan.symbol as SymbolName, primary, secondary);
+/** The mark on a transparent ground: `color` draws it, `ground` is what shows through a tile. */
+function markBody(plan: Plan, input: Input, color: string, ground: string, font: ReturnType<typeof fontFor>): string {
+  if (plan.kind === "symbol") return drawSymbol(plan.symbol as SymbolName, color);
+  const letters = plan.kind === "wordmark" ? initials(input.brand).slice(0, 1) : initials(input.brand);
+  if (plan.treatment && plan.treatment !== "type") return drawLettermark(letters[0], plan.treatment, color, ground, isSoft(input));
+  const outline = outlineText(letters, font.family);
+  return outline ? drawGlyphTile(outline.glyphs, outline.width, outline.cap, color, ground) : drawMonogram(letters, color, ground, font.stack);
 }
 
-function wordText(brand: string, x: number, y: number, size: number, font: ReturnType<typeof fontFor>, fill: string, anchor = "start") {
-  return `<text x="${n(x)}" y="${n(y)}" text-anchor="${anchor}" font-family="${escapeXml(font.stack)}" font-size="${n(size)}" font-weight="${font.weight}" letter-spacing="${n(font.letter_spacing_em * size)}" fill="${fill}">${escapeXml(brand)}</text>`;
+/** The mark alone in one colour, for sitting on a filled tile (app icon, favicon). */
+function markOnTile(plan: Plan, input: Input, color: string, font: ReturnType<typeof fontFor>): string {
+  if (plan.kind === "symbol") return drawSymbol(plan.symbol as SymbolName, color);
+  const letters = plan.kind === "wordmark" ? initials(input.brand).slice(0, 1) : initials(input.brand);
+  if (plan.treatment && plan.treatment !== "type") return drawLettermark(letters[0], "line", color, color, isSoft(input));
+  const outline = outlineText(letters, font.family);
+  if (outline) {
+    const scale = Math.min(44 / outline.cap, 56 / Math.max(outline.width, 1));
+    return outlineSvg(outline, 32 - (outline.width * scale) / 2, 32 + (outline.cap * scale) / 2, scale * 1000, color);
+  }
+  const size = letters.length > 1 ? 34 : 46;
+  return `<text x="32" y="${n(32 + size * 0.36)}" text-anchor="middle" font-family="${escapeXml(font.stack)}" font-size="${size}" font-weight="700" fill="${color}">${escapeXml(letters)}</text>`;
+}
+
+interface Word {
+  width: number;
+  /** Cap height in px at this size, for centring the name on the mark. */
+  cap: number;
+  draw: (x: number, baseline: number, fill: string, anchor?: "start" | "middle") => string;
+}
+
+/** The name at `size` px: outlines when the typeface has them, live text otherwise. */
+function word(text: string, size: number, font: ReturnType<typeof fontFor>): Word {
+  const outline = outlineText(text, font.family, font.letter_spacing_em);
+  if (outline) {
+    const width = (outline.width * size) / 1000;
+    return {
+      width,
+      cap: (outline.cap * size) / 1000,
+      draw: (x, baseline, fill, anchor = "start") => outlineSvg(outline, anchor === "middle" ? x - width / 2 : x, baseline, size, fill),
+    };
+  }
+  return {
+    width: textWidth(text, size, font.letter_spacing_em),
+    cap: size * 0.7,
+    draw: (x, baseline, fill, anchor = "start") =>
+      `<text x="${n(x)}" y="${n(baseline)}" text-anchor="${anchor}" font-family="${escapeXml(font.stack)}" font-size="${n(size)}" font-weight="${font.weight}" letter-spacing="${n(font.letter_spacing_em * size)}" fill="${fill}">${escapeXml(text)}</text>`,
+  };
 }
 
 function buildSvgs(input: Input, plan: Plan, colors: ReturnType<typeof colorsFor>, font: ReturnType<typeof fontFor>) {
-  const { primary, secondary, ink, paper } = colors;
+  const { primary, ink, paper } = colors;
   const brand = input.brand;
-  const mark = markBody(plan, brand, primary, secondary, paper, font.stack);
-  const knockout = markBody(plan, brand, paper, paper, primary, font.stack);
-  const monoMark = markBody(plan, brand, ink, ink, paper, font.stack);
+  const mark = markBody(plan, input, primary, paper, font);
+  const monoMark = markBody(plan, input, ink, paper, font);
 
-  // Horizontal lockup: 64px mark, 16px gap, wordmark at cap height ~ mark.
-  const size = 40;
-  const wordWidth = textWidth(brand, size, font.letter_spacing_em);
+  // Horizontal lockup: 64px mark, then the name with its capitals centred on the mark.
   const pad = 16;
   const wordmarkOnly = plan.kind === "wordmark";
-  const horizontalWidth = wordmarkOnly ? wordWidth + pad * 2 : 64 + 18 + wordWidth + pad * 2;
+  const size = wordmarkOnly ? 48 : 40;
+  const name = word(brand, size, font);
+  const baseline = pad + 32 + name.cap / 2;
+  // A wordmark ends on a full stop in the brand colour: the one detail that makes it a logo, not a typed name.
+  const dot = size * 0.085;
+  const horizontalWidth = wordmarkOnly ? name.width + dot * 3.2 + pad * 2 : 64 + 18 + name.width + pad * 2;
   const horizontal = svgDoc(
     horizontalWidth,
     64 + pad * 2,
     wordmarkOnly
-      ? `${wordText(brand, pad, pad + 46, size + 4, font, ink)}<rect x="${n(pad)}" y="${n(pad + 54)}" width="${n(Math.min(wordWidth, 48))}" height="5" rx="2.5" fill="${primary}"/>`
-      : `<g transform="translate(${pad} ${pad})">${mark}</g>${wordText(brand, pad + 64 + 18, pad + 46, size, font, ink)}`,
+      ? `${name.draw(pad, baseline, ink)}<circle cx="${n(pad + name.width + dot * 1.9)}" cy="${n(baseline - dot)}" r="${n(dot)}" fill="${primary}"/>`
+      : `<g transform="translate(${pad} ${pad})">${mark}</g>${name.draw(pad + 64 + 18, baseline, ink)}`,
     `${brand} logo`,
   );
 
   const tagline = input.tagline?.trim();
-  const stackedWidth = Math.max(160, wordWidth * 1.1 + pad * 2, tagline ? textWidth(tagline, 14) + pad * 2 : 0);
+  const stackedName = word(brand, 40, font);
+  const stackedWidth = Math.max(160, stackedName.width + pad * 4, tagline ? textWidth(tagline, 14) + pad * 2 : 0);
   const stackedHeight = 64 + 24 + 44 + (tagline ? 26 : 0) + pad * 2;
   const stacked = svgDoc(
     stackedWidth,
     stackedHeight,
     [
       `<g transform="translate(${n(stackedWidth / 2 - 32)} ${pad})">${mark}</g>`,
-      wordText(brand, stackedWidth / 2, pad + 64 + 24 + 34, size, font, ink, "middle"),
+      stackedName.draw(stackedWidth / 2, pad + 64 + 24 + 34, ink, "middle"),
       tagline
         ? `<text x="${n(stackedWidth / 2)}" y="${n(pad + 64 + 24 + 34 + 28)}" text-anchor="middle" font-family="${escapeXml(font.stack)}" font-size="14" fill="${ink}" opacity="0.72">${escapeXml(tagline)}</text>`
         : "",
@@ -134,32 +203,39 @@ function buildSvgs(input: Input, plan: Plan, colors: ReturnType<typeof colorsFor
     `${brand} logo, stacked`,
   );
 
-  const markSvg = svgDoc(64, 64, mark, `${brand} mark`);
-  // App icon and favicon: the mark knocked out of a primary tile, which keeps a
-  // light-on-dark silhouette legible in browser tabs and on home screens.
+  // App icon and favicon: the mark in the background colour on a tile of the
+  // brand colour, which keeps the silhouette legible in tabs and on home screens.
+  const onTile = markOnTile(plan, input, paper, font);
   const tile = (size: number, radius: number, inset: number) =>
     svgDoc(
       size,
       size,
-      `<rect width="${size}" height="${size}" rx="${radius}" fill="${primary}"/><g transform="translate(${n(inset)} ${n(inset)}) scale(${n((size - inset * 2) / 64)})">${
-        plan.symbol === "monogram" || plan.symbol === "wordmark"
-          ? `<text x="32" y="${n(32 + (initials(brand).length > 1 ? 26 : 34) * 0.36)}" text-anchor="middle" font-family="${escapeXml(font.stack)}" font-size="${initials(brand).length > 1 ? 26 : 34}" font-weight="700" fill="${paper}">${escapeXml(plan.symbol === "wordmark" ? initials(brand).slice(0, 1) : initials(brand))}</text>`
-          : knockout
-      }</g>`,
+      `<rect width="${size}" height="${size}" rx="${radius}" fill="${primary}"/><g transform="translate(${n(inset)} ${n(inset)}) scale(${n((size - inset * 2) / 64)})">${onTile}</g>`,
       `${brand} app icon`,
     );
   return {
-    mark: markSvg,
+    mark: svgDoc(64, 64, mark, `${brand} mark`),
     horizontal,
     stacked,
-    app_icon: tile(512, 112, 96),
-    favicon: tile(32, 7, 5),
+    app_icon: tile(512, 116, 112),
+    favicon: tile(32, 7, 6),
     mono: svgDoc(64, 64, monoMark, `${brand} mark, one colour`),
   };
 }
 
+const TREATMENT_NOTES: Record<Treatment, string> = {
+  tile: "cut out of a soft tile, so it is already an app icon",
+  line: "drawn as one open stroke with no container",
+  ring: "held inside a thin ring, like a seal",
+  disc: "cut out of a solid disc, like a stamp",
+  type: "set in the brand typeface on a soft tile",
+};
+
 function conceptName(plan: Plan, brand: string): string {
-  if (plan.kind === "monogram") return `${initials(brand)} monogram`;
+  if (plan.kind === "monogram") {
+    const letters = initials(brand);
+    return plan.treatment && plan.treatment !== "type" ? `${letters[0]} lettermark, ${plan.treatment}` : `${letters} monogram`;
+  }
   if (plan.kind === "wordmark") return `${brand} wordmark`;
   const symbol = plan.symbol;
   return `${symbol[0].toUpperCase()}${symbol.slice(1)} mark`;
@@ -168,16 +244,19 @@ function conceptName(plan: Plan, brand: string): string {
 function rationaleFor(plan: Plan, input: Input, colors: ReturnType<typeof colorsFor>, font: ReturnType<typeof fontFor>): string {
   const type = `${font.family} ${font.weight}`;
   if (plan.kind === "monogram") {
-    return `Initials in a tile: the most compact option, strong as an app icon and avatar. Set in ${type} on ${colors.paletteName}.`;
+    const letters = initials(input.brand);
+    return plan.treatment && plan.treatment !== "type"
+      ? `The ${letters[0]} of "${input.brand}" built from a single geometric stroke, ${TREATMENT_NOTES[plan.treatment]}. Name set in ${type} on ${colors.paletteName}.`
+      : `${letters.length > 1 ? "The initials" : "The initial"} ${TREATMENT_NOTES.type}: compact, and strong as an avatar. ${type} on ${colors.paletteName}.`;
   }
   if (plan.kind === "wordmark") {
-    return `The name carries the brand, underlined by an accent rule — best when "${input.brand}" is short and distinctive. ${type}.`;
+    return `The name carries the brand and ends on a full stop in the brand colour. Best when "${input.brand}" is short and distinctive. ${type}.`;
   }
   const spec = SYMBOLS.find((symbol) => symbol.name === plan.symbol);
-  const matched = spec?.keywords.filter((word) => `${input.industry ?? ""} ${input.vibe ?? ""}`.toLowerCase().includes(word)) ?? [];
+  const matched = spec?.keywords.filter((keyword) => `${input.industry ?? ""} ${input.vibe ?? ""}`.toLowerCase().includes(keyword)) ?? [];
   return `${spec ? `${spec.meaning[0].toUpperCase()}${spec.meaning.slice(1)}` : "A geometric mark"}${
     matched.length > 0 ? `, chosen for ${matched.slice(0, 3).join(", ")}` : ""
-  }. Paired with ${type} on ${colors.paletteName}.`;
+  }. One colour with tints, so it prints in a single ink. Paired with ${type} on ${colors.paletteName}.`;
 }
 
 export function designLogo(input: Input): Output {
@@ -187,7 +266,7 @@ export function designLogo(input: Input): Output {
   const inkContrast = Math.round(contrastRatio(colors.ink, colors.paper) * 100) / 100;
 
   const concepts: Concept[] = planConcepts(input).map((plan, index) => ({
-    id: `${plan.kind}-${plan.symbol}-${index + 1}`,
+    id: `${plan.kind}-${plan.treatment ?? plan.symbol}-${index + 1}`,
     name: conceptName(plan, input.brand),
     kind: plan.kind,
     symbol: plan.symbol,
@@ -202,12 +281,12 @@ export function designLogo(input: Input): Output {
       do: [
         `Use the horizontal lockup in headers and the mark alone where space is square (avatars, favicons).`,
         `Use the one-colour version on photos or busy backgrounds, in ${colors.ink} or white.`,
-        `Load ${font.family} (or convert the wordmark to outlines) so the name renders in the intended face.`,
+        `The name is already converted to outlines in ${font.family}, so the files look the same with or without the font installed.`,
       ],
       dont: [
         "Don't stretch, rotate or recolour the mark outside the palette.",
         "Don't place the full-colour mark on a background below 3:1 contrast.",
-        "Don't add effects (shadows, gradients, outlines) to the mark.",
+        "Don't add effects (shadows, gradients, outlines) to the mark, and don't swap its tints for a second colour.",
       ],
     },
   }));

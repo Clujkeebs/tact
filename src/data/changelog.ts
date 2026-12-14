@@ -26,6 +26,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       { kind: "added", text: "Art direction is a setting in Studio and in update_project (restyle.direction or style.direction), so you or your agent can switch a page between directions without rewriting it." },
       { kind: "improved", text: "The home page showcase is now live: pick a brief, change the direction and the real page rebuilds in front of you. The library no longer lists several takes on one brand side by side." },
       { kind: "improved", text: "Pricing cards compare the plans line by line and show the price per 1,000 calls." },
+      { kind: "improved", text: "design_logo draws better logos. Names are set in the real typeface and converted to outlines, so a logo looks the same in a browser tab, an image viewer or an email, with or without the font installed. Marks are one colour with tints instead of two clashing colours, there are 14 symbols instead of 9, and monograms can be built from a single geometric stroke (tile, line, ring or disc)." },
+      { kind: "improved", text: "make_creatives has three art directions chosen from the vibe (poster, flood and frame), a large cropped brand mark as the graphic, headlines fitted by measuring the real letters, and type as outlines, so rasterising needs no fonts. Without logo_symbol it uses the mark design_logo would recommend." },
       { kind: "fixed", text: "Links to templates published under the old style names (signature, minimal, bold) open the matching new direction." },
     ],
   },
