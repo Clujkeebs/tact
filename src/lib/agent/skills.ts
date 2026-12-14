@@ -1,13 +1,24 @@
 import { LAYOUT_PATTERNS } from "@/data/layout-patterns";
 import { AGENTWORK_SKILLS } from "./skills-agentwork";
 import { HANDWRITTEN_SKILLS } from "./skills-handwritten";
+import { PACK_AGENT_OPS_SKILLS } from "./skills-pack-agent-ops";
+import { PACK_BACKEND_DATA_SKILLS } from "./skills-pack-backend-data";
+import { PACK_DESIGN_FOUNDATIONS_SKILLS } from "./skills-pack-design-foundations";
+import { PACK_DESIGN_SCREENS_SKILLS } from "./skills-pack-design-screens";
+import { PACK_DEVOPS_SKILLS } from "./skills-pack-devops";
+import { PACK_FRONTEND_SKILLS } from "./skills-pack-frontend";
+import { PACK_QUALITY_SKILLS } from "./skills-pack-quality";
+import { PACK_SECURITY_PAYMENTS_SKILLS } from "./skills-pack-security-payments";
 
 /**
  * The skills library an agent gets when it connects Tact.
  *
- * Four sources, all real content:
+ * Five sources, all real content:
  * - hand-written playbooks for pages and products (skills-handwritten.ts);
  * - hand-written playbooks for coding work and for working as an agent (skills-agentwork.ts);
+ * - eight deeper packs (skills-pack-*.ts): design foundations, screens and
+ *   components, frontend, backend and data, testing and quality, devops,
+ *   security and payments, and agent work and product;
  * - one page skill per proven layout pattern, with its section order and checklist;
  * - one section skill per section of every pattern, with its purpose, components,
  *   copy notes and conversion tip.
@@ -108,6 +119,14 @@ function dedupe(skills: Skill[]): Skill[] {
 export const SKILLS: readonly Skill[] = dedupe([
   ...parseHandwritten(HANDWRITTEN_SKILLS),
   ...parseHandwritten(AGENTWORK_SKILLS),
+  ...parseHandwritten(PACK_AGENT_OPS_SKILLS),
+  ...parseHandwritten(PACK_BACKEND_DATA_SKILLS),
+  ...parseHandwritten(PACK_DESIGN_FOUNDATIONS_SKILLS),
+  ...parseHandwritten(PACK_DESIGN_SCREENS_SKILLS),
+  ...parseHandwritten(PACK_DEVOPS_SKILLS),
+  ...parseHandwritten(PACK_FRONTEND_SKILLS),
+  ...parseHandwritten(PACK_QUALITY_SKILLS),
+  ...parseHandwritten(PACK_SECURITY_PAYMENTS_SKILLS),
   ...patternSkills(),
 ]);
 
@@ -125,11 +144,46 @@ export function skillCategories(): { category: string; count: number }[] {
 
 const STOP = new Set(["a", "an", "the", "and", "or", "for", "to", "of", "in", "on", "with", "my", "is", "it", "that", "this", "how", "do", "i", "me", "make", "page"]);
 
+const SPELLING: Record<string, string> = { colour: "color", colours: "color", grey: "gray", optimise: "optimize", behaviour: "behavior" };
+
+/** "fonts" and "font" are the same word to a reader; so are "colour" and "color". */
+function normalize(token: string): string {
+  const word = SPELLING[token] ?? token;
+  return word.length > 3 && word.endsWith("s") && !word.endsWith("ss") && !word.endsWith("us") ? word.slice(0, -1) : word;
+}
+
 function tokens(text: string): string[] {
   return text
     .toLowerCase()
     .split(/[^a-z0-9]+/)
-    .filter((token) => token.length > 1 && !STOP.has(token));
+    .filter((token) => token.length > 1 && !STOP.has(token))
+    .map(normalize);
+}
+
+/**
+ * Words people type that the skill titles say differently. Only the request is
+ * expanded, so a skill's own wording is never diluted.
+ */
+const SYNONYMS: Record<string, string[]> = {
+  font: ["typeface", "typography", "type"],
+  typography: ["font", "typeface", "type"],
+  login: ["auth", "sign", "session"],
+  signin: ["auth", "login", "sign"],
+  signup: ["sign", "auth", "onboarding"],
+  ugly: ["generic", "hierarchy", "design"],
+  generic: ["ai", "tell", "anti-generic"],
+  ai: ["tell", "generic"],
+  slow: ["performance", "profile", "query"],
+  crash: ["error", "debug"],
+  broken: ["bug", "debug", "error"],
+  ci: ["github", "action", "pipeline"],
+  payment: ["stripe", "checkout", "pay"],
+};
+
+function queryTerms(query: string): string[] {
+  const base = tokens(query);
+  const extra = base.flatMap((term) => SYNONYMS[term] ?? []).map(normalize);
+  return [...new Set([...base, ...extra])];
 }
 
 export interface SkillStats {
@@ -155,7 +209,7 @@ export function searchSkills(
   query: string,
   options: { category?: string; limit?: number; stats?: Record<string, SkillStats> } = {},
 ): RankedSkill[] {
-  const terms = tokens(query);
+  const terms = queryTerms(query);
   const limit = options.limit ?? 8;
   const ranked: RankedSkill[] = [];
   for (const skill of SKILLS) {
