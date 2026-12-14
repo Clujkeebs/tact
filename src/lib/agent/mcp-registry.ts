@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ApiError } from "../errors";
 import type { Store } from "../store/types";
+import { cleanText, cutText } from "./memory";
 
 /**
  * MCP research: find servers for a capability in the official MCP Registry
@@ -105,7 +106,8 @@ export function toResult(entry: RegistryEntry, now: Date = new Date()): McpServe
   return {
     name: server.name,
     title: server.title ?? null,
-    description: (server.description ?? "").slice(0, 300),
+    // Someone else's text: control and direction characters go, and the cut never lands inside a character.
+    description: typeof server.description === "string" ? cutText(cleanText(server.description), 300) : "",
     version: server.version ?? null,
     repository,
     website: httpsUrl(server.websiteUrl),

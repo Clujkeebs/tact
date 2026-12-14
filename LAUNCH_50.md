@@ -90,6 +90,8 @@ About 4 to 5 hours.
 - [ ] Checkout works at https://www.tactmcp.com/pricing.
 - [ ] The home page demo runs without an account, and sign-up, key creation and one tool call work from a fresh account.
 - [ ] https://www.tactmcp.com/mcp answers 401 without a key.
+- [ ] https://www.tactmcp.com/mcp?tools=lean lists six tools. If it does not, take the lean endpoint lines out of the r/mcp post, the DevHunt description and the canonical facts before posting.
+- [ ] In Claude Code, `/plugin marketplace add clujkeebs/tact` and `/plugin install tact@tact` work from a clean profile.
 - [ ] Every link in the launch-day posts starts with `https://www.tactmcp.com`.
 - [ ] hello@tactmcp.com and support@tactmcp.com both receive mail.
 
@@ -105,7 +107,7 @@ Plan to be reachable for the whole Pacific day. Do nothing else that day.
 ```
 Tact MCP is live on Product Hunt today.
 
-It is one MCP server that coaches the coding agent you already use: memory, plan review, missions, design specs and a page audit with 34 checks.
+It is one MCP server that manages the coding agent you already use: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time.
 
 Free for 50 calls a month. I'd like to hear what you think.
 
@@ -196,49 +198,53 @@ These sites review the vendor or the profile, and several are only worth having 
 
 | Limit | Tagline | Length |
 |---|---|---|
-| 40 | Design & conversion coach for AI agents | 39 |
-| 60 | MCP server that gives coding agents design sense and memory | 59 |
-| 80 | One MCP server that coaches any coding agent: rules, plans, design specs, audits | 80 |
-| Canonical tagline (41, use wherever the limit allows) | Design and conversion coach for AI agents | 41 |
-| Site tagline | Bring any model. Tact makes it your agent. | 42 |
+| 40 | The manager for your coding agent | 33 |
+| 60 | One MCP server that manages your coding agent on every task | 59 |
+| 80 | Your rules, skills, plugins and connectors on every task your coding agent runs | 79 |
+| Canonical tagline (33, use wherever the limit allows) | The manager for your coding agent | 33 |
+| Site headline | Bring any model. Tact makes it your agent. | 42 |
 
-### One-line pitch (94 characters, same as `server.json`)
+### One-line pitch (99 characters, same as `server.json`)
 
-Coach any coding agent: memory, plan review, missions, design specs and a graded quality gate.
+One MCP server that manages your coding agent: rules, skills, plugins and connectors on every task.
+
+Where a form allows more, use the full line: One MCP server that manages your coding agent: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time.
 
 ### 50-word description
 
-Tact MCP is an MCP server that coaches any coding agent. It remembers your rules, stack and brand, reviews plans before work starts, and runs goals as checked steps. For UI work it returns fonts, colours, layouts, logos and a 34-check page audit. It is free for 50 calls a month.
+Tact MCP is the manager for your coding agent, in one MCP server. The agent calls start and gets your rules, the skills that apply, the tools to use and a plan with checks. It calls finish at the end, and Tact keeps the lesson. Free for 50 calls a month.
 
 ### 150-word description
 
-Tact MCP is a design and conversion coach for coding agents such as Claude Code, Cursor and Codex. It is one MCP server (Streamable HTTP) with a matching REST API, and it returns compact JSON: the decision, the tokens to apply and the reasoning.
+Tact MCP is the manager for your coding agent. It is one MCP server (Streamable HTTP) for Claude Code, Grok Build (the app that was Cursor until 30 November 2026), Codex and any MCP client.
 
-It keeps an agent on task: a private memory for your rules, stack and brand, a plan review before work starts, mission mode that turns a goal into checked steps, checkpoints that survive a context compaction, and a library of 200+ skills.
+The loop is start, work, finish. The agent calls `start` with the task as you wrote it and gets one brief: your rules, the skills that apply, which of your servers, plugins and connectors to use, a plan with checks, and the lessons from last time. At the end it calls `finish`, and Tact keeps what worked and what went wrong. `setup` runs once per client and records what you have installed.
 
-For design, `design_page` returns a full page spec. `pick_fonts` and `pick_colors` return type scales and palettes with measured WCAG 2.2 contrast. `audit_page` scores a page from 0 to 100 across 34 checks with a fix list. `design_logo` and `make_creatives` draw logos and ad images as SVG.
+Tact does not write your code, draw your logo or design your page. Your agent does. Tact makes it do the job your way, every time.
 
-Free for 50 calls a month. Pro is $7 a month and Builder is $19 a month.
+Free: 50 calls a month. Pro: $7 a month. Builder: $19 a month. A run is one call.
 
 ### 300-word description
 
-Tact MCP is a design and conversion coach for coding agents. You connect it once to Claude Code, Cursor, Codex or any other MCP client, and your agent gets 31 tools over one endpoint. The same tools are a REST API.
+Tact MCP is the manager for your coding agent. You connect it once to Claude Code, Grok Build (the app that was Cursor until 30 November 2026), Codex or any other MCP client, and the agent starts and ends every task through it.
 
-Coding agents are good at writing code and weak at two things: staying on the task you gave them, and making a page look designed. Tact works on both.
+Why it exists: agents forget your rules after a few compactions. Installed skills never fire. Lessons get written down and never read again. Dozens of servers are loaded and nobody knows which earn their place.
 
-For staying on task, Tact keeps a private memory per account: rules, preferences, stack, brand facts and lessons. `review_plan` challenges a plan before work starts. Mission mode (`start_mission`, `next_step`) turns a goal into steps that are each checked before the next one begins. `save_checkpoint` and `load_checkpoint` keep the thread when the context is compacted. `export_rules` writes the memory into your client's rules file. A library of 200+ skills gives the agent a playbook, with steps and a check, for design, copy, conversion, accessibility, SEO and launch work.
+The loop is start, work, finish. `start` takes the task as you wrote it and returns one brief: your rules, the skills that apply, which servers, plugins and connectors to use, a plan with checks, and the lessons from last time. `finish` records what worked and what went wrong, so the next run starts from it. `setup` runs once per client and records the servers, skills, plugins and connectors you have installed. `save_skill` and `remember` can be called at any time.
 
-For design, `design_page` returns one complete page spec: grid, layout, type scale, palette, spacing tokens and section order. `pick_fonts` chooses from 49 font pairings and `pick_colors` from 39 palettes, each with measured WCAG 2.2 contrast, CSS variables and a Tailwind config. `audit_page` scores a live page from 0 to 100 across six categories and 34 checks, and `verify_fix` shows what changed after a fix. `design_logo` draws logo concepts as SVG, and `make_creatives` draws ad and social images at each placement's exact size.
+What it manages, in this order: skills; servers, plugins and connectors; rules and memory; design; plans and checks. Plans cover 15 kinds of work, from a bug fix to a launch. In a mission, a page step counts as done only when the audit grades it B or better.
 
-There is also a library of 3,072 audited page templates in eight art directions (Cinematic, Atelier, Editorial, Kinetic, Product, Poster, Organic and Blueprint), including photo-led templates with generated photography, and Studio, an editor where you and your agent edit the same page. `remix_site` can borrow a look: give it a reference site such as apple.com and it rebuilds your page in that style, reading design traits only and never copying content.
+For design work, `design_page` returns one page spec: grid, layout, type scale, palette, spacing tokens and section order. `pick_fonts` chooses from 49 font pairings and `pick_colors` from 39 palettes, each with measured WCAG 2.2 contrast. `audit_page` scores a page from 0 to 100 across 34 checks, and `verify_fix` shows what changed after a fix. `design_logo` writes the logo brief and reviews the mark your agent draws. `make_creatives` lays out ad and social images at each placement's size.
 
-Most tools are deterministic, so the same brief gives the same answer.
+There is also a library of 3,072 audited page templates in eight art directions (Cinematic, Atelier, Editorial, Kinetic, Product, Poster, Organic and Blueprint), and Studio, an editor where you and your agent edit the same page.
 
-Pricing: Free with 50 calls a month, Pro at $7 a month for 2,000 calls, Builder at $19 a month for 10,000 calls.
+Tact does not write your code, draw your logo or design your page. Your agent does. Tact makes it do the job your way, every time.
+
+Free: 50 calls a month. Pro: $7 a month. Builder: $19 a month. A run is one call.
 
 ### 10 keyword tags
 
-`mcp` · `mcp-server` · `ai-agents` · `claude-code` · `cursor` · `developer-tools` · `design-system` · `landing-page` · `conversion-optimization` · `accessibility`
+`mcp` · `mcp-server` · `ai-agents` · `coding-agents` · `claude-code` · `codex` · `agent-skills` · `agent-memory` · `developer-tools` · `design-system`
 
 ### Categories (pick the closest the site offers)
 
@@ -246,7 +252,7 @@ Pricing: Free with 50 calls a month, Pro at $7 a month for 2,000 calls, Builder 
 2. AI coding agents / AI agents
 3. Design tools
 4. Productivity
-5. Marketing / conversion optimisation (second choice on SaaS directories)
+5. Design tools or website audit (second choice on SaaS directories)
 
 ### Links
 
@@ -272,10 +278,27 @@ Pricing: Free with 50 calls a month, Pro at $7 a month for 2,000 calls, Builder 
 | Comparisons | https://www.tactmcp.com/compare |
 | Agent-readable map | https://www.tactmcp.com/llms.txt · https://www.tactmcp.com/llms-full.txt · https://www.tactmcp.com/openapi.json |
 
-Install line (Claude Code):
+Install (Claude Code, the plugin; use this first):
+
+```
+/plugin marketplace add clujkeebs/tact
+/plugin install tact@tact
+```
+
+Then run `/mcp` to sign in.
+
+Install (Claude Code without the plugin, or any client that takes a command):
 
 ```bash
-claude mcp add --transport http tact https://www.tactmcp.com/mcp --header "Authorization: Bearer YOUR_KEY"
+claude mcp add --transport http tact https://www.tactmcp.com/mcp
+```
+
+The client signs in with OAuth. To use an API key instead, add `--header "Authorization: Bearer YOUR_KEY"`.
+
+First prompt:
+
+```
+Call Tact setup with the MCP servers, skills, plugins and connectors you have installed. From now on, start every task with Tact start and end it with Tact finish. First task: <what you want done>.
 ```
 
 ### X profile (@samuel_hustles)
@@ -285,16 +308,18 @@ Set this up before launch day. People who see the launch post open the profile n
 **Bio (pick one, 160 characters is the limit):**
 
 ```
-Building Tact MCP: a coach for the coding agent you already use. Memory, plan review, design specs, 34-check page audits. Free to start. tactmcp.com
+Building Tact: the manager for your coding agent. Your rules, skills and tools on every task. www.tactmcp.com
 ```
 
 ```
-Solo maker of Tact MCP. I got tired of re-explaining my rules to coding agents, so I built the thing that remembers them. Build notes daily.
+Solo maker of Tact. I got tired of telling coding agents my rules again, so I built the server that hands them over on every task. www.tactmcp.com
 ```
 
 ```
-I build tools for people who build with AI agents. Now: Tact MCP, one server that makes Claude Code, Cursor and Codex finish the job properly.
+I build tools for people who build with coding agents. Now: Tact, one MCP server that makes any model work your way, every time. www.tactmcp.com
 ```
+
+The three are 109, 146 and 144 characters. Each ends with `www.tactmcp.com`, because X turns the address into a link and the address without www does not resolve yet.
 
 **The rest of the profile:**
 
@@ -302,45 +327,46 @@ I build tools for people who build with AI agents. Now: Tact MCP, one server tha
 - **Website field:** https://www.tactmcp.com (on launch day, swap it for the Product Hunt link, then swap back on Thursday).
 - **Location field:** use it as a second line, for example "Building in public".
 - **Header image:** `public/shots/` has the template wall; or use the Product Hunt gallery image 1 cropped to 1500 by 500.
-- **Pinned post:** before launch, one post that shows the product working (a screen recording of an agent running `audit_page` and fixing what it found). On launch day, replace it with the launch post above.
-- **Photo:** a clear face photo converts better than a logo on a personal account.
+- **Pinned post:** before launch, one post that shows the product working (a screen recording of an agent calling `start`, doing the task and calling `finish`). On launch day, replace it with the launch post above.
+- **Photo:** use a clear face photo, not a logo. It is a personal account.
 
 **The week before and after launch, one post a day, each with a picture or a recording:**
 
-1. The problem in one screenshot: an agent saying "done" on a page that fails contrast.
-2. The install line and the first thing the agent does with it.
-3. A template direction, before and after "borrow a look".
-4. The logo coach rejecting a mark, then passing the fixed one.
-5. A real number once there is one (calls made, pages audited). Do not post a number you cannot show.
+1. The problem in one screenshot: an agent that forgot a rule you gave it an hour earlier.
+2. The two plugin lines and the brief that `start` returns for a real task.
+3. What `finish` kept from a run that failed, and the next `start` handing it back.
+4. `design_logo` rejecting a mark the agent drew, then passing the fixed one.
+5. A real number once there is one (runs made, pages audited). Do not post a number you cannot show.
 
-Reply to people who post about Claude Code, Cursor, Codex and MCP with something useful, not a link. The link is in the bio.
+Reply to people who post about Claude Code, Grok Build, Codex and MCP with something useful, not a link. The link is in the bio.
 
 ### Pricing line
 
-Free: 50 calls a month. Pro: $7 a month, 2,000 calls. Builder: $19 a month, 10,000 calls and unlimited `audit_page`. Cache hits are free on every plan.
+Free: 50 calls a month. Pro: $7 a month. Builder: $19 a month. A run is one call.
+
+Where a form asks for the limits: Pro includes 2,000 calls a month and Builder 10,000.
 
 ### What makes it different
 
-- **It returns decisions, not suggestions.** Each tool answers with the choice, the tokens to apply (CSS variables, Tailwind config) and the reason.
-- **It is measured.** Palettes come with WCAG 2.2 contrast figures. `audit_page` gives a 0 to 100 score across 34 checks, and `verify_fix` shows the before and after.
-- **Most tools are deterministic.** The same brief returns the same answer. Only `optimize_copy` can call a language model, and it has a formula fallback.
-- **It invents nothing.** Copy and creatives use only the caller's words. No made-up testimonials, numbers or logos.
-- **It works with any model and any MCP client.** One endpoint, OAuth 2.1 sign-in or an API key. The same tools are a REST API.
-- **It covers the work around the design.** Memory, plan review, mission mode, checkpoints and 200+ skills keep the agent on the task.
-- **Mission mode, skills, checkpoints and Studio tools are unmetered.** Cache hits never use quota.
-- **The site is built with it.** Tact's own design tokens come from one `design_page` call, and a test fails if they drift.
-- **It can borrow a look without copying.** Give `remix_site` a reference site such as apple.com and it rebuilds your page in that style. It reads design traits only and never copies content.
-- **The template library is large and checked.** 3,072 audited pages in eight art directions, including photo-led templates with generated photography.
+- **It manages the agent. It does not replace it.** Tact does not write your code, draw your logo or design your page. Your agent does. Tact makes it do the job your way, every time.
+- **One loop: start, work, finish.** `start` returns your rules, the skills that apply, which servers, plugins and connectors to use, a plan with checks, and the lessons from last time. `finish` records how the run went.
+- **It knows what you have installed.** `setup` runs once per client and records your MCP servers, skills, plugins and connectors, so `start` can say which to use for the task.
+- **Lessons get read again.** What `finish` records comes back in the next `start`. `save_skill` keeps a way of working that went well, and `remember` keeps a rule.
+- **It works with any model and any MCP client.** One endpoint, OAuth sign-in or an API key.
+- **Design is measured.** Palettes come with WCAG 2.2 contrast figures. `audit_page` gives a 0 to 100 score across 34 checks, and `verify_fix` shows the before and after.
+- **It invents nothing.** Copy and creatives use only the caller's words. No made-up testimonials or numbers.
+- **The template library is large and checked.** 3,072 audited pages in eight art directions.
+- **A run is one call.** `start` uses one call. `finish`, `setup`, `save_skill` and `remember` are free to call. The Free plan has 50 calls a month.
 
 ### Images to prepare once
 
 | Asset | Size | Source |
 |---|---|---|
-| Logo, square | 512 x 512 PNG and SVG | `src/app/icon.svg`, or `design_logo` output |
+| Logo, square | 512 x 512 PNG and SVG | `src/app/icon.svg` |
 | Social card | 1200 x 630 | `public/opengraph-image.png` |
 | Product Hunt thumbnail | 240 x 240 | square logo |
-| Gallery screenshots (4 to 6) | 1270 x 760 is a safe size for most sites | home page demo, `/templates`, Studio, an `audit_page` result, `/pricing`, the install panel |
-| Demo video | about 60 seconds | Cursor or Claude Code: `pick_fonts`, page restyled, `audit_page` score (planned in `LAUNCH_CHECKLIST.md` section 7) |
+| Gallery screenshots (4 to 6) | 1270 x 760 is a safe size for most sites | home page demo, a `start` brief in the client, a `finish` result, an `audit_page` result, `/pricing`, the install panel |
+| Demo video | about 60 seconds | Claude Code: the two plugin lines, `setup`, one task from `start` to `finish` (planned in `LAUNCH_CHECKLIST.md` section 7) |
 
 Take real screenshots of the live site. Do not use mock-ups that show features or numbers the product does not have.
 
@@ -420,10 +446,10 @@ The run sheet near the top gives the order. This table is the tick list: mark ea
 - **When:** Launch day. Post at about 08:00 Pacific on Wednesday 16 December (see the run sheet for the fallback to Thursday).
 - **Needs:** A title that starts with "Show HN:", the URL, and a first comment from you. Show HN is for things people can try, so link the home page, where the demo runs without sign-up. No marketing language, no asking for upvotes, no sharing the link in groups to collect votes.
 
-**Title (74 characters, limit 80):**
+**Title (73 characters, limit 80):**
 
 ```
-Show HN: Tact, an MCP server that gives coding agents a page audit to pass
+Show HN: Tact, an MCP server that manages your coding agent on every task
 ```
 
 **URL:** https://www.tactmcp.com
@@ -431,26 +457,28 @@ Show HN: Tact, an MCP server that gives coding agents a page audit to pass
 **First comment:**
 
 ```
-Hi HN. I built Tact. It is an MCP server (Streamable HTTP, plus the same tools as REST) for coding agents such as Claude Code and Cursor.
+Hi HN. I built Tact. It is an MCP server (Streamable HTTP) that manages a coding agent such as Claude Code or Codex. It does not write the code. The agent does.
 
-It does two things.
+Why I built it. On long jobs my agents forgot rules after a few compactions. Skills I had installed never fired. Lessons I wrote down were never read again. I had dozens of MCP servers loaded and could not say which earned their place.
 
-1. Design decisions as data. pick_fonts and pick_colors return a type scale and a palette with measured WCAG 2.2 contrast, as CSS variables and a Tailwind config. design_page composes those with a layout into one page spec. audit_page fetches a page and scores it 0 to 100 across 34 checks, with fixes in priority order, and verify_fix diffs two audits so the agent can tell whether its change helped.
+How it works. The loop is start, work, finish.
 
-2. Keeping the agent on task. A per-account memory (rules, stack, brand facts, lessons), a plan review before work starts, and a mission mode that hands the agent one checked step at a time, with checkpoints it can reload after a context compaction.
+- start takes the task as written and returns one brief: your rules, the skills that apply, which of your servers, plugins and connectors to use, a plan with checks, and the lessons from last time.
+- finish records what worked and what went wrong, with evidence, so the next start can use it.
+- setup runs once per client and records what you have installed. save_skill and remember can be called at any time.
 
 Some details that may interest people here:
 
-- Most tools are deterministic lookups and maths, not model calls: 49 font pairings, 39 palettes, 16 page types. Same brief, same answer. Only optimize_copy can call a model, and it falls back to formulas.
+- Plans cover 15 kinds of work, from a bug fix to a launch. Each coding plan has one step that counts as done only with the command that was run and what it printed.
+- The design tools are lookups and maths, not model calls: 49 font pairings, 39 palettes, a page audit with 34 checks. Same brief, same answer. Only optimize_copy can call a model, and it falls back to formulas.
 - audit_page fetches arbitrary URLs, so the fetcher resolves DNS, rejects private ranges, pins the validated IP for the connection and re-checks every redirect.
-- The site's own tokens come from one design_page call, and a test fails if the committed CSS drifts from it.
-- Cache hits are not billed.
+- Auth is OAuth (authorization code with PKCE, dynamic client registration) or a bearer API key.
 
-What it does not do: it does not write your page for you, and the audit is a set of rules, not a prediction of your conversion rate.
+What it does not do: it does not write your code, draw your logo or design your page, and the page audit is a set of rules, not a prediction of anything.
 
-The demo on the home page runs without an account. The free plan is 50 calls a month, paid plans are $7 and $19 a month.
+The demo on the home page runs without an account. The free plan is 50 calls a month, and a run is one call. Paid plans are $7 and $19 a month.
 
-I would like to hear where the audit is wrong on your pages, and which checks you think are missing.
+I would like to hear where the brief from start is wrong or too long for your work, and what you would want finish to record.
 ```
 
 Stay in the thread for the day and answer every question plainly. If someone finds a bug, say so and fix it.
@@ -469,69 +497,83 @@ Stay in the thread for the day and answer every question plainly. If someone fin
 **Post A: r/mcp** (check the self-promotion and showcase rules first)
 
 ```
-Title: I built an MCP server that gives coding agents memory, plan review and a design audit (31 tools, Streamable HTTP, OAuth or API key)
+Title: I built an MCP server that manages the servers, skills and rules your coding agent already has (Streamable HTTP, OAuth or API key)
 
 I built Tact MCP and would like feedback from people who run a lot of servers.
 
-What it exposes:
-- Memory: recall, remember, forget, export_rules (writes the memory to your client's rules file)
-- Planning: review_plan, start_mission, next_step, save_checkpoint, load_checkpoint, context_budget
-- Research: find_skills, get_skill (200+ skills), find_mcp_servers, check_sources
-- Design: design_page, pick_fonts, pick_colors, get_layout_patterns, optimize_copy, choose_images, audit_page, verify_fix, design_logo, make_creatives
-- Studio: list_templates, create_project, remix_site, list_projects, get_project, update_project, export_project
+The problem I had: dozens of servers loaded, skills that never fired, rules the agent forgot after a few compactions, and lessons nobody read again.
 
-Transport is Streamable HTTP, stateless. Auth is OAuth 2.1 (authorization code with PKCE, dynamic client registration) or a bearer API key. Every tool has a title and read-only or destructive hints. Prompts are exposed as MCP prompts too.
+What it does:
+- setup: runs once per client. The agent reports the MCP servers, skills, plugins and connectors you have installed.
+- start: takes the task as written and returns your rules, the skills that apply, which of your servers, plugins and connectors to use, a plan with checks, and the lessons from last time.
+- finish: records what worked, what went wrong, and which skills and tools were used.
+- save_skill and remember: keep a way of working or a rule, at any time.
+
+Behind those there are tools for memory, missions, checkpoints, a skill library, design and a page audit. If that is too many for your client's context, the lean endpoint lists six: start, finish, setup, remember, save_skill and one `use` tool that reaches everything else.
+
+Transport is Streamable HTTP, stateless. Auth is OAuth (authorization code with PKCE, dynamic client registration) or a bearer API key. Prompts are exposed as MCP prompts too.
 
 Endpoint: https://www.tactmcp.com/mcp
+Lean endpoint: https://www.tactmcp.com/mcp?tools=lean
 Docs: https://www.tactmcp.com/docs
 
-Free plan is 50 calls a month. Mission mode, skills and checkpoints are unmetered.
+Free plan is 50 calls a month. A run is one call.
 
-Questions for this sub: is 31 tools on one server too many for your client's context, and would you rather have it split into two servers?
+Questions for this sub: would you use the lean endpoint or the full list, and what should setup record about a server that it does not record today?
 ```
 
 **Post B: r/ClaudeAI** (check the rules first; r/ClaudeCode is an alternative with its own rules)
 
 ```
-Title: I made an MCP server so Claude Code stops shipping the same default-looking page
+Title: I made an MCP server so Claude Code follows my rules on every task, also after a compaction
 
 I built this, so this is self-promotion. Posting because the problem is common here.
 
-The problem: Claude Code writes working UI, but it picks fonts, colours and section order from habit, and it loses the thread after a compaction.
+The problem: Claude Code forgets rules after a few compactions, the skills I installed never fire, and the lessons from the last job are not read on the next one.
 
 What Tact MCP does about it:
-- design_page gives Claude one page spec (grid, type scale, palette with measured WCAG contrast, spacing tokens, section order) before it writes anything
-- audit_page scores the result 0 to 100 on 34 checks and returns fixes in priority order, and verify_fix tells it whether the fix worked
-- remember / recall keep your rules, stack and brand between sessions
-- start_mission / next_step hand it one checked step at a time, and save_checkpoint / load_checkpoint bring it back after a compaction
+- start gives Claude one brief for the task: your rules, the skills that apply, which servers, plugins and connectors to use, a plan with checks, and the lessons from last time
+- finish records what worked and what went wrong, so the next task starts from it
+- setup runs once and records what you have installed
+- for pages, audit_page scores the result 0 to 100 on 34 checks and returns fixes in priority order
 
-Install:
-claude mcp add --transport http tact https://www.tactmcp.com/mcp --header "Authorization: Bearer YOUR_KEY"
+Install (plugin):
+/plugin marketplace add clujkeebs/tact
+/plugin install tact@tact
+Then /mcp to sign in.
 
-The workflow prompts show up as slash commands, for example /mcp__tact__build_landing_page.
+Without the plugin:
+claude mcp add --transport http tact https://www.tactmcp.com/mcp
 
-Free plan is 50 calls a month. Site: https://www.tactmcp.com
+First prompt:
+Call Tact setup with the MCP servers, skills, plugins and connectors you have installed. From now on, start every task with Tact start and end it with Tact finish. First task: <what you want done>.
 
-If you try it, tell me where the audit disagrees with your own judgement. That is the part I most want to improve.
+The run prompt also shows up as a slash command: /mcp__tact__run.
+
+Free plan is 50 calls a month, and a run is one call. Site: https://www.tactmcp.com
+
+If you try it, tell me where the brief from start was wrong for your task. That is the part I most want to improve.
 ```
 
 **Post C: r/SideProject** (check the rules first)
 
 ```
-Title: I built a design coach for coding agents: fonts, palettes, page audits, logos and ad images over one API
+Title: I built a manager for coding agents: it hands the agent my rules, skills and tools on every task
 
-What it is: Tact MCP. You connect it to Claude Code, Cursor or Codex and the agent asks it for design decisions instead of guessing.
+What it is: Tact MCP. You connect it to Claude Code, Grok Build (the app that was Cursor until 30 November 2026), Codex or any MCP client. The agent calls start before a task and finish after it.
 
 What you get as a solo builder:
-- a full page spec for a landing page, pricing page, docs or dashboard
-- a landing-page audit with a score out of 100 and a fix list
-- logo concepts as SVG (mark, lockups, app icon, favicon)
-- ad and social images at the exact size for Open Graph, X, LinkedIn, Instagram, Reddit and Google Display
+- your rules on every task, so you stop repeating them
+- the skills, servers, plugins and connectors you already have, picked for the task
+- a plan with checks, and the lessons from the last run
+- for pages: a page spec, a landing-page audit with a score out of 100 and a fix list, and ad and social images at the size for Open Graph, X, LinkedIn, Instagram, Reddit and Google Display
 - a library of 3,072 audited page templates in eight art directions that you can download or edit in a shared editor with your agent
 
-The logo maker, ad creative generator and landing page audit also run on the site without an account.
+Tact does not write your code, draw your logo or design your page. Your agent does. Tact makes it do the job your way, every time.
 
-Pricing: free for 50 calls a month, then $7 or $19 a month.
+The landing page audit and the ad image generator also run on the site without an account.
+
+Pricing: free for 50 calls a month, then $7 or $19 a month. A run is one call.
 
 https://www.tactmcp.com
 
@@ -551,19 +593,21 @@ I built it alone. Happy to answer anything about how it works, and I would like 
 
 **Name:** Tact MCP
 
+The draft on the edit page was written before this wording. Replace its tagline, description and first comment with the copy below before you press Schedule.
+
 **Tagline (59 characters, limit 60):**
 
 ```
-MCP server that gives coding agents design sense and memory
+One MCP server that manages your coding agent on every task
 ```
 
-**Description (under 260 characters):**
+**Description (242 characters):**
 
 ```
-One MCP server that coaches Claude Code, Cursor or Codex. It remembers your rules, reviews plans, runs goals as checked steps, and returns design specs, palettes, logos and a page audit with 34 checks. Free for 50 calls a month.
+Tact is the manager for your coding agent. On every task it hands Claude Code, Codex or any MCP client your rules, the skills that apply, the tools to use and a plan with checks, then keeps the lesson for next time. Free for 50 calls a month.
 ```
 
-**Topics:** Developer Tools, Artificial Intelligence, Design Tools
+**Topics:** Developer Tools, Artificial Intelligence, Productivity
 
 **Pricing type:** Free plan available (paid plans from $7 a month)
 
@@ -572,18 +616,22 @@ One MCP server that coaches Claude Code, Cursor or Codex. It remembers your rule
 ```
 Hi Product Hunt. I'm the maker of Tact MCP.
 
-Coding agents write working pages, but they choose fonts, colours and section order from habit, and they drift from the task on long jobs. Tact is one MCP server that works on both.
+Coding agents forget your rules after a few compactions. Installed skills never fire. Lessons get written down and never read again. Dozens of servers are loaded and nobody knows which earn their place. Tact is one MCP server that manages all of that.
 
-What your agent gets:
-- Design: a full page spec, font pairings, palettes with measured WCAG 2.2 contrast, logo concepts and ad images as SVG, and a page audit that scores 0 to 100 on 34 checks with a fix list
-- Focus: a private memory for your rules and brand, a plan review before work starts, mission mode with one checked step at a time, and checkpoints that survive a context compaction
-- A library of 200+ skills and 3,072 audited page templates in eight art directions
+How it works:
+- start: the agent sends the task as you wrote it and gets one brief back: your rules, the skills that apply, which servers, plugins and connectors to use, a plan with checks, and the lessons from last time
+- finish: the agent reports what worked and what went wrong, and Tact keeps it for the next run
+- setup: once per client, the agent records what you have installed
 
-It works with any MCP client, and the same tools are a REST API. Most tools are deterministic, so the same brief gives the same answer.
+What it manages: skills; servers, plugins and connectors; rules and memory; design; plans and checks.
 
-You can try the demo on the home page without an account. The free plan is 50 calls a month. Pro is $7 a month and Builder is $19 a month.
+Tact does not write your code, draw your logo or design your page. Your agent does. Tact makes it do the job your way, every time.
 
-I'd like to know which check the audit is missing for your pages, and which client you would connect it to first.
+It works with Claude Code, Grok Build (the app that was Cursor until 30 November 2026), Codex and any MCP client. You can try the demo on the home page without an account.
+
+Free: 50 calls a month. Pro: $7 a month. Builder: $19 a month. A run is one call.
+
+I'd like to know what your agent keeps forgetting, and which client you would connect Tact to first.
 ```
 
 ---
@@ -599,8 +647,8 @@ I'd like to know which check the audit is missing for your pages, and which clie
 
 ```
 Name: Tact MCP
-Tagline: Design and conversion coach for AI agents
-Description: Tact MCP is one MCP server that coaches the coding agent you already use. It remembers your rules and brand, reviews plans before work starts, and gives the agent design specs, palettes, logos and a landing-page audit with a score out of 100. Founders use it to ship pages that look designed without hiring a designer for every change. Free for 50 calls a month, then $7 a month.
+Tagline: The manager for your coding agent
+Description: Tact MCP is the manager for your coding agent. On every task it hands the agent your rules, the skills that apply, the tools to use and a plan with checks, and it keeps the lesson for next time. It is for founders who are tired of giving Claude Code or Codex the same instructions again. Free for 50 calls a month, then $7 a month.
 Category: Developer tools / AI
 ```
 
@@ -616,8 +664,8 @@ Category: Developer tools / AI
 - **Needs:** Account, name, URL, tagline, description, logo, screenshots, launch date.
 
 ```
-Tagline: MCP server that gives coding agents design sense and memory
-Description: Tact MCP connects to Claude Code, Cursor or Codex over one endpoint. Your agent can ask it for a page spec, fonts, a palette with measured contrast, a logo, ad images and a page audit, and it keeps your rules and brand in memory between sessions. Free plan with 50 calls a month.
+Tagline: One MCP server that manages your coding agent on every task
+Description: Tact MCP connects to Claude Code, Codex or any MCP client over one endpoint. Your agent calls start before a task and gets your rules, the skills that apply, the tools to use and a plan with checks. It calls finish after, and Tact keeps the lesson for next time. Free plan with 50 calls a month.
 ```
 
 ---
@@ -632,8 +680,8 @@ Description: Tact MCP connects to Claude Code, Cursor or Codex over one endpoint
 - **Needs:** Account, name, URL, tagline, description, logo, category.
 
 ```
-Tagline: Design and conversion coach for AI agents
-Description: One MCP server for builders who ship with a coding agent. It gives the agent a design spec before it writes a page, audits the page after (0 to 100 across 34 checks), and keeps your rules, stack and brand in memory. Works with Claude Code, Cursor and Codex. Free for 50 calls a month.
+Tagline: The manager for your coding agent
+Description: One MCP server for builders who ship with a coding agent. Before a task it gives the agent your rules, the right skills and tools, and a plan with checks. After the task it records what worked and what went wrong. Works with Claude Code, Codex and any MCP client. Free for 50 calls a month.
 ```
 
 ---
@@ -648,8 +696,8 @@ Description: One MCP server for builders who ship with a coding agent. It gives 
 - **Needs:** BetaList is for early-stage startups. Its stated rules: the website must be the product's own domain; a site featured in the last 12 months is refused; the pitch is one sentence of at most 75 characters; the description is plain text of at most 700 characters without buzzwords; at most five topics; an icon and at least one screenshot. Write for early adopters.
 
 ```
-Pitch: A design and conversion coach for coding agents.
-Description: Tact MCP is an MCP server you connect to Claude Code, Cursor or Codex. It gives your agent the things it lacks on UI work: a full page spec, font pairings, palettes with measured contrast, and an audit that scores each page out of 100. It also keeps your rules and brand in a private memory and runs long jobs as checked steps. You can sign up and start on the free plan today: 50 calls a month, no card.
+Pitch: The manager for your coding agent: your rules and skills on every task.
+Description: Tact MCP is an MCP server you connect to Claude Code, Codex or any MCP client. Before each task the agent calls start and gets your rules, the skills that apply, which of your servers, plugins and connectors to use, a plan with checks, and the lessons from last time. After the task it calls finish, and Tact keeps what worked and what went wrong. Tact does not write the code. Your agent does. You can sign up and start on the free plan today: 50 calls a month, no card.
 ```
 
 ---
@@ -664,8 +712,8 @@ Description: Tact MCP is an MCP server you connect to Claude Code, Cursor or Cod
 - **Needs:** Account, name, URL, tagline, description, logo, screenshots, category, launch date.
 
 ```
-Tagline: MCP server that gives coding agents design sense and memory
-Description: Tact MCP coaches the coding agent you already use. Before the agent builds a page it can ask for a spec: layout, type scale, palette and spacing. After, it can audit the page on 34 checks and fix what failed. It also remembers your rules and brand, and runs long jobs one checked step at a time. Works over MCP and REST. Free for 50 calls a month.
+Tagline: One MCP server that manages your coding agent on every task
+Description: Tact MCP manages the coding agent you already use. Before a task the agent calls start and gets your rules, the skills that apply, the tools to use and a plan with checks. After the task it calls finish, and the lesson is there next time. For pages it can also audit the result on 34 checks. Works with any MCP client. Free for 50 calls a month.
 ```
 
 ---
@@ -680,8 +728,8 @@ Description: Tact MCP coaches the coding agent you already use. Before the agent
 - **Needs:** The project must show 100% complete in the Work tab (name, tagline, cover image, demo link, full description) or a scheduled launch fails. Peerlist's rules say not to ask for upvotes and not to message people you do not know with the launch link. The audience is designers and engineers.
 
 ```
-Tagline: Design and conversion coach for AI agents
-Description: I built Tact MCP so a coding agent can make design decisions the way a designer would hand them over: as tokens with reasons. It returns a page spec, font pairings and palettes with measured WCAG 2.2 contrast, and it audits the finished page on 34 checks. The site's own design tokens come from one call to the product, and a test fails if they drift. Stack: Next.js, Postgres, MCP over Streamable HTTP.
+Tagline: The manager for your coding agent
+Description: I built Tact MCP because my coding agents kept forgetting my rules after a few compactions, and the skills I had installed never fired. Tact is one MCP server the agent calls at the start and end of every task. start returns your rules, the skills that apply, the tools to use and a plan with checks. finish records what worked and what went wrong. Stack: Next.js, Postgres, MCP over Streamable HTTP.
 ```
 
 ---
@@ -696,8 +744,8 @@ Description: I built Tact MCP so a coding agent can make design decisions the wa
 - **Needs:** Name, website, description, logo, screenshots or a demo video, pricing type. DevHunt accepts developer tools only. Add the GitHub link. Write for engineers.
 
 ```
-Tagline: MCP server and REST API for design specs, page audits and agent memory
-Description: Tact MCP exposes 31 tools over Streamable HTTP and the same tools over REST with one bearer key. Design tools return JSON with CSS variables and a Tailwind config. audit_page scores a URL or inline HTML from 0 to 100 on 34 checks, and verify_fix diffs two audits. Agent tools cover memory, plan review, missions and checkpoints. Auth is OAuth 2.1 or an API key. There is an OpenAPI 3.1 document, an llms.txt and a CLI. Most tools are deterministic.
+Tagline: MCP server that manages a coding agent: rules, skills, tools and plans
+Description: Tact MCP is one MCP server over Streamable HTTP. The agent calls start with a task and gets your rules, the skills that apply, which servers, plugins and connectors to use, a plan with checks, and the lessons from last time. finish records the outcome with evidence. setup records what a client has installed. A lean endpoint lists six tools for clients with a small context. The design tools (page spec, fonts, palettes, a page audit with 34 checks) are also served over REST, with an OpenAPI document, an llms.txt and a CLI. Auth is OAuth or an API key.
 ```
 
 ---
@@ -712,9 +760,9 @@ Description: Tact MCP exposes 31 tools over Streamable HTTP and the same tools o
 - **Needs:** Startup name, URL, a headline of 5 to 8 words, a description of at most 2,500 characters, 5 to 10 tags, project type, planned 90-day marketing spend (answer truthfully), your name and email.
 
 ```
-Headline: Tact MCP: a design and conversion coach for coding agents
-Description: Tact MCP is one MCP server that makes a coding agent better at two things: staying on the task and making pages look designed. It returns page specs, fonts, palettes, logos and ad images, audits pages on 34 checks, and keeps your rules and brand in memory. Works with Claude Code, Cursor and Codex. Free for 50 calls a month, Pro at $7 a month.
-Tags: mcp, ai agents, developer tools, design, landing pages
+Headline: Tact MCP: the manager for your coding agent
+Description: Tact MCP is one MCP server that manages your coding agent: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time. The agent calls start before a task and finish after it. Tact does not write your code, draw your logo or design your page. Your agent does. Works with Claude Code, Codex and any MCP client. Free for 50 calls a month, Pro at $7 a month.
+Tags: mcp, ai agents, coding agents, developer tools, agent skills
 ```
 
 ---
@@ -732,23 +780,22 @@ Tags: mcp, ai agents, developer tools, design, landing pages
 Name: Tact MCP
 Platforms: Online / Web-based, Software as a Service (SaaS)
 Licence: Proprietary, Freemium
-Tags: mcp, mcp-server, ai-agent, design-system, color-palette, font-pairing, landing-page, website-audit, logo-maker, developer-tools
+Tags: mcp, mcp-server, ai-agent, coding-agent, agent-memory, agent-skills, developer-tools, design-system, website-audit, landing-page
 
-Description: Tact MCP is an MCP server and REST API that gives coding agents design and planning tools. It returns page specifications, font pairings, colour palettes with measured WCAG contrast, layout patterns, logo concepts and ad images as structured data, and audits web pages on 34 checks with a score from 0 to 100. It also provides a per-account memory, plan review, step-by-step missions and checkpoints for agents. It works with MCP clients such as Claude Code and Cursor. A free plan includes 50 calls a month.
+Description: Tact MCP is an MCP server that manages a coding agent. At the start of a task it returns the user's rules, the skills that apply, which installed servers, plugins and connectors to use, a plan with checks, and notes from earlier runs. At the end of a task it records what worked and what went wrong. It also provides a per-account memory, step-by-step missions, checkpoints, and design tools: page specifications, font pairings, colour palettes with measured WCAG contrast, and a web page audit with 34 checks and a score from 0 to 100. It works with MCP clients such as Claude Code and Codex. A free plan includes 50 calls a month.
 ```
 
 **List it as an alternative to** (partial overlap in each case; add only the ones you can defend, and say what differs):
 
 | App | Overlap | Difference to state |
 |---|---|---|
+| Task Master | Task planning for coding agents | Tact's plans come with your rules, skills and tools, and `finish` saves the lessons from each run |
+| Mem0 / OpenMemory MCP | Memory for agents | Tact's memory is one part of a server that manages the whole task |
 | v0 | Design help for generated UI | v0 generates the UI; Tact gives your own agent the spec and audits the result |
 | Magic MCP (21st.dev) | Design tools for coding agents over MCP | Magic supplies components; Tact supplies tokens, page specs and an audit |
 | shadcn/ui MCP server | Design resources for agents over MCP | Component registry versus design decisions and scoring |
 | Coolors | Colour palettes | Tact returns palettes to an agent as tokens with measured contrast |
 | Fontjoy | Font pairing | Tact returns a pairing with a full type scale and config |
-| Looka | Logo maker | Tact draws SVG concepts from an agent call or the free logo maker page |
-| Mem0 / OpenMemory MCP | Memory for agents | Tact's memory is one part of a wider coaching server |
-| Task Master | Task planning for coding agents | Tact's missions check each step and save lessons from failed ones |
 
 ---
 
@@ -762,9 +809,9 @@ Description: Tact MCP is an MCP server and REST API that gives coding agents des
 - **Needs:** Website URL, name, tagline, description, categories, competitors, pricing, logo. The product must be released, in English and on its own domain.
 
 ```
-Tagline: Design and conversion coach for AI agents
-Description: Tact MCP is an MCP server and REST API for coding agents. It returns design decisions as data (page specs, fonts, palettes with measured contrast, logos, ad images), audits pages on 34 checks, and gives the agent memory, plan review and step-by-step missions. Free plan: 50 calls a month. Pro: $7 a month. Builder: $19 a month.
-Categories: Developer Tools, AI, Design Tools
+Tagline: The manager for your coding agent
+Description: Tact MCP is an MCP server that manages your coding agent. On every task it gives the agent your rules, the skills that apply, which servers, plugins and connectors to use, a plan with checks, and the lessons from last time. It also has memory, step-by-step missions, design tools and a page audit with 34 checks. Free: 50 calls a month. Pro: $7 a month. Builder: $19 a month. A run is one call.
+Categories: Developer Tools, AI, Productivity
 Alternatives: use the table in the AlternativeTo section
 ```
 
@@ -786,16 +833,16 @@ Alternatives: use the table in the AlternativeTo section
 | Product name | Tact MCP |
 | Vendor / seller | Cluj Keebs [use the legal entity name once it is set; `LAUNCH_CHECKLIST.md` section 6 lists it as still to fill in] |
 | Website | https://www.tactmcp.com |
-| Category | Closest available to AI coding or developer tools; second choice: design or conversion optimisation software [check G2's current category list] |
-| Short description | Design and conversion coach for AI agents |
+| Category | Closest available to AI coding or developer tools; second choice: AI agent tools or design software [check G2's current category list] |
+| Short description | The manager for your coding agent |
 | Long description | Use the 150-word description |
 | Pricing | Free: 50 calls a month. Pro: $7 a month. Builder: $19 a month. Link: https://www.tactmcp.com/pricing |
 | Free trial / free plan | Free plan, no card |
 | Deployment | Cloud, SaaS |
 | Support | support@tactmcp.com, or the contact form at https://www.tactmcp.com/contact; a person replies within two working days |
 | Contact email | hello@tactmcp.com |
-| Features to list | MCP server, REST API, page specifications, font pairing, colour palettes with WCAG contrast, landing-page audit, logo generation, ad creative generation, agent memory, plan review, missions and checkpoints, skills library, page templates, shared editor (Studio) |
-| Integrations | Claude Code, Cursor, Codex, Claude Desktop, any MCP client |
+| Features to list | MCP server, run loop (start, finish, setup), rules and memory, skills library and saved skills, a record of installed servers, plugins and connectors, plans with checks, missions and checkpoints, page specifications, font pairing, colour palettes with WCAG contrast, landing-page audit, logo brief and review, ad creative layouts, page templates, shared editor (Studio), REST API for the design tools |
+| Integrations | Claude Code, Grok Build (the app that was Cursor until 30 November 2026), Codex, Claude Desktop, any MCP client |
 | Company size, founded year, HQ, social links | [fill in; not in the repo] |
 | Logo, screenshots, video | From the shared assets |
 
@@ -815,9 +862,9 @@ Alternatives: use the table in the AlternativeTo section
 **Vendor-profile fields:** use the G2 table above. Capterra-specific wording:
 
 ```
-Short description: Tact MCP helps teams that build with AI coding agents ship web pages that look designed and convert better.
-Who uses it: Developers, founders and small product teams that build websites and landing pages with AI coding agents.
-What it is: Tact MCP is a cloud service that connects to an AI coding agent and supplies design decisions (page layout, fonts, colours, logos, ad images), checks finished pages against 34 rules with a score out of 100, and keeps the team's rules and brand facts in memory for the agent.
+Short description: Tact MCP manages the AI coding agent a team already uses, so the agent follows the team's rules and uses the right skills and tools on every task.
+Who it is for: Developers, founders and small product teams that build software and websites with AI coding agents.
+What it is: Tact MCP is a cloud service that connects to an AI coding agent. Before each task it gives the agent the team's rules, the skills that apply, which installed tools to use and a plan with checks. After each task it records what worked and what went wrong, so the next task starts from it. For web pages it also supplies design decisions (page layout, fonts, colours) and checks finished pages against 34 rules with a score out of 100.
 Pricing: Free plan (50 calls a month). Paid plans from $7 a month.
 Deployment: Cloud, SaaS, web-based
 Support: Email / help desk, documentation
@@ -854,7 +901,7 @@ Support: Email / help desk, documentation
 **Vendor-profile fields:** use the G2 table. TrustRadius-specific wording:
 
 ```
-Product description: Tact MCP is a design and conversion coach for AI coding agents, delivered as an MCP server and REST API. It supplies page specifications, font pairings, colour palettes with measured WCAG 2.2 contrast, logo concepts and ad creatives, audits web pages on 34 checks, and gives agents a memory, plan review and step-by-step missions.
+Product description: Tact MCP is the manager for a coding agent, delivered as one MCP server. On every task it gives the agent the user's rules, the skills that apply, which servers, plugins and connectors to use, a plan with checks, and the lessons from last time, and it records how the task went. It also supplies page specifications, font pairings and colour palettes with measured WCAG 2.2 contrast, and audits web pages on 34 checks.
 Features and integrations: see the G2 table
 Pricing: Free plan with 50 calls a month; Pro $7 a month; Builder $19 a month
 ```
@@ -873,7 +920,7 @@ Pricing: Free plan with 50 calls a month; Pro $7 a month; Builder $19 a month
 - **Needs:** The SourceForge business software listing in section 40. Use identical copy.
 
 ```
-Short description: Design and conversion coach for AI agents
+Short description: The manager for your coding agent
 Description: use the SourceForge copy in section 40
 ```
 
@@ -891,21 +938,21 @@ Slashdot also accepts story submissions from readers. Do not submit a product an
 - **Needs:** GeekNews is a Korean-language news site for developers and startups, similar to Hacker News. Posts are in Korean: a title, a URL and a short summary in bullet points. Read the guidelines first.
 
 ```
-제목: Show GN: Tact MCP - 코딩 에이전트를 위한 디자인/전환율 코치 MCP 서버
+제목: Show GN: Tact MCP - 코딩 에이전트를 관리하는 MCP 서버
 
 URL: https://www.tactmcp.com
 
 본문:
-- Claude Code, Cursor, Codex 같은 코딩 에이전트에 연결하는 MCP 서버입니다 (Streamable HTTP, 동일한 도구를 REST API로도 제공)
-- 디자인: design_page가 페이지 스펙(그리드, 타입 스케일, 팔레트, 간격 토큰, 섹션 순서)을 반환하고, pick_fonts / pick_colors는 WCAG 2.2 대비를 측정한 값과 CSS 변수, Tailwind 설정을 반환합니다
-- 검수: audit_page가 페이지를 34개 항목으로 검사해 0~100점과 우선순위별 수정 목록을 주고, verify_fix가 수정 전후를 비교합니다
-- 에이전트 관리: 계정별 메모리(규칙, 스택, 브랜드), 작업 전 계획 리뷰, 단계별로 확인하는 미션 모드, 컨텍스트 압축 후에도 이어갈 수 있는 체크포인트
-- 대부분의 도구는 결정적(deterministic)이라 같은 입력에는 같은 결과가 나옵니다
-- 무료 플랜: 월 50회 호출. Pro 월 $7, Builder 월 $19
+- Claude Code, Codex 등 MCP 클라이언트에 연결하는 MCP 서버입니다 (Streamable HTTP). 코드는 에이전트가 작성하고, Tact는 에이전트가 매번 내 방식대로 일하도록 관리합니다
+- 흐름은 start, 작업, finish입니다. 에이전트가 작업 전에 start를 호출하면 내 규칙, 그 작업에 맞는 스킬, 사용할 서버와 플러그인과 커넥터, 확인 항목이 있는 계획, 지난 작업의 교훈을 돌려줍니다
+- 작업이 끝나면 finish를 호출해 잘된 점과 문제를 기록하고, 다음 start에서 다시 사용합니다
+- setup은 클라이언트마다 한 번 실행하며, 설치된 MCP 서버, 스킬, 플러그인, 커넥터를 기록합니다
+- 페이지 작업용 도구도 있습니다. design_page가 페이지 스펙을 반환하고, audit_page가 페이지를 34개 항목으로 검사해 0~100점과 우선순위별 수정 목록을 줍니다
+- 무료 플랜: 월 50회 호출 (실행 1회가 호출 1회). Pro 월 $7, Builder 월 $19
 - 직접 만들었습니다. 피드백 환영합니다.
 ```
 
-English source of the Korean text, for checking: an MCP server for coding agents; design_page returns a page spec; pick_fonts and pick_colors return measured WCAG 2.2 contrast, CSS variables and a Tailwind config; audit_page checks 34 items and returns a 0 to 100 score with prioritised fixes; verify_fix compares before and after; per-account memory, plan review, mission mode, checkpoints; most tools are deterministic; free plan 50 calls a month, Pro $7, Builder $19; I built it and welcome feedback.
+English source of the Korean text, for checking: title, an MCP server that manages a coding agent; an MCP server for Claude Code, Codex and other MCP clients (Streamable HTTP), the agent writes the code and Tact manages it so it works your way every time; the loop is start, work, finish, and start returns your rules, the skills that fit the task, which servers, plugins and connectors to use, a plan with checks, and the lessons from the last task; finish records what went well and what went wrong, and the next start uses it; setup runs once per client and records the installed MCP servers, skills, plugins and connectors; there are also tools for page work, design_page returns a page spec and audit_page checks 34 items and returns a 0 to 100 score with prioritised fixes; free plan 50 calls a month (one run is one call), Pro $7, Builder $19; I built it and welcome feedback.
 
 ---
 
@@ -919,9 +966,9 @@ English source of the Korean text, for checking: an MCP server for coding agents
 - **Needs:** Tool name, URL, category, pricing model, short and long description, logo, screenshot. The audience is general AI tool users, not only developers, so say what the AI does for them.
 
 ```
-Short description: A design coach for AI coding agents: page specs, palettes, logos and page audits.
-Description: Tact MCP connects to AI coding agents such as Claude Code, Cursor and Codex. When the agent builds a web page, Tact gives it a design to follow: layout, fonts, a colour palette with measured contrast, and section order. When the page is done, Tact scores it out of 100 on 34 checks and lists what to fix. It can also draw logo concepts and ad images, and it remembers your brand and rules between sessions.
-Category: Code assistant / developer tools; second choice: design
+Short description: The manager for AI coding agents: your rules, skills and tools on every task.
+Description: Tact MCP connects to AI coding agents such as Claude Code and Codex. Before the agent starts a task, Tact gives it your rules, the skills that apply, which of your installed tools to use and a plan with checks. When the task is done, Tact records what worked and what went wrong, and hands that back next time. When the agent builds a web page, Tact can also give it a design to follow and score the finished page out of 100 on 34 checks.
+Category: Code assistant / developer tools; second choice: productivity
 Pricing model: Freemium (free plan, paid from $7 a month)
 ```
 
@@ -937,9 +984,9 @@ Pricing model: Freemium (free plan, paid from $7 a month)
 - **Needs:** Tool name, URL, the task the tool does, description, pricing, logo, screenshots. TAAFT organises tools by task, so lead with the task.
 
 ```
-Task: Design coaching for AI coding agents
-Tagline: Design and conversion coach for AI agents
-Description: Tact MCP gives an AI coding agent design decisions it can apply: a page spec, font pairings, colour palettes with measured WCAG contrast, logo concepts and ad images. It audits finished pages on 34 checks with a score out of 100, and keeps your rules and brand in memory. Works with Claude Code, Cursor, Codex and other MCP clients.
+Task: Managing AI coding agents
+Tagline: The manager for your coding agent
+Description: Tact MCP gives an AI coding agent what it needs before each task: your rules, the skills that apply, which servers, plugins and connectors to use, and a plan with checks. After the task it records what worked and what went wrong, and brings that back next time. Works with Claude Code, Codex and other MCP clients.
 Pricing: Freemium. Free plan with 50 calls a month, paid from $7 a month.
 ```
 
@@ -955,9 +1002,9 @@ Pricing: Freemium. Free plan with 50 calls a month, paid from $7 a month.
 - **Needs:** Tool name and website URL. You can let Toolify generate the listing text or supply it yourself in English.
 
 ```
-Tagline: MCP server that gives coding agents design sense and memory
-Description (under 250 characters): Tact MCP coaches AI coding agents. It returns page specs, fonts, palettes, logos and ad images, audits pages on 34 checks, and remembers your rules and brand. Works with Claude Code, Cursor and Codex. Free plan available.
-Categories: AI developer tools, AI design
+Tagline: One MCP server that manages your coding agent on every task
+Description (under 250 characters): Tact MCP manages AI coding agents. On every task it gives the agent your rules, the right skills and tools, and a plan with checks, then keeps the lesson for next time. Works with Claude Code, Codex and any MCP client. Free plan available.
+Categories: AI developer tools, AI agents
 ```
 
 ---
@@ -975,7 +1022,7 @@ Categories: AI developer tools, AI design
 Tool name: Tact MCP
 URL: https://www.tactmcp.com
 Pricing: Freemium
-Short description: An MCP server that coaches AI coding agents. It gives the agent design specs, palettes, logos and a page audit with 34 checks, and keeps your rules and brand in memory.
+Short description: An MCP server that manages AI coding agents. On every task it gives the agent your rules, the skills that apply, the tools to use and a plan with checks, and it keeps the lesson for next time.
 ```
 
 ---
@@ -990,8 +1037,8 @@ Short description: An MCP server that coaches AI coding agents. It gives the age
 - **Needs:** Project name, URL, tagline, description, logo, category. A SaaS directory for startups and founders.
 
 ```
-Tagline: Design and conversion coach for AI agents
-Description: Tact MCP is a SaaS for teams that build with coding agents. One endpoint gives the agent design specs, palettes, logos, ad images and a 34-check page audit, plus memory and step-by-step missions. Plans: Free (50 calls a month), Pro $7 a month, Builder $19 a month.
+Tagline: The manager for your coding agent
+Description: Tact MCP is a SaaS for teams that build with coding agents. One endpoint gives the agent your rules, the skills that apply, the tools to use and a plan with checks on every task, and records how the task went. Free: 50 calls a month. Pro: $7 a month. Builder: $19 a month. A run is one call.
 ```
 
 ---
@@ -1006,8 +1053,8 @@ Description: Tact MCP is a SaaS for teams that build with coding agents. One end
 - **Needs:** If the right site is found, expect the usual AI-directory fields: name, URL, category, pricing model, description, logo.
 
 ```
-Short description: A design coach for AI coding agents.
-Description: Tact MCP connects to Claude Code, Cursor or Codex and gives the agent design decisions to apply: page layout, fonts, colours with measured contrast, logos and ad images. It scores finished pages out of 100 on 34 checks and remembers your brand and rules. Free plan with 50 calls a month.
+Short description: The manager for AI coding agents.
+Description: Tact MCP connects to Claude Code, Codex or any MCP client. Before each task it gives the agent your rules, the skills that apply, the tools to use and a plan with checks. After each task it records what worked and what went wrong. Free plan with 50 calls a month.
 Category: Developer tools / coding
 Pricing model: Freemium
 ```
@@ -1026,7 +1073,7 @@ Pricing model: Freemium
 ```
 Name: Tact MCP
 Category: Developer tools / AI tools
-Description: A design and conversion coach for AI coding agents. One MCP server that returns page specs, fonts, palettes, logos and a page audit with 34 checks, and keeps your rules and brand in memory. Free for 50 calls a month.
+Description: The manager for your coding agent. One MCP server that gives the agent your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time. Free for 50 calls a month.
 ```
 
 ---
@@ -1047,9 +1094,9 @@ Description: A design and conversion coach for AI coding agents. One MCP server 
 | Organisation name | Tact MCP [or the legal entity name once set, with "Tact MCP" as the product] |
 | Also known as | Tact |
 | Website | https://www.tactmcp.com |
-| Short description (one line) | Tact MCP is a design and conversion coach for AI coding agents, delivered as an MCP server and REST API. |
+| Short description (one line) | Tact MCP is the manager for your coding agent, delivered as one MCP server. |
 | Full description | Use the 150-word description |
-| Industries | Developer Tools, Artificial Intelligence, SaaS, Web Design |
+| Industries | Developer Tools, Artificial Intelligence, SaaS |
 | Company type | For profit |
 | Operating status | Active |
 | Founders | Cluj Keebs [use the founder's public name] |
@@ -1075,8 +1122,8 @@ Do not enter funding, investors, employee counts or dates you cannot back up.
 - **Needs:** Account, project name, URL, tagline, description, logo, images, launch date. A launch platform for tech products with comments and votes.
 
 ```
-Tagline: MCP server that gives coding agents design sense and memory
-Description: Tact MCP gives your coding agent a design spec before it builds a page and an audit after. It also remembers your rules and brand, and runs long jobs as checked steps. 31 tools over one MCP endpoint, plus REST. Free for 50 calls a month.
+Tagline: One MCP server that manages your coding agent on every task
+Description: Tact MCP gives your coding agent a brief before every task: your rules, the skills that apply, the tools to use and a plan with checks. After the task it records what worked and what went wrong, and the next task starts from it. One MCP endpoint. Free for 50 calls a month.
 ```
 
 ---
@@ -1091,8 +1138,8 @@ Description: Tact MCP gives your coding agent a design spec before it builds a p
 - **Needs:** Account, product name, URL, tagline, description, logo, images, topics, launch date.
 
 ```
-Tagline: Design and conversion coach for AI agents
-Description: Tact MCP is a launch-ready service for builders who use Claude Code, Cursor or Codex. The agent asks Tact for a page spec, fonts, a palette, a logo or ad images, then audits the page on 34 checks and fixes what failed. Free for 50 calls a month, then $7 a month.
+Tagline: The manager for your coding agent
+Description: Tact MCP is a live service for builders who use Claude Code, Codex or any MCP client. The agent calls start before a task and gets your rules, the skills that apply, the tools to use and a plan with checks. It calls finish after, and Tact keeps the lesson. Free for 50 calls a month, then $7 a month.
 ```
 
 ---
@@ -1108,9 +1155,9 @@ Description: Tact MCP is a launch-ready service for builders who use Claude Code
 
 ```
 Listing type: Showcase (not for sale)
-Summary: A design and conversion coach for coding agents, as an MCP server.
-Description: I built Tact MCP as a solo project. It is one MCP server and REST API with 31 tools. Design tools return page specs, fonts, palettes, logos and ad images as data. audit_page scores a page out of 100 on 34 checks. Agent tools add memory, plan review, missions and checkpoints. Built with Next.js and Postgres. Free plan with 50 calls a month, paid plans at $7 and $19 a month.
-Tags: mcp, ai agents, developer tools, design, saas
+Summary: The manager for your coding agent, as one MCP server.
+Description: I built Tact MCP as a solo project. It is one MCP server. The agent calls start with a task and gets your rules, the skills that apply, which servers, plugins and connectors to use, a plan with checks, and the lessons from last time. It calls finish at the end, and Tact records how the run went. There are also design tools, and audit_page scores a page out of 100 on 34 checks. Built with Next.js and Postgres. Free plan with 50 calls a month, paid plans at $7 and $19 a month.
+Tags: mcp, ai agents, coding agents, developer tools, saas
 ```
 
 ---
@@ -1125,8 +1172,8 @@ Tags: mcp, ai agents, developer tools, design, saas
 - **Needs:** Account, product name, URL, tagline, description, logo, images. Launches run over a period with votes and feedback.
 
 ```
-Tagline: Design and conversion coach for AI agents
-Description: Tact MCP coaches the coding agent you already use. It returns a design spec for the page, checks the result on 34 rules with a score out of 100, and keeps your rules and brand in memory. I would like feedback on the audit: tell me where it is wrong about your page.
+Tagline: The manager for your coding agent
+Description: Tact MCP manages the coding agent you already use. Before a task it gives the agent your rules, the skills that apply, the tools to use and a plan with checks. After the task it keeps what worked and what went wrong. I would like feedback on the brief: tell me where it was wrong for your task.
 ```
 
 ---
@@ -1141,8 +1188,8 @@ Description: Tact MCP coaches the coding agent you already use. It returns a des
 - **Needs:** Account, product name, URL, tagline, description, logo, images, category.
 
 ```
-Tagline: MCP server that gives coding agents design sense and memory
-Description: Connect Tact MCP to Claude Code, Cursor or Codex and your agent can ask for a page spec, fonts, a palette with measured contrast, a logo and ad images, then audit the page on 34 checks. Memory, plan review and missions keep it on the task. Free for 50 calls a month.
+Tagline: One MCP server that manages your coding agent on every task
+Description: Connect Tact MCP to Claude Code, Codex or any MCP client and your agent starts every task with your rules, the skills that apply, the tools to use and a plan with checks. It ends every task by recording what worked and what went wrong. Free for 50 calls a month.
 ```
 
 ---
@@ -1157,8 +1204,8 @@ Description: Connect Tact MCP to Claude Code, Cursor or Codex and your agent can
 - **Needs:** Product URL; the site drafts the listing and you correct it. Check every drafted field against the canonical facts before publishing.
 
 ```
-Tagline: Design and conversion coach for AI agents
-Description: Tact MCP is for founders who build their product pages with a coding agent. It gives the agent a design to follow, scores the finished page out of 100 with a fix list, and draws logos and ad images as SVG. Free for 50 calls a month, then $7 a month.
+Tagline: The manager for your coding agent
+Description: Tact MCP is for founders who build their product with a coding agent. It gives the agent your rules, the right skills and tools, and a plan with checks on every task, and it keeps the lessons from each run. For pages it scores the result out of 100 with a fix list. Free for 50 calls a month, then $7 a month.
 ```
 
 ---
@@ -1173,8 +1220,8 @@ Description: Tact MCP is for founders who build their product pages with a codin
 - **Needs:** Account, product name, URL, tagline, description, logo, category. The site says listings are meant to be found by people and by AI assistants, so use the canonical facts word for word.
 
 ```
-Tagline: Design and conversion coach for AI agents
-Description: Tact MCP is a design and conversion coach for coding agents, delivered as an MCP server and REST API. It provides 31 tools: page specs, font pairings, colour palettes with measured WCAG 2.2 contrast, a page audit with 34 checks, logo and ad creative generation, agent memory, plan review, missions and checkpoints. Pricing: Free (50 calls a month), Pro $7 a month, Builder $19 a month.
+Tagline: The manager for your coding agent
+Description: Tact MCP is the manager for your coding agent. It is one MCP server: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time. It works with Claude Code, Grok Build (the app that was Cursor until 30 November 2026), Codex and any MCP client. Free: 50 calls a month. Pro: $7 a month. Builder: $19 a month. A run is one call.
 ```
 
 ---
@@ -1190,7 +1237,7 @@ Description: Tact MCP is a design and conversion coach for coding agents, delive
 
 ```
 Name: Tact MCP
-Description: Design and conversion coach for AI agents. One MCP server with page specs, palettes, logos, a 34-check page audit and agent memory. Free plan available.
+Description: The manager for your coding agent. One MCP server that gives the agent your rules, skills and tools on every task, a plan with checks, and the lessons from last time. Free plan available.
 ```
 
 ---
@@ -1205,8 +1252,8 @@ Description: Design and conversion coach for AI agents. One MCP server with page
 - **Needs:** Account, project name, URL, tagline, description, logo, images.
 
 ```
-Tagline: MCP server that gives coding agents design sense and memory
-Description: Tact MCP helps a coding agent ship pages that look designed. It hands the agent a page spec, audits the result on 34 checks, and remembers your rules and brand. Works with Claude Code, Cursor and Codex over one endpoint. Free for 50 calls a month.
+Tagline: One MCP server that manages your coding agent on every task
+Description: Tact MCP makes a coding agent do the job your way. It hands the agent your rules, the skills that apply and a plan with checks before each task, and records how the task went after. Works with Claude Code, Codex and any MCP client over one endpoint. Free for 50 calls a month.
 ```
 
 ---
@@ -1220,25 +1267,25 @@ Description: Tact MCP helps a coding agent ship pages that look designed. It han
 - **When:** Draft on Tuesday if there is time. Publish on Thursday 17 December so it does not compete with launch day.
 - **Needs:** A personal blog on Hashnode, a cover image, up to five tags. This is an article, not a listing. Teach something a reader can use without buying anything, and mention the product once near the end. Set the canonical URL if you also publish it on `https://www.tactmcp.com/blog`.
 
-**Title:** How I gave a coding agent a design system over MCP, and what I had to measure
+**Title:** How I got a coding agent to follow my rules on every task, over MCP
 
-**Subtitle:** Fonts, palettes and a 34-check page audit as tool calls instead of prompt text
+**Subtitle:** One start call before the work, one finish call after it, and what each has to carry
 
-**Tags:** `mcp`, `ai`, `design-systems`, `webdev`, `accessibility`
+**Tags:** `mcp`, `ai`, `agents`, `developer-tools`, `webdev`
 
 **Outline:**
 
-1. **The problem.** A coding agent writes a working page, but the fonts, colours and section order come from habit. Longer prompts do not fix it reliably. [Add one real before-and-after from your own work.]
-2. **Why tools instead of prompts.** A tool call returns the same structured answer every time. Show the response envelope from the README (`ok`, `tool`, `data`, `meta`).
-3. **Design decisions as data.** Walk through one `pick_colors` call and one `pick_fonts` call: the input, the tokens that come back, and how contrast is measured against WCAG 2.2 instead of guessed. Include the CSS variables and the Tailwind config.
-4. **Composing a page spec.** How `design_page` combines fonts, palette, layout pattern and spacing into one spec, and why the pieces must agree with the single-purpose tools.
-5. **The quality gate.** What `audit_page` checks (six categories, 34 checks, a 0 to 100 score), why fixes are returned in priority order, and how `verify_fix` tells the agent whether a change helped or introduced a new problem.
-6. **Fetching untrusted URLs safely.** The SSRF protections: DNS resolution, private-range rejection, pinning the validated IP, re-checking redirects, body and time limits.
-7. **Keeping the agent on task.** Memory, plan review, missions with one checked step at a time, and checkpoints for context compaction.
+1. **The problem.** An agent forgets a rule after a few compactions. Installed skills never fire. Lessons get written down and never read again. [Add one real example from your own work.]
+2. **Why tools instead of a longer prompt.** A rules file is read once and then falls out of context. A tool call returns the same structured answer every time it is asked. Show one real `start` response.
+3. **One call before the work.** Walk through one `start` call: the task as written goes in, and one brief comes back: the rules, the skills that apply, which servers, plugins and connectors to use, a plan with checks, and the lessons from last time.
+4. **Knowing what is installed.** How `setup` records the servers, skills, plugins and connectors once per client, and why `start` needs that record to say which to use.
+5. **One call after the work.** What `finish` records (the outcome, what worked, the problems, the evidence), and how it comes back in the next `start`.
+6. **Checks that count.** Each coding plan has one step that counts as done only with the command that was run and what it printed. For pages, what `audit_page` checks (34 checks, a 0 to 100 score) and how `verify_fix` tells the agent whether a change helped.
+7. **Fetching untrusted URLs safely.** The SSRF protections: DNS resolution, private-range rejection, pinning the validated IP, re-checking redirects, body and time limits.
 8. **What did not work.** [Write this from your own experience. Honest limits make the article worth reading.]
-9. **Try it.** The MCP install line, the docs link, the free plan (50 calls a month). One paragraph, no more.
+9. **Try it.** The two plugin lines, the docs link, the free plan (50 calls a month). One paragraph, no more.
 
-**Closing line:** "The server is at https://www.tactmcp.com/mcp and the docs are at https://www.tactmcp.com/docs. If the audit is wrong about your page, I want to know."
+**Closing line:** "The server is at https://www.tactmcp.com/mcp and the docs are at https://www.tactmcp.com/docs. If the brief from start is wrong for your task, I want to know."
 
 ---
 
@@ -1252,8 +1299,8 @@ Description: Tact MCP helps a coding agent ship pages that look designed. It han
 - **Needs:** Product name, URL, tagline, description, logo, category. A SaaS directory and launch platform.
 
 ```
-Tagline: Design and conversion coach for AI agents
-Description: Tact MCP is a SaaS that connects to AI coding agents over MCP. It supplies page specs, fonts, palettes, logos and ad images, audits pages on 34 checks, and gives the agent memory and step-by-step missions. Free (50 calls a month), Pro $7 a month, Builder $19 a month.
+Tagline: The manager for your coding agent
+Description: Tact MCP is a SaaS that connects to AI coding agents over MCP. On every task it gives the agent your rules, the skills that apply, the tools to use and a plan with checks, and it records how the task went. Free: 50 calls a month. Pro: $7 a month. Builder: $19 a month. A run is one call.
 Category: Developer tools / AI
 ```
 
@@ -1270,7 +1317,7 @@ Category: Developer tools / AI
 
 ```
 Name: Tact MCP
-Description: Design and conversion coach for AI agents. An MCP server that gives coding agents page specs, palettes, logos, a 34-check page audit and memory. Free for 50 calls a month.
+Description: The manager for your coding agent. An MCP server that gives the agent your rules, skills and tools on every task, a plan with checks, and the lessons from last time. Free for 50 calls a month.
 ```
 
 ---
@@ -1288,13 +1335,13 @@ Description: Design and conversion coach for AI agents. An MCP server that gives
 
 ```
 Product name: Tact MCP
-Short description: Design and conversion coach for AI agents
-Description: Tact MCP is a design and conversion coach for AI coding agents, delivered as an MCP server and REST API. It gives agents such as Claude Code, Cursor and Codex page specifications, font pairings, colour palettes with measured WCAG 2.2 contrast, layout patterns, logo concepts and ad creatives as structured data. It audits web pages on 34 checks with a score from 0 to 100, and provides agent memory, plan review, step-by-step missions and checkpoints. A library of audited page templates and a shared editor are included.
-Categories: AI coding assistants or developer tools; second choice: web design or conversion optimisation [check the current category list]
+Short description: The manager for your coding agent
+Description: Tact MCP is the manager for a coding agent, delivered as one MCP server. It works with agents such as Claude Code, Grok Build (the app that was Cursor until 30 November 2026) and Codex. Before each task it gives the agent the user's rules, the skills that apply, which servers, plugins and connectors to use, a plan with checks, and the lessons from last time. After each task it records what worked and what went wrong. It also provides agent memory, step-by-step missions and checkpoints, page specifications, font pairings, colour palettes with measured WCAG 2.2 contrast, and a web page audit with 34 checks and a score from 0 to 100. A library of audited page templates and a shared editor are included.
+Categories: AI coding assistants or developer tools; second choice: AI agents or web design [check the current category list]
 Pricing: Free plan (50 calls a month). Pro $7 a month. Builder $19 a month.
 Deployment: SaaS / cloud
 Support: Online, documentation
-API: Yes (REST, OpenAPI 3.1, MCP)
+API: Yes (MCP; REST with an OpenAPI document for the design tools)
 ```
 
 **Reviews:** real users only. Never faked.
@@ -1312,7 +1359,7 @@ API: Yes (REST, OpenAPI 3.1, MCP)
 
 ```
 Name: Tact MCP
-Description: A design coach for AI coding agents. Tact MCP gives Claude Code, Cursor or Codex page specs, fonts, palettes with measured contrast, logos and ad images, audits pages on 34 checks, and remembers your rules and brand. Free plan with 50 calls a month.
+Description: The manager for AI coding agents. Tact MCP gives Claude Code, Codex or any MCP client your rules, the skills that apply, the tools to use and a plan with checks on every task, and keeps the lessons from each run. Free plan with 50 calls a month.
 Category: Developer tools
 ```
 
@@ -1328,8 +1375,8 @@ Category: Developer tools
 - **Needs:** Startup name, URL, tagline, description, logo, image, and the badge on the home page for the free route. Decide whether you want the badge on the site before you start.
 
 ```
-Tagline: Design and conversion coach for AI agents
-Description: Tact MCP is one MCP server that coaches any coding agent. It gives the agent design specs, palettes, logos and a page audit with 34 checks, and keeps your rules and brand in memory. Free for 50 calls a month.
+Tagline: The manager for your coding agent
+Description: Tact MCP is one MCP server that manages your coding agent: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time. Free for 50 calls a month.
 ```
 
 ---
@@ -1346,20 +1393,21 @@ Description: Tact MCP is one MCP server that coaches any coding agent. It gives 
 **Repo checklist:**
 
 - [ ] The repo is public. Check again that it contains no secrets, in the files and in the history: run `git grep -nE "sk_(live|test)_|tct_live_|whsec_"` and `git log -p | grep -nE "sk_(live|test)_|tct_live_|whsec_"`
-- [ ] **About description:** `Design and conversion coach for AI agents. MCP server and REST API: page specs, palettes, page audits, memory and missions.`
+- [ ] **About description:** `The manager for your coding agent. One MCP server: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time.`
 - [ ] **Website field:** `https://www.tactmcp.com`
-- [ ] **Topics:** `mcp`, `mcp-server`, `model-context-protocol`, `ai-agents`, `claude-code`, `cursor`, `developer-tools`, `design-system`, `landing-page`, `accessibility`
+- [ ] **Topics:** `mcp`, `mcp-server`, `model-context-protocol`, `ai-agents`, `coding-agents`, `claude-code`, `codex`, `agent-skills`, `agent-memory`, `developer-tools`
 - [ ] **Social preview image:** upload `public/opengraph-image.png` (Settings, Social preview)
 - [ ] **Licence file:** there is none in the repo today. The owner chooses a licence, or states "All rights reserved" in the README. Until then, say "source available on GitHub" everywhere and never "open source"
-- [ ] `server.json` is present (it is) so the official MCP Registry entry and the repo agree
+- [ ] `server.json` is present (it is) so the official MCP Registry entry and the repo agree. To publish it to the registry: Actions, Publish to MCP Registry, Run workflow
 - [ ] Pin the repo on the profile; add a release tagged with the current version
 
 **README checklist (top of the file, in this order):**
 
-- [ ] One sentence: `Tact MCP is a design and conversion coach for AI coding agents, delivered as an MCP server and REST API.`
-- [ ] Install lines for Claude Code, Cursor and Claude Desktop using `https://www.tactmcp.com/mcp`
-- [ ] Auth: OAuth 2.1 sign-in or an API key from the dashboard
-- [ ] Tool table (31 tools, grouped: memory, planning, research, design, Studio)
+- [ ] One sentence: `Tact is the manager for your coding agent.`
+- [ ] Install: the two plugin lines for Claude Code first, then the lines for Grok Build and Claude Desktop using `https://www.tactmcp.com/mcp`
+- [ ] The first prompt, word for word as in section 1
+- [ ] Auth: OAuth sign-in or an API key from the dashboard
+- [ ] Tool tables: the loop and manager tools first, then the design tools. No tool count typed by hand
 - [ ] One example request and response (the `pick_fonts` curl and the envelope)
 - [ ] Pricing line and link
 - [ ] Links: docs, pricing, changelog, security, privacy, terms, contact
@@ -1377,8 +1425,8 @@ Description: Tact MCP is one MCP server that coaches any coding agent. It gives 
 - **Needs:** Account, product name, URL, tagline, description, logo, screenshots, category.
 
 ```
-Tagline: MCP server that gives coding agents design sense and memory
-Description: Tact MCP coaches AI coding agents. It supplies a page spec before the agent builds, audits the page on 34 checks after, and keeps your rules and brand in memory. It also draws logos and ad images as SVG. Free for 50 calls a month, then $7 a month.
+Tagline: One MCP server that manages your coding agent on every task
+Description: Tact MCP manages AI coding agents. It supplies your rules, the skills that apply, the tools to use and a plan with checks before the agent works, and it records what worked and what went wrong after. Free for 50 calls a month, then $7 a month.
 ```
 
 ---
@@ -1393,8 +1441,8 @@ Description: Tact MCP coaches AI coding agents. It supplies a page spec before t
 - **Needs:** Account, product name, URL, tagline, description, logo, images. The site says products are meant to be found on Google and in AI answers, so use the canonical facts word for word.
 
 ```
-Tagline: Design and conversion coach for AI agents
-Description: Tact MCP is a design and conversion coach for coding agents, delivered as an MCP server and REST API. It works with Claude Code, Cursor, Codex and other MCP clients. It provides page specs, font pairings, colour palettes with measured WCAG 2.2 contrast, a page audit with 34 checks, logos, ad creatives, agent memory, plan review and missions. Pricing: Free (50 calls a month), Pro $7 a month, Builder $19 a month.
+Tagline: The manager for your coding agent
+Description: Tact MCP is the manager for your coding agent. It is one MCP server: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time. It works with Claude Code, Grok Build (the app that was Cursor until 30 November 2026), Codex and any MCP client. Free: 50 calls a month. Pro: $7 a month. Builder: $19 a month. A run is one call.
 ```
 
 ---
@@ -1409,8 +1457,8 @@ Description: Tact MCP is a design and conversion coach for coding agents, delive
 - **Needs:** The site runs launches as tournaments where products are ranked. Expect product name, URL, tagline, description and logo.
 
 ```
-Tagline: Design and conversion coach for AI agents
-Description: Tact MCP is one MCP server that makes a coding agent better at design and at staying on task. Page specs, palettes, logos, a 34-check page audit, memory and missions. Free for 50 calls a month.
+Tagline: The manager for your coding agent
+Description: Tact MCP is one MCP server that manages your coding agent: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time. Free for 50 calls a month.
 ```
 
 ---
@@ -1425,8 +1473,8 @@ Description: Tact MCP is one MCP server that makes a coding agent better at desi
 - **Needs:** Account, product name, URL, tagline, description, logo, images. Launches run in periods with votes and comments.
 
 ```
-Tagline: MCP server that gives coding agents design sense and memory
-Description: I built Tact MCP for people who ship with a coding agent. It gives the agent a page spec, scores the finished page out of 100 on 34 checks, and remembers your rules and brand. Try the demo on the home page without an account. Free for 50 calls a month.
+Tagline: One MCP server that manages your coding agent on every task
+Description: I built Tact MCP for people who ship with a coding agent. It gives the agent your rules, the skills that apply and a plan with checks before each task, and it remembers how the last one went. Try the demo on the home page without an account. Free for 50 calls a month.
 ```
 
 ---
@@ -1441,8 +1489,8 @@ Description: I built Tact MCP for people who ship with a coding agent. It gives 
 - **Needs:** Startup name, URL, tagline, description, logo, founder name or handle. The audience is small, founder-run startups.
 
 ```
-Tagline: Design and conversion coach for AI agents
-Description: Tact MCP is a small, founder-built service. It connects to Claude Code, Cursor or Codex and gives the agent design decisions (page spec, fonts, palette, logo, ad images) and a page audit with a score out of 100. It keeps your rules and brand in memory. Free for 50 calls a month, Pro at $7 a month.
+Tagline: The manager for your coding agent
+Description: Tact MCP is a small, founder-built service. It connects to Claude Code, Codex or any MCP client and manages the agent: your rules, the skills that apply, the tools to use and a plan with checks on every task, and the lessons from the last one. Free for 50 calls a month, Pro at $7 a month.
 ```
 
 ---
@@ -1460,8 +1508,8 @@ Description: Tact MCP is a small, founder-built service. It connects to Claude C
 
 ```
 Name: Tact MCP
-Tagline: Design and conversion coach for AI agents
-Description: One MCP server that coaches any coding agent: memory, plan review, missions, design specs and a graded quality gate. Free for 50 calls a month, Pro $7, Builder $19.
+Tagline: The manager for your coding agent
+Description: One MCP server that manages your coding agent: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time. Free for 50 calls a month, Pro $7, Builder $19.
 Website: https://www.tactmcp.com
 ```
 
@@ -1470,17 +1518,17 @@ Website: https://www.tactmcp.com
 ```
 Title: I launched an MCP server for coding agents at $7 a month. Here is how I priced and built it
 
-Hi IH. I'm the solo founder of Tact MCP, a design and conversion coach for coding agents such as Claude Code and Cursor.
+Hi IH. I'm the solo founder of Tact MCP, the manager for a coding agent such as Claude Code or Codex.
 
-What it does: the agent calls Tact to get a design spec for a page (fonts, palette, layout, spacing), to audit the finished page on 34 checks, and to keep my rules and brand in memory between sessions.
+What it does: the agent calls Tact at the start of a task and gets my rules, the skills that apply, which of my servers, plugins and connectors to use, and a plan with checks. It calls Tact again at the end, and the lesson from that run is there for the next one. Tact does not write the code. The agent does.
 
 A few decisions that may be useful to others building for agents:
 
 1. The customer is a person, but the user is an agent. People only use the website to sign up, pay, create a key and watch usage. Everything else is an API. So the docs, the OpenAPI file and the llms.txt are generated from the same tool definitions, and they cannot drift.
 
-2. Pricing by calls, with a free tier that lets you judge it. Free is 50 calls a month. Pro is $7 for 2,000. Builder is $19 for 10,000. Cache hits are free, so a repeated call never costs the customer anything.
+2. Pricing by calls, with a free tier that lets you judge it. A run is one call. Free is 50 calls a month. Pro is $7 for 2,000. Builder is $19 for 10,000. Cache hits are free, so a repeated call never costs the customer anything.
 
-3. Most tools do not call a model. Fonts, palettes, layouts and the audit are deterministic. That keeps my costs flat and gives the same answer for the same brief.
+3. Most tools do not call a model. Fonts, palettes, layouts and the page audit are lookups and rules. That keeps my costs flat and gives the same answer for the same brief.
 
 4. When the quota runs out, the error message is written to be read out by the agent to its user, with the upgrade link. The agent is the sales channel.
 
@@ -1510,9 +1558,9 @@ https://www.tactmcp.com
 |---|---|
 | Company name | Tact MCP |
 | Website | https://www.tactmcp.com |
-| One-line pitch | Design and conversion coach for AI agents |
+| One-line pitch | The manager for your coding agent |
 | Description | Use the 150-word description |
-| Markets / tags | Developer Tools, Artificial Intelligence, SaaS, Design |
+| Markets / tags | Developer Tools, Artificial Intelligence, SaaS |
 | Company size | [fill in; for a solo founder choose the smallest band] |
 | Stage / funding | [fill in; "Bootstrapped" only if that is true] |
 | Location | [fill in; or "Remote" if that is true] |
@@ -1527,14 +1575,14 @@ https://www.tactmcp.com
 
 ## 4. Getting cited by AI assistants
 
-When someone asks an AI assistant "what MCP server helps a coding agent with design?", the assistant answers from what it has read: the product's own site, directories, review sites, GitHub and forum threads. It is more likely to name a product, and to describe it correctly, when many independent pages say the same thing in the same words. If one listing says "design API", another says "agent memory tool" and a third gives a different price, the assistant has three weak signals instead of one strong one, and it may repeat the wrong fact.
+When someone asks an AI assistant "what MCP server makes a coding agent follow my rules?", the assistant answers from what it has read: the product's own site, directories, review sites, GitHub and forum threads. It is more likely to name a product, and to describe it correctly, when many independent pages say the same thing in the same words. If one listing says "design API", another says "agent memory tool" and a third gives a different price, the assistant has three weak signals instead of one strong one, and it may repeat the wrong fact.
 
 So the work is simple: keep the name, the one-line description and the facts identical on every listing above, and correct every listing on the same day a fact changes.
 
 Three more things help:
 
 - **Keep the product's own machine-readable pages correct.** `https://www.tactmcp.com/llms.txt`, `/llms-full.txt`, `/openapi.json` and `/api/v1` are generated from the tool definitions. The `/answers` and `/compare` pages state the same facts in plain sentences. Check after each deploy that they show the production origin and the current tool list.
-- **Write facts as plain sentences.** "Tact MCP is a design and conversion coach for AI coding agents" is easy to quote. A slogan is not.
+- **Write facts as plain sentences.** "Tact is the manager for your coding agent" is easy to quote. A slogan is not.
 - **Earn real mentions.** A Show HN thread, a Reddit discussion, a Hashnode article and real customer reviews carry more weight than a directory entry. Fake reviews do harm when they are found.
 
 ### Canonical facts: keep these identical everywhere
@@ -1543,28 +1591,39 @@ Three more things help:
 |---|---|
 | Product name | Tact MCP |
 | Byline | Tact MCP by Cluj Keebs |
-| Category sentence | Tact MCP is a design and conversion coach for AI coding agents, delivered as an MCP server and REST API. |
-| One-line pitch | Coach any coding agent: memory, plan review, missions, design specs and a graded quality gate. |
-| Tagline | Design and conversion coach for AI agents |
-| Site tagline | Bring any model. Tact makes it your agent. |
+| Category sentence | Tact is the manager for your coding agent. |
+| One line | One MCP server that manages your coding agent: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time. |
+| One-line pitch (99 characters, same as `server.json`) | One MCP server that manages your coding agent: rules, skills, plugins and connectors on every task. |
+| Tagline | The manager for your coding agent |
+| Site headline | Bring any model. Tact makes it your agent. |
+| The loop | start, work, finish. Once per client: setup. Any time: save_skill, remember. |
+| What it manages (always in this order) | Skills; servers, plugins and connectors; rules and memory; design; plans and checks |
+| What it does not do | Tact does not write your code, draw your logo or design your page. Your agent does. Tact makes it do the job your way, every time. |
+| Why it exists | Agents forget rules after a few compactions. Installed skills never fire. Lessons get written down and never read again. Dozens of servers are loaded and nobody knows which earn their place. |
 | Website | https://www.tactmcp.com |
 | MCP endpoint | https://www.tactmcp.com/mcp (Streamable HTTP) |
+| Lean endpoint | https://www.tactmcp.com/mcp?tools=lean lists six tools: start, finish, setup, remember, save_skill and one `use` tool that reaches everything else |
+| Install (Claude Code) | `/plugin marketplace add clujkeebs/tact`, then `/plugin install tact@tact`, then `/mcp` to sign in |
+| First prompt | Call Tact setup with the MCP servers, skills, plugins and connectors you have installed. From now on, start every task with Tact start and end it with Tact finish. First task: <what you want done>. |
 | Docs | https://www.tactmcp.com/docs |
 | Pricing page | https://www.tactmcp.com/pricing |
 | GitHub | https://github.com/clujkeebs/tact (source available on GitHub; do not say "open source" until a licence is chosen) |
-| Works with | Claude Code, Cursor, Codex, Claude Desktop and any other MCP client |
-| Auth | OAuth 2.1 (authorization code with PKCE) or an API key sent as a bearer token |
-| Number of tools | 31 |
-| Tool names | `recall`, `remember`, `forget`, `review_plan`, `export_rules`, `start_mission`, `next_step`, `save_checkpoint`, `load_checkpoint`, `context_budget`, `find_skills`, `get_skill`, `find_mcp_servers`, `check_sources`, `design_page`, `audit_page`, `verify_fix`, `pick_fonts`, `pick_colors`, `get_layout_patterns`, `optimize_copy`, `choose_images`, `design_logo`, `make_creatives`, `list_templates`, `create_project`, `remix_site`, `list_projects`, `get_project`, `update_project`, `export_project` |
-| Audit | `audit_page` scores a page from 0 to 100 across six categories and 34 checks |
-| Design data | 49 font pairings, 39 palettes, 16 page types, contrast measured against WCAG 2.2 |
-| Skills | 200+ skills |
-| Templates | 3,072 audited page templates in eight art directions: Cinematic, Atelier, Editorial, Kinetic, Product, Poster, Organic and Blueprint. Some are photo-led, with generated photography |
+| Works with | Claude Code, Grok Build (the app that was Cursor until 30 November 2026), Codex and any MCP client. After the first mention on a page, write "Grok Build" |
+| Auth | OAuth (authorization code with PKCE) or an API key sent as a bearer token |
+| Number of tools | Never typed by hand. If a form needs a count, read the lists at https://www.tactmcp.com/llms-full.txt on the day |
+| Tool names | The loop: `start`, `finish`, `setup`, `save_skill`, `remember`. Copy every other name from https://www.tactmcp.com/llms.txt, which is generated from the tool definitions |
+| Audit | `audit_page` scores a page from 0 to 100 across 34 checks. In a mission, a page step counts as done only when the audit grades it B or better |
+| Logos | `design_logo` writes the brief and reviews the mark. Your agent draws it. Tact returns no artwork of its own |
+| Design data | 49 font pairings, 39 palettes, contrast measured against WCAG 2.2 |
+| Skills | 280 skills in the library. Recount with `SKILLS.length` in `src/lib/agent/skills.ts` before quoting it |
+| Kinds of work | Plans cover 15 kinds of work, from a bug fix to a launch |
+| Templates | 3,072 audited page templates in eight art directions: Cinematic, Atelier, Editorial, Kinetic, Product, Poster, Organic and Blueprint |
 | Borrow a look | `remix_site` takes a reference site such as apple.com and rebuilds your page in that style. It reads design traits only and never copies content |
+| Price line | Free: 50 calls a month. Pro: $7 a month. Builder: $19 a month. A run is one call. |
 | Free plan | 50 calls a month |
 | Pro plan | $7 a month, 2,000 calls |
 | Builder plan | $19 a month, 10,000 calls, unlimited `audit_page` |
-| Billing notes | Cache hits are free. Mission mode, skills, checkpoints and Studio tools are unmetered. Refunds within 14 days (see `/terms`). |
+| Billing notes | A run is one call: `start` uses one. `finish`, `setup`, `save_skill` and `remember` are free to call. Cache hits are free. Refunds within 14 days (see `/terms`). |
 | Contact email | hello@tactmcp.com |
 | Support | support@tactmcp.com, or the contact form at https://www.tactmcp.com/contact; a person replies within two working days |
 | Maker | Cluj Keebs |

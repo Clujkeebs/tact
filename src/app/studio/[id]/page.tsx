@@ -21,7 +21,7 @@ export default async function StudioProjectPage({ params }: { params: Promise<{ 
       <header className="flex h-16 items-center justify-between gap-4 border-b border-line/40 px-4">
         <div className="flex min-w-0 items-center gap-3">
           <Link href="/studio" className="text-sm text-muted hover:text-ink">
-            ← Studio
+            Back to Studio
           </Link>
           <h1 className="truncate font-heading text-lg tracking-tight">{project.name}</h1>
         </div>

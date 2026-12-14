@@ -1,5 +1,10 @@
 import { clearCheckpoints } from "@/lib/agent/context";
+import { clearInventory } from "@/lib/agent/inventory";
+import { clearAccountSkillStats } from "@/lib/agent/learning";
+import { withAccountLock } from "@/lib/agent/lock";
 import { clearMemory } from "@/lib/agent/memory";
+import { clearRuns } from "@/lib/agent/run";
+import { clearUserSkills } from "@/lib/agent/user-skills";
 import { revokeGrants } from "@/lib/oauth";
 import {
   AuthError,
@@ -22,7 +27,7 @@ export const dynamic = "force-dynamic";
  * Self-serve account deletion.
  *
  * A signed-in user deletes their own account by sending their email as
- * `confirm_email` — the same two-step confirmation the dashboard uses to rotate
+ * `confirm_email`: the same two-step confirmation the dashboard uses to rotate
  * a key, so a stray click cannot destroy an account.
  *
  * Order matters:
@@ -103,16 +108,41 @@ export async function POST(request: Request) {
       }
     }
 
-    try {
-      await clearCheckpoints(store, user.id);
-    } catch (error) {
-      logSuppressed("Checkpoint cleanup", error);
-    }
-    try {
-      await clearMemory(store, user.id);
-    } catch (error) {
-      logSuppressed("Memory cleanup", error);
-    }
+    // What the account's agents wrote. The clearing waits its turn behind any write of theirs that is
+    // still in flight in this process, so a finish that is half done lands before the clear, not after it.
+    await withAccountLock(user.id, async () => {
+      try {
+        await clearCheckpoints(store, user.id);
+      } catch (error) {
+        logSuppressed("Checkpoint cleanup", error);
+      }
+      try {
+        await clearMemory(store, user.id);
+      } catch (error) {
+        logSuppressed("Memory cleanup", error);
+      }
+      // What the agent manager keeps for the account: its setup, run log, saved skills and its own skill counts.
+      try {
+        await clearInventory(store, user.id);
+      } catch (error) {
+        logSuppressed("Setup cleanup", error);
+      }
+      try {
+        await clearRuns(store, user.id);
+      } catch (error) {
+        logSuppressed("Run log cleanup", error);
+      }
+      try {
+        await clearUserSkills(store, user.id);
+      } catch (error) {
+        logSuppressed("Saved skill cleanup", error);
+      }
+      try {
+        await clearAccountSkillStats(store, user.id);
+      } catch (error) {
+        logSuppressed("Skill stats cleanup", error);
+      }
+    });
     try {
       await revokeGrants(store, user.id);
     } catch (error) {

@@ -33,10 +33,11 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
     <>
       <SiteNav />
       <main id="main-content" tabIndex={-1}>
-        <PageHero crumbs={crumbs} eyebrow="Template library" title={`${LIBRARY_SIZE.toLocaleString("en-US")} templates, every one audited.`}>
+        <PageHero crumbs={crumbs} title={`${LIBRARY_SIZE.toLocaleString("en-US")} templates, every one audited.`}>
           <p>
-            Sixteen page types across 24 industries and eight art directions. Every template is its own brand, with its
-            own name, logo and arrangement of sections, so no two are the same page with different words. Every template is scored by
+            {FILTERS.kinds.length} page types across {FILTERS.industries.length} industries and {FILTERS.styles.length} art
+            directions. Every template is its own brand, with its
+            own name and arrangement of sections, so no two are the same page with different words. Every template is scored by
             audit_page and published only at grade A or B. Remix any of them in Studio, or hand the slug to your agent.
           </p>
         </PageHero>
@@ -78,7 +79,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
                   href={href({ ...params, style: params.style === style.value ? undefined : style.value }, 1)}
                   aria-current={params.style === style.value ? "true" : undefined}
                   title={style.blurb}
-                  className={`inline-flex rounded-full border px-3.5 py-1.5 text-sm transition ${
+                  className={`inline-flex min-h-10 items-center rounded-full border px-4 text-sm transition ${
                     params.style === style.value ? "border-accent bg-accent text-accent-ink" : "border-line/50 text-muted hover:border-ink/40 hover:text-ink"
                   }`}
                 >
@@ -88,8 +89,8 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
             ))}
           </ul>
 
-          <p className="mt-6 font-mono text-[11px] uppercase tracking-wide text-muted" aria-live="polite">
-            {result.total.toLocaleString("en-US")} templates · page {result.page} of {result.pages}
+          <p className="mt-6 text-sm text-muted" aria-live="polite">
+            {result.total.toLocaleString("en-US")} templates, page {result.page} of {result.pages}
           </p>
 
           {result.entries.length === 0 ? (
@@ -107,18 +108,18 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
           {result.pages > 1 ? (
             <nav aria-label="Pagination" className="mt-10 flex items-center justify-between gap-4 text-sm">
               {result.page > 1 ? (
-                <Link href={href(params, result.page - 1)} className="btn-ghost !min-h-0 !py-2" rel="prev">
-                  ← Previous
+                <Link href={href(params, result.page - 1)} className="btn-ghost !min-h-10 !py-2" rel="prev">
+                  Previous
                 </Link>
               ) : (
                 <span />
               )}
-              <span className="font-mono text-[11px] text-muted">
-                {result.page} / {result.pages}
+              <span className="meta">
+                Page {result.page} of {result.pages}
               </span>
               {result.page < result.pages ? (
-                <Link href={href(params, result.page + 1)} className="btn-ghost !min-h-0 !py-2" rel="next">
-                  Next →
+                <Link href={href(params, result.page + 1)} className="btn-ghost !min-h-10 !py-2" rel="next">
+                  Next
                 </Link>
               ) : (
                 <span />

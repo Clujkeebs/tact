@@ -13,9 +13,9 @@ export function CodeBlock({
 }) {
   return (
     <div className={`min-w-0 overflow-hidden rounded-card border border-line/40 bg-background/60 ${className}`}>
-      <div className="flex items-center justify-between gap-3 border-b border-line/30 px-3 py-2">
-        <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
-          {title ?? language ?? "code"}
+      <div className="flex items-center justify-between gap-3 border-b border-line/30 py-1.5 pl-4 pr-1.5">
+        <span className="min-w-0 text-[13px] font-medium leading-snug text-muted">
+          {title ?? language ?? "Code"}
         </span>
         <CopyButton value={code} />
       </div>

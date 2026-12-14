@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PLANS } from "@/lib/plans";
 import { ActivationPanel } from "@/components/activation-panel";
+import { AgentSection } from "@/components/agent-section";
 import { ConversionEvents } from "@/components/conversion-events";
 import { ConnectedApps } from "@/components/connected-apps";
 import { DeleteAccount } from "@/components/delete-account";
@@ -20,16 +20,14 @@ import { requireUser } from "@/lib/auth/server";
 import { appUrl, authMode, stripeReadiness } from "@/lib/env";
 import { formatDate, formatUsd } from "@/lib/format";
 import { displayKey } from "@/lib/keys";
-import { planLabel, planLimits } from "@/lib/plans";
+import { PLANS, planLabel, planLimits, upgradeOptions } from "@/lib/plans";
 import { unlimitedToolsFor } from "@/lib/tool-plans";
 import { metadataFor, PAGE_SEO } from "@/lib/seo";
-import { loadDashboardData, windowTotals } from "@/lib/dashboard";
-import { toActivationCall } from "@/lib/activation";
-import { ACTIVATION_TOOL } from "@/lib/tools/examples";
-import { TOOLS } from "@/lib/tools";
+import { loadAgentData, loadDashboardData, windowTotals } from "@/lib/dashboard";
 import { describePrompt, PROMPTS } from "@/lib/prompts/library";
 import { mcpNameForSaved, SAVED_PROMPT_LIMIT } from "@/lib/prompts/saved";
 import { getStore } from "@/lib/store";
+import { usageNotice } from "@/lib/usage";
 
 export const dynamic = "force-dynamic";
 
@@ -45,8 +43,10 @@ export default async function DashboardPage({
   const account = await loadCurrentAccount(user);
   const limits = planLimits(account.plan);
   const unlimited = unlimitedToolsFor(account.plan);
-  const [{ quota, summary, days, keys, recent, activated }, savedPrompts] = await Promise.all([
+  // Every read below is keyed by the signed-in user's id and nothing else.
+  const [{ quota, summary, days, keys, recent, activated }, agent, savedPrompts] = await Promise.all([
     loadDashboardData(user.id, account.plan, { unmetered: account.admin }),
+    loadAgentData(user.id),
     getStore().listSavedPrompts(user.id),
   ]);
 
@@ -62,7 +62,13 @@ export default async function DashboardPage({
     masked: activeKey ? displayKey(activeKey) : null,
     createdAt: activeKey?.created_at ?? null,
   };
-  const latestCall = recent[0] ? toActivationCall(recent[0]) : null;
+  // A run in the log is the same proof as a `start` row in the usage log, and
+  // it outlives the window the usage check reads.
+  const connected = activated || agent.runs.length > 0;
+  const ruleCount = agent.memories.filter((memory) => memory.kind === "rule").length;
+  // Shown from 80% of the month's calls, the same point at which a tool response starts to mention it.
+  const nearLimit = usageNotice(quota) !== "";
+  const nextPlan = upgradeOptions(account.plan)[0] ?? null;
 
   return (
     <>
@@ -71,19 +77,18 @@ export default async function DashboardPage({
         <ConversionEvents plan={account.plan} checkoutSuccess={checkout === "success"} />
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="eyebrow">Account</p>
-            <h1 className="mt-2 font-heading text-3xl tracking-tight">Dashboard</h1>
+            <h1 className="font-heading text-3xl tracking-tight">Dashboard</h1>
             <p className="mt-1 text-sm text-muted">
               {user.email}
               <span className="mx-2 text-line">/</span>
               <span className="text-ink">{planLabel(account.plan)}</span>
               {account.admin ? (
-                <span className="ml-2 rounded-full border border-accent/50 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-accent">
+                <span className="ml-2 rounded-full border border-accent/50 px-2 py-0.5 text-xs text-accent">
                   Admin
                 </span>
               ) : null}
               {account.subscription?.status ? (
-                <span className="ml-2 font-mono text-[10px] uppercase tracking-wide text-muted">
+                <span className="ml-2 text-xs capitalize text-muted">
                   {account.subscription.status}
                 </span>
               ) : null}
@@ -91,14 +96,14 @@ export default async function DashboardPage({
           </div>
           <div className="flex items-center gap-5">
             {account.admin ? (
-              <Link href="/admin" className="text-sm text-muted transition hover:text-ink">
+              <Link href="/admin" className="inline-flex min-h-10 items-center text-sm text-muted transition hover:text-ink">
                 Admin
               </Link>
             ) : null}
-            <Link href="/studio" className="text-sm text-muted transition hover:text-ink">
+            <Link href="/studio" className="inline-flex min-h-10 items-center text-sm text-muted transition hover:text-ink">
               Studio
             </Link>
-            <Link href="/docs" className="text-sm text-muted transition hover:text-ink">
+            <Link href="/docs" className="inline-flex min-h-10 items-center text-sm text-muted transition hover:text-ink">
               Docs
             </Link>
             <SignOutButton />
@@ -107,24 +112,56 @@ export default async function DashboardPage({
 
         {checkout === "success" ? (
           <div className="mt-6 rounded-card border border-success/40 bg-success/10 px-4 py-3 text-sm text-ink">
-            Checkout complete. Your plan updates as soon as Stripe confirms the subscription — refresh in a few
+            Checkout complete. Your plan updates as soon as Stripe confirms the subscription. Refresh in a few
             seconds.
+          </div>
+        ) : null}
+
+        {nearLimit ? (
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-card border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-ink">
+            <p className="min-w-0 leading-relaxed">
+              {quota.used.toLocaleString("en-US")} of {quota.limit.toLocaleString("en-US")} calls used this month.{" "}
+              <span className="text-muted">
+                Resets {resetDate}.
+                {quota.remaining <= 0
+                  ? " At the limit your rules, permissions and known traps still come back. The plan, skills and routing wait."
+                  : ""}
+              </span>
+            </p>
+            {nextPlan && billingEnabled ? (
+              <Link href={`/pricing?buy=${nextPlan.plan}`} className="link-underline whitespace-nowrap">
+                Get {nextPlan.name} for {formatUsd(nextPlan.price_monthly_usd)} a month
+              </Link>
+            ) : nextPlan ? (
+              <Link href="/pricing" className="link-underline whitespace-nowrap">
+                Compare plans
+              </Link>
+            ) : null}
           </div>
         ) : null}
 
         <div className="mt-8">
           <ActivationPanel
             baseUrl={base}
-            tool={ACTIVATION_TOOL}
-            example={TOOLS[ACTIVATION_TOOL].examples[0] ?? {}}
             initialKey={initialKey}
-            activated={activated}
-            latest={latestCall}
+            activated={connected}
+            runs={agent.runs.length}
+            rules={ruleCount}
+          />
+        </div>
+
+        <div className="mt-4">
+          <AgentSection
+            plan={account.plan}
+            inventory={agent.inventory}
+            runs={agent.runs}
+            memories={agent.memories}
+            skills={agent.skills}
           />
         </div>
 
         {/* Stats */}
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="card p-5">
             <p className="eyebrow">Quota used this month</p>
             <p className="mt-2 font-heading text-3xl tracking-tight">
@@ -156,14 +193,14 @@ export default async function DashboardPage({
             <p className="eyebrow">Plan</p>
             <p className="mt-2 font-heading text-3xl tracking-tight">{planLabel(account.plan)}</p>
             <p className="mt-1 text-xs text-muted">
-              {limits.rateLimitPerMinute} req/min
-              {account.admin ? " · owner account, no monthly cap" : unlimited.length > 0 ? ` · ${unlimited.join(", ")} unlimited` : ""}
+              {limits.rateLimitPerMinute} requests a minute
+              {account.admin ? ". Owner account, no monthly cap." : unlimited.length > 0 ? `. Unlimited: ${unlimited.join(", ")}.` : ""}
             </p>
           </div>
           <div className="card p-5">
             <p className="eyebrow">Cache hits this month</p>
             <p className="mt-2 font-heading text-3xl tracking-tight">{summary.cached}</p>
-            <p className="mt-1 text-xs text-muted">Free — never counted against quota</p>
+            <p className="mt-1 text-xs text-muted">Free. Never counted against quota.</p>
           </div>
         </div>
 
@@ -174,8 +211,8 @@ export default async function DashboardPage({
               <h2 id="usage-heading" className="font-heading text-lg tracking-tight">
                 Calls, last 14 days
               </h2>
-              <span className="font-mono text-[10px] uppercase tracking-wide text-muted">
-                {callsInWindow} total · {billableInWindow} billable
+              <span className="meta">
+                {callsInWindow} total, {billableInWindow} billable
               </span>
             </div>
             <div className="mt-6">
@@ -183,10 +220,10 @@ export default async function DashboardPage({
                 <EmptyState
                   compact
                   title="No completed calls yet"
-                  body="Create a key, then run a tool from your agent or curl. Completed cached and billable calls both appear here."
+                  body="Connect your agent above and give it a task. Each run is one call; completed cached and billable calls both appear here."
                   action={
-                    <Link href="/docs#authentication" className="text-xs text-accent link-underline">
-                      Open the quickstart
+                    <Link href="/docs#loop" className="text-xs text-accent link-underline">
+                      Read how a run works
                     </Link>
                   }
                 />
@@ -202,16 +239,15 @@ export default async function DashboardPage({
               Plan &amp; billing
             </h2>
             <p className="mt-1 text-sm text-muted">
-              {planLabel(account.plan)} · {formatUsd(limits.priceMonthly)}/mo ·{" "}
-              {limits.callsPerMonth.toLocaleString("en-US")} calls
+              {planLabel(account.plan)}:{" "}
+              {limits.priceMonthly > 0 ? `${formatUsd(limits.priceMonthly)} a month, ` : ""}
+              {limits.callsPerMonth.toLocaleString("en-US")} calls a month.
             </p>
 
             <ul className="mt-4 flex-1 space-y-2 text-sm text-muted">
               {limits.features.slice(0, 3).map((feature) => (
-                <li key={feature} className="flex gap-2">
-                  <span className="mt-[3px] text-accent" aria-hidden="true">
-                    ✓
-                  </span>
+                <li key={feature} className="flex gap-2.5">
+                  <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-accent" aria-hidden="true" />
                   {feature}
                 </li>
               ))}
@@ -220,16 +256,22 @@ export default async function DashboardPage({
             <div className="mt-5 space-y-2">
               {account.admin ? (
                 <p className="text-xs leading-relaxed text-muted">
-                  Owner account: every tool, no monthly cap, 500 Studio projects and 200 remixes an hour. No billing needed.
+                  Owner account: every tool and no monthly cap. No billing needed.
                 </p>
               ) : account.plan === "free" ? (
                 <>
-                  <Link
-                    href="/pricing?buy=pro"
-                    className="block w-full rounded-full bg-accent py-2.5 text-center text-sm font-medium text-accent-ink"
-                  >
-                    Get Pro for ${PLANS.pro.priceMonthly} a month
-                  </Link>
+                  {billingEnabled ? (
+                    <Link
+                      href="/pricing?buy=pro"
+                      className="block w-full rounded-full bg-accent py-2.5 text-center text-sm font-medium text-accent-ink"
+                    >
+                      Get Pro for {formatUsd(PLANS.pro.priceMonthly)} a month
+                    </Link>
+                  ) : (
+                    <p className="text-xs leading-relaxed text-muted">
+                      Billing is not configured on this deployment, so plan changes are disabled.
+                    </p>
+                  )}
                   <Link href="/pricing" className="block text-center text-xs text-muted link-underline">
                     Compare plans
                   </Link>
@@ -240,13 +282,13 @@ export default async function DashboardPage({
                 <p className="text-xs leading-relaxed text-muted">
                   {billingEnabled
                     ? "Paid plan active. The billing portal appears once Stripe links a customer."
-                    : "Billing is not configured on this deployment — plan changes are disabled."}
+                    : "Billing is not configured on this deployment, so plan changes are disabled."}
                 </p>
               )}
 
               {account.subscription?.current_period_end ? (
-                <p className="text-center font-mono text-[10px] uppercase tracking-wide text-muted">
-                  renews {formatDate(account.subscription.current_period_end)}
+                <p className="meta text-center">
+                  Renews {formatDate(account.subscription.current_period_end)}
                 </p>
               ) : null}
 
@@ -261,8 +303,8 @@ export default async function DashboardPage({
               <h2 id="tools-heading" className="font-heading text-lg tracking-tight">
                 This month by tool
               </h2>
-              <span className="font-mono text-[10px] uppercase tracking-wide text-muted">
-                Completed calls · {summary.period}
+              <span className="meta">
+                Completed calls, {summary.period}
               </span>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">

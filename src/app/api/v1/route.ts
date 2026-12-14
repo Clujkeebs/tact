@@ -14,7 +14,7 @@ export async function GET() {
     ok: true,
     name: "Tact",
     description:
-      "Design and conversion intelligence for AI agents: fonts, colour, copy, imagery, layout and CRO audits as structured JSON.",
+      "Tact is the manager for your coding agent. This REST catalogue lists the design tools: fonts, colour, copy, imagery, layout and page audits as structured JSON. The run loop (start, finish, setup, save_skill), memory, skills and missions are served over MCP.",
     version: TOOL_VERSION,
     docs: `${base}/docs`,
     mcp: {

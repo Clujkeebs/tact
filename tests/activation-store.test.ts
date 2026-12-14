@@ -21,11 +21,12 @@ async function fresh() {
   return { store, userId: user.id };
 }
 
-function hold(userId: string): Omit<UsageRecord, "id" | "completed_at"> {
+/** A usage row for the agent's `start` call unless a test names another tool. */
+function hold(userId: string, tool = "start"): Omit<UsageRecord, "id" | "completed_at"> {
   return {
     user_id: userId,
     api_key_id: null,
-    tool: "pick_fonts",
+    tool,
     tokens_in: 0,
     tokens_out: 0,
     latency_ms: 0,
@@ -69,7 +70,7 @@ describe("activation counts completed calls, not quota holds", () => {
 
     const snapshot = await loadActivation(userId);
     expect(snapshot.activated).toBe(true);
-    expect(snapshot.latest).toMatchObject({ tool: "pick_fonts", latency_ms: 12, billable: true });
+    expect(snapshot.latest).toMatchObject({ tool: "start", latency_ms: 12, billable: true });
     expect((await store.recentUsage(userId, 5))[0]?.completed_at).toBeTruthy();
     const summary = await store.usageSummary(userId, currentPeriod());
     expect(summary.total).toBe(1);
@@ -126,6 +127,47 @@ describe("activation counts completed calls, not quota holds", () => {
     const data = await loadDashboardData(userId, "free");
     expect(data.summary.total).toBe(1);
     expect(windowTotals(data.days)).toEqual({ total: 0, billable: 0 });
+  });
+});
+
+describe("activation is the agent's first start, not any call", () => {
+  it("stays inactive after a design tool call on its own", async () => {
+    const { store, userId } = await fresh();
+    await store.recordUsage(hold(userId, "pick_fonts"));
+
+    expect(await loadActivation(userId)).toEqual({ activated: false, latest: null });
+    const data = await loadDashboardData(userId, "free");
+    expect(data.activated).toBe(false);
+    // The call still happened: it is listed and counted, it just proves no agent.
+    expect(data.recent.map((row) => row.tool)).toEqual(["pick_fonts"]);
+    expect(data.summary.total).toBe(1);
+  });
+
+  it("finds the start call beneath newer design tool calls and reports it, not them", async () => {
+    const { store, userId } = await fresh();
+    const now = Date.now();
+    await store.recordUsage({ ...hold(userId), latency_ms: 21, created_at: new Date(now - 60_000).toISOString() });
+    for (let index = 0; index < 3; index += 1) {
+      await store.recordUsage({ ...hold(userId, "audit_page"), created_at: new Date(now - index * 1000).toISOString() });
+    }
+
+    const snapshot = await loadActivation(userId);
+    expect(snapshot.activated).toBe(true);
+    expect(snapshot.latest).toMatchObject({ tool: "start", latency_ms: 21 });
+    expect((await loadDashboardData(userId, "free")).activated).toBe(true);
+  });
+
+  it("lists eight recent calls however far back the activation check reads", async () => {
+    const { store, userId } = await fresh();
+    const now = Date.now();
+    for (let index = 0; index < 12; index += 1) {
+      await store.recordUsage({ ...hold(userId, "pick_fonts"), created_at: new Date(now - index * 1000).toISOString() });
+    }
+
+    const data = await loadDashboardData(userId, "free");
+    expect(data.recent).toHaveLength(8);
+    expect(data.summary.total).toBe(12);
+    expect(data.activated).toBe(false);
   });
 });
 

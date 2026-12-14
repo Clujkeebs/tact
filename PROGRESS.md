@@ -385,13 +385,15 @@ A second independent audit checked whether the ads kit would actually import, no
 
 ## Logos, creatives, a visual demo, waitlist and operator view (8 December 2026)
 
+> **Superseded on 16 December 2026.** `design_logo` no longer returns logo concepts, `make_creatives` draws no symbol and templates carry no logo. Tact writes the logo brief and reviews the mark. The agent draws it. The logo page is now `/logo-coach`. The entry below records what shipped on 8 December, and the showcase in the next entry was built on the same tools.
+
 **Goal:** a better demo, brand-asset tools (logo design and creatives), every necessary page in the footer, and more full-stack features.
 
 - **Tools 9 and 10:** `design_logo` and `make_creatives` (schemas in `schemas-brand.ts`), registered for REST, MCP, docs, OpenAPI and llms.txt; `TOOL_VERSION` 2026-12-08; brand artifact regenerated. Rendered with resvg during development: the first creative layouts let a subhead collide with the button and left empty bands; headline and subhead are now one block centred between logo and button, and the subhead loses lines rather than overlapping.
 - **Demo:** five tabs with visual results and downloads; `audit_page` (URL, SSRF-safe fetcher) and both new tools added to the keyless demo; demo audit responses include `meta.reprompt`.
 - **Prompts:** `brand_identity` and `launch_creatives` (nine total); the schema-field guard caught a mixed pick_colors/pick_fonts line.
 - **Full stack:** `leads` table (waitlist + contact) on all three stores, `/api/leads`, `/admin` with CSV export and status, `ADMIN_EMAILS` Sites secret set to the support address on both environments; middleware now guards `/admin` with the right `next`.
-- **Pages/footer:** About, Contact, Security, Logo maker, Ad creative generator; footer rebuilt into Product / Free tools / Developers / Company; sitemap, robots (`/admin`), privacy (saved prompts, waitlist/contact) updated; stale "Supabase schema" FAQ and tool counts fixed.
+- **Pages/footer:** About, Contact, Security, the logo page (now `/logo-coach`), Ad creative generator; footer rebuilt into Product / Free tools / Developers / Company; sitemap, robots (`/admin`), privacy (saved prompts, waitlist/contact) updated; stale "Supabase schema" FAQ and tool counts fixed.
 
 **Verified:** typecheck 0, lint 0, **498 tests / 44 files**, `db:verify` **70/70**, `ads:check` OK, `ads:export` 15 files. Migration `0012_leads.sql` applied to production Neon. Workerd + real database: leads/admin proof **12/12** (admin set to a throwaway address for that run; test leads confirmed deleted in the database), funnel 17/17. Preview and production: funnel **17/17**, prompts **15/15**, launch gate 14/14, catalogue lists 10 tools, cross-origin lead 403, signed-out admin API 401. Browser on production: logo tab rendered 3 concepts, creatives tab 4 sizes with all checks passing, no console errors or failed requests.
 
@@ -407,7 +409,7 @@ Ran `audit_page` against 12 public production pages. Before: grades A–C, `/doc
 - Security page uses real h2s; footer policy links named "Privacy policy" / "Terms of service".
 - **"Made with Tact" homepage showcase**: three fictional sample brands rendered live from design_logo + make_creatives, with intrinsic image sizes (the audit caught missing dimensions on the first version).
 
-**After (production):** 10 of 12 pages grade A (91–97), 2 grade B (89). Remaining findings are not fixed on purpose: testimonials/customer counts (none exist yet; never invented), `scripts-heavy` (Next.js chunking), and intermittent `slow-ttfb` (0.3–1.5s from the platform's cache on cold isolates). Tests **499 / 44 files**; funnel 17/17, prompts 15/15, launch gate 14/14 on production. Desktop (1440px) screenshots of the showcase and the inline logo maker checked, no horizontal overflow.
+**After (production):** 10 of 12 pages grade A (91 to 97), 2 grade B (89). Remaining findings are not fixed on purpose: testimonials/customer counts (none exist yet; never invented), `scripts-heavy` (Next.js chunking), and intermittent `slow-ttfb` (0.3 to 1.5s from the platform's cache on cold isolates). Tests **499 / 44 files**; funnel 17/17, prompts 15/15, launch gate 14/14 on production. Desktop (1440px) screenshots of the showcase and the inline logo tool checked, no horizontal overflow.
 
 Note: a workspace checkpoint restore removed `node_modules`; `npm ci` from the lockfile restored it, and `prepare_next` reinstalls its adapter packages.
 
@@ -441,7 +443,7 @@ Note: a workspace checkpoint restore removed `node_modules`; `npm ci` from the l
 
 ## Owner admin account (9 December 2026)
 
-`clujkeebs@aol.com` is now the built-in owner (`OWNER_EMAIL`), always an admin alongside any `ADMIN_EMAILS`. Admin accounts resolve to the Builder plan without a subscription (every tool, 300 req/min), tool calls are recorded as non-billable so the monthly cap never applies, Studio allows 500 projects and remix 200 an hour, and the dashboard shows an Admin badge, Admin and Studio links, "Unlimited" remaining and an owner note instead of billing. Production already has this account (created 8 December, password set). Sign-in is password-only with no email verification, so the owner address must stay registered to its owner. Verified: 525 tests / 48 files (`tests/owner-account.test.ts`), typecheck 0, lint 0; dashboard, /admin and Studio checked on a dev server signed in as the owner, and /admin is a 404 for others.
+The owner's address is now the built-in owner (`OWNER_EMAIL`), always an admin alongside any `ADMIN_EMAILS`. Admin accounts resolve to the Builder plan without a subscription (every tool, 300 req/min), tool calls are recorded as non-billable so the monthly cap never applies, Studio allows 500 projects and remix 200 an hour, and the dashboard shows an Admin badge, Admin and Studio links, "Unlimited" remaining and an owner note instead of billing. Production already has this account (created 8 December, password set). Sign-in is password-only with no email verification, so the owner address must stay registered to its owner. Verified: 525 tests / 48 files (`tests/owner-account.test.ts`), typecheck 0, lint 0; dashboard, /admin and Studio checked on a dev server signed in as the owner, and /admin is a 404 for others.
 
 ## Live on Freebuff Sites (12 December 2026)
 

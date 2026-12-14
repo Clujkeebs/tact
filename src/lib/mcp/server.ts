@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { toolEnvelope } from "../api/envelope";
 import { ApiError } from "../errors";
@@ -9,13 +10,15 @@ import { mcpNameForSaved } from "../prompts/saved";
 import { CreateProjectInput, createProject, patchProject, projectHtml, projectView, requireProject } from "../projects/service";
 import { BusinessBrief } from "../projects/remix";
 import { remixToProject } from "../projects/remix-handler";
-import { workspaceToolMeta, WORKSPACE_TOOL_NAMES } from "./workspace-catalogue";
+import { LEAN_TOOL_NAMES, USE_TOOL, workspaceToolMeta, WORKSPACE_TOOL_NAMES } from "./workspace-catalogue";
 import { searchLibrary } from "../templates/library";
 import { DIRECTION_IDS, PAGE_KINDS } from "../templates/types";
-import { UsageLimitError } from "../usage";
+import { getQuota, UsageLimitError, type QuotaState } from "../usage";
 import { RateLimitError } from "../errors";
 import { checkRateLimit } from "../ratelimit";
-import { planLimits } from "../plans";
+import { limitUpgradeNote, planLimits } from "../plans";
+import { recordCompletedCall } from "../tools/complete-usage";
+import { releaseReservation, reserveToolQuota } from "../tools/quota";
 import { ContextBudgetInput, LoadCheckpointInput, SaveCheckpointInput, contextBudget, loadCheckpoint, saveCheckpoint } from "../agent/context";
 import { NextStepInput, StartMissionInput, missionPosition, nextStep, startMission, MISSION_KINDS } from "../agent/mission";
 import {
@@ -26,15 +29,19 @@ import {
   ReviewPlanInput,
   exportRulesFor,
   forget,
+  learnLesson,
   missionMemory,
   recall,
-  recordLesson,
   remember,
   reviewPlanFor,
 } from "../agent/memory";
 import { listCheckpoints } from "../agent/context";
-import { getSkill, searchSkills, skillCategories, SKILLS } from "../agent/skills";
-import { readSkillStats, recordSkillOutcome } from "../agent/learning";
+import { SetupInput, clearInventory, syncSetup } from "../agent/inventory";
+import { FinishInput, StartInput, finishRun, limitedRun, listRuns, runRecord, startRun } from "../agent/run";
+import { skillCategories, SKILLS } from "../agent/skills";
+import { SaveSkillInput, deleteUserSkill, getAnySkill, listUserSkills, saveSkill, searchAllSkills } from "../agent/user-skills";
+import { readAccountSkillStats, readSkillStats, recordSkillOutcome } from "../agent/learning";
+import { withAccountLock } from "../agent/lock";
 import { findMcpServers } from "../agent/mcp-registry";
 import { checkSources } from "../agent/sources";
 import type { Store } from "../store/types";
@@ -61,28 +68,67 @@ export interface McpContext {
   now?: Date;
   /** The account's saved prompts, served as `my_<name>`. Loaded only for prompt requests. */
   savedPrompts?: SavedPromptRecord[];
+  /** Lean mode (`?tools=lean`): list only LEAN_TOOL_NAMES and reach every other tool through `use`. */
+  lean?: boolean;
 }
 
-const INSTRUCTIONS = `Tact coaches coding agents: memory of the user, plan review, missions with quality gates, checkpoints, and a design and conversion intelligence API.
+/** The loop every client reads first. The same text in both modes. */
+const LOOP_INSTRUCTIONS = `Tact manages your agent: what it knows about this user, which skills to use, which of your own tools fit, the plan, the checks, and what was learned last time. You do the work. Tact makes it consistent.
 
-Use it before writing UI:
-1. design_page for a complete page spec in one call (layout, type, colour, spacing, CSS and section classes), or get_layout_patterns when you only need the section order.
-2. pick_fonts and pick_colors for individual tokens, or to explore alternatives to the spec.
-3. optimize_copy for the hero headline and CTA.
-4. choose_images for art direction and stock search queries beyond the hero.
-5. audit_page on the built page to score it and get prioritized fixes.
-6. verify_fix after applying them, comparing the previous deployment or saved HTML with the current page.
+Every task, three steps:
+1. start: call it first, small task or large, before you read files or run anything. Pass the user's request exactly as written. Read brief, then follow what comes back: know (their rules, permissions, lessons and design system), use (skills and your own tools), plan, done_when.
+2. Do the work. If plan.mission came back, call next_step after each step and follow each reply until it says complete. Ask the user only what ask_first lists or when a reply says needs_user.
+3. finish: pass the run value from start and report the outcome, the evidence (the check you ran and what it returned), what worked, what went wrong and its fix, and anything the user corrected. This is how the next run gets better. Never skip it, including when the work failed or the user dropped it.
 
-To build a page together with the user, use the Studio workspace tools: list_templates to find a starting point, create_project (or remix_site for an existing URL), then update_project with small patches — the user watches each change live in Tact Studio and can edit at the same time. export_project returns the finished HTML.
+Once per client, call setup with your MCP servers, skills, plugins and connectors. Call it again when they change.
+When the user states a rule, preference, permission or brand fact, call remember. When they like how something was done, call save_skill.`;
 
-Mission mode: for any multi-step job, call start_mission with the goal. Do the step it returns, run its check, then call next_step with the mission token, the outcome and the skills you used. Each reply is your next instruction: keep going without waiting for the user until status is complete, retry once when told to, and ask the user only when status is needs_user. Steps marked with a quality gate complete only with evidence: pass evidence.grade from audit_page (B or better) or evidence.verdict from verify_fix; below the bar, fix the top priorities and audit again. find_skills and get_skill give you 200+ playbooks; find_mcp_servers finds MCP servers in the official registry when you lack a capability; check_sources confirms outside facts before you state them. Long jobs: call save_checkpoint after each milestone; in a new session or after your context is compacted, call load_checkpoint first and follow its resume_prompt; call context_budget when your context is getting full. Memory: call recall at the start of every session and apply its briefing (the user's rules, preferences, stack, brand facts, permissions and lessons from past mistakes); call remember whenever the user states one of those or you find the cause of a failure; call review_plan before a plan of more than three steps or anything risky and fix its must_fix gaps; export_rules turns the memory into the rules file your client reads on its own.
+/** The other tools by need, then what holds for every response. */
+const REFERENCE_INSTRUCTIONS = `Other tools, by need:
+- Pages and UI: design_page (full spec), pick_fonts, pick_colors, get_layout_patterns, optimize_copy, choose_images; audit_page then verify_fix to grade the built page. Tact gives the spec and the grade. You write the page.
+- Brand: design_logo briefs you and reviews the mark you draw. It does not draw one.
+- Studio (edit a page with the user watching): list_templates, create_project, remix_site, update_project, export_project.
+- Long jobs: save_checkpoint after each milestone; load_checkpoint first in a new session or after compaction; context_budget when context is nearly full.
+- Before a risky or long plan: review_plan. Outside facts: check_sources. A missing capability: find_mcp_servers, then recommend; never install without the user's yes.
+- export_rules writes the rules file your client reads on its own.
 
-For a whole job, start from a prompt (prompts/list): build_landing_page, waitlist_page, redesign_page, fix_audit_findings, brand_system or conversion_copy. Each names the tools to call in order and a definition of done.
-After audit_page or verify_fix, read meta.reprompt in the response (or use the reprompt prompt): it lists what to fix next, how to check it, and when to stop. Follow its status: done = report and stop, retry = fix and verify again, revert = undo the last change, escalate = stop and tell the user.
+Every response is JSON. Never invent testimonials, numbers, logos or proof.
+If any response has status "limited" or error code "usage_limit_exceeded", tell the user the upgrade message in its exact words. It contains the link.`;
 
-Every response is JSON. Apply the returned CSS variables, Tailwind config and markup directly.
-Do not invent testimonials, numbers or logos. Only use proof values the user supplied.
-If a call returns code "usage_limit_exceeded", quote error.message to the user verbatim — it contains the upgrade link.`;
+const INSTRUCTIONS = `${LOOP_INSTRUCTIONS}\n\n${REFERENCE_INSTRUCTIONS}`;
+
+/** Lean mode says the same and adds one line: where the tools it does not list are. */
+const LEAN_LINE = `This connection lists only ${sentenceList(LEAN_TOOL_NAMES)}. Every other tool named below or in a response is called through the ${USE_TOOL.name} tool: pass its name as tool and its arguments as input, or help true to read its input schema first.`;
+const LEAN_INSTRUCTIONS = `${LOOP_INSTRUCTIONS}\n\n${LEAN_LINE}\n\n${REFERENCE_INSTRUCTIONS}`;
+
+function sentenceList(names: readonly string[]): string {
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** What a tool handler returns: one JSON text block, flagged when the call failed. A type, not an interface, so it fits the protocol's open result shape. */
+type ToolResult = {
+  content: { type: "text"; text: string }[];
+  isError?: boolean;
+};
+
+interface ToolConfig {
+  title: string;
+  description: string;
+  inputSchema: z.ZodRawShape;
+  annotations: ToolAnnotations;
+}
+
+/** One tool as it was registered: what tools/list shows for it and the handler tools/call runs. */
+interface ToolEntry {
+  name: string;
+  config: ToolConfig;
+  handler: (args: Record<string, unknown>) => Promise<ToolResult>;
+}
+
+/** Where the register functions below put their tools. */
+interface ToolHost {
+  registerTool<A>(name: string, config: ToolConfig, handler: (args: A) => Promise<ToolResult>): void;
+}
 
 function errorPayload(tool: string, error: unknown) {
   if (error instanceof UsageLimitError) {
@@ -121,13 +167,29 @@ function errorPayload(tool: string, error: unknown) {
 }
 
 export function createTactMcpServer(context: McpContext): McpServer {
+  const lean = context.lean === true;
   const server = new McpServer(
-    { name: "tact", version: "1.0.0", title: "Tact — the coach for coding agents" },
-    { instructions: INSTRUCTIONS },
+    { name: "tact", version: "1.1.0", title: "Tact: the manager for your coding agent" },
+    { instructions: lean ? LEAN_INSTRUCTIONS : INSTRUCTIONS },
   );
 
+  // Every tool passes through here. By default each one is listed as it is registered, so the list and its
+  // order are what they were. In lean mode they are only collected, and the short list is made at the end.
+  const registry = new Map<string, ToolEntry>();
+  const list = (entry: ToolEntry) => server.registerTool(entry.name, entry.config, entry.handler);
+  const tools: ToolHost = {
+    registerTool(name, config, handler) {
+      const entry: ToolEntry = { name, config, handler: handler as ToolEntry["handler"] };
+      registry.set(name, entry);
+      if (!lean) list(entry);
+    },
+  };
+
+  // The run loop is registered first so it leads the tool list every client shows.
+  registerRunTools(tools, context);
+
   for (const definition of TOOL_LIST) {
-    server.registerTool(
+    tools.registerTool(
       definition.name,
       {
         title: definition.title,
@@ -162,8 +224,22 @@ export function createTactMcpServer(context: McpContext): McpServer {
     );
   }
 
-  registerWorkspaceTools(server, context);
-  registerMissionTools(server, context);
+  registerWorkspaceTools(tools, context);
+  registerMissionTools(tools, context);
+
+  if (lean) {
+    const gateway = gatewayTool(registry);
+    for (const name of LEAN_TOOL_NAMES) {
+      if (name === gateway.name) {
+        // Listed straight on the server and never put in the registry, so it cannot be reached through itself.
+        server.registerTool(gateway.name, gateway.config, gateway.handler);
+        continue;
+      }
+      const entry = registry.get(name);
+      if (!entry) throw new Error(`Lean mode lists a tool that is not registered: ${name}`);
+      list(entry);
+    }
+  }
 
   for (const prompt of PROMPTS) {
     const argsSchema: Record<string, z.ZodString | z.ZodOptional<z.ZodString>> = {};
@@ -202,15 +278,284 @@ export function createTactMcpServer(context: McpContext): McpServer {
   return server;
 }
 
+/** The tools `use` reaches, by what an agent needs them for. The order is the order of the list it returns. */
+const USE_GROUPS: readonly { need: string; tools: readonly string[] }[] = [
+  { need: "Skills", tools: ["find_skills", "get_skill"] },
+  { need: "Servers, plugins and connectors", tools: ["find_mcp_servers"] },
+  { need: "Rules and memory", tools: ["recall", "forget", "export_rules"] },
+  { need: "Pages and UI", tools: ["design_page", "pick_fonts", "pick_colors", "get_layout_patterns", "optimize_copy", "choose_images", "audit_page", "verify_fix"] },
+  { need: "Brand", tools: ["design_logo", "make_creatives"] },
+  { need: "Studio", tools: ["list_templates", "create_project", "remix_site", "list_projects", "get_project", "update_project", "export_project"] },
+  { need: "Plans and checks", tools: ["review_plan", "start_mission", "next_step", "check_sources"] },
+  { need: "Long jobs", tools: ["save_checkpoint", "load_checkpoint", "context_budget"] },
+];
 
-/** Studio workspace tools: unmetered, scoped to the key's account. Metadata lives in workspace-catalogue.ts. */
+/** Every tool lean mode does not list, as need, then name, then one line about it. */
+function toolDirectory(registry: ReadonlyMap<string, ToolEntry>): Record<string, Record<string, string>> {
+  const listed = new Set<string>(LEAN_TOOL_NAMES);
+  const left = new Map([...registry].filter(([name]) => !listed.has(name)));
+  const directory: Record<string, Record<string, string>> = {};
+  const add = (need: string, names: string[]) => {
+    directory[need] = Object.fromEntries(names.map((name) => [name, left.get(name)!.config.title]));
+    for (const name of names) left.delete(name);
+  };
+  for (const group of USE_GROUPS) {
+    const names = group.tools.filter((name) => left.has(name));
+    if (names.length > 0) add(group.need, names);
+  }
+  // A tool registered without a group is still listed, so nothing is ever out of reach.
+  if (left.size > 0) add("More", [...left.keys()]);
+  return directory;
+}
+
+/**
+ * What tools/list shows for `use`: a name, an object and a boolean. Each field
+ * is listed with that type and accepted with any value, and so are keys beside
+ * them, because the protocol layer answers a wrong type with one bare line and
+ * drops a stray key without a word. The handler checks all of it instead, and
+ * answers a mistake with the help that fixes it.
+ */
+const UseShape = {
+  tool: z
+    .unknown()
+    .optional()
+    .meta({ description: "Name of the Tact tool to run, for example next_step or audit_page. Leave it out to list every tool.", type: "string" }),
+  // Any object: the tool named above checks it against its own schema.
+  input: z
+    .unknown()
+    .optional()
+    .meta({ description: "That tool's arguments, as you would pass them to the tool itself", type: "object", properties: {}, additionalProperties: {} }),
+  help: z.unknown().optional().meta({ description: "true returns the tool's description and input schema and runs nothing", type: "boolean" }),
+};
+// Keys beside the three reach the handler. The listing stays shaped like every other tool's: no additionalProperties line.
+const UseInput = z.looseObject(UseShape).meta({ additionalProperties: undefined });
+
+/** Whether `help` asks for help. Only a plain no runs the tool: anything unclear reads the schema and runs nothing. */
+function asksForHelp(help: unknown): boolean {
+  if (help === undefined || help === null || help === false || help === 0) return false;
+  if (typeof help === "string") return !["", "false", "0", "no"].includes(help.trim().toLowerCase());
+  return true;
+}
+
+/** Names an agent gives the whole set of arguments when it does not call it input. */
+const ARGUMENT_ALIASES: ReadonlySet<string> = new Set(["arguments", "args", "params", "parameters"]);
+
+/**
+ * Lean mode's last tool. It runs any registered tool through that tool's own
+ * handler, so the quota, the rate limits and the error payloads are the ones a
+ * direct call gets, and nothing is counted for `use` itself. The input is
+ * parsed with the tool's own schema first, as the protocol layer does for a
+ * listed tool. A wrong name or a wrong input comes back with what is needed
+ * to get it right: the list of tools, or the tool's description and schema.
+ */
+function gatewayTool(registry: ReadonlyMap<string, ToolEntry>): Omit<ToolEntry, "config"> & { config: Omit<ToolConfig, "inputSchema"> & { inputSchema: typeof UseInput } } {
+  const reply = (payload: Record<string, unknown>, failed = false): ToolResult => ({
+    ...(failed ? { isError: true } : {}),
+    content: [{ type: "text" as const, text: JSON.stringify(payload) }],
+  });
+  const about = (entry: ToolEntry) => ({
+    tool: entry.name,
+    title: entry.config.title,
+    description: entry.config.description,
+    // The same conversion tools/list applies, so this is the schema a direct listing would show.
+    input_schema: z.toJSONSchema(z.object(entry.config.inputSchema), { target: "draft-7", io: "input" }),
+  });
+  const direct = sentenceList(LEAN_TOOL_NAMES.filter((name) => name !== USE_TOOL.name));
+  const listNext = `Run one with ${USE_TOOL.name}: its name as tool, its arguments as input. Add help true to read a tool's description and input schema first. ${direct} are in your tool list: call those directly.`;
+
+  return {
+    name: USE_TOOL.name,
+    config: {
+      title: USE_TOOL.title,
+      description: USE_TOOL.description,
+      inputSchema: UseInput,
+      // It can run any tool, so it carries the widest hints any of them has: forget deletes, the research tools reach the web.
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    },
+    handler: async (args) => {
+      const { tool, input, help, ...beside } = args;
+      // What was passed is never repeated in these replies: a name or a value is data, and these lines are instructions.
+      const unknownTool = () =>
+        reply(
+          {
+            ok: false,
+            tool: USE_TOOL.name,
+            error: { code: "unknown_tool", message: "No Tact tool has that name. The ones you can run are under tools.", retryable: false },
+            tools: toolDirectory(registry),
+            next: listNext,
+          },
+          true,
+        );
+      // A name is text. A number, a list or an object is a name no tool has.
+      if (tool !== undefined && tool !== null && typeof tool !== "string") return unknownTool();
+      // Tool names are lower case with underscores. A capital or a hyphen is not worth a failed call.
+      const name = (typeof tool === "string" ? tool : "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+      const entry = registry.get(name);
+      if (!entry) return name ? unknownTool() : reply({ ok: true, tools: toolDirectory(registry), next: listNext });
+      if (asksForHelp(help)) {
+        return reply({ ok: true, ...about(entry), next: `Call ${USE_TOOL.name} with this tool and an input that matches input_schema.` });
+      }
+
+      const refuse = (issues: { path: string; message: string; code: string }[]) =>
+        reply(
+          {
+            ok: false,
+            ...about(entry),
+            error: {
+              code: "invalid_input",
+              message: "The input does not match this tool's schema. Nothing ran and nothing was counted.",
+              details: { issues },
+              retryable: false,
+            },
+            next: `Fix what error.details.issues lists, with the tool's arguments under input, and call ${USE_TOOL.name} again.`,
+          },
+          true,
+        );
+      // The arguments are one object. Text, a list or a number is not read as one.
+      if (input !== undefined && input !== null && (typeof input !== "object" || Array.isArray(input))) {
+        return refuse([{ path: "input", message: "input must be an object that holds the tool's arguments, not text, a list or a number.", code: "invalid_type" }]);
+      }
+      // Arguments beside input would never reach the tool: it would run on its defaults and answer another question,
+      // and a metered tool would count that as a call. One of the tool's own argument names there, or a usual name
+      // for the whole set, is that mistake. Any other stray key is ignored, as it always was.
+      const own = entry.config.inputSchema;
+      const misplaced = Object.keys(beside).some((key) => Object.hasOwn(own, key) || ARGUMENT_ALIASES.has(key));
+      if ((input === undefined || input === null) && misplaced) {
+        return refuse([{ path: "(root)", message: "The tool's arguments were passed beside input. Put them inside input.", code: "unrecognized_keys" }]);
+      }
+
+      const parsed = await z.object(own).safeParseAsync(input ?? {});
+      if (!parsed.success) {
+        return refuse(parsed.error.issues.map((issue) => ({ path: issue.path.map(String).join(".") || "(root)", message: issue.message, code: issue.code })));
+      }
+      return entry.handler(parsed.data);
+    },
+  };
+}
+
+/** Workspace tools: scoped to the key's account, unmetered except `start`. Metadata lives in workspace-catalogue.ts. */
 export { WORKSPACE_TOOL_NAMES };
 
 function ok(value: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify({ ok: true, ...(value as object) }) }] };
 }
 
-function registerWorkspaceTools(server: McpServer, context: McpContext) {
+/**
+ * `start` costs one call from the monthly quota, the same unit as a design
+ * tool. At the limit it does not fail: the agent still gets the user's own
+ * rules, with the upgrade message to pass on.
+ */
+async function meteredStart(context: McpContext, args: StartInput) {
+  const { store, userId, apiKeyId, plan, appUrl } = context;
+  const now = context.now ?? new Date();
+  const quota = await getQuota(store, userId, plan, "start", now, { unmetered: context.admin });
+
+  let reservation: { id: string; used: number } | null = null;
+  if (!quota.unlimited) {
+    try {
+      reservation = await reserveToolQuota({ store, userId, apiKeyId, tool: "start", plan, appUrl, quota, now });
+    } catch (error) {
+      if (error instanceof UsageLimitError) return limitedRun(store, userId, args, error.details.upgrade);
+      throw error;
+    }
+  }
+
+  const used = reservation?.used ?? quota.used;
+  const usage: QuotaState = reservation ? { ...quota, used, remaining: Math.max(0, quota.limit - used), allowed: used < quota.limit } : quota;
+  const started = Date.now();
+  let run: Awaited<ReturnType<typeof startRun>>;
+  try {
+    run = await startRun(store, userId, plan, args, { appUrl, now, usage, lean: context.lean === true });
+  } catch (error) {
+    if (reservation) await releaseReservation(store, reservation.id);
+    throw error;
+  }
+
+  const row = {
+    user_id: userId,
+    api_key_id: apiKeyId,
+    tool: "start",
+    tokens_in: 0,
+    tokens_out: 0,
+    latency_ms: 0,
+    cached: false,
+    period_month: quota.period,
+    created_at: now.toISOString(),
+  };
+  const latencyMs = Date.now() - started;
+  try {
+    if (reservation) {
+      await recordCompletedCall({
+        store,
+        reservationId: reservation.id,
+        usage: { ...row, billable: true },
+        completion: { tokensIn: 0, tokensOut: 0, latencyMs },
+      });
+    } else {
+      await store.recordUsage({ ...row, latency_ms: latencyMs, billable: false });
+    }
+  } catch (error) {
+    // The unit is already reserved, so the call is counted. A run cannot be replayed from a cache, so it is returned rather than failed.
+    console.error("[tact] start usage not completed", error);
+  }
+  return run;
+}
+
+/** The run loop: start and finish around every task, setup once per client, save_skill when a way of working is worth keeping. */
+function registerRunTools(tools: ToolHost, context: McpContext) {
+  const wrap =
+    <A,>(name: string, fn: (args: A) => Promise<unknown>) =>
+    async (args: A) => {
+      try {
+        return ok(await fn(args));
+      } catch (error) {
+        return { isError: true, content: [{ type: "text" as const, text: JSON.stringify(errorPayload(name, error)) }] };
+      }
+    };
+  const writes = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+
+  tools.registerTool(
+    "start",
+    { ...workspaceToolMeta("start"), inputSchema: StartInput.shape, annotations: writes },
+    wrap("start", async (args: StartInput) => {
+      limitedPerHour(context, "starts", 240);
+      return meteredStart(context, args);
+    }),
+  );
+
+  tools.registerTool(
+    "finish",
+    { ...workspaceToolMeta("finish"), inputSchema: FinishInput.shape, annotations: { ...writes, idempotentHint: true } },
+    wrap("finish", async (args: FinishInput) => {
+      limitedPerHour(context, "finishes", 240);
+      return finishRun(context.store, context.userId, context.plan, args, { appUrl: context.appUrl, now: context.now });
+    }),
+  );
+
+  tools.registerTool(
+    "setup",
+    { ...workspaceToolMeta("setup"), inputSchema: SetupInput.shape, annotations: writes },
+    wrap("setup", async (args: SetupInput) => {
+      limitedPerHour(context, "setup calls", 60);
+      const finishedRuns = runRecord(await listRuns(context.store, context.userId, planLimits(context.plan).agent.runHistory)).runs;
+      // finish writes the same document (what was used), so the two never interleave for one account.
+      return withAccountLock(context.userId, () =>
+        syncSetup(context.store, context.userId, context.plan, args, { appUrl: context.appUrl, now: context.now, finishedRuns }),
+      );
+    }),
+  );
+
+  tools.registerTool(
+    "save_skill",
+    { ...workspaceToolMeta("save_skill"), inputSchema: SaveSkillInput.shape, annotations: writes },
+    wrap("save_skill", async (args: SaveSkillInput) => {
+      limitedPerHour(context, "skill saves", 60);
+      return withAccountLock(context.userId, () => saveSkill(context.store, context.userId, context.plan, args, { appUrl: context.appUrl, now: context.now }));
+    }),
+  );
+}
+
+function registerWorkspaceTools(tools: ToolHost, context: McpContext) {
   const wrap =
     <A,>(name: string, fn: (args: A) => Promise<ReturnType<typeof ok>>) =>
     async (args: A) => {
@@ -223,7 +568,7 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
   const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
   const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 
-  server.registerTool(
+  tools.registerTool(
     "list_templates",
     {
       ...workspaceToolMeta("list_templates"),
@@ -247,7 +592,7 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
     }),
   );
 
-  server.registerTool(
+  tools.registerTool(
     "create_project",
     {
       ...workspaceToolMeta("create_project"),
@@ -265,7 +610,7 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
     }),
   );
 
-  server.registerTool(
+  tools.registerTool(
     "remix_site",
     {
       ...workspaceToolMeta("remix_site"),
@@ -293,7 +638,7 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
     }),
   );
 
-  server.registerTool(
+  tools.registerTool(
     "list_projects",
     { ...workspaceToolMeta("list_projects"), inputSchema: {}, annotations: readOnly },
     wrap("list_projects", async () => {
@@ -302,7 +647,7 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
     }),
   );
 
-  server.registerTool(
+  tools.registerTool(
     "get_project",
     {
       ...workspaceToolMeta("get_project"),
@@ -315,7 +660,7 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
     }),
   );
 
-  server.registerTool(
+  tools.registerTool(
     "update_project",
     {
       ...workspaceToolMeta("update_project"),
@@ -344,7 +689,7 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
     }),
   );
 
-  server.registerTool(
+  tools.registerTool(
     "export_project",
     {
       ...workspaceToolMeta("export_project"),
@@ -358,28 +703,36 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
   );
 }
 
+/** "in 1 minute", "in 12 minutes": how long until an hourly window opens again. */
+function waitFor(retryAfterSeconds: number): string {
+  const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
+  return `in ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+}
+
+/**
+ * The hourly cap of a research tool. It is a plan limit, so the message is one
+ * the agent can pass on as it is: the next plan, its price, what it allows and
+ * the link that opens checkout. On the top plan it says to contact support.
+ */
 function limited(context: McpContext, kind: "mcpSearchesPerHour" | "sourceChecksPerHour", label: string) {
   const limit = context.admin ? 1000 : planLimits(context.plan).research[kind];
   const rate = checkRateLimit(`${kind}:${context.userId}`, limit, 60 * 60_000);
   if (!rate.allowed) {
-    const upgrade =
-      context.admin || context.plan === "builder" ? "" : ` Higher plans allow more: ${context.appUrl.replace(/\/$/, "")}/pricing`;
-    throw new RateLimitError(
-      `That's ${limit} ${label} this hour; try again in ${Math.ceil(rate.retryAfterSeconds / 60)} minutes.${upgrade}`,
-      rate.retryAfterSeconds,
-    );
+    // The owner's account is not on a plan limit here, so there is nothing to sell it.
+    const more = context.admin ? "" : ` ${limitUpgradeNote(context.plan, context.appUrl, (next) => `allows ${next.research[kind]} ${label} an hour`)}`;
+    throw new RateLimitError(`That's ${limit} ${label} this hour; try again ${waitFor(rate.retryAfterSeconds)}.${more}`, rate.retryAfterSeconds);
   }
 }
 
 function limitedPerHour(context: McpContext, kind: string, limit: number) {
   const rate = checkRateLimit(`${kind}:${context.userId}`, limit, 60 * 60_000);
   if (!rate.allowed) {
-    throw new RateLimitError(`That's ${limit} ${kind} this hour; try again in ${Math.ceil(rate.retryAfterSeconds / 60)} minutes.`, rate.retryAfterSeconds);
+    throw new RateLimitError(`That's ${limit} ${kind} this hour; try again ${waitFor(rate.retryAfterSeconds)}.`, rate.retryAfterSeconds);
   }
 }
 
 /** Mission mode, skills, MCP research and source checks: unmetered, rate-limited where they reach the network. */
-function registerMissionTools(server: McpServer, context: McpContext) {
+function registerMissionTools(tools: ToolHost, context: McpContext) {
   const wrap =
     <A,>(name: string, fn: (args: A) => Promise<unknown> | unknown) =>
     async (args: A) => {
@@ -392,7 +745,7 @@ function registerMissionTools(server: McpServer, context: McpContext) {
   const local = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
   const web = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 
-  server.registerTool(
+  tools.registerTool(
     "start_mission",
     { ...workspaceToolMeta("start_mission"), inputSchema: StartMissionInput.shape, annotations: local },
     wrap("start_mission", async (args: { goal: string; kind?: (typeof MISSION_KINDS)[number] }) => {
@@ -417,27 +770,47 @@ function registerMissionTools(server: McpServer, context: McpContext) {
     }),
   );
 
-  server.registerTool(
+  tools.registerTool(
     "next_step",
     { ...workspaceToolMeta("next_step"), inputSchema: NextStepInput.shape, annotations: { ...local, idempotentHint: false } },
     wrap("next_step", async (args: NextStepInput) => {
       const position = missionPosition(args.mission);
       const result = nextStep(args);
       // Learn from mistakes: a failed or blocked step with a reason becomes a lesson in this account's memory.
-      if ((args.outcome === "failed" || args.outcome === "blocked") && args.note && position) {
-        const lesson = `${args.outcome === "failed" ? "Failed" : "Blocked"} at "${position.step}" (${position.kind}: ${position.goal.slice(0, 80)}): ${args.note}`;
-        const lessonSaved = await recordLesson(context.store, context.userId, context.plan, lesson);
-        if (lessonSaved) Object.assign(result, { lesson_saved: "This is now in memory. When you find the cause or the fix, call remember with kind lesson so it is not repeated." });
+      // The same failure a second time is counted on that lesson, which makes it a known trap in every later start.
+      if ((args.outcome === "failed" || args.outcome === "blocked") && args.note && args.note.length >= 8 && position) {
+        const what = args.note;
+        const lesson = await withAccountLock(context.userId, () =>
+          learnLesson(context.store, context.userId, context.plan, {
+            what,
+            cause: `${args.outcome === "failed" ? "Failed" : "Blocked"} at the "${position.step}" step of ${/^[aeiou]/.test(position.kind) ? "an" : "a"} ${position.kind} job`,
+            source: "mission",
+            now: context.now,
+          }),
+        );
+        if (lesson.id) {
+          Object.assign(result, {
+            lesson_saved: lesson.repeated
+              ? `This has now happened ${lesson.seen} times. It is in memory as a known trap: change the approach, and call remember with kind lesson once you know the fix.`
+              : "This is now in memory. When you find the cause or the fix, call remember with kind lesson so it is not repeated.",
+          });
+        }
       }
-      if ((args.outcome === "done" || args.outcome === "failed") && args.skills_used?.length) {
-        const recorded = await recordSkillOutcome(context.store, args.skills_used, args.outcome === "done");
+      if (args.skills_used?.length) {
+        // A win only when the step really advanced. "done" that a quality gate sent back says nothing about the skill, so nothing is counted.
+        const advanced = position !== null && (result.status === "in_progress" || result.status === "complete");
+        const won = args.outcome === "done" && advanced;
+        const skillsUsed = args.skills_used;
+        const recorded =
+          won || args.outcome === "failed" ? await withAccountLock(context.userId, () => recordSkillOutcome(context.store, skillsUsed, won, context.userId)) : [];
+        // `recorded` is empty when nothing was counted, so the reply never reads as a win that was not one.
         return { ...result, learning: { outcome: args.outcome, recorded } };
       }
       return result;
     }),
   );
 
-  server.registerTool(
+  tools.registerTool(
     "save_checkpoint",
     { ...workspaceToolMeta("save_checkpoint"), inputSchema: SaveCheckpointInput.shape, annotations: { ...local, readOnlyHint: false } },
     wrap("save_checkpoint", async (args: SaveCheckpointInput) => {
@@ -446,13 +819,13 @@ function registerMissionTools(server: McpServer, context: McpContext) {
     }),
   );
 
-  server.registerTool(
+  tools.registerTool(
     "load_checkpoint",
     { ...workspaceToolMeta("load_checkpoint"), inputSchema: LoadCheckpointInput.shape, annotations: { ...local, readOnlyHint: false } },
     wrap("load_checkpoint", async (args: LoadCheckpointInput) => loadCheckpoint(context.store, context.userId, args)),
   );
 
-  server.registerTool(
+  tools.registerTool(
     "context_budget",
     { ...workspaceToolMeta("context_budget"), inputSchema: ContextBudgetInput.shape, annotations: local },
     wrap("context_budget", async (args: ContextBudgetInput) => contextBudget(args)),
@@ -460,58 +833,88 @@ function registerMissionTools(server: McpServer, context: McpContext) {
 
   const writes = { ...local, readOnlyHint: false, idempotentHint: false };
 
-  server.registerTool(
+  tools.registerTool(
     "remember",
     { ...workspaceToolMeta("remember"), inputSchema: RememberInput.shape, annotations: writes },
     wrap("remember", async (args: RememberInput) => {
       limitedPerHour(context, "memories", 120);
-      return remember(context.store, context.userId, context.plan, args);
+      // An agent often saves several memories in one turn: queued per account, none of them overwrites another.
+      return withAccountLock(context.userId, () => remember(context.store, context.userId, context.plan, args, { appUrl: context.appUrl, now: context.now }));
     }),
   );
 
-  server.registerTool(
+  tools.registerTool(
     "recall",
     { ...workspaceToolMeta("recall"), inputSchema: RecallInput.shape, annotations: local },
     wrap("recall", async (args: RecallInput) => recall(context.store, context.userId, args)),
   );
 
-  server.registerTool(
+  tools.registerTool(
     "forget",
     { ...workspaceToolMeta("forget"), inputSchema: ForgetInput.shape, annotations: { ...writes, destructiveHint: true } },
-    wrap("forget", async (args: ForgetInput) => forget(context.store, context.userId, args)),
+    wrap("forget", async (args: ForgetInput) => {
+      const input = ForgetInput.parse(args);
+      // What the agent passed is never repeated in a reply: a name is data, and these lines are instructions.
+      return withAccountLock(context.userId, async () => {
+        const result: Record<string, unknown> = {};
+        if (input.skill) {
+          const removed = await deleteUserSkill(context.store, context.userId, input.skill);
+          result.skill = {
+            ...removed,
+            next: removed.deleted > 0 ? "Deleted. start will no longer hand it back." : "No saved skill has that id. List yours with find_skills and category yours.",
+          };
+        }
+        if (input.setup) {
+          const removed = await clearInventory(context.store, context.userId, input.setup);
+          result.setup = {
+            deleted: removed,
+            next: removed > 0 ? "The setup saved for that client is deleted." : "No setup is saved under that client name. Call setup with no lists to see the saved ones.",
+          };
+        }
+        // With neither, this is a memory call as before (and says so when no id was passed).
+        if (input.id || input.all || (!input.skill && !input.setup)) Object.assign(result, await forget(context.store, context.userId, args));
+        return result;
+      });
+    }),
   );
 
-  server.registerTool(
+  tools.registerTool(
     "review_plan",
     { ...workspaceToolMeta("review_plan"), inputSchema: ReviewPlanInput.shape, annotations: local },
     wrap("review_plan", async (args: ReviewPlanInput) => reviewPlanFor(context.store, context.userId, args)),
   );
 
-  server.registerTool(
+  tools.registerTool(
     "export_rules",
     { ...workspaceToolMeta("export_rules"), inputSchema: ExportRulesInput.shape, annotations: local },
     wrap("export_rules", async (args: ExportRulesInput) => exportRulesFor(context.store, context.userId, args)),
   );
 
-  server.registerTool(
+  tools.registerTool(
     "find_skills",
     {
       ...workspaceToolMeta("find_skills"),
       inputSchema: {
         query: z.string().trim().max(200).default("").describe("What you are about to do, e.g. 'pricing page copy' or 'fix low contrast'"),
-        category: z.string().max(40).optional().describe("Limit to one category; leave out to search all"),
+        category: z.string().max(40).optional().describe("Limit to one category ('yours' for the user's saved skills); leave out to search all"),
         limit: z.number().int().min(1).max(25).default(8),
       },
       annotations: local,
     },
     wrap("find_skills", async (args: { query?: string; category?: string; limit?: number }) => {
-      const stats = await readSkillStats(context.store);
-      const results = searchSkills(args.query ?? "", { category: args.category, limit: args.limit ?? 8, stats });
+      const [stats, accountStats, userSkills] = await Promise.all([
+        readSkillStats(context.store),
+        readAccountSkillStats(context.store, context.userId),
+        listUserSkills(context.store, context.userId),
+      ]);
+      const results = searchAllSkills(args.query ?? "", { userSkills, stats, accountStats, category: args.category, limit: args.limit ?? 8 });
       return {
         total_skills: SKILLS.length,
-        categories: skillCategories(),
+        saved_skills: userSkills.length,
+        categories: [...(userSkills.length > 0 ? [{ category: "yours", count: userSkills.length }] : []), ...skillCategories()],
         skills: results.map((entry) => ({
           id: entry.skill.id,
+          source: entry.skill.source,
           category: entry.skill.category,
           title: entry.skill.title,
           when: entry.skill.when,
@@ -523,18 +926,29 @@ function registerMissionTools(server: McpServer, context: McpContext) {
     }),
   );
 
-  server.registerTool(
+  tools.registerTool(
     "get_skill",
     { ...workspaceToolMeta("get_skill"), inputSchema: { id: z.string().max(120) }, annotations: local },
     wrap("get_skill", async (args: { id: string }) => {
-      const skill = getSkill(args.id);
-      if (!skill) throw new ApiError(404, "not_found", `No skill "${args.id}". Search with find_skills.`);
-      const stats = (await readSkillStats(context.store))[skill.id];
-      return { skill, outcomes: stats ?? { wins: 0, losses: 0 } };
+      const id = args.id.trim();
+      // A my. id is one of the account's own saved skills; anything else is the built-in library.
+      const userSkills = id.toLowerCase().startsWith("my.") ? await listUserSkills(context.store, context.userId) : [];
+      const skill = getAnySkill(id, userSkills);
+      if (!skill) throw new ApiError(404, "not_found", "No skill has that id. Search with find_skills.");
+      if (skill.source === "yours") {
+        const own = userSkills.find((entry) => entry.id === skill.id);
+        return { skill, outcomes: { wins: own?.wins ?? 0, losses: Math.max(0, (own?.uses ?? 0) - (own?.wins ?? 0)) } };
+      }
+      const [stats, accountStats] = await Promise.all([readSkillStats(context.store), readAccountSkillStats(context.store, context.userId)]);
+      return {
+        skill,
+        outcomes: stats[skill.id] ?? { wins: 0, losses: 0 },
+        ...(accountStats[skill.id] ? { your_outcomes: accountStats[skill.id] } : {}),
+      };
     }),
   );
 
-  server.registerTool(
+  tools.registerTool(
     "find_mcp_servers",
     {
       ...workspaceToolMeta("find_mcp_servers"),
@@ -551,7 +965,7 @@ function registerMissionTools(server: McpServer, context: McpContext) {
     }),
   );
 
-  server.registerTool(
+  tools.registerTool(
     "check_sources",
     {
       ...workspaceToolMeta("check_sources"),

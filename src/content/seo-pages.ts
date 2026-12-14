@@ -376,15 +376,15 @@ export const SEO_PAGES: SeoPage[] = [
     keywords: ["landing page audit", "conversion rate audit", "CRO checklist", "landing page analyzer"],
   },
   {
-    slug: "logo-maker",
+    slug: "logo-coach",
     label: "Logo coach",
-    title: "Logo coach for AI agents — brief, review and SVG files",
+    title: "Logo coach for AI agents: brief, review and SVG files",
     description:
-      "Tact briefs your coding agent on the logo, checks the mark it draws against nine gates, and builds the lockups, app icon and favicon around it as SVG.",
+      "Tact does not draw the logo. It briefs your coding agent, checks the mark the agent draws against nine gates, and builds the SVG files around that mark.",
     h1: "Your agent draws the logo. Tact makes sure it is a good one.",
     eyebrow: "Free tool · design_logo",
     intro:
-      "A generator hands every brand the same stock shapes. Tact works the other way round: it tells your agent what is worth drawing for this name and this business, measures what comes back, and then does the parts that need real tooling: the name outlined in the actual typeface, the lockups, the app icon and the favicon.",
+      "Tact is a logo coach, not a logo maker. It does not draw the logo and it has no stock marks to hand out. It tells your agent what is worth drawing for this name and this business, checks the mark the agent draws against nine gates, and then builds the files around that mark: the name set in a real typeface, the lockups, the app icon and the favicon.",
     tool: "design_logo",
     output: {
       title: "What the two calls return",
@@ -394,7 +394,7 @@ export const SEO_PAGES: SeoPage[] = [
         "A review of the mark your agent sends back: nine gates, each pass or fail, with the fix",
         "Six SVG files built around that mark: mark, horizontal, stacked, 512px app icon, favicon, one-colour",
         "The name converted to outlines in a typeface from the font pairing engine",
-        "Starting points from Tact (wordmark, monogram, a simple symbol) to react to, plus install paths and <head> tags",
+        "Install paths and <head> tags for the files, and no logo of any kind until your agent sends a mark",
       ],
     },
     example: {
@@ -412,22 +412,22 @@ export const SEO_PAGES: SeoPage[] = [
       { "id": "contrast", "ok": true, "detail": "Every colour is at least 3:1 on #0A0B0C." }
     ]
   },
-  "concepts": [{
-    "kind": "custom",
-    "svg": { "horizontal": "<svg …>…</svg>", "app_icon": "<svg width=\\"512\\" …>…</svg>", "favicon": "<svg width=\\"32\\" …>…</svg>" }
-  }]
+  "kit": {
+    "svg": { "mark": "<svg …>…</svg>", "horizontal": "<svg …>…</svg>", "app_icon": "<svg width=\\"512\\" …>…</svg>", "favicon": "<svg width=\\"32\\" …>…</svg>" }
+  },
+  "next": ["Your mark passes 8 of 9 gates. Apply every item in \`review.fixes\` to your SVG and call design_logo again with the corrected \`mark_svg\`."]
 }`,
     },
     sections: [
       {
-        heading: "Why a coach and not a generator",
+        heading: "Why a coach and not a logo maker",
         paragraphs: [
-          "A logo is the one asset that has to belong to a single company. A tool that picks from a fixed set of symbols gives a coffee roaster and a keyboard shop the same leaf or the same bracket. A coding agent can draw something specific; what it lacks is an art director telling it what to draw and when to stop.",
-          "So the first call returns a brief instead of an answer. It reads the name (its length, its initials, a double letter, the shape of the first letter), offers three directions tied to the business, and lists what everyone else in that field already drew.",
+          "A logo is the one asset that has to belong to a single company. A tool that picks from a fixed set of shapes gives a coffee roaster and a keyboard shop the same leaf or the same bracket. A coding agent can draw something specific; what it lacks is an art director telling it what to draw and when to stop.",
+          "So the first call returns a brief and no artwork. It reads the name (its length, its initials, a double letter, the shape of the first letter), offers three directions tied to the business, and lists what everyone else in that field already drew. Until your agent sends a mark that passes, the honest placeholder is the brand name in plain type.",
         ],
         bullets: [
           "A mark should be recognisable as a silhouette in one colour.",
-          "One deliberate change to a letter is stronger than a symbol placed next to it.",
+          "One deliberate change to a letter is stronger than a shape placed next to it.",
           "A short name can be its own logo; a long one needs a compact mark for small sizes.",
         ],
       },
@@ -439,9 +439,9 @@ export const SEO_PAGES: SeoPage[] = [
         ],
       },
       {
-        heading: "The parts Tact does for you",
+        heading: "The files Tact builds around the mark",
         paragraphs: [
-          "Some work needs real tooling. The name is converted to outlines from the actual font file, so the logo looks identical with or without the font installed. The lockups centre the capitals on the mark. The app icon and favicon are redrawn for their sizes instead of shrinking the full logo. Scripts, images and external references are stripped from whatever the agent sent.",
+          "Some work needs real tooling. The name is converted to outlines from the actual font file, so the logo looks identical with or without the font installed. The lockups centre the capitals on the mark. The app icon and favicon place the mark on a tile sized for each use instead of shrinking the full logo. Scripts, images and external references are stripped from whatever the agent sent. Tact adds no drawing of its own: the only artwork in the files is the mark your agent drew, with the name set beside it and a plain tile behind it on the icons.",
           "The colours and typeface come from the same engines as the rest of Tact, so the logo, the page tokens and the social images agree.",
         ],
         links: [
@@ -453,14 +453,14 @@ export const SEO_PAGES: SeoPage[] = [
         heading: "What to do before you trademark it",
         paragraphs: [
           "Passing the gates means the file is sound, not that the idea is unique. Before relying on a logo commercially, search your local trademark register.",
-          "The usage block in each concept gives the minimum sizes and clear space to put in a brand guide, plus the do and don't rules agents and contractors should follow.",
+          "The usage block in the kit gives the minimum sizes and clear space to put in a brand guide, plus the do and don't rules agents and contractors should follow.",
         ],
       },
     ],
     faqs: [
       {
         q: "Does Tact design the logo for me?",
-        a: "It coaches the design and builds the files. Your agent draws the mark from the brief; Tact reviews it and produces the lockups, app icon and favicon. It also returns a wordmark, a monogram and a simple symbol as starting points if you want something right away.",
+        a: "No. Tact does not draw logos and does not hand out ready-made ones. Your agent draws the mark from the brief; Tact reviews it and builds the lockups, app icon and favicon around it. Until a mark passes, show the brand name in plain type.",
       },
       {
         q: "What does the review check?",
@@ -475,8 +475,8 @@ export const SEO_PAGES: SeoPage[] = [
         a: "Yes. Pass base_color as a hex value. It is adjusted only if needed to keep 3:1 contrast against the background you choose, and the brief tells the agent to draw in it.",
       },
       {
-        q: "Will the wordmark render in the right font?",
-        a: "Yes. The name is converted to outlines from the font file, so it does not depend on the font being installed.",
+        q: "Will the name beside the mark render in the right font?",
+        a: "Yes. Tact sets the name and converts it to outlines from the font file, so it does not depend on the font being installed.",
       },
       {
         q: "Is it the same result every time?",
@@ -485,14 +485,14 @@ export const SEO_PAGES: SeoPage[] = [
     ],
     relatedPosts: ["mcp-design-sequence"],
     relatedPages: ["color-palette-generator", "ad-creative-generator"],
-    keywords: ["logo maker", "ai logo design", "svg logo review", "favicon generator", "logo brief for ai agents"],
+    keywords: ["logo coach", "logo brief for ai agents", "svg logo review", "logo design checklist", "favicon from your own mark"],
   },
   {
     slug: "ad-creative-generator",
     label: "Ad creative generator",
     title: "Ad creative generator for social and display ads",
     description:
-      "Make on-brand ad and social images at every placement's exact size — Open Graph, X, LinkedIn, Instagram, Reddit and Google Display — with safe zones and copy checks.",
+      "Make on-brand ad and social images at every placement's exact size (Open Graph, X, LinkedIn, Instagram, Reddit and Google Display), with safe zones and copy checks.",
     h1: "Ad creatives at every size, checked before they ship",
     eyebrow: "Free generator · make_creatives",
     intro:
@@ -502,7 +502,7 @@ export const SEO_PAGES: SeoPage[] = [
       title: "What one call returns",
       bullets: [
         "One SVG per placement at its exact pixel size, named for upload",
-        "Layouts per aspect ratio: split for landscape, centred for square, vertical for stories",
+        "A layout for each aspect ratio: a wide block for landscape, a stack for square and stories, one line for the leaderboard",
         "Safe-zone guidance for each platform (story UI, feed crops, display borders)",
         "Checks on every creative: text and button contrast, headline length, truncation",
         "Headline variants built only from your own words, plus alt text",
@@ -532,7 +532,7 @@ export const SEO_PAGES: SeoPage[] = [
       {
         heading: "Each placement is its own design problem",
         paragraphs: [
-          "A 1200×630 link preview, a 1080×1920 story and a 300×250 display rectangle cannot share one layout. The generator picks a composition per aspect ratio — headline beside a brand panel for landscape, a centred stack for square, a vertical stack for stories — and sizes the headline to the largest size that fits without truncation.",
+          "A 1200×630 link preview, a 1080×1920 story and a 300×250 display rectangle cannot share one layout. The generator lays each one out for its aspect ratio (a wide headline block for landscape, a stack above the button for square and stories, a single line for the leaderboard) and sizes the headline to the largest size that fits without truncation.",
           "Safe zones are applied, not just documented: stories keep text clear of the profile bar and reply box, and small display units get the one-pixel border ad networks require on light backgrounds.",
         ],
         bullets: [
@@ -545,16 +545,16 @@ export const SEO_PAGES: SeoPage[] = [
         heading: "Nothing invented",
         paragraphs: [
           "Ads are where made-up numbers do the most damage. Headline variants come only from the headline, benefit and audience you supply, and a proof line appears only if you pass one. That keeps agents from adding '10,000 customers' to an ad on a product with forty.",
-          "Every creative carries its checks in the response, so an agent can fix a failing headline before anything is uploaded — and the landing page the ad points to can be scored with the landing page audit.",
+          "Every creative carries its checks in the response, so an agent can fix a failing headline before anything is uploaded. The landing page the ad points to can be scored with the landing page audit.",
         ],
         links: [{ text: "Landing page audit", href: "/landing-page-audit" }],
       },
       {
         heading: "From SVG to an uploaded ad",
         paragraphs: [
-          "Ad platforms accept PNG or JPG. Rasterise each SVG at its width and height with the brand fonts installed (resvg, Sharp or a headless browser), then upload with the returned alt text. Pair it with a logo from the logo maker for a mark that matches the palette.",
+          "Ad platforms accept PNG or JPG. Rasterise each SVG at its width and height with the brand fonts installed (resvg, Sharp or a headless browser), then upload with the returned alt text. Without a mark, each creative carries the product name in type. To put your own mark on them, take it through the logo coach first and pass it as mark_svg.",
         ],
-        links: [{ text: "Logo maker", href: "/logo-maker" }],
+        links: [{ text: "Logo coach", href: "/logo-coach" }],
       },
     ],
     faqs: [
@@ -568,7 +568,7 @@ export const SEO_PAGES: SeoPage[] = [
       },
       {
         q: "Can it use my logo and colours?",
-        a: "Pass base_color for the palette and logo_symbol to place a design_logo mark; otherwise the creative uses a monogram from the product name.",
+        a: "Pass base_color for the palette and mark_svg to place your own mark, ideally the one that passed the design_logo review. Without a mark the creative carries the product name in type only; Tact does not draw one.",
       },
       {
         q: "Are the images ready to upload?",
@@ -576,7 +576,7 @@ export const SEO_PAGES: SeoPage[] = [
       },
     ],
     relatedPosts: ["hero-copy-brief"],
-    relatedPages: ["logo-maker", "landing-page-audit"],
+    relatedPages: ["logo-coach", "landing-page-audit"],
     keywords: ["ad creative generator", "social media image generator", "open graph image generator", "display ad maker"],
   },
 ];

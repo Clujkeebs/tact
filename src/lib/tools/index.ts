@@ -65,7 +65,7 @@ export const TOOL_NAMES = [
 
 export type ToolName = (typeof TOOL_NAMES)[number];
 
-export const TOOL_VERSION = "2026-12-15";
+export const TOOL_VERSION = "2026-12-16";
 
 export interface ToolContext {
   appUrl: string;
@@ -79,6 +79,8 @@ export interface ToolRunResult {
   tokensIn: number;
   tokensOut: number;
   model: string | null;
+  /** Overrides the tool's cache lifetime for this one result, for a result the next call could better. 0 stores nothing. */
+  cacheTtlSeconds?: number;
 }
 
 export interface ToolPlanGate {
@@ -176,7 +178,7 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
     name: "optimize_copy",
     title: "Rewrite headlines, CTAs and value props",
     description:
-      "Rewrite a headline, CTA, value prop or subheadline using named conversion frameworks (PAS, AIDA, specificity, social proof, FAB, risk reversal, curiosity, loss aversion, JTBD, before-after-bridge, 4U, benefit-led). Returns variants with the framework, rationale, best-fit industries and word count. Never invents proof: pass real numbers or testimonials in `proof` / `number`. Uses Claude when configured, curated formulas otherwise.",
+      "Rewrite a headline, CTA, value prop or subheadline using named conversion frameworks (PAS, AIDA, specificity, social proof, FAB, risk reversal, curiosity, loss aversion, JTBD, before-after-bridge, 4U, benefit-led). Returns variants with the framework, rationale, best-fit industries and word count. Never invents proof: pass real numbers or testimonials in `proof` / `number`. Uses a language model when the deployment has one configured, curated formulas otherwise.",
     inputSchema: OptimizeCopyInput,
     inputShape: OptimizeCopyShape,
     outputSchema: OptimizeCopyOutput,
@@ -185,11 +187,12 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
     examples: [
       {
         kind: "headline",
-        product: "Tact, an API that gives AI agents design taste",
-        audience: "developers shipping with Claude, Cursor or custom agents",
-        benefit: "a landing page that looks designed and actually converts",
-        problem: "generic pages that no one believes",
-        proof: "1,400 teams",
+        product: "Tact, the manager for your coding agent",
+        audience: "developers shipping with Claude Code, Codex or any MCP client",
+        benefit: "an agent that follows your rules on every task",
+        problem: "agents that forget the rules halfway through a job",
+        // A placeholder on purpose: the registry never ships a customer count of its own.
+        proof: "the team at <your customer>",
         count: 3,
       },
     ],
@@ -205,6 +208,7 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
         tokensIn: result.tokensIn,
         tokensOut: result.tokensOut,
         model: result.model,
+        cacheTtlSeconds: result.cacheTtlSeconds,
       };
     },
   },
@@ -212,7 +216,7 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
     name: "choose_images",
     title: "Art-direct imagery and stock searches",
     description:
-      "Recommend the image style, composition, subject, lighting and colour treatment that convert for a niche and section (hero, feature, testimonial, product, team, blog). Returns ready-to-use Unsplash and Pexels search URLs, descriptive alt text and an image-generation prompt. Never returns hotlinked images — you choose the asset and its licence.",
+      "Recommend the image style, composition, subject, lighting and colour treatment that suit a niche and section (hero, feature, testimonial, product, team, blog). Returns ready-to-use Unsplash and Pexels search URLs, descriptive alt text and an image-generation prompt. Never returns hotlinked images: you choose the asset and its licence.",
     inputSchema: ChooseImagesInput,
     inputShape: ChooseImagesShape,
     outputSchema: ChooseImagesOutput,
@@ -309,9 +313,9 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
   },
   get_layout_patterns: {
     name: "get_layout_patterns",
-    title: "Get a proven page layout pattern",
+    title: "Get a page layout pattern",
     description:
-      "Return the proven section order for a page type (saas_landing, ai_landing, pricing, ecommerce_pdp, waitlist, docs, blog_post, portfolio, dashboard, about, features, integrations, changelog, careers, checkout, thank_you), with the job of each section, components, copy notes, conversion tips, Tailwind example markup and a pre-launch checklist. Use before building or restructuring a page.",
+      "Return the curated section order for a page type (saas_landing, ai_landing, pricing, ecommerce_pdp, waitlist, docs, blog_post, portfolio, dashboard, about, features, integrations, changelog, careers, checkout, thank_you), with the job of each section, components, copy notes, conversion tips, Tailwind example markup and a pre-launch checklist. Use before building or restructuring a page.",
     inputSchema: GetLayoutPatternsInput,
     inputShape: GetLayoutPatternsShape,
     outputSchema: GetLayoutPatternsOutput,
@@ -346,10 +350,10 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
     engine: "deterministic",
     examples: [
       {
-        brief: "Tact, an API that gives coding agents design taste",
+        brief: "Tact, an MCP server that manages your coding agent",
         page_type: "saas_landing",
         industry: "developer tools",
-        audience: "developers shipping with Claude, Cursor or custom agents",
+        audience: "developers shipping with Claude Code, Codex or any MCP client",
         vibe: "technical, editorial, confident",
         goal: "signup",
         scheme: "dark",
@@ -368,15 +372,16 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
   },
   design_logo: {
     name: "design_logo",
-    title: "Coach, review and package a logo",
+    title: "Coach a logo: brief, review, files from your mark",
     description:
-      "Coach a logo instead of guessing one. Call it with the brand to get `brief`: what is particular about the name, three directions worth drawing, the clichés to avoid for that industry, construction rules (64 grid, stroke, radius, colours) and the gates a mark must pass. Draw the mark yourself as SVG and call again with `mark_svg`: Tact returns `review` (each gate, pass or fail, with the fix) and builds the files around your mark: horizontal and stacked lockups with the name outlined in the real typeface, a 512px app icon, a favicon and a one-colour version. `concepts` also holds Tact's own starting points (wordmark, monogram, a simple symbol) to react to. Colours and typeface come from the same engines as pick_colors and pick_fonts. Deterministic and cached.",
+      "A logo coach, not a logo maker: Tact never draws the mark. Call it with the brand to get `brief`: what is particular about the name, three directions worth drawing, the clichés to avoid for that industry, construction rules (64 grid, stroke, radius, colours) and the nine gates a mark must pass. That response contains no artwork. Draw the mark yourself as SVG and call again with it in `mark_svg`: Tact returns `review` (each gate, pass or fail, with the fix) and `kit`, one file set built around your mark: horizontal and stacked lockups with the name typeset and outlined in the real typeface, a 512px app icon, a favicon and a one-colour version, plus `install` paths. Apply `review.fixes` and send it again until `review.passes` is true, then use the files. If no mark can be read from the SVG, `kit` stays null and only the fixes come back. Colours and typeface come from the same engines as pick_colors and pick_fonts. Deterministic and cached.",
     inputSchema: DesignLogoInput,
     inputShape: DesignLogoShape,
     outputSchema: DesignLogoOutput,
     cacheTtlSeconds: CACHE_TTL_SECONDS.design_logo,
     engine: "deterministic",
-    examples: [{ brand: "Tact", industry: "developer tools", vibe: "technical, editorial, confident", scheme: "dark", count: 3 }],
+    // Brief only: the registry never ships a mark of its own, so the example has no `mark_svg`.
+    examples: [{ brand: "Tact", industry: "developer tools", vibe: "technical, editorial, confident", scheme: "dark" }],
     planGate: { unlimitedFor: [] },
     rateCost: 1,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -384,9 +389,9 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
   },
   make_creatives: {
     name: "make_creatives",
-    title: "Make social and ad creatives",
+    title: "Make social and ad creatives around your copy and mark",
     description:
-      "Produce on-brand social and ad images as SVG at each placement's exact size: Open Graph, X, LinkedIn, Instagram square and story, Reddit, and Google Display (300×250, 728×90, 160×600). Headlines are wrapped and sized to fit inside each platform's safe zone, and every creative reports contrast, headline length and truncation checks. Copy variants are built only from the supplied headline, benefit and audience; proof is printed only if supplied. Use for launch posts, ads and link previews. Deterministic and cached.",
+      "Produce on-brand social and ad images as SVG at each placement's exact size: Open Graph, X, LinkedIn, Instagram square and story, Reddit, and Google Display (300×250, 728×90, 160×600). Headlines are wrapped and sized to fit inside each platform's safe zone, and every creative reports contrast, headline length and truncation checks. Copy variants are built only from the supplied headline, benefit and audience; proof is printed only if supplied. Tact draws no brand mark: pass your own in `mark_svg` (it goes through the same review as design_logo and is placed in one colour), or leave it out and the creative carries the product name in type only. Use for launch posts, ads and link previews. Deterministic and cached.",
     inputSchema: MakeCreativesInput,
     inputShape: MakeCreativesShape,
     outputSchema: MakeCreativesOutput,
@@ -395,15 +400,14 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
     examples: [
       {
         product: "Tact",
-        headline: "Give your coding agent taste",
-        benefit: "fonts, colour, copy and audits as JSON your agent applies",
+        headline: "The manager for your coding agent",
+        benefit: "your rules, skills and tools on every task",
         audience: "developers shipping with Claude Code",
         cta: "Start free",
-        url: "tact.dev",
+        url: "www.tactmcp.com",
         formats: ["og", "instagram_square", "display_mrec"],
         vibe: "technical, editorial, confident",
         scheme: "dark",
-        logo_symbol: "stack",
       },
     ],
     planGate: { unlimitedFor: [] },

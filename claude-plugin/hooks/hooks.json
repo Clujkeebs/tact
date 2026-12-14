@@ -1,0 +1,26 @@
+{
+  "description": "Reminds the agent to run every task through Tact: start first, finish last.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo \"Tact: if this message starts a new task, call mcp__plugin_tact_tact__start with the message exactly as written before any other work, and follow what it returns. If it continues the current task, carry on. When a task is done, stopped or failed, call mcp__plugin_tact_tact__finish. If the Tact tools are not available, tell the user to run /mcp and sign in to tact once.\""
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo \"Tact manages this agent. Every task starts with mcp__plugin_tact_tact__start and ends with mcp__plugin_tact_tact__finish. After a compaction, call start again for the current task to get the rules back. If Tact has no setup for this client yet, run the tact:setup skill once.\""
+          }
+        ]
+      }
+    ]
+  }
+}

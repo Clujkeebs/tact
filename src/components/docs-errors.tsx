@@ -1,7 +1,7 @@
 import { CodeBlock } from "@/components/code-block";
 
 const ERROR_CODES = [
-  { code: "invalid_input", status: 400, meaning: "A field failed validation. `issues` lists each path." },
+  { code: "invalid_input", status: 400, meaning: "A field failed validation. The issues array lists each path." },
   { code: "missing_api_key", status: 401, meaning: "No bearer token on the request." },
   { code: "invalid_api_key", status: 401, meaning: "Unknown or malformed key." },
   { code: "revoked_api_key", status: 401, meaning: "The key was rotated or revoked." },
@@ -18,11 +18,16 @@ export function DocsErrors() {
       <h2 className="font-heading text-2xl tracking-tight">Errors</h2>
       <p className="mt-3 text-sm leading-relaxed text-muted">
         Failures use the same envelope with <code className="font-mono text-ink">ok: false</code> and an{" "}
-        <code className="font-mono text-ink">error</code> object. Validation errors include per-field issues.
+        <code className="font-mono text-ink">error</code> object. Validation errors include per-field issues. The
+        monthly limit is the one case that is not an error for <code className="font-mono text-ink">start</code>: see{" "}
+        <a href="#limits" className="text-ink link-underline">
+          limits
+        </a>
+        .
       </p>
       <div role="region" tabIndex={0} aria-label="Error reference" className="mt-4 overflow-x-auto rounded-card border border-line/40">
         <table className="w-full min-w-[520px] text-left text-sm">
-          <thead className="bg-surface/60 font-mono text-[10px] uppercase tracking-wide text-muted">
+          <thead className="bg-surface/60 text-xs text-muted">
             <tr>
               <th scope="col" className="px-3 py-2 font-normal">
                 Code

@@ -124,7 +124,7 @@ describe("MCP server", () => {
       };
       expect(payload.ok).toBe(false);
       expect(payload.error.code).toBe("usage_limit_exceeded");
-      expect(payload.error.upgrade.url).toContain("plan=pro");
+      expect(payload.error.upgrade.url).toContain("buy=pro");
       expect(payload.error.upgrade.message).toContain("Monthly quota reached");
     } finally {
       await client.close();

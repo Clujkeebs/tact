@@ -4,10 +4,10 @@
 
 ## 1. Shape
 
-Tact is a design and conversion intelligence API for agents. Every capability is exposed over **REST** and **MCP**, with a human-facing site for sign-up, keys, usage and billing.
+Tact is the manager for your coding agent. The run loop (`start`, `finish`, `setup`, `save_skill`), memory, skills and missions are served over **MCP**. The design tools are served over **MCP** and **REST**. A human-facing site handles sign-up, keys, usage and billing. The production origin is `https://www.tactmcp.com` and the MCP endpoint is `https://www.tactmcp.com/mcp`.
 
 - **Runtime:** Next.js 16.5 App Router on Node 24; no edge route handlers.
-- **Production data:** Supabase Postgres with RLS, plus Supabase email OTP auth.
+- **Production data:** Postgres on Railway through `PostgresStore`, with email and password sign-in. Supabase (Postgres with RLS and email codes) remains a supported backend.
 - **Local data:** a JSON store under `.data/` behind the same `Store` interface, so the whole API is testable without a database.
 - **Optional services:** Stripe (checkout, portal, webhooks) and Anthropic (`optimize_copy` falls back to curated formulas).
 - **Payments of record:** Stripe; the app stores only customer/subscription ids and status.

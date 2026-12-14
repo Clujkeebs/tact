@@ -50,8 +50,8 @@ const EXTRA_NOTES: Partial<Record<ToolName, string[]>> = {
     "The example response is generated from an inline-HTML call; the request above shows the URL form.",
   ],
   optimize_copy: [
-    "`benefit` should be a verb phrase (\"ship pages that convert\"); `outcome` should be a noun phrase (\"a page that converts\"). That distinction keeps the generated sentences grammatical.",
-    "Claude is used when ANTHROPIC_API_KEY is set. Otherwise the tool composes from 68 curated formulas and says so in `notes`.",
+    "`benefit` should be a verb phrase (\"find the bug before your users do\"); `outcome` should be a noun phrase (\"a bug found before release\"). That distinction keeps the generated sentences grammatical.",
+    "A language model writes the variants when the deployment has a model key configured. Otherwise the tool composes from its curated formulas and says so in `notes`.",
     "The tool never invents proof. Pass real numbers in `proof` or `number`, or the social-proof variants are skipped.",
   ],
   pick_colors: [
@@ -61,6 +61,19 @@ const EXTRA_NOTES: Partial<Record<ToolName, string[]>> = {
   pick_fonts: [
     "`exclude` accepts pair ids or family names (for example `[\"Inter\"]`).",
     "The three-pair cap is intentional: agents pick better between two options than five.",
+  ],
+  design_logo: [
+    "Tact does not draw the logo. Without `mark_svg` the response is the brief alone: `review`, `kit` and `install` are null and nothing in it is artwork.",
+    "With a `mark_svg` Tact can read, `review` lists each gate and `kit` is one file set built around your mark, with the name typeset beside it. A draft that fails gates still gets a `kit` so you can judge it; do not ship it until `review.passes` is true.",
+    "If no mark can be read from the SVG (no shapes or paths are left after clean-up), `kit` and `install` stay null and `review.fixes` says what to send instead. There is no fallback design.",
+    "The loop is: draw from the brief, send `mark_svg`, apply `review.fixes`, send again, then use the files. Until a mark passes, show the brand name in plain type.",
+    "The older `style` and `count` inputs are no longer part of the contract. A request that still sends them is accepted and they are ignored.",
+    "The example response below is the first call, so it is the brief only.",
+  ],
+  make_creatives: [
+    "Tact does not draw a mark for the creatives. Without `mark_svg` each one carries the product name in type only.",
+    "`mark_svg` is your own mark. It goes through the same clean-up and review as `design_logo` and is placed in one colour from the palette; `notes` says whether it was used.",
+    "If no mark can be read from `mark_svg`, none is drawn and `notes` says so. The older `logo_symbol` input is accepted and ignored.",
   ],
 };
 
@@ -78,20 +91,43 @@ function cacheLabel(seconds: number): string {
 }
 
 function defaultLabel(value: unknown): string {
-  if (value === undefined) return "—";
+  if (value === undefined) return "none";
   if (Array.isArray(value)) return value.length === 0 ? "[]" : JSON.stringify(value);
   return JSON.stringify(value);
+}
+
+/** How a tool produces its answer, in words that do not name a vendor. */
+function engineLabel(engine: ToolDefinition["engine"]): string {
+  return engine === "deterministic" ? "deterministic" : "language model";
+}
+
+/** A note is prose with tool and field names in backticks: set those in mono, the rest as text. */
+function withCode(note: string) {
+  return note.split("`").map((part, index) =>
+    index % 2 === 1 ? (
+      <code key={index} className="font-mono text-ink/85">
+        {part}
+      </code>
+    ) : (
+      part
+    ),
+  );
 }
 
 export function DocsTools({ base, entries }: { base: string; entries: DocsToolEntry[] }) {
   return (
     <>
       {/* Tools */}
-      <section className="mt-16">
-        <h2 className="font-heading text-2xl tracking-tight">Tools</h2>
+      <section id="design-tools" className="mt-16 scroll-mt-24 border-t border-line/30 pt-10">
+        <h2 className="font-heading text-2xl tracking-tight">Design tools</h2>
+        <p className="mt-3 text-sm leading-relaxed text-muted">
+          When the job is a page, these give your agent the spec and the grade, and the agent writes the page. They
+          answer over REST and MCP under the same names. Each call is one call from your quota unless it is served
+          from cache.
+        </p>
         <div className="mt-4 overflow-hidden rounded-card border border-line/40">
           <table className="w-full text-left text-sm">
-            <thead className="bg-surface/60 font-mono text-[10px] uppercase tracking-wide text-muted">
+            <thead className="bg-surface/60 text-xs text-muted">
               <tr>
                 <th scope="col" className="px-3 py-2.5 font-normal">
                   Tool
@@ -107,12 +143,15 @@ export function DocsTools({ base, entries }: { base: string; entries: DocsToolEn
             <tbody>
               {entries.map(({ tool }) => (
                 <tr key={tool.name} className="border-t border-line/30">
-                  <td className="px-3 py-2.5">
-                    <a href={`#${tool.name}`} className="font-mono text-[12px] text-accent hover:underline">
+                  <td className="px-3 py-0">
+                    <a
+                      href={`#${tool.name}`}
+                      className="inline-flex min-h-10 items-center font-mono text-[12px] text-accent hover:underline"
+                    >
                       {tool.name}
                     </a>
                   </td>
-                  <td className="px-3 py-2.5 text-muted">{tool.engine}</td>
+                  <td className="px-3 py-2.5 text-muted">{engineLabel(tool.engine)}</td>
                   <td className="px-3 py-2.5 font-mono text-[11px] text-muted">
                     {cacheLabel(tool.cacheTtlSeconds)}
                   </td>
@@ -131,11 +170,11 @@ export function DocsTools({ base, entries }: { base: string; entries: DocsToolEn
           <section key={tool.name} id={tool.name} className="mt-14 scroll-mt-24 border-t border-line/30 pt-10">
             <div className="flex flex-wrap items-center gap-3">
               <h2 className="font-mono text-xl font-medium text-ink">{tool.name}</h2>
-              <span className="rounded-full border border-line/50 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted">
-                {tool.engine}
+              <span className="rounded-full border border-line/50 px-2.5 py-0.5 text-xs text-muted first-letter:uppercase">
+                {engineLabel(tool.engine)}
               </span>
-              <span className="rounded-full border border-line/50 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted">
-                cache {cacheLabel(tool.cacheTtlSeconds)}
+              <span className="rounded-full border border-line/50 px-2.5 py-0.5 text-xs text-muted">
+                Cache {cacheLabel(tool.cacheTtlSeconds)}
               </span>
             </div>
             <p className="mt-2 text-sm font-medium text-ink">{tool.title}</p>
@@ -148,7 +187,7 @@ export function DocsTools({ base, entries }: { base: string; entries: DocsToolEn
               />
             </div>
 
-            <h3 className="mt-7 font-mono text-[11px] uppercase tracking-[0.14em] text-muted">Inputs</h3>
+            <h3 className="mt-7 font-body text-sm font-medium text-ink">Inputs</h3>
             <div
               role="region"
               tabIndex={0}
@@ -156,7 +195,7 @@ export function DocsTools({ base, entries }: { base: string; entries: DocsToolEn
               className="mt-2 overflow-x-auto rounded-card border border-line/40"
             >
               <table className="w-full min-w-[540px] text-left text-sm">
-                <thead className="bg-surface/60 font-mono text-[10px] uppercase tracking-wide text-muted">
+                <thead className="bg-surface/60 text-xs text-muted">
                   <tr>
                     <th scope="col" className="px-3 py-2 font-normal">
                       Field
@@ -198,20 +237,18 @@ export function DocsTools({ base, entries }: { base: string; entries: DocsToolEn
             {EXTRA_NOTES[tool.name] ? (
               <ul className="mt-4 space-y-1.5 border-l border-line/50 pl-4 text-xs leading-relaxed text-muted">
                 {EXTRA_NOTES[tool.name]!.map((note) => (
-                  <li key={note}>{note}</li>
+                  <li key={note}>{withCode(note)}</li>
                 ))}
               </ul>
             ) : null}
 
             <details className="group mt-5">
-              <summary className="cursor-pointer text-xs font-medium text-ink">
+              <summary className="flex min-h-10 cursor-pointer items-center text-[13px] font-medium text-ink">
                 Example response
-                <span className="ml-2 font-mono text-[10px] uppercase tracking-wide text-muted">
-                  generated from the live schema
-                </span>
+                <span className="ml-2 text-xs font-normal text-muted">generated from the live schema</span>
               </summary>
               <div className="mt-3">
-                <CodeBlock title="200 OK · long values trimmed" code={JSON.stringify(example.response, null, 2)} />
+                <CodeBlock title="200 OK, long values trimmed" code={JSON.stringify(example.response, null, 2)} />
               </div>
             </details>
           </section>

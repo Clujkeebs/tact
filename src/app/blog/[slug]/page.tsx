@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     type: "article",
     publishedTime: post.date,
     modifiedTime: post.updated,
-    keywords: [post.tag, "AI design system", "MCP design API"],
+    keywords: [post.tag, "AI design system", "MCP server for coding agents"],
   });
 }
 

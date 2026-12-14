@@ -1,29 +1,70 @@
 # Tact MCP
 
-**Bring any model. Tact makes it your agent.** One MCP server that coaches whatever coding agent you use: it learns your rules and stack, reviews plans before work starts, runs goals as checked steps, keeps the thread across sessions, and will not call a page done until it grades B or better on 34 checks.
+**Bring any model. Tact makes it your agent.** Tact is the manager for your coding agent. One MCP server that manages your coding agent: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time.
 
 **Site:** https://www.tactmcp.com · **MCP endpoint:** `https://www.tactmcp.com/mcp` · **Docs:** https://www.tactmcp.com/docs · **Templates:** https://www.tactmcp.com/templates
 
 [![Eight pages from the Tact template library](public/readme-templates.jpg)](https://www.tactmcp.com/templates)
 
+## Why it exists
+
+- An agent forgets your rules after a few compactions.
+- The skills you installed never fire.
+- Lessons get written down and never read again.
+- Dozens of servers are loaded and nobody knows which ones earn their place.
+
+Tact does not write your code, draw your logo or design your page. Your agent does. Tact makes it do the job your way, every time.
+
 ## Connect it in two minutes
 
-1. Get a free key at https://www.tactmcp.com (50 calls a month; memory, missions and plan review do not count).
-2. Add the server to your client. Claude Code:
+**Claude Code, with the plugin.** No key to paste:
 
-   ```bash
-   claude mcp add --transport http tact https://www.tactmcp.com/mcp --header "Authorization: Bearer YOUR_KEY"
-   ```
+```
+/plugin marketplace add clujkeebs/tact
+/plugin install tact@tact
+```
 
-   Cursor, Claude Desktop, Codex and others: copy the snippet from https://www.tactmcp.com/docs.
-3. Ask your agent to "start a Tact mission to redesign my landing page" and watch it work one checked step at a time.
+Then run `/mcp` and sign in.
+
+**Claude Code, without the plugin:**
+
+```bash
+claude mcp add --transport http tact https://www.tactmcp.com/mcp
+```
+
+Run `/mcp` to sign in, or add `--header "Authorization: Bearer YOUR_KEY"` with a key from the dashboard.
+
+**Grok Build (the app that was Cursor until 30 November 2026), Codex and any MCP client:** copy the snippet from https://www.tactmcp.com/docs.
+
+Then paste this as your first prompt:
+
+> Call Tact setup with the MCP servers, skills, plugins and connectors you have installed. From now on, start every task with Tact start and end it with Tact finish. First task: <what you want done>.
+
+Free: 50 calls a month. Pro: $7 a month. Builder: $19 a month. A run is one call.
 
 ## What it does
 
-- **Coaches:** saved rules, stack and brand facts are briefed into every session; `review_plan` flags plans with no check or an unguarded delete or deploy; mission mode hands out one verified step at a time.
-- **Designs:** `design_page`, `pick_fonts`, `pick_colors`, `design_logo` and `make_creatives` return real specs, palettes with measured contrast, a logo brief with a review of the mark your agent draws, and ad images.
-- **Audits:** `audit_page` scores a page from 0 to 100 across 34 checks and `verify_fix` shows what a change actually did.
-- **Builds:** 3,072 audited page templates in eight art directions, a shared editor (Studio) where you and your agent edit the same page, and `remix_site`, which rebuilds your page in the look of a site you like without copying its content.
+The loop is start, work, finish.
+
+| When | Tool | What happens |
+| --- | --- | --- |
+| Once per client | `setup` | You list your MCP servers, skills, plugins and connectors. Tact maps them to what they can do, flags overlaps and gaps, and tracks which ones get used. Free. |
+| First, on every task | `start` | Returns the rules and lessons that apply, the skills to follow (yours and Tact's), which of your installed tools to use and what is missing, a plan with checks, and the definition of done. One call from the monthly quota. |
+| In between | none | Your agent does the work. |
+| Last, also when it failed | `finish` | Records the outcome, what worked, what went wrong and what fixed it. The next start begins with that lesson. Free. |
+| Any time | `save_skill`, `remember` | Keep a way of doing a job, or one rule, preference or lesson. start hands both back when they apply. Free. |
+
+What it manages:
+
+- **Skills:** yours (`save_skill`) and the built-in library (`find_skills`, `get_skill`).
+- **Servers, plugins and connectors:** `setup` records what you have installed, and `find_mcp_servers` searches the official MCP Registry when something is missing.
+- **Rules and memory:** `remember`, `recall` and `forget`, and `export_rules` to write them into the rules file your client reads.
+- **Design:** `design_page`, `pick_fonts`, `pick_colors`, `get_layout_patterns`, `optimize_copy`, `choose_images`, `design_logo` (a brief and a review of the mark your agent draws) and `make_creatives`.
+- **Plans and checks:** `review_plan`, mission mode (`start_mission`, `next_step`), `audit_page`, `verify_fix`, `check_sources`, and checkpoints for long jobs. In a mission, a page step counts as done only when the audit grades it B or better.
+
+A lean endpoint, `https://www.tactmcp.com/mcp?tools=lean`, exposes six tools instead of the full list: start, finish, setup, remember, save_skill and one `use` tool that reaches everything else.
+
+Studio is a shared editor where you and your agent work on the same page, starting from an audited template or from your own site with `remix_site`.
 
 Questions: hello@tactmcp.com. Support: support@tactmcp.com.
 
@@ -44,23 +85,42 @@ Humans only use the website to sign up, pay, create a key, and watch usage.
 - Docs generated from the live schemas (no drift)
 - Stripe Checkout + Customer Portal + signed webhooks
 - First-touch campaign attribution and a tested paid-ads operator (plan, exports, guardrails, decisions)
-- Postgres with RLS and per-user row ownership (Neon in production, Supabase supported) or a zero-dependency local JSON store
+- Postgres with RLS and per-user row ownership (Postgres on Railway in production, Supabase supported) or a zero-dependency local JSON store
 - Unit and integration tests: every tool schema, quota enforcement, cache accounting, the full subscription-status matrix, checkout money-path branches and concurrency, Stripe webhook watermark/ordering/lifecycle, MCP handshake, SSRF protection, unique SEO metadata and breadcrumbs, consent-gated analytics, first-call dedupe, health configuration warnings and the 404/500 shells
 
 ---
 
 ## The tools
 
+**The run loop and the tools that manage the agent** are MCP only and are listed in `src/lib/mcp/workspace-catalogue.ts`. All of them are free to call except `start`, which costs one call from the monthly quota.
+
+| Tool | What it does |
+| --- | --- |
+| `start` | Opens a task: rules, lessons, skills, which installed tools to use, a plan with checks, the definition of done |
+| `finish` | Closes a task: outcome, what worked, what went wrong and the fix, what the user corrected |
+| `setup` | Records the servers, skills, plugins and connectors a client has installed, once per client |
+| `save_skill` | Keeps a way of doing a job so start hands it back for the same kind of job |
+| `remember`, `recall`, `forget`, `export_rules` | The account's memory, and the rules file written from it |
+| `find_skills`, `get_skill` | The skills library: yours and the built-in ones |
+| `find_mcp_servers`, `check_sources` | Search the official MCP Registry; confirm a quote is on the page it is cited from |
+| `review_plan`, `start_mission`, `next_step` | Check a plan before work starts; run a goal one checked step at a time |
+| `save_checkpoint`, `load_checkpoint`, `context_budget` | Carry a long job across compactions and sessions |
+| `list_templates`, `create_project`, `remix_site`, `list_projects`, `get_project`, `update_project`, `export_project` | Studio: a page you and your agent edit together |
+
+**The design tools** are served over MCP and REST from one registry, `src/lib/tools/index.ts`.
+
 | Tool | What it returns | Engine |
 | --- | --- | --- |
-| `pick_fonts` | Ranked Google Fonts pairings, full type scale, CSS vars, Tailwind config, rationale | Deterministic (49 pairs) |
-| `pick_colors` | Semantic palette with measured WCAG 2.2 contrast, CSS vars, Tailwind config | Deterministic (39 palettes) |
-| `optimize_copy` | Headlines / CTAs / value props / subheads by named framework, with rationale | Claude, formula fallback (68 formulas) |
-| `choose_images` | Art direction, Unsplash + Pexels search URLs, alt text, generation prompt | Deterministic (19 niches + generic fallback) |
-| `audit_page` | 0–100 CRO score across 6 categories, 34 checks, prioritized fixes | Deterministic |
-| `verify_fix` | Before/after audit diff: score delta, resolved, persisting and new findings | Deterministic (2 audits) |
-| `get_layout_patterns` | Proven section order, copy notes, conversion tips, Tailwind markup | Deterministic (16 page types) |
-| `design_page` | One complete page spec: page grid and regions, layout, type scale, WCAG palette, spacing tokens, form and section classes, hero art direction | Deterministic (composes the four helpers) |
+| `pick_fonts` | Ranked Google Fonts pairings, full type scale, CSS vars, Tailwind config, rationale | Deterministic |
+| `pick_colors` | Semantic palette with measured WCAG 2.2 contrast, CSS vars, Tailwind config | Deterministic |
+| `optimize_copy` | Headlines, CTAs, value props and subheads by named framework, with rationale | Language model, formula fallback |
+| `choose_images` | Art direction, Unsplash and Pexels search URLs, alt text, generation prompt | Deterministic |
+| `audit_page` | A score from 0 to 100 across six categories, with prioritised fixes | Deterministic |
+| `verify_fix` | Before and after audit diff: score change, resolved, persisting and new findings | Deterministic |
+| `get_layout_patterns` | Section order for a page type, copy notes, Tailwind markup | Deterministic |
+| `design_page` | One complete page spec: page grid and regions, layout, type scale, WCAG palette, spacing tokens, form and section classes, hero art direction | Deterministic |
+| `design_logo` | A brief for the mark your agent draws, a review of that mark, and the logo files built around it | Deterministic |
+| `make_creatives` | Social and ad images as SVG at each placement's size, from your copy and your own mark | Deterministic |
 
 Every successful response uses the same envelope:
 
@@ -85,7 +145,7 @@ Every successful response uses the same envelope:
 
 ## Templates, Studio and remix
 
-**3,072 audited templates.** Every template is its own brand: `src/lib/templates/identity.ts` gives each one a unique name, a generated logo (seven constructions, 3,072 distinct marks), a wordmark style and a seeded layout (navigation, hero, FAQ, closing section, footer, section order), and its feature and step sections are drawn by any of the eight directions, not only its own. `src/lib/templates/catalog.ts` builds a page from a page kind, a content pack and an art direction — 16 kinds × 24 industries × 8 directions (Cinematic, Atelier, Editorial, Kinetic, Product, Poster, Organic, Blueprint). Photo-led directions use the generated photography in `public/photos/`; a page's `images.hero` and `images.detail` slots carry a prompt so an agent with an image tool can replace them. Nothing is stored: the slug rebuilds the exact page from the same `pick_colors` and `pick_fonts` engines the API uses. `npm run templates:index` audits every one with `audit_page` and publishes only grades A and B to `src/data/templates.generated.json`. Browse and filter them at `/templates`; each page has a live preview, its grade, its tokens, a download and a copy-ready agent prompt.
+**Audited templates.** `src/lib/templates/identity.ts` gives each template a unique name, set in type in one of six wordmark settings, and a seeded layout (navigation, hero, FAQ, closing section, footer, section order). A template has no logo: drawing a mark is the job of whoever builds on the page. Its feature and step sections are drawn by any of the eight directions. `src/lib/templates/catalog.ts` builds a page from a page kind, a content pack and an art direction: 16 kinds × 24 industries × 8 directions (Cinematic, Atelier, Editorial, Kinetic, Product, Poster, Organic, Blueprint). Photo-led directions use the generated photography in `public/photos/`; a page's `images.hero` and `images.detail` slots carry a prompt so an agent with an image tool can replace them. Nothing is stored: the slug rebuilds the exact page from the same `pick_colors` and `pick_fonts` engines the API uses. `npm run templates:index` audits every one with `audit_page` and publishes only grades A and B to `src/data/templates.generated.json`. Browse and filter them at `/templates`; each page has a live preview, its grade, its tokens, a download and a copy-ready agent prompt.
 
 **Studio is the shared workspace.** A project is one `PageDoc` in Postgres (`projects`, migration `0012_projects.sql`) with a version and an activity feed. A person edits it at `/studio/{id}` with a live preview; their agent edits the same project over MCP. Both send small patches (`src/lib/projects/patch.ts`), the server applies each patch to the latest version and retries a version conflict, so edits to different fields both land. Every path is allow-listed and the result is re-validated before it is saved.
 
@@ -135,9 +195,9 @@ See `.env.example` for the full annotated list. Summary:
 | `ALLOW_DEV_AUTH` | never in prod | Enables email-only login outside dev |
 | `ALLOW_LOCAL_STORE` | never on serverless | Permits the JSON store in production on a host with a persistent disk |
 | `TACT_ACCESS_CODE` | private preview | Shared sign-in code (16+ chars) for a hosted beta without Supabase; not a substitute for per-user email verification |
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase path | Postgres + email OTP auth when Supabase is the backend; not used by the Neon/password deployment |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase path | Supabase auth client; not used by the Neon/password deployment |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase path (or `DATABASE_URL`) | Server-side Supabase access. The Neon deployment uses `DATABASE_URL` instead |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase path | Postgres + email OTP auth when Supabase is the backend; not used by the Postgres and password deployment |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase path | Supabase auth client; not used by the Postgres and password deployment |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase path (or `DATABASE_URL`) | Server-side Supabase access. The production deployment uses `DATABASE_URL` instead |
 | `DATABASE_URL` | **production** (or Supabase) | Plain Postgres such as Neon. Enables the Postgres store and email + password sign-in; `npm run db:migrate` (run by `vercel-build`) applies the schema |
 | `ANTHROPIC_API_KEY` | optional | Enables Claude for `optimize_copy` |
 | `ANTHROPIC_MODEL` | optional | Defaults to `claude-sonnet-5-5` (Sonnet 4.5 was retired 30 Nov 2026) |
@@ -150,7 +210,7 @@ See `.env.example` for the full annotated list. Summary:
 
 ## Supabase (optional DB + auth)
 
-Production uses Neon Postgres with email + password sign-in; Supabase remains a supported alternative (Postgres + email codes). The complete sequence — project, every migration, the `{{ .Token }}` Magic Link template, custom SMTP, the three keys and the real-signup check — is **step 1 of [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md)**, which is the single launch list; it is deliberately not duplicated here.
+Production uses Postgres on Railway with email + password sign-in; Supabase remains a supported alternative (Postgres + email codes). The complete sequence (project, every migration, the `{{ .Token }}` Magic Link template, custom SMTP, the three keys and the real-signup check) is **step 1 of [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md)**, which is the single launch list; it is deliberately not duplicated here.
 
 Check the migration contract locally, with no Supabase project or credentials, via `npm run db:verify`: every migration against real PostgreSQL through PGlite, plus the schema, RLS, lock-RPC, constraint and privilege checks. For a Supabase-backed local run, put the same three keys in `.env.local` and restart; `/api/health` should then report `storage: "supabase"`.
 
@@ -180,22 +240,33 @@ Late events from an old subscription are ignored, and each subscription stores t
 
 ## MCP setup
 
-Endpoint: `{APP_URL}/api/mcp` — Streamable HTTP, stateless. Auth: `Authorization: Bearer tct_live_…`.
+Production endpoint: `https://www.tactmcp.com/mcp`. On any deployment it is `{APP_URL}/mcp`, also served at `{APP_URL}/api/mcp`. Streamable HTTP, stateless. Auth: an OAuth sign-in, or `Authorization: Bearer tct_live_…`.
 
-**Claude Code**
+**Claude Code, with the plugin** (the first way to install; the plugin lives in `claude-plugin/` and the marketplace file in `.claude-plugin/marketplace.json`)
+
+```
+/plugin marketplace add clujkeebs/tact
+/plugin install tact@tact
+```
+
+Then `/mcp` to sign in.
+
+**Claude Code, without the plugin**
 
 ```bash
-claude mcp add --transport http tact https://YOUR-APP.vercel.app/api/mcp \
+claude mcp add --transport http tact https://www.tactmcp.com/mcp
+# or, with a key instead of the sign-in:
+claude mcp add --transport http tact https://www.tactmcp.com/mcp \
   --header "Authorization: Bearer $TACT_API_KEY"
 ```
 
-**Cursor** (`.cursor/mcp.json`) / **Claude Desktop** (developer config)
+**Grok Build** (`.cursor/mcp.json`) / **Claude Desktop** (developer config)
 
 ```json
 {
   "mcpServers": {
     "tact": {
-      "url": "https://YOUR-APP.vercel.app/api/mcp",
+      "url": "https://www.tactmcp.com/mcp",
       "headers": { "Authorization": "Bearer tct_live_YOUR_KEY" }
     }
   }
@@ -203,12 +274,12 @@ claude mcp add --transport http tact https://YOUR-APP.vercel.app/api/mcp \
 ```
 
 Older Claude Desktop builds that only support stdio servers can bridge with
-`npx -y mcp-remote https://YOUR-APP.vercel.app/api/mcp --header "Authorization: Bearer tct_live_…"`.
+`npx -y mcp-remote https://www.tactmcp.com/mcp --header "Authorization: Bearer tct_live_…"`.
 
 Verify the handshake without a client:
 
 ```bash
-curl -s https://YOUR-APP.vercel.app/api/mcp \
+curl -s https://www.tactmcp.com/mcp \
   -H "Authorization: Bearer $TACT_API_KEY" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
@@ -236,15 +307,15 @@ the client's rules file. Failed mission steps save a lesson automatically. Code:
 
 ## Logos, creatives, waitlist and operator view
 
-- **`design_logo`** (`src/lib/tools/design-logo.ts`): a logo coach. The first call returns `brief` (`logo-brief.ts`): notes on the name, three directions, clichés to avoid and construction rules. Send the mark the agent drew as `mark_svg` and `logo-review.ts` checks it against nine gates read from the markup, strips anything unsafe, and the tool builds the lockups, app icon, favicon and one-colour file around it with the name outlined in the real typeface (`logo-type.ts`). Tact's own starting points (wordmark, monogram, one of 14 symbols in `logo-symbols.ts`) come back alongside.
+- **`design_logo`** (`src/lib/tools/design-logo.ts`): a logo coach. The first call returns `brief` (`logo-brief.ts`): notes on the name, three directions, clichés to avoid and construction rules. Send the mark the agent drew as `mark_svg` and `logo-review.ts` checks it against nine gates read from the markup, strips anything unsafe, and the tool builds the lockups, app icon, favicon and one-colour file around it with the name outlined in the real typeface (`logo-type.ts`). Tact returns no artwork of its own: without a mark the response is the brief and nothing drawn.
 - **`make_creatives`** (`make-creatives.ts`): SVG creatives at each placement's exact size (OG, X, LinkedIn, Instagram square/story, Reddit, Google Display 300×250/728×90/160×600); headline fitted inside the safe zone, subhead dropped rather than overlapped; checks for contrast, length and truncation; copy only from the caller's words. `npm run ads:export` uses it to draw Tact's own Reddit and social creatives into `ads/out/creatives/`.
 - **Live demo** (`src/components/live-demo.tsx`, `demo-results.tsx`): Logo, Creatives, Fonts, Colour and Audit tabs on `/api/demo/*`, rendered visually (SVG via `<img>` data URLs, never injected), with downloads, copy-as-curl and the audit's `meta.reprompt`.
-- **Leads** (migration `0012_leads.sql`): the paid-plan waitlist on `/pricing` (while checkout is closed) and the `/contact` form post to `/api/leads` (same-origin, honeypot, 5 per 10 minutes per address); waitlist rows are unique per email. `/admin` and `/api/admin/leads` (JSON, CSV with formula-injection guard, status toggle) are visible only to admins: the owner `clujkeebs@aol.com` (built in, `OWNER_EMAIL` in `src/lib/support.ts`) plus any `ADMIN_EMAILS`. Admins are also on the Builder plan without a subscription, their tool calls are recorded but never count against the monthly cap, and they get 500 Studio projects and 200 remixes an hour. Leads under a deleted account's email are deleted with it.
-- **Pages:** `/about`, `/contact`, `/security`, `/logo-maker`, `/ad-creative-generator`; the footer links every public page and endpoint.
+- **Leads** (migration `0012_leads.sql`): the paid-plan waitlist on `/pricing` (while checkout is closed) and the `/contact` form post to `/api/leads` (same-origin, honeypot, 5 per 10 minutes per address); waitlist rows are unique per email. `/admin` and `/api/admin/leads` (JSON, CSV with formula-injection guard, status toggle) are visible only to admins: the owner account (built in, `OWNER_EMAIL` in `src/lib/support.ts`) plus any `ADMIN_EMAILS`. The public contact address is hello@tactmcp.com. Admins are also on the Builder plan without a subscription, their tool calls are recorded but never count against the monthly cap, and they get 500 Studio projects and 200 remixes an hour. Leads under a deleted account's email are deleted with it.
+- **Pages:** `/about`, `/contact`, `/security`, `/logo-coach` (the old `/logo-maker` address redirects), `/ad-creative-generator`; the footer links every public page and endpoint.
 
 ## Prompts, reprompting and saved prompts
 
-Agents do better with a brief than with a bare tool list, so Tact ships one for each common job. `src/lib/prompts/library.ts` is the registry: `build_landing_page`, `waitlist_page`, `redesign_page`, `fix_audit_findings`, `brand_system`, `conversion_copy` and `reprompt`. Each names the tools to call in order (with argument names a test checks against the real schemas), a definition of done and the no-invented-proof rules. They are MCP prompts (slash commands in Claude Code, e.g. `/mcp__tact__waitlist_page`), REST at `GET /api/v1/prompts` and `POST /api/v1/prompts/{name}`, and the `/prompts` page.
+Agents do better with a brief than with a bare tool list, so Tact ships one for each common job. `src/lib/prompts/library.ts` is the registry. `run` comes first: setup if this client has not done it, start with the task as written, follow what comes back, finish at the end. The others are `mission_mode`, `build_landing_page`, `waitlist_page`, `redesign_page`, `fix_audit_findings`, `brand_system`, `brand_identity`, `launch_creatives`, `conversion_copy` and `reprompt`. Each names the tools to call in order (with argument names a test checks against the real schemas), a definition of done and the no-invented-proof rules. They are MCP prompts (slash commands in Claude Code, e.g. `/mcp__tact__waitlist_page`), REST at `GET /api/v1/prompts` and `POST /api/v1/prompts/{name}`, and the `/prompts` page.
 
 **Reprompting** (`src/lib/prompts/reprompt.ts`) turns an `audit_page` or `verify_fix` result, or a Tact error body, into the next instruction: up to five findings in priority order, a check per fix, and a status (`done`, `retry`, `revert`, `fix_input`, `escalate`) with a three-attempt budget. It rides on those tools' envelopes as `meta.reprompt` and is also `POST /api/v1/reprompt`. Deterministic, free, per-IP limited (60/min).
 
@@ -356,7 +427,9 @@ The current tree adds **first-touch campaign attribution** (`users.acquisition`,
 
 **Not configured yet:** Stripe (checkout is closed and `features.stripe` is false), Anthropic, and a custom domain. Those need operator credentials, not code. A Supabase deployment is supported but still unverified against a live project.
 
-**Current tree:** `typecheck` 0, `lint` 0, **525 tests in 48 files**, production build 0, `db:verify` **74/74**. The template library holds **3,072 published templates**, and `npm run templates:index -- --check` confirms the committed index is current. Playwright defines **46 tests in 6 files** (counted, not re-run this pass). The private preview (`npm run live`) remains available for inspection; production is the reference origin.
+**Since this note:** the service is at https://www.tactmcp.com with the MCP endpoint at `https://www.tactmcp.com/mcp`, and `/api/health` there reports Stripe configured. The paragraphs above are the record of 12 December.
+
+**Current tree:** run `npm run typecheck`, `npm run lint`, `npm test` and `npm run db:verify` for the current results; this file does not carry test counts, because they go stale. `npm run templates:index -- --check` confirms the committed template index is current. The private preview (`npm run live`) remains available for inspection; production is the reference origin.
 
 See [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md) for the operator sequence and [`ADS_PLAYBOOK.md`](ADS_PLAYBOOK.md) for the paid-acquisition rules.
 

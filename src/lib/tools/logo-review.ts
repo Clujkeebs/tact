@@ -7,7 +7,11 @@ import { n } from "./svg";
 /**
  * The review half of design_logo: take a mark the agent drew, keep only plain
  * geometry, measure it against the gates in the brief, and hand back markup
- * that is safe to place inside Tact's lockups and icons.
+ * that is safe to place inside Tact's lockups and icons. make_creatives runs a
+ * mark through the same function before it places one.
+ *
+ * It only ever cleans and measures what it was given. It draws nothing of its
+ * own: when no mark can be read, `mark` is null and the caller shows none.
  *
  * Nothing is rendered. Every check is read from the markup, so the result is
  * deterministic and says so when a measurement is approximate or skipped.
@@ -23,6 +27,8 @@ export interface MarkCheck {
 export interface ReviewedMark {
   /** The mark's own colours, most used first. */
   colors: string[];
+  /** How many of its paints match the background, and so read as cut-outs. */
+  cutouts: number;
   /**
    * The cleaned artwork fitted to a 64×64 box. Pass a colour to draw every part
    * in it; parts painted in the background colour (knockouts) take `ground`.
@@ -326,6 +332,28 @@ export function reviewMark(svg: string, palette: { paper: string; ink: string; p
     .each((_, node) => {
       if (isElement(node) && !node.attribs.href && !node.attribs["xlink:href"]) $(node).remove();
     });
+  // Only elements survive. A comment, a CDATA section or a processing instruction
+  // can carry markup that an HTML parser reads differently from an XML one (a
+  // comment closed early by `--!>`, for one), so none of them reach the files.
+  const elementsOnly = (parent: Element) => {
+    for (const child of [...parent.children]) {
+      if (isElement(child)) {
+        elementsOnly(child);
+        continue;
+      }
+      if (child.type === "cdata") removed.add("a CDATA section");
+      else if (child.type === "directive") removed.add("a processing instruction");
+      else if (child.type === "text" && child.data.trim()) removed.add("loose text");
+      // Comments and whitespace go without a note: they are harmless in the source.
+      if (child.prev) child.prev.next = child.next;
+      if (child.next) child.next.prev = child.prev;
+      parent.children.splice(parent.children.indexOf(child), 1);
+      child.prev = null;
+      child.next = null;
+      child.parent = null;
+    }
+  };
+  elementsOnly(root);
   add(
     "self_contained",
     removed.size === 0,
@@ -469,5 +497,5 @@ export function reviewMark(svg: string, palette: { paper: string; ink: string; p
     return `<g${fit} fill="${color}">${copy("svg").html() ?? ""}</g>`;
   };
 
-  return finish({ colors, body });
+  return finish({ colors, cutouts: knockouts, body });
 }

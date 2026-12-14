@@ -99,15 +99,15 @@ export function RepromptPlayground({ sample }: { sample: string }) {
           <div className="mt-5 space-y-3">
             <p className="flex flex-wrap items-center gap-3 text-sm">
               <span
-                className={`rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] uppercase tracking-wide ${STATUS_STYLE[view.status] ?? "border-line/60 text-ink"}`}
+                className={`rounded-full border px-2.5 py-0.5 text-xs first-letter:uppercase ${STATUS_STYLE[view.status] ?? "border-line/60 text-ink"}`}
               >
                 {view.status.replace("_", " ")}
               </span>
               <span className="text-ink/90">{view.summary}</span>
             </p>
             <div className="overflow-hidden rounded-card border border-line/40 bg-background/60">
-              <div className="flex items-center justify-between gap-3 border-b border-line/30 px-3 py-2">
-                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">Next prompt</span>
+              <div className="flex items-center justify-between gap-3 border-b border-line/30 py-1.5 pl-4 pr-1.5">
+                <span className="text-[13px] font-medium leading-snug text-muted">Next prompt</span>
                 <CopyButton value={view.prompt} />
               </div>
               <pre tabIndex={0} className="max-h-[420px] overflow-auto whitespace-pre-wrap p-4 font-mono text-[12px] leading-relaxed text-ink/85">

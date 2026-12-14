@@ -342,7 +342,7 @@ export function GuideIndex({
                     <p className="text-sm leading-relaxed text-muted">{page.answer}</p>
                     <p className="mt-3 font-mono text-[10px] uppercase tracking-wide text-muted">
                       <Link href={guidePath(page)} className="transition hover:text-ink">
-                        Read the full {kind === "answer" ? "answer" : "comparison"} →
+                        Read the full {kind === "answer" ? "answer" : "comparison"}
                       </Link>
                     </p>
                   </div>

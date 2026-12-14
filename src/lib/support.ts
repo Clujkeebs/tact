@@ -17,8 +17,15 @@ export const HELLO_EMAIL = "hello@tactmcp.com";
 export const X_HANDLE = "samuel_hustles";
 export const X_URL = `https://x.com/${X_HANDLE}`;
 
-/** The operator's own account: always an admin, on the top plan, unmetered. */
-export const OWNER_EMAIL = "clujkeebs@aol.com";
+/**
+ * The operator's own account: always an admin, on the top plan, unmetered.
+ *
+ * Stored as the SHA-256 of the lowercased address, so a public repository does
+ * not publish a personal mailbox. To change the owner, replace it with the
+ * output of:
+ *   node -e "console.log(require('crypto').createHash('sha256').update('you@example.com').digest('hex'))"
+ */
+export const OWNER_EMAIL_SHA256 = "1212fe2a13527ad9f2485c8961f641b6e3324a7385cf358aa3d9e8e6a6c41068";
 
 export function supportEmail(): string {
   return optionalEnv("SUPPORT_EMAIL") ?? DEFAULT_SUPPORT_EMAIL;

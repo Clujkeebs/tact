@@ -1,6 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
+import { formatUsd } from "@/lib/format";
+import { PLANS } from "@/lib/plans";
 import { FIELD_CLASS } from "./prompt-composer";
 
 const TOPICS = [
@@ -70,9 +72,9 @@ export function LeadForm({
       <p role="status" className="rounded-card border border-success/40 bg-success/10 px-4 py-3 text-sm text-ink">
         {mode === "waitlist"
           ? state === "duplicate"
-            ? "You're already on the list — we'll email you when paid plans open."
+            ? "You're already on the list. We'll email you when paid plans open."
             : "You're on the list. We'll email you once, when paid plans open."
-          : "Thanks — your message is in. We reply from the support address within two working days."}
+          : "Thanks, your message is in. We reply from the support address within two working days."}
       </p>
     );
   }
@@ -113,8 +115,8 @@ export function LeadForm({
         <label className="block">
           <span className="eyebrow">Plan</span>
           <select value={plan} onChange={(e) => setPlan(e.target.value)} className={FIELD_CLASS}>
-            <option value="pro">Pro · $7/mo</option>
-            <option value="builder">Builder · $19/mo</option>
+            <option value="pro">Pro, {formatUsd(PLANS.pro.priceMonthly)} a month</option>
+            <option value="builder">Builder, {formatUsd(PLANS.builder.priceMonthly)} a month</option>
           </select>
         </label>
       ) : (
@@ -136,7 +138,7 @@ export function LeadForm({
         </>
       )}
       <div className={mode === "waitlist" && compact ? "" : "sm:col-span-2"}>
-        <button type="submit" disabled={state === "sending"} className="btn-primary !min-h-0 !py-2.5 disabled:opacity-60">
+        <button type="submit" disabled={state === "sending"} className="btn-primary disabled:opacity-60">
           {state === "sending" ? "Sending…" : mode === "waitlist" ? "Join the waitlist" : "Send message"}
         </button>
       </div>

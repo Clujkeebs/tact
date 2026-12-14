@@ -7,15 +7,33 @@ import { formatUsd } from "./format";
 import { PLANS, PLAN_ORDER } from "./plans";
 import { unlimitedToolsFor } from "./tool-plans";
 import { PROMPTS } from "./prompts/library";
+import { SITE_DESCRIPTION } from "./seo";
 import { TOOL_LIST, TOOL_VERSION } from "./tools";
-import { WORKSPACE_TOOL_CATALOGUE } from "./mcp/workspace-catalogue";
+import { LEAN_TOOL_NAMES, USE_TOOL, WORKSPACE_TOOL_CATALOGUE } from "./mcp/workspace-catalogue";
+
+const COUNT_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+
+/** What the lean endpoint lists, read from the lean tool list so the count and the names cannot drift. */
+function leanList(): { count: string; names: string } {
+  const direct = LEAN_TOOL_NAMES.filter((name) => name !== USE_TOOL.name);
+  return {
+    count: COUNT_WORDS[LEAN_TOOL_NAMES.length] ?? String(LEAN_TOOL_NAMES.length),
+    names: `${direct.join(", ")} and one \`${USE_TOOL.name}\` tool that reaches everything else`,
+  };
+}
+
+/** The four tools of the run loop, in the order an agent meets them. They lead the catalogue. */
+const LOOP_TOOL_NAMES = ["start", "finish", "setup", "save_skill"] as const;
+const isLoopTool = (name: string) => (LOOP_TOOL_NAMES as readonly string[]).includes(name);
+const LOOP_TOOLS = WORKSPACE_TOOL_CATALOGUE.filter((tool) => isLoopTool(tool.name));
+const ACCOUNT_TOOLS = WORKSPACE_TOOL_CATALOGUE.filter((tool) => !isLoopTool(tool.name));
 
 /**
- * `llms.txt` — the agent-facing map of the API, generated from the registry.
+ * `llms.txt`: the agent-facing map of Tact, generated from the registries.
  *
  * The convention is a short, link-rich Markdown page an LLM can read before
- * deciding which endpoint to call. Tool names and descriptions are not repeated
- * here; they are read from `TOOL_LIST`.
+ * deciding what to call. Tool names and descriptions are not repeated here;
+ * they are read from `WORKSPACE_TOOL_CATALOGUE` and `TOOL_LIST`.
  */
 
 export function buildLlmsTxt(baseUrl: string): string {
@@ -23,46 +41,60 @@ export function buildLlmsTxt(baseUrl: string): string {
   const lines: string[] = [
     "# Tact",
     "",
-    `> Design and conversion intelligence for AI agents. ${TOOL_LIST.length} tools return structured JSON for fonts, colour, copy, imagery, layout and conversion audits, over REST and MCP.`,
+    `> Tact is the manager for your coding agent. ${SITE_DESCRIPTION}`,
     "",
     `Version: ${TOOL_VERSION}`,
     "",
-    "## Tools",
+    "## The loop (MCP)",
+    "",
+    "Every task, three steps: start, work, finish. Once per client: setup. Tact does not write the code, draw the logo or design the page. The agent does. Tact returns the rules, the skills, the plan and the checks.",
     "",
   ];
 
-  for (const tool of TOOL_LIST) {
-    lines.push(`- **${tool.name}** — ${tool.description}`);
+  for (const tool of LOOP_TOOLS) {
+    lines.push(`- **${tool.name}**: ${tool.description}`);
   }
 
   lines.push(
     "",
-    "## Studio tools (MCP only)",
+    "## Memory, skills, missions and Studio tools (MCP only)",
     "",
-    "Build a page with the user in Tact Studio. Unmetered; they act only on the key's own account. REST mirrors them under /api/v1/projects and /api/v1/templates.",
+    "Scoped to the signed-in account and free to call. A few have hourly limits stated in their descriptions. REST mirrors the Studio tools under /api/v1/projects and /api/v1/templates.",
     "",
   );
-  for (const tool of WORKSPACE_TOOL_CATALOGUE) {
-    lines.push(`- **${tool.name}** — ${tool.description}`);
+  for (const tool of ACCOUNT_TOOLS) {
+    lines.push(`- **${tool.name}**: ${tool.description}`);
   }
 
   lines.push(
+    "",
+    "## Design tools (MCP and REST)",
+    "",
+    "For when the job is a page. Tact gives the spec and the grade. The agent writes the page. Each successful call is one call from the monthly quota.",
+    "",
+  );
+  for (const tool of TOOL_LIST) {
+    lines.push(`- **${tool.name}**: ${tool.description}`);
+  }
+
+  lines.push(
+    "",
+    "## MCP",
+    "",
+    `- Endpoint: ${base}/mcp (also served at ${base}/api/mcp). Streamable HTTP, stateless.`,
+    `- Lean endpoint: ${base}/mcp?tools=lean lists ${leanList().count} tools instead of the full list: ${leanList().names}.`,
+    "- Authentication: sign in with OAuth (clients that support remote MCP servers), or send `Authorization: Bearer tct_live_...`.",
+    "- Use `initialize`, then `tools/list`, then `tools/call`.",
+    "- `prompts/list` returns guided workflows (below) plus the account's saved prompts as `my_<name>`.",
     "",
     "## REST",
     "",
     `- Base URL: ${base}/api/v1`,
     "- Authentication: `Authorization: Bearer tct_live_...` (or `X-Api-Key`).",
-    "- Call shape: `POST {base}/{tool}` with the tool's input fields as the JSON body.",
+    "- Call shape: `POST {base}/{tool}` with the tool's input fields as the JSON body. REST serves the design tools; the loop is MCP only.",
     `- Catalogue: ${base}/api/v1`,
     `- OpenAPI 3.1: ${base}/openapi.json`,
     `- Docs: ${base}/docs`,
-    "",
-    "## MCP",
-    "",
-    `- Endpoint: ${base}/api/mcp — Streamable HTTP, stateless.`,
-    "- Authentication: `Authorization: Bearer tct_live_...`.",
-    "- Use `initialize`, then `tools/list`, then `tools/call`.",
-    "- `prompts/list` returns guided workflows (below) plus the account's saved prompts as `my_<name>`.",
     "",
     "## Prompts and reprompting",
     "",
@@ -70,7 +102,7 @@ export function buildLlmsTxt(baseUrl: string): string {
     `- After audit_page or verify_fix, read \`meta.reprompt\` (status done | retry | revert | fix_input | escalate) or POST the result to ${base}/api/v1/reprompt.`,
     `- Browse: ${base}/prompts`,
     "",
-    ...PROMPTS.map((prompt) => `- **${prompt.name}** — ${prompt.description}`),
+    ...PROMPTS.map((prompt) => `- **${prompt.name}**: ${prompt.description}`),
     "",
     "## Plans",
     "",
@@ -95,7 +127,9 @@ export function buildLlmsTxt(baseUrl: string): string {
     "",
     "## Notes",
     "",
-    "- Cache hits never consume quota.",
+    "- A run is one call: start takes one call from the monthly quota, and so does each design tool call. finish, setup, save_skill and the other account tools are free.",
+    "- At the monthly limit start still returns the user's rules, with status `limited` and the upgrade message. The plan, skills and routing wait for the next month or an upgrade.",
+    "- Design tool cache hits never consume quota.",
     "- Limits are per account and monthly (UTC); per-key request limits are per minute.",
     "- Pricing: " + `${base}/pricing`,
     "- Full reference for language models (what Tact is, setup, every tool, limits, FAQ): " + `${base}/llms-full.txt`,
@@ -111,7 +145,7 @@ export function buildLlmsTxt(baseUrl: string): string {
 /* llms-full.txt                                                              */
 /* -------------------------------------------------------------------------- */
 
-/** Registry descriptions are written with dashes; this file keeps to plain punctuation. */
+/** Some registry text still carries a dash or an arrow; this file keeps to plain punctuation. */
 function plain(text: string): string {
   return text.replace(/\s+—\s+/g, ", ").replace(/—/g, ", ").replace(/→/g, "to");
 }
@@ -136,7 +170,7 @@ export function buildLlmsFullTxt(baseUrl: string): string {
   const lines: string[] = [
     "# Tact MCP: full reference",
     "",
-    `> Tact (Tact MCP by Cluj Keebs) is a hosted MCP server and REST API that coaches coding agents. It gives an agent design and conversion decisions as structured JSON, grades the pages it builds, remembers the user's rules, reviews plans and keeps long jobs on track. ${totalTools} MCP tools, one account, a free plan and paid plans from ${formatUsd(PLANS.pro.priceMonthly)} a month.`,
+    `> Tact (Tact MCP by Cluj Keebs) is the manager for your coding agent. ${SITE_DESCRIPTION} ${totalTools} MCP tools, one account, a free plan with ${free.callsPerMonth} calls a month and paid plans from ${formatUsd(PLANS.pro.priceMonthly)} a month.`,
     "",
     `Tool version: ${TOOL_VERSION}`,
     `Website: ${base}/`,
@@ -145,39 +179,63 @@ export function buildLlmsFullTxt(baseUrl: string): string {
     "",
     "## What Tact is",
     "",
-    "Tact is a design and conversion coach for coding agents such as Claude Code, Cursor and Codex. An agent connects to Tact over the Model Context Protocol (MCP) or calls it over plain HTTP. Tact does not write the site. The agent writes the code in the user's own repository, and Tact supplies the decisions and the checks:",
+    "Tact is the manager for a coding agent. It works with Claude Code, Grok Build (the app that was Cursor until 30 November 2026), Codex and any MCP client. The agent connects to Tact over the Model Context Protocol (MCP) and runs every task through three steps: start, work, finish.",
     "",
-    "- Design decisions as data: font pairings with a full type scale, colour palettes with measured WCAG contrast, section order for a page type, copy variants by named framework, image direction, logos and ad creatives.",
-    "- A page audit: a 0 to 100 score with prioritised fixes, and a before and after comparison that shows whether a fix helped.",
-    "- Coaching for the agent itself: a private memory of the user's rules and preferences, plan review before work starts, step-by-step missions with quality gates, checkpoints that survive a context compaction, and a library of skills.",
-    "- A shared workspace (Tact Studio) and a public library of audited page templates.",
+    "1. start: the agent passes the user's request exactly as written. Tact returns the run: the user's rules and the lessons from past runs, the skills to follow, which of the agent's own installed servers, plugins and skills fit and what is missing, a plan whose steps each have a check, and the definition of done.",
+    "2. work: the agent does the job. On a long job it reports each step with next_step and gets the next one.",
+    "3. finish: the agent reports what happened, what worked, what went wrong and its fix, and anything the user corrected. Tact keeps it, so the next start begins with the lesson.",
     "",
-    "Most design tools are deterministic: the same brief returns the same answer, drawn from curated datasets, with contrast recomputed on every response. Only optimize_copy uses a language model, and it falls back to curated formulas.",
+    "Once per client the agent calls setup with the MCP servers, skills, plugins and connectors it has installed. Tact maps each one to what it can do, so start can route a task to the right one.",
+    "",
+    "What Tact manages:",
+    "",
+    "- Skills: the user's saved skills first, then a built-in library, each with steps and a check.",
+    "- Servers, plugins and connectors: which installed one fits a task, which overlap, which are missing and which never get used.",
+    "- Rules and memory: the user's rules, permissions, preferences, design system and lessons, private to the account, returned on every task they apply to.",
+    "- Design: when the job is a page, a specification (type, colour, layout, copy direction) and a graded audit of the built page.",
+    "- Plans and checks: a plan for page work and for coding work (bug fixes, features, refactors, tests, reviews, docs, ops), with a check on every step.",
+    "",
+    "Tact does not write your code, draw your logo or design your page. Your agent does. Tact makes it do the job your way, every time.",
+    "",
+    "The run loop makes no model call: the same input returns the same answer. Among the design tools only optimize_copy uses a language model, and it falls back to written formulas.",
     "",
     "## Who it is for",
     "",
-    "- Developers who build with a coding agent and want pages that look designed without doing the design work by hand.",
-    "- Founders and small teams shipping landing, pricing, waitlist and docs pages without a designer.",
-    "- Teams who want the agent to check its own work against a score before it reports done.",
-    "- Anyone whose agent forgets their rules between sessions or loses the thread on long jobs.",
+    "- Developers whose agent forgets their rules after a few compactions.",
+    "- Developers who installed skills that the agent never uses.",
+    "- Developers who have the agent write down lessons that it never reads again.",
+    "- Developers with dozens of MCP servers loaded and no way to tell which ones earn their place.",
+    "- Developers and small teams who ship pages with an agent and want them graded before the agent reports done.",
     "",
-    "It is not a website builder and does not host sites. It does not ship UI components. It is not a substitute for a designer on work that needs original brand thinking or customer research.",
+    "It is not a coding agent, a website builder or a host. It does not ship UI components. It is not a substitute for a designer on work that needs original brand thinking or customer research.",
     "",
     "## How to connect",
     "",
-    `- MCP URL: ${base}/mcp (also served at ${base}/api/mcp). Transport: Streamable HTTP, stateless. Nothing to install or run locally.`,
-    "- Authentication, option 1: an API key from the dashboard, sent as `Authorization: Bearer tct_live_...`.",
-    `- Authentication, option 2: OAuth 2.1 with PKCE for clients that connect to remote MCP servers by signing in. Add ${base}/mcp as a connector and approve the sign-in. Discovery is at ${base}/.well-known/oauth-protected-resource.`,
-    `- Create an account and a key: ${base}/login`,
+    `- MCP URL: ${base}/mcp (also served at ${base}/api/mcp). Transport: Streamable HTTP, stateless. Nothing to run locally.`,
+    `- Lean endpoint: ${base}/mcp?tools=lean lists ${leanList().count} tools instead of the full list, for people who watch their context: ${leanList().names}.`,
+    `- Authentication, option 1: sign in. OAuth 2.1 with PKCE for clients that connect to remote MCP servers. Discovery is at ${base}/.well-known/oauth-protected-resource. No key is needed.`,
+    "- Authentication, option 2: an API key from the dashboard, sent as `Authorization: Bearer tct_live_...`.",
+    `- Create an account: ${base}/login`,
     "",
-    "Claude Code:",
+    "Claude Code, recommended: the plugin. It adds the server, two hooks that remind the agent to call start on every task and after a compaction, and the /tact:setup and /tact:run skills. Then run /mcp and sign in. No key.",
+    "",
+    "```",
+    "/plugin marketplace add clujkeebs/tact",
+    "/plugin install tact@tact",
+    "```",
+    "",
+    "Claude Code, without the plugin: add the server, then run /mcp and sign in, or pass a key in a header.",
     "",
     "```bash",
+    `claude mcp add --transport http tact ${base}/mcp`,
+    "# or, with a key:",
     `claude mcp add --transport http tact ${base}/mcp \\`,
     '  --header "Authorization: Bearer tct_live_YOUR_KEY"',
     "```",
     "",
-    "Cursor (`.cursor/mcp.json`) and other clients that read an `mcpServers` JSON block:",
+    "Claude on the web, desktop and mobile: Customize, Connectors, Add custom connector, with the URL " + `${base}/mcp` + ". You sign in. No key.",
+    "",
+    "Grok Build and other clients that read an `mcpServers` JSON block: add this to the MCP config file (`.cursor/mcp.json` in projects set up under Cursor).",
     "",
     "```json",
     JSON.stringify(
@@ -187,44 +245,58 @@ export function buildLlmsFullTxt(baseUrl: string): string {
     ),
     "```",
     "",
-    `Claude Desktop and other connector-based clients: add a custom connector with the URL ${base}/mcp and sign in, or supply the Authorization request header.`,
-    "",
-    "Codex and other MCP clients: add the same URL in the client's MCP server configuration. Clients that only support local stdio servers can bridge with:",
+    "Codex and other MCP clients: add the same URL and Authorization header in the client's MCP server configuration. Clients that only support local stdio servers can bridge with:",
     "",
     "```bash",
     `npx -y mcp-remote ${base}/mcp --header "Authorization: Bearer tct_live_YOUR_KEY"`,
     "```",
     "",
-    `REST: every design tool is also \`POST ${base}/api/v1/{tool}\` with the tool's input as the JSON body and the same bearer key. Catalogue: ${base}/api/v1. OpenAPI 3.1: ${base}/openapi.json.`,
+    "The first prompt to paste once connected:",
     "",
-    "## Recommended order of calls",
+    "> Call Tact setup with the MCP servers, skills, plugins and connectors you have installed. From now on, start every task with Tact start and end it with Tact finish. First task: <what you want done>.",
     "",
-    "1. recall, to load the user's rules and preferences.",
-    "2. design_page for a complete page specification from one brief, or get_layout_patterns, pick_fonts and pick_colors for individual decisions.",
-    "3. optimize_copy for the headline and call to action, and choose_images for art direction.",
-    "4. Build the page in the user's project.",
-    "5. audit_page on the built page, then fix the top findings.",
-    "6. verify_fix to compare before and after.",
-    "7. For multi-step jobs, start_mission and next_step, with save_checkpoint after each milestone.",
+    `REST: every design tool is also \`POST ${base}/api/v1/{tool}\` with the tool's input as the JSON body and a bearer key. The run loop is MCP only. Catalogue: ${base}/api/v1. OpenAPI 3.1: ${base}/openapi.json.`,
     "",
-    `## Design and conversion tools (${TOOL_LIST.length})`,
+    "## Order of calls",
     "",
-    "Available over MCP and REST. Each successful call counts against the monthly quota unless it is a cache hit or the tool is unlimited on the plan.",
+    "1. Once per client: setup, with the installed MCP servers, skills, plugins and connectors.",
+    "2. Every task: start, with the user's request exactly as written.",
+    "3. Follow what comes back: know (rules, lessons, design system), use (skills and the agent's own tools), plan, done_when.",
+    "4. If plan.mission came back, call next_step after each step until it says complete.",
+    "5. finish, with the outcome, what worked, what went wrong and its fix, and anything the user corrected. Also when the work failed.",
+    "6. Any time: remember when the user states a rule or preference, save_skill when they like how something was done.",
+    "",
+    "When the job is a page: design_page for the specification, build the page in the user's project, audit_page on the result, fix the top findings, then verify_fix to compare before and after. In a mission, a page step counts as done only when the audit grades it B or better.",
+    "",
+    `## The run loop (${LOOP_TOOLS.length} tools)`,
+    "",
+    "MCP only. start takes one call from the monthly quota. finish, setup and save_skill are free.",
     "",
   ];
 
-  for (const tool of TOOL_LIST) {
+  for (const tool of LOOP_TOOLS) {
     lines.push(`- **${tool.name}** (${tool.title}): ${plain(tool.description)}`);
   }
 
   lines.push(
     "",
-    `## Studio, mission, skills, checkpoint and memory tools (${WORKSPACE_TOOL_CATALOGUE.length})`,
+    `## Memory, skills, mission, checkpoint and Studio tools (${ACCOUNT_TOOLS.length})`,
     "",
     "MCP tools scoped to the signed-in account. They do not consume the monthly call quota; a few have hourly limits stated in their descriptions.",
     "",
   );
-  for (const tool of WORKSPACE_TOOL_CATALOGUE) {
+  for (const tool of ACCOUNT_TOOLS) {
+    lines.push(`- **${tool.name}** (${tool.title}): ${plain(tool.description)}`);
+  }
+
+  lines.push(
+    "",
+    `## Design tools (${TOOL_LIST.length})`,
+    "",
+    "For when the job is a page. Available over MCP and REST. Tact gives the spec and the grade. The agent writes the page. Each successful call counts against the monthly quota unless it is a cache hit or the tool is unlimited on the plan.",
+    "",
+  );
+  for (const tool of TOOL_LIST) {
     lines.push(`- **${tool.name}** (${tool.title}): ${plain(tool.description)}`);
   }
 
@@ -238,7 +310,7 @@ export function buildLlmsFullTxt(baseUrl: string): string {
     "",
     "## Pricing",
     "",
-    "Prices are in US dollars per month. Every plan includes every tool over MCP and REST.",
+    "Prices are in US dollars per month. A run is one call, and so is each design tool call. finish, setup and saved skills are free. Every plan includes every tool.",
     "",
   );
 
@@ -251,7 +323,8 @@ export function buildLlmsFullTxt(baseUrl: string): string {
       `- ${plan.callsPerMonth.toLocaleString("en-US")} calls a month, ${plan.rateLimitPerMinute} requests a minute per key.`,
       `- ${plan.research.mcpSearchesPerHour} MCP registry searches and ${plan.research.sourceChecksPerHour} source checks an hour.`,
       ...(unlimited.length > 0 ? [`- Unlimited: ${unlimited.join(", ")}.`] : []),
-      ...plan.features.map((feature) => `- ${plain(feature)}`),
+      // The calls line above is computed, so the plan card's own calls line is not repeated.
+      ...plan.features.filter((feature) => !/calls a month/.test(feature)).map((feature) => `- ${plain(feature)}`),
       "",
     );
   }
@@ -261,9 +334,11 @@ export function buildLlmsFullTxt(baseUrl: string): string {
     "",
     "## Limits",
     "",
-    "- A call is one successful tool invocation. Failed validation does not count. Cache hits are logged but never consume quota.",
+    "- A call is one start or one successful design tool call. Failed validation does not count. Design tool cache hits are logged but never consume quota.",
     "- Monthly quotas are per account and reset on the first of the month, UTC. Per-minute request limits are per key.",
-    `- At the limit a tool returns HTTP 429 with code \`usage_limit_exceeded\` and a message that states the reset date and the upgrade link. There are no overage charges.`,
+    "- At the limit start still answers: it returns the user's rules, permissions and known traps with status `limited` and the upgrade message. The plan, skills and routing wait for the next month or an upgrade.",
+    `- At the limit a design tool call is refused with code \`usage_limit_exceeded\` (HTTP 429 over REST, a tool error over MCP) and a message that states the reset date and the upgrade link. There are no overage charges.`,
+    "- What each plan keeps (memories, saved skills, agent setups, run history) is listed under Pricing.",
     "- audit_page and verify_fix parse HTML. They do not render the page, so colour contrast on the rendered page and real layout shift are out of scope.",
     "- design_page returns a specification, not rendered HTML.",
     "- optimize_copy never invents proof. Numbers and testimonials appear only if the caller supplies them.",
@@ -279,9 +354,23 @@ export function buildLlmsFullTxt(baseUrl: string): string {
   }
 
   lines.push(
+    "### What does Tact see?",
+    "",
+    "Only what the agent sends it. In the loop that is the request text, the names and descriptions of installed tools, what happened on the task, and the rules and lessons it is asked to keep. Tact cannot read the files or the repository. A page reaches Tact only when the agent sends its URL or HTML to a tool that takes one: audit_page, verify_fix or remix_site.",
+    "",
+    `What is stored and for how long: ${base}/privacy`,
+    "",
+    "### How is Tact different from a rules file or a memory plugin?",
+    "",
+    "A rules file is read once and drifts out of context as the session grows. Tact returns the rules that apply at the start of every task. A rules file does not know what is installed. After setup, Tact does, and routes each task to the server, plugin or skill that fits. A rules file does not learn. finish adds the lesson from each run. The export_rules tool still writes the file for you, so you can take your rules with you.",
+    "",
+    "### Is my content used for training?",
+    "",
+    "No. What the agent sends is used to answer that call and to keep the account's own rules, lessons and run log. It is not used to train models.",
+    "",
     "### How much does Tact cost?",
     "",
-    `${PLAN_ORDER.map((id) => `${PLANS[id].name} is ${formatUsd(PLANS[id].priceMonthly)} a month for ${PLANS[id].callsPerMonth.toLocaleString("en-US")} calls`).join(". ")}. The ${free.name.toLowerCase()} plan needs no card.`,
+    `${PLAN_ORDER.map((id) => `${PLANS[id].name} is ${formatUsd(PLANS[id].priceMonthly)} a month for ${PLANS[id].callsPerMonth.toLocaleString("en-US")} calls`).join(". ")}. A run is one call. The ${free.name.toLowerCase()} plan needs no card.`,
     "",
     "## Comparisons",
     "",

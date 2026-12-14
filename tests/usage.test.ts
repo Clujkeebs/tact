@@ -95,7 +95,7 @@ describe("quotas", () => {
       const limit = error as UsageLimitError;
       expect(limit.code).toBe("usage_limit_exceeded");
       expect(limit.details.upgrade.message).toContain("$7");
-      expect(limit.details.upgrade.url).toBe("https://tact.dev/pricing?plan=pro");
+      expect(limit.details.upgrade.url).toBe("https://tact.dev/pricing?buy=pro");
       expect(limit.details.upgrade.plans.map((plan) => plan.plan)).toEqual(["pro", "builder"]);
       expect(limit.details.resets_at).toMatch(/^\d{4}-\d{2}-01T/);
     }
@@ -295,6 +295,29 @@ describe("quotas", () => {
     expect(two.quota.used).toBe(1);
   });
 
+  it("stores formula-built copy for ten minutes, not the tool's week", async () => {
+    const { store, userId } = await freshStore();
+    const set = vi.spyOn(store, "cacheSet");
+    const args = {
+      tool: "optimize_copy" as const,
+      input: { kind: "headline" as const, product: "Ledgerline, bookkeeping for freelancers", count: 2 },
+      store,
+      userId,
+      apiKeyId: null,
+      plan: "free" as const,
+      appUrl: "https://tact.dev",
+    };
+    const one = await executeTool(args);
+    expect(one.cached).toBe(false);
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(set.mock.calls[0][0].ttlSeconds).toBe(600);
+    // A repeat inside the ten minutes is still a free cache hit.
+    const two = await executeTool(args);
+    expect(two.cached).toBe(true);
+    expect(await store.countBillableUsage(userId, currentPeriod())).toBe(1);
+    set.mockRestore();
+  });
+
   it("treats audit_page as unlimited on Builder while other tools still count", async () => {
     const stub = { countBillableUsage: async () => 99_999 } as unknown as Store;
     const builderAudit = await getQuota(stub, "user", "builder", "audit_page");
@@ -326,7 +349,7 @@ describe("upgrade messaging", () => {
     expect(block.resets_at).toBe("2027-01-01T00:00:00.000Z");
     expect(block.message).toContain("resets 2027-01-01");
     expect(block.message).toContain("$7");
-    expect(block.url).toBe("https://tact.dev/pricing?plan=pro");
+    expect(block.url).toBe("https://tact.dev/pricing?buy=pro");
   });
 
   it("does not tell a Builder customer to upgrade to Builder", () => {

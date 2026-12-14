@@ -18,6 +18,7 @@ export const metadata: Metadata = metadataFor(PAGE_SEO.prompts);
 const crumbs = breadcrumbs([{ name: "Prompts", path: "/prompts" }]);
 
 const GROUPS = [
+  { category: "loop", title: "Any task", lede: "The loop for any request: Tact returns the plan and what it knows, your agent does the work, Tact keeps the lesson." },
   { category: "build", title: "Build", lede: "Start a page from nothing, with every design decision made by a tool." },
   { category: "improve", title: "Improve", lede: "Change a live page without breaking what already works." },
   { category: "brand", title: "Brand and copy", lede: "Decide type, colour and words once, then reuse them everywhere." },
@@ -41,7 +42,7 @@ export default async function PromptsPage() {
   const base = appUrl();
   const sampleAudit = await auditPage({ html: SAMPLE_HTML, goal: "signup" });
   const sample = JSON.stringify({ ok: true, tool: "audit_page", data: sampleAudit });
-  const prompts = PROMPTS.filter((prompt) => prompt.category !== "loop").map(describePrompt);
+  const prompts = PROMPTS.map(describePrompt);
 
   const mcpSnippet = `# Claude Code: each prompt is a slash command.
 # Arguments are positional, in the order shown on each card.
@@ -73,7 +74,7 @@ curl ${base}/api/v1/reprompt \\
               <p className="mt-4 text-lg leading-relaxed text-muted">
                 Each prompt is a complete brief: which Tact tool to call at each step, a definition of done the agent can
                 check itself, and rules that stop it inventing proof. After every audit, a reprompt says exactly what to
-                fix next — and when to stop.
+                fix next, and when to stop.
               </p>
             </div>
             <ol className="mt-10 grid max-w-4xl gap-4 sm:grid-cols-3">
@@ -153,7 +154,7 @@ curl ${base}/api/v1/reprompt \\
             </h2>
             <p className="mt-1 text-sm text-muted">
               Rendering a prompt and reprompting are free and need no key. Your own saved prompts need your key and appear
-              as <code className="font-mono text-[12px] text-ink">my_&lt;name&gt;</code> —{" "}
+              as <code className="font-mono text-[12px] text-ink">my_&lt;name&gt;</code>:{" "}
               <Link href="/dashboard#prompts" className="text-ink link-underline">
                 save them in the dashboard
               </Link>

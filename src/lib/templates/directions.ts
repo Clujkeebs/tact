@@ -45,11 +45,8 @@ h3{font-size:1.6rem}
 .ed-hero h1{font-size:clamp(3rem,10.5vw,9.5rem);line-height:.92;max-width:none;margin-top:1.4rem;animation:ed-rise 1s cubic-bezier(.2,.7,.1,1) both}
 @keyframes ed-rise{from{opacity:0;transform:translateY(.35em)}}
 .ed-meta{display:grid;gap:2rem;margin-top:clamp(2rem,5vw,4rem);padding-top:1.6rem;border-top:1px solid var(--text)}
-@media(min-width:820px){.ed-meta{grid-template-columns:auto 1fr;gap:clamp(2rem,8vw,8rem);align-items:start}}
+@media(min-width:820px){.ed-meta{padding-left:clamp(10.5rem,8.5rem + 8vw,16.5rem)}}
 .ed-meta .lede{font-size:1.3rem;color:var(--text);max-width:34rem;margin-top:0}
-.ed-seal{width:8.5rem;height:8.5rem;animation:ed-spin 28s linear infinite}
-.ed-seal text{font-family:var(--font-body);font-size:10.5px;letter-spacing:.22em;fill:var(--text);text-transform:uppercase}
-@keyframes ed-spin{to{transform:rotate(360deg)}}
 .ed-plate{margin-top:clamp(2.5rem,6vw,5rem);height:clamp(14rem,36vw,30rem);border-block:1px solid var(--text)}
 .ed-band{border-bottom:1px solid var(--text);padding:1.1rem 0;font-family:var(--font-heading);font-size:clamp(1.3rem,2.6vw,2.1rem)}
 .section+.section{border-top:1px solid var(--text)}
@@ -73,10 +70,8 @@ h3{font-size:1.6rem}
 .final .form input{background:transparent;border-color:color-mix(in srgb,var(--bg) 45%,transparent);color:var(--bg)}
 .final .form input::placeholder{color:color-mix(in srgb,var(--bg) 60%,transparent)}
 .media{border-radius:0;border:1px solid var(--text)}`,
-  hero: (doc, body) => {
-    const ring = `${doc.brand.name} · ${doc.brand.tagline} · `;
-    return `<section class="ed-hero" id="top"><div class="wrap">${body.h}<div class="ed-meta"><svg class="ed-seal" viewBox="0 0 140 140" aria-hidden="true"><defs><path id="ed-c" d="M70 70m-54 0a54 54 0 1 1 108 0a54 54 0 1 1-108 0"/></defs><text><textPath href="#ed-c" textLength="335">${esc(ring.repeat(3).slice(0, 62))}</textPath></text><circle cx="70" cy="70" r="14" fill="var(--accent)"/></svg><div>${body.rest}</div></div></div><div class="ed-plate">${photo(doc, "hero", artPlate(doc, 0, 12, 3), { eager: true })}</div></section>`;
-  },
+  hero: (doc, body) =>
+    `<section class="ed-hero" id="top"><div class="wrap">${body.h}<div class="ed-meta"><div>${body.rest}</div></div></div><div class="ed-plate">${photo(doc, "hero", artPlate(doc, 0, 12, 3), { eager: true })}</div></section>`,
   band: (doc) => `<div class="ed-band" role="group" aria-label="Highlights">${marquee(titles(doc), "—")}</div>`,
   features: (doc) =>
     `<section class="section" id="features"><div class="wrap"><p class="eyebrow">Why ${esc(doc.brand.name)}</p>${h2(doc.brand.tagline)}<div class="ed-rows">${doc.content.features
@@ -248,7 +243,7 @@ h3{font-size:1.5rem}
 .btn-ghost{background:var(--bg)}
 .nav .btn{box-shadow:3px 3px 0 var(--ink)}
 .eyebrow{display:inline-block;background:var(--ink);color:var(--bg);padding:.3rem .7rem;letter-spacing:.04em;font-size:.8rem;transform:rotate(-2deg)}
-.po-hero{padding:clamp(3rem,7vw,5.5rem) 0 clamp(3.5rem,8vw,6rem)}
+.po-hero{padding:clamp(3rem,7vw,5.5rem) 0 clamp(3.5rem,8vw,6rem);overflow-x:clip}
 .po-hero .wrap{display:grid;gap:3rem;align-items:center}
 @media(min-width:900px){.po-hero .wrap{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}}
 .po-hero h1{font-size:clamp(2.8rem,7.4vw,6.2rem);line-height:.94;margin-top:1.4rem;max-width:none}
@@ -257,10 +252,9 @@ h3{font-size:1.5rem}
 .po-art .block{position:absolute;border:3px solid var(--ink);box-shadow:8px 8px 0 var(--ink)}
 .po-art .b1{inset:6% 22% 22% 4%;background:var(--accent);transform:rotate(-5deg);animation:po-sway 7s ease-in-out infinite alternate;overflow:hidden}
 .po-art .b2{inset:38% 2% 4% 40%;background:var(--surface);transform:rotate(4deg);animation:po-sway 9s ease-in-out infinite alternate-reverse;padding:1rem;display:grid;align-content:center}
-.po-art .b1 span{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--font-heading);font-weight:800;font-size:clamp(8rem,22vw,15rem);line-height:1;color:var(--accent-text)}
 @keyframes po-sway{from{translate:0 0}to{translate:0 -12px}}
-.po-star{position:absolute;right:0;top:0;width:36%;animation:ed-spin 18s linear infinite}
-@keyframes ed-spin{to{transform:rotate(360deg)}}
+.po-star{position:absolute;right:0;top:0;width:36%;animation:po-spin 18s linear infinite}
+@keyframes po-spin{to{transform:rotate(360deg)}}
 .po-star polygon{fill:var(--secondary);stroke:var(--ink);stroke-width:3}
 .po-star text{font-family:var(--font-heading);font-weight:800;font-size:17px;fill:var(--ink);text-anchor:middle}
 .po-bandwrap{overflow:hidden;padding:1.2rem 0}
@@ -298,8 +292,10 @@ details{border-bottom:3px solid var(--ink)}
       const a = (i * Math.PI) / 12;
       return `${(50 + Math.cos(a) * r).toFixed(1)},${(50 + Math.sin(a) * r).toFixed(1)}`;
     }).join(" ");
-    const word = doc.content.cta.split(/\s+/).slice(0, 2);
-    return `<section class="po-hero" id="top"><div class="wrap"><div>${body.h}${body.rest}</div><div class="po-art" aria-hidden="true"><div class="block b1"><span>${esc(doc.brand.name.slice(0, 1).toUpperCase())}</span></div><div class="block b2">${mini("bars", hash(doc.brand.name))}</div><svg class="po-star" viewBox="0 0 100 100"><polygon points="${pts}"/><text x="50" y="${word.length > 1 ? 47 : 56}">${esc(word[0] ?? "")}</text>${word[1] ? `<text x="50" y="65">${esc(word[1])}</text>` : ""}</svg></div></div></section>`;
+    // The sticker holds the whole action when it is a word or two, and its verb when it is longer, so it never stops on "a" or "the".
+    const words = doc.content.cta.split(/\s+/);
+    const word = words.length <= 2 ? words : words.slice(0, 1);
+    return `<section class="po-hero" id="top"><div class="wrap"><div>${body.h}${body.rest}</div><div class="po-art"><div class="block b1">${photo(doc, "detail", artPlate(doc, 1, 4, 4, `${doc.brand.name} artwork`), { eager: true })}</div><div class="block b2" aria-hidden="true">${mini("bars", hash(doc.brand.name))}</div><svg class="po-star" viewBox="0 0 100 100" aria-hidden="true"><polygon points="${pts}"/><text x="50" y="${word.length > 1 ? 47 : 56}">${esc(word[0] ?? "")}</text>${word[1] ? `<text x="50" y="65">${esc(word[1])}</text>` : ""}</svg></div></div></section>`;
   },
   band: (doc) => `<div class="po-bandwrap"><div class="po-band" role="group" aria-label="Highlights">${marquee(titles(doc), "★")}</div></div>`,
   features: (doc) =>
@@ -471,7 +467,7 @@ body:has(.ci-hero) .nav{position:absolute;inset:0 0 auto;background:transparent;
 body:has(.ci-hero) .nav .links{color:rgba(255,255,255,.85)}
 body:has(.ci-hero) .nav .links a:hover{color:#fff}
 body:has(.ci-hero).ln2 .nav .wrap{background:rgba(20,17,15,.5);border-color:rgba(255,255,255,.22)}
-body:has(.ci-hero) .nav .btn-primary{background:#fff;color:#111}body:has(.ci-hero) .nav .logo{color:#fff;--bg:#14110f}body:has(.ci-hero) .nav .logo.lt3{background:#fff;color:#111;--bg:#fff}
+body:has(.ci-hero) .nav .btn-primary{background:#fff;color:#111}
 .ci-hero{position:relative;min-height:min(100svh,58rem);display:grid;align-items:end;color:#fff;overflow:hidden;isolation:isolate;background:#14110f}
 .ci-bg{position:absolute;inset:0;z-index:-2;animation:ci-zoom 16s cubic-bezier(.2,.6,.2,1) both}
 .ci-bg .plate{opacity:.55}

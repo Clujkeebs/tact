@@ -5,6 +5,7 @@ import { getSeoPage, seoPath } from "@/content/seo-pages";
 import { breadcrumbSchema, breadcrumbs, faqSchema } from "@/lib/seo";
 import { Breadcrumbs } from "./breadcrumbs";
 import { isDemoTool } from "@/lib/demo-tools";
+import { PLANS } from "@/lib/plans";
 import { LiveDemo } from "./live-demo";
 import { JsonLd } from "./json-ld";
 import { PostCard } from "./article";
@@ -29,7 +30,7 @@ export function SeoLanding({ page }: { page: SeoPage }) {
             <Breadcrumbs items={crumbs} />
             <div className="mt-8 grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
               <div>
-                <p className="eyebrow">{page.eyebrow}</p>
+                <p className="eyebrow">{page.eyebrow.replaceAll(" · ", ": ")}</p>
                 <h1 className="mt-3 max-w-3xl font-heading text-4xl tracking-tight sm:text-5xl">
                   {page.h1}
                 </h1>
@@ -37,21 +38,20 @@ export function SeoLanding({ page }: { page: SeoPage }) {
                 <div className="mt-7 flex flex-col gap-3 sm:flex-row">
                   <Link href="/login?next=/dashboard" className="btn-primary">
                     Get a free key
-                    <span aria-hidden="true">→</span>
                   </Link>
                   <Link href={`/docs#${page.tool}`} className="btn-ghost">
                     Read the {page.tool} docs
                   </Link>
                 </div>
-                <p className="mt-4 font-mono text-[11px] uppercase tracking-wide text-muted">
-                  50 free calls · no card · MCP + REST
+                <p className="mt-4 text-sm text-muted">
+                  {PLANS.free.callsPerMonth} free calls a month. No card. MCP and REST.
                 </p>
               </div>
 
               <div className="card overflow-hidden">
                 <div className="flex items-center justify-between border-b border-line/40 px-4 py-2.5">
-                  <span className="font-mono text-[10px] uppercase tracking-wide text-muted">Endpoint</span>
-                  <span className="rounded-full border border-line/50 px-2 py-0.5 font-mono text-[9px] uppercase tracking-wide text-accent">
+                  <span className="text-[13px] font-medium text-muted">Endpoint</span>
+                  <span className="rounded-full border border-line/50 px-2 py-0.5 font-mono text-[11px] text-accent">
                     POST
                   </span>
                 </div>
@@ -84,10 +84,10 @@ export function SeoLanding({ page }: { page: SeoPage }) {
                 <div>
                   <p className="eyebrow">Try it</p>
                   <h2 id="try-heading" className="mt-2 font-heading text-2xl tracking-tight">
-                    Run the {page.label.toLowerCase()} now — no key, no sign-up.
+                    Run the {page.label.toLowerCase()} now. No key, no sign-up.
                   </h2>
                 </div>
-                <p className="font-mono text-[10px] uppercase tracking-wide text-muted">free · rate-limited per IP</p>
+                <p className="text-xs text-muted">Free. Rate limited per IP address.</p>
               </div>
               <LiveDemo only={page.tool} />
             </div>
@@ -110,8 +110,8 @@ export function SeoLanding({ page }: { page: SeoPage }) {
               </ul>
             </div>
             <figure className="overflow-hidden rounded-card border border-line/40">
-              <figcaption className="border-b border-line/40 bg-surface/60 px-4 py-2 font-mono text-[10px] uppercase tracking-wide text-muted">
-                {page.example.title}
+              <figcaption className="border-b border-line/40 bg-surface/60 px-4 py-2.5 text-[13px] font-medium text-muted">
+                {page.example.title.replaceAll(" · ", ", ")}
               </figcaption>
               <pre tabIndex={0} className="max-h-[430px] overflow-auto bg-background/80 p-4 font-mono text-[11.5px] leading-relaxed text-ink/85">
                 <code>{page.example.code}</code>
@@ -145,18 +145,16 @@ export function SeoLanding({ page }: { page: SeoPage }) {
                     <ul className="mt-4 space-y-2 text-sm leading-relaxed text-muted">
                       {section.bullets.map((bullet) => (
                         <li key={bullet} className="flex gap-3">
-                          <span className="mt-[3px] text-accent" aria-hidden="true">
-                            —
-                          </span>
+                          <span className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-accent" aria-hidden="true" />
                           <span>{bullet}</span>
                         </li>
                       ))}
                     </ul>
                   ) : null}
                   {section.links ? (
-                    <p className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+                    <p className="mt-2 flex flex-wrap gap-x-4 text-sm">
                       {section.links.map((entry) => (
-                        <Link key={entry.href} href={entry.href} className="text-accent link-underline">
+                        <Link key={entry.href} href={entry.href} className="inline-flex min-h-10 items-center text-accent link-underline">
                           {entry.text}
                         </Link>
                       ))}
@@ -178,11 +176,11 @@ export function SeoLanding({ page }: { page: SeoPage }) {
                     Go deeper before you ship.
                   </h2>
                 </div>
-                <Link href="/blog" className="text-sm text-accent link-underline">
+                <Link href="/blog" className="inline-flex min-h-10 items-center text-sm text-accent link-underline">
                   All posts
                 </Link>
               </div>
-              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              <div className={`mt-6 grid gap-4 ${posts.length > 1 ? "sm:grid-cols-2" : "max-w-2xl"}`}>
                 {posts.map((post) => (
                   <PostCard key={post.slug} post={post} />
                 ))}
@@ -206,9 +204,9 @@ export function SeoLanding({ page }: { page: SeoPage }) {
             <div className="divide-y divide-line/30 border-y border-line/30">
               {page.faqs.map((faq) => (
                 <details key={faq.q} className="group py-4">
-                  <summary className="flex cursor-pointer list-none items-start justify-between gap-4 text-sm font-medium text-ink">
+                  <summary className="-my-2 flex min-h-10 cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-ink">
                     {faq.q}
-                    <span className="mt-0.5 font-mono text-muted transition group-open:rotate-45" aria-hidden="true">
+                    <span className="font-mono text-muted transition group-open:rotate-45" aria-hidden="true">
                       +
                     </span>
                   </summary>
@@ -230,7 +228,7 @@ export function SeoLanding({ page }: { page: SeoPage }) {
                     href={seoPath(sibling.slug)}
                     className="card group flex flex-col p-5 transition hover:border-line/70"
                   >
-                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">{sibling.eyebrow}</p>
+                    <p className="meta">{sibling.eyebrow.replaceAll(" · ", ": ")}</p>
                     <h3 className="mt-2 font-heading text-lg tracking-tight group-hover:text-accent">
                       {sibling.h1}
                     </h3>
@@ -249,7 +247,7 @@ export function SeoLanding({ page }: { page: SeoPage }) {
               Give your agent this decision in one call.
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm text-muted">
-              50 free calls, every tool, REST and MCP. No card, no sales call.
+              {PLANS.free.callsPerMonth} free calls a month on every tool. No card, no sales call.
             </p>
             <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
               <Link href="/login?next=/dashboard" className="btn-primary">

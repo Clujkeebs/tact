@@ -22,7 +22,7 @@ export async function POST(request: Request) {
           ok: false,
           error: {
             code: "key_exists",
-            message: "You already have an active key. Rotate it to get a new one — the old key stops working immediately.",
+            message: "You already have an active key. Rotate it to get a new one. The old key stops working immediately.",
             masked: displayKey(active[0]),
           },
         },

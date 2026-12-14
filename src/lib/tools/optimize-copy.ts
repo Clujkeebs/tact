@@ -138,6 +138,9 @@ export function deterministicVariants(input: Input): Variant[] {
   return variants;
 }
 
+/** How long a formula-built result is served from cache. Model-written results keep the tool's own lifetime. */
+export const FORMULA_CACHE_SECONDS = 600;
+
 export async function optimizeCopy(
   input: Input,
   options: { allowLlm?: boolean } = {},
@@ -146,9 +149,10 @@ export async function optimizeCopy(
   tokensIn: number;
   tokensOut: number;
   model: string | null;
+  cacheTtlSeconds?: number;
 }> {
   const deterministic = deterministicVariants(input);
-  const llm = options.allowLlm === false ? null : await generateCopyWithLlm({
+  const outcome = options.allowLlm === false ? null : await generateCopyWithLlm({
     kind: input.kind,
     product: input.product,
     audience: input.audience,
@@ -161,6 +165,7 @@ export async function optimizeCopy(
     count: input.count,
     frameworks: input.frameworks?.length ? input.frameworks : FRAMEWORKS,
   });
+  const llm = outcome?.status === "ok" ? outcome.result : null;
 
   const variants: Variant[] = [];
   const seen = new Set<string>();
@@ -181,7 +186,11 @@ export async function optimizeCopy(
   const notes: string[] = [];
   if (!llm) {
     notes.push(
-      "Claude is not configured on this deployment, so these are formula-built variants. Set ANTHROPIC_API_KEY for bespoke copy.",
+      // A configured model that failed is a different fact from no model at all,
+      // and telling the caller to set a key that is already set sends them the wrong way.
+      outcome?.status === "failed"
+        ? "The copy model did not return usable variants for this call, so these are formula-built variants."
+        : "Claude is not configured on this deployment, so these are formula-built variants. Set ANTHROPIC_API_KEY for bespoke copy.",
     );
   }
   notes.push("Every claim must be true: replace any proof or number with a real, defensible one before publishing.");
@@ -222,5 +231,9 @@ export async function optimizeCopy(
     tokensIn: llm?.tokensIn ?? 0,
     tokensOut: llm?.tokensOut ?? 0,
     model: llm?.model ?? null,
+    // Formula variants are kept for ten minutes, long enough that a repeated
+    // call is free and short enough that a model key set today, or a model call
+    // that failed once, is not answered with formulas for the next week.
+    ...(llm ? {} : { cacheTtlSeconds: FORMULA_CACHE_SECONDS }),
   };
 }

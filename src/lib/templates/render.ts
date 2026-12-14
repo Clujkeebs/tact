@@ -1,5 +1,5 @@
 import { DIRECTIONS, sectionCss, sectionSource, type Direction, type SectionPart } from "./directions";
-import { brandLockup, brandMarkBody, layoutClasses, pageLayout } from "./identity";
+import { layoutClasses, pageLayout, wordmarkStyle } from "./identity";
 import { artPlate, esc, glyph, MARQUEE_CSS, MINI_CSS, PHOTO_CSS, imageFor, photo, PLATE_CSS, WINDOW_CSS, windowMock, marquee, mini, withAssetBase } from "./parts";
 import type { DirectionId, PageDoc, SectionId } from "./types";
 
@@ -55,6 +55,8 @@ function borrowed(doc: PageDoc): string {
 function css(doc: PageDoc): string {
   const r = doc.style.roles;
   const [control, card] = RADIUS[doc.style.radius];
+  // The footer that sets the name large fits it to the width: .72em a letter is the widest of the heading faces.
+  const nameFit = (Math.max(1, Array.from(doc.brand.name).length) * 0.72).toFixed(2);
   return `:root{--bg:${r.background};--surface:${r.surface};--border:${r.border};--text:${r.text};--muted:${r.textMuted};--accent:${r.accent};--accent-text:${r.accentText};--secondary:${r.secondary};--font-heading:${doc.style.fonts.headingStack};--font-body:${doc.style.fonts.bodyStack};--r-control:${control};--r-card:${card};color-scheme:${doc.style.scheme}}
 *{box-sizing:border-box;margin:0}
 html{-webkit-text-size-adjust:100%;overflow-x:clip}
@@ -88,20 +90,18 @@ p{text-wrap:pretty}
 @media(min-width:720px){.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.split{grid-template-columns:1.05fr .95fr;align-items:center}}
 .nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
 .nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:4.25rem}
-.brand{display:flex;align-items:center;gap:.6rem;font-family:var(--font-heading);font-weight:700;font-size:1.15rem;text-decoration:none}
-.logo{width:1.75rem;height:1.75rem;flex:none;color:var(--accent);overflow:visible}
-.logo.lt1{color:var(--text)}
-.logo.lt2{color:var(--secondary)}
-.logo.lt3{width:2rem;height:2rem;padding:.38rem;border-radius:calc(var(--r-control) / 2 + 5px);background:var(--accent);color:var(--accent-text);--bg:var(--accent)}
-.bw1{text-transform:uppercase;letter-spacing:.14em;font-size:.92rem;font-weight:600}
-.bw2{text-transform:lowercase;letter-spacing:-.02em;font-size:1.25rem}
-.bw3{font-family:var(--font-body);font-weight:800;letter-spacing:-.03em}
-.bw4{font-weight:500;font-size:1.25rem;letter-spacing:-.01em}
-.bw5::after{content:".";color:var(--accent);margin-left:-.5rem}
+.brand{display:inline-block;--bs:1.3rem;font-family:var(--font-heading);font-size:var(--bs);font-weight:700;letter-spacing:-.02em;text-decoration:none;font-synthesis:none}
+.bw1{--bs:1rem;font-weight:600;text-transform:uppercase;letter-spacing:.16em;margin-right:-.16em}
+.bw2{--bs:1.45rem;text-transform:lowercase;letter-spacing:-.025em}
+.bw3{font-family:var(--font-body);font-weight:600;letter-spacing:-.025em}
+.bw4{--bs:1.45rem;font-weight:500;letter-spacing:-.015em}
+.bw5{--bs:1rem;font-family:var(--font-body);font-weight:600;text-transform:uppercase;letter-spacing:.08em;margin-right:-.08em}
 .nav .btn{min-height:2.4rem;padding:.5rem 1.05rem;font-size:.92rem;white-space:nowrap;flex:none}
 .nav .brand{white-space:nowrap;min-width:0}
+.footer .brand,.side .brand{color:var(--text)}
+.side .brand{line-height:1.25}
 .cta-s{display:none}
-@media(max-width:480px){.nav .wrap{gap:.5rem}.nav .brand{font-size:.98rem;gap:.4rem;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - .9rem),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - .9rem),transparent)}.nav .brand .logo{flex:none;width:1.5rem;height:1.5rem}.nav .btn{padding:.4rem .7rem;font-size:.78rem;min-height:2.2rem}.ln2 .nav .wrap{padding-inline:.8rem .4rem}.cta-l{display:none}.cta-s{display:inline}}
+@media(max-width:480px){.nav .wrap{gap:.5rem}.nav .brand{font-size:calc(var(--bs) * .86);overflow:hidden;padding-right:.9rem;margin-right:-.5rem;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - .9rem),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - .9rem),transparent)}.nav .btn{padding:.4rem .7rem;font-size:.78rem;min-height:2.2rem}.cta-l{display:none}.cta-s{display:inline}}
 .links{display:none;gap:1.75rem;font-size:.95rem;color:var(--muted)}
 .links a{text-decoration:none}
 @media(min-width:820px){.links{display:flex}}
@@ -114,12 +114,6 @@ p{text-wrap:pretty}
 .icon .glyph{width:1.3rem;height:1.3rem}
 .icon{width:2.4rem;height:2.4rem;border-radius:var(--r-control);background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);display:grid;place-items:center;font-weight:700;margin-bottom:1rem}
 .step-n{font-family:var(--font-heading);font-size:2.2rem;color:var(--accent);line-height:1}
-.visual{border-radius:var(--r-card);border:1px solid var(--border);background:linear-gradient(160deg,var(--surface),color-mix(in srgb,var(--accent) 10%,var(--surface)));padding:1.25rem;min-height:18rem}
-.visual .bar{height:.7rem;border-radius:999px;background:color-mix(in srgb,var(--text) 12%,transparent);margin:.7rem 0}
-.visual .bar.a{background:var(--accent);width:62%}.visual .bar.b{width:84%}.visual .bar.c{width:45%}
-.visual .row{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem;margin-top:1.25rem}
-.visual .tile{height:5.5rem;border-radius:min(var(--r-card),18px);background:color-mix(in srgb,var(--text) 7%,transparent);border:1px solid var(--border)}
-.visual .tile.on{background:color-mix(in srgb,var(--accent) 22%,transparent)}
 .tier{display:flex;flex-direction:column}
 .tier.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .price{font-family:var(--font-heading);font-size:2.6rem;margin:.6rem 0 .2rem}
@@ -160,7 +154,6 @@ details p{margin-top:.6rem;color:var(--muted)}
 .side a{display:block;padding:.5rem .6rem;border-radius:var(--r-control);color:var(--muted);text-decoration:none}
 .side a.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--text)}
 .main{padding:2rem clamp(1rem,3vw,2.5rem)}
-.kpi{font-family:var(--font-heading);font-size:2rem;margin-top:.3rem}
 .footer{padding:3.5rem 0;border-top:1px solid var(--border);font-size:.95rem;color:var(--muted)}
 .footer .wrap{display:grid;gap:2rem}
 @media(min-width:720px){.footer .wrap{grid-template-columns:2fr 1fr 1fr}}
@@ -185,7 +178,9 @@ ${borrowed(doc)}
 .ln3 .nav .links{margin-left:auto}.ln3 .nav .btn{background:transparent;color:inherit;border-color:currentColor}
 }
 .ln2 .nav{top:.75rem;border-bottom:0;background:none;backdrop-filter:none}
-.ln2 .nav .wrap{min-height:3.6rem;padding-inline:1.1rem .6rem;border:1px solid var(--border);border-radius:999px;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(12px)}
+.ln2 .nav .wrap{min-height:3.6rem;padding-inline:1.5rem .6rem;border:1px solid var(--border);border-radius:999px;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(12px)}
+.ln2 .nav .btn{border-radius:999px}
+@media(max-width:480px){.ln2 .nav .wrap{padding-inline:1.1rem .5rem}}
 @media(min-width:960px){
 .lh1 :is(.pr-hero,.or-hero,.bp-hero,.at-hero)>.wrap>:first-child{order:2}
 .lh2 :is(.pr-hero,.bp-hero)>.wrap{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}
@@ -208,7 +203,7 @@ ${borrowed(doc)}
 .lc3 .final{background:transparent;color:var(--text)}.lc3 .final::before{display:none}.lc3 .final :is(.lede,.note){color:var(--muted)}.lc3 .final .form input{background:var(--bg);border-color:var(--border);color:var(--text)}.lc3 .final .form input::placeholder{color:var(--muted)}.lc3 .final .btn-primary{background:var(--accent);color:var(--accent-text)}.lc3 .final h2{font-size:clamp(2.4rem,7vw,5.5rem);letter-spacing:-.04em;max-width:16ch;margin-inline:auto}
 .lo1 .footer>.wrap{grid-template-columns:1fr;justify-items:center;text-align:center;gap:1.25rem}.lo1 .footer nav{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;justify-content:center}.lo1 .footer p{margin-inline:auto}
 .lo2 .footer{overflow:hidden;padding-bottom:0}
-.lo2 .footer::after{content:attr(data-name);display:block;margin-top:3rem;font-family:var(--font-heading);font-weight:700;font-size:clamp(3.5rem,15vw,13rem);line-height:.8;letter-spacing:-.05em;white-space:nowrap;text-align:center;color:color-mix(in srgb,var(--text) 10%,transparent);transform:translateY(12%)}
+.lo2 .footer::after{content:attr(data-name);display:block;margin-top:3rem;font-family:var(--font-heading);font-weight:700;font-size:min(13rem,15vw,calc((100vw - 3rem)/${nameFit}));line-height:.8;letter-spacing:-.05em;white-space:nowrap;text-align:center;color:color-mix(in srgb,var(--text) 10%,transparent);transform:translateY(12%)}
 .lo3 .footer{background:var(--text);color:color-mix(in srgb,var(--bg) 72%,var(--text));border-top:0}.lo3 .footer .brand{color:var(--bg)}.lo3 .footer a:hover{color:var(--bg)}
 .lp1 .ph img{object-position:30% 50%}.lp2 .ph img{object-position:70% 40%}
 .mq-band{padding-block:clamp(2.5rem,6vw,5rem);border-block:1px solid var(--border)}
@@ -223,29 +218,11 @@ ${borrowed(doc)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto}}`;
 }
 
-/** The page's logo mark: drawn from the brand's seed, or from its name when it has none. */
-export function logoSvg(doc: PageDoc): string {
-  const seed = doc.brand.seed ?? doc.brand.name;
-  const letter = doc.brand.name.replace(/[^A-Za-z0-9]/g, "").slice(0, 1).toUpperCase() || "A";
-  return `<svg class="logo lt${brandLockup(seed).tone}" viewBox="0 0 64 64" fill="currentColor" aria-hidden="true">${brandMarkBody(seed, letter)}</svg>`;
-}
-
-/** The same mark as a standalone SVG file, with the page's colours written in. */
-export function logoFile(doc: PageDoc): string {
-  const seed = doc.brand.seed ?? doc.brand.name;
-  const letter = doc.brand.name.replace(/[^A-Za-z0-9]/g, "").slice(0, 1).toUpperCase() || "A";
-  const r = doc.style.roles;
-  const tone = brandLockup(seed).tone;
-  const color = tone === 1 ? r.text : tone === 2 ? r.secondary : r.accent;
-  const body = brandMarkBody(seed, letter)
-    .split("var(--bg)")
-    .join(r.background)
-    .replace(/ style="font-family:var\(--font-heading\)"/g, ` font-family="${esc(doc.style.fonts.headingStack)}"`);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="${color}" color="${color}" role="img" aria-label="${esc(doc.brand.name)} logo">${body}</svg>`;
-}
-
-const mark = logoSvg;
-const brandClass = (doc: PageDoc) => `brand bw${brandLockup(doc.brand.seed ?? doc.brand.name).word}`;
+/**
+ * The brand is the name set in type: one of six wordmark settings, chosen from
+ * the brand's seed, or from its name when it has none. A page carries no logo.
+ */
+const brandClass = (doc: PageDoc) => `brand bw${wordmarkStyle(doc.brand.seed ?? doc.brand.name)}`;
 
 function heading(level: 2 | 3, text: string): string {
   return `<h${level}>${esc(text)}</h${level}>`;
@@ -272,7 +249,7 @@ function emailForm(doc: PageDoc, label = doc.content.cta): string {
 
 const SECTIONS: Record<SectionId, (doc: PageDoc) => string> = {
   nav: (doc) =>
-    `<header class="nav"><div class="wrap"><a class="${brandClass(doc)}" href="#top">${mark(doc)}${esc(doc.brand.name)}</a><nav class="links" aria-label="Main"><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav>${navCta(doc)}</div></header>`,
+    `<header class="nav"><div class="wrap"><a class="${brandClass(doc)}" href="#top">${esc(doc.brand.name)}</a><nav class="links" aria-label="Main"><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav>${navCta(doc)}</div></header>`,
   hero: (doc) => dir(doc).hero(doc, heroBody(doc, "actions")),
   hero_split: (doc) => dir(doc).hero(doc, heroBody(doc, "actions")),
   hero_form: (doc) => dir(doc).hero(doc, heroBody(doc, "form")),
@@ -321,7 +298,7 @@ const SECTIONS: Record<SectionId, (doc: PageDoc) => string> = {
       .join("")}</tbody></table></div></div></section>`;
   },
   quote: () =>
-    `<section class="section rv quote center" aria-label="Customer quote"><div class="wrap"><figure><blockquote>“Add a real customer quote here — one specific result, in their words.”</blockquote><figcaption><span class="placeholder">Name, role, company</span></figcaption></figure></div></section>`,
+    `<section class="section rv quote center" aria-label="Customer quote"><div class="wrap"><figure><blockquote>“Add a real customer quote here: one specific result, in their words.”</blockquote><figcaption><span class="placeholder">Name, role, company</span></figcaption></figure></div></section>`,
   faq: (doc) =>
     `<section class="section rv" id="faq"><div class="wrap narrow"><p class="eyebrow">FAQ</p>${heading(2, "Questions, answered")}<div style="margin-top:2rem">${doc.content.faqs
       .map((x) => `<details><summary>${esc(x.q)}</summary><p>${esc(x.a)}</p></details>`)
@@ -338,7 +315,7 @@ const SECTIONS: Record<SectionId, (doc: PageDoc) => string> = {
       .map((item) => `<div class="card">${heading(3, item.title)}<p class="muted" style="margin-top:.5rem">${esc(item.body)}</p></div>`)
       .join("")}</div></div></section>`,
   product: (doc) =>
-    `<section class="hero" id="top"><div class="wrap grid split"><div><div class="media">${photo(doc, "detail", artPlate(doc, 20, 4, 3, `${doc.content.product.name} photo`), { eager: true })}</div><div class="thumbs" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div><div><p class="eyebrow">${esc(doc.brand.name)}</p><h1>${esc(doc.content.product.name)}</h1><p class="price">${esc(doc.content.product.price)}</p><p class="lede">${esc(doc.content.product.detail)}</p><div class="actions"><a class="btn btn-primary" href="#start">Add to cart — ${esc(doc.content.product.price)}</a></div><p class="note">${esc(doc.content.reassurance)}</p><ul class="ticks">${doc.content.features
+    `<section class="hero" id="top"><div class="wrap grid split"><div><div class="media">${photo(doc, "detail", artPlate(doc, 20, 4, 3, `${doc.content.product.name} photo`), { eager: true })}</div><div class="thumbs" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div><div><p class="eyebrow">${esc(doc.brand.name)}</p><h1>${esc(doc.content.product.name)}</h1><p class="price">${esc(doc.content.product.price)}</p><p class="lede">${esc(doc.content.product.detail)}</p><div class="actions"><a class="btn btn-primary" href="#start">Add to cart · ${esc(doc.content.product.price)}</a></div><p class="note">${esc(doc.content.reassurance)}</p><ul class="ticks">${doc.content.features
       .slice(0, 3)
       .map((x) => `<li>${esc(x.title)}</li>`)
       .join("")}</ul></div></div></section>`,
@@ -371,7 +348,7 @@ const SECTIONS: Record<SectionId, (doc: PageDoc) => string> = {
       .map((x) => `<article class="card"><div class="icon" aria-hidden="true">${glyph(x.title, 0)}</div>${heading(3, x.title)}<p class="muted" style="margin-top:.4rem">${esc(x.body)}</p></article>`)
       .join("")}</div></div></section>`,
   dashboard: (doc) =>
-    `<div class="app" id="top"><aside class="side"><a class="${brandClass(doc)}" href="#top" style="margin-bottom:1.5rem">${mark(doc)}${esc(doc.brand.name)}</a><nav aria-label="App">${["Overview", "Activity", "Reports", "Team", "Settings"]
+    `<div class="app" id="top"><aside class="side"><a class="${brandClass(doc)}" href="#top" style="margin-bottom:1.5rem">${esc(doc.brand.name)}</a><nav aria-label="App">${["Overview", "Activity", "Reports", "Team", "Settings"]
       .map((x, i) => `<a href="#top"${i === 0 ? ' class="on" aria-current="page"' : ""}>${x}</a>`)
       .join("")}</nav></aside><main class="main"><div class="meta-row"><h1 style="font-size:2rem">Overview</h1><a class="btn btn-primary" href="#start">${esc(doc.content.cta)}</a></div><p class="muted" style="margin-top:.5rem">${esc(doc.content.subhead)}</p><div class="grid g4" style="margin-top:2rem">${doc.content.features
       .slice(0, 4)
@@ -392,7 +369,7 @@ const SECTIONS: Record<SectionId, (doc: PageDoc) => string> = {
       .map((x, i) => `<div class="card"><p class="step-n">0${i + 1}</p>${heading(2, x.title).replace("<h2>", '<h2 style="font-size:1.2rem;margin-top:.6rem">')}<p class="muted" style="margin-top:.4rem">${esc(x.body)}</p></div>`)
       .join("")}</div><div class="actions"><a class="btn btn-primary" href="#start">Get started now</a></div></div></section>`,
   footer: (doc) =>
-    `<footer class="footer" data-name="${esc(doc.brand.name)}"><div class="wrap"><div><a class="${brandClass(doc)}" href="#top">${mark(doc)}${esc(doc.brand.name)}</a><p style="margin-top:.8rem;max-width:30ch">${esc(doc.brand.tagline)}</p></div><nav aria-label="Company"><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav><nav aria-label="Legal"><a href="#start">Contact us</a><a href="#top">Privacy policy</a><a href="#top">Terms of service</a></nav></div><div class="wrap legal">© ${esc(doc.brand.name)}. Template by Tact.</div></footer>`,
+    `<footer class="footer" data-name="${esc(doc.brand.name)}"><div class="wrap"><div><a class="${brandClass(doc)}" href="#top">${esc(doc.brand.name)}</a><p style="margin-top:.8rem;max-width:30ch">${esc(doc.brand.tagline)}</p></div><nav aria-label="Company"><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav><nav aria-label="Legal"><a href="#start">Contact us</a><a href="#top">Privacy policy</a><a href="#top">Terms of service</a></nav></div><div class="wrap legal">© ${esc(doc.brand.name)}. Template by Tact.</div></footer>`,
 };
 
 /** Where root-relative pictures (the library's own photography) are served from. */
@@ -405,7 +382,7 @@ export function renderSections(input: PageDoc, assetBase = ASSET_BASE): string {
 
 /** A full, self-contained HTML document for the page. */
 export function renderPage(doc: PageDoc, options: { canonical?: string; assetBase?: string } = {}): string {
-  const title = `${doc.brand.name} — ${doc.brand.tagline}`;
+  const title = `${doc.brand.name} | ${doc.brand.tagline}`;
   const description = doc.content.subhead;
   const canonical = options.canonical ? `<link rel="canonical" href="${esc(options.canonical)}">` : "";
   // A page with a photograph shares with it, and fetches it before the stylesheet is parsed.

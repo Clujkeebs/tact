@@ -1,16 +1,42 @@
 /**
- * Studio workspace tools: MCP-only, unmetered, scoped to the key's account.
+ * Workspace tools: MCP-only, scoped to the key's account. All of them are free
+ * to call except `start`, which costs one call from the monthly quota.
  *
  * The MCP server registers them with these titles and descriptions, and
  * `llms.txt` lists them from the same catalogue, so an agent that reads either
- * front door sees the same tools.
+ * front door sees the same tools. The run loop (start, finish, setup,
+ * save_skill) comes first so it leads every list.
  */
 export const WORKSPACE_TOOL_CATALOGUE = [
+  {
+    name: "start",
+    title: "Start a task",
+    description:
+      "Call this first on every task the user gives you, small or large, before you read files or run anything. Pass the user's request exactly as they wrote it. One call returns the run: the user's rules, permissions and lessons from past runs, the skills to follow (theirs and Tact's), which of your installed servers, plugins and skills to use and what is missing, a plan with checks, and the definition of done. Then do the work and call finish. One call from the monthly quota.",
+  },
+  {
+    name: "finish",
+    title: "Finish a task",
+    description:
+      "Call this last on every run that start opened: when the work is done, and also when it failed, stopped part way or the user dropped it. Pass the run value from start, the outcome, the evidence (the check you ran and what it returned), what worked, what went wrong and its fix, and anything the user corrected. A done run with no evidence is recorded as unchecked and credits nothing. Report failures too: Tact keeps the problem and its fix, so the next start warns you before you repeat it. Safe to call twice. Free.",
+  },
+  {
+    name: "setup",
+    title: "Tell Tact what you have installed",
+    description:
+      "Once per client, and again when it changes: list your MCP servers (with tool names), skills, plugins and connectors. Tact maps them to what they can do, flags overlaps and gaps, tracks which ones actually get used, and routes each task to the right one in start. Until you call it, start cannot name your own tools. Call with no lists to read the saved setup. Free.",
+  },
+  {
+    name: "save_skill",
+    title: "Save a way of working as a skill",
+    description:
+      "Keep a repeatable way of doing a job (when to use it, the steps, the check) so start hands it back the next time the same kind of job comes up. Use it when the user likes how something was done or corrects how you do it. After a verified run that went well, finish returns a skill_draft you can pass straight in. Free; the number kept depends on the plan.",
+  },
   {
     name: "list_templates",
     title: "Browse the template library",
     description:
-      "Search Tact's 3,000+ audited page templates (every one graded A or B by audit_page) by page type, industry, style or text. Returns slugs to pass to create_project. Free.",
+      "Search Tact's audited page templates (every one graded A or B by audit_page) by page type, industry, style or text. Returns slugs to pass to create_project. Free.",
   },
   {
     name: "create_project",
@@ -51,24 +77,24 @@ export const WORKSPACE_TOOL_CATALOGUE = [
     name: "start_mission",
     title: "Start mission mode",
     description:
-      "Turn a goal (\"build a waitlist page for my coffee app\", \"find an MCP for Postgres\") into a short plan of concrete steps and get the first one, with the tools to call, the skills to follow and a check. Then do the step and call next_step: every reply is your next instruction, so you keep going until the mission is complete. Free.",
+      "Turn a goal (\"build a waitlist page for my coffee app\", \"find an MCP for Postgres\") into a short plan of concrete steps and get the first one, with the tools to call, the skills to follow and a check. Then do the step and call next_step: every reply is your next instruction, so you keep going until the mission is complete. start opens a mission for you when a task needs one; call this only to run a mission on its own. Free.",
   },
   {
     name: "next_step",
     title: "Report a step and get the next one",
     description:
-      "Pass the mission token, the outcome (done, failed, blocked, skipped), a one-line note, the skill ids you used and, on quality-gated steps, evidence (the audit_page grade or verify_fix verdict). Gated steps complete only at grade B or better or with no regression; below the bar you get the fixes and go again. Returns the next step, a retry with a different approach after a failure, a question for the user when blocked, or the final summary. Reported outcomes train skill ranking. Free.",
+      "Pass the mission token, the outcome (done, failed, blocked, skipped), a one-line note, the skill ids you used and, on gated steps, evidence: the audit_page grade or verify_fix verdict on page work, and on coding work proof (one line: the command you ran and what it printed). Gated steps complete only at grade B or better, with no regression, or with that proof; below the bar you get the fixes and go again. Returns the next step, a retry with a different approach after a failure, a question for the user when blocked, or the final summary. Reported outcomes train skill ranking. Free.",
   },
   {
     name: "find_skills",
     title: "Search the skills library",
     description:
-      "Search 200+ playbooks for design, copy, conversion, accessibility, performance, SEO, motion, brand, research, launch, app UI, docs, email, pricing, security, testing, deployment and every section of Tact's proven page layouts. Ranked by match and by how often agents reported each skill worked. Free.",
+      "Search the user's saved skills (source yours, ids starting my.) and the built-in playbooks. Coding work: debug, code, test, review, git, ops, docs and agent. Page work: design, copy, conversion, accessibility, performance, SEO, motion, brand, research, launch, app UI, email, pricing, security, deployment and every section of Tact's page layouts. Ranked by match and by how often each skill was reported to work, for this account first. Free.",
   },
   {
     name: "get_skill",
     title: "Read a skill",
-    description: "One skill's steps, the check that proves it worked, and the Tact tools it uses. Free.",
+    description: "One skill's steps, the check that proves it worked, and the tools it uses. Takes a built-in id or the id of a saved skill (my. ...). Free.",
   },
   {
     name: "find_mcp_servers",
@@ -104,18 +130,19 @@ export const WORKSPACE_TOOL_CATALOGUE = [
     name: "recall",
     title: "Read what Tact knows about the user",
     description:
-      "Call this first in every session. Returns a briefing of what Tact has learned about the person you work for: their rules, preferences, stack, brand facts, permissions and lessons from past mistakes, ranked for the task you describe. Apply it without being asked. Private to the account. Free.",
+      "Everything Tact has learned about the person you work for: their rules, preferences, stack, brand facts, design system, permissions and lessons from past mistakes, ranked for the task you describe. start already returns what applies to a task; call recall to read or search the rest. Apply it without being asked. Private to the account. Free.",
   },
   {
     name: "remember",
     title: "Remember something about the user",
     description:
-      "Save one thing worth knowing next time: a rule ('never use em dashes'), a preference, a stack choice, a brand fact, a permission (what you may do without asking), or a lesson (a mistake and what fixed it). Call it whenever the user states one or you find the cause of a failure. It appears in every future briefing. Free keeps 25, Pro 300, Builder 1,000. Free to call.",
+      "Save one thing worth knowing next time: a rule ('never use em dashes'), a preference, a stack choice, a brand fact, a permission (what you may do without asking), a lesson (a mistake and what fixed it), or a project's design system (fonts, colour roles, radius, voice). Call it whenever the user states one or you find the cause of a failure. start hands it back whenever it applies. Free keeps 25, Pro 300, Builder 1,000. Free to call.",
   },
   {
     name: "forget",
-    title: "Delete a memory",
-    description: "Delete one memory by id, or all of them. Use it when the user says something no longer applies. Free.",
+    title: "Delete a memory, a saved skill or a setup",
+    description:
+      "Delete one memory by id, or all of them. Pass skill to delete a saved skill (a my. id), or setup to delete a client's saved setup. Use it when the user says something no longer applies. Free.",
   },
   {
     name: "review_plan",
@@ -127,7 +154,7 @@ export const WORKSPACE_TOOL_CATALOGUE = [
     name: "export_rules",
     title: "Write the user's rules file",
     description:
-      "Turn everything Tact has learned about the user into the rules file your client reads on its own (CLAUDE.md, .cursor/rules, AGENTS.md, Windsurf or Copilot instructions): a working agreement plus their rules, permissions, lessons, preferences, stack and brand facts. For Claude Code it also returns a safe permission allowlist. Write it only with the user's go-ahead. Free.",
+      "Turn everything Tact has learned about the user into the rules file your client reads on its own (CLAUDE.md, .cursor/rules, AGENTS.md, Windsurf or Copilot instructions): a working agreement that opens with the start and finish loop, plus their rules, permissions, lessons, design system, preferences, stack and brand facts. For Claude Code it also returns a safe permission allowlist and two hooks that repeat the loop on every prompt and after a compaction. Write it only with the user's go-ahead. Free.",
   },
 ] as const;
 
@@ -140,3 +167,18 @@ export function workspaceToolMeta(name: WorkspaceToolName): { title: string; des
   if (!tool) throw new Error(`Unknown workspace tool: ${name}`);
   return { title: tool.title, description: tool.description };
 }
+
+/**
+ * Lean mode (`/mcp?tools=lean`): for people who watch what tool definitions
+ * cost their context. The server lists only these, in this order. `use` is not
+ * in the catalogue above because it exists only here: it runs every other tool
+ * by name, so nothing is out of reach.
+ */
+export const USE_TOOL = {
+  name: "use",
+  title: "Use any other Tact tool",
+  description:
+    "Runs any Tact tool that is not in your tool list, by name: next_step, recall, find_skills, review_plan, the design tools (design_page, audit_page, verify_fix and the rest), the Studio tools and the others. Pass tool and its arguments as input. The result, the limits and what counts as a call are the same as calling the tool directly. Pass help true to read a tool's description and input schema without running it. Call with no tool to list every tool by need. When a Tact response names a tool you do not have, call it here.",
+} as const;
+
+export const LEAN_TOOL_NAMES = ["start", "finish", "setup", "remember", "save_skill", USE_TOOL.name] as const;

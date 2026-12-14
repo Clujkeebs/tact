@@ -64,7 +64,7 @@ export const ANSWERS: GuidePage[] = [
         ["Design MCP server", "Decisions as JSON for this brief", "Yes, if it includes an audit tool"],
       ],
     },
-    tact: "Tact is an MCP server of this kind, hosted at {origin}/mcp. Its design tools return fonts, colour, layout, copy and imagery decisions as JSON, design_page composes a whole page specification from one brief, and audit_page scores the built page from 0 to 100 with prioritised fixes. It also coaches the agent beyond design: memory of your rules, plan review, missions with quality gates and checkpoints for long jobs.",
+    tact: "Tact is an MCP server of this kind, hosted at {origin}/mcp. It is the manager for your coding agent: start hands the agent your rules, your skills and the servers, plugins and connectors you have installed, with a plan and checks, and finish keeps the lesson for the next task. Its design tools return fonts, colour, layout, copy and imagery decisions as JSON, design_page composes a whole page specification from one brief, and audit_page scores the built page from 0 to 100 with prioritised fixes.",
     faqs: [
       {
         q: "Is an MCP server the same as an API?",
@@ -607,7 +607,7 @@ export const ANSWERS: GuidePage[] = [
         ["Agent stops to ask at every step", "No stated permissions", "List what it may do without asking"],
       ],
     },
-    tact: "Tact has tools for each of those points, all unmetered. start_mission turns a goal into steps with checks and next_step returns the next instruction until the job is complete, with quality gates on interface work. save_checkpoint and load_checkpoint carry state across compactions and sessions, context_budget plans what to drop when the window is full, and review_plan flags gaps before work begins.",
+    tact: "Tact has tools for each of those points. start opens a task with your rules, the lessons from past runs and a plan with checks, and finish records what happened so the next task begins with it. The rest are unmetered: start_mission turns a goal into steps with checks and next_step returns the next instruction until the job is complete, with quality gates on interface work. save_checkpoint and load_checkpoint carry state across compactions and sessions, context_budget plans what to drop when the window is full, and review_plan flags gaps before work begins.",
     faqs: [
       {
         q: "Is a bigger context window the answer?",
@@ -697,7 +697,7 @@ export const ANSWERS: GuidePage[] = [
     links: [
       { text: "Font pairing generator", href: "/font-pairing-generator" },
       { text: "pick_fonts in the docs", href: "/docs#pick_fonts" },
-      { text: "Logo maker", href: "/logo-maker" },
+      { text: "Logo coach", href: "/logo-coach" },
     ],
   }),
 
@@ -812,7 +812,7 @@ export const ANSWERS: GuidePage[] = [
         ["Any MCP client", "A memory tool on a server", "Account, shared across projects and clients"],
       ],
     },
-    tact: "Tact keeps a private memory for each account. The agent calls recall at the start of a session to get a briefing ranked for the task, remember whenever you state a rule or it finds the cause of a failure, and forget when something no longer applies. export_rules writes the same memory into CLAUDE.md, .cursor/rules, AGENTS.md, Windsurf or Copilot instructions, so the rules also work without the server.",
+    tact: "Tact keeps a private memory for each account. The agent calls start at the beginning of a task and gets the rules and lessons that apply to it, remember whenever you state a rule or it finds the cause of a failure, and forget when something no longer applies. finish adds what went wrong and what fixed it, so the lesson is read again instead of written down and lost. export_rules writes the same memory into CLAUDE.md, .cursor/rules, AGENTS.md, Windsurf or Copilot instructions, so the rules also work without the server.",
     faqs: [
       {
         q: "Why does my agent forget what I told it yesterday?",
@@ -945,7 +945,7 @@ export const ANSWERS: GuidePage[] = [
         ["Fits CI and backends", "Less naturally", "Yes"],
       ],
     },
-    tact: "Tact offers both over one account. The MCP endpoint is {origin}/mcp, and every design tool is also a plain HTTP endpoint under {origin}/api/v1 that takes JSON and returns JSON in the same envelope. The Studio, mission, checkpoint and memory tools are MCP tools. An OpenAPI document and llms.txt describe the REST side.",
+    tact: "Tact offers both over one account. The MCP endpoint is {origin}/mcp, and every design tool is also a plain HTTP endpoint under {origin}/api/v1 that takes JSON and returns JSON in the same envelope. The run loop (start, finish, setup and save_skill) and the Studio, mission, checkpoint and memory tools are MCP only. An OpenAPI document and llms.txt describe the REST side.",
     faqs: [
       {
         q: "Is MCP slower than REST?",

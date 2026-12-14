@@ -116,7 +116,7 @@ export function buildOpenApi(baseUrl: string): OpenApiDocument {
     info: {
       title: "Tact API",
       version: TOOL_VERSION,
-      description: `Design and conversion intelligence for AI agents. ${TOOL_LIST.length} tools return structured JSON for fonts, colour, copy, imagery, layout and CRO audits. Authenticate with \`Authorization: Bearer tct_live_...\`. The same capabilities are served over MCP at \`/api/mcp\`.`,
+      description: `The REST door to Tact, the manager for your coding agent. It serves the ${TOOL_LIST.length} design tools as structured JSON: fonts, colour, copy, imagery, layout and page audits. The run loop (start, finish, setup, save_skill), memory, skills and missions are MCP only, at \`/mcp\`. Authenticate with \`Authorization: Bearer tct_live_...\`.`,
       license: { name: "Proprietary" },
     },
     servers: [{ url: base, description: "Tact deployment" }],

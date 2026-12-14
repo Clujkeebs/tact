@@ -61,20 +61,20 @@ Swap the host once a custom domain is connected.
 
 These are under 280 characters, and every claim is true today. Rotate three at a time. Keep the winner, replace the loser weekly.
 
-**A: Taste**
-> Your coding agent can build a page. Tact MCP gives it taste: real font pairs, WCAG-checked palettes, proven layouts and a CRO audit, as JSON it applies directly. 50 free calls, no card.
+**A: Rules** (the tracking tag stays `utm_content=taste`)
+> Your coding agent forgets your rules after a few compactions. Tact MCP hands them back on every task, with the skills that apply, the tools to use and a plan with checks. One MCP server. 50 free calls a month, no card.
 
 **B: Mission mode**
-> Give your agent a goal. Tact MCP plans it, hands over one checked step at a time, and keeps it going until the job is done, asking you only when it's stuck. Mission mode + 200+ skills. Free to start.
+> Give your agent a goal. Tact MCP plans it and hands over one checked step at a time. Each coding plan has a step that counts as done only with the command that was run and what it printed. Free to start.
 
 **C: Skills**
-> 200+ playbooks your coding agent can call mid-task: headlines, pricing pages, contrast fixes, launch checklists, SEO, motion. One MCP. Works in Claude Code and Cursor. 50 free calls.
+> Installed skills that never fire? Tact MCP picks the ones that apply to the task and hands them to your coding agent at the start, from its library and from the ones you saved. Works in Claude Code, Codex and any MCP client. 50 free calls a month.
 
 **D: MCP research**
-> Agent missing a capability? Tact MCP searches the official MCP Registry live and checks every server (active, source code, endpoint, recent updates) before recommending one. Plus design and copy tools. Free to start.
+> Dozens of MCP servers loaded and no idea which earn their place? Tact MCP records what you have installed and tells your agent which to use for the task. It can also search the official MCP Registry and check a server before recommending it. Free to start.
 
 **E: Builder push (pricing link)**
-> Ship landing pages with your agent that actually convert. Tact MCP: design, copy, audits and mission mode in one MCP. Builder plan for people who ship weekly.
+> Make your coding agent do the job your way, every time. Tact MCP: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time. Builder plan for people who ship weekly.
 
 Don't claim user counts, revenue, testimonials or "the best". Ads with invented proof get rejected, and the site's own rules forbid it.
 

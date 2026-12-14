@@ -5,8 +5,13 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import brand from "../src/data/brand.generated.json";
 import { ogHeadingFontPath } from "../src/lib/brand-fonts";
+import { PLANS } from "../src/lib/plans";
+import { SITE_TAGLINE } from "../src/lib/seo";
 
 const size = { width: 1200, height: 630 };
+
+/** What Tact keeps in front of the agent. One line, read at thumbnail size. */
+const PROMISE = ["Rules.", "Skills.", "Tools.", "Lessons."];
 
 /**
  * Renders the shared social card to `public/opengraph-image.png` (npm run og).
@@ -73,24 +78,27 @@ function opengraphImage() {
         <div style={{ display: "flex", flexDirection: "column", position: "relative" }}>
           <div
             style={{
-              fontSize: 18,
-              color: roles.textMuted,
-              letterSpacing: "0.12em",
+              fontSize: 20,
+              color: roles.accent,
+              letterSpacing: "0.14em",
               textTransform: "uppercase",
             }}
           >
-            The coach for coding agents
+            {SITE_TAGLINE}
           </div>
           <div
             style={{
-              marginTop: 18,
-              fontSize: 78,
-              lineHeight: 1.02,
+              marginTop: 20,
+              display: "flex",
+              flexDirection: "column",
+              fontSize: 84,
+              lineHeight: 1.04,
               letterSpacing: "-0.03em",
-              maxWidth: 900,
             }}
           >
-            Bring any model. Tact makes it your agent.
+            {/* Broken by hand at the full stop: the claim, then who makes it true. */}
+            <span>Bring any model.</span>
+            <span>Tact makes it your agent.</span>
           </div>
         </div>
 
@@ -98,22 +106,20 @@ function opengraphImage() {
           style={{
             display: "flex",
             justifyContent: "space-between",
-            alignItems: "center",
+            alignItems: "baseline",
             borderTop: `1px solid ${roles.border}66`,
-            paddingTop: 24,
-            fontSize: 16,
-            color: roles.textMuted,
+            paddingTop: 26,
             position: "relative",
           }}
         >
-          <div style={{ display: "flex", gap: 28 }}>
-            <span>Memory</span>
-            <span>Plan review</span>
-            <span>Mission mode</span>
-            <span>Quality gate</span>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 14, fontSize: 28, letterSpacing: "-0.01em" }}>
+            {PROMISE.map((word) => (
+              <span key={word}>{word}</span>
+            ))}
+            <span style={{ color: roles.textMuted }}>On every task.</span>
           </div>
-          <div style={{ display: "flex", color: roles.text }}>
-            Free to start · then $7 a month
+          <div style={{ display: "flex", fontSize: 20, color: roles.textMuted }}>
+            Free to start, then ${PLANS.pro.priceMonthly} a month
           </div>
         </div>
       </div>

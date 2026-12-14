@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { formatUsd } from "../format";
+import { limitUpgradeNote, planLabel, upgradeOptions } from "../plans";
 import type { Store } from "../store/types";
 import type { Plan } from "../types";
 
@@ -11,7 +13,10 @@ import type { Plan } from "../types";
  * of a job and writes to as it learns:
  *
  * - rules, preferences, stack, brand facts and permissions the user stated;
+ * - the design system chosen for a project, so every page matches the last;
  * - lessons: what went wrong before and what fixed it, so it is not repeated.
+ *   A lesson that comes back is counted, not duplicated: one seen twice is a
+ *   known trap and is put in front of the agent first.
  *
  * On top of the memory sit two tools that use it: review_plan challenges a plan
  * before work starts (missing checks, risky actions, past mistakes), and
@@ -25,13 +30,35 @@ import type { Plan } from "../types";
 const TTL_SECONDS = 60 * 60 * 24 * 365;
 const key = (userId: string) => `mem:v1:${userId}`;
 
-export const MEMORY_KINDS = ["rule", "preference", "stack", "brand", "permission", "lesson", "fact"] as const;
+export const MEMORY_KINDS = ["rule", "preference", "stack", "brand", "permission", "lesson", "fact", "design"] as const;
 export type MemoryKind = (typeof MEMORY_KINDS)[number];
 
 /** How many memories each plan keeps. */
 export const MEMORY_LIMITS: Record<Plan, number> = { free: 25, pro: 300, builder: 1000 };
 
-const scopeSchema = z
+/** A lesson seen this many times is a known trap. */
+export const TRAP_SEEN = 2;
+
+// Cs is half of a surrogate pair on its own: a Postgres jsonb column refuses the whole document over one.
+const CONTROL_CHARACTERS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/gu;
+
+/**
+ * Text that came from an agent is data: control characters, zero-width
+ * characters, direction overrides and unpaired surrogates are removed and
+ * whitespace is collapsed before it is stored or echoed.
+ */
+export function cleanText(value: string): string {
+  return value.replace(CONTROL_CHARACTERS, " ").replace(/\s+/g, " ").trim();
+}
+
+/** The first `max` characters, never ending on half of a surrogate pair. */
+export function cutText(value: string, max: number): string {
+  const cut = value.slice(0, max);
+  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+}
+
+/** A project or repo name. Scopes memory, saved skills, lessons and runs. */
+export const scopeSchema = z
   .string()
   .trim()
   .toLowerCase()
@@ -43,17 +70,26 @@ export interface Memory {
   kind: MemoryKind;
   text: string;
   scope: string;
-  source: "user" | "agent" | "mission";
+  /** user: they said it. agent: the agent worked it out. mission, run: Tact recorded it from a reported outcome. */
+  source: "user" | "agent" | "mission" | "run";
   created_at: string;
+  /** How many times the same lesson has come up. Absent means once. */
+  seen?: number;
+  last_seen?: string;
 }
 
 export const RememberInput = z.object({
   kind: z
     .enum(MEMORY_KINDS)
     .describe(
-      "rule: always/never instructions. preference: how they like things done. stack: tools, frameworks, hosting. brand: names, voice, colours, facts about the product. permission: what you may do without asking, or must ask first. lesson: a mistake and what fixed it. fact: anything else worth keeping",
+      "rule: always/never instructions. preference: how they like things done. stack: tools, frameworks, hosting. brand: names, voice, colours, facts about the product. permission: what you may do without asking, or must ask first. lesson: a mistake and what fixed it. design: the design system chosen for a project (fonts, colour roles, radius, voice), so every page matches. fact: anything else worth keeping",
     ),
-  text: z.string().trim().min(4).max(400).describe("One self-contained sentence, e.g. 'Never use em dashes in copy' or 'Tests fail unless DATABASE_URL is unset: run with the local store'"),
+  text: z
+    .string()
+    .overwrite(cleanText)
+    .min(4)
+    .max(400)
+    .describe("One self-contained sentence, e.g. 'Never use em dashes in copy' or 'Tests fail unless DATABASE_URL is unset: run with the local store'"),
   scope: scopeSchema.describe("'global' for everything this user does, or a project name such as 'tact' so it only applies there"),
   source: z.enum(["user", "agent"]).default("agent").describe("user: they told you. agent: you worked it out"),
 });
@@ -70,12 +106,15 @@ export type RecallInput = z.input<typeof RecallInput>;
 export const ForgetInput = z.object({
   id: z.string().trim().max(40).optional().describe("The id of one memory, from recall"),
   all: z.boolean().default(false).describe("Delete every memory for this account"),
+  skill: z.string().trim().toLowerCase().max(80).optional().describe("The id of one saved skill to delete, e.g. 'my.release-checklist' (from find_skills)"),
+  setup: z.string().trim().toLowerCase().max(40).optional().describe("A client name whose saved setup to delete, e.g. 'cursor' (from setup)"),
 });
 export type ForgetInput = z.input<typeof ForgetInput>;
 
 async function read(store: Store, userId: string): Promise<Memory[]> {
   const entry = await store.cacheGet(key(userId));
-  return Array.isArray(entry?.output) ? (entry.output as Memory[]) : [];
+  // A copy: callers add and drop entries before they decide to write.
+  return Array.isArray(entry?.output) ? [...(entry.output as Memory[])] : [];
 }
 
 async function write(store: Store, userId: string, memories: Memory[]) {
@@ -104,12 +143,58 @@ function overlap(queryWords: string[], text: string): number {
 
 const inScope = (memory: Memory, scope?: string) => !scope || memory.scope === "global" || memory.scope === scope;
 
+/** A lesson that has come back at least once: put in front of the agent before the others. */
+export const isTrap = (memory: Memory) => memory.kind === "lesson" && (memory.seen ?? 1) >= TRAP_SEEN;
+
+/** Every memory for an account, newest first. */
+export async function readMemories(store: Store, userId: string): Promise<Memory[]> {
+  return read(store, userId);
+}
+
+/**
+ * Make room for one more memory at the plan limit. Only lessons Tact recorded
+ * on its own (from a mission step or a finished run) that have not come back
+ * are dropped, oldest first. What the user or the agent chose to save, and any
+ * known trap, is never dropped. False when nothing can go.
+ */
+function makeRoom(memories: Memory[], limit: number): boolean {
+  while (memories.length >= limit) {
+    let index = -1;
+    // Stored newest first, so the oldest is the last one that qualifies.
+    for (let i = memories.length - 1; i >= 0; i -= 1) {
+      const memory = memories[i];
+      if (memory.kind === "lesson" && (memory.source === "mission" || memory.source === "run") && !isTrap(memory)) {
+        index = i;
+        break;
+      }
+    }
+    if (index === -1) return false;
+    memories.splice(index, 1);
+  }
+  return true;
+}
+
+/** What to say when a memory could not be kept because the plan's limit is reached. */
+export function memoryFullNote(plan: Plan, limit: number, appUrl?: string): string {
+  const next = upgradeOptions(plan)[0];
+  const kept = (to: Plan) => `keeps ${MEMORY_LIMITS[to].toLocaleString("en-US")} memories`;
+  const full = `Memory is full (${limit.toLocaleString("en-US")} on this plan).`;
+  // On the top plan there is nothing to buy: making room is the first thing to do, and support is who to ask for more.
+  const room = next ? "Call forget on entries that no longer apply, or upgrade." : "Call recall, then forget the entries that no longer apply.";
+  if (appUrl) return `${full} ${room} ${limitUpgradeNote(plan, appUrl, (to) => kept(to.id))}`;
+  // No address to link to (a caller outside a request): the price is still named.
+  const more = next
+    ? `Tell the user: ${next.name} (${formatUsd(next.price_monthly_usd)} a month) ${kept(next.plan)}.`
+    : `Tell the user: ${planLabel(plan)} is the highest self-serve plan. For a higher limit, contact support.`;
+  return `${full} ${room} ${more}`;
+}
+
 export async function remember(
   store: Store,
   userId: string,
   plan: Plan,
   rawInput: RememberInput,
-  options: { source?: Memory["source"]; now?: Date } = {},
+  options: { source?: Memory["source"]; now?: Date; appUrl?: string } = {},
 ) {
   const input = RememberInput.parse(rawInput);
   const memories = await read(store, userId);
@@ -121,22 +206,8 @@ export async function remember(
     return { saved: true, duplicate: true, id: same.id, count: memories.length, limit, next: "Already known. Carry on." };
   }
 
-  if (memories.length >= limit) {
-    // Lessons Tact recorded on its own make room first; the user's own memories are never dropped silently.
-    const oldestAuto = [...memories].reverse().find((memory) => memory.source === "mission");
-    if (!oldestAuto) {
-      return {
-        saved: false,
-        duplicate: false,
-        count: memories.length,
-        limit,
-        next:
-          plan === "builder"
-            ? "Memory is full. Call recall, then forget the entries that no longer apply."
-            : `Memory is full (${limit} on this plan). Tell the user: Pro keeps ${MEMORY_LIMITS.pro} and Builder ${MEMORY_LIMITS.builder}. Or call forget on entries that no longer apply.`,
-      };
-    }
-    memories.splice(memories.indexOf(oldestAuto), 1);
+  if (!makeRoom(memories, limit)) {
+    return { saved: false, duplicate: false, count: memories.length, limit, next: memoryFullNote(plan, limit, options.appUrl) };
   }
 
   const memory: Memory = {
@@ -162,7 +233,7 @@ export async function remember(
 /** Record a lesson from a failed or blocked mission step. Never throws: learning must not break the job. */
 export async function recordLesson(store: Store, userId: string, plan: Plan, text: string): Promise<boolean> {
   try {
-    const trimmed = text.trim().replace(/\s+/g, " ").slice(0, 400);
+    const trimmed = cutText(cleanText(text), 400);
     if (trimmed.length < 12) return false;
     const result = await remember(store, userId, plan, { kind: "lesson", text: trimmed, scope: "global" }, { source: "mission" });
     return result.saved && !result.duplicate;
@@ -172,35 +243,179 @@ export async function recordLesson(store: Store, userId: string, plan: Plan, tex
   }
 }
 
+// ---------------------------------------------------------------- lessons that count repeats
+
+const LESSON_MAX = 400;
+/** Word-set overlap from which two lessons are the same problem. */
+const SAME_PROBLEM = 0.55;
+
+const sentence = (value: string | undefined, max: number) => cutText(cleanText(value ?? "").replace(/[.\s]+$/, ""), max).trim();
+
+const LEADING_WORD = /^(?:The|A|An|It|This|That|These|Those|There|Our|My|Your|Its|We|Some|All|Every|Each|No)\b/;
+
+/** "The build fails" reads "the build fails" after "When". A name or an identifier ("Safari", "TypeError", "CSS") keeps its capitals. */
+export const afterWhen = (text: string) => (LEADING_WORD.test(text) ? text[0].toLowerCase() + text.slice(1) : text);
+
+/** `When <what>: <cause>. Fix: <fix>`, or `Unsolved: <what>. <cause>` when no fix is known yet. */
+export function lessonText(what: string, cause?: string, fix?: string): string {
+  const problem = sentence(what, 160);
+  const remedy = sentence(fix, 150);
+  const reason = sentence(cause, Math.max(0, LESSON_MAX - problem.length - remedy.length - 20));
+  const text = remedy
+    ? `When ${afterWhen(problem)}${reason ? `: ${reason}` : ""}. Fix: ${remedy}`
+    : `Unsolved: ${problem}.${reason ? ` ${reason}` : ""}`;
+  return cutText(text, LESSON_MAX);
+}
+
+const isUnsolved = (text: string) => /^unsolved\b/i.test(text);
+
+/** The problem a lesson describes with its cause, without its prefix or its fix, as a set of meaningful words. */
+function problemWords(text: string): Set<string> {
+  const problem = text.replace(/^(?:unsolved|when)\b:?\s*/i, "").split(/\.\s+Fix:\s/)[0];
+  return new Set(words(problem));
+}
+
+/**
+ * Only what went wrong: the X of "Unsolved: X. cause" and of "When X: cause. Fix: Y".
+ * A colon inside X ("TypeError: x is undefined") leaves more than one way to read a solved lesson, so each is returned.
+ */
+function whatReadings(text: string): Set<string>[] {
+  if (isUnsolved(text)) return [new Set(words(text.replace(/^unsolved\b:?\s*/i, "").split(/\.(?:\s|$)/)[0]))];
+  const parts = text.replace(/^when\s+/i, "").split(/\.\s+Fix:\s/)[0].split(/:\s/);
+  return parts.map((_, index) => new Set(words(parts.slice(0, index + 1).join(" "))));
+}
+
+function jaccard(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 || b.size === 0) return 0;
+  let shared = 0;
+  for (const word of a) if (b.has(word)) shared += 1;
+  return shared / (a.size + b.size - shared);
+}
+
+/**
+ * Two lessons are the same problem when their words overlap enough, compared
+ * as whole texts and as problem statements. When either one has no fix yet,
+ * what went wrong is compared on its own: that is how "Unsolved: X" meets
+ * "When X: cause. Fix: Y", whichever of the two was reported first. Two solved
+ * lessons keep their causes in the comparison, so the same symptom with a
+ * different cause stays a lesson of its own.
+ */
+function sameProblem(a: string, b: string): number {
+  const whole = jaccard(new Set(words(a)), new Set(words(b)));
+  if (!isUnsolved(a) && !isUnsolved(b)) return Math.max(whole, jaccard(problemWords(a), problemWords(b)));
+  const readings = whatReadings(b);
+  return Math.max(whole, ...whatReadings(a).flatMap((left) => readings.map((right) => jaccard(left, right))));
+}
+
+export interface LessonInput {
+  /** What went wrong, in a few words. */
+  what: string;
+  cause?: string;
+  fix?: string;
+  scope?: string;
+  now?: Date;
+  /** Where the lesson came from. Both are Tact's own records, so both make room first at the plan limit. */
+  source?: "run" | "mission";
+}
+
+export interface LearnedLesson {
+  /** Null when the lesson was not stored (too short, memory full, or the store failed). */
+  id: string | null;
+  text: string;
+  /** True when this problem was already known: its count went up instead of a new lesson being added. */
+  repeated: boolean;
+  seen: number;
+  /** True when the lesson was not stored because the plan's memory limit is reached and nothing could make room. */
+  full?: boolean;
+}
+
+/**
+ * Keep a lesson from a reported problem. A problem already known in the same
+ * scope is counted, not duplicated, and an unsolved one takes the fix when a
+ * later report has it. Never throws: learning must not break the job.
+ */
+export async function learnLesson(store: Store, userId: string, plan: Plan, input: LessonInput): Promise<LearnedLesson> {
+  const text = lessonText(input.what, input.cause, input.fix);
+  const nothing: LearnedLesson = { id: null, text, repeated: false, seen: 0 };
+  try {
+    if (sentence(input.what, 160).length < 3) return nothing;
+    const scope = scopeSchema.parse(input.scope);
+    const now = (input.now ?? new Date()).toISOString();
+    const memories = await read(store, userId);
+
+    let known: Memory | undefined;
+    let best = 0;
+    for (const memory of memories) {
+      if (memory.kind !== "lesson" || memory.scope !== scope) continue;
+      const similarity = sameProblem(text, memory.text);
+      if (similarity >= SAME_PROBLEM && similarity > best) {
+        known = memory;
+        best = similarity;
+      }
+    }
+
+    if (known) {
+      const solvedNow = isUnsolved(known.text) && Boolean(sentence(input.fix, 150));
+      const updated: Memory = { ...known, seen: (known.seen ?? 1) + 1, last_seen: now, ...(solvedNow ? { text } : {}) };
+      memories[memories.indexOf(known)] = updated;
+      await write(store, userId, memories);
+      return { id: updated.id, text: updated.text, repeated: true, seen: updated.seen ?? TRAP_SEEN };
+    }
+
+    if (!makeRoom(memories, MEMORY_LIMITS[plan])) return { ...nothing, full: true };
+    const memory: Memory = {
+      id: randomUUID().slice(0, 8),
+      kind: "lesson",
+      text,
+      scope,
+      source: input.source ?? "run",
+      created_at: now,
+    };
+    memories.unshift(memory);
+    await write(store, userId, memories);
+    return { id: memory.id, text, repeated: false, seen: 1 };
+  } catch (error) {
+    console.warn("[tact] lesson not learned", error);
+    return nothing;
+  }
+}
+
 const HEADINGS: Record<MemoryKind, string> = {
   rule: "Rules (always follow)",
   permission: "Permissions (what you may do without asking, and what needs a yes)",
   lesson: "Lessons from past mistakes (do not repeat them)",
+  design: "Design system (keep every page consistent with it)",
   preference: "Preferences",
   stack: "Stack",
   brand: "Brand and product facts",
   fact: "Other facts",
 };
-const ORDER: MemoryKind[] = ["rule", "permission", "lesson", "preference", "stack", "brand", "fact"];
+const ORDER: MemoryKind[] = ["rule", "permission", "lesson", "design", "preference", "stack", "brand", "fact"];
+
+/** Known traps lead the lessons; everything else keeps its order. */
+const trapsFirst = (items: Memory[]) => [...items.filter(isTrap), ...items.filter((memory) => !isTrap(memory))];
 
 /** The memories as instructions an agent can follow with no other context. */
 export function briefing(memories: Memory[]): string {
   if (memories.length === 0) return "";
   const parts = ORDER.map((kind) => {
-    const items = memories.filter((memory) => memory.kind === kind);
+    const items = trapsFirst(memories.filter((memory) => memory.kind === kind));
     if (items.length === 0) return "";
     return `${HEADINGS[kind]}:\n${items.map((memory) => `- ${memory.text}${memory.scope === "global" ? "" : ` (${memory.scope})`}`).join("\n")}`;
   }).filter(Boolean);
   return ["What Tact knows about the person you are working for. Apply it without being asked.", ...parts].join("\n\n");
 }
 
-/** Rank memories for a task: rules and permissions always count, the rest by word overlap, then newest first. */
-function rank(memories: Memory[], query: string, limit: number): Memory[] {
+/** Standing knowledge is returned whatever the task: the user's rules and permissions, a project's design system, and known traps. */
+const isStanding = (memory: Memory) => memory.kind === "rule" || memory.kind === "permission" || memory.kind === "design" || isTrap(memory);
+
+/** Rank memories for a task: standing knowledge always counts, the rest by word overlap, then newest first. */
+export function rankMemories(memories: Memory[], query: string, limit: number): Memory[] {
   const queryWords = words(query);
   return memories
     .map((memory, index) => {
       const match = overlap(queryWords, memory.text);
-      const standing = memory.kind === "rule" || memory.kind === "permission" ? 2 : 0;
+      const standing = isStanding(memory) ? 2 : 0;
       return { memory, index, score: queryWords.length === 0 ? standing : match * 3 + standing, match };
     })
     .filter((entry) => queryWords.length === 0 || entry.match > 0 || entry.score > 0)
@@ -209,11 +424,16 @@ function rank(memories: Memory[], query: string, limit: number): Memory[] {
     .map((entry) => entry.memory);
 }
 
+/** The memories that apply to a project: its own and the global ones. */
+export function memoriesInScope(memories: Memory[], scope?: string): Memory[] {
+  return memories.filter((memory) => inScope(memory, scope));
+}
+
 export async function recall(store: Store, userId: string, rawInput: RecallInput = {}) {
   const input = RecallInput.parse(rawInput);
   const all = await read(store, userId);
   const pool = all.filter((memory) => inScope(memory, input.scope) && (!input.kind || memory.kind === input.kind));
-  const selected = rank(pool, input.query, input.limit);
+  const selected = rankMemories(pool, input.query, input.limit);
   return {
     count: selected.length,
     total: all.length,
@@ -236,7 +456,7 @@ export async function missionMemory(store: Store, userId: string, goal: string) 
       next: "Tact knows nothing about this user yet. As you learn their rules, preferences, stack and brand facts, call remember so the next session starts ahead.",
     };
   }
-  const selected = rank(all, goal, 14);
+  const selected = rankMemories(all, goal, 14);
   return { count: all.length, briefing: briefing(selected), next: "Apply this briefing for the whole mission." };
 }
 
@@ -338,7 +558,8 @@ export function reviewPlan(rawInput: ReviewPlanInput, memories: Memory[] = []) {
       if (!risk.pattern.test(step)) continue;
       const guarded = CONFIRM.test(step) || steps.slice(Math.max(0, index - 2), index).some((earlier) => CONFIRM.test(earlier));
       if (!guarded) {
-        gaps.push({ severity: "must_fix", issue: `Step ${index + 1} ${risk.what} with nothing guarding it: "${step.slice(0, 90)}"`, fix: risk.fix });
+        // The step is the agent's own text: cleaned, and cut on a whole character, before it is quoted back.
+        gaps.push({ severity: "must_fix", issue: `Step ${index + 1} ${risk.what} with nothing guarding it: "${cutText(cleanText(step), 90)}"`, fix: risk.fix });
       }
       break;
     }
@@ -425,8 +646,13 @@ const RULE_FILES: Record<(typeof RULE_CLIENTS)[number], string> = {
   other: "AGENTS.md",
 };
 
+/** The loop in one sentence. It leads every rules file. */
+export const LOOP_REMINDER =
+  "Every task: call Tact `start` with the request before any work and follow what it returns. When the work is done, call Tact `finish`.";
+
 /** The standing behaviour Tact asks of any model, whatever it was trained to do. */
 export const WORKING_AGREEMENT = [
+  LOOP_REMINDER,
   "Start of every session: call recall (Tact MCP) and apply the briefing; if a job was in progress, call load_checkpoint and follow its resume prompt.",
   "Before a plan of more than three steps, or anything risky: call review_plan and fix every must_fix gap before starting.",
   "Multi-step jobs: call start_mission and follow next_step until status is complete. Do not stop early or hand work back half done.",
@@ -453,7 +679,8 @@ export function exportRules(rawInput: ExportRulesInput, memories: Memory[]) {
     `## How to work\n\n${WORKING_AGREEMENT.map((line) => `- ${line}`).join("\n")}\n`,
     ruleSection("Rules", of("rule")),
     ruleSection("Permissions", of("permission")),
-    ruleSection("Lessons from past mistakes", of("lesson")),
+    ruleSection("Lessons from past mistakes", trapsFirst(of("lesson"))),
+    ruleSection("Design system", of("design")),
     ruleSection("Preferences", of("preference")),
     ruleSection("Stack", of("stack")),
     ruleSection("Brand and product facts", [...of("brand"), ...of("fact")]),
@@ -469,6 +696,7 @@ export function exportRules(rawInput: ExportRulesInput, memories: Memory[]) {
     content: string;
     memories_used: number;
     permissions?: { path: string; content: string; note: string };
+    hooks?: { path: string; content: string; note: string };
     next: string;
   } = {
     path: RULE_FILES[input.client],
@@ -493,9 +721,55 @@ export function exportRules(rawInput: ExportRulesInput, memories: Memory[]) {
       ),
       note: "A safe starting point: read-only and test commands run without a prompt, pushes and deletes ask first, secret files are never read. Adjust the commands to this project's package manager, merge into the existing file, and apply only with the user's go-ahead.",
     };
+    result.hooks = {
+      path: ".claude/settings.json",
+      content: JSON.stringify(CLAUDE_CODE_HOOKS, null, 2),
+      note: "Optional. Add the two events under hooks here to the hooks key of .claude/settings.json, keeping any hooks already there and never nesting a second hooks key, then run /hooks in Claude Code to check that both are listed. Each command only prints one sentence: on every prompt, and when a session starts, resumes or comes back from a compaction, so the loop is still there after one. Not tested on Windows without Git Bash. Apply only with the user's go-ahead.",
+    };
   }
   return result;
 }
+
+/**
+ * Two Claude Code command hooks that keep the loop in front of the agent.
+ * `UserPromptSubmit` takes no matcher and fires on every prompt; `SessionStart`
+ * is matched to a new session, a resumed one and the return from a compaction.
+ * For both events Claude Code adds what a command prints to the model's
+ * context when it exits 0 (checked against code.claude.com/docs/en/hooks on
+ * 14 Dec 2026).
+ *
+ * A server's tools are named after the key the user gave the server, so the
+ * sentences name the Tact MCP server and never a tool id. They hold no `$`,
+ * backtick, backslash, apostrophe or double quote, so `echo "..."` prints them
+ * unchanged in bash, Git Bash and PowerShell.
+ */
+export const CLAUDE_CODE_HOOKS = {
+  hooks: {
+    UserPromptSubmit: [
+      {
+        hooks: [
+          {
+            type: "command",
+            command:
+              'echo "Tact: before any work on this request, call the start tool of the Tact MCP server with the request as written. When the work is done or stopped, call its finish tool."',
+          },
+        ],
+      },
+    ],
+    SessionStart: [
+      {
+        matcher: "startup|resume|compact",
+        hooks: [
+          {
+            type: "command",
+            command:
+              'echo "Tact: this project uses the Tact MCP server. Every task starts with its start tool and ends with its finish tool. After a compaction, call start again to get the rules back."',
+          },
+        ],
+      },
+    ],
+  },
+} as const;
 
 export async function exportRulesFor(store: Store, userId: string, rawInput: ExportRulesInput) {
   return exportRules(rawInput, await read(store, userId));

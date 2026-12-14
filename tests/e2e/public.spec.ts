@@ -3,9 +3,9 @@ import { expect, test } from "@playwright/test";
 const ORIGIN = "http://127.0.0.1:3101";
 
 const ROUTES = [
-  { path: "/", h1: /Your agent can build a page/i },
+  { path: "/", h1: /Bring any model\.\s*Tact makes it your agent\./i },
   { path: "/pricing", h1: /Pay for calls/i },
-  { path: "/docs", h1: /Every tool, one bearer key/i },
+  { path: "/docs", h1: /The loop, then every tool/i },
   { path: "/blog", h1: /Design notes for agents that ship/i },
   { path: "/blog/mcp-design-sequence", h1: /MCP call sequence/i },
   { path: "/blog/landing-page-section-order", h1: /Landing page section order/i },
@@ -14,7 +14,8 @@ const ROUTES = [
   { path: "/color-palette-generator", h1: /accessible colour palette generator/i },
   { path: "/landing-page-audit", h1: /Landing page audit/i },
   { path: "/privacy", h1: /Privacy, cookies and analytics consent/i },
-  { path: "/login", h1: /One key\. Every design decision/i },
+  { path: "/logo-coach", h1: /Your agent draws the logo/i },
+  { path: "/login", h1: /One connection\. Your agent starts every task/i },
 ];
 
 test("every public page is 200 with unique title, description and canonical", async ({ page }) => {

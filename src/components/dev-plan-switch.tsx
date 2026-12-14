@@ -25,7 +25,7 @@ export function DevPlanSwitch({ current }: { current: Plan }) {
 
   return (
     <div className="rounded-card border border-dashed border-warning/40 bg-warning/5 p-3">
-      <p className="font-mono text-[10px] uppercase tracking-wide text-warning">Dev only</p>
+      <p className="text-xs font-medium text-warning">Dev only</p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {(["free", "pro", "builder"] as Plan[]).map((plan) => (
           <button

@@ -3,8 +3,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import index from "../src/data/templates.generated.json";
 import { allTemplateRefs, auditGoal, buildTemplate, parseTemplateSlug, templateSlug } from "../src/lib/templates/catalog";
+import { WORDMARK_STYLES } from "../src/lib/templates/identity";
 import { LIBRARY_SIZE, searchLibrary } from "../src/lib/templates/library";
-import { logoFile, renderPage } from "../src/lib/templates/render";
+import { getPack } from "../src/lib/templates/packs";
+import { renderPage } from "../src/lib/templates/render";
 import { DIRECTION_IDS } from "../src/lib/templates/types";
 import { auditPage } from "../src/lib/tools/audit-page";
 import { contrastRatio } from "../src/lib/wcag";
@@ -78,23 +80,66 @@ describe("template catalogue", () => {
     expect(searchLibrary({ page: 999 }).page).toBe(searchLibrary({}).pages);
   });
 
-  it("gives every template its own name, logo and arrangement", () => {
+  it("gives every template its own name and arrangement, and never a logo", () => {
     const refs = allTemplateRefs();
     const docs = refs.map((ref) => buildTemplate(ref));
-    expect(new Set(docs.map((doc) => doc.brand.name)).size).toBe(refs.length);
-    expect(new Set(docs.map((doc) => logoFile({ ...doc, style: docs[0].style }))).size).toBe(refs.length);
-    // No pack's house brand leaks into a page that has its own name.
+    expect(refs).toHaveLength(3072);
+    expect(new Set(docs.map((doc) => doc.brand.name)).size).toBe(3072);
+    // The seed is the template's own slug: nothing else decides its wordmark or its arrangement.
+    expect(docs.every((doc, index) => doc.brand.seed === refs[index].slug)).toBe(true);
+    // No pack's house brand leaks into a page that has its own name: not in full, and not by its first word alone.
     const coffee = buildTemplate(parseTemplateSlug("saas-landing--coffee--cinematic")!);
     expect(JSON.stringify(coffee.content)).not.toContain("Ember Roasters");
+    for (const [index, doc] of docs.entries()) {
+      const house = getPack(refs[index].pack)!.brand;
+      const copy = JSON.stringify([doc.content, doc.brand.tagline]);
+      expect(copy, doc.brand.seed).not.toContain(house);
+      const short = house.split(" ")[0];
+      if (short.length > 4 && !doc.brand.name.includes(short)) expect(copy, doc.brand.seed).not.toMatch(new RegExp(`\\b${short}\\b`));
+    }
+
+    // Tact does not make logos. A template's brand is its name set in type:
+    // no generated mark, symbol or monogram anywhere in the page.
+    const wordmarks = new Set<string>();
+    for (const doc of docs) {
+      const html = renderPage(doc);
+      expect(html, doc.brand.seed).not.toContain('<svg class="logo');
+      expect(html, doc.brand.seed).not.toContain('class="logo');
+      expect(html, doc.brand.seed).not.toMatch(/\.logo[.{ ,]/);
+      // Every brand link holds the name as text and nothing else.
+      const brands = [...html.matchAll(/<a class="brand (bw[0-5])" href="#top"[^>]*>(.*?)<\/a>/g)];
+      expect(brands.length, doc.brand.seed).toBeGreaterThan(0);
+      for (const [, setting, inner] of brands) {
+        expect(inner, doc.brand.seed).not.toContain("<");
+        expect(inner.replace(/&amp;/g, "&"), doc.brand.seed).toBe(doc.brand.name);
+        wordmarks.add(setting);
+      }
+      // No brand initial set as a picture, and no seal with the name set around a ring.
+      expect(html, doc.brand.seed).not.toMatch(/<div class="block b1"><span>/);
+      expect(html, doc.brand.seed).not.toContain("ed-seal");
+      expect(html, doc.brand.seed).not.toContain("<textPath");
+      // The poster's sticker carries the action whole or by its verb, and never stops on "a" or "the".
+      const sticker = [.../<svg class="po-star".*?<\/svg>/.exec(html)?.[0].matchAll(/<text[^>]*>([^<]*)<\/text>/g) ?? []].map((match) => match[1]);
+      if (sticker.length) expect(sticker.at(-1), doc.brand.seed).not.toMatch(/^(a|an|the|to|my|your|our)$/i);
+    }
+    expect(wordmarks.size).toBe(WORDMARK_STYLES);
+    // The footer that sets the name large behind the links sizes it by the name's length, so a long name is not cut off.
+    const nameFit = (name: string) => Number(/\.lo2 \.footer::after\{[^}]*\/([\d.]+)\)\)/.exec(renderPage({ ...coffee, brand: { ...coffee.brand, name } }))?.[1]);
+    expect(nameFit("Finch")).toBeGreaterThan(0);
+    expect(nameFit("Finch Coffee House and Roastery")).toBeGreaterThan(nameFit("Finch"));
+
     expect(renderPage(coffee)).toMatch(/<body class="ln\d lh\d /);
     // Landing pages of one kind and direction do not share one section order.
     const orders = new Set(docs.filter((doc) => doc.kind === "saas_landing" && doc.style.direction === "product").map((doc) => doc.sections.join()));
     expect(orders.size).toBeGreaterThan(3);
-    // Rebuilding gives the same identity.
+    // Rebuilding gives the same identity and the same page.
     expect(buildTemplate(refs[100])).toEqual(docs[100]);
-    // A page without a seed still gets a mark, drawn from its name, and the standard arrangement.
-    const plain = { ...coffee, brand: { name: "Cluj Keebs", tagline: "Keyboards" } };
-    expect(renderPage(plain)).toContain('<svg class="logo');
-    expect(renderPage(plain)).toContain("<body>");
+    expect(renderPage(buildTemplate(refs[100]))).toBe(renderPage(docs[100]));
+    // A page without a seed sets its name in type too, with no mark, and keeps the standard arrangement.
+    const plain = renderPage({ ...coffee, brand: { name: "Cluj Keebs", tagline: "Keyboards" } });
+    expect(plain).toMatch(/<a class="brand bw[0-5]" href="#top">Cluj Keebs<\/a>/);
+    expect(plain).not.toContain('<svg class="logo');
+    expect(plain).not.toContain('class="logo');
+    expect(plain).toContain("<body>");
   });
 });

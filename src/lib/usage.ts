@@ -67,7 +67,8 @@ export function buildUpgradeBlock(opts: {
       limit: opts.limit,
       resetsAt,
     }),
-    url: next ? `${opts.appUrl}/pricing?plan=${next.plan}` : `${opts.appUrl}/pricing`,
+    // `?buy=` is what the pricing page reads to open checkout for that plan.
+    url: next ? `${opts.appUrl}/pricing?buy=${next.plan}` : `${opts.appUrl}/pricing`,
     resets_at: resetsAt,
     plans: options.map((p) => ({
       plan: p.plan,
@@ -152,6 +153,19 @@ export async function assertQuota(
     limit: quota.limit,
     period: quota.period,
   });
+}
+
+/** Share of the monthly quota from which a response starts to mention it. */
+const NOTICE_FROM = 0.8;
+
+/**
+ * One line an agent can pass on once most of the month's calls are used, e.g.
+ * "40 of 50 calls used this month. Resets 2027-01-01." Empty below 80% and for
+ * unmetered accounts, so a response never warns about a limit that is far away.
+ */
+export function usageNotice(quota: Pick<QuotaState, "used" | "limit" | "unlimited" | "resets_at">): string {
+  if (quota.unlimited || quota.limit <= 0 || quota.used < quota.limit * NOTICE_FROM) return "";
+  return `${quota.used} of ${quota.limit} calls used this month. Resets ${quota.resets_at.slice(0, 10)}.`;
 }
 
 /** Usage payload attached to every successful tool response. */

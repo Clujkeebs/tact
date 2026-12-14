@@ -90,9 +90,10 @@ export function LoginForm({ mode, next, supportEmail }: { mode: Mode; next: stri
         <p className="font-medium text-ink">Sign-in is not configured.</p>
         <p className="mt-2">
           Set <code className="font-mono text-ink">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
-          <code className="font-mono text-ink">SUPABASE_SERVICE_ROLE_KEY</code>, then apply every migration
-          (`npm run db:print`) and add <code className="font-mono text-ink">{"{{ .Token }}"}</code> to the Magic Link
-          email template. For local development, start with <code className="font-mono text-ink">npm run dev</code>.
+          <code className="font-mono text-ink">SUPABASE_SERVICE_ROLE_KEY</code>, then apply every migration (
+          <code className="font-mono text-ink">npm run db:print</code>) and add{" "}
+          <code className="font-mono text-ink">{"{{ .Token }}"}</code> to the Magic Link email template. For local
+          development, start with <code className="font-mono text-ink">npm run dev</code>.
         </p>
       </div>
     );
@@ -203,7 +204,7 @@ export function LoginForm({ mode, next, supportEmail }: { mode: Mode; next: stri
         </p>
       ) : mode === "password" ? (
         <p className="text-[11px] leading-relaxed text-muted">
-          New accounts start on the free plan with 50 calls. Forgot your password? Email{" "}
+          New accounts start on the free plan: 50 calls a month, no card. Forgot your password? Email{" "}
           <a href={`mailto:${supportEmail}?subject=${encodeURIComponent("Password reset")}`} className="text-ink link-underline">
             {supportEmail}
           </a>{" "}
@@ -216,7 +217,8 @@ export function LoginForm({ mode, next, supportEmail }: { mode: Mode; next: stri
         </p>
       ) : (
         <p className="text-[11px] leading-relaxed text-muted">
-          We send a one-time code. No password to remember. New accounts start on the free plan with 50 calls.
+          We send a one-time code. No password to remember. New accounts start on the free plan: 50 calls a month, no
+          card.
         </p>
       )}
     </form>

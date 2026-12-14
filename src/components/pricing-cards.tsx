@@ -1,29 +1,13 @@
 import Link from "next/link";
 import { formatUsd } from "@/lib/format";
-import { MEMORY_LIMITS } from "@/lib/agent/memory";
 import { PLANS, PLAN_ORDER } from "@/lib/plans";
 import type { Plan } from "@/lib/types";
 import { PlanButton } from "./plan-button";
 
-const SUPPORT: Record<Plan, string> = { free: "Community", pro: "Email, 2 business days", builder: "Priority email" };
-const FOR: Record<Plan, string> = {
-  free: "Try every tool on a real project.",
-  pro: "One agent, working every day.",
-  builder: "Several agents, or one that never stops.",
-};
-
-function rows(planId: Plan): [string, string][] {
-  const plan = PLANS[planId];
-  return [
-    ["Calls each month", plan.callsPerMonth.toLocaleString("en-US")],
-    ["Memories kept", MEMORY_LIMITS[planId].toLocaleString("en-US")],
-    ["Rate limit", `${plan.rateLimitPerMinute} a minute`],
-    ["MCP searches", `${plan.research.mcpSearchesPerHour} an hour`],
-    ["Source checks", `${plan.research.sourceChecksPerHour} an hour`],
-    ["Support", SUPPORT[planId]],
-  ];
-}
-
+/**
+ * The three plans. Name, price, the line under the name and the feature rows
+ * all come from `PLANS`, so a change to a limit shows here without an edit.
+ */
 export function PricingCards({
   currentPlan,
   billingEnabled,
@@ -56,7 +40,7 @@ export function PricingCards({
                   <span className="rounded-full bg-accent-ink px-2.5 py-0.5 text-xs text-accent">Recommended</span>
                 ) : null}
               </div>
-              <p className={`mt-1.5 text-sm ${highlighted ? "text-accent-ink/80" : "text-muted"}`}>{FOR[planId]}</p>
+              <p className={`mt-1.5 text-sm ${highlighted ? "text-accent-ink/80" : "text-muted"}`}>{plan.tagline}</p>
 
               <p className="mt-7 flex items-end gap-2">
                 <span className="font-heading text-6xl leading-none tabular-nums tracking-tight">{formatUsd(plan.priceMonthly)}</span>
@@ -66,14 +50,19 @@ export function PricingCards({
                 {plan.priceMonthly > 0 ? `$${perThousand.toFixed(2)} for every 1,000 calls` : "No card needed"}
               </p>
 
-              <dl className={`mt-7 flex-1 divide-y text-sm ${highlighted ? "divide-accent-ink/15" : "divide-line/40"}`}>
-                {rows(planId).map(([label, value]) => (
-                  <div key={label} className="flex items-baseline justify-between gap-4 py-2.5">
-                    <dt className={highlighted ? "text-accent-ink/80" : "text-muted"}>{label}</dt>
-                    <dd className="text-right font-medium tabular-nums">{value}</dd>
-                  </div>
+              <ul
+                role="list"
+                aria-label={`What ${plan.name} includes`}
+                className={`mt-7 flex-1 divide-y border-t text-sm leading-snug ${
+                  highlighted ? "divide-accent-ink/15 border-accent-ink/15" : "divide-line/40 border-line/40"
+                }`}
+              >
+                {plan.features.map((feature, index) => (
+                  <li key={feature} className={`py-2.5 ${index === 0 ? "font-medium" : ""}`}>
+                    {feature}
+                  </li>
                 ))}
-              </dl>
+              </ul>
 
               {plan.id === "free" ? (
                 <Link
@@ -100,9 +89,9 @@ export function PricingCards({
           );
         })}
       </div>
-      <p className="mx-auto mt-6 max-w-[70ch] text-center text-sm text-muted">
-        Every plan has every tool over MCP and REST: memory, plan review, rules export, mission mode, 200+ skills,
-        design specs, templates and the quality gate. Mission steps and cache hits never use a call.
+      <p className="mx-auto mt-6 max-w-[70ch] text-center text-sm leading-relaxed text-muted">
+        Every plan has every tool. The loop runs over MCP, and the design tools also answer over REST. What changes
+        between plans is volume: calls, how much Tact keeps, rate limits and support.
       </p>
     </div>
   );

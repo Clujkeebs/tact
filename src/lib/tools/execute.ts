@@ -223,13 +223,14 @@ export async function executeTool(options: ExecuteOptions): Promise<ExecutionRes
     throw new ApiError(500, "tool_contract_violation", "The tool produced an invalid response.", undefined, true);
   }
 
-  if (useCache) {
+  const ttlSeconds = result.cacheTtlSeconds ?? definition.cacheTtlSeconds;
+  if (useCache && ttlSeconds > 0) {
     try {
       await options.store.cacheSet({
         key: cacheKey,
         tool: options.tool,
         output: outputValidation.data,
-        ttlSeconds: definition.cacheTtlSeconds,
+        ttlSeconds,
       });
     } catch (error) {
       if (reservationId) await releaseReservation(options.store, reservationId);

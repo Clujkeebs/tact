@@ -17,11 +17,22 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-16",
-    title: "Every template is its own brand",
+    title: "Tact is the manager for your coding agent",
     summary:
-      "The 3,072 templates no longer share 24 house brands. Each one has its own name, its own logo and its own arrangement of sections, so two templates in one art direction are different pages, not one page with different words.",
+      "Tact now manages the whole task. One call at the start hands your agent your rules, skills and installed tools with a plan and checks, and one call at the end keeps the lesson for next time. Templates no longer carry generated logos and design_logo no longer returns starter concepts: Tact briefs and reviews, your agent draws.",
     changes: [
-      { kind: "added", text: "Every template has a unique brand name and a generated logo: seven constructions (tile grids, petals, rings, bars, stacks, cut shapes and letter marks), six wordmark styles and four ways of colouring the mark. All 3,072 logos are distinct, and the template card shows each one." },
+      { kind: "added", text: "start: call it first, with the request exactly as the user wrote it. It returns the rules and lessons that apply, the skills to follow (yours and Tact's), which of your installed servers, plugins, skills and connectors to use and what is missing, a plan with checks, and the definition of done. A run is one call from the monthly quota." },
+      { kind: "added", text: "finish: call it last, also when the task failed or was dropped. Report the outcome, what worked, what went wrong and what fixed it, and anything the user corrected. The next start begins with that lesson. Free." },
+      { kind: "added", text: "setup: once per client, list your MCP servers, skills, plugins and connectors. Tact maps them to what they can do, flags overlaps and gaps, tracks which ones get used, and routes each task to the right one in start. Free." },
+      { kind: "added", text: "save_skill: keep a way of doing a job (when to use it, the steps, the check) and start hands it back the next time the same kind of job comes up. Calling it is free. The Free plan keeps 3, Pro 100 and Builder 500." },
+      { kind: "added", text: "Plans for coding work. start and mission mode now plan 15 kinds of work, with bug fixes, features, refactors, tests, reviews, docs and ops beside the page work. Each coding plan has one step that counts as done only with the command that was run and what it printed. The skills library adds 60 skills for coding work: debugging, code, tests, review, git, ops, docs and working as an agent." },
+      { kind: "added", text: "A lean endpoint for people who watch their context: /mcp?tools=lean exposes six tools instead of the full list. They are start, finish, setup, remember, save_skill and one `use` tool that reaches everything else." },
+      { kind: "added", text: "A Claude Code plugin. Run `/plugin marketplace add clujkeebs/tact`, then `/plugin install tact@tact`, then `/mcp` to sign in. There is no key to paste." },
+      { kind: "added", text: "A `run` prompt (a slash command in clients that list MCP prompts): setup if this client has not done it, start with the task as written, follow what comes back, finish at the end." },
+      { kind: "improved", text: "Learning is per account. Which skills worked on your runs ranks them in your next start. The shared ranking receives skill ids and counts only, never your text." },
+      { kind: "improved", text: "Breaking change: design_logo no longer returns `concepts`. It returns `brief`, `review`, `kit`, `install` and `next`, and it ignores `style` and `count`. Without a mark the response is the brief and no artwork; draw the mark yourself and send it as `mark_svg` to get the review and the files." },
+      { kind: "improved", text: "Breaking change: make_creatives draws no symbol and ignores `logo_symbol`. Pass your own mark as `mark_svg`, or leave it out and the creative carries the product name in type only." },
+      { kind: "improved", text: "Breaking change: templates no longer carry generated logos. Every template keeps its own name, set in type in one of six wordmark settings. The /logo-maker page moved to /logo-coach, and the old address redirects." },
       { kind: "added", text: "Seeded layouts: the navigation (four arrangements), hero, FAQ, closing section and footer vary per template, and so does the order of the middle sections and which headline leads." },
       { kind: "improved", text: "Feature and step sections are no longer tied to the page's art direction. A template keeps its direction's type, colour, hero and motion, and its feature and step sections are drawn by any of the eight directions." },
       { kind: "improved", text: "Buying is one click shorter. Choosing a plan while signed out now returns you straight into checkout after sign-in, and the dashboard's upgrade button opens checkout directly." },
@@ -36,8 +47,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       { kind: "added", text: "design_logo returns `brief`: notes on the name (length, initials, repeated letters, the shape of the first letter), three directions to draw, the clichés to avoid for the industry, and construction rules on a 64 grid with the colours to use." },
       { kind: "added", text: "Send the mark your agent drew as `mark_svg` and the response adds `review`: nine gates (square canvas, plain shapes, no live text, simplicity, flat colour, colour count, 3:1 contrast, stroke width at 16px, fill and centring), each pass or fail with the fix. The checks are read from the markup, so the same file always gets the same review." },
-      { kind: "added", text: "A mark you send comes back first in `concepts` with every file built around it: lockups with the name outlined in the real typeface, a 512px app icon, a favicon and a one-colour version. Scripts, images, styles and external references are stripped first." },
-      { kind: "improved", text: "Tact's own concepts are now labelled as starting points and lead with the wordmark and monogram, which use real type, instead of a stock symbol. The response fields they had before are unchanged." },
+      { kind: "added", text: "Send a mark Tact can read and the response adds `kit`, every file built around it: lockups with the name outlined in the real typeface, a 512px app icon, a favicon and a one-colour version. Scripts, images, styles and external references are stripped first." },
+      { kind: "improved", text: "On this date the response still carried starter concepts of Tact's own, led by a wordmark and a monogram. They were removed on 16 December: design_logo now returns no artwork that your agent did not draw." },
       { kind: "improved", text: "The logo page, the live demo, the brand-kit prompt and the mission step now follow the same loop: read the brief, draw, send it back, fix, then show a person." },
     ],
   },
@@ -60,8 +71,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       { kind: "added", text: "Art direction is a setting in Studio and in update_project (restyle.direction or style.direction), so you or your agent can switch a page between directions without rewriting it." },
       { kind: "improved", text: "The home page showcase is now live: pick a brief, change the direction and the real page rebuilds in front of you. The library no longer lists several takes on one brand side by side." },
       { kind: "improved", text: "Pricing cards compare the plans line by line and show the price per 1,000 calls." },
-      { kind: "improved", text: "design_logo draws better logos. Names are set in the real typeface and converted to outlines, so a logo looks the same in a browser tab, an image viewer or an email, with or without the font installed. Marks are one colour with tints instead of two clashing colours, there are 14 symbols instead of 9, and monograms can be built from a single geometric stroke (tile, line, ring or disc)." },
-      { kind: "improved", text: "make_creatives has three art directions chosen from the vibe (poster, flood and frame), a large cropped brand mark as the graphic, headlines fitted by measuring the real letters, and type as outlines, so rasterising needs no fonts. Without logo_symbol it uses the mark design_logo would recommend." },
+      { kind: "improved", text: "design_logo draws better logos. Names are set in the real typeface and converted to outlines, so a logo looks the same in a browser tab, an image viewer or an email, with or without the font installed. Marks are one colour with tints instead of two clashing colours, there are 14 symbols instead of 9, and monograms can be built from a single geometric stroke (tile, line, ring or disc). Removed on 16 December: design_logo no longer draws." },
+      { kind: "improved", text: "make_creatives has three art directions chosen from the vibe (poster, flood and frame), a large cropped brand mark as the graphic, headlines fitted by measuring the real letters, and type as outlines, so rasterising needs no fonts. Without logo_symbol it uses the mark design_logo would recommend. Changed on 16 December: make_creatives draws no symbol of its own, so pass your mark as mark_svg." },
       { kind: "fixed", text: "Links to templates published under the old style names (signature, minimal, bold) open the matching new direction." },
     ],
   },
@@ -121,7 +132,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       },
       {
         kind: "added",
-        text: "A skills library of over 200 playbooks across design, copy, conversion, accessibility, performance, SEO, motion, brand, research, launch, app UI, docs, email, pricing, security, testing and deployment, plus every section of Tact's proven page layouts. Search with find_skills, read with get_skill.",
+        text: "A skills library of over 200 playbooks across design, copy, conversion, accessibility, performance, SEO, motion, brand, research, launch, app UI, docs, email, pricing, security, testing and deployment, plus every section of Tact's page layouts. Search with find_skills, read with get_skill.",
       },
       {
         kind: "added",
@@ -173,11 +184,11 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-08",
     title: "Logos, ad creatives, guided prompts and reprompting",
     summary:
-      "Two new tools make brand assets as files, agents get a full brief for common jobs, and every audit now ends with the exact next instruction — including when to stop.",
+      "Two new tools make brand assets as files, agents get a full brief for common jobs, and every audit now ends with the exact next instruction, including when to stop.",
     changes: [
       {
         kind: "added",
-        text: "design_logo: logo concepts as SVG — a geometric symbol, monogram or wordmark — each with a mark, horizontal and stacked lockups, a 512px app icon, a favicon, a one-colour version and usage rules. Colours and type come from the same engines as pick_colors and pick_fonts, and every mark is contrast-checked.",
+        text: "design_logo: logo concepts as SVG (a geometric symbol, monogram or wordmark), each with a mark, horizontal and stacked lockups, a 512px app icon, a favicon, a one-colour version and usage rules. Colours and type come from the same engines as pick_colors and pick_fonts, and every mark is contrast-checked. Removed on 16 December: design_logo now briefs and reviews a mark your agent draws.",
       },
       {
         kind: "added",
@@ -189,7 +200,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       },
       {
         kind: "added",
-        text: "Free logo maker and ad creative generator pages, plus About, Contact and Security pages, and a footer that links every page.",
+        text: "A free logo page and an ad creative generator page, plus About, Contact and Security pages, and a footer that links every page. The logo page became the logo coach at /logo-coach on 16 December.",
       },
       {
         kind: "added",
@@ -197,11 +208,11 @@ export const CHANGELOG: ChangelogEntry[] = [
       },
       {
         kind: "added",
-        text: "Nine workflow prompts — build_landing_page, waitlist_page, redesign_page, fix_audit_findings, brand_identity, brand_system, launch_creatives, conversion_copy and reprompt. Each names the tools to call in order, a definition of done and the rules that keep agents from inventing proof. They are MCP prompts (slash commands in Claude Code), REST at /api/v1/prompts, and a page at /prompts.",
+        text: "Nine workflow prompts: build_landing_page, waitlist_page, redesign_page, fix_audit_findings, brand_identity, brand_system, launch_creatives, conversion_copy and reprompt. Each names the tools to call in order, a definition of done and the rules that keep agents from inventing proof. They are MCP prompts (slash commands in Claude Code), REST at /api/v1/prompts, and a page at /prompts.",
       },
       {
         kind: "added",
-        text: "Reprompting. audit_page and verify_fix responses carry meta.reprompt: up to five fixes in priority order, a check for each, and a status — done, retry, revert, fix_input or escalate. A three-attempt budget ends stuck loops with a report to the user. Also available as POST /api/v1/reprompt and the reprompt MCP prompt.",
+        text: "Reprompting. audit_page and verify_fix responses carry meta.reprompt: up to five fixes in priority order, a check for each, and a status: done, retry, revert, fix_input or escalate. A three-attempt budget ends stuck loops with a report to the user. Also available as POST /api/v1/reprompt and the reprompt MCP prompt.",
       },
       {
         kind: "added",
@@ -210,14 +221,14 @@ export const CHANGELOG: ChangelogEntry[] = [
       { kind: "added", text: "This changelog, with an RSS feed at /changelog.xml." },
       {
         kind: "added",
-        text: "A \"Made with Tact\" showcase on the homepage: three sample brands' logos, app icons and ads, rendered live from design_logo and make_creatives.",
+        text: "A \"Made with Tact\" showcase on the homepage: three sample brands' logos, app icons and ads, rendered live from design_logo and make_creatives. The generated logos left with the 16 December release.",
       },
-      { kind: "improved", text: "The free logo maker, ad creative generator and landing page audit pages now run the tool inline, with no key." },
+      { kind: "improved", text: "The free logo, ad creative generator and landing page audit pages now run the tool inline, with no key." },
       { kind: "improved", text: "API docs trim long example values (SVG files, CSS), cutting the page by about a fifth." },
       { kind: "fixed", text: "audit_page no longer counts hidden spam-trap (honeypot) fields when it judges whether a form is too long." },
       {
         kind: "improved",
-        text: "Tact now runs on Cloudflare's edge through Freebuff Sites, with the same database, accounts and keys.",
+        text: "Tact now runs on Cloudflare's edge through Freebuff Sites, with the same database, accounts and keys. The site has since moved to another host.",
       },
       { kind: "fixed", text: "The sign-in page description still mentioned one-time email codes; it now says email and password." },
     ],
@@ -284,8 +295,8 @@ export const CHANGELOG: ChangelogEntry[] = [
   },
   {
     date: "2026-12-02",
-    title: "Launch",
-    summary: "Design and conversion intelligence for coding agents, over MCP and REST with one key.",
+    title: "First release",
+    summary: "The first version: six design tools for coding agents, over MCP and REST with one key.",
     changes: [
       {
         kind: "added",
@@ -314,7 +325,7 @@ export function changelogMarkdown(entries: ChangelogEntry[] = CHANGELOG): string
     "Product changes to Tact, newest first. Also at /changelog and /changelog.xml.",
   ];
   for (const entry of entries) {
-    lines.push("", `## ${entry.date} — ${entry.title}`, "", entry.summary);
+    lines.push("", `## ${entry.date}: ${entry.title}`, "", entry.summary);
     for (const kind of Object.keys(CHANGE_LABELS) as ChangeKind[]) {
       const items = entry.changes.filter((change) => change.kind === kind);
       if (items.length === 0) continue;

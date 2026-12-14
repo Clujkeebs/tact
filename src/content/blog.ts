@@ -166,7 +166,7 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "landing-page-section-order",
     title: "Landing page section order: what belongs after the hero",
     description:
-      "The proven SaaS landing-page sequence, what each section has to do, and the three ordering mistakes that cost more conversions than any headline.",
+      "The usual SaaS landing-page sequence, what each section has to do, and three ordering mistakes that leave a reader's questions unanswered.",
     date: "2026-11-25",
     tag: "Conversion",
     readingMinutes: 6,
@@ -185,7 +185,7 @@ export const BLOG_POSTS: BlogPost[] = [
       ),
       h2("The default SaaS sequence"),
       p(
-        "For a product that asks for a signup, the high-converting default is: nav, hero, proof, problem, feature ladder, how it works, objections, FAQ, final CTA. Each block has one job.",
+        "For a product that asks for a signup, the usual default is: nav, hero, proof, problem, feature ladder, how it works, objections, FAQ, final CTA. Each block has one job.",
       ),
       ul(
         ["Hero: one claim, one action, and enough specificity to know who it is for."],
@@ -283,11 +283,11 @@ export const BLOG_POSTS: BlogPost[] = [
         title: "POST /api/v1/optimize_copy",
         code: `{
   "kind": "headline",
-  "product": "Tact, a design API for coding agents",
-  "audience": "engineers shipping with Claude Code and Cursor",
-  "problem": "agents invent a different design system on every run",
-  "benefit": "ship pages with tokens you can defend",
-  "outcome": "a page that looks designed and converts",
+  "product": "Tact's page audit for coding agents",
+  "audience": "engineers shipping with Claude Code and Codex",
+  "problem": "agents report a page done before anyone has checked it",
+  "benefit": "ship pages that pass a check you can read",
+  "outcome": "a page that looks designed",
   "proof": "34 automated CRO checks",
   "number": 34,
   "cta_action": "audit",

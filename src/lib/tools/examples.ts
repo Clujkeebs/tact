@@ -16,22 +16,20 @@ interface Example {
 
 const cache = new Map<ToolName, Promise<Example>>();
 
-/** The deterministic, fast tool a new account should prove first. */
-export const ACTIVATION_TOOL = "pick_fonts" satisfies ToolName;
+/**
+ * The call that proves a new account is connected: the agent's first `start`.
+ * It lives in the browser-safe activation module; this re-export keeps the
+ * import path the pages already use.
+ */
+export { ACTIVATION_TOOL } from "../activation";
 
 /**
- * Copy-ready MCP and curl examples for the activation flow and the docs, built
- * from the registry's own example input. Pass the key the user just created to
- * make the copy paste-ready; the key stays in the browser.
+ * Copy-ready install snippets for the activation flow, the home page and the
+ * docs. Pass the key the user just created to make the snippets that take a
+ * key paste-ready; the key stays in the browser.
  */
 export function activationSnippetsFor(apiKey: string | null): ActivationSnippets {
-  const definition = TOOLS[ACTIVATION_TOOL];
-  return buildActivationSnippets({
-    baseUrl: appUrl(),
-    apiKey,
-    tool: ACTIVATION_TOOL,
-    example: definition.examples[0] ?? {},
-  });
+  return buildActivationSnippets({ baseUrl: appUrl(), apiKey });
 }
 
 export function exampleFor(name: ToolName): Promise<Example> {

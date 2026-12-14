@@ -67,13 +67,16 @@ export function PlanButton({
   }
 
   // Arriving with ?buy=<plan> (after sign-in, or from an upgrade link) opens checkout at once.
+  // ?plan=<plan> is the older spelling of the same link and still works.
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (url.searchParams.get("buy") !== plan) return;
+    const asked = url.searchParams.get("buy") ?? url.searchParams.get("plan");
+    if (asked !== plan) return;
     const timer = window.setTimeout(() => {
       if (autoStarted) return;
       autoStarted = true;
       url.searchParams.delete("buy");
+      url.searchParams.delete("plan");
       window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
       void checkout();
     }, 0);

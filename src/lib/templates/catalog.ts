@@ -2,7 +2,7 @@ import { googleFontsUrl } from "../text";
 import { pickColors } from "../tools/pick-colors";
 import { pickFonts } from "../tools/pick-fonts";
 import { PickColorsInput, PickFontsInput } from "../tools/schemas";
-import { brandMarkBody, brandName, pageLayout } from "./identity";
+import { brandName, isReservedName, pageLayout } from "./identity";
 import { getPack, PACKS, type ContentPack } from "./packs";
 import { packImages } from "./photos";
 import { DIRECTION_IDS, LOOK_VARIANTS, PAGE_KINDS, type DirectionId, type PageDoc, type PageKind, type PageStyle, type SectionId } from "./types";
@@ -219,39 +219,36 @@ export function styleFor(input: {
 
 interface Identity {
   name: string;
-  /** Seed for the logo mark and the layout; unique across the catalogue. */
+  /** Seed for the wordmark setting and the layout: the template's slug. */
   seed: string;
 }
 
 let identities: Map<string, Identity> | null = null;
 
 /**
- * One name and one logo per template, with no repeats anywhere in the
- * catalogue. Built once, in catalogue order: each template takes the first
- * candidate name and the first mark that nothing before it has used.
+ * One name per template, with no repeats anywhere in the catalogue. Built
+ * once, in catalogue order: each template takes the first candidate name that
+ * nothing before it has used. A template has a name and no logo.
  */
 function identityTable(): Map<string, Identity> {
   if (identities) return identities;
   const table = new Map<string, Identity>();
   const names = new Set<string>();
-  const marks = new Set<string>();
   for (const ref of allTemplateRefs()) {
+    // A template never reuses the first word of its pack's house brand: the house name is swapped out of the copy.
+    const house = (getPack(ref.pack)?.brand ?? "").split(" ")[0];
+    const taken = (candidate: string) => names.has(candidate) || isReservedName(ref.pack, candidate) || (house.length > 0 && candidate.startsWith(house));
     let attempt = 0;
     let name = brandName(ref.pack, ref.slug, attempt);
-    while (names.has(name)) name = brandName(ref.pack, ref.slug, (attempt += 1));
+    while (taken(name)) name = brandName(ref.pack, ref.slug, (attempt += 1));
     names.add(name);
-    const letter = name[0].toUpperCase();
-    let turn = 0;
-    let seed = ref.slug;
-    while (marks.has(brandMarkBody(seed, letter))) seed = `${ref.slug}-${(turn += 1)}`;
-    marks.add(brandMarkBody(seed, letter));
-    table.set(ref.slug, { name, seed });
+    table.set(ref.slug, { name, seed: ref.slug });
   }
   identities = table;
   return table;
 }
 
-/** The brand a template was given: its name and the seed its logo is drawn from. */
+/** The brand a template was given: its name and the seed its arrangement comes from. */
 export function templateIdentity(ref: Pick<TemplateRef, "kind" | "pack" | "style">): Identity {
   return identityTable().get(templateSlug(ref.kind, ref.pack, ref.style))!;
 }

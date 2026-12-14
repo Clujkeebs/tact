@@ -1,0 +1,66 @@
+name: Publish to MCP Registry
+
+# Publishes server.json to the official MCP Registry (registry.modelcontextprotocol.io),
+# which Glama, PulseMCP and other directories read from. Authentication is GitHub OIDC:
+# the io.github.clujkeebs namespace is proven by this repository, so no secret is stored.
+#
+# Run it by hand (Actions, "Publish to MCP Registry", Run workflow) or by pushing a tag
+# such as v1.1.0. The registry rejects a version it already has, so bump "version" in
+# server.json before each publish.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # GitHub OIDC login to the registry
+      contents: read
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.1
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Check the remote endpoint is reachable
+        run: |
+          set -euo pipefail
+          url="$(jq -r '.remotes[0].url' server.json)"
+          code="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 "$url" || true)"
+          echo "GET $url -> $code"
+          # An MCP endpoint answers an unauthenticated GET with 401 or 405; anything but a
+          # network failure or a 5xx means the server is up.
+          case "$code" in
+            000|5*) echo "The MCP endpoint is not reachable; not publishing." >&2; exit 1 ;;
+          esac
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+          arch="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+          archive="mcp-publisher_${os}_${arch}.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+
+      - name: Authenticate to MCP Registry
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish server to MCP Registry
+        run: ./mcp-publisher publish

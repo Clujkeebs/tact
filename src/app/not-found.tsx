@@ -15,7 +15,7 @@ export default function NotFound() {
         code="404"
         eyebrow="Not found"
         title="This page never made it to production."
-        description="The URL is wrong, the page moved, or it was never built. Your API key and quota are untouched — start from the docs or the blog."
+        description="The URL is wrong, the page moved, or it was never built. Your API key and quota are untouched. Start from the docs or the blog."
         actions={
           <>
             <Link href="/" className="btn-primary">

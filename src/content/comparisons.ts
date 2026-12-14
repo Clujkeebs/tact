@@ -348,7 +348,7 @@ export const COMPARISONS: GuidePage[] = [
       caption: "A designer and Tact compared",
       columns: ["Question", "Designer", "Tact with a coding agent"],
       rows: [
-        ["Original brand thinking", "Yes", "No, it applies proven patterns"],
+        ["Original brand thinking", "Yes", "No, it applies curated patterns"],
         ["Customer research", "Yes", "No"],
         ["Speed", "Days to weeks", "Minutes per page"],
         ["Cost", "Project or salary cost", "Free plan, then low monthly plans"],
@@ -356,7 +356,7 @@ export const COMPARISONS: GuidePage[] = [
         ["Judgement on taste and context", "Yes", "Limited to its rules and datasets"],
       ],
     },
-    tact: "Tact is not a designer and does not claim to be one. It returns decisions from curated datasets and deterministic checks, it cannot see the rendered page, and it will not invent proof or research. What it offers is a dependable floor: pages that avoid known mistakes and score at least a B on its own audit before the agent reports done.",
+    tact: "Tact is not a designer and does not claim to be one. It returns decisions from curated datasets and deterministic checks, it cannot see the rendered page, and it will not invent proof or research. What it offers is a dependable floor: the agent starts from decisions that avoid known mistakes, and in a mission a page step counts as done only when the audit grades it B or better.",
     faqs: [
       {
         q: "Will a page built with Tact look as good as a designer's?",

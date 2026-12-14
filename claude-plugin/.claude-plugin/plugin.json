@@ -1,0 +1,23 @@
+{
+  "name": "tact",
+  "version": "1.1.0",
+  "description": "The manager for your coding agent: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time.",
+  "author": {
+    "name": "Cluj Keebs"
+  },
+  "homepage": "https://www.tactmcp.com",
+  "repository": "https://github.com/clujkeebs/tact",
+  "keywords": [
+    "mcp",
+    "memory",
+    "skills",
+    "rules",
+    "agent",
+    "tact"
+  ],
+  "privacyPolicyUrl": "https://www.tactmcp.com/privacy",
+  "termsOfServiceUrl": "https://www.tactmcp.com/terms",
+  "documentationUrl": "https://www.tactmcp.com/docs",
+  "supportUrl": "https://www.tactmcp.com/contact",
+  "icon": ".claude-plugin/icon.png"
+}

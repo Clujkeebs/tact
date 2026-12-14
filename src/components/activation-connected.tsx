@@ -1,68 +1,137 @@
 "use client";
 
-import type { ActivationCallSummary, ActivationSnippets } from "@/lib/activation";
+import { useRef, useState } from "react";
+import { RULE_PROMPT, type ActivationCallSummary, type ActivationSnippets } from "@/lib/activation";
+import { formatTime } from "@/lib/format";
+import { AgentFirstPrompt, AgentPrompt } from "./agent-first-prompt";
 import { InstallTabs } from "./install-tabs";
 import { KeyPanel, type CreatedKey, type KeyInfo } from "./key-panel";
 
+/** The numbered marker of a step; a check once the step is done. */
+export function StepMark({ done = false, label }: { done?: boolean; label: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border font-mono text-[11px] ${
+        done ? "border-accent bg-accent text-accent-ink" : "border-line/60 text-muted"
+      }`}
+    >
+      {done ? "✓" : label}
+    </span>
+  );
+}
+
+function StepState({ done }: { done: boolean }) {
+  return (
+    <span className="meta ml-auto">{done ? "Done" : "Next"}</span>
+  );
+}
+
 /**
- * The activated state of the dashboard's activation surface. It keeps the key
- * visible (the plaintext is held by the parent, which survives the refresh) and
- * hides the examples behind a disclosure so the dashboard stays compact.
+ * The connected state of the dashboard's activation surface.
+ *
+ * Right after the first run it says so and gives the two things that make the
+ * second run better: state a rule, then run another task and see the lesson
+ * come back. Each is marked done from the account's own data, and once both
+ * are, the card shrinks to its heading. How to connect another client and the
+ * API key stay behind a disclosure, open while a new key is on screen (the
+ * plaintext is held by the parent, which survives the refresh).
  */
 export function ActivationConnected({
-  call,
   detected,
+  runs,
+  rules,
   keyInfo,
   plainKey,
   snippets,
   onChange,
 }: {
-  call: ActivationCallSummary | null;
-  detected: boolean;
+  /** The start call this page session saw arrive, if it was the one that connected the account. */
+  detected: ActivationCallSummary | null;
+  runs: number;
+  rules: number;
   keyInfo: KeyInfo;
   plainKey: string | null;
   snippets: ActivationSnippets;
   onChange: (key: CreatedKey) => void;
 }) {
+  const [open, setOpen] = useState(plainKey !== null);
+  const keyBlock = useRef<HTMLDivElement>(null);
+  const hasRule = rules > 0;
+  const ranAgain = runs >= 2;
+  const settled = hasRule && ranAgain;
+
   return (
     <section className="card p-5 sm:p-7" aria-labelledby="activation-heading">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="max-w-2xl">
-          <p className="eyebrow">Activation</p>
-          <h2 id="activation-heading" className="mt-2 font-heading text-2xl tracking-tight">
-            Agent connected
-          </h2>
-          <div role={detected ? "status" : undefined} aria-live={detected ? "polite" : undefined}>
-            <p className="mt-2 text-sm leading-relaxed text-muted">
-              {call ? (
-                <>
-                  {detected ? "First call received — " : "Last call — "}
-                  <code className="font-mono text-[12.5px] text-ink">{call.tool}</code> answered in{" "}
-                  {call.latency_ms}ms
-                  {call.cached ? " from cache (free)" : call.billable ? " and used one call" : ""}.
-                </>
-              ) : (
-                "Your key is ready."
-              )}
-            </p>
+      <div className="max-w-2xl">
+        <h2 id="activation-heading" className="font-heading text-2xl tracking-tight">
+          {ranAgain ? "Connected" : "Connected. Your agent ran its first task."}
+        </h2>
+        <div role={detected ? "status" : undefined} aria-live={detected ? "polite" : undefined}>
+          <p className="mt-2 text-sm leading-relaxed text-muted">
+            {detected
+              ? `Tact received the start call at ${formatTime(detected.created_at)} UTC. The run is listed under Your agent below.`
+              : settled
+                ? "Your agent runs its tasks through Tact. Its setup, runs and lessons are under Your agent below."
+                : "Two things make the next task better than the first."}
+          </p>
+        </div>
+      </div>
+
+      {settled ? null : (
+        <ol className="mt-7 space-y-7" aria-label="What to do next">
+          <li>
+            <div className="flex items-center gap-3">
+              <StepMark done={hasRule} label="1" />
+              <h3 className="font-heading text-base tracking-tight">State a rule</h3>
+              <StepState done={hasRule} />
+            </div>
+            <div className="mt-3 sm:pl-9">
+              <p className="max-w-2xl text-sm leading-relaxed text-muted">
+                {hasRule
+                  ? "Your rules are saved to this account. start hands them back on every task, in any client you connect."
+                  : "Tell your agent one thing it must always or never do. It is saved to this account, and start hands it back on every task, in any client you connect."}
+              </p>
+              {hasRule ? null : <AgentPrompt className="mt-3" label="Rule prompt" text={RULE_PROMPT} />}
+            </div>
+          </li>
+          <li>
+            <div className="flex items-center gap-3">
+              <StepMark done={ranAgain} label="2" />
+              <h3 className="font-heading text-base tracking-tight">Run a second task</h3>
+              <StepState done={ranAgain} />
+            </div>
+            <div className="mt-3 sm:pl-9">
+              <p className="max-w-2xl text-sm leading-relaxed text-muted">
+                {ranAgain
+                  ? "A run that ends with finish leaves what it reported for the next run it applies to: what went wrong, what fixed it and what you corrected."
+                  : "Give your agent another task. When a run ends with finish, Tact keeps what it reported, and start hands it to the next run it applies to: what went wrong, what fixed it and what you corrected."}
+              </p>
+            </div>
+          </li>
+        </ol>
+      )}
+
+      <details
+        open={open}
+        onToggle={(event) => setOpen(event.currentTarget.open)}
+        className="mt-7 rounded-card border border-line/40"
+      >
+        <summary className="cursor-pointer px-4 py-3 text-sm text-ink">
+          <h3 className="inline font-body text-sm font-normal">Connect another client or manage your API key</h3>
+        </summary>
+        <div className="space-y-4 px-4 pb-4">
+          <InstallTabs
+            snippets={snippets}
+            onNeedKey={() => {
+              keyBlock.current?.scrollIntoView({ block: "center" });
+              keyBlock.current?.querySelector("button")?.focus({ preventScroll: true });
+            }}
+          />
+          <AgentFirstPrompt />
+          <div ref={keyBlock}>
+            <KeyPanel variant="step" initial={keyInfo} initialPlain={plainKey} onChange={onChange} />
           </div>
-        </div>
-        <span className="rounded-full border border-line/50 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wide text-muted">
-          Connected
-        </span>
-      </div>
-
-      <div className="mt-6">
-        <h3 className="font-heading text-base tracking-tight">Your key</h3>
-        <div className="mt-3">
-          <KeyPanel variant="step" initial={keyInfo} initialPlain={plainKey} onChange={onChange} />
-        </div>
-      </div>
-
-      <details className="mt-5 rounded-card border border-line/40">
-        <summary className="cursor-pointer px-4 py-3 text-sm text-ink">MCP and curl examples</summary>
-        <div className="px-4 pb-4">
-          <InstallTabs snippets={snippets} />
         </div>
       </details>
     </section>

@@ -51,6 +51,12 @@ async function signIn(page: Page, email: string, consent: "grant" | "decline") {
   await page.waitForURL("**/dashboard");
 }
 
+/** The key is for clients that cannot sign in, so a new account finds it behind a disclosure. */
+async function openKeyPanel(page: Page) {
+  await page.locator("summary").filter({ hasText: "API key for Grok Build, Codex and raw requests" }).click();
+  await expect(page.getByText("No active key yet.")).toBeVisible();
+}
+
 test("consent gates upgrade_click and can be changed from the footer", async ({ page }) => {
   const analyticsRequests: unknown[] = [];
   page.on("request", (request) => {
@@ -107,6 +113,7 @@ test("revoking consent stops server-side events from agent calls", async ({ page
   const email = `revoke-${Date.now()}@example.com`;
   await signIn(page, email, "grant");
 
+  await openKeyPanel(page);
   await page.getByRole("button", { name: "Create API key" }).click();
   const key = (await page.locator("p.break-all").first().textContent())?.trim();
   expect(key).toMatch(/^tct_live_/);
@@ -150,7 +157,7 @@ test("new account: empty states, key, first API call, upgrade click and upgrade 
   await signIn(page, email, "grant");
 
   await expect(page.locator("h1")).toHaveText("Dashboard");
-  await expect(page.getByText("No active key yet.")).toBeVisible();
+  await openKeyPanel(page);
   await expect(page.getByText("No completed calls yet", { exact: true })).toBeVisible();
   await expect(page.getByText("No completed calls", { exact: true })).toBeVisible();
 
@@ -234,6 +241,7 @@ test("declining consent records no signup and sends no browser events", async ({
   expect(user?.analytics_consent ?? false).toBe(false);
   expect(store.analytics_events.filter((event) => event.user_id === user?.id)).toEqual([]);
 
+  await openKeyPanel(page);
   await page.getByRole("button", { name: "Create API key" }).click();
   await expect(page.locator("p.break-all").first()).toContainText("tct_live_");
   await page.goto("/pricing", { waitUntil: "domcontentloaded" });

@@ -4,14 +4,43 @@
  * Two responsibilities, both kept free of registry and server imports so the
  * browser can use them without bundling tool implementations:
  *
- *  1. Build the copy-ready MCP and curl examples from a registry example. The
- *     tool definition stays in `src/lib/tools/`; this module only formats it.
+ *  1. Build the copy-ready install snippets for each client and the first
+ *     prompt a new user pastes. Clients that sign in need no key; the others
+ *     get the key injected when one was just created in this browser.
  *  2. Parse the `/api/activation` snapshot. A malformed payload is a contract
  *     error, never a silent "not activated" that would poll forever.
  */
 
 export const ACTIVATION_KEY_PLACEHOLDER = "tct_live_YOUR_KEY";
 export const ACTIVATION_KEY_ENV = "$TACT_API_KEY";
+
+/** The tool whose first completed call proves an agent is connected and working through Tact. */
+export const ACTIVATION_TOOL = "start";
+
+/** The request the copy-ready `start` examples send. */
+export const ACTIVATION_REQUEST = "fix the login bug";
+
+/** The two slash commands that install the Claude Code plugin from this repository. */
+export const CLAUDE_CODE_PLUGIN = ["/plugin marketplace add clujkeebs/tact", "/plugin install tact@tact"].join("\n");
+
+/**
+ * The tools the `?tools=lean` endpoint lists, in the server's order. The
+ * server's own list lives beside the tool catalogue, which is too large to
+ * ship to a browser for one sentence; a test holds the two equal.
+ */
+export const LEAN_TOOLS = ["start", "finish", "setup", "remember", "save_skill", "use"] as const;
+
+/** What a user pastes to make an agent report what it has installed. */
+export const SETUP_PROMPT = "Call Tact setup with the MCP servers, skills, plugins and connectors you have installed.";
+
+/** The part of the first prompt the user replaces with their own task. */
+export const FIRST_TASK_PLACEHOLDER = "<what you want done>";
+
+/** The first thing to paste into a connected agent: setup once, then the loop on every task. */
+export const FIRST_PROMPT = `${SETUP_PROMPT} From now on, start every task with Tact start and end it with Tact finish. First task: ${FIRST_TASK_PLACEHOLDER}.`;
+
+/** What a user pastes to state a rule. The agent saves it with `remember`; `start` hands it back. */
+export const RULE_PROMPT = "Remember this rule with Tact: <one thing you always or never want done>.";
 
 export interface ActivationSnippetInput {
   baseUrl: string;
@@ -20,18 +49,30 @@ export interface ActivationSnippetInput {
    * never sent to the activation endpoint and never persisted by this module.
    */
   apiKey?: string | null;
-  tool: string;
-  /** The tool's canonical example input, owned by the registry. */
-  example: Record<string, unknown>;
+  /** The request the raw `start` examples send. Defaults to a short bug fix. */
+  request?: string;
 }
 
 export interface ActivationSnippets {
-  /** True when a real key was injected into the copy-ready snippets. */
+  /** True when a real key was injected into the snippets that take one. */
   includesKey: boolean;
+  /** The MCP endpoint every client connects to. Claude's connector dialog takes this URL alone. */
+  mcpUrl: string;
+  /** The same endpoint with the short tool list. */
+  leanUrl: string;
+  /** Claude Code, recommended: the plugin. No key. */
+  claudeCodePlugin: string;
+  /** Claude Code without the plugin: add the server, then sign in with /mcp. No key. */
   claudeCode: string;
-  claudeDesktop: string;
+  /** Claude Code with an API key instead of signing in. */
+  claudeCodeKey: string;
+  /** Grok Build and any client that reads an `mcpServers` JSON file. */
   mcpJson: string;
+  /** Codex: its `config.toml` table. */
+  codexToml: string;
+  /** One `start` call over JSON-RPC, for a terminal with no MCP client. */
   curl: string;
+  /** The body of that call, pretty-printed. */
   jsonRpc: string;
 }
 
@@ -51,26 +92,19 @@ export function buildActivationSnippets(input: ActivationSnippetInput): Activati
   // JSON configs cannot expand variables, so they carry a visible placeholder.
   const shellKey = key ?? ACTIVATION_KEY_ENV;
   const jsonKey = key ?? ACTIVATION_KEY_PLACEHOLDER;
-  const endpoint = `${base}/api/v1/${input.tool}`;
+  const mcpUrl = `${base}/mcp`;
+  const request = input.request?.trim() || ACTIVATION_REQUEST;
 
-  const claudeCode = [
-    `claude mcp add --transport http tact ${base}/api/mcp \\`,
-    `  --header "Authorization: Bearer ${shellKey}"`,
-  ].join("\n");
-
-  // Claude Desktop takes remote servers as account connectors, not through
-  // claude_desktop_config.json. These are the three values its dialog asks for.
-  const claudeDesktop = [
-    "Name: tact",
-    `URL: ${base}/api/mcp`,
-    `Request header: Authorization: Bearer ${jsonKey}`,
-  ].join("\n");
+  // The server answers a request without a token with an OAuth challenge, so
+  // Claude Code needs only the URL: `/mcp` in the client opens the sign-in.
+  const claudeCode = `claude mcp add --transport http tact ${mcpUrl}`;
+  const claudeCodeKey = [`${claudeCode} \\`, `  --header "Authorization: Bearer ${shellKey}"`].join("\n");
 
   const mcpJson = JSON.stringify(
     {
       mcpServers: {
         tact: {
-          url: `${base}/api/mcp`,
+          url: mcpUrl,
           headers: { Authorization: `Bearer ${jsonKey}` },
         },
       },
@@ -79,31 +113,40 @@ export function buildActivationSnippets(input: ActivationSnippetInput): Activati
     2,
   );
 
-  const curl = [
-    `curl -s ${endpoint} \\`,
-    `  -H "Authorization: Bearer ${shellKey}" \\`,
-    `  -H "Content-Type: application/json" \\`,
-    `  -d '${shellSingleQuote(JSON.stringify(input.example))}'`,
+  // Codex reads the token from an environment variable by name. A key created
+  // on this page is written as a static header instead, so the copy works as pasted.
+  const codexToml = [
+    "[mcp_servers.tact]",
+    `url = "${mcpUrl}"`,
+    key ? `http_headers = { "Authorization" = "Bearer ${key}" }` : `bearer_token_env_var = "${ACTIVATION_KEY_ENV.slice(1)}"`,
   ].join("\n");
 
-  const jsonRpc = JSON.stringify(
-    {
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: { name: input.tool, arguments: input.example },
-    },
-    null,
-    2,
-  );
+  const call = {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "tools/call",
+    params: { name: ACTIVATION_TOOL, arguments: { request } },
+  };
+
+  const curl = [
+    `curl -s ${mcpUrl} \\`,
+    `  -H "Authorization: Bearer ${shellKey}" \\`,
+    `  -H "Content-Type: application/json" \\`,
+    `  -H "Accept: application/json, text/event-stream" \\`,
+    `  -d '${shellSingleQuote(JSON.stringify(call))}'`,
+  ].join("\n");
 
   return {
     includesKey: key !== null,
+    mcpUrl,
+    leanUrl: `${mcpUrl}?tools=lean`,
+    claudeCodePlugin: CLAUDE_CODE_PLUGIN,
     claudeCode,
-    claudeDesktop,
+    claudeCodeKey,
     mcpJson,
+    codexToml,
     curl,
-    jsonRpc,
+    jsonRpc: JSON.stringify(call, null, 2),
   };
 }
 

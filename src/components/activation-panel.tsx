@@ -3,12 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ACTIVATION_TOOL,
   buildActivationSnippets,
   parseActivationSnapshot,
   type ActivationCallSummary,
 } from "@/lib/activation";
 import { formatTime } from "@/lib/format";
-import { ActivationConnected } from "./activation-connected";
+import { ActivationConnected, StepMark } from "./activation-connected";
+import { AgentFirstPrompt } from "./agent-first-prompt";
 import { InstallTabs } from "./install-tabs";
 import { KeyPanel, type CreatedKey, type KeyInfo } from "./key-panel";
 
@@ -17,60 +19,47 @@ const RETRY_MS = 10_000;
 /** Let the success line be read before the meter and history refresh. */
 const REFRESH_DELAY_MS = 2500;
 
-type Live =
-  | { kind: "idle" }
-  | { kind: "waiting"; checkedAt: Date | null }
-  | { kind: "error"; message: string };
+type Live = { kind: "waiting"; checkedAt: Date | null } | { kind: "error"; message: string };
 
 type PollResult = "waiting" | "error" | "connected";
-
-function StepMark({ done, label }: { done: boolean; label: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border font-mono text-[11px] ${
-        done ? "border-accent bg-accent text-accent-ink" : "border-line/60 text-muted"
-      }`}
-    >
-      {done ? "✓" : label}
-    </span>
-  );
-}
 
 /**
  * The post-signup activation surface.
  *
  * It stays mounted for the life of the dashboard page, so the one-time key in
- * its state survives the success refresh. While the account has no completed
- * call it shows the two-step flow; after one lands (or for an account that
- * already has calls) it shows a compact connected card with the key and examples.
+ * its state survives the success refresh. Until the account's agent has
+ * started a task through Tact it shows the two steps that get it there:
+ * connect a client, paste the first prompt. The proof is the first completed
+ * `start` call, which needs no key when the client signs in, so the live check
+ * runs from the moment the page opens. After it, the panel becomes the
+ * connected card with what to do next.
  */
 export function ActivationPanel({
   baseUrl,
-  tool,
-  example,
   initialKey,
   activated,
-  latest,
+  runs,
+  rules,
 }: {
   baseUrl: string;
-  tool: string;
-  example: Record<string, unknown>;
   initialKey: KeyInfo;
   activated: boolean;
-  latest: ActivationCallSummary | null;
+  /** How many runs the account's run log holds. Marks "run a second task" done. */
+  runs: number;
+  /** How many rules the account has stated. Marks "state a rule" done. */
+  rules: number;
 }) {
   const router = useRouter();
   const [keyInfo, setKeyInfo] = useState<KeyInfo>(initialKey);
-  const hasKey = keyInfo.masked !== null;
   const [plainKey, setPlainKey] = useState<string | null>(null);
+  // Clients that sign in need no key, so the key sits behind a disclosure
+  // unless the account already has one.
+  const [keyOpen, setKeyOpen] = useState(initialKey.masked !== null);
+  const keyDetails = useRef<HTMLDetailsElement>(null);
   const [connected, setConnected] = useState(activated);
   const [detected, setDetected] = useState<ActivationCallSummary | null>(null);
-  const [live, setLive] = useState<Live>(
-    initialKey.masked && !activated ? { kind: "waiting", checkedAt: null } : { kind: "idle" },
-  );
+  const [live, setLive] = useState<Live>({ kind: "waiting", checkedAt: null });
   const [checking, setChecking] = useState(false);
-  const [pollToken, setPollToken] = useState(0);
   const mounted = useRef(true);
   const connectedRef = useRef(activated);
 
@@ -84,7 +73,6 @@ export function ActivationPanel({
   const check = useCallback(async (): Promise<PollResult> => {
     // A late response must never undo a connected state.
     if (connectedRef.current) return "connected";
-    setChecking(true);
     try {
       const response = await fetch("/api/activation", {
         cache: "no-store",
@@ -119,17 +107,16 @@ export function ActivationPanel({
       if (!mounted.current || connectedRef.current) return connectedRef.current ? "connected" : "error";
       setLive({ kind: "error", message: "The activation check could not be reached." });
       return "error";
-    } finally {
-      if (mounted.current) setChecking(false);
     }
   }, []);
 
   useEffect(() => {
-    if (!hasKey || connected) return;
+    if (connected) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const loop = async () => {
-      const result = await check();
+      // A tab nobody is looking at does not need the answer yet.
+      const result = document.visibilityState === "hidden" ? "waiting" : await check();
       if (cancelled || result === "connected") return;
       timer = setTimeout(loop, result === "error" ? RETRY_MS : POLL_MS);
     };
@@ -138,32 +125,46 @@ export function ActivationPanel({
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [hasKey, connected, check, pollToken]);
+  }, [connected, check]);
 
-  // Refresh the server-rendered meter and history once, now that a completed
-  // call exists. The key lives in this component's state, so it survives.
+  // Refresh the server-rendered agent section, meter and history once, now that
+  // a run exists. The key lives in this component's state, so it survives.
   useEffect(() => {
     if (!detected) return;
     const timer = setTimeout(() => router.refresh(), REFRESH_DELAY_MS);
     return () => clearTimeout(timer);
   }, [detected, router]);
 
+  /** The button, unlike the poll, says that it is working. */
+  async function checkNow() {
+    setChecking(true);
+    await check();
+    if (mounted.current) setChecking(false);
+  }
+
   function handleKey(created: CreatedKey) {
     setKeyInfo({ masked: created.masked, createdAt: created.createdAt });
     setPlainKey(created.plain);
-    if (connectedRef.current) return;
-    setLive({ kind: "waiting", checkedAt: null });
-    setPollToken((token) => token + 1);
   }
 
-  const snippets = buildActivationSnippets({ baseUrl, apiKey: plainKey, tool, example });
-  const call = detected ?? latest;
+  /** A config note asked for the key: open the disclosure and bring it into view. */
+  function showKey() {
+    setKeyOpen(true);
+    requestAnimationFrame(() => {
+      const details = keyDetails.current;
+      details?.querySelector("summary")?.focus({ preventScroll: true });
+      details?.scrollIntoView({ block: "center" });
+    });
+  }
+
+  const snippets = buildActivationSnippets({ baseUrl, apiKey: plainKey });
 
   if (connected) {
     return (
       <ActivationConnected
-        call={call}
-        detected={detected !== null}
+        detected={detected}
+        runs={runs}
+        rules={rules}
         keyInfo={keyInfo}
         plainKey={plainKey}
         snippets={snippets}
@@ -172,113 +173,97 @@ export function ActivationPanel({
     );
   }
 
-  // The live state lives in the key card, next to the copy action, so a new
-  // user who has just created a key sees it without scrolling at 375px.
-  const liveFooter = !hasKey ? (
-    <p className="text-xs leading-relaxed text-muted">
-      The live check starts as soon as you create a key.
-    </p>
-  ) : live.kind === "error" ? (
-    <div role="alert" className="rounded-card border border-line/60 bg-surface/60 p-4">
-      <p className="text-sm font-medium text-ink">The live check paused.</p>
-      <p className="mt-1 text-sm leading-relaxed text-muted">{live.message} It retries every 10 seconds.</p>
-      <button
-        type="button"
-        className="btn-ghost mt-3 !px-4 !py-2 text-[13px]"
-        onClick={() => void check()}
-        disabled={checking}
-      >
-        {checking ? "Checking…" : "Check now"}
-      </button>
-    </div>
-  ) : live.kind === "waiting" ? (
-    <div className="rounded-card border border-accent/30 bg-accent/5 p-4">
-      <div className="flex items-center gap-2" role="status" aria-live="polite">
-        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent motion-safe:animate-pulse" />
-        <p className="text-sm font-medium text-ink">Waiting for your first call…</p>
-      </div>
-      <p className="mt-1 text-sm leading-relaxed text-muted">
-        Listening every 4 seconds. A cached call counts too — it proves the key works.
-      </p>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
+  // The live state sits under the prompt: pasting it is the last thing the
+  // user does here, so this is where they look next.
+  const liveStatus =
+    live.kind === "error" ? (
+      <div role="alert" className="rounded-card border border-line/60 bg-surface/60 p-4">
+        <p className="text-sm font-medium text-ink">The live check paused.</p>
+        <p className="mt-1 text-sm leading-relaxed text-muted">{live.message} It retries every 10 seconds.</p>
         <button
           type="button"
-          className="btn-ghost !px-4 !py-2 text-[13px]"
-          onClick={() => void check()}
+          className="btn-ghost mt-3 !px-4 !py-2 text-[13px]"
+          onClick={() => void checkNow()}
           disabled={checking}
         >
           {checking ? "Checking…" : "Check now"}
         </button>
-        <p className="font-mono text-[10.5px] uppercase tracking-wide text-muted">
-          {live.checkedAt ? `Last checked ${formatTime(live.checkedAt)} UTC` : "First check running"}
-        </p>
       </div>
-    </div>
-  ) : null;
+    ) : (
+      <div className="rounded-card border border-accent/30 bg-accent/5 p-4">
+        <div className="flex items-center gap-2" role="status" aria-live="polite">
+          <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-accent motion-safe:animate-pulse" />
+          <p className="text-sm font-medium text-ink">Waiting for your agent&apos;s first start call…</p>
+        </div>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
+          This page checks every 4 seconds while it is open. Only{" "}
+          <code className="font-mono text-[12.5px] text-ink">{ACTIVATION_TOOL}</code> counts: it is the call that
+          shows a task ran through Tact.
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            className="btn-ghost !px-4 !py-2 text-[13px]"
+            onClick={() => void checkNow()}
+            disabled={checking}
+          >
+            {checking ? "Checking…" : "Check now"}
+          </button>
+          <p className="meta">
+            {live.checkedAt ? `Last checked ${formatTime(live.checkedAt)} UTC` : "First check running"}
+          </p>
+        </div>
+      </div>
+    );
 
   return (
     <section className="card p-5 sm:p-7" aria-labelledby="activation-heading">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="max-w-2xl">
-          <p className="eyebrow">Activation</p>
-          <h2 id="activation-heading" className="mt-2 font-heading text-2xl tracking-tight">
-            From key to first call
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted">
-            Create a key, paste one example, and this panel listens for the call. No reload required.
-          </p>
-        </div>
-        <span className="rounded-full border border-line/50 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wide text-muted">
-          {hasKey ? "Listening" : "Step 1 of 2"}
-        </span>
+      <div className="max-w-2xl">
+        <h2 id="activation-heading" className="font-heading text-2xl tracking-tight">
+          Connect your agent
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted">
+          Two steps: connect a client, then paste one prompt. This panel turns over when your agent starts its first
+          task. No reload.
+        </p>
       </div>
 
       <ol className="mt-7 space-y-8">
         <li>
           <div className="flex items-center gap-3">
-            <StepMark done={hasKey} label="1" />
-            <h3 className="font-heading text-base tracking-tight">Create your key</h3>
-            <span className="ml-auto font-mono text-[10px] uppercase tracking-wide text-muted">
-              {hasKey ? "Ready" : "Start here"}
-            </span>
+            <StepMark label="1" />
+            <h3 className="font-heading text-base tracking-tight">Connect your client</h3>
           </div>
-          <div className="mt-4">
-            <KeyPanel
-              variant="step"
-              initial={keyInfo}
-              initialPlain={plainKey}
-              onChange={handleKey}
-              footer={liveFooter}
-            />
+          <div className="mt-4 sm:pl-9">
+            <p className="mb-3 max-w-2xl text-sm leading-relaxed text-muted">
+              Claude Code and Claude sign in with this account and need no key. Grok Build (the app that was Cursor
+              until 30 November 2026), Codex and raw requests send an API key.
+            </p>
+            <InstallTabs snippets={snippets} onNeedKey={showKey} />
+            <details
+              ref={keyDetails}
+              open={keyOpen}
+              onToggle={(event) => setKeyOpen(event.currentTarget.open)}
+              className="mt-3 rounded-card border border-line/40"
+            >
+              <summary className="cursor-pointer px-4 py-3 text-sm text-ink">
+                API key for Grok Build, Codex and raw requests
+              </summary>
+              <div className="px-4 pb-4">
+                <KeyPanel variant="step" initial={keyInfo} initialPlain={plainKey} onChange={handleKey} />
+              </div>
+            </details>
           </div>
         </li>
 
         <li>
           <div className="flex items-center gap-3">
-            <StepMark done={hasKey} label="2" />
-            <h3 className="font-heading text-base tracking-tight">
-              Copy and run an example
-            </h3>
+            <StepMark label="2" />
+            <h3 className="font-heading text-base tracking-tight">Paste the first prompt</h3>
           </div>
-          <div className="mt-4">
-            <InstallTabs snippets={snippets} />
-            <p className="mt-2 text-xs leading-relaxed text-muted">
-              {snippets.includesKey ? (
-                <>
-                  These examples include the key you just created. Copy it somewhere safe — it is never shown
-                  again.
-                </>
-              ) : (
-                <>
-                  Shell examples read <code className="font-mono text-ink">$TACT_API_KEY</code>; the JSON and
-                  connector fields need the key pasted in. Create a key above to fill them in automatically.
-                </>
-              )}
-            </p>
-            <p className="mt-2 text-xs leading-relaxed text-muted">
-              Run it, or ask your agent to call <code className="font-mono text-ink">{tool}</code>. The live
-              check above turns this panel into a connected card as soon as the call completes.
-            </p>
+          <div className="mt-4 space-y-3 sm:pl-9">
+            <AgentFirstPrompt />
+            {liveStatus}
           </div>
         </li>
       </ol>

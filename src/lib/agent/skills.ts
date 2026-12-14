@@ -1,11 +1,13 @@
 import { LAYOUT_PATTERNS } from "@/data/layout-patterns";
+import { AGENTWORK_SKILLS } from "./skills-agentwork";
 import { HANDWRITTEN_SKILLS } from "./skills-handwritten";
 
 /**
  * The skills library an agent gets when it connects Tact.
  *
- * Three sources, all real content:
- * - hand-written playbooks (skills-handwritten.ts);
+ * Four sources, all real content:
+ * - hand-written playbooks for pages and products (skills-handwritten.ts);
+ * - hand-written playbooks for coding work and for working as an agent (skills-agentwork.ts);
  * - one page skill per proven layout pattern, with its section order and checklist;
  * - one section skill per section of every pattern, with its purpose, components,
  *   copy notes and conversion tip.
@@ -103,7 +105,11 @@ function dedupe(skills: Skill[]): Skill[] {
   });
 }
 
-export const SKILLS: readonly Skill[] = dedupe([...parseHandwritten(HANDWRITTEN_SKILLS), ...patternSkills()]);
+export const SKILLS: readonly Skill[] = dedupe([
+  ...parseHandwritten(HANDWRITTEN_SKILLS),
+  ...parseHandwritten(AGENTWORK_SKILLS),
+  ...patternSkills(),
+]);
 
 const BY_ID = new Map(SKILLS.map((skill) => [skill.id, skill]));
 

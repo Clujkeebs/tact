@@ -5,8 +5,12 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { JsonLd } from "@/components/json-ld";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
+import { MEMORY_LIMITS } from "@/lib/agent/memory";
+import { PLANS, PLAN_ORDER } from "@/lib/plans";
+import { PROJECT_LIMIT } from "@/lib/projects/service";
 import { breadcrumbSchema, breadcrumbs, metadataFor, PAGE_SEO } from "@/lib/seo";
 import { supportEmail } from "@/lib/support";
+import type { Plan } from "@/lib/types";
 
 export const metadata: Metadata = metadataFor(PAGE_SEO.privacy);
 
@@ -36,11 +40,60 @@ const COOKIES = [
   {
     name: "tact_acq",
     purpose:
-      "Only after you allow analytics, remembers the campaign that first brought you here so a signup can be credited to the right ad. Campaign labels only — no identifier.",
+      "Only after you allow analytics, remembers the campaign that first brought you here so a signup can be credited to the right ad. Campaign labels only, no identifier.",
     life: "30 days",
     kind: "Measurement",
   },
   ...(X_PIXEL_ENABLED ? [X_PIXEL_COOKIE] : []),
+];
+
+/** "20, 200 or 1,000", read from the plans so the page cannot drift from what is enforced. */
+function byPlan(read: (plan: Plan) => number): string {
+  const values = PLAN_ORDER.map((id) => read(id).toLocaleString("en-US"));
+  return `${values.slice(0, -1).join(", ")} or ${values[values.length - 1]}`;
+}
+
+/**
+ * What the agent manager keeps for an account. Each row is one JSON document
+ * in the key/value store, written by the module named in the comment; change
+ * the row when that module changes what it stores.
+ */
+const AGENT_DATA = [
+  {
+    // src/lib/agent/memory.ts
+    name: "Memories",
+    stored:
+      "Each sentence your agent sends to remember, with its kind (rule, preference, stack choice, brand fact, permission, lesson, fact or design system), its project name, who it came from (you, the agent or a finished run) and, for a lesson, how many times it has come up. finish adds the problems it reports as lessons and your corrections as preferences, and a mission step reported as failed adds its one-line reason as a lesson.",
+    limit: `${byPlan((plan) => MEMORY_LIMITS[plan])} memories, by plan`,
+  },
+  {
+    // src/lib/agent/inventory.ts
+    name: "Setup",
+    stored:
+      "For each client: its name, the model name if the agent gave one, the time of the last sync, and the name, type and description of every MCP server, skill, plugin and connector the agent listed, with a tool count for each server and how often each item was used and worked. A server's tool names are read to work out what it can do. They are not kept.",
+    limit: `${byPlan((plan) => PLANS[plan].agent.setups)} clients, by plan`,
+  },
+  {
+    // src/lib/agent/run.ts
+    name: "Run log",
+    stored:
+      "One entry per start: the request text trimmed to 160 characters, the kind of work, the project name, the client, when it started and finished, the outcome, a summary trimmed to 200 characters and the ids of the skills used.",
+    limit: `The newest ${byPlan((plan) => PLANS[plan].agent.runHistory)} runs, by plan`,
+  },
+  {
+    // src/lib/agent/user-skills.ts
+    name: "Saved skills",
+    stored:
+      "What your agent sends to save_skill: the title, when to use it, the steps, the check, the tool names and the project name, with how often the skill was used and how often it worked.",
+    limit: `${byPlan((plan) => PLANS[plan].agent.savedSkills)} skills, by plan`,
+  },
+  {
+    // src/lib/agent/learning.ts
+    name: "Skill win counts",
+    stored:
+      "For each built-in skill a finished run reports: the skill id and a count of wins and losses for your account. The same win or loss is also added to a table shared by all accounts. That table holds skill ids and counts only: no text, and nothing that points to an account.",
+    limit: "One row per skill",
+  },
 ];
 
 export default function PrivacyPage() {
@@ -54,18 +107,16 @@ export default function PrivacyPage() {
           <div className="container-page relative py-12 lg:py-16">
             <Breadcrumbs items={crumbs} />
             <div className="mt-8 max-w-3xl">
-              <p className="eyebrow">Privacy</p>
-              <h1 className="mt-3 font-heading text-4xl tracking-tight sm:text-5xl">
+              <h1 className="font-heading text-4xl tracking-tight sm:text-5xl">
                 Privacy, cookies and analytics consent.
               </h1>
               <p className="mt-4 text-lg leading-relaxed text-muted">
-                The short version: the API needs an email, a key digest and usage counts. One first-party cookie
-                records which campaign first brought you here. Analytics is four product events, first-party, and off
-                until you allow it.
+                The short version: Tact needs an email, a key digest and usage counts. What your agent sends it to
+                keep (memories, its setup, the run log and saved skills) is private to your account, kept for a year
+                after the last change and deleted with the account. Analytics is four product events, first-party,
+                and off until you allow it.
               </p>
-              <p className="mt-4 font-mono text-[10.5px] uppercase tracking-wide text-muted">
-                Effective 7 December 2026
-              </p>
+              <p className="mt-4 text-sm text-muted">Effective 14 December 2026</p>
             </div>
           </div>
         </section>
@@ -74,8 +125,8 @@ export default function PrivacyPage() {
           <div className="prose-tact min-w-0 max-w-3xl">
             <h2>Who operates this deployment</h2>
             <p>
-              Tact is a design and conversion intelligence API. The operator of the deployment you are using is the
-              data controller for account and usage data. Privacy questions and deletion requests go to{" "}
+              Tact is a hosted MCP server that manages a coding agent. The operator of the deployment you are using is
+              the data controller for account and usage data. Privacy questions and deletion requests go to{" "}
               <a href={`mailto:${email}`} className="text-ink link-underline">
                 {email}
               </a>
@@ -87,7 +138,7 @@ export default function PrivacyPage() {
               <li>
                 <strong className="text-ink">Account data.</strong> Your email address, the date the account was
                 created and your plan. If you pay, Stripe is the processor and we store the Stripe customer and
-                subscription identifiers — never card details.
+                subscription identifiers, never card details.
               </li>
               <li>
                 <strong className="text-ink">Campaign attribution.</strong> When a link carries campaign labels (or
@@ -112,9 +163,19 @@ export default function PrivacyPage() {
                 send to a tool, and we do not store your IP address with them.
               </li>
               <li>
-                <strong className="text-ink">Tool input.</strong> Inputs are hashed to build a cache key. The cache
-                stores tool output, not your raw request. Copy briefs are sent to Anthropic only when you call
-                optimize_copy and an API key is configured.
+                <strong className="text-ink">Tool input.</strong> Tact sees only what your agent sends it. In the loop
+                that is the request text, the names and descriptions of what it has installed, what happened on the
+                task, and the rules and lessons it reports. Tact cannot read your files or your repository. A page
+                reaches Tact only when the agent sends its URL or HTML to a tool that takes one: audit_page, verify_fix
+                or remix_site. Design tool inputs are hashed to build a cache key, and the cache stores the tool
+                output, not your raw request. Copy briefs are sent to Anthropic only when you call optimize_copy and
+                an API key is configured.
+              </li>
+              <li>
+                <strong className="text-ink">Studio projects.</strong> A page you or your agent build in Studio is
+                stored with your account: its name, the page document (brand, copy, sections and image briefs), the
+                template it started from, the address it was remixed from, and a short log of who changed what. You
+                can keep {PROJECT_LIMIT} projects. A project stays until you delete it or the account.
               </li>
               <li>
                 <strong className="text-ink">Saved prompts.</strong> Prompts you save in the dashboard are stored with
@@ -133,11 +194,8 @@ export default function PrivacyPage() {
                 deleting your account, ends its access immediately.
               </li>
               <li>
-                <strong className="text-ink">Memory.</strong> When your agent calls remember, the sentence it sends (a
-                rule, preference, tool choice, brand fact, permission or lesson) is stored with your account so future
-                sessions start with it. When a mission step is reported failed or blocked, the one-line reason is saved
-                as a lesson. Memories are private to your account, never used across accounts, and kept for a year
-                after the last change. The forget tool removes one or all, and deleting your account removes them all.
+                <strong className="text-ink">What your agent asks Tact to keep.</strong> Memories, the setup, the run
+                log, saved skills and skill win counts. The next section lists each one exactly.
               </li>
               <li>
                 <strong className="text-ink">Waitlist and contact forms.</strong> If you join the paid-plan waitlist we
@@ -145,6 +203,53 @@ export default function PrivacyPage() {
                 store your name, email, topic and message to reply. Neither is used for marketing lists.
               </li>
             </ul>
+
+            <h2 id="agent-data">What the agent manager keeps</h2>
+            <p>
+              Tact manages your agent by keeping five things for your account. Each is written only when your agent
+              calls Tact (remember, setup, start, finish or save_skill), and each is kept for one year from its last
+              write. Every new write starts the year again.
+            </p>
+            <div
+              role="region"
+              tabIndex={0}
+              aria-label="What the agent manager keeps for each account"
+              className="not-prose my-5 overflow-x-auto rounded-card border border-line/40"
+            >
+              <table className="w-full min-w-[620px] text-left text-sm">
+                <thead className="bg-surface/60 text-xs text-muted">
+                  <tr>
+                    <th scope="col" className="px-3 py-2.5 font-medium">
+                      What
+                    </th>
+                    <th scope="col" className="px-3 py-2.5 font-medium">
+                      Exactly what is stored
+                    </th>
+                    <th scope="col" className="px-3 py-2.5 font-medium">
+                      How much
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {AGENT_DATA.map((row) => (
+                    <tr key={row.name} className="border-t border-line/30 align-top">
+                      <th scope="row" className="whitespace-nowrap px-3 py-3 font-medium text-ink">
+                        {row.name}
+                      </th>
+                      <td className="px-3 py-3 leading-relaxed text-muted">{row.stored}</td>
+                      <td className="px-3 py-3 text-muted">{row.limit}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p>
+              All of it is private to your account and is never shown to, or used for, another account. The one
+              exception is the shared skill count described in the last row, which carries no text and no account.
+              Your agent can remove a memory, every memory, a saved skill or a client&apos;s setup with the forget tool.
+              Deleting your account removes the memories, the setup, the run log, the saved skills and your own skill
+              counts. The shared count stays, because nothing in it points to you.
+            </p>
 
             <h2>Cookies</h2>
             <p>
@@ -160,18 +265,18 @@ export default function PrivacyPage() {
               className="not-prose my-5 overflow-x-auto rounded-card border border-line/40"
             >
               <table className="w-full min-w-[560px] text-left text-sm">
-                <thead className="bg-surface/60 font-mono text-[10px] uppercase tracking-wide text-muted">
+                <thead className="bg-surface/60 text-xs text-muted">
                   <tr>
-                    <th scope="col" className="px-3 py-2.5 font-normal">
+                    <th scope="col" className="px-3 py-2.5 font-medium">
                       Cookie
                     </th>
-                    <th scope="col" className="px-3 py-2.5 font-normal">
+                    <th scope="col" className="px-3 py-2.5 font-medium">
                       Purpose
                     </th>
-                    <th scope="col" className="px-3 py-2.5 font-normal">
+                    <th scope="col" className="px-3 py-2.5 font-medium">
                       Life
                     </th>
-                    <th scope="col" className="px-3 py-2.5 font-normal">
+                    <th scope="col" className="px-3 py-2.5 font-medium">
                       Type
                     </th>
                   </tr>
@@ -203,8 +308,8 @@ export default function PrivacyPage() {
             </p>
             <p>
               Campaign attribution uses the same consent. If you allow analytics, a first-party measurement cookie
-              stores only the campaign labels on the link that brought you here — never an identifier or a browsing
-              history — so a paid placement can be judged on signups rather than clicks.
+              stores only the campaign labels on the link that brought you here, never an identifier or a browsing
+              history, so a paid placement can be judged on signups rather than clicks.
               {X_PIXEL_ENABLED
                 ? " The campaign cookie itself is not shared; the X pixel described above is the only advertising network that receives an event, and only with your consent."
                 : " It is not shared with an advertising network."} If you decline, no attribution cookie is set, and an existing one is removed when
@@ -219,9 +324,8 @@ export default function PrivacyPage() {
             <h2>Processors</h2>
             <ul>
               <li>
-                <strong className="text-ink">Hosting and database.</strong> The deployment runs on Vercel, and
-                accounts and usage live in Neon (Postgres). A self-hosted deployment may use Supabase (Postgres)
-                instead.
+                <strong className="text-ink">Hosting and database.</strong> The deployment runs on Railway, and
+                accounts, usage and what the agent manager keeps live in a Postgres database, also hosted on Railway.
               </li>
               <li>
                 <strong className="text-ink">Stripe.</strong> Checkout, subscriptions, invoices and the customer
@@ -232,17 +336,19 @@ export default function PrivacyPage() {
                 with a configured key.
               </li>
               <li>
-                <strong className="text-ink">Google Fonts.</strong> The site self-hosts its own typefaces. The live demo
+                <strong className="text-ink">Google Fonts.</strong> The site serves its own typefaces from this domain. The live demo
                 on the home page loads a preview font stylesheet from Google Fonts only when you run it.
               </li>
             </ul>
 
             <h2>Retention</h2>
             <p>
-              Account and usage data are kept while the account is active. Cache entries expire on their own — between
-              one hour and 30 days depending on the tool. If an account is deleted, its keys, subscription record,
-              usage rows, saved prompts, campaign attribution and any waitlist or contact entries under its email are
-              removed. Analytics events are retained without the account link
+              Account and usage data are kept while the account is active. Cache entries for design tool output expire
+              on their own, between one hour and 30 days depending on the tool. Checkpoints are kept for 30 days.
+              Memories, the setup, the run log, saved skills and your skill counts are kept for one year from their
+              last write. If an account is deleted, all of those are removed, along with its keys, subscription
+              record, usage rows, saved prompts, Studio projects, connected apps, campaign attribution and any waitlist or contact
+              entries under its email. Analytics events are retained without the account link
               (the schema sets the user id to null), so aggregate funnel counts stay correct; they contain no email,
               key or tool input.
               Billing records may be retained where a legal or accounting obligation requires it.
@@ -260,14 +366,14 @@ export default function PrivacyPage() {
 
             <h2>Children</h2>
             <p>
-              The API is a developer tool and is not directed at children under 16. We do not knowingly collect data
+              Tact is a developer tool and is not directed at children under 16. We do not knowingly collect data
               from them.
             </p>
 
             <h2>Changes</h2>
             <p>
               If this policy changes materially, the effective date above changes and signed-in users see a notice in
-              the dashboard. Continuing to use the API after a change means you accept the updated policy.
+              the dashboard. Continuing to use Tact after a change means you accept the updated policy.
             </p>
 
             <p className="not-prose mt-10 rounded-card border border-line/40 bg-surface/60 p-4 text-sm leading-relaxed text-muted">
@@ -283,6 +389,7 @@ export default function PrivacyPage() {
               <p className="eyebrow">On this page</p>
               <ul className="mt-3 space-y-2 text-sm text-muted">
                 <li>What we collect</li>
+                <li>What the agent manager keeps</li>
                 <li>Cookies</li>
                 <li>Analytics consent</li>
                 <li>Processors</li>
@@ -292,7 +399,7 @@ export default function PrivacyPage() {
             </div>
             <div className="mt-8 border-t border-line/30 pt-5">
               <p className="eyebrow">Related</p>
-              <ul className="mt-3 space-y-2 text-sm">
+              <ul className="link-list mt-1 text-sm">
                 <li>
                   <Link href="/docs" className="text-muted transition hover:text-ink">
                     API documentation

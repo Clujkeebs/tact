@@ -1,11 +1,12 @@
 import fonts from "@/data/logo-fonts.generated.json";
 
 /**
- * Wordmarks as outlines. An SVG shown as an image (an <img>, a favicon, a file
- * opened in a viewer) cannot load a web font, so live <text> falls back to
- * whatever the machine has. These glyph outlines come from the real font files
- * for every heading typeface pick_fonts can choose (built by
- * scripts/logo-fonts.mjs), so a logo looks the same everywhere.
+ * Type as outlines: typesetting, not drawing. An SVG shown as an image (an
+ * <img>, a favicon, a file opened in a viewer) cannot load a web font, so live
+ * <text> falls back to whatever the machine has. These glyph outlines come from
+ * the real font files for every heading typeface pick_fonts can choose (built
+ * by scripts/logo-fonts.mjs), so the name set beside a caller's mark, and the
+ * text on a creative, looks the same everywhere.
  */
 
 interface FontData {

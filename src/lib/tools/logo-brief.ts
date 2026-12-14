@@ -1,11 +1,14 @@
 import { hashString, initials } from "./svg";
 
 /**
- * The coaching half of design_logo. Tact does not try to be the designer: the
- * agent (or a person) draws the mark, and this brief gives them what a good
- * art director would: what is particular about the name, three directions
- * worth drawing, the clichés to stay away from, the construction rules, and
- * the gates the finished SVG is checked against.
+ * The coaching half of design_logo. Tact is not the designer and returns no
+ * artwork here: the agent (or a person) draws the mark, and this brief gives
+ * them what a good art director would: what is particular about the name,
+ * three directions worth drawing, the clichés to stay away from, the
+ * construction rules, and the gates the finished SVG is checked against.
+ *
+ * Everything in the brief is words and numbers. It must never contain markup
+ * for a mark, so a brief-only response has no SVG in it at all.
  */
 
 export interface LogoBriefInput {
@@ -320,7 +323,7 @@ export function logoBrief(input: LogoBriefInput): LogoBrief {
   const gridNote = `Snap every point to the ${4}-unit grid and keep strokes ${feel.stroke} units wide.`;
 
   return {
-    summary: `Draw the mark for "${input.brand}" yourself as SVG, using one of the directions below, then call design_logo again with it in \`mark_svg\`. Tact checks it against the gates and builds the lockups, app icon and favicon around it in ${input.fontFamily}. The marks in \`concepts\` are starting points to react to, not the answer.`,
+    summary: `Draw the mark for "${input.brand}" yourself as SVG, using one of the directions below, then call design_logo again with it in \`mark_svg\`. Tact checks it against the gates and returns \`kit\`: the lockups, app icon and favicon built around your mark, with the name set in ${input.fontFamily}. Tact does not draw the mark, so this response holds no logo until you send one.`,
     name_notes: nameNotes(input.brand, input.fontFamily),
     directions: [
       {
@@ -346,11 +349,11 @@ export function logoBrief(input: LogoBriefInput): LogoBrief {
       {
         id: "wordmark",
         title: "The name, with one custom letter",
-        idea: `Take the outlined ${input.fontFamily} wordmark from \`concepts\` and redraw a single letter so the word could not belong to anyone else.`,
+        idea: `Draw one letter of "${input.brand}" your own way, as paths, so the word could not belong to anyone else. That letter is the mark you send; Tact sets the full name beside it in ${input.fontFamily}.`,
         how_to_draw: [
-          "Pick the letter the name notes point at. Leave every other letter alone.",
-          "Keep the redrawn letter's weight and height identical to its neighbours.",
-          "Lift that letter out on its own as the square mark for favicons and avatars.",
+          "Pick the letter the name notes point at, and draw it from bars and arcs on the grid, not from a font.",
+          `Match its weight and proportions to ${input.fontFamily}, so it sits with the typeset name as one word.`,
+          "It has to stand alone as the square mark for favicons and avatars, so give it one feature that survives at 16px.",
         ],
       },
     ],
@@ -371,6 +374,6 @@ export function logoBrief(input: LogoBriefInput): LogoBrief {
       colors: { mark: input.primary, ink: input.ink, paper: input.paper },
     },
     gates: LOGO_GATES,
-    submit: `Call design_logo again with the same brief plus mark_svg: "<svg viewBox=\\"0 0 64 64\\">…</svg>". The response adds \`review\` (each gate, pass or fail, with what to fix) and puts your mark first in \`concepts\` with every file built from it.`,
+    submit: `Call design_logo again with the same inputs plus mark_svg: your drawing as one complete SVG element with viewBox "0 0 64 64". The response adds \`review\` (each gate, pass or fail, with what to fix) and \`kit\` (every logo file, built around your mark). Fix what \`review.fixes\` lists and send the corrected mark again until \`review.passes\` is true, then use the files.`,
   };
 }

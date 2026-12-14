@@ -14,16 +14,25 @@ import {
   type FontsData,
   type LogoData,
   type RepromptMeta,
+  type SubmittedMark,
 } from "./demo-results";
 
 import type { DemoTool } from "@/lib/demo-tools";
 
-const TABS: { tool: DemoTool; label: string; blurb: string }[] = [
-  { tool: "design_logo", label: "Logo", blurb: "A logo brief for your agent, a check of the mark it draws, and the files built around it." },
-  { tool: "make_creatives", label: "Creatives", blurb: "Social and ad images at each placement's exact size." },
+/** The origin in the curl sample: this deployment's public address, or production. */
+const ORIGIN = (process.env.NEXT_PUBLIC_APP_URL || "https://www.tactmcp.com").replace(/\/+$/, "");
+
+const TABS: { tool: DemoTool; label: string; blurb: string; action?: string }[] = [
+  { tool: "audit_page", label: "Audit", blurb: "Score a live page and get the next prompt." },
   { tool: "pick_fonts", label: "Fonts", blurb: "A Google Fonts pairing and type scale." },
   { tool: "pick_colors", label: "Colour", blurb: "A WCAG-checked palette with roles." },
-  { tool: "audit_page", label: "Audit", blurb: "Score a live page and get the next prompt." },
+  { tool: "make_creatives", label: "Creatives", blurb: "Social and ad images at each placement's exact size, with the product name in type." },
+  {
+    tool: "design_logo",
+    label: "Logo coach",
+    blurb: "A brief your agent draws a logo from, a check of the mark it draws, and the files built around that mark. Tact does not draw the logo.",
+    action: "Get the brief",
+  },
 ];
 
 const VIBES = [
@@ -49,7 +58,7 @@ const FIELD =
  * generator pages); without it, the homepage's tabbed tour of every tool.
  */
 export function LiveDemo({ only }: { only?: DemoTool } = {}) {
-  const [tool, setTool] = useState<DemoTool>(only ?? "design_logo");
+  const [tool, setTool] = useState<DemoTool>(only ?? "audit_page");
   const [vibe, setVibe] = useState(VIBES[0]);
   const [industry, setIndustry] = useState("developer tools");
   const [brand, setBrand] = useState("Northwind");
@@ -57,21 +66,22 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
   const [cta, setCta] = useState("Start free");
   const [url, setUrl] = useState("https://example.com");
   const [view, setView] = useState<"preview" | "json">("preview");
-  // The mark a visitor (standing in for their agent) sends back for review.
-  const [markSvg, setMarkSvg] = useState("");
+  // The drawing the logo review on screen is about: one a visitor pasted in
+  // their agent's place, or the example first draft. Null while only the brief shows.
+  const [reviewed, setReviewed] = useState<SubmittedMark | null>(null);
   const [loading, setLoading] = useState(false);
   const [responses, setResponses] = useState<Partial<Record<DemoTool, DemoResponse>>>({});
   const [error, setError] = useState<string | null>(null);
   const response = responses[tool] ?? null;
 
-  function body(mark: string = markSvg): Record<string, unknown> {
+  function body(mark: string | undefined = reviewed?.svg): Record<string, unknown> {
     switch (tool) {
       case "pick_fonts":
         return { vibe, industry, use_case: "landing", count: 1 };
       case "pick_colors":
         return { brand, mood: vibe, industry, scheme: "dark", count: 1 };
       case "design_logo":
-        return { brand, industry, vibe, scheme: "light", count: 3, ...(mark.trim() ? { mark_svg: mark.trim() } : {}) };
+        return { brand, industry, vibe, scheme: "light", ...(mark?.trim() ? { mark_svg: mark.trim() } : {}) };
       case "make_creatives":
         return {
           product: brand,
@@ -96,7 +106,10 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
       const pair = (data as { pairs?: { heading: { google_fonts_url: string }; body: { google_fonts_url: string } }[] }).pairs?.[0];
       return pair ? [pair.heading.google_fonts_url, pair.body.google_fonts_url] : [];
     }
-    if (tool === "design_logo") return ((data as LogoData).concepts ?? []).slice(0, 1).map((concept) => concept.font.google_fonts_url);
+    if (tool === "design_logo") {
+      const kit = (data as LogoData).kit;
+      return kit ? [kit.font.google_fonts_url] : [];
+    }
     if (tool === "make_creatives") {
       const font = (data as { brand?: { font?: { google_fonts_url: string } } }).brand?.font;
       return font ? [font.google_fonts_url] : [];
@@ -118,44 +131,53 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
   }, [fontKey]);
 
   // The homepage tour opens on a real result instead of an empty frame. The
-  // default call is cached server-side, so repeat visits cost nothing.
+  // default call is cached server-side, so repeat visits cost nothing. If it
+  // fails, the frame stays empty and the visitor can press Run.
   useEffect(() => {
     if (only) return;
-    void run();
+    void run(undefined, undefined, true);
     // Mount-only by design: later changes come from the visitor pressing Run.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function run(event?: React.FormEvent, mark?: string) {
+  /**
+   * Run the selected tool. The form sends the fields alone, which for the logo
+   * coach means the brief and nothing else; `draft` adds a drawing for review.
+   */
+  async function run(event?: React.FormEvent, draft?: SubmittedMark, quiet = false) {
     event?.preventDefault();
-    if (mark !== undefined) setMarkSvg(mark);
+    const called = tool;
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/demo/${tool}`, {
+      const res = await fetch(`/api/demo/${called}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body(mark)),
+        body: JSON.stringify(body(draft?.svg ?? "")),
       });
       const payload = (await res.json()) as DemoResponse;
       if (!res.ok) {
-        setError(payload.error?.message ?? "The demo is unavailable right now.");
+        if (!quiet) setError(payload.error?.message ?? "The demo is unavailable right now.");
       } else {
-        setResponses((current) => ({ ...current, [tool]: payload }));
+        setResponses((current) => ({ ...current, [called]: payload }));
+        if (called === "design_logo") setReviewed(draft ?? null);
         setView("preview");
       }
     } catch {
-      setError("Network error. Try again.");
+      if (!quiet) setError("Network error. Try again.");
     } finally {
       setLoading(false);
     }
   }
 
-  const curl = `curl https://YOUR-TACT-ORIGIN/api/v1/${tool} \\
+  const curl = `curl ${ORIGIN}/api/v1/${tool} \\
   -H "Authorization: Bearer $TACT_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '${JSON.stringify(body()).replace(/'/g, "'\\''")}'`;
   const active = TABS.find((tab) => tab.tool === tool)!;
+  // A drawing the logo coach could not take (not SVG, too long) is reported
+  // above the brief, so the brief and the paste box stay on screen.
+  const keepResult = Boolean(error && response && tool === "design_logo");
 
   return (
     <div className="space-y-4">
@@ -170,7 +192,7 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
               setTool(tab.tool);
               setError(null);
             }}
-            className={`rounded-full border px-4 py-2 text-sm transition ${
+            className={`min-h-10 rounded-full border px-4 text-sm transition ${
               tool === tab.tool ? "border-accent bg-accent text-accent-ink" : "border-line/50 text-muted hover:text-ink"
             }`}
           >
@@ -181,8 +203,8 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
 
       <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
         <form onSubmit={run} className="card space-y-3 p-5">
-          <p className="eyebrow">Live call · {tool}</p>
-          <p className="text-sm leading-relaxed text-muted">{active.blurb} Same handler and schema as the paid API; no key needed.</p>
+          <p className="eyebrow">Live call: {tool}</p>
+          <p className="text-sm leading-relaxed text-muted">{active.blurb} The same call your agent makes.</p>
 
           {tool === "audit_page" ? (
             <label className="block">
@@ -227,16 +249,16 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
           )}
 
           <button type="submit" disabled={loading} className="btn-primary w-full disabled:opacity-60">
-            {loading ? "Running…" : `Run ${active.label.toLowerCase()}`}
+            {loading ? "Running…" : (active.action ?? `Run ${active.label.toLowerCase()}`)}
           </button>
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[10px] uppercase tracking-wide text-muted">POST /api/demo/{tool}</span>
+            <span className="font-mono text-[11px] text-muted">POST /api/demo/{tool}</span>
             <CopyButton value={curl} label="Copy curl" />
           </div>
         </form>
 
         <div className="card overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line/40 px-4 py-2.5">
+          <div className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line/40 py-1.5 pl-2 pr-1.5">
             <div role="group" aria-label="Response view" className="flex items-center gap-1">
               {(["preview", "json"] as const).map((option) => (
                 <button
@@ -244,7 +266,7 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
                   type="button"
                   aria-pressed={view === option}
                   onClick={() => setView(option)}
-                  className={`rounded-control px-2.5 py-1 text-xs capitalize transition ${
+                  className={`min-h-10 rounded-control px-3 text-[13px] transition ${
                     view === option ? "bg-elevated text-ink" : "text-muted hover:text-ink"
                   }`}
                 >
@@ -252,12 +274,15 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-3 whitespace-nowrap font-mono text-[10px] uppercase tracking-wide text-muted">
-              {response?.meta?.cached ? <span>cache hit</span> : null}
-              {typeof response?.meta?.latency_ms === "number" ? <span>{response.meta.latency_ms}ms</span> : null}
-              {typeof response?.meta?.demo?.calls_remaining_today === "number" ? (
-                <span className="hidden sm:inline">{response.meta.demo.calls_remaining_today} left today</span>
-              ) : null}
+            {/* On a phone this row wraps under the view buttons: the figures sit left and the copy button right. */}
+            <div className="flex w-full items-center justify-between gap-3 whitespace-nowrap pl-2 text-xs text-muted sm:w-auto sm:justify-start sm:pl-0">
+              <span className="flex items-center gap-3">
+                {response?.meta?.cached ? <span>Cache hit</span> : null}
+                {typeof response?.meta?.latency_ms === "number" ? <span>{response.meta.latency_ms} ms</span> : null}
+                {typeof response?.meta?.demo?.calls_remaining_today === "number" ? (
+                  <span className="hidden sm:inline">{response.meta.demo.calls_remaining_today} left today</span>
+                ) : null}
+              </span>
               {response ? <CopyButton value={JSON.stringify(response.data, null, 2)} label="Copy JSON" /> : null}
             </div>
           </div>
@@ -266,7 +291,12 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
             <p role="status" aria-live="polite" className="sr-only">
               {loading ? "Running the demo call…" : response ? "Demo result updated." : ""}
             </p>
-            {error ? (
+            {error && keepResult ? (
+              <p role="alert" className="mb-3 rounded-control border border-danger/40 px-3 py-2 text-xs leading-relaxed text-danger">
+                {error}
+              </p>
+            ) : null}
+            {error && !keepResult ? (
               <div className="flex min-h-[340px] items-center justify-center px-6 text-center">
                 <p role="alert" className="max-w-sm text-sm leading-relaxed text-danger">
                   {error}
@@ -291,7 +321,7 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
             ) : tool === "pick_colors" ? (
               <ColorsResult data={response.data as ColorsData} />
             ) : tool === "design_logo" ? (
-              <LogoResult data={response.data as LogoData} brand={brand} busy={loading} onReview={(mark) => void run(undefined, mark)} />
+              <LogoResult data={response.data as LogoData} brand={brand} busy={loading} submitted={reviewed} onReview={(draft) => void run(undefined, draft)} />
             ) : tool === "make_creatives" ? (
               <CreativesResult data={response.data as CreativesData} />
             ) : (

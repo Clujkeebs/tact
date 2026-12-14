@@ -105,7 +105,7 @@ export function KeyPanel({
             Hashed at rest. Shown once. Use it as a Bearer token for REST and MCP.
           </p>
         </div>
-        <span className="rounded-full border border-line/50 px-2 py-1 font-mono text-[10px] uppercase tracking-wide text-muted">
+        <span className="rounded-full border border-line/50 px-2 py-1 font-mono text-[11px] text-muted">
           tct_live
         </span>
       </div>
@@ -116,8 +116,8 @@ export function KeyPanel({
             <div>
               <p className="font-mono text-sm text-ink">{masked}</p>
               {createdAt ? (
-                <p className="mt-1 font-mono text-[10px] uppercase tracking-wide text-muted">
-                  created {formatDate(createdAt)}
+                <p className="meta mt-1">
+                  Created {formatDate(createdAt)}
                 </p>
               ) : null}
             </div>
@@ -127,14 +127,14 @@ export function KeyPanel({
                   type="button"
                   onClick={() => call("keys/rotate")}
                   disabled={loading}
-                  className="rounded-full bg-danger px-3 py-1.5 text-xs font-medium text-background disabled:opacity-60"
+                  className="min-h-10 rounded-full bg-danger px-4 text-[13px] font-medium text-background disabled:opacity-60"
                 >
                   {loading ? "Rotating…" : "Yes, revoke and create"}
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmRotate(false)}
-                  className="rounded-full border border-line/50 px-3 py-1.5 text-xs text-muted"
+                  className="min-h-10 rounded-full border border-line/50 px-4 text-[13px] text-muted"
                 >
                   Cancel
                 </button>
@@ -143,7 +143,7 @@ export function KeyPanel({
               <button
                 type="button"
                 onClick={() => setConfirmRotate(true)}
-                className="rounded-full border border-line/60 px-3 py-1.5 text-xs text-ink transition hover:border-ink/40"
+                className="min-h-10 rounded-full border border-line/60 px-4 text-[13px] text-ink transition hover:border-ink/40"
               >
                 Rotate key
               </button>
@@ -156,7 +156,7 @@ export function KeyPanel({
               type="button"
               onClick={() => call("keys")}
               disabled={loading}
-              className="rounded-full bg-accent px-4 py-2 text-xs font-medium text-accent-ink disabled:opacity-60"
+              className="min-h-10 rounded-full bg-accent px-4 text-[13px] font-medium text-accent-ink disabled:opacity-60"
             >
               {loading ? "Creating…" : "Create API key"}
             </button>
@@ -170,9 +170,9 @@ export function KeyPanel({
             <p
               role="status"
               aria-live="polite"
-              className="font-mono text-[10px] uppercase tracking-wide text-accent"
+              className="text-xs text-accent"
             >
-              API key ready — copy it now, it is not shown again
+              API key ready. Copy it now: it is not shown again.
             </p>
             <CopyButton value={plain} label="Copy key" />
           </div>

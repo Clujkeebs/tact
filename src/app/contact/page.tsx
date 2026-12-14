@@ -18,8 +18,8 @@ export default function ContactPage() {
     <>
       <SiteNav />
       <main id="main-content" tabIndex={-1}>
-        <PageHero crumbs={crumbs} eyebrow="Contact" title="Talk to a person.">
-          <p>Questions about the API, plans, a partnership or a security issue — write here and we reply within two working days.</p>
+        <PageHero crumbs={crumbs} title="Talk to a person.">
+          <p>Questions about Tact, plans, a partnership or a security issue: write here and we reply within two working days.</p>
         </PageHero>
         <div className="container-page grid gap-10 py-12 lg:grid-cols-[minmax(0,1fr)_300px]">
           <section className="card p-6" aria-labelledby="form-heading">

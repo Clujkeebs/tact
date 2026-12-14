@@ -1,25 +1,29 @@
 import type { z } from "zod";
 import { adjustForContrast, contrastRatio } from "../wcag";
-import { drawGlyphTile, drawLettermark, drawMonogram, drawSymbol, hasLetterform, rankSymbols, type SymbolName } from "./logo-symbols";
+import { reviewMark, type ReviewedMark } from "./logo-review";
 import { outlineSvg, outlineText } from "./logo-type";
 import { pickColors } from "./pick-colors";
 import { pickFonts } from "./pick-fonts";
 import { PickColorsInput, PickFontsInput } from "./schemas";
 import type { CreativeFormat, MakeCreativesInput, MakeCreativesOutput } from "./schemas-brand";
-import { escapeXml, initials, n, svgDoc, textWidth } from "./svg";
+import { escapeXml, n, svgDoc, textWidth } from "./svg";
 
 type Input = z.infer<typeof MakeCreativesInput>;
 type Output = z.infer<typeof MakeCreativesOutput>;
 type Creative = Output["creatives"][number];
 
 /**
- * make_creatives — social and ad creatives as SVG, one per placement.
+ * make_creatives: social and ad creatives as SVG, one per placement.
  *
  * Each format has the platform's pixel size, a safe zone where nothing important
  * may sit (story UI, feed crops), and a layout chosen for its aspect ratio.
  * Headlines are wrapped and sized to fit, and every creative carries checks: text
  * contrast, headline length against the platform limit, and whether the copy
  * fits without truncation. Proof is printed only when the user supplied it.
+ *
+ * Tact does not draw a brand mark. A creative shows the caller's own mark when
+ * `mark_svg` is sent and survives the same review design_logo runs; otherwise
+ * it carries the product name in type and nothing else stands in for a logo.
  */
 
 interface FormatSpec {
@@ -66,17 +70,21 @@ function headlineVariants(input: Input): string[] {
   return [...new Set(variants)].slice(0, 4);
 }
 
-function brandFor(input: Input) {
-  const palette = pickColors(
+function rolesFor(input: Input, scheme: Input["scheme"]) {
+  return pickColors(
     PickColorsInput.parse({
       brand: input.product,
       industry: input.industry,
       mood: input.vibe ?? DEFAULT_VIBE,
       base_color: input.base_color,
-      scheme: input.scheme,
+      scheme,
       count: 1,
     }),
   ).palettes[0].roles;
+}
+
+function brandFor(input: Input) {
+  const palette = rolesFor(input, input.scheme);
   const pair = pickFonts(PickFontsInput.parse({ vibe: input.vibe ?? DEFAULT_VIBE, industry: input.industry, use_case: "landing", count: 1 })).pairs[0];
   const background = palette.background;
   return {
@@ -185,9 +193,11 @@ function drawLines(lines: string[], x: number, firstBaseline: number, size: numb
 /**
  * Three art directions, chosen from the vibe so a calm wellness brand and a
  * loud developer tool do not get the same ad:
- *  - poster: background colour, a huge cropped brand mark, headline hard left
+ *  - poster: background colour, headline hard left
  *  - flood: the brand colour floods the canvas and the type reverses out of it
  *  - frame: a thin inset frame with everything centred, for quieter brands
+ * When the caller sent its own mark, each direction also uses it large as the
+ * graphic. Without one the layouts are type only.
  */
 type Style = "poster" | "flood" | "frame";
 
@@ -198,7 +208,7 @@ interface Look {
   style: Style;
   bg: string;
   fg: string;
-  /** Colour of the mark and the large graphic. */
+  /** Colour the caller's mark is drawn in, small and as the large graphic. */
   graphic: string;
   graphicOpacity: number;
   buttonFill: string;
@@ -226,42 +236,70 @@ function lookFor(input: Input, brand: Brand): Look {
 
 /* ----------------------------------------------------------------- parts */
 
-function symbolFor(input: Input): SymbolName {
-  const chosen = input.logo_symbol;
-  if (chosen && chosen !== "monogram" && chosen !== "wordmark") return chosen as SymbolName;
-  // The same ranking design_logo uses, so the ad carries the mark it would recommend.
-  return rankSymbols(input.product, input.industry, input.vibe)[0];
-}
+/** The caller's own mark, cleaned by the review design_logo runs. Null when none was sent or none could be read. */
+type Mark = ReviewedMark | null;
 
-function markAt(input: Input, brand: Brand, color: string, ground: string, x: number, y: number, size: number, opacity = 1): string {
-  const chosen = input.logo_symbol;
-  const letters = initials(input.product);
-  let body: string;
-  if (chosen === "monogram" || chosen === "wordmark") {
-    const outline = outlineText(letters, brand.font.headingFamily);
-    body = hasLetterform(letters[0]) && letters.length === 1
-      ? drawLettermark(letters[0], "tile", color, ground, false)
-      : outline
-        ? drawGlyphTile(outline.glyphs, outline.width, outline.cap, color, ground)
-        : drawMonogram(letters, color, ground, brand.font.heading);
-  } else {
-    body = drawSymbol(symbolFor(input), color);
+/** Gates whose result depends on the palette; a creative redraws the mark in one colour of its own, so they do not apply here. */
+const COLOUR_GATES = new Set(["colors", "contrast"]);
+
+function readMark(input: Input, brand: Brand): { mark: Mark; note: string } {
+  if (!input.mark_svg) {
+    return {
+      mark: null,
+      note: "No mark_svg was sent, so each creative carries the product name in type only. Tact does not draw a mark: pass your own, once it passes design_logo's review, to have it placed.",
+    };
   }
-  return `<g transform="translate(${n(x)} ${n(y)}) scale(${n(size / 64)})"${opacity < 1 ? ` opacity="${opacity}"` : ""}>${body}</g>`;
+  const palette = { paper: brand.palette.background, ink: brand.palette.text, primary: brand.palette.accent };
+  let review = reviewMark(input.mark_svg, palette);
+  // A mark drawn for the other scheme has its cut-outs in that background colour. Read it against that one instead.
+  if (review.mark && (review.mark.cutouts === 0 || review.mark.colors.length === 0)) {
+    const other = reviewMark(input.mark_svg, { ...palette, paper: rolesFor(input, input.scheme === "dark" ? "light" : "dark").background });
+    if (other.mark && other.mark.colors.length > 0 && (other.mark.cutouts > 0 || review.mark.colors.length === 0)) review = other;
+  }
+  if (!review.mark || review.mark.colors.length === 0) {
+    const reason = review.mark ? "Every shape in it is the background colour, so nothing would show." : (review.fixes.at(-1) ?? "No shapes could be read from it.");
+    return {
+      mark: null,
+      note: `mark_svg could not be used, so no mark was drawn and each creative carries the product name in type only. ${reason} Send it through design_logo and apply \`review.fixes\` first.`,
+    };
+  }
+  const failed = review.checks.filter((check) => !check.ok && !COLOUR_GATES.has(check.id)).map((check) => check.id);
+  return {
+    mark: review.mark,
+    note:
+      failed.length === 0
+        ? "Your mark was cleaned by the same review design_logo runs and placed in one colour from this palette. Tact did not alter its shapes."
+        : `Your mark was cleaned and placed in one colour from this palette, but it fails ${failed.length} of design_logo's gates (${failed.join(", ")}). Fix it with design_logo before these go live.`,
+  };
 }
 
-/** Mark and product name side by side. The name shrinks to fit and is dropped if it cannot. */
-function lockup(input: Input, brand: Brand, look: Look, faces: Faces, x: number, y: number, mark: number, maxWidth: number, anchor: "start" | "middle" = "start"): string {
-  const gap = mark * 0.34;
-  let size = mark * 0.6;
-  const min = Math.max(9, mark * 0.4);
-  while (size > min && mark + gap + widthOf(input.product, size, faces.heading) > maxWidth) size -= 1;
+/** The caller's mark, drawn in `color` and fitted to a `size` px square at (x, y). Cut-outs take `ground`. */
+function placeMark(mark: ReviewedMark, color: string, ground: string, x: number, y: number, size: number, opacity = 1): string {
+  return `<g transform="translate(${n(x)} ${n(y)}) scale(${Number((size / 64).toFixed(5))})"${opacity < 1 ? ` opacity="${opacity}"` : ""}>${mark.body(color, ground)}</g>`;
+}
+
+/**
+ * The brand line at the top of a creative: the caller's mark with the product
+ * name beside it, or the name alone, in type, when there is no mark. With a
+ * mark, the name shrinks to fit and is dropped if it cannot; alone, it is
+ * shortened instead, because it is all that names the brand.
+ */
+function lockup(input: Input, mark: Mark, look: Look, faces: Faces, x: number, y: number, height: number, maxWidth: number, anchor: "start" | "middle" = "start"): string {
+  if (!mark) {
+    const fit = fitText(input.product, faces.heading, maxWidth, height * 0.72, Math.max(9, height * 0.4), 1);
+    const name = setLine(fit.lines[0] ?? input.product, fit.size, faces.heading);
+    return name.draw(x, y + height / 2 + fit.size * 0.35, look.fg, anchor);
+  }
+  const gap = height * 0.34;
+  let size = height * 0.6;
+  const min = Math.max(9, height * 0.4);
+  while (size > min && height + gap + widthOf(input.product, size, faces.heading) > maxWidth) size -= 1;
   const name = setLine(input.product, size, faces.heading);
-  const fits = mark + gap + name.width <= maxWidth;
-  const total = fits ? mark + gap + name.width : mark;
+  const fits = height + gap + name.width <= maxWidth;
+  const total = fits ? height + gap + name.width : height;
   const left = anchor === "middle" ? x - total / 2 : x;
   const markColor = look.style === "flood" ? look.fg : look.graphic;
-  return `${markAt(input, brand, markColor, look.bg, left, y, mark)}${fits ? name.draw(left + mark + gap, y + mark / 2 + size * 0.35, look.fg) : ""}`;
+  return `${placeMark(mark, markColor, look.bg, left, y, height)}${fits ? name.draw(left + height + gap, y + height / 2 + size * 0.35, look.fg) : ""}`;
 }
 
 interface Faces {
@@ -301,22 +339,36 @@ interface Drawn {
 
 /* --------------------------------------------------------------- layouts */
 
-function leaderboard(spec: FormatSpec, input: Input, brand: Brand, look: Look, faces: Faces, copy: Copy): Drawn {
+function leaderboard(spec: FormatSpec, input: Input, mark: Mark, look: Look, faces: Faces, copy: Copy): Drawn {
   const { width: W, height: H, safe } = spec;
-  const mark = H - safe.y * 2 - 14;
+  const box = H - safe.y * 2 - 14;
   const btn = button(copy.cta, W - safe.x - 6, (H - 42) / 2, 42, look, faces, "end", W * 0.3);
-  const textLeft = safe.x + 8 + mark + 18;
+  const start = safe.x + 8;
+  // The brand comes first: the caller's mark, or the product name in type when there is none.
+  let lead: string;
+  let leadWidth: number;
+  if (mark) {
+    lead = placeMark(mark, look.style === "flood" ? look.fg : look.graphic, look.bg, start, (H - box) / 2, box);
+    leadWidth = box;
+  } else {
+    const fit = fitText(input.product, faces.heading, W * 0.2, 20, 11, 1);
+    const name = setLine(fit.lines[0] ?? input.product, fit.size, faces.heading);
+    // A hairline keeps the name from running into the headline set in the same face.
+    lead = `${name.draw(start, H / 2 + fit.size * 0.35, look.fg)}<rect x="${n(start + name.width + 12)}" y="${n(H / 2 - 14)}" width="1" height="28" fill="${look.fg}" fill-opacity="0.28"/>`;
+    leadWidth = name.width + 7;
+  }
+  const textLeft = start + leadWidth + 18;
   const fit = fitText(copy.headline, faces.heading, W - safe.x - 6 - btn.width - 18 - textLeft, 30, 13, 2);
   const firstBaseline = H / 2 - ((fit.lines.length - 1) * fit.size * 1.08) / 2 + fit.size * 0.35;
   return {
     layout: "inline",
     truncated: fit.truncated,
-    body: `${markAt(input, brand, look.style === "flood" ? look.fg : look.graphic, look.bg, safe.x + 8, (H - mark) / 2, mark)}${drawLines(fit.lines, textLeft, firstBaseline, fit.size, 1.08, faces.heading, look.fg)}${btn.svg}`,
+    body: `${lead}${drawLines(fit.lines, textLeft, firstBaseline, fit.size, 1.08, faces.heading, look.fg)}${btn.svg}`,
   };
 }
 
 /** Left-aligned poster and flood layouts, for every size except the leaderboard. */
-function poster(spec: FormatSpec, input: Input, brand: Brand, look: Look, faces: Faces, copy: Copy): Drawn {
+function poster(spec: FormatSpec, input: Input, mark: Mark, look: Look, faces: Faces, copy: Copy): Drawn {
   const { width: W, height: H, safe } = spec;
   const aspect = W / H;
   const small = W < 400;
@@ -327,7 +379,7 @@ function poster(spec: FormatSpec, input: Input, brand: Brand, look: Look, faces:
   const right = W - safe.x;
   const muted = look.mutedOpacity;
 
-  const mark = small ? (tall ? 26 : 24) : unit * (wide ? 0.088 : 0.074);
+  const brandH = small ? (tall ? 26 : 24) : unit * (wide ? 0.088 : 0.074);
   const btnH = small ? (tall ? 34 : 32) : unit * (wide ? 0.118 : tall ? 0.11 : 0.098);
   const footSize = small ? 0 : unit * (wide ? 0.034 : 0.03);
   const showUrl = Boolean(copy.url) && !small;
@@ -335,7 +387,8 @@ function poster(spec: FormatSpec, input: Input, brand: Brand, look: Look, faces:
   const urlBelow = showUrl && !wide;
   const btnY = H - safe.y - btnH - (urlBelow ? footSize * 2 : 0);
 
-  const textWidthBox = wide ? W * 0.56 - left : right - left;
+  // A wide format keeps its right side for the mark as a graphic; with no mark the type takes the width.
+  const textWidthBox = wide && mark ? W * 0.56 - left : right - left;
   const maxSize = small ? (tall ? 27 : 31) : unit * (wide ? 0.172 : tall ? 0.142 : 0.122);
   const minSize = small ? 12.5 : unit * (wide ? 0.072 : 0.058);
   const maxLines = small ? (tall ? 8 : 3) : wide ? 3 : tall ? 6 : 4;
@@ -348,7 +401,7 @@ function poster(spec: FormatSpec, input: Input, brand: Brand, look: Look, faces:
   const proofBeside = wide;
   const proofAbove = Boolean(copy.proof) && !small && !proofBeside;
 
-  const top = safe.y + mark + (small ? 10 : unit * 0.06);
+  const top = safe.y + brandH + (small ? 10 : unit * 0.06);
   const gapAboveButton = small ? 12 : unit * 0.06;
   const blockHeight = () =>
     fit.size * (0.78 + (fit.lines.length - 1) * leading) +
@@ -367,22 +420,22 @@ function poster(spec: FormatSpec, input: Input, brand: Brand, look: Look, faces:
   const subBaseline = headBottom + fit.size * 0.42 + subSize * 0.8;
   const subBottom = subLines.length ? subBaseline + (subLines.length - 1) * subSize * 1.36 : headBottom;
 
-  // The graphic: the brand mark, huge and cropped by the edge of the canvas.
+  // The graphic: the caller's own mark, huge and cropped by the edge of the canvas. No mark, no graphic.
   let art = "";
-  if (wide) {
+  if (mark && wide) {
     const size = H * 1.12;
-    art = markAt(input, brand, look.graphic, look.bg, W - size * 0.74, H * 0.5 - size * 0.46, size, look.graphicOpacity);
-  } else if (look.style === "flood" && !topDown) {
+    art = placeMark(mark, look.graphic, look.bg, W - size * 0.74, H * 0.5 - size * 0.46, size, look.graphicOpacity);
+  } else if (mark && look.style === "flood" && !topDown) {
     const size = W * 1.15;
-    art = markAt(input, brand, look.graphic, look.bg, W - size * 0.7, (tall ? H * 0.16 : -size * 0.16), size, look.graphicOpacity);
-  } else if (topDown) {
+    art = placeMark(mark, look.graphic, look.bg, W - size * 0.7, (tall ? H * 0.16 : -size * 0.16), size, look.graphicOpacity);
+  } else if (mark && topDown) {
     const size = Math.min(W * 1.15, btnY - 16 - (blockTop + blockHeight()) - 12);
-    if (size > W * 0.4) art = markAt(input, brand, look.graphic, look.bg, W - size * 0.82, btnY - 16 - size, size, look.graphicOpacity);
-  } else {
+    if (size > W * 0.4) art = placeMark(mark, look.graphic, look.bg, W - size * 0.82, btnY - 16 - size, size, look.graphicOpacity);
+  } else if (mark) {
     // On the background colour the graphic must not sit behind the headline.
     const room = blockTop - (small ? 6 : unit * 0.03) - (tall ? safe.y * 0.55 : -W * 0.12);
     const size = Math.min(W * (small ? 0.62 : 0.86), room);
-    if (size > W * 0.3) art = markAt(input, brand, look.graphic, look.bg, W - size * (small ? 0.8 : 0.78), blockTop - (small ? 6 : unit * 0.03) - size, size, look.graphicOpacity);
+    if (size > W * 0.3) art = placeMark(mark, look.graphic, look.bg, W - size * (small ? 0.8 : 0.78), blockTop - (small ? 6 : unit * 0.03) - size, size, look.graphicOpacity);
   }
 
   const btn = button(copy.cta, left, btnY, btnH, look, faces, "start", right - left);
@@ -405,7 +458,7 @@ function poster(spec: FormatSpec, input: Input, brand: Brand, look: Look, faces:
     truncated: fit.truncated,
     body: [
       art,
-      lockup(input, brand, look, faces, left, safe.y, mark, lockupWidth),
+      lockup(input, mark, look, faces, left, safe.y, brandH, lockupWidth),
       drawLines(fit.lines, left, headBaseline, fit.size, leading, faces.heading, look.fg),
       subLines.length ? drawLines(subLines, left, subBaseline, subSize, 1.36, faces.body, look.fg, "start", muted) : "",
       proof,
@@ -416,7 +469,7 @@ function poster(spec: FormatSpec, input: Input, brand: Brand, look: Look, faces:
 }
 
 /** Centred layout inside a thin frame, for quieter brands. */
-function framed(spec: FormatSpec, input: Input, brand: Brand, look: Look, faces: Faces, copy: Copy): Drawn {
+function framed(spec: FormatSpec, input: Input, mark: Mark, look: Look, faces: Faces, copy: Copy): Drawn {
   const { width: W, height: H, safe } = spec;
   const aspect = W / H;
   const small = W < 400;
@@ -433,8 +486,8 @@ function framed(spec: FormatSpec, input: Input, brand: Brand, look: Look, faces:
 
   const padX = Math.max(safe.x, inset + (small ? 10 : unit * 0.07));
   const box = W - padX * 2;
-  const mark = small ? (tall ? 26 : 22) : unit * (wide ? 0.085 : 0.075);
-  const markY = Math.max(safe.y, frameTop + (small ? 10 : unit * 0.06));
+  const brandH = small ? (tall ? 26 : 22) : unit * (wide ? 0.085 : 0.075);
+  const brandY = Math.max(safe.y, frameTop + (small ? 10 : unit * 0.06));
   const btnH = small ? (tall ? 34 : 30) : unit * (wide ? 0.108 : tall ? 0.1 : 0.09);
   const footSize = small ? 0 : unit * (wide ? 0.03 : 0.028);
   const showUrl = Boolean(copy.url) && !small;
@@ -451,7 +504,7 @@ function framed(spec: FormatSpec, input: Input, brand: Brand, look: Look, faces:
   const showProof = Boolean(copy.proof) && !small;
   const ruleGap = small ? 0 : fit.size * 0.5;
 
-  const top = markY + mark + (small ? 8 : unit * 0.05);
+  const top = brandY + brandH + (small ? 8 : unit * 0.05);
   const bottom = btnY - (small ? 10 : unit * 0.05) - (showProof ? proofSize * 2.2 : 0);
   const blockHeight = () =>
     fit.size * (0.78 + (fit.lines.length - 1) * leading) + (subLines.length ? ruleGap * 2 + subSize * (0.8 + (subLines.length - 1) * 1.4) : 0);
@@ -465,9 +518,9 @@ function framed(spec: FormatSpec, input: Input, brand: Brand, look: Look, faces:
     : "";
   const subBaseline = headBottom + ruleGap * 2 + subSize * 0.8;
 
-  // A very faint, very large mark behind the type, centred.
+  // The caller's mark, very faint and very large behind the type, centred. No mark, nothing behind the type.
   const artSize = Math.min(W, H) * (small ? 0.9 : 1.02);
-  const art = markAt(input, brand, look.graphic, look.bg, cx - artSize / 2, (frameTop + frameBottom) / 2 - artSize / 2, artSize, look.graphicOpacity);
+  const art = mark ? placeMark(mark, look.graphic, look.bg, cx - artSize / 2, (frameTop + frameBottom) / 2 - artSize / 2, artSize, look.graphicOpacity) : "";
   const btn = button(copy.cta, cx, btnY, btnH, look, faces, "middle", box);
   return {
     layout: wide ? "frame-wide" : tall ? "frame-tall" : "frame-square",
@@ -475,7 +528,7 @@ function framed(spec: FormatSpec, input: Input, brand: Brand, look: Look, faces:
     body: [
       art,
       frame,
-      lockup(input, brand, look, faces, cx, markY, mark, box, "middle"),
+      lockup(input, mark, look, faces, cx, brandY, brandH, box, "middle"),
       drawLines(fit.lines, cx, headBaseline, fit.size, leading, faces.heading, look.fg, "middle"),
       rule,
       subLines.length ? drawLines(subLines, cx, subBaseline, subSize, 1.4, faces.body, look.fg, "middle", muted) : "",
@@ -486,7 +539,7 @@ function framed(spec: FormatSpec, input: Input, brand: Brand, look: Look, faces:
   };
 }
 
-function render(format: CreativeFormat, input: Input, brand: Brand, look: Look, copy: Copy, alt: string): { svg: string; layout: string; truncated: boolean } {
+function render(format: CreativeFormat, input: Input, brand: Brand, mark: Mark, look: Look, copy: Copy, alt: string): { svg: string; layout: string; truncated: boolean } {
   const spec = FORMAT_SPECS[format];
   const { width: W, height: H } = spec;
   const faces: Faces = {
@@ -495,10 +548,10 @@ function render(format: CreativeFormat, input: Input, brand: Brand, look: Look, 
   };
   const drawn =
     format === "display_leaderboard"
-      ? leaderboard(spec, input, brand, look, faces, copy)
+      ? leaderboard(spec, input, mark, look, faces, copy)
       : look.style === "frame"
-        ? framed(spec, input, brand, look, faces, copy)
-        : poster(spec, input, brand, look, faces, copy);
+        ? framed(spec, input, mark, look, faces, copy)
+        : poster(spec, input, mark, look, faces, copy);
   // Display networks require a visible edge when an ad's background matches the page.
   const border = W < 800 && H < 700 ? `<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" fill="none" stroke="${look.fg}" stroke-opacity="0.35"/>` : "";
   return {
@@ -526,13 +579,14 @@ export function makeCreatives(input: Input): Output {
     url: input.url?.trim() || null,
   };
   const look = lookFor(input, brand);
+  const { mark, note: markNote } = readMark(input, brand);
   const textContrast = Math.round(contrastRatio(look.fg, look.bg) * 100) / 100;
   const buttonContrast = Math.round(contrastRatio(look.buttonText, look.buttonFill) * 100) / 100;
   const alt = [`${input.product}: ${headline}`, subhead, copy.proof, `Button: ${input.cta}`, copy.url].filter(Boolean).join(". ");
 
   const creatives: Creative[] = input.formats.map((format) => {
     const spec = FORMAT_SPECS[format];
-    const drawn = render(format, input, brand, look, copy, alt);
+    const drawn = render(format, input, brand, mark, look, copy, alt);
     return {
       format,
       platform: spec.platform,
@@ -571,11 +625,14 @@ export function makeCreatives(input: Input): Output {
         ? "The proof line is printed exactly as supplied; keep it truthful and current."
         : "No proof line was supplied, so none is printed. Never add numbers, logos or quotes the user did not give you.",
       "Headline variants are built only from the supplied headline, benefit and audience. Test two at a time; keep the image and CTA fixed while you do.",
+      markNote,
     ],
     next: [
       "Show the user the creatives and the headline variants before uploading anything.",
       "Write each `svg` to `file_name`, rasterise to PNG, and upload with `copy.alt_text` as the alt text.",
-      "Run design_logo with the same vibe first if the brand has no mark, then pass its symbol as `logo_symbol`.",
+      mark
+        ? "Keep sending the same `mark_svg` with every make_creatives call, so each new size carries the same mark."
+        : "To put the brand's mark on these, draw it from design_logo's brief, get it through the review, then call make_creatives again with it in `mark_svg`.",
     ],
   };
 }

@@ -84,15 +84,15 @@ test("install tabs follow the arrow, Home and End keyboard model", async ({ page
   const first = page.getByRole("tab", { name: "Claude Code" });
   await first.focus();
   await page.keyboard.press("ArrowRight");
-  const cursor = page.getByRole("tab", { name: "Cursor" });
-  await expect(cursor).toHaveAttribute("aria-selected", "true");
-  await expect(cursor).toBeFocused();
+  const second = page.getByRole("tab", { name: "Claude", exact: true });
+  await expect(second).toHaveAttribute("aria-selected", "true");
+  await expect(second).toBeFocused();
 
   await page.keyboard.press("End");
   const curl = page.getByRole("tab", { name: "curl" });
   await expect(curl).toHaveAttribute("aria-selected", "true");
   await expect(curl).toBeFocused();
-  await expect(page.getByRole("tabpanel")).toContainText("plain REST");
+  await expect(page.getByRole("tabpanel")).toContainText("JSON-RPC");
 
   await page.keyboard.press("Home");
   await expect(first).toHaveAttribute("aria-selected", "true");

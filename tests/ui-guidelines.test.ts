@@ -21,17 +21,14 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, refresh: () => {} }),
 }));
 
+import { FIRST_PROMPT, FIRST_TASK_PLACEHOLDER, LEAN_TOOLS, buildActivationSnippets } from "../src/lib/activation";
 import { formatDate, formatDateTime, formatShortDate, formatTime, formatUsd } from "../src/lib/format";
+import { AgentFirstPrompt } from "../src/components/agent-first-prompt";
 import { InstallTabs } from "../src/components/install-tabs";
 import { LoginForm } from "../src/components/login-form";
 import { SiteNav } from "../src/components/site-nav";
 
-const SNIPPETS = {
-  claudeCode: "claude mcp add tact http://localhost:3001/api/mcp",
-  claudeDesktop: '{"url": "http://localhost:3001/api/mcp"}',
-  mcpJson: '{"mcpServers": {"tact": {}}}',
-  curl: "curl http://localhost:3001/api/v1/pick_fonts",
-};
+const SNIPPETS = buildActivationSnippets({ baseUrl: "http://localhost:3001", apiKey: null });
 
 describe("locale-safe formatters", () => {
   it("formats dates and times deterministically in UTC", () => {
@@ -78,9 +75,9 @@ describe("install tabs", () => {
     const tabs = Array.from(html.matchAll(/<button[^>]*role="tab"[^>]*>/g)).map((match) => match[0]);
     const panel = html.match(/<div role="tabpanel"[^>]*>/)?.[0] ?? "";
 
-    expect(tabs).toHaveLength(4);
+    expect(tabs).toHaveLength(5);
     expect(tabs.filter((tab) => tab.includes('aria-selected="true"'))).toHaveLength(1);
-    expect(tabs.filter((tab) => tab.includes('tabindex="-1"'))).toHaveLength(3);
+    expect(tabs.filter((tab) => tab.includes('tabindex="-1"'))).toHaveLength(4);
 
     const panelId = panel.match(/id="([^"]+)"/)?.[1];
     expect(panelId).toBeTruthy();
@@ -93,6 +90,43 @@ describe("install tabs", () => {
       ?.match(/id="([^"]+)"/)?.[1];
     expect(selectedId).toBeTruthy();
     expect(panel).toContain(`aria-labelledby="${selectedId}"`);
+  });
+
+  it("opens on Claude Code with the plugin, each command with its own copy button, and no key", () => {
+    const html = renderToStaticMarkup(React.createElement(InstallTabs, { snippets: SNIPPETS }));
+    const names = Array.from(html.matchAll(/<button[^>]*role="tab"[^>]*>([^<]+)</g)).map((match) => match[1]);
+    expect(names).toEqual(["Claude Code", "Claude", "Grok Build", "Codex and others", "curl"]);
+
+    const panel = html.slice(html.indexOf('role="tabpanel"'), html.indexOf("Watching your context?"));
+    expect(panel).toContain("/plugin marketplace add clujkeebs/tact");
+    expect(panel).toContain("/plugin install tact@tact");
+    expect(panel).toContain("claude mcp add --transport http tact http://localhost:3001/mcp");
+    // Two plugin lines and the one-line command: three snippets, three copy buttons.
+    expect(panel.match(/>Copy</g)).toHaveLength(3);
+    // Neither Claude Code path carries a key; the note names the header for people who want one.
+    expect(panel).not.toContain("tct_live");
+    expect(panel).not.toContain("api/mcp");
+  });
+
+  it("describes the short tool list from the list itself", () => {
+    const html = renderToStaticMarkup(React.createElement(InstallTabs, { snippets: SNIPPETS }));
+    expect(html).toContain("http://localhost:3001/mcp?tools=lean");
+    expect(html).toContain(`exposes ${LEAN_TOOLS.length} tools instead of the full list`);
+    expect(html).toContain(LEAN_TOOLS.filter((name) => name !== "use").join(", "));
+  });
+});
+
+describe("first prompt", () => {
+  it("shows the whole prompt as text and marks the part to replace", () => {
+    const html = renderToStaticMarkup(React.createElement(AgentFirstPrompt));
+    const text = html
+      .replace(/<[^>]+>/g, "")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">");
+    expect(text).toContain(FIRST_PROMPT);
+    const escaped = FIRST_TASK_PLACEHOLDER.replace("<", "&lt;").replace(">", "&gt;");
+    expect(html).toContain(`>${escaped}</span>`);
+    expect(html).toContain(">Copy prompt<");
   });
 });
 

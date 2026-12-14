@@ -5,14 +5,15 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
 const NAV_LINKS = [
-  { href: "/templates", label: "Templates" },
-  { href: "/skills", label: "Skills" },
+  // The agent manager first: how it works, what it carries, then the page library.
   { href: "/docs", label: "Docs" },
-  { href: "/prompts", label: "Prompts" },
-  { href: "/blog", label: "Blog" },
+  { href: "/skills", label: "Skills" },
   { href: "/#tools", label: "Tools" },
-  { href: "/pricing", label: "Pricing" },
   { href: "/docs#mcp", label: "MCP" },
+  { href: "/prompts", label: "Prompts" },
+  { href: "/templates", label: "Templates" },
+  { href: "/pricing", label: "Pricing" },
+  { href: "/blog", label: "Blog" },
 ] as const;
 
 function isCurrent(pathname: string, href: string): boolean {
@@ -49,7 +50,7 @@ export function NavLinks({ className = "" }: { className?: string }) {
   return (
     <div className={className}>
       {NAV_LINKS.map((link) => (
-        <NavLink key={link.href} href={link.href} label={link.label} className="transition hover:text-ink" />
+        <NavLink key={link.href} href={link.href} label={link.label} className="inline-flex min-h-10 items-center transition hover:text-ink aria-[current=page]:text-ink" />
       ))}
     </div>
   );

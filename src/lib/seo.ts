@@ -10,14 +10,17 @@ import { X_HANDLE, X_URL } from "./support";
  */
 
 export const SITE_NAME = "Tact";
-export const SITE_TAGLINE = "Bring any model. Tact makes it your agent";
+export const SITE_TAGLINE = "The manager for your coding agent";
 export const SITE_BYLINE = "Tact MCP by Cluj Keebs";
-export const SITE_TITLE = "Tact MCP — bring any model, Tact makes it your agent";
+export const SITE_TITLE = "Tact MCP: the manager for your coding agent";
 export const SITE_DESCRIPTION =
-  "One MCP server that coaches any coding agent: it learns your rules, reviews plans, keeps the thread, remembers mistakes and grades every page until it earns a B. From $7 a month.";
+  "One MCP server that manages your coding agent: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time.";
 
 /** The product name as it appears in directories and the footer byline. */
 export const SITE_PRODUCT_NAME = "Tact MCP";
+
+/** Plan numbers in titles and descriptions are read from `PLANS`, never typed. */
+const calls = (plan: keyof typeof PLANS) => PLANS[plan].callsPerMonth.toLocaleString("en-US");
 
 /** Bumped when the marketing pages change; used by the sitemap. */
 export const SITE_UPDATED = "2026-12-14";
@@ -38,28 +41,26 @@ export const PAGE_SEO = {
   },
   pricing: {
     path: "/pricing",
-    title: "Pricing — 50 free calls, then $7 a month",
-    description:
-      "Usage-based pricing for the Tact API: 50 free calls a month, Pro at $7 for 2,000 calls, Builder at $19 for 10,000 calls.",
+    title: `Pricing: ${calls("free")} calls a month free, then $${PLANS.pro.priceMonthly} a month`,
+    description: `Free: ${calls("free")} calls a month. Pro: $${PLANS.pro.priceMonthly} a month for ${calls("pro")} calls. Builder: $${PLANS.builder.priceMonthly} a month for ${calls("builder")} calls. A run is one call.`,
   },
   docs: {
     path: "/docs",
-    title: "API documentation — every tool, one key",
+    title: "Documentation: the loop, every tool, every error",
     description:
-      "Every Tact tool, its input schema, its response shape and every error code, generated from the live definitions. REST and MCP with one bearer key.",
+      "How to connect, the start and finish loop, and every Tact tool with its input schema, response shape, limits and error codes, generated from the live definitions.",
   },
   login: {
     path: "/login",
     title: "Sign in or create your account",
-    description:
-      "Create a Tact account with your email and a password, generate an API key and start with 50 free calls a month.",
+    description: `Create a Tact account with your email and a password, connect your coding agent and start with ${calls("free")} free calls a month.`,
     noindex: true,
   },
   blog: {
     path: "/blog",
-    title: "Blog — design systems for AI agents",
+    title: "Blog: notes on page work with coding agents",
     description:
-      "Practical notes on giving coding agents a design system: MCP workflows, landing-page section order, hero copy and conversion audits.",
+      "Practical notes on page work with a coding agent: the order of MCP calls, landing page section order, hero copy and page audits.",
   },
   answers: {
     path: "/answers",
@@ -71,31 +72,31 @@ export const PAGE_SEO = {
     path: "/compare",
     title: "Compare: Tact and the alternatives, by category",
     description:
-      "When to use a design coach over MCP and when a component library, a rules file, an AI website builder, a design system server or a designer is the better choice.",
+      "When Tact is the right tool and when a component library, a rules file, an AI website builder, a design system server or a designer is the better choice.",
   },
   terms: {
     path: "/terms",
     title: "Terms of service, billing and refunds",
     description:
-      "The commercial terms for the Tact API: monthly plans, cancellation from the customer portal, refunds within 14 days, acceptable use and liability.",
+      "The commercial terms for Tact: monthly plans, cancellation from the customer portal, refunds within 14 days, acceptable use and liability.",
   },
   privacy: {
     path: "/privacy",
     title: "Privacy, cookies and analytics consent",
     description:
-      "What Tact stores, the three cookies it sets, first-touch campaign attribution, the four consent-gated product events it records and how to decline analytics.",
+      "What Tact keeps for your account (memories, setup, run log, saved skills) and for how long, the cookies it sets, and how to decline analytics.",
   },
   prompts: {
     path: "/prompts",
     title: "Prompts and reprompting for coding agents",
     description:
-      "Guided workflow prompts that tell your coding agent which Tact tool to call, in what order, and when it is done — plus reprompts that turn an audit into the next fix.",
+      "Guided prompts that tell your coding agent which Tact tool to call, in what order, and when it is done, and reprompts that turn an audit into the next fix.",
   },
   changelog: {
     path: "/changelog",
-    title: "Changelog — what changed in Tact",
+    title: "Changelog: what changed in Tact",
     description:
-      "Every product change to the Tact API, newest first: new tools, prompts and reprompting, fixes and security updates. Also available as an RSS feed.",
+      "Every product change to Tact, newest first: new tools, prompts, fixes and security updates. Also available as an RSS feed.",
   },
   templates: {
     path: "/templates",
@@ -105,9 +106,9 @@ export const PAGE_SEO = {
   },
   skills: {
     path: "/skills",
-    title: "Agent skills library — 200+ playbooks for coding agents",
+    title: "Skills library: playbooks for coding and page work",
     description:
-      "Design, copy, conversion, accessibility, SEO, launch and layout playbooks your coding agent can call over MCP, each with steps and a check it runs itself.",
+      "Playbooks your coding agent can call over MCP for debugging, code, tests, review, git, ops, docs, design and copy, each with steps and a check it runs itself. Save your own too.",
   },
   studio: {
     path: "/studio",
@@ -117,21 +118,21 @@ export const PAGE_SEO = {
   },
   about: {
     path: "/about",
-    title: "About Tact — design judgement as an API",
+    title: "About Tact: why a coding agent needs a manager",
     description:
-      "Why Tact exists, the principles behind it — decisions not suggestions, deterministic and measured, nothing invented — and how the site is designed by its own API.",
+      "Why Tact exists, what it manages and what it leaves to your agent, the principles behind it, and how this site takes its fonts and colours from its own tools.",
   },
   contact: {
     path: "/contact",
-    title: "Contact Tact — support, sales and security",
+    title: "Contact Tact: support, sales and security",
     description:
-      "Questions about the API, plans, partnerships or a security issue. Send a message and a person replies within two working days.",
+      "Questions about your account, plans, partnerships or a security issue. Send a message and a person replies within two working days.",
   },
   security: {
     path: "/security",
-    title: "Security — how Tact protects keys and data",
+    title: "Security: how Tact protects keys and data",
     description:
-      "How Tact stores API keys and passwords, limits requests, fetches URLs safely and protects account data — and how to report a vulnerability.",
+      "How Tact stores API keys and passwords, keeps each account's memory and run log private, limits requests, fetches URLs safely, and how to report a vulnerability.",
   },
   admin: {
     path: "/admin",
@@ -142,7 +143,7 @@ export const PAGE_SEO = {
   dashboard: {
     path: "/dashboard",
     title: "Dashboard",
-    description: "Your Tact plan, API key, quota and recent tool calls.",
+    description: "Your agent's setup, runs and lessons, with your plan, API key and quota.",
     noindex: true,
   },
   status: {
@@ -238,7 +239,7 @@ export function metadataFor(page: PageSeo, options: MetadataOptions = {}): Metad
   const path = options.path ?? page.path;
   const noindex = options.noindex ?? page.noindex ?? false;
   const ogTitle = title.includes(SITE_NAME) ? title : `${title} · ${SITE_NAME}`;
-  const image = { url: "/opengraph-image.png", width: 1200, height: 630, alt: `${SITE_NAME} — ${SITE_TAGLINE}` };
+  const image = { url: "/opengraph-image.png", width: 1200, height: 630, alt: `${SITE_NAME}. ${SITE_TAGLINE}.` };
 
   const openGraph: NonNullable<Metadata["openGraph"]> = {
     title: ogTitle,

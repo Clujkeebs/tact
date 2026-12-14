@@ -18,11 +18,13 @@ export const metadata: Metadata = {
   description: SITE_DESCRIPTION,
   keywords: [
     "MCP server",
-    "design API",
-    "conversion rate optimization",
-    "font pairing API",
-    "accessible colour palette",
-    "AI agent tools",
+    "coding agent manager",
+    "agent rules and memory",
+    "agent skills",
+    "MCP plugins and connectors",
+    "Claude Code",
+    "Codex",
+    "page audit",
   ],
   authors: [{ name: "Tact" }],
   openGraph: {
@@ -69,7 +71,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <a
           href="#main-content"
-          className="fixed left-4 top-4 z-[60] -translate-y-24 rounded-control bg-accent px-4 py-2 text-sm font-medium text-accent-ink transition focus:translate-y-0"
+          className="fixed left-4 top-4 z-[60] -translate-y-24 rounded-control bg-accent px-4 py-2.5 text-sm font-medium text-accent-ink transition focus:translate-y-0"
         >
           Skip to content
         </a>

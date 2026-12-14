@@ -77,11 +77,11 @@ export function AnalyticsConsent() {
                   .
                 </span>
                 <span className="hidden sm:inline">
-                  Four product events — signup, first API call, upgrade click, upgrade success — only if you allow it.{" "}
+                  Four product events (signup, first API call, upgrade click, upgrade success), only if you allow it.{" "}
                   {X_PIXEL_ENABLED
                     ? "Allowing also loads the X (Twitter) ads pixel so we can measure our X ads; declining loads nothing."
                     : "No third-party trackers or ad pixels."}{" "}
-                  The API works the same either way. Details in the{" "}
+                  Tact works the same either way. Details in the{" "}
                   <Link href="/privacy" className="text-ink link-underline">
                     privacy page
                   </Link>
@@ -129,7 +129,7 @@ export function ConsentSettingsButton() {
     <button
       type="button"
       onClick={() => window.dispatchEvent(new Event(REOPEN_EVENT))}
-      className="transition hover:text-ink"
+      className="inline-flex min-h-10 items-center transition hover:text-ink"
     >
       Cookie settings
     </button>

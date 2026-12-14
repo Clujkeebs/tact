@@ -58,6 +58,16 @@ export function checkRateLimit(
   };
 }
 
+/**
+ * Give one unit back to a window, for a request that turned out to cost
+ * nothing (an answer served from cache). Never goes below zero, and does
+ * nothing when the window is gone.
+ */
+export function refundRateLimit(identifier: string, now = Date.now()): void {
+  const bucket = buckets.get(identifier);
+  if (bucket && bucket.resetAt > now && bucket.count > 0) bucket.count -= 1;
+}
+
 function prune(now: number): void {
   if (buckets.size < 5_000) return;
   for (const [key, bucket] of buckets) {

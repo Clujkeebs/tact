@@ -1,7 +1,8 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { optionalEnv } from "./env";
 import type { LeadRecord } from "./types";
-import { OWNER_EMAIL } from "./support";
+import { OWNER_EMAIL_SHA256 } from "./support";
 
 /**
  * Public-form leads: the paid-plan waitlist and the contact form. Validation,
@@ -35,20 +36,25 @@ export const LeadInput = z.discriminatedUnion("kind", [
 ]);
 export type LeadInput = z.infer<typeof LeadInput>;
 
-/**
- * Operator addresses, lowercased: the owner (always) plus ADMIN_EMAILS
- * (comma-separated). Admins see /admin and get the owner account limits.
- */
+/** Extra operator addresses, lowercased: ADMIN_EMAILS, comma-separated. The owner is matched by hash, not listed. */
 export function adminEmails(): string[] {
   const extra = (optionalEnv("ADMIN_EMAILS") ?? "")
     .split(",")
     .map((value) => value.trim().toLowerCase())
     .filter(Boolean);
-  return [...new Set([OWNER_EMAIL, ...extra])];
+  return [...new Set(extra)];
 }
 
+/** True for the operator's own address, whatever its letter case. `ownerHash` is a parameter so tests can stand in an address of their own. */
+export function isOwner(userEmail: string | null | undefined, ownerHash: string = OWNER_EMAIL_SHA256): boolean {
+  if (!userEmail) return false;
+  return createHash("sha256").update(String(userEmail).trim().toLowerCase()).digest("hex") === ownerHash;
+}
+
+/** Admins see /admin and get the owner account limits: the owner (always) plus ADMIN_EMAILS. */
 export function isAdmin(userEmail: string | null | undefined): boolean {
-  return Boolean(userEmail) && adminEmails().includes(String(userEmail).toLowerCase());
+  if (!userEmail) return false;
+  return isOwner(userEmail) || adminEmails().includes(String(userEmail).trim().toLowerCase());
 }
 
 /** RFC 4180 CSV, with spreadsheet formula injection neutralised. */

@@ -69,6 +69,40 @@ const LOOP_STEP =
 
 export const PROMPTS: WorkflowPrompt[] = [
   {
+    name: "run",
+    title: "Run a task with Tact",
+    description:
+      "The whole loop for one task: setup if this client has not done it, start with the task as written, follow what comes back, and finish at the end, also when it failed.",
+    category: "loop",
+    arguments: [
+      { name: "task", description: "What you want done, in your own words", required: true, example: "fix the flaky checkout test and say what caused it" },
+    ],
+    tools: ["setup", "start", "finish", "remember", "save_skill"],
+    render: (args) =>
+      lines([
+        "## Run a task with Tact",
+        `**Task:** ${clean(args.task) ?? "TODO: state the task"}`,
+        "",
+        section(
+          "Loop",
+          [
+            "If you have not called `setup` in this client, call it now with the MCP servers (and their tool names), skills, plugins and connectors you have installed. Once is enough. Call it again only when that list changes.",
+            "Call `start` with `request` set to the task above, exactly as written. Do not summarise it or improve it.",
+            "Follow what comes back: the rules and lessons first, then the skills, the tools it routes you to, and the plan. Run each step's check before you move on.",
+            "Call `finish` at the end with the `run` value from start, the `outcome`, a `summary`, what worked, what went wrong and what fixed it, and anything the user corrected. Call it when the task failed or was dropped too.",
+          ],
+          true,
+        ),
+        "",
+        section("Rules", [
+          "Tact does not do the work. You do. It tells you how this user wants it done.",
+          "If start returns `status` \"limited\", follow the rules it gave you and tell the user in the words in `next`.",
+          "When the user corrects how you work, keep it: `remember` for a rule or a preference, `save_skill` for a way of doing a job.",
+          "Report a failure as a failure. The next start begins with the lesson only if finish was told the truth.",
+        ]),
+      ]),
+  },
+  {
     name: "mission_mode",
     title: "Mission mode: plan, do, check, repeat",
     description:
@@ -106,13 +140,13 @@ export const PROMPTS: WorkflowPrompt[] = [
   },
   {
     name: "build_landing_page",
-    title: "Build a landing page that converts",
+    title: "Build a landing page from one brief",
     description:
       "End-to-end brief for a new landing page: one design_page call for the full spec, real copy, an audit and a bounded fix loop.",
     category: "build",
     arguments: [
-      { name: "product", description: "What the product is and does, in one or two sentences", required: true, example: "Tact, a design API that gives coding agents taste" },
-      { name: "audience", description: "Who the page is for", required: false, example: "developers using Claude Code or Cursor" },
+      { name: "product", description: "What the product is and does, in one or two sentences", required: true, example: "Tact, an MCP server that manages your coding agent" },
+      { name: "audience", description: "Who the page is for", required: false, example: "developers using Claude Code or Codex" },
       { name: "goal", description: "signup, purchase, waitlist, demo or read", required: false, example: "signup" },
       { name: "vibe", description: "Three or four words for the look", required: false, example: "technical, editorial, confident" },
       { name: "proof", description: "Real proof you can use: numbers, quotes, logos (leave empty if none)", required: false, example: "" },
@@ -134,7 +168,7 @@ export const PROMPTS: WorkflowPrompt[] = [
           ["Goal", goal],
           ["Look", clean(args.vibe)],
           ["Stack", clean(args.stack)],
-          ["Proof the user supplied", proof ?? "none — do not add any"],
+          ["Proof the user supplied", proof ?? "none: do not add any"],
         ]),
         "",
         section(
@@ -142,7 +176,7 @@ export const PROMPTS: WorkflowPrompt[] = [
           [
             `Call design_page with brief "${product.slice(0, 300)}", page_type "saas_landing", goal "${goal}" and vibe "${clean(args.vibe) ?? "clear, modern, confident"}"${clean(args.audience) ? `, audience "${clean(args.audience)}"` : ""}. It returns the section order, type, colour, spacing, CSS variables and section markup.`,
             "Build the page from that spec. Put the returned CSS variables and Tailwind config in place first, then each section in the returned order.",
-            "Call optimize_copy three times — kind \"headline\", \"subheadline\" and \"cta\" — with the same product and audience. Use the top-ranked variant of each unless the user prefers another.",
+            "Call optimize_copy three times (kind \"headline\", \"subheadline\" and \"cta\") with the same product and audience. Use the top-ranked variant of each unless the user prefers another.",
             "Call choose_images only if a section needs imagery; follow its art direction and alt text.",
             LOOP_STEP,
           ],
@@ -167,7 +201,7 @@ export const PROMPTS: WorkflowPrompt[] = [
       "A single-purpose pre-launch page: a clear promise, one email field, honest expectations and a confirmation state.",
     category: "build",
     arguments: [
-      { name: "product", description: "What is launching", required: true, example: "Tact, a design API for coding agents" },
+      { name: "product", description: "What is launching", required: true, example: "Tact, the manager for your coding agent" },
       { name: "promise", description: "What joining gets people (early access, founder pricing...)", required: false, example: "early access and founder pricing" },
       { name: "launch", description: "When it launches, if known", required: false, example: "January 2027" },
       { name: "vibe", description: "Three or four words for the look", required: false, example: "calm, technical, dark" },
@@ -184,7 +218,7 @@ export const PROMPTS: WorkflowPrompt[] = [
         brief([
           ["Product", product],
           ["What joining gets you", promise],
-          ["Launch", clean(args.launch) ?? "not announced — do not promise a date"],
+          ["Launch", clean(args.launch) ?? "not announced: do not promise a date"],
           ["Look", clean(args.vibe)],
         ]),
         "",
@@ -350,7 +384,7 @@ export const PROMPTS: WorkflowPrompt[] = [
     name: "brand_identity",
     title: "Create a logo and brand kit",
     description:
-      "A logo, favicon, app icon, colours and type for a product with no brand yet, chosen with the user and installed in the codebase.",
+      "A logo you draw from Tact's brief and take through its review, then the favicon, app icon, colours and type, approved by the user and installed in the codebase.",
     category: "brand",
     arguments: [
       { name: "brand", description: "The name exactly as it should read", required: true, example: "Northwind" },
@@ -378,25 +412,25 @@ export const PROMPTS: WorkflowPrompt[] = [
         section(
           "Steps",
           [
-            `Call design_logo with brand "${brandName}", vibe "${vibe}"${clean(args.industry) ? `, industry "${clean(args.industry)}"` : ""}${color ? `, base_color "${color}"` : ""} and count 3. Read \`brief\`: the name notes, the three directions and the list to avoid.`,
+            `Call design_logo with brand "${brandName}", vibe "${vibe}"${clean(args.industry) ? `, industry "${clean(args.industry)}"` : ""}${color ? `, base_color "${color}"` : ""}. The response is a brief and no artwork: Tact does not draw the logo. Read \`brief\`: the name notes, the three directions and the list to avoid.`,
             "Draw one mark yourself as SVG on the 64 grid in `brief.construction`, following one direction. Call design_logo again with the same inputs plus mark_svg. Apply `review.fixes` and resend until `review.passes` is true.",
-            "Show the user your mark beside the starting concepts (render the horizontal SVGs) and ask which one to use.",
-            "Write the chosen concept's files to the paths in `install.files` and add `install.head` to the document head. Rasterise icon-512.svg to PNG for apple-touch-icon.",
+            "Show the user the mark that passed and the lockups in `kit.svg` (render the horizontal SVG) and ask whether to use it. If they want something else, draw another direction and take it through the review again. Until they approve a mark, keep the brand name in plain type.",
+            "Write the files in `kit.svg` to the paths in `install.files` and add `install.head` to the document head. Rasterise icon-512.svg to PNG for apple-touch-icon.",
             `Call pick_colors with brand "${brandName}" and mood "${vibe}"${color ? `, base_color "${color}"` : ""}.`,
             `Call pick_fonts with vibe "${vibe}". Write both tools' CSS variables and Tailwind config as the site's tokens.`,
-            `Call make_creatives with product "${brandName}", a headline the user approves, formats ["og"] and logo_symbol set to the chosen concept's symbol when it is one of Tact's; save the Open Graph image as the site's social card.`,
-            "Add a /brand page (or a section in the README) with the mark, colours, type and the concept's do and don't rules.",
+            `Call make_creatives with product "${brandName}", a headline the user approves, formats ["og"] and mark_svg set to the approved mark; save the Open Graph image as the site's social card.`,
+            "Add a /brand page (or a section in the README) with the mark, colours, type and the do and don't rules in `kit.usage`.",
           ],
           true,
         ),
         "",
         section("Definition of done", [
-          "The favicon, app icon and header logo come from the same concept, and the browser tab shows the new favicon.",
-          "The chosen mark passes every gate in design_logo's review, including 3:1 contrast on the site background.",
+          "The favicon, app icon and header logo all come from the one `kit`, built around the mark you drew, and the browser tab shows the new favicon.",
+          "The mark passes every gate in design_logo's review, including 3:1 contrast on the site background.",
           "Link previews show the new Open Graph image.",
         ]),
         "",
-        rules(["Never pick a concept for the user; a logo is their decision."]),
+        rules(["Draw the mark yourself; Tact does not supply one.", "Never ship a mark the user has not approved; a logo is their decision."]),
       ]);
     },
   },
@@ -424,7 +458,7 @@ export const PROMPTS: WorkflowPrompt[] = [
           ["Benefit", clean(args.benefit)],
           ["Audience", clean(args.audience)],
           ["Button", clean(args.cta) ?? "Get started"],
-          ["Proof the user supplied", proof ?? "none — do not add any"],
+          ["Proof the user supplied", proof ?? "none: do not add any"],
         ]),
         "",
         section(
@@ -456,7 +490,7 @@ export const PROMPTS: WorkflowPrompt[] = [
     category: "brand",
     arguments: [
       { name: "product", description: "What the product does", required: true, example: "an API that audits landing pages for coding agents" },
-      { name: "audience", description: "Who reads the page", required: true, example: "indie founders shipping with Cursor" },
+      { name: "audience", description: "Who reads the page", required: true, example: "indie founders shipping with Claude Code" },
       { name: "goal", description: "signup, purchase, waitlist, demo or read", required: false, example: "signup" },
       { name: "current", description: "The current headline, if improving one", required: false, example: "The best design API" },
     ],

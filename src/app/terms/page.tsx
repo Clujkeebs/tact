@@ -59,8 +59,8 @@ export default function TermsPage() {
           <div className="prose-tact min-w-0 max-w-3xl">
             <h2>1. The service</h2>
             <p>
-              Tact is a design and conversion intelligence API, served over REST and MCP. The tools return structured
-              JSON decisions — type, colour, layout, copy, imagery and page audits. The operator of the deployment you
+              Tact is a manager for coding agents, served over MCP and REST. It returns structured JSON: the plan for a
+              task, your saved rules and lessons, and design decisions such as type, colour, layout, copy and page audits. The operator of the deployment you
               are using is the party you are contracting with; questions about these terms go to{" "}
               <a href={`mailto:${email}`} className="text-ink link-underline">
                 {email}
@@ -95,8 +95,8 @@ export default function TermsPage() {
                 same date each month until cancelled. Prices exclude any tax we are required to add.
               </li>
               <li>
-                Calling beyond your monthly quota does not create a charge. Calls are refused with HTTP 429 until the
-                period resets or you upgrade — we never bill overages silently.
+                Calling beyond your monthly quota does not create a charge. Metered calls are refused with HTTP 429, and
+                start returns your rules without a plan, until the month resets or you upgrade. We never bill overages.
               </li>
               <li>
                 Cache hits are free and still appear in your dashboard. A call is billable only when it produces new
@@ -122,7 +122,7 @@ export default function TermsPage() {
               </a>{" "}
               within 14 days of the charge and we refund that period in full. Refunds go back to the original payment
               method. After 14 days, or after a period in which the service was used substantially, we refund at our
-              discretion — and always honour the refund rights your local consumer law gives you.
+              discretion, and we always honour the refund rights your local consumer law gives you.
             </p>
             <p>
               If we suspend or end your access for a reason other than your breach of these terms, we refund the unused

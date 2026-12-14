@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "tact": {
+      "type": "http",
+      "url": "https://www.tactmcp.com/mcp"
+    }
+  }
+}

@@ -10,12 +10,12 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
     title: "Product",
     links: [
       { href: "/#tools", label: "Tools" },
-      { href: "/templates", label: "Templates" },
       { href: "/skills", label: "Skills" },
+      { href: "/prompts", label: "Prompts" },
+      { href: "/templates", label: "Templates" },
       { href: "/studio", label: "Studio" },
       { href: "/#demo", label: "Live demo" },
       { href: "/pricing", label: "Pricing" },
-      { href: "/prompts", label: "Prompts" },
       { href: "/changelog", label: "Changelog" },
       { href: "/dashboard", label: "Dashboard" },
     ],
@@ -59,35 +59,35 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
 export function SiteFooter() {
   return (
     <footer className="border-t border-line/40">
-      <div className="container-page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.3fr_repeat(4,minmax(0,1fr))]">
-        <div>
+      {/* Two columns of links on a phone: one column made the footer four screens long. */}
+      <div className="container-page grid grid-cols-2 gap-x-6 gap-y-10 py-14 lg:grid-cols-[1.3fr_repeat(4,minmax(0,1fr))] lg:gap-x-10">
+        <div className="col-span-2 lg:col-span-1">
           <p className="font-heading text-2xl leading-none tracking-tight">tact</p>
-          <p className="mt-4 max-w-[26ch] text-sm leading-relaxed text-muted">
-            Design judgement for AI agents. Structured decisions, measured contrast, one key.
+          <p className="mt-4 max-w-[28ch] text-sm leading-relaxed text-muted">
+            The manager for your coding agent. Your rules, skills and tools on every task.
           </p>
           <p className="mt-4 max-w-[30ch] text-xs leading-relaxed text-muted">
-            Tokens from one <code className="font-mono text-[11px] text-ink">design_page</code> brief:{" "}
+            Type and colour from one <code className="font-mono text-[11px] text-ink">design_page</code> brief:{" "}
             {brand.font.heading.family} / {brand.font.body.family} on {brand.palette.name}.{" "}
             <Link href="/about" className="link-underline">
-              Designed by itself
+              How this site was made
             </Link>
             .
           </p>
-          <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.16em] text-muted">MCP · REST · JSON</p>
         </div>
 
         {COLUMNS.map((column) => (
           <nav key={column.title} aria-label={column.title}>
-            <p className="eyebrow">{column.title}</p>
-            <ul className="mt-4 space-y-2.5 text-sm text-muted">
+            <p className="text-sm font-medium text-ink">{column.title}</p>
+            <ul className="mt-2 text-sm text-muted">
               {column.links.map((link) => (
                 <li key={link.href}>
                   {link.raw ? (
-                    <a href={link.href} className="inline-block py-1.5 transition hover:text-ink">
+                    <a href={link.href} className="inline-flex min-h-10 min-w-10 items-center transition hover:text-ink">
                       {link.label}
                     </a>
                   ) : (
-                    <Link href={link.href} className="inline-block py-1.5 transition hover:text-ink">
+                    <Link href={link.href} className="inline-flex min-h-10 min-w-10 items-center transition hover:text-ink">
                       {link.label}
                     </Link>
                   )}
@@ -97,32 +97,26 @@ export function SiteFooter() {
           </nav>
         ))}
       </div>
-      <div className="container-page flex flex-col gap-3 border-t border-line/40 py-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
-        <p>© {new Date().getFullYear()} Tact MCP by Cluj Keebs. All rights reserved.</p>
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono">
-          <Link href="/terms" className="inline-block py-1.5 transition hover:text-ink">
-            terms
-          </Link>
-          <span aria-hidden="true" className="text-line">
-            /
-          </span>
-          <Link href="/privacy" className="inline-block py-1.5 transition hover:text-ink">
-            privacy
-          </Link>
-          <ConsentSettingsButton />
-          <span aria-hidden="true" className="text-line">
-            /
-          </span>
-          <Link href="/status" className="inline-block py-1.5 transition hover:text-ink">
-            status
-          </Link>
-          <span aria-hidden="true" className="text-line">
-            /
-          </span>
-          <a href="https://modelcontextprotocol.io" className="inline-block py-1.5 transition hover:text-ink">
-            mcp
-          </a>
-        </p>
+      {/* The rule sits inside the container so it lines up with the columns above. */}
+      <div className="container-page">
+        <div className="flex flex-col gap-2 border-t border-line/40 py-5 text-[13px] text-muted sm:flex-row sm:items-center sm:justify-between">
+          <p>© {new Date().getFullYear()} Tact MCP by Cluj Keebs. All rights reserved.</p>
+          <p className="flex flex-wrap items-center gap-x-5">
+            <Link href="/terms" className="inline-flex min-h-10 min-w-10 items-center transition hover:text-ink">
+              Terms
+            </Link>
+            <Link href="/privacy" className="inline-flex min-h-10 min-w-10 items-center transition hover:text-ink">
+              Privacy
+            </Link>
+            <ConsentSettingsButton />
+            <Link href="/status" className="inline-flex min-h-10 min-w-10 items-center transition hover:text-ink">
+              Status
+            </Link>
+            <a href="https://modelcontextprotocol.io" className="inline-flex min-h-10 items-center transition hover:text-ink">
+              Model Context Protocol
+            </a>
+          </p>
+        </div>
       </div>
     </footer>
   );

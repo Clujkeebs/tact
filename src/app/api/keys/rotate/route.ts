@@ -29,7 +29,7 @@ export async function POST(request: Request) {
       ok: true,
       revoked_count: revoked,
       key: { plain: generated.plain, masked: displayKey(record), created_at: record.created_at },
-      warning: "The previous key is now invalid. Copy this one now — it is shown once.",
+      warning: "The previous key is now invalid. Copy this one now. It is shown once.",
     });
   } catch (error) {
     return errorResponse(error);

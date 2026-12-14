@@ -20,7 +20,7 @@ export default function ErrorPage({
       code="500"
       eyebrow="Something broke"
       title="That one is on us."
-      description="The page failed while rendering. Nothing you did caused it, and your account and API keys are safe. Try again — if it persists, the status endpoint shows whether the API itself is healthy."
+      description="The page failed while rendering. Nothing you did caused it, and your account and API keys are safe. Try again. If it persists, the status endpoint shows whether the API itself is healthy."
       detail={
         error.digest ? (
           <p className="font-mono text-[11px] uppercase tracking-wide text-muted">Digest {error.digest}</p>

@@ -27,6 +27,8 @@ const nextConfig = {
     return [
       // The social card is a static file now (npm run og); keep shared links working.
       { source: "/opengraph-image", destination: "/opengraph-image.png", permanent: true },
+      // The page was renamed: Tact coaches a logo, it does not make one.
+      { source: "/logo-maker", destination: "/logo-coach", permanent: true },
     ];
   },
   async headers() {

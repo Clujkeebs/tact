@@ -11,7 +11,7 @@ export function RecentCalls({ recent }: { recent: UsageRecord[] }) {
         <h2 id="recent-heading" className="font-heading text-lg tracking-tight">
           Recent completed calls
         </h2>
-        <Link href="/docs" className="font-mono text-[10px] uppercase tracking-wide text-muted hover:text-ink">
+        <Link href="/docs" className="inline-flex min-h-10 items-center text-[13px] text-muted link-underline hover:text-ink">
           API docs
         </Link>
       </div>
@@ -21,14 +21,14 @@ export function RecentCalls({ recent }: { recent: UsageRecord[] }) {
           <EmptyState
             compact
             title="No completed calls"
-            body="The first successful tool call — cached or billable — shows up here with its latency and billing status."
+            body="The first successful tool call, cached or billable, shows up here with its latency and billing status."
           />
         </div>
       ) : (
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-line/30 font-mono text-[10px] uppercase tracking-wide text-muted">
+              <tr className="border-b border-line/30 text-xs text-muted">
                 <th scope="col" className="pb-2 pr-3 font-normal">
                   Tool
                 </th>

@@ -16,10 +16,13 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * MCP endpoint — Streamable HTTP, stateless.
+ * MCP endpoint: Streamable HTTP, stateless. Also served at /mcp (a rewrite in next.config.mjs).
  *
  * Claude Desktop / Cursor / Claude Code connect here with a bearer key:
  *   { "url": "https://your-app/api/mcp", "headers": { "Authorization": "Bearer tct_live_…" } }
+ *
+ * Add `?tools=lean` to the URL for the short tool list: the run loop plus one
+ * `use` tool that reaches every other tool. Auth and discovery are the same.
  *
  * Stateless mode means no session table and no sticky routing: each POST builds a
  * fresh server, handles one request, and returns JSON.
@@ -112,6 +115,15 @@ async function wantsPrompts(request: Request): Promise<boolean> {
   }
 }
 
+/** `?tools=lean` on the endpoint URL asks for the short tool list. Any other value is the full list. */
+function wantsLean(request: Request): boolean {
+  try {
+    return new URL(request.url).searchParams.get("tools") === "lean";
+  } catch {
+    return false;
+  }
+}
+
 async function handle(request: Request): Promise<Response> {
   const store = getStore();
   const auth = await authenticate(request, store);
@@ -126,6 +138,7 @@ async function handle(request: Request): Promise<Response> {
     appUrl: appUrl(),
     analyticsConsent: auth.user.analytics_consent === true,
     savedPrompts: (await wantsPrompts(request)) ? await store.listSavedPrompts(auth.user.id) : [],
+    lean: wantsLean(request),
   });
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,

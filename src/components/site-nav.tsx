@@ -7,7 +7,7 @@ export function SiteNav({ variant = "default" }: { variant?: "default" | "minima
     // above the fixed consent card on short viewports.
     <header className="sticky top-0 z-50 border-b border-line/40 bg-background/85 backdrop-blur-md">
       <nav className="container-page flex h-20 items-center justify-between gap-6" aria-label="Main">
-        <Link href="/" className="flex items-center gap-3" aria-label="Tact home">
+        <Link href="/" className="flex min-h-11 items-center gap-3" aria-label="Tact home">
           <span className="grid h-6 w-6 grid-cols-2 gap-[3px]" aria-hidden="true">
             <span className="rounded-[2px] bg-accent" />
             <span className="rounded-[2px] bg-accent/30" />
@@ -21,17 +21,17 @@ export function SiteNav({ variant = "default" }: { variant?: "default" | "minima
           <>
             <NavLinks className="hidden items-center gap-7 text-sm text-muted md:flex" />
             <div className="flex items-center gap-3">
-              <Link href="/login" className="hidden text-sm text-muted transition hover:text-ink sm:block">
+              <Link href="/login" className="hidden min-h-10 items-center text-sm text-muted transition hover:text-ink sm:inline-flex">
                 Sign in
               </Link>
-              <Link href="/login" className="btn-primary !min-h-0 !px-4 !py-2 text-[13px]">
-                Get an API key
+              <Link href="/login" className="btn-primary !min-h-10 !px-4 !py-2 text-[13px]">
+                Start free
               </Link>
               <MobileMenu />
             </div>
           </>
         ) : (
-          <Link href="/" className="text-sm text-muted transition hover:text-ink">
+          <Link href="/" className="inline-flex min-h-10 items-center text-sm text-muted transition hover:text-ink">
             Back to site
           </Link>
         )}

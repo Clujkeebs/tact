@@ -289,7 +289,7 @@ export function StudioEditor({ initial, mcpUrl }: { initial: StudioProject; mcpU
     URL.revokeObjectURL(url);
   }
 
-  const agentPrompt = `Work on my Tact Studio project ${initial.id} with me. Call get_project first, then make changes with update_project (small patches, each with a one-line summary) — I'm watching the live preview and may edit at the same time, so re-read with get_project before big changes. Don't invent testimonials or numbers. When we're done, export_project gives the HTML.`;
+  const agentPrompt = `Work on my Tact Studio project ${initial.id} with me. Call get_project first, then make changes with update_project (small patches, each with a one-line summary). I'm watching the live preview and may edit at the same time, so re-read with get_project before big changes. Don't invent testimonials or numbers. When we're done, export_project gives the HTML.`;
   const unused = SECTION_IDS.filter((id) => !doc.sections.includes(id));
 
   return (
@@ -530,9 +530,9 @@ export function StudioEditor({ initial, mcpUrl }: { initial: StudioProject; mcpU
         {audit ? (
           <p className="border-b border-line/30 px-4 py-2 text-sm text-muted">
             <span className="font-medium text-ink">
-              audit_page: {audit.grade} · {audit.score}/100
+              audit_page: {audit.grade}, {audit.score}/100.
             </span>
-            {audit.top.length ? ` — fix next: ${audit.top.join("; ")}` : " — nothing serious to fix."}
+            {audit.top.length ? ` Fix next: ${audit.top.join("; ")}` : " Nothing serious to fix."}
           </p>
         ) : null}
         <div className="flex flex-1 justify-center bg-background/60 p-3">

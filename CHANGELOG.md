@@ -4,17 +4,28 @@
 
 Product changes to Tact, newest first. Also at /changelog and /changelog.xml.
 
-## 2026-12-16 — Every template is its own brand
+## 2026-12-16: Tact is the manager for your coding agent
 
-The 3,072 templates no longer share 24 house brands. Each one has its own name, its own logo and its own arrangement of sections, so two templates in one art direction are different pages, not one page with different words.
+Tact now manages the whole task. One call at the start hands your agent your rules, skills and installed tools with a plan and checks, and one call at the end keeps the lesson for next time. Templates no longer carry generated logos and design_logo no longer returns starter concepts: Tact briefs and reviews, your agent draws.
 
 ### Added
 
-- Every template has a unique brand name and a generated logo: seven constructions (tile grids, petals, rings, bars, stacks, cut shapes and letter marks), six wordmark styles and four ways of colouring the mark. All 3,072 logos are distinct, and the template card shows each one.
+- start: call it first, with the request exactly as the user wrote it. It returns the rules and lessons that apply, the skills to follow (yours and Tact's), which of your installed servers, plugins, skills and connectors to use and what is missing, a plan with checks, and the definition of done. A run is one call from the monthly quota.
+- finish: call it last, also when the task failed or was dropped. Report the outcome, what worked, what went wrong and what fixed it, and anything the user corrected. The next start begins with that lesson. Free.
+- setup: once per client, list your MCP servers, skills, plugins and connectors. Tact maps them to what they can do, flags overlaps and gaps, tracks which ones get used, and routes each task to the right one in start. Free.
+- save_skill: keep a way of doing a job (when to use it, the steps, the check) and start hands it back the next time the same kind of job comes up. Calling it is free. The Free plan keeps 3, Pro 100 and Builder 500.
+- Plans for coding work. start and mission mode now plan 15 kinds of work, with bug fixes, features, refactors, tests, reviews, docs and ops beside the page work. Each coding plan has one step that counts as done only with the command that was run and what it printed. The skills library adds 60 skills for coding work: debugging, code, tests, review, git, ops, docs and working as an agent.
+- A lean endpoint for people who watch their context: /mcp?tools=lean exposes six tools instead of the full list. They are start, finish, setup, remember, save_skill and one `use` tool that reaches everything else.
+- A Claude Code plugin. Run `/plugin marketplace add clujkeebs/tact`, then `/plugin install tact@tact`, then `/mcp` to sign in. There is no key to paste.
+- A `run` prompt (a slash command in clients that list MCP prompts): setup if this client has not done it, start with the task as written, follow what comes back, finish at the end.
 - Seeded layouts: the navigation (four arrangements), hero, FAQ, closing section and footer vary per template, and so does the order of the middle sections and which headline leads.
 
 ### Improved
 
+- Learning is per account. Which skills worked on your runs ranks them in your next start. The shared ranking receives skill ids and counts only, never your text.
+- Breaking change: design_logo no longer returns `concepts`. It returns `brief`, `review`, `kit`, `install` and `next`, and it ignores `style` and `count`. Without a mark the response is the brief and no artwork; draw the mark yourself and send it as `mark_svg` to get the review and the files.
+- Breaking change: make_creatives draws no symbol and ignores `logo_symbol`. Pass your own mark as `mark_svg`, or leave it out and the creative carries the product name in type only.
+- Breaking change: templates no longer carry generated logos. Every template keeps its own name, set in type in one of six wordmark settings. The /logo-maker page moved to /logo-coach, and the old address redirects.
 - Feature and step sections are no longer tied to the page's art direction. A template keeps its direction's type, colour, hero and motion, and its feature and step sections are drawn by any of the eight directions.
 - Buying is one click shorter. Choosing a plan while signed out now returns you straight into checkout after sign-in, and the dashboard's upgrade button opens checkout directly.
 
@@ -22,7 +33,7 @@ The 3,072 templates no longer share 24 house brands. Each one has its own name, 
 
 - Templates: the docs page no longer scrolls sideways on a phone, and a long brand name beside a long button no longer wraps the header.
 
-## 2026-12-15 — design_logo is now a coach: brief, review, then files
+## 2026-12-15: design_logo is now a coach: brief, review, then files
 
 Tact no longer pretends to be the logo designer. It briefs your agent on what to draw, checks the mark the agent sends back against nine gates, and builds the logo files around it.
 
@@ -30,14 +41,14 @@ Tact no longer pretends to be the logo designer. It briefs your agent on what to
 
 - design_logo returns `brief`: notes on the name (length, initials, repeated letters, the shape of the first letter), three directions to draw, the clichés to avoid for the industry, and construction rules on a 64 grid with the colours to use.
 - Send the mark your agent drew as `mark_svg` and the response adds `review`: nine gates (square canvas, plain shapes, no live text, simplicity, flat colour, colour count, 3:1 contrast, stroke width at 16px, fill and centring), each pass or fail with the fix. The checks are read from the markup, so the same file always gets the same review.
-- A mark you send comes back first in `concepts` with every file built around it: lockups with the name outlined in the real typeface, a 512px app icon, a favicon and a one-colour version. Scripts, images, styles and external references are stripped first.
+- Send a mark Tact can read and the response adds `kit`, every file built around it: lockups with the name outlined in the real typeface, a 512px app icon, a favicon and a one-colour version. Scripts, images, styles and external references are stripped first.
 
 ### Improved
 
-- Tact's own concepts are now labelled as starting points and lead with the wordmark and monogram, which use real type, instead of a stock symbol. The response fields they had before are unchanged.
+- On this date the response still carried starter concepts of Tact's own, led by a wordmark and a monogram. They were removed on 16 December: design_logo now returns no artwork that your agent did not draw.
 - The logo page, the live demo, the brand-kit prompt and the mission step now follow the same loop: read the brief, draw, send it back, fix, then show a person.
 
-## 2026-12-14 — Templates rebuilt: eight art directions, photography, and borrow-a-look
+## 2026-12-14: Templates rebuilt: eight art directions, photography, and borrow-a-look
 
 The template library used to be one layout in three colourways. It is now eight art directions, two of them led by photography, and remix_site can rebuild your page in the look of a site you like.
 
@@ -59,14 +70,14 @@ The template library used to be one layout in three colourways. It is now eight 
 - Every template now comes in eight art directions: Cinematic, Atelier, Editorial, Kinetic, Product, Poster, Organic and Blueprint. A direction changes the layout from the hero down, the graphics that lead the page and how it moves, so two takes on one page no longer look like recolours of each other. The library grows from 1,152 to 3,072 audited pages.
 - The home page showcase is now live: pick a brief, change the direction and the real page rebuilds in front of you. The library no longer lists several takes on one brand side by side.
 - Pricing cards compare the plans line by line and show the price per 1,000 calls.
-- design_logo draws better logos. Names are set in the real typeface and converted to outlines, so a logo looks the same in a browser tab, an image viewer or an email, with or without the font installed. Marks are one colour with tints instead of two clashing colours, there are 14 symbols instead of 9, and monograms can be built from a single geometric stroke (tile, line, ring or disc).
-- make_creatives has three art directions chosen from the vibe (poster, flood and frame), a large cropped brand mark as the graphic, headlines fitted by measuring the real letters, and type as outlines, so rasterising needs no fonts. Without logo_symbol it uses the mark design_logo would recommend.
+- design_logo draws better logos. Names are set in the real typeface and converted to outlines, so a logo looks the same in a browser tab, an image viewer or an email, with or without the font installed. Marks are one colour with tints instead of two clashing colours, there are 14 symbols instead of 9, and monograms can be built from a single geometric stroke (tile, line, ring or disc). Removed on 16 December: design_logo no longer draws.
+- make_creatives has three art directions chosen from the vibe (poster, flood and frame), a large cropped brand mark as the graphic, headlines fitted by measuring the real letters, and type as outlines, so rasterising needs no fonts. Without logo_symbol it uses the mark design_logo would recommend. Changed on 16 December: make_creatives draws no symbol of its own, so pass your mark as mark_svg.
 
 ### Fixed
 
 - Links to templates published under the old style names (signature, minimal, bold) open the matching new direction.
 
-## 2026-12-13 — Mission mode, 200+ skills and MCP research
+## 2026-12-13: Mission mode, 200+ skills and MCP research
 
 Give your agent a goal and Tact walks it through the job one checked step at a time, with a skills library, live MCP server search and source checking built in.
 
@@ -80,7 +91,7 @@ Give your agent a goal and Tact walks it through the job one checked step at a t
 - Quality gates in mission mode: the steps that judge the page complete only with proof. Pass evidence.grade from audit_page (B or better) or evidence.verdict from verify_fix to next_step; below the bar, your agent gets the top fixes and goes again, up to three rounds before it asks you. The final summary reports the best grade and any gate that was skipped.
 - A GitHub Action design gate: add clujkeebs/tact to a workflow and every preview deploy is graded with audit_page. The scores and top fixes go to the job summary, and the check fails below the grade you set (B by default). See the CI design gate section of the docs.
 - Mission mode: start_mission turns a goal into a short plan and returns the first step with its tools, skills and a check. The agent does the step and calls next_step with the outcome; each reply is its next instruction, so it keeps working until the mission is complete. A failed step gets one retry with a different approach; a blocked step stops with one clear question for you. Also available as the mission_mode prompt.
-- A skills library of over 200 playbooks across design, copy, conversion, accessibility, performance, SEO, motion, brand, research, launch, app UI, docs, email, pricing, security, testing and deployment, plus every section of Tact's proven page layouts. Search with find_skills, read with get_skill.
+- A skills library of over 200 playbooks across design, copy, conversion, accessibility, performance, SEO, motion, brand, research, launch, app UI, docs, email, pricing, security, testing and deployment, plus every section of Tact's page layouts. Search with find_skills, read with get_skill.
 - find_mcp_servers searches the official MCP Registry live when your agent needs a capability it does not have, and checks every result: active, source repository, remote endpoint or package, updated in the last year, with a trust level and a link to the registry entry.
 - Browse every skill at /skills, and see mission mode's real output on the homepage.
 - check_sources fetches up to five public pages and confirms the exact quote a claim relies on is really there, so agents state outside facts only when the source checks out.
@@ -96,7 +107,7 @@ Give your agent a goal and Tact walks it through the job one checked step at a t
 
 - After signing in from a page that asked you to (Studio, an app approval), you now return to that page instead of the dashboard.
 
-## 2026-12-09 — 1,152 audited templates, Studio and remix
+## 2026-12-09: 1,152 audited templates, Studio and remix
 
 A browsable library of finished pages, a shared workspace where you and your agent edit the same page, and a remix that rebuilds an existing site in a new style.
 
@@ -111,35 +122,35 @@ A browsable library of finished pages, a shared workspace where you and your age
 
 - Every template page has a live preview, its audit grade and score, its palette and fonts, and a copy-ready agent prompt. The sitemap lists the whole library.
 
-## 2026-12-08 — Logos, ad creatives, guided prompts and reprompting
+## 2026-12-08: Logos, ad creatives, guided prompts and reprompting
 
-Two new tools make brand assets as files, agents get a full brief for common jobs, and every audit now ends with the exact next instruction — including when to stop.
+Two new tools make brand assets as files, agents get a full brief for common jobs, and every audit now ends with the exact next instruction, including when to stop.
 
 ### Added
 
-- design_logo: logo concepts as SVG — a geometric symbol, monogram or wordmark — each with a mark, horizontal and stacked lockups, a 512px app icon, a favicon, a one-colour version and usage rules. Colours and type come from the same engines as pick_colors and pick_fonts, and every mark is contrast-checked.
+- design_logo: logo concepts as SVG (a geometric symbol, monogram or wordmark), each with a mark, horizontal and stacked lockups, a 512px app icon, a favicon, a one-colour version and usage rules. Colours and type come from the same engines as pick_colors and pick_fonts, and every mark is contrast-checked. Removed on 16 December: design_logo now briefs and reviews a mark your agent draws.
 - make_creatives: social and ad images as SVG at each placement's exact size (Open Graph, X, LinkedIn, Instagram square and story, Reddit, and three Google Display sizes), with safe zones and contrast, length and truncation checks. Copy comes only from your own words.
 - A rebuilt live demo: logo, creatives, fonts, colour and a live page audit with its reprompt, rendered visually with downloads and a copy-as-curl for each call.
-- Free logo maker and ad creative generator pages, plus About, Contact and Security pages, and a footer that links every page.
+- A free logo page and an ad creative generator page, plus About, Contact and Security pages, and a footer that links every page. The logo page became the logo coach at /logo-coach on 16 December.
 - A paid-plan waitlist on /pricing while checkout is closed, and a contact form; both are stored for the operator, who can review and export them as CSV.
-- Nine workflow prompts — build_landing_page, waitlist_page, redesign_page, fix_audit_findings, brand_identity, brand_system, launch_creatives, conversion_copy and reprompt. Each names the tools to call in order, a definition of done and the rules that keep agents from inventing proof. They are MCP prompts (slash commands in Claude Code), REST at /api/v1/prompts, and a page at /prompts.
-- Reprompting. audit_page and verify_fix responses carry meta.reprompt: up to five fixes in priority order, a check for each, and a status — done, retry, revert, fix_input or escalate. A three-attempt budget ends stuck loops with a report to the user. Also available as POST /api/v1/reprompt and the reprompt MCP prompt.
+- Nine workflow prompts: build_landing_page, waitlist_page, redesign_page, fix_audit_findings, brand_identity, brand_system, launch_creatives, conversion_copy and reprompt. Each names the tools to call in order, a definition of done and the rules that keep agents from inventing proof. They are MCP prompts (slash commands in Claude Code), REST at /api/v1/prompts, and a page at /prompts.
+- Reprompting. audit_page and verify_fix responses carry meta.reprompt: up to five fixes in priority order, a check for each, and a status: done, retry, revert, fix_input or escalate. A three-attempt budget ends stuck loops with a report to the user. Also available as POST /api/v1/reprompt and the reprompt MCP prompt.
 - Saved prompts. Keep up to 50 of your own briefs in the dashboard; your agent sees them as my_<name> prompts over MCP and at /api/v1/prompts with your key.
 - This changelog, with an RSS feed at /changelog.xml.
-- A "Made with Tact" showcase on the homepage: three sample brands' logos, app icons and ads, rendered live from design_logo and make_creatives.
+- A "Made with Tact" showcase on the homepage: three sample brands' logos, app icons and ads, rendered live from design_logo and make_creatives. The generated logos left with the 16 December release.
 
 ### Improved
 
-- The free logo maker, ad creative generator and landing page audit pages now run the tool inline, with no key.
+- The free logo, ad creative generator and landing page audit pages now run the tool inline, with no key.
 - API docs trim long example values (SVG files, CSS), cutting the page by about a fifth.
-- Tact now runs on Cloudflare's edge through Freebuff Sites, with the same database, accounts and keys.
+- Tact now runs on Cloudflare's edge through Freebuff Sites, with the same database, accounts and keys. The site has since moved to another host.
 
 ### Fixed
 
 - audit_page no longer counts hidden spam-trap (honeypot) fields when it judges whether a form is too long.
 - The sign-in page description still mentioned one-time email codes; it now says email and password.
 
-## 2026-12-07 — Campaign attribution and a client-IP fix
+## 2026-12-07: Campaign attribution and a client-IP fix
 
 Know which campaign produced each account, without tracking anyone who has not opted in.
 
@@ -151,7 +162,7 @@ Know which campaign produced each account, without tracking anyone who has not o
 
 - Per-IP limits now use the address the proxy appended, not the first X-Forwarded-For entry, which a client can set.
 
-## 2026-12-05 — Production on Postgres, passwords and account deletion
+## 2026-12-05: Production on Postgres, passwords and account deletion
 
 Accounts, keys and usage live in Postgres, and you can delete your account yourself.
 
@@ -164,7 +175,7 @@ Accounts, keys and usage live in Postgres, and you can delete your account yours
 
 - A Postgres store with versioned migrations applied on deploy; quota reservations stay atomic under concurrent calls.
 
-## 2026-12-04 — A site designed by its own API
+## 2026-12-04: A site designed by its own API
 
 Tact's own type, colour, spacing and section order now come from one design_page call.
 
@@ -173,7 +184,7 @@ Tact's own type, colour, spacing and section order now come from one design_page
 - Renamed to Tact. API keys start with tct_live_ and the MCP server is named tact.
 - Accessibility pass: skip link, focus management, no horizontal scroll at 375px, and zero axe violations on every public page.
 
-## 2026-12-03 — design_page, verify_fix and first-call activation
+## 2026-12-03: design_page, verify_fix and first-call activation
 
 One call for a whole page spec, and proof that a fix actually worked.
 
@@ -187,9 +198,9 @@ One call for a whole page spec, and proof that a fix actually worked.
 
 - Only completed calls count against quota; a failed call never costs you one.
 
-## 2026-12-02 — Launch
+## 2026-12-02: First release
 
-Design and conversion intelligence for coding agents, over MCP and REST with one key.
+The first version: six design tools for coding agents, over MCP and REST with one key.
 
 ### Added
 

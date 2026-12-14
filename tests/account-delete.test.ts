@@ -1,4 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { listCheckpoints, saveCheckpoint } from "../src/lib/agent/context";
+import { readInventory, syncSetup } from "../src/lib/agent/inventory";
+import { readAccountSkillStats, readSkillStats, recordSkillOutcome } from "../src/lib/agent/learning";
+import { readMemories, remember } from "../src/lib/agent/memory";
+import { finishRun, listRuns, startRun } from "../src/lib/agent/run";
+import { listUserSkills, saveSkill } from "../src/lib/agent/user-skills";
+import { LocalStore } from "../src/lib/store/local";
 import type { Store } from "../src/lib/store/types";
 import type { SubscriptionRecord, UserRecord } from "../src/lib/types";
 
@@ -91,7 +101,7 @@ beforeEach(() => {
   process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3001";
 });
 
-describe("account deletion route — gating", () => {
+describe("account deletion route: gating", () => {
   it("rejects a cross-origin request before touching the store", async () => {
     const fake = fakeStore();
     mocks.getStore.mockReturnValue(fake.store);
@@ -134,7 +144,7 @@ describe("account deletion route — gating", () => {
   });
 });
 
-describe("account deletion route — the deletion itself", () => {
+describe("account deletion route: the deletion itself", () => {
   it("completes cleanly when Stripe is not configured", async () => {
     const fake = fakeStore();
     mocks.getStore.mockReturnValue(fake.store);
@@ -214,5 +224,173 @@ describe("account deletion route — the deletion itself", () => {
     expect(stripe.canceled).toEqual([]);
     expect(stripe.customerUpdates).toHaveLength(1);
     expect(fake.calls.deleteAccount).toEqual([USER.id]);
+  });
+});
+
+describe("account deletion route: what the agent manager kept", () => {
+  const dirs: string[] = [];
+  const options = { appUrl: "https://tact.dev", now: new Date("2026-12-10T00:00:00.000Z") };
+  const SKILL = {
+    title: "Release checklist for the API",
+    when: "Before tagging a release of the API",
+    steps: ["Run the full test suite", "Tag the release and push the tag"],
+    check: "CI is green and the changelog has an entry",
+    scope: "global",
+  };
+
+  afterAll(async () => {
+    await Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true })));
+  });
+
+  async function kept(store: LocalStore, userId: string) {
+    return {
+      setups: Object.keys((await readInventory(store, userId)).clients),
+      runs: (await listRuns(store, userId)).length,
+      skills: (await listUserSkills(store, userId)).map((skill) => skill.id),
+      stats: Object.keys(await readAccountSkillStats(store, userId)),
+    };
+  }
+
+  it("clears the setup, the run log, the saved skills and the account's own skill counts, and nobody else's", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "tact-account-delete-"));
+    dirs.push(dir);
+    const store = new LocalStore(dir);
+    const leaving = await store.upsertUser({ email: "leaving@tact.test" });
+    const staying = await store.upsertUser({ email: "staying@tact.test" });
+
+    for (const account of [leaving, staying]) {
+      await syncSetup(store, account.id, "pro", { client: "claude-code", mcp_servers: [{ name: "Stripe" }] }, options);
+      await startRun(store, account.id, "pro", { request: "fix the stripe webhook bug in checkout" }, options);
+      await saveSkill(store, account.id, "pro", SKILL, options);
+      await recordSkillOutcome(store, ["design.contrast-pass"], true, account.id);
+    }
+    const before = { setups: ["claude-code"], runs: 1, skills: ["my.release-checklist-for-the-api"], stats: ["design.contrast-pass"] };
+    expect(await kept(store, leaving.id)).toEqual(before);
+    expect(await kept(store, staying.id)).toEqual(before);
+
+    mocks.getSessionUser.mockResolvedValue(leaving);
+    mocks.getStore.mockReturnValue(store);
+    const response = await POST(request({ confirm_email: leaving.email }));
+    const body = (await response.json()) as Record<string, unknown>;
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ ok: true, deleted: true });
+    expect(await kept(store, leaving.id)).toEqual({ setups: [], runs: 0, skills: [], stats: [] });
+    expect(await kept(store, staying.id)).toEqual(before);
+    // The shared counts carry no account link, so they stay: both wins are still there.
+    expect((await readSkillStats(store))["design.contrast-pass"]).toMatchObject({ wins: 2 });
+  });
+
+  it("leaves none of the account's own words in the store: memory, lessons, saved jobs, setup, runs and saved skills", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "tact-account-delete-"));
+    dirs.push(dir);
+    const store = new LocalStore(dir);
+    const leaving = await store.upsertUser({ email: "leaving@tact.test" });
+    const staying = await store.upsertUser({ email: "staying@tact.test" });
+    const onDisk = async () => readFile(path.join(dir, "store.json"), "utf8");
+
+    // One word per account, in everything the account can write.
+    const fill = async (userId: string, word: string) => {
+      await remember(store, userId, "pro", { kind: "rule", text: `Never deploy the ${word} service on a Friday` }, options);
+      await syncSetup(store, userId, "pro", { client: `${word}-client`, mcp_servers: [{ name: `${word} server`, description: `Runs the ${word} jobs`, tools: [`${word}_run`] }] }, options);
+      await saveSkill(store, userId, "pro", { ...SKILL, title: `Release checklist for ${word}` }, options);
+      // The name is part of the cache key, which outlives its content by a second, so it carries no word of the account's.
+      await saveCheckpoint(store, userId, { name: "release-job", goal: `Ship the ${word} release`, done: [`Tagged ${word}`], next: [`Announce ${word}`] });
+      const run = await startRun(store, userId, "pro", { request: `fix the ${word} webhook bug in checkout`, client: `${word}-client` }, options);
+      await finishRun(
+        store,
+        userId,
+        "pro",
+        {
+          run: run.run,
+          outcome: "done",
+          summary: `The ${word} webhook now verifies the raw body`,
+          problems: [{ what: `The ${word} signature check failed`, fix: `Verify the ${word} signature against the raw body` }],
+          skills_used: ["design.contrast-pass"],
+          tools_used: [`${word} server`],
+          evidence: { tests: "passed" },
+        },
+        options,
+      );
+    };
+    await fill(leaving.id, "zebracorn");
+    await fill(staying.id, "quokkafly");
+    expect(await onDisk()).toContain("zebracorn");
+
+    mocks.getSessionUser.mockResolvedValue(leaving);
+    mocks.getStore.mockReturnValue(store);
+    const response = await POST(request({ confirm_email: leaving.email }));
+    expect(response.status).toBe(200);
+
+    expect(await onDisk()).not.toContain("zebracorn");
+    expect(await readMemories(store, leaving.id)).toEqual([]);
+    expect(await listCheckpoints(store, leaving.id)).toEqual([]);
+    expect(await kept(store, leaving.id)).toEqual({ setups: [], runs: 0, skills: [], stats: [] });
+
+    // The other account lost nothing.
+    expect(await onDisk()).toContain("quokkafly");
+    expect((await readMemories(store, staying.id)).map((memory) => memory.kind).sort()).toEqual(["lesson", "rule"]);
+    expect((await listCheckpoints(store, staying.id)).map((entry) => entry.goal)).toEqual(["Ship the quokkafly release"]);
+    expect(await kept(store, staying.id)).toEqual({ setups: ["quokkafly-client"], runs: 1, skills: ["my.release-checklist-for-quokkafly"], stats: ["design.contrast-pass"] });
+  });
+
+  it("clears after a finish that was still being recorded, not before it", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "tact-account-delete-"));
+    dirs.push(dir);
+    const store = new LocalStore(dir);
+    const leaving = await store.upsertUser({ email: "leaving@tact.test" });
+    await syncSetup(store, leaving.id, "pro", { client: "claude-code", mcp_servers: [{ name: "Stripe" }] }, options);
+    const run = await startRun(store, leaving.id, "pro", { request: "fix the zebracorn webhook bug in checkout", client: "claude-code" }, options);
+
+    mocks.getSessionUser.mockResolvedValue(leaving);
+    mocks.getStore.mockReturnValue(store);
+    const [done, response] = await Promise.all([
+      finishRun(
+        store,
+        leaving.id,
+        "pro",
+        {
+          run: run.run,
+          outcome: "done",
+          summary: "The zebracorn webhook now verifies the raw body",
+          problems: [{ what: "The zebracorn signature check failed", fix: "Verify the zebracorn signature against the raw body" }],
+          skills_used: ["design.contrast-pass"],
+          tools_used: ["Stripe"],
+          evidence: { tests: "passed" },
+        },
+        options,
+      ),
+      POST(request({ confirm_email: leaving.email })),
+    ]);
+
+    expect(done.recorded).toBe(true);
+    expect(response.status).toBe(200);
+    expect(await readFile(path.join(dir, "store.json"), "utf8")).not.toContain("zebracorn");
+    expect(await readMemories(store, leaving.id)).toEqual([]);
+    expect(await kept(store, leaving.id)).toEqual({ setups: [], runs: 0, skills: [], stats: [] });
+  });
+
+  it("still deletes the account when the cleanup cannot reach the store", async () => {
+    const calls: string[] = [];
+    const store = {
+      getSubscription: async () => null,
+      cacheGet: async () => {
+        throw new Error("cache offline");
+      },
+      cacheSet: async () => {
+        throw new Error("cache offline");
+      },
+      deleteAccount: async (userId: string) => {
+        calls.push(userId);
+        return { deleted: true, revokedKeys: 0 };
+      },
+    } as unknown as Store;
+    mocks.getStore.mockReturnValue(store);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const response = await POST(request({ confirm_email: USER.email }));
+
+    expect(response.status).toBe(200);
+    expect(calls).toEqual([USER.id]);
   });
 });

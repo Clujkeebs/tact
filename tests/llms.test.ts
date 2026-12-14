@@ -26,11 +26,20 @@ describe("llms.txt generation", () => {
     }
   });
 
-  it("lists the MCP-only Studio tools, so agents can discover how to build with the user", () => {
-    expect(text).toContain("## Studio tools (MCP only)");
+  it("leads with the run loop and lists every MCP-only tool with its description", () => {
+    expect(text).toContain("Tact is the manager for your coding agent.");
+    expect(text).toContain("## The loop (MCP)");
+    expect(text).toContain("## Memory, skills, missions and Studio tools (MCP only)");
     for (const tool of WORKSPACE_TOOL_CATALOGUE) {
-      expect(text).toContain(`**${tool.name}** — ${tool.description}`);
+      expect(text).toContain(`**${tool.name}**: ${tool.description}`);
     }
+    const loop = text.indexOf("## The loop (MCP)");
+    for (const name of ["start", "finish", "setup", "save_skill"]) {
+      const at = text.indexOf(`- **${name}**: `);
+      expect(at, name).toBeGreaterThan(loop);
+      expect(at, name).toBeLessThan(text.indexOf("## Memory, skills, missions and Studio tools (MCP only)"));
+    }
+    expect(text.indexOf("## The loop (MCP)")).toBeLessThan(text.indexOf("## Design tools (MCP and REST)"));
   });
 
   it("points at REST, MCP, OpenAPI, docs and pricing on the deployment origin", () => {
@@ -87,8 +96,18 @@ describe("llms-full.txt generation", () => {
     for (const prompt of PROMPTS) expect(text, prompt.name).toContain(`- **${prompt.name}**: `);
   });
 
+  it("says what Tact is and what it leaves to the agent", () => {
+    expect(text).toContain("Tact is the manager for a coding agent.");
+    expect(text).toContain("start, work, finish");
+    expect(text).toContain("Tact does not write your code, draw your logo or design your page. Your agent does.");
+    expect(text).toContain("## The run loop (4 tools)");
+    expect(text.indexOf("## The run loop")).toBeLessThan(text.indexOf("## Design tools"));
+  });
+
   it("explains how to connect, on the deployment origin", () => {
     expect(text).toContain(`MCP endpoint: ${ORIGIN}/mcp`);
+    expect(text).toContain("/plugin marketplace add clujkeebs/tact");
+    expect(text).toContain("/plugin install tact@tact");
     expect(text).toContain(`claude mcp add --transport http tact ${ORIGIN}/mcp`);
     expect(text).toContain(".cursor/mcp.json");
     expect(text).toContain("OAuth 2.1");

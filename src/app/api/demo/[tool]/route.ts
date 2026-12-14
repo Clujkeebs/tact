@@ -1,4 +1,4 @@
-import { checkRateLimit } from "@/lib/ratelimit";
+import { checkRateLimit, refundRateLimit } from "@/lib/ratelimit";
 import { clientIp, errorResponse, json, preflight, readJson } from "@/lib/api/http";
 import { appUrl, demoDailyLimit } from "@/lib/env";
 import { PLANS } from "@/lib/plans";
@@ -18,7 +18,13 @@ export const maxDuration = 30;
  * Restricted to the deterministic tools (no LLM cost), capped per IP per day, and
  * cached by the same cache as the paid API. This is the best conversion surface on
  * the site: the visitor sees the exact JSON their agent will get.
+ *
+ * An answer served from cache does not count towards the day's calls: the home
+ * page opens on one, and a visitor who only looked should still have every call
+ * left. A per-minute ceiling covers cached and uncached calls alike.
  */
+const DEMO_CALLS_PER_MINUTE = 30;
+
 const DEMO_TOOLS = new Set<ToolName>([
   "pick_fonts",
   "pick_colors",
@@ -48,7 +54,7 @@ export async function POST(request: Request, context: { params: Promise<{ tool: 
           ok: false,
           error: {
             code: "demo_not_available",
-            message: `${tool} needs an API key. Create a free key at ${appUrl()}/login — ${PLANS.free.callsPerMonth} calls, no card.`,
+            message: `${tool} needs an API key. Create a free key at ${appUrl()}/login: ${PLANS.free.callsPerMonth} calls a month, no card.`,
           },
         },
         403,
@@ -58,12 +64,17 @@ export async function POST(request: Request, context: { params: Promise<{ tool: 
     const now = new Date();
     const day = now.toISOString().slice(0, 10);
     const limit = demoDailyLimit();
-    const rate = checkRateLimit(
-      `demo:${clientIp(request)}:${day}`,
-      limit,
-      millisecondsUntilUtcMidnight(now),
-      now.getTime(),
-    );
+    const ip = clientIp(request);
+    const burst = checkRateLimit(`demo-burst:${ip}`, DEMO_CALLS_PER_MINUTE, 60_000, now.getTime());
+    if (!burst.allowed) {
+      return json(
+        { ok: false, error: { code: "rate_limited", message: `Too many demo calls in a minute. Try again in ${burst.retryAfterSeconds} seconds.` } },
+        429,
+        { "Retry-After": String(burst.retryAfterSeconds) },
+      );
+    }
+    const dayKey = `demo:${ip}:${day}`;
+    const rate = checkRateLimit(dayKey, limit, millisecondsUntilUtcMidnight(now), now.getTime());
     if (!rate.allowed) {
       return json(
         {
@@ -92,6 +103,7 @@ export async function POST(request: Request, context: { params: Promise<{ tool: 
       skipQuota: true,
       skipMetering: true,
     });
+    if (result.cached) refundRateLimit(dayKey, now.getTime());
 
     return json(
       {
@@ -107,7 +119,7 @@ export async function POST(request: Request, context: { params: Promise<{ tool: 
             ? { reprompt: buildReprompt({ result: result.output }) }
             : {}),
           demo: {
-            calls_remaining_today: rate.remaining,
+            calls_remaining_today: Math.min(limit, rate.remaining + (result.cached ? 1 : 0)),
             calls_limit_per_day: limit,
             upgrade: `${appUrl()}/login`,
           },

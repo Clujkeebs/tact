@@ -47,6 +47,24 @@ describe("checkpoints", () => {
     expect((await loadCheckpoint(s, "user-1")).found).toBe(false);
   });
 
+  it("stores clean text: no unpaired surrogates, control or zero-width characters, and notes keep their lines", async () => {
+    const s = store();
+    await saveCheckpoint(s, "user-1", {
+      name: "dirty",
+      goal: "Ship the \uD83D importer\u0000 today",
+      done: ["Parsed\u200B the file\uDC00", "  spaced   out  "],
+      notes: "line one\r\nline\ttwo\u0007\n\n\n\nline three \uD800",
+    });
+    const loaded = await loadCheckpoint(s, "user-1", { name: "dirty" });
+    const stored = JSON.stringify(loaded);
+    expect(stored).not.toMatch(/\\ud[89a-f][0-9a-f]{2}/i);
+    expect(stored).not.toMatch(/\\u0000|\\u0007|\\u200b/i);
+    expect(loaded.resume_prompt).toContain("Ship the importer today");
+    expect(loaded.resume_prompt).toContain("- Parsed the file");
+    expect(loaded.resume_prompt).toContain("- spaced out");
+    expect(loaded.resume_prompt).toContain("line one\nline two\n\nline three");
+  });
+
   it("rejects an unsafe name", async () => {
     await expect(saveCheckpoint(store(), "u", { name: "../etc", goal: "x y z" })).rejects.toThrow();
   });

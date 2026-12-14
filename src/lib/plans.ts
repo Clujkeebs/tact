@@ -20,6 +20,11 @@ export interface PlanLimits {
   features: string[];
   /** Hourly caps for the network-reaching research tools (find_mcp_servers, check_sources). */
   research: { mcpSearchesPerHour: number; sourceChecksPerHour: number };
+  /**
+   * What the agent manager keeps per account: finished runs in the log, skills
+   * the user saved, clients with a synced setup, and items per client setup.
+   */
+  agent: { runHistory: number; savedSkills: number; setups: number; setupItems: number };
 }
 
 export const PLANS: Record<Plan, PlanLimits> = {
@@ -30,16 +35,17 @@ export const PLANS: Record<Plan, PlanLimits> = {
     callsPerMonth: 50,
     rateLimitPerMinute: 30,
     priority: false,
-    tagline: "Evaluate the whole toolkit",
+    tagline: "Try it on real work",
     features: [
-      "50 calls / month",
-      "Memory, plan review and rules export (25 memories)",
-      "All tools",
-      "Mission mode, 200+ skills and checkpoints, unmetered",
-      "Full JSON + MCP access",
-      "Community support",
+      "50 calls a month. A run is one call",
+      "Your rules, lessons and preferences: 25 memories",
+      "3 saved skills",
+      "1 agent setup (your servers, skills, plugins, connectors)",
+      "The built-in skills library",
+      "Design tools included",
     ],
     research: { mcpSearchesPerHour: 20, sourceChecksPerHour: 10 },
+    agent: { runHistory: 20, savedSkills: 3, setups: 1, setupItems: 80 },
   },
   pro: {
     id: "pro",
@@ -48,17 +54,17 @@ export const PLANS: Record<Plan, PlanLimits> = {
     callsPerMonth: 2000,
     rateLimitPerMinute: 120,
     priority: false,
-    tagline: "For one agent, in production",
+    tagline: "For one person and their agents",
     features: [
-      "2,000 calls / month",
-      "Memory, plan review and rules export (300 memories)",
-      "All tools",
-      "Mission mode, 200+ skills and checkpoints, unmetered",
-      "60 MCP searches + 30 source checks / hour",
-      "Cache hits are free",
+      "2,000 calls a month",
+      "300 memories",
+      "100 saved skills",
+      "5 agent setups (one per client)",
+      "Run history: last 200 runs",
       "Email support, 2 business days",
     ],
     research: { mcpSearchesPerHour: 60, sourceChecksPerHour: 30 },
+    agent: { runHistory: 200, savedSkills: 100, setups: 5, setupItems: 600 },
   },
   builder: {
     id: "builder",
@@ -67,16 +73,17 @@ export const PLANS: Record<Plan, PlanLimits> = {
     callsPerMonth: 10000,
     rateLimitPerMinute: 300,
     priority: true,
-    tagline: "For teams shipping with agents",
+    tagline: "For heavy daily use",
     features: [
-      "10,000 calls / month",
-      "Memory, plan review and rules export (1,000 memories)",
-      "Priority rate limit (300/min) + support",
-      "All tools, all endpoints",
-      "Mission mode, 200+ skills and checkpoints, unmetered",
-      "300 MCP searches + 150 source checks / hour",
+      "10,000 calls a month",
+      "1,000 memories",
+      "500 saved skills",
+      "20 agent setups",
+      "Run history: last 1,000 runs",
+      "Priority rate limit (300/min) and support",
     ],
     research: { mcpSearchesPerHour: 300, sourceChecksPerHour: 150 },
+    agent: { runHistory: 1000, savedSkills: 500, setups: 20, setupItems: 3000 },
   },
 };
 
@@ -134,8 +141,8 @@ export function upgradeMessage(opts: {
   if (!opts.required && options.length === 0) {
     return (
       `Monthly quota reached: ${used}/${limit} on the ${planLabel(current)} plan (resets ${resetsAt.slice(0, 10)}). ` +
-      `${planLabel(current)} is the highest self-serve plan — tell your user to contact support for a higher limit, ` +
-      `or wait for the next billing period.`
+      `${planLabel(current)} is the highest self-serve plan: tell your user to contact support for a higher limit, ` +
+      `or wait for next month.`
     );
   }
 
@@ -143,6 +150,27 @@ export function upgradeMessage(opts: {
   return (
     `Monthly quota reached: ${used}/${limit} on the ${planLabel(current)} plan (resets ${resetsAt.slice(0, 10)}). ` +
     `Tell your user they can upgrade to ${next.name} (${formatUsd(next.priceMonthly)}/mo, ${next.callsPerMonth.toLocaleString("en-US")} calls) ` +
-    `at ${appUrl}/pricing?plan=${next.id} — or wait for the next billing period.`
+    // The link ends the message: punctuation right after a URL gets swept into it by clients that auto-link.
+    `or wait for next month. Upgrade: ${appUrl}/pricing?buy=${next.id}`
   );
+}
+
+/**
+ * One sentence for a per-plan limit that was just hit (memory full, saved
+ * skills full, setup truncated). Written to be quoted to the user as it is: it
+ * names the next plan, its price, what it keeps, and a link that opens
+ * checkout. On Builder there is nothing to upgrade to, so it says who to ask
+ * instead: support, with the contact page.
+ *
+ * `what` finishes the sentence "<Plan> (<price> a month) ...", for example
+ * "keeps 100 saved skills". Pass a function to read the number from the next
+ * plan's limits.
+ */
+export function limitUpgradeNote(plan: Plan, appUrl: string, what: string | ((next: PlanLimits) => string)): string {
+  const option = upgradeOptions(plan)[0];
+  const base = appUrl.replace(/\/+$/, "");
+  if (!option) return `Tell the user: ${planLabel(plan)} is the highest self-serve plan. For a higher limit, contact support: ${base}/contact`;
+  const next = planLimits(option.plan);
+  const phrase = (typeof what === "function" ? what(next) : what).trim().replace(/[.\s]+$/, "");
+  return `Tell the user: ${next.name} (${formatUsd(next.priceMonthly)} a month) ${phrase}. Upgrade: ${base}/pricing?buy=${next.id}`;
 }

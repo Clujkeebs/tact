@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { safeFetchHtml, UnsafeUrlError } from "../fetch-safe";
+import { cleanText, cutText } from "./memory";
 
 /**
  * Source checking: before an agent states an outside fact, it fetches the page
@@ -27,7 +28,7 @@ export function normaliseText(value: string): string {
   return value
     .replace(/[‘’‛]/g, "'")
     .replace(/[“”‟]/g, '"')
-    .replace(/[–—]/g, "-")
+    .replace(/[\u2013\u2014]/g, "-")
     .replace(/&nbsp;| /g, " ")
     .toLowerCase()
     .replace(/\s+/g, " ")
@@ -46,7 +47,8 @@ export function htmlToText(html: string): string {
 
 function titleOf(html: string): string | null {
   const match = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  return match ? normaliseText(htmlToText(match[1])).slice(0, 160) || null : null;
+  // A stranger's page title: control and direction characters go, and the cut never lands inside a character.
+  return match ? cutText(cleanText(normaliseText(htmlToText(match[1]))), 160) || null : null;
 }
 
 export type SourceVerdict = "confirmed" | "quote_not_found" | "reachable" | "unreachable" | "blocked";

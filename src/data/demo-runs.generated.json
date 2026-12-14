@@ -1,0 +1,644 @@
+{
+  "runs": [
+    {
+      "request": "fix the login bug",
+      "status": "ready",
+      "understood": {
+        "kind": "bugfix",
+        "size": "quick",
+        "goal": "fix the login bug"
+      },
+      "brief": "The job: fix the login bug. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. First: reproduce the bug before changing any code. When the work is done, stopped or failed, call finish with this run.",
+      "know": {
+        "rules": [
+          "Never commit straight to main. Open a pull request.",
+          "No new dependencies without asking me first.",
+          "Run the type check and the tests before you say it is done."
+        ],
+        "permissions": [
+          "Ask before anything that touches production: deploys, migrations, environment variables."
+        ],
+        "traps": [
+          "When a test passes alone and fails in the full run: Two test files write the same user row. Fix: Create a fresh user in each test (seen 2 times)"
+        ],
+        "preferences": [
+          "Show me the failing test before you change the code."
+        ],
+        "stack": [
+          "Next.js on Vercel, Postgres on Supabase, Vitest for tests."
+        ],
+        "total": 7
+      },
+      "use": {
+        "skills": [
+          {
+            "id": "debug.reproduce",
+            "title": "Reproduce the bug, crash or failing build before touching code",
+            "source": "tact"
+          },
+          {
+            "id": "debug.cause-first",
+            "title": "Find the cause of a bug before you fix it",
+            "source": "tact"
+          },
+          {
+            "id": "test.regression-first",
+            "title": "Write the failing test before the fix",
+            "source": "tact"
+          }
+        ],
+        "your_skills": [
+          {
+            "name": "systematic-debugging",
+            "why": "fits debugging; used on 4 verified runs of this kind"
+          }
+        ],
+        "yours": [
+          {
+            "name": "Sentry",
+            "type": "mcp_server",
+            "for": "Errors, logs and monitoring",
+            "why": "if the bug shows in production, the error and its stack trace are there; used on 3 verified runs of this kind"
+          },
+          {
+            "name": "Supabase",
+            "type": "mcp_server",
+            "for": "Database",
+            "why": "used on 2 verified runs of this kind"
+          }
+        ],
+        "tact": [],
+        "missing": []
+      },
+      "plan": {
+        "steps": [
+          {
+            "n": 1,
+            "do": "Reproduce the bug, find the cause, and make the smallest change that fixes it.",
+            "check": "You saw the bug happen, and you can say its cause in one sentence."
+          },
+          {
+            "n": 2,
+            "do": "Run the test or command that failed before the fix and show that it passes now, then run the rest of the tests.",
+            "check": "You can quote the command or tool you ran and what it returned."
+          },
+          {
+            "n": 3,
+            "do": "Call finish with run, the outcome, the evidence from step 2, what worked, what went wrong and its fix, and anything the user corrected.",
+            "check": "finish replied with recorded: true."
+          }
+        ]
+      },
+      "ask_first": [],
+      "done_when": [
+        "The bug is reproduced and its cause is named.",
+        "A test or command that failed before the fix passes after it.",
+        "The rest of the tests still pass."
+      ],
+      "setup": {
+        "synced": true,
+        "client": "claude-code",
+        "items": 21,
+        "age_days": 21
+      },
+      "record": {
+        "runs": 10,
+        "done": 8,
+        "partial": 1,
+        "failed": 1
+      },
+      "next": "Do the work, prove it with the check, then call finish with run, outcome and what you learned."
+    },
+    {
+      "request": "make the pricing page look better",
+      "status": "ready",
+      "understood": {
+        "kind": "improve",
+        "size": "quick",
+        "goal": "make the pricing page look better"
+      },
+      "brief": "The job: make the pricing page look better. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. First: run audit_page on the page and take its priorities in order. When the work is done, stopped or failed, call finish with this run.",
+      "know": {
+        "rules": [
+          "Never commit straight to main. Open a pull request.",
+          "No new dependencies without asking me first.",
+          "Run the type check and the tests before you say it is done."
+        ],
+        "permissions": [
+          "Ask before anything that touches production: deploys, migrations, environment variables."
+        ],
+        "traps": [
+          "When a test passes alone and fails in the full run: Two test files write the same user row. Fix: Create a fresh user in each test (seen 2 times)"
+        ],
+        "preferences": [
+          "Show me the failing test before you change the code."
+        ],
+        "stack": [
+          "Next.js on Vercel, Postgres on Supabase, Vitest for tests."
+        ],
+        "total": 7
+      },
+      "use": {
+        "skills": [
+          {
+            "id": "conversion.pricing-anchor",
+            "title": "Anchor pricing honestly",
+            "source": "tact"
+          },
+          {
+            "id": "copy.pricing-copy",
+            "title": "Make pricing easy to choose",
+            "source": "tact"
+          },
+          {
+            "id": "conversion.audit-loop",
+            "title": "Run the audit-fix-verify loop",
+            "source": "tact"
+          }
+        ],
+        "your_skills": [
+          {
+            "name": "frontend-design",
+            "why": "fits page design; used on 1 verified run of this kind"
+          }
+        ],
+        "yours": [
+          {
+            "name": "Playwright",
+            "type": "mcp_server",
+            "for": "A real browser (load pages, click, screenshot)",
+            "why": "the built page is checked in a browser; used on 1 verified run of this kind"
+          }
+        ],
+        "tact": [
+          "audit_page",
+          "verify_fix"
+        ],
+        "missing": []
+      },
+      "plan": {
+        "steps": [
+          {
+            "n": 1,
+            "do": "Audit the page and fix its top priorities in order, one at a time.",
+            "check": "You have the first grade, and each fix is one change you can point to."
+          },
+          {
+            "n": 2,
+            "do": "Run verify_fix with the page before and after, or audit_page again, and compare with the first result.",
+            "check": "You can quote the command or tool you ran and what it returned."
+          },
+          {
+            "n": 3,
+            "do": "Call finish with run, the outcome, the evidence from step 2, what worked, what went wrong and its fix, and anything the user corrected.",
+            "check": "finish replied with recorded: true."
+          }
+        ]
+      },
+      "ask_first": [],
+      "done_when": [
+        "The findings the request is about are fixed.",
+        "verify_fix says improved, or audit_page now grades B or better.",
+        "Nothing that worked before is broken."
+      ],
+      "setup": {
+        "synced": true,
+        "client": "claude-code",
+        "items": 21,
+        "age_days": 21
+      },
+      "record": {
+        "runs": 10,
+        "done": 8,
+        "partial": 1,
+        "failed": 1
+      },
+      "next": "Do the work, prove it with the check, then call finish with run, outcome and what you learned."
+    },
+    {
+      "request": "add stripe checkout",
+      "status": "ready",
+      "understood": {
+        "kind": "feature",
+        "size": "job",
+        "goal": "add stripe checkout"
+      },
+      "brief": "The job: add stripe checkout. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. One of your own installed skills fits: use the first one under use.your_skills. Something this needs is not installed: see use.missing. Start with plan.first and call next_step after each step. When the work is done, stopped or failed, call finish with this run.",
+      "know": {
+        "rules": [
+          "Never commit straight to main. Open a pull request.",
+          "No new dependencies without asking me first.",
+          "Run the type check and the tests before you say it is done."
+        ],
+        "permissions": [
+          "Ask before anything that touches production: deploys, migrations, environment variables."
+        ],
+        "traps": [
+          "When a test passes alone and fails in the full run: Two test files write the same user row. Fix: Create a fresh user in each test (seen 2 times)"
+        ],
+        "preferences": [
+          "Show me the failing test before you change the code."
+        ],
+        "stack": [
+          "Next.js on Vercel, Postgres on Supabase, Vitest for tests."
+        ],
+        "total": 7
+      },
+      "use": {
+        "skills": [
+          {
+            "id": "launch.payments",
+            "title": "Connect payments safely",
+            "source": "tact"
+          },
+          {
+            "id": "code.read-first",
+            "title": "Read how the codebase already does it",
+            "source": "tact"
+          },
+          {
+            "id": "code.acceptance-first",
+            "title": "Write the acceptance checks before you implement a feature",
+            "source": "tact"
+          }
+        ],
+        "your_skills": [
+          {
+            "name": "stripe-best-practices",
+            "why": "matches stripe, checkout"
+          }
+        ],
+        "yours": [],
+        "tact": [],
+        "missing": [
+          {
+            "capability": "payments",
+            "label": "Payments",
+            "why": "the request mentions stripe",
+            "find": {
+              "tool": "find_mcp_servers",
+              "query": "stripe"
+            }
+          }
+        ]
+      },
+      "plan": {
+        "steps": [
+          {
+            "n": 1,
+            "do": "Read before you write: find how the codebase already does the nearest similar thing (where it lives, naming, error handling, tests), and read the docs for the installed version of every library you will call.",
+            "check": "You can name the existing example you will follow and the installed version of each library you will use."
+          },
+          {
+            "n": 2,
+            "do": "Write the acceptance checks first: 3 to 6 statements of the form given X, when Y, then Z, with one failure case and one boundary case, each tied to a test or a command.",
+            "check": "Each acceptance check can be run by a command or a test."
+          },
+          {
+            "n": 3,
+            "do": "Build the smallest slice that works end to end: one path a user can complete, through every layer, following the pattern you found.",
+            "check": "One real request or click goes through every layer and returns the right result."
+          },
+          {
+            "n": 4,
+            "do": "Turn each acceptance check into a test, including the failure and boundary cases, and run them until all pass.",
+            "check": "Every acceptance check has a test, and each test fails when its behaviour is broken on purpose."
+          },
+          {
+            "n": 5,
+            "do": "Prove it runs, not just compiles: start the app or call the code for real and exercise the new path, then run the full suite, type check, lint and build the way CI does.",
+            "check": "You saw the feature work in a running system, and the full checks pass."
+          },
+          {
+            "n": 6,
+            "do": "Write the final report: what changed and in which files, the proof (the command you ran and what it printed), what you noticed and did not touch, and anything the user must do next.",
+            "check": "Every claim has a command result behind it, and nothing outside the request was changed without being listed."
+          }
+        ]
+      },
+      "ask_first": [],
+      "done_when": [
+        "The feature does what the request describes.",
+        "A test or a command you ran shows the new behaviour working.",
+        "The existing tests still pass."
+      ],
+      "setup": {
+        "synced": true,
+        "client": "claude-code",
+        "items": 21,
+        "age_days": 21
+      },
+      "record": {
+        "runs": 10,
+        "done": 8,
+        "partial": 1,
+        "failed": 1
+      },
+      "next": "Do plan.first. After each step call next_step with plan.mission. When the mission is complete, call finish with run."
+    },
+    {
+      "request": "deploy this",
+      "status": "ready",
+      "understood": {
+        "kind": "ops",
+        "size": "quick",
+        "goal": "deploy this"
+      },
+      "brief": "The job: deploy this. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. The last run of this kind here did not finish: read watch_out. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. First: say what will change and how to undo it before running anything. When the work is done, stopped or failed, call finish with this run.",
+      "know": {
+        "rules": [
+          "Never commit straight to main. Open a pull request.",
+          "No new dependencies without asking me first.",
+          "Run the type check and the tests before you say it is done."
+        ],
+        "permissions": [
+          "Ask before anything that touches production: deploys, migrations, environment variables."
+        ],
+        "traps": [
+          "When a test passes alone and fails in the full run: Two test files write the same user row. Fix: Create a fresh user in each test (seen 2 times)"
+        ],
+        "preferences": [
+          "Show me the failing test before you change the code."
+        ],
+        "stack": [
+          "Next.js on Vercel, Postgres on Supabase, Vitest for tests."
+        ],
+        "total": 7
+      },
+      "use": {
+        "skills": [
+          {
+            "id": "deploy.preview",
+            "title": "Review on a preview deploy",
+            "source": "tact"
+          },
+          {
+            "id": "ops.deploy-verify",
+            "title": "Verify a production deploy in the running system",
+            "source": "tact"
+          },
+          {
+            "id": "ops.current-state",
+            "title": "Check the current state before you change it",
+            "source": "tact"
+          }
+        ],
+        "your_skills": [
+          {
+            "name": "deploy-checklist",
+            "why": "fits deploys and operations"
+          }
+        ],
+        "yours": [
+          {
+            "name": "Vercel",
+            "type": "mcp_server",
+            "for": "Hosting and deploys",
+            "why": "the request mentions deploy; used on 1 verified run that needed it"
+          }
+        ],
+        "tact": [],
+        "missing": []
+      },
+      "plan": {
+        "steps": [
+          {
+            "n": 1,
+            "do": "Say what will change and how to undo it, get the user's yes for anything destructive or public, then make the change.",
+            "check": "The change is made, and you wrote down the command that undoes it."
+          },
+          {
+            "n": 2,
+            "do": "Check the service after the change: its health check, its logs, or the command that shows the new state.",
+            "check": "You can quote the command or tool you ran and what it returned."
+          },
+          {
+            "n": 3,
+            "do": "Call finish with run, the outcome, the evidence from step 2, what worked, what went wrong and its fix, and anything the user corrected.",
+            "check": "finish replied with recorded: true."
+          }
+        ]
+      },
+      "ask_first": [],
+      "done_when": [
+        "The change is applied and the service is healthy afterwards.",
+        "You know how to roll it back.",
+        "Anything destructive or public had the user's yes first."
+      ],
+      "watch_out": "The last ops run here was left partial: The preview is live. Production waits for your yes.",
+      "setup": {
+        "synced": true,
+        "client": "claude-code",
+        "items": 21,
+        "age_days": 21
+      },
+      "record": {
+        "runs": 10,
+        "done": 8,
+        "partial": 1,
+        "failed": 1
+      },
+      "next": "Do the work, prove it with the check, then call finish with run, outcome and what you learned."
+    }
+  ],
+  "first": {
+    "request": "fix the signup bug",
+    "status": "ready",
+    "understood": {
+      "kind": "bugfix",
+      "size": "quick",
+      "goal": "fix the signup bug"
+    },
+    "brief": "The job: fix the signup bug. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. First: reproduce the bug before changing any code. When the work is done, stopped or failed, call finish with this run.",
+    "know": {
+      "rules": [
+        "Never commit straight to main. Open a pull request.",
+        "No new dependencies without asking me first.",
+        "Run the type check and the tests before you say it is done."
+      ],
+      "permissions": [
+        "Ask before anything that touches production: deploys, migrations, environment variables."
+      ],
+      "stack": [
+        "Next.js on Vercel, Postgres on Supabase, Vitest for tests."
+      ],
+      "total": 5
+    },
+    "use": {
+      "skills": [
+        {
+          "id": "debug.reproduce",
+          "title": "Reproduce the bug, crash or failing build before touching code",
+          "source": "tact"
+        },
+        {
+          "id": "debug.cause-first",
+          "title": "Find the cause of a bug before you fix it",
+          "source": "tact"
+        },
+        {
+          "id": "test.regression-first",
+          "title": "Write the failing test before the fix",
+          "source": "tact"
+        }
+      ],
+      "your_skills": [
+        {
+          "name": "systematic-debugging",
+          "why": "fits debugging"
+        }
+      ],
+      "yours": [
+        {
+          "name": "Sentry",
+          "type": "mcp_server",
+          "for": "Errors, logs and monitoring",
+          "why": "if the bug shows in production, the error and its stack trace are there"
+        }
+      ],
+      "tact": [],
+      "missing": []
+    },
+    "plan": {
+      "steps": [
+        {
+          "n": 1,
+          "do": "Reproduce the bug, find the cause, and make the smallest change that fixes it.",
+          "check": "You saw the bug happen, and you can say its cause in one sentence."
+        },
+        {
+          "n": 2,
+          "do": "Run the test or command that failed before the fix and show that it passes now, then run the rest of the tests.",
+          "check": "You can quote the command or tool you ran and what it returned."
+        },
+        {
+          "n": 3,
+          "do": "Call finish with run, the outcome, the evidence from step 2, what worked, what went wrong and its fix, and anything the user corrected.",
+          "check": "finish replied with recorded: true."
+        }
+      ]
+    },
+    "ask_first": [],
+    "done_when": [
+      "The bug is reproduced and its cause is named.",
+      "A test or command that failed before the fix passes after it.",
+      "The rest of the tests still pass."
+    ],
+    "setup": {
+      "synced": true,
+      "client": "claude-code",
+      "items": 21,
+      "age_days": 0
+    },
+    "next": "Do the work, prove it with the check, then call finish with run, outcome and what you learned."
+  },
+  "later": {
+    "request": "fix the signup bug",
+    "status": "ready",
+    "understood": {
+      "kind": "bugfix",
+      "size": "quick",
+      "goal": "fix the signup bug"
+    },
+    "brief": "The job: fix the signup bug. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. First: reproduce the bug before changing any code. When the work is done, stopped or failed, call finish with this run.",
+    "know": {
+      "rules": [
+        "Never commit straight to main. Open a pull request.",
+        "No new dependencies without asking me first.",
+        "Run the type check and the tests before you say it is done."
+      ],
+      "permissions": [
+        "Ask before anything that touches production: deploys, migrations, environment variables."
+      ],
+      "traps": [
+        "When a test passes alone and fails in the full run: Two test files write the same user row. Fix: Create a fresh user in each test (seen 2 times)"
+      ],
+      "preferences": [
+        "Show me the failing test before you change the code."
+      ],
+      "stack": [
+        "Next.js on Vercel, Postgres on Supabase, Vitest for tests."
+      ],
+      "total": 7
+    },
+    "use": {
+      "skills": [
+        {
+          "id": "debug.reproduce",
+          "title": "Reproduce the bug, crash or failing build before touching code",
+          "source": "tact"
+        },
+        {
+          "id": "debug.cause-first",
+          "title": "Find the cause of a bug before you fix it",
+          "source": "tact"
+        },
+        {
+          "id": "test.regression-first",
+          "title": "Write the failing test before the fix",
+          "source": "tact"
+        }
+      ],
+      "your_skills": [
+        {
+          "name": "systematic-debugging",
+          "why": "fits debugging; used on 4 verified runs of this kind"
+        }
+      ],
+      "yours": [
+        {
+          "name": "Sentry",
+          "type": "mcp_server",
+          "for": "Errors, logs and monitoring",
+          "why": "if the bug shows in production, the error and its stack trace are there; used on 3 verified runs of this kind"
+        },
+        {
+          "name": "Supabase",
+          "type": "mcp_server",
+          "for": "Database",
+          "why": "used on 2 verified runs of this kind"
+        }
+      ],
+      "tact": [],
+      "missing": []
+    },
+    "plan": {
+      "steps": [
+        {
+          "n": 1,
+          "do": "Reproduce the bug, find the cause, and make the smallest change that fixes it.",
+          "check": "You saw the bug happen, and you can say its cause in one sentence."
+        },
+        {
+          "n": 2,
+          "do": "Run the test or command that failed before the fix and show that it passes now, then run the rest of the tests.",
+          "check": "You can quote the command or tool you ran and what it returned."
+        },
+        {
+          "n": 3,
+          "do": "Call finish with run, the outcome, the evidence from step 2, what worked, what went wrong and its fix, and anything the user corrected.",
+          "check": "finish replied with recorded: true."
+        }
+      ]
+    },
+    "ask_first": [],
+    "done_when": [
+      "The bug is reproduced and its cause is named.",
+      "A test or command that failed before the fix passes after it.",
+      "The rest of the tests still pass."
+    ],
+    "setup": {
+      "synced": true,
+      "client": "claude-code",
+      "items": 21,
+      "age_days": 21
+    },
+    "record": {
+      "runs": 10,
+      "done": 8,
+      "partial": 1,
+      "failed": 1
+    },
+    "next": "Do the work, prove it with the check, then call finish with run, outcome and what you learned."
+  }
+}

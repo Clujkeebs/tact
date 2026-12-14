@@ -1,0 +1,610 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { POST } from "../src/app/api/mcp/route";
+import { keyPepper } from "../src/lib/env";
+import { generateApiKey } from "../src/lib/keys";
+import { createTactMcpServer } from "../src/lib/mcp/server";
+import { LEAN_TOOL_NAMES, USE_TOOL, WORKSPACE_TOOL_NAMES } from "../src/lib/mcp/workspace-catalogue";
+import { PROMPTS } from "../src/lib/prompts";
+import { resetRateLimits } from "../src/lib/ratelimit";
+import { LocalStore, localStore } from "../src/lib/store/local";
+import { TOOL_NAMES } from "../src/lib/tools";
+
+/**
+ * The lean endpoint (`/mcp?tools=lean`): six tools in the list, every other
+ * tool reached through `use` with the behaviour, metering and errors of a
+ * direct call. And the other half of the promise: the default list is what it
+ * was before lean mode existed.
+ */
+
+const NOW = new Date("2026-12-10T00:00:00.000Z");
+const PERIOD = "2026-12";
+const dirs: string[] = [];
+
+/** The default list, name by name, in the order clients have always been shown. A new tool is added here on purpose. */
+const DEFAULT_ORDER = [
+  "start",
+  "finish",
+  "setup",
+  "save_skill",
+  ...TOOL_NAMES,
+  "list_templates",
+  "create_project",
+  "remix_site",
+  "list_projects",
+  "get_project",
+  "update_project",
+  "export_project",
+  "start_mission",
+  "next_step",
+  "save_checkpoint",
+  "load_checkpoint",
+  "context_budget",
+  "remember",
+  "recall",
+  "forget",
+  "review_plan",
+  "export_rules",
+  "find_skills",
+  "get_skill",
+  "find_mcp_servers",
+  "check_sources",
+];
+
+/** The five loop tools lean mode lists as they are. `use` is the sixth. */
+const LISTED = LEAN_TOOL_NAMES.filter((name) => name !== USE_TOOL.name);
+
+async function freshStore(): Promise<LocalStore> {
+  const dir = await mkdtemp(path.join(tmpdir(), "tact-mcp-lean-"));
+  dirs.push(dir);
+  return new LocalStore(dir);
+}
+
+interface Connected {
+  client: Client;
+  userId: string;
+  call(name: string, args?: Record<string, unknown>): Promise<{ isError: boolean; text: string; body: Reply }>;
+  close(): Promise<void>;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- a tool reply is whatever JSON the tool returned
+type Reply = any;
+
+/** One MCP client on one account. `lean` is passed only when given, so "unset" is tested as unset. */
+async function connect(store: LocalStore, options: { lean?: boolean; userId?: string } = {}): Promise<Connected> {
+  const userId = options.userId ?? (await store.upsertUser({ email: `lean-${Math.random()}@example.com` })).id;
+  const server = createTactMcpServer({
+    store,
+    userId,
+    apiKeyId: null,
+    plan: "free",
+    appUrl: "https://tact.dev",
+    now: NOW,
+    ...(options.lean === undefined ? {} : { lean: options.lean }),
+  });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverTransport);
+  const client = new Client({ name: "tact-lean-test", version: "1.0.0" });
+  await client.connect(clientTransport);
+  return {
+    client,
+    userId,
+    async call(name, args = {}) {
+      const result = await client.callTool({ name, arguments: args });
+      const text = (result.content as { type: string; text?: string }[]).find((block) => block.type === "text")?.text ?? "";
+      return { isError: result.isError === true, text, body: text.startsWith("{") ? JSON.parse(text) : {} };
+    },
+    async close() {
+      await client.close();
+      await server.close();
+    },
+  };
+}
+
+/** Everything a client is shown about the server: the tool definitions, in order, and the instructions. */
+async function shown(store: LocalStore, options: { lean?: boolean } = {}) {
+  const connected = await connect(store, options);
+  try {
+    const { tools } = await connected.client.listTools();
+    return { tools, instructions: connected.client.getInstructions() ?? "" };
+  } finally {
+    await connected.close();
+  }
+}
+
+/** Uses `count` calls of the month directly, the way finished calls are stored. */
+async function useCalls(store: LocalStore, userId: string, count: number) {
+  for (let index = 0; index < count; index += 1) {
+    await store.recordUsage({
+      user_id: userId,
+      api_key_id: null,
+      tool: "pick_fonts",
+      tokens_in: 0,
+      tokens_out: 0,
+      latency_ms: 1,
+      cached: false,
+      billable: true,
+      period_month: PERIOD,
+      created_at: NOW.toISOString(),
+    });
+  }
+}
+
+/** The tool names in a `use` directory, flattened. */
+function namesIn(directory: Record<string, Record<string, string>>): string[] {
+  return Object.values(directory).flatMap((group) => Object.keys(group));
+}
+
+beforeAll(() => {
+  process.env.AUTH_SECRET = "mcp-lean-secret-0123456789";
+  process.env.API_KEY_PEPPER = "mcp-lean-pepper-0123456789";
+  delete process.env.ANTHROPIC_API_KEY;
+});
+
+beforeEach(() => {
+  resetRateLimits();
+});
+
+afterAll(async () => {
+  // Authenticated route requests record last-used in the background; let those writes land before removing the directories.
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  await Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })));
+});
+
+describe("the default tool list", () => {
+  it("lists every tool, start first, in the order it always had", async () => {
+    const store = await freshStore();
+    const { tools } = await shown(store);
+    const names = tools.map((tool) => tool.name);
+    expect(names).toEqual(DEFAULT_ORDER);
+    expect(names[0]).toBe("start");
+    expect([...names].sort()).toEqual([...TOOL_NAMES, ...WORKSPACE_TOOL_NAMES].sort());
+    expect(names).not.toContain(USE_TOOL.name);
+  });
+
+  it("is the same before and after lean mode is switched on and off again", async () => {
+    const store = await freshStore();
+    const before = await shown(store);
+    const off = await shown(store, { lean: false });
+    const lean = await shown(store, { lean: true });
+    const after = await shown(store);
+
+    // Unset, explicitly off, and built again after a lean server existed: one list, definition for definition.
+    expect(off).toEqual(before);
+    expect(after).toEqual(before);
+    // And the comparison can tell the two modes apart.
+    expect(lean.tools).not.toEqual(before.tools);
+    expect(lean.instructions).not.toBe(before.instructions);
+  });
+
+  it("does not tell an agent on the full list to go through use", async () => {
+    const store = await freshStore();
+    const { instructions } = await shown(store);
+    expect(instructions).not.toContain("This connection lists only");
+    const mine = await connect(store);
+    try {
+      const run = await mine.call("start", { request: "fix the stripe webhook bug in checkout" });
+      expect(run.body.status).toBe("ready");
+      expect(run.body.next).not.toContain("use tool");
+    } finally {
+      await mine.close();
+    }
+  });
+});
+
+describe("the lean tool list", () => {
+  it("lists exactly six tools: the loop, remember, save_skill and use", async () => {
+    const store = await freshStore();
+    const { tools } = await shown(store, { lean: true });
+    expect(tools.map((tool) => tool.name)).toEqual(["start", "finish", "setup", "remember", "save_skill", "use"]);
+    expect(tools.map((tool) => tool.name)).toEqual([...LEAN_TOOL_NAMES]);
+    expect(tools).toHaveLength(6);
+  });
+
+  it("shows the five loop tools exactly as the full list does", async () => {
+    const store = await freshStore();
+    const full = await shown(store);
+    const lean = await shown(store, { lean: true });
+    for (const name of LISTED) {
+      expect(lean.tools.find((tool) => tool.name === name), name).toEqual(full.tools.find((tool) => tool.name === name));
+    }
+  });
+
+  it("describes use so an agent can call it without reading anything else", async () => {
+    const store = await freshStore();
+    const { tools } = await shown(store, { lean: true });
+    const use = tools.find((tool) => tool.name === USE_TOOL.name)!;
+    expect(use.title).toBe(USE_TOOL.title);
+    expect(use.description).toBe(USE_TOOL.description);
+    expect(Object.keys(use.inputSchema.properties ?? {})).toEqual(["tool", "input", "help"]);
+    // Nothing is required: use with no arguments lists the tools.
+    expect(use.inputSchema.required ?? []).toEqual([]);
+    // It can run forget and the research tools, so it carries the widest hints of any tool.
+    expect(use.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, openWorldHint: true });
+  });
+
+  it("costs less than half the context of the full list", async () => {
+    const store = await freshStore();
+    const full = await shown(store);
+    const lean = await shown(store, { lean: true });
+    expect(JSON.stringify(lean.tools).length).toBeLessThan(JSON.stringify(full.tools).length / 2);
+  });
+
+  it("gives the same instructions with one extra line about use", async () => {
+    const store = await freshStore();
+    const full = (await shown(store)).instructions.split("\n");
+    const lean = (await shown(store, { lean: true })).instructions.split("\n");
+
+    const extra = lean.filter((line) => !full.includes(line));
+    expect(extra).toHaveLength(1);
+    for (const name of LEAN_TOOL_NAMES) expect(extra[0]).toContain(name);
+    expect(extra[0]).toContain("is called through the use tool");
+    // Every line of the default text is still there, in the same order.
+    expect(lean.filter((line) => line !== extra[0] && line !== "")).toEqual(full.filter((line) => line !== ""));
+  });
+
+  it("still lists the prompts", async () => {
+    const store = await freshStore();
+    const mine = await connect(store, { lean: true });
+    try {
+      const listed = await mine.client.listPrompts();
+      expect(listed.prompts.map((prompt) => prompt.name)).toEqual(PROMPTS.map((prompt) => prompt.name));
+    } finally {
+      await mine.close();
+    }
+  });
+});
+
+describe("use", () => {
+  it("with no tool, lists every tool the short list leaves out, grouped by need", async () => {
+    const store = await freshStore();
+    const mine = await connect(store, { lean: true });
+    try {
+      const listed = await mine.call("use");
+      expect(listed.isError).toBe(false);
+      expect(listed.body.ok).toBe(true);
+
+      const directory = listed.body.tools as Record<string, Record<string, string>>;
+      const expected = DEFAULT_ORDER.filter((name) => !(LISTED as readonly string[]).includes(name));
+      expect(namesIn(directory).sort()).toEqual([...expected].sort());
+      // Every tool has a need it is listed under; "More" exists only for one that was added without a group.
+      expect(Object.keys(directory)).not.toContain("More");
+      expect(Object.keys(directory)).toEqual(["Skills", "Servers, plugins and connectors", "Rules and memory", "Pages and UI", "Brand", "Studio", "Plans and checks", "Long jobs"]);
+      for (const group of Object.values(directory)) {
+        for (const [name, about] of Object.entries(group)) {
+          expect(about.length, name).toBeGreaterThan(8);
+          expect(about, name).not.toContain("\n");
+        }
+      }
+      expect(listed.body.next).toContain("help true");
+      for (const name of LISTED) expect(listed.body.next).toContain(name);
+
+      // help with no tool is the same question.
+      expect((await mine.call("use", { help: true })).body.tools).toEqual(directory);
+      expect(await store.countBillableUsage(mine.userId, PERIOD)).toBe(0);
+    } finally {
+      await mine.close();
+    }
+  });
+
+  it("with help, returns each tool's description and the input schema the full list shows", async () => {
+    const store = await freshStore();
+    const full = await shown(store);
+    const mine = await connect(store, { lean: true });
+    try {
+      for (const tool of full.tools) {
+        const help = await mine.call("use", { tool: tool.name, help: true });
+        expect(help.isError, tool.name).toBe(false);
+        expect(help.body, tool.name).toMatchObject({ ok: true, tool: tool.name, title: tool.title, description: tool.description });
+        expect(help.body.input_schema, tool.name).toEqual(tool.inputSchema);
+      }
+      // A capital or a hyphen in the name still finds the tool.
+      expect((await mine.call("use", { tool: " Pick-Fonts ", help: true })).body).toMatchObject({ ok: true, tool: "pick_fonts" });
+
+      // Reading a schema runs nothing: no call counted, no project made, no run opened.
+      expect(await store.countBillableUsage(mine.userId, PERIOD)).toBe(0);
+      expect(await store.listProjects(mine.userId)).toEqual([]);
+      expect(await store.recentUsage(mine.userId, 10)).toEqual([]);
+    } finally {
+      await mine.close();
+    }
+  });
+
+  it("runs a design tool with the envelope of a direct call, and counts it once", async () => {
+    const store = await freshStore();
+    const input = { vibe: "technical, editorial", industry: "developer tools", count: 1 };
+    const direct = await connect(store);
+    const mine = await connect(store, { lean: true });
+    try {
+      const viaUse = await mine.call("use", { tool: "pick_fonts", input });
+      expect(viaUse.isError).toBe(false);
+      expect(viaUse.body).toMatchObject({ ok: true, tool: "pick_fonts" });
+      expect(viaUse.body.data.pairs).toHaveLength(1);
+      expect(viaUse.body.meta.usage).toMatchObject({ plan: "free", used: 1, limit: 50, remaining: 49 });
+
+      // One call from the month, recorded under the tool that ran. Nothing is recorded for use itself.
+      expect(await store.countBillableUsage(mine.userId, PERIOD)).toBe(1);
+      const rows = await store.recentUsage(mine.userId, 10);
+      expect(rows.map((row) => row.tool)).toEqual(["pick_fonts"]);
+
+      // The same call made directly on another account returns the same data in the same envelope.
+      const same = await direct.call("pick_fonts", input);
+      expect(Object.keys(viaUse.body)).toEqual(Object.keys(same.body));
+      expect(viaUse.body.data).toEqual(same.body.data);
+    } finally {
+      await direct.close();
+      await mine.close();
+    }
+  });
+
+  it("applies the tool's own defaults, as a direct call does", async () => {
+    const store = await freshStore();
+    const mine = await connect(store, { lean: true });
+    try {
+      // find_skills defaults query to "" and limit to 8: with no input at all it still answers.
+      const found = await mine.call("use", { tool: "find_skills" });
+      expect(found.isError).toBe(false);
+      expect(found.body.ok).toBe(true);
+      expect(found.body.skills.length).toBeGreaterThan(0);
+      expect(found.body.skills.length).toBeLessThanOrEqual(8);
+    } finally {
+      await mine.close();
+    }
+  });
+
+  it("runs the workspace tools: a Studio project made, edited and read back", async () => {
+    const store = await freshStore();
+    const mine = await connect(store, { lean: true });
+    try {
+      const created = await mine.call("use", { tool: "create_project", input: { kind: "saas_landing", name: "Probe" } });
+      expect(created.isError).toBe(false);
+      const id: string = created.body.project.id;
+      expect(created.body.project.studio_url).toContain(`/studio/${id}`);
+
+      const edited = await mine.call("use", { tool: "update_project", input: { project_id: id, set: { "content.headline": "One list, six tools" }, summary: "Set headline" } });
+      expect(edited.body.project.version).toBe(2);
+
+      const read = await mine.call("use", { tool: "get_project", input: { project_id: id } });
+      expect(JSON.stringify(read.body.project.doc)).toContain("One list, six tools");
+
+      // Workspace tools are free: nothing was taken from the month.
+      expect(await store.countBillableUsage(mine.userId, PERIOD)).toBe(0);
+    } finally {
+      await mine.close();
+    }
+  });
+
+  it("carries a whole run: start names next_step, use runs it, finish closes it", async () => {
+    const store = await freshStore();
+    const mine = await connect(store, { lean: true });
+    try {
+      await mine.call("remember", { kind: "rule", text: "Never push to main without asking" });
+      const run = await mine.call("start", { request: "build a waitlist landing page for my coffee subscription app" });
+      expect(run.body.status).toBe("ready");
+      // Tools are named the way they always are, and next says where the unlisted ones are.
+      expect(run.body.plan.mission).toBeTruthy();
+      expect(run.body.next).toContain("call next_step with plan.mission");
+      expect(run.body.next).toContain(`run with the ${USE_TOOL.name} tool`);
+
+      const step = await mine.call("use", { tool: "next_step", input: { mission: run.body.plan.mission, outcome: "done", note: "Brief read" } });
+      expect(step.isError).toBe(false);
+      expect(step.body.ok).toBe(true);
+      expect(step.body.status).toBe("in_progress");
+
+      const recalled = await mine.call("use", { tool: "recall", input: { task: "push the branch" } });
+      expect(JSON.stringify(recalled.body)).toContain("Never push to main without asking");
+
+      const done = await mine.call("finish", { run: run.body.run, outcome: "partial", summary: "Stopped after the brief" });
+      expect(done.isError).toBe(false);
+      // One run, one call: start. next_step, recall, remember and finish are free here as everywhere.
+      expect(await store.countBillableUsage(mine.userId, PERIOD)).toBe(1);
+    } finally {
+      await mine.close();
+    }
+  });
+
+  it("answers an unknown name with the list instead of failing blind", async () => {
+    const store = await freshStore();
+    const mine = await connect(store, { lean: true });
+    try {
+      const wrong = await mine.call("use", { tool: "audit_the_page_please", input: { url: "https://example.com" } });
+      expect(wrong.isError).toBe(true);
+      expect(wrong.body).toMatchObject({ ok: false, tool: "use", error: { code: "unknown_tool" } });
+      expect(namesIn(wrong.body.tools)).toContain("audit_page");
+      // What was passed is data: it is not repeated in a reply the agent reads as instructions.
+      expect(wrong.text).not.toContain("audit_the_page_please");
+
+      // use is not a tool use can run.
+      const nested = await mine.call("use", { tool: USE_TOOL.name, input: { tool: "pick_fonts" } });
+      expect(nested.body.error.code).toBe("unknown_tool");
+      expect(await store.countBillableUsage(mine.userId, PERIOD)).toBe(0);
+    } finally {
+      await mine.close();
+    }
+  });
+
+  it("answers an input that does not fit with the tool's schema, and counts nothing", async () => {
+    const store = await freshStore();
+    const full = await shown(store);
+    const mine = await connect(store, { lean: true });
+    try {
+      const wrong = await mine.call("use", { tool: "pick_fonts", input: { vibe: "x", count: 9 } });
+      expect(wrong.isError).toBe(true);
+      expect(wrong.body).toMatchObject({ ok: false, tool: "pick_fonts", error: { code: "invalid_input", retryable: false } });
+      const paths = (wrong.body.error.details.issues as { path: string }[]).map((issue) => issue.path);
+      expect(paths).toContain("count");
+      const listed = full.tools.find((tool) => tool.name === "pick_fonts")!;
+      expect(wrong.body.description).toBe(listed.description);
+      expect(wrong.body.input_schema).toEqual(listed.inputSchema);
+      expect(wrong.body.next).toContain("under input");
+
+      // Arguments passed beside input instead of under it are the same mistake, with the same answer.
+      const beside = await mine.call("use", { tool: "pick_fonts", vibe: "calm, precise" });
+      expect(beside.body.error.code).toBe("invalid_input");
+      expect(beside.body.input_schema).toEqual(listed.inputSchema);
+
+      expect(await store.countBillableUsage(mine.userId, PERIOD)).toBe(0);
+    } finally {
+      await mine.close();
+    }
+  });
+
+  it("passes a quota error through word for word, with the upgrade link", async () => {
+    const store = await freshStore();
+    const mine = await connect(store, { lean: true });
+    const direct = await connect(store, { userId: mine.userId });
+    try {
+      await useCalls(store, mine.userId, 50);
+      const input = { scheme: "dark", count: 1 };
+      const viaUse = await mine.call("use", { tool: "pick_colors", input });
+      expect(viaUse.isError).toBe(true);
+      expect(viaUse.body).toMatchObject({ ok: false, tool: "pick_colors", error: { code: "usage_limit_exceeded" } });
+      expect(viaUse.body.error.upgrade.url).toContain("buy=pro");
+      expect(viaUse.body.error.upgrade.message).toContain("Monthly quota reached");
+
+      // The same call made directly on the same account fails with the same payload.
+      const same = await direct.call("pick_colors", input);
+      expect(same.isError).toBe(true);
+      expect(viaUse.body).toEqual(same.body);
+      expect(await store.countBillableUsage(mine.userId, PERIOD)).toBe(50);
+
+      // start does not fail at the limit in either mode: the rules still come back.
+      const limited = await mine.call("start", { request: "fix the login bug" });
+      expect(limited.isError).toBe(false);
+      expect(limited.body.status).toBe("limited");
+    } finally {
+      await direct.close();
+      await mine.close();
+    }
+  });
+
+  it("passes a tool's own errors through as they are", async () => {
+    const store = await freshStore();
+    const mine = await connect(store, { lean: true });
+    const direct = await connect(store, { userId: mine.userId });
+    try {
+      const input = { project_id: "00000000-0000-4000-8000-000000000001" };
+      const viaUse = await mine.call("use", { tool: "get_project", input });
+      expect(viaUse.isError).toBe(true);
+      expect(viaUse.body).toMatchObject({ ok: false, tool: "get_project", error: { code: "not_found" } });
+      expect(viaUse.body).toEqual((await direct.call("get_project", input)).body);
+
+      // A refusal the tool makes after the schema passed (audit_page wants exactly one of url and html).
+      const both = { url: "https://example.com", html: `<html><body>${"x".repeat(80)}</body></html>` };
+      const refused = await mine.call("use", { tool: "audit_page", input: both });
+      expect(refused.isError).toBe(true);
+      expect(refused.body.error.code).toBe("invalid_input");
+      expect(refused.body.error.message).toContain("exactly one");
+    } finally {
+      await direct.close();
+      await mine.close();
+    }
+  });
+
+  it("keeps the hourly limits of the tool it runs", async () => {
+    const store = await freshStore();
+    const mine = await connect(store, { lean: true });
+    try {
+      const state = { name: "lean-limits", goal: "Ship the lean endpoint", done: ["Registry"], next: ["Tests"] };
+      for (let index = 0; index < 120; index += 1) {
+        const saved = await mine.call("use", { tool: "save_checkpoint", input: state });
+        expect(saved.isError, `save ${index + 1}`).toBe(false);
+      }
+      const over = await mine.call("use", { tool: "save_checkpoint", input: state });
+      expect(over.isError).toBe(true);
+      expect(over.body).toMatchObject({ ok: false, tool: "save_checkpoint", error: { code: "rate_limited", retryable: true } });
+    } finally {
+      await mine.close();
+    }
+  });
+});
+
+describe("the endpoint", () => {
+  const ENDPOINT = "http://localhost:3001/api/mcp";
+  let apiKey: string;
+  const previous = process.env.LOCAL_DATA_DIR;
+
+  beforeAll(async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "tact-mcp-lean-route-"));
+    dirs.push(dir);
+    process.env.LOCAL_DATA_DIR = dir;
+    const store = localStore(dir);
+    const user = await store.upsertUser({ email: `lean-route-${Math.random()}@example.com` });
+    const generated = generateApiKey(keyPepper());
+    await store.createApiKey({ userId: user.id, name: "lean", hash: generated.hash, prefix: generated.prefix, lastFour: generated.lastFour });
+    apiKey = generated.plain;
+  });
+
+  afterAll(() => {
+    if (previous === undefined) delete process.env.LOCAL_DATA_DIR;
+    else process.env.LOCAL_DATA_DIR = previous;
+  });
+
+  async function rpc(query: string, body: unknown, authorization: string | null = `Bearer ${apiKey}`) {
+    const headers: Record<string, string> = { "content-type": "application/json", accept: "application/json, text/event-stream" };
+    if (authorization) headers.authorization = authorization;
+    return POST(new Request(`${ENDPOINT}${query}`, { method: "POST", headers, body: JSON.stringify(body) }));
+  }
+
+  async function toolNames(query: string): Promise<string[]> {
+    const response = await rpc(query, { jsonrpc: "2.0", id: 1, method: "tools/list" });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { result: { tools: { name: string }[] } };
+    return body.result.tools.map((tool) => tool.name);
+  }
+
+  it("lists six tools at ?tools=lean and the full list without it", async () => {
+    expect(await toolNames("?tools=lean")).toEqual([...LEAN_TOOL_NAMES]);
+    expect(await toolNames("")).toEqual(DEFAULT_ORDER);
+    // Only the exact value asks for the short list.
+    expect(await toolNames("?tools=all")).toEqual(DEFAULT_ORDER);
+    expect(await toolNames("?tools=")).toEqual(DEFAULT_ORDER);
+    expect(await toolNames("?other=1&tools=lean")).toEqual([...LEAN_TOOL_NAMES]);
+  });
+
+  it("reports version 1.1.0 and the lean instructions on initialize", async () => {
+    const initialize = {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "lean-route-test", version: "1.0.0" } },
+    };
+    const lean = (await (await rpc("?tools=lean", initialize)).json()) as { result: { serverInfo: { name: string; version: string }; instructions: string } };
+    const full = (await (await rpc("", initialize)).json()) as { result: { serverInfo: { name: string; version: string }; instructions: string } };
+    expect(lean.result.serverInfo).toMatchObject({ name: "tact", version: "1.1.0" });
+    expect(full.result.serverInfo).toMatchObject({ name: "tact", version: "1.1.0" });
+    expect(lean.result.instructions).toContain("is called through the use tool");
+    expect(full.result.instructions).not.toContain("is called through the use tool");
+  });
+
+  it("runs a tool through use over HTTP and still lists the prompts", async () => {
+    const response = await rpc("?tools=lean", [
+      { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "use", arguments: { tool: "pick_fonts", input: { vibe: "calm, precise", count: 1 } } } },
+      { jsonrpc: "2.0", id: 2, method: "prompts/list" },
+    ]);
+    expect(response.status).toBe(200);
+    const [called, prompts] = (await response.json()) as [{ result: { isError?: boolean; content: { text: string }[] } }, { result: { prompts: { name: string }[] } }];
+    expect(called.result.isError).toBeFalsy();
+    expect(JSON.parse(called.result.content[0].text)).toMatchObject({ ok: true, tool: "pick_fonts" });
+    expect(prompts.result.prompts.length).toBe(PROMPTS.length);
+  });
+
+  it("refuses a tool the short list does not have, as the protocol does for any unknown tool", async () => {
+    const response = await rpc("?tools=lean", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "pick_fonts", arguments: { vibe: "calm, precise", count: 1 } } });
+    const body = (await response.json()) as { result: { isError?: boolean; content: { text: string }[] } };
+    expect(body.result.isError).toBe(true);
+    expect(body.result.content[0].text).toContain("not found");
+  });
+
+  it("asks an unauthenticated lean request to sign in the same way", async () => {
+    const lean = await rpc("?tools=lean", { jsonrpc: "2.0", id: 1, method: "tools/list" }, null);
+    const full = await rpc("", { jsonrpc: "2.0", id: 1, method: "tools/list" }, null);
+    expect(lean.status).toBe(401);
+    expect(lean.headers.get("www-authenticate")).toBe(full.headers.get("www-authenticate"));
+    expect(lean.headers.get("www-authenticate")).toMatch(/^Bearer realm="tact", resource_metadata="https?:\/\/[^"]+\/\.well-known\/oauth-protected-resource"$/);
+  });
+});

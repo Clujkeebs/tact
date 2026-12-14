@@ -4,8 +4,10 @@ import { getSkill, searchSkills, type SkillStats } from "./skills";
 
 /**
  * Mission mode: Tact plans a job as a short list of concrete steps and hands
- * the agent one step at a time. Each step names what to do, which tools to
- * use, which skills to read and how to check it. When the agent reports the
+ * the agent one step at a time. Page work (build, redesign, improve, brand,
+ * copy, launch) and coding work (bugfix, feature, refactor, test, review,
+ * docs, ops) each have their own plan. Each step names what to do, which tools
+ * to use, which skills to read and how to check it. When the agent reports the
  * outcome, the reply is the next instruction, so the agent re-prompts itself
  * until the mission is complete, retries a failed step once with a different
  * approach, and stops to ask the user only when it is blocked.
@@ -14,7 +16,11 @@ import { getSkill, searchSkills, type SkillStats } from "./skills";
  * it works on serverless hosts and never stores the user's goal.
  */
 
-export const MISSION_KINDS = ["build", "redesign", "improve", "brand", "copy", "launch", "research", "general"] as const;
+/** Coding work: jobs done in a codebase or on a running system rather than on a page. */
+export const CODE_KINDS = ["bugfix", "feature", "refactor", "test", "review", "docs", "ops"] as const;
+export type CodeKind = (typeof CODE_KINDS)[number];
+
+export const MISSION_KINDS = ["build", "redesign", "improve", "brand", "copy", "launch", "research", "general", ...CODE_KINDS] as const;
 export type MissionKind = (typeof MISSION_KINDS)[number];
 
 interface StepTemplate {
@@ -28,12 +34,16 @@ interface StepTemplate {
   /**
    * A quality gate. "grade": the step completes only with an audit_page grade
    * of B or better as evidence. "no_regression": only with a verify_fix
-   * verdict that is not regressed or mixed.
+   * verdict that is not regressed or mixed. "proof": only with one line naming
+   * the command that was run and what it printed.
    */
-  gate?: "grade" | "no_regression";
+  gate?: "grade" | "no_regression" | "proof";
 }
 
 export const GATE_MIN_GRADE = "B";
+/** Length limits for evidence.proof. Shorter than the minimum cannot name a command and its result. */
+export const PROOF_MIN_LENGTH = 8;
+export const PROOF_MAX_LENGTH = 300;
 const GRADE_ORDER = ["F", "D", "C", "B", "A"] as const;
 /** Fix-and-recheck rounds a gate allows before it hands over to the user. */
 export const GATE_ATTEMPTS = 3;
@@ -63,6 +73,298 @@ const REPORT_STEP: StepTemplate = {
   check: "The report fits on one screen and every claim has evidence.",
   skills: ["agent.report"],
   fallback: "List changes, evidence and open items as three short bullet lists.",
+};
+
+const CODE_REPORT_STEP: StepTemplate = {
+  id: "report",
+  do: "Write the final report: what changed and in which files, the proof (the command you ran and what it printed), what you noticed and did not touch, and anything the user must do next.",
+  tools: [],
+  check: "Every claim has a command result behind it, and nothing outside the request was changed without being listed.",
+  skills: ["agent.report", "agent.scope", "agent.finish"],
+  fallback: "List changes, proof and open items as three short bullet lists.",
+};
+
+/**
+ * Plans for coding work. Each has exactly one proof gate: the step where the
+ * agent must run something and say what it printed before it may call the
+ * work done.
+ */
+const CODE_PLANS: Record<CodeKind, StepTemplate[]> = {
+  bugfix: [
+    {
+      id: "reproduce",
+      do: "Reproduce the failure: find the shortest command or steps that show it, run them, and keep the exact output (message, exit code). If it does not fail for you, find what differs from where it was reported before you change any code.",
+      tools: [],
+      check: "Running the reproduction shows the failure, and you can paste its output.",
+      skills: ["debug.reproduce", "debug.read-the-error", "debug.works-locally"],
+      fallback: "Run the single failing test or request on its own with the reported input, and compare versions and environment variables with the report.",
+    },
+    {
+      id: "cause",
+      do: "Find the cause. Read the code path from the input to the failure, state the cause in one sentence (X happens because Y), and check one prediction that must hold if the sentence is right. Do not change code yet.",
+      tools: [],
+      check: "The cause names a line of code or a config value, and the prediction held.",
+      skills: ["debug.cause-first", "debug.one-variable", "debug.bisect"],
+      fallback: "If reading does not show it, bisect to the change that introduced it, or cut the input down until the failure disappears.",
+    },
+    {
+      id: "failing_test",
+      do: "Write a test that captures the bug: it sets up the failing input and asserts the right result. Run it and confirm it fails for the cause you named.",
+      tools: [],
+      check: "The new test fails before any fix, and for the right reason (not a typo or an import error).",
+      skills: ["test.regression-first", "debug.minimal-case"],
+      fallback: "If this layer has no test runner, save the reproduction as a script that exits non-zero on the bug and use that as the test. Say so in the note.",
+    },
+    {
+      id: "fix",
+      do: "Make the smallest change that removes the cause. Touch only the lines the cause explains: no refactors, no formatting, no unrelated edits.",
+      tools: [],
+      check: "The cause explains every changed line, and the new test now passes.",
+      skills: ["code.minimal-diff", "agent.scope", "agent.two-strikes"],
+      fallback: "Undo the attempt, read the cause again, and fix it where the wrong value is produced rather than where it shows up.",
+    },
+    {
+      id: "prove",
+      do: "Prove it: run the new test and the project's full suite (plus type check and lint if the project has them), then run the original reproduction again and see it pass.",
+      tools: [],
+      check: "The new test and the existing suite pass, and the reproduction no longer fails.",
+      skills: ["test.run-the-right-ones", "agent.verify", "review.self"],
+      fallback: "If the full suite cannot run here, run every test file that covers the changed code and say which checks were not run.",
+      gate: "proof",
+    },
+    CODE_REPORT_STEP,
+  ],
+  feature: [
+    {
+      id: "context",
+      do: "Read before you write: find how the codebase already does the nearest similar thing (where it lives, naming, error handling, tests), and read the docs for the installed version of every library you will call. Do not rely on memory for APIs.",
+      tools: [],
+      check: "You can name the existing example you will follow and the installed version of each library you will use.",
+      skills: ["code.read-first", "agent.installed-docs", "code.dependencies"],
+      fallback: "Search the repo for one existing route, component or test of the same kind and copy its structure.",
+    },
+    {
+      id: "accept",
+      do: "Write the acceptance checks first: 3 to 6 statements of the form given X, when Y, then Z, with one failure case and one boundary case, each tied to a test or a command. If something only the user can decide is missing, ask it now, once.",
+      tools: ["review_plan"],
+      check: "Each acceptance check can be run by a command or a test.",
+      skills: ["code.acceptance-first", "code.edge-cases", "agent.ask-once"],
+      fallback: "Write the one check that proves the main path, and list the cases you are leaving out.",
+    },
+    {
+      id: "slice",
+      do: "Build the smallest slice that works end to end: one path a user can complete, through every layer, following the pattern you found. Then widen it to the remaining acceptance checks one at a time.",
+      tools: [],
+      check: "One real request or click goes through every layer and returns the right result.",
+      skills: ["code.smallest-slice", "code.errors", "code.types", "agent.scope"],
+      fallback: "Cut scope: hard-code what is not essential, get one path working, then replace the hard-coded parts.",
+    },
+    {
+      id: "tests",
+      do: "Turn each acceptance check into a test, including the failure and boundary cases, and run them until all pass.",
+      tools: [],
+      check: "Every acceptance check has a test, and each test fails when its behaviour is broken on purpose.",
+      skills: ["test.behaviour", "test.boundaries", "test.isolate"],
+      fallback: "Cover the main path and one failure case with tests, and list the untested checks in the note.",
+    },
+    {
+      id: "prove",
+      do: "Prove it runs, not just compiles: start the app or call the code for real and exercise the new path, then run the full suite, type check, lint and build the way CI does.",
+      tools: [],
+      check: "You saw the feature work in a running system, and the full checks pass.",
+      skills: ["test.run-the-right-ones", "agent.verify", "review.self"],
+      fallback: "If the app cannot run here, call the new code from a script with real inputs and say which checks were not run.",
+      gate: "proof",
+    },
+    CODE_REPORT_STEP,
+  ],
+  refactor: [
+    {
+      id: "pin",
+      do: "Pin behaviour before you touch anything: run the tests and confirm they pass, then add tests for any behaviour you rely on that has none. If the goal is speed, also record a baseline with a command you can run again.",
+      tools: [],
+      check: "The pinning tests pass on the untouched code, and you kept the result.",
+      skills: ["test.characterize", "code.measure-first", "git.branch-hygiene"],
+      fallback: "If the code is hard to test, record its output for a set of real inputs and compare against that after each change.",
+    },
+    {
+      id: "change",
+      do: "Make one mechanical change at a time (rename, extract, move, inline, delete dead code) and run the tests after each. Commit or checkpoint every passing step.",
+      tools: [],
+      check: "The tests passed after every change, and each step is small enough to undo on its own.",
+      skills: ["code.refactor-safely", "agent.small-steps", "git.small-commits"],
+      fallback: "Go back to the last passing state and take a smaller step.",
+    },
+    {
+      id: "scope",
+      do: "Read the whole diff. Confirm it changes structure only: no behaviour change, no drive-by fixes, no formatting sweeps. Move anything else you found into a list for the report.",
+      tools: [],
+      check: "The refactor explains every changed line, and public behaviour and interfaces are the same unless the task asked otherwise.",
+      skills: ["review.self", "agent.scope"],
+      fallback: "Split the diff: keep the mechanical changes and turn the rest into notes.",
+    },
+    {
+      id: "prove",
+      do: "Prove nothing changed: run the pinning tests and the full suite, type check, lint and build. If the goal was speed, run the baseline command again and compare.",
+      tools: [],
+      check: "The same tests that passed before pass on the refactored code, along with the full checks.",
+      skills: ["test.run-the-right-ones", "agent.verify"],
+      fallback: "If the full suite cannot run here, run every test file that covers the changed code and say which checks were not run.",
+      gate: "proof",
+    },
+    CODE_REPORT_STEP,
+  ],
+  test: [
+    {
+      id: "survey",
+      do: "Find how this project tests: the test command, the runner, where tests live and one good existing test to copy. Run the current suite (with coverage if the project has it) and list the behaviours of the target code that have no test.",
+      tools: [],
+      check: "You know the exact test command and can list the untested behaviours you will cover.",
+      skills: ["code.read-first", "test.coverage-gaps", "test.run-the-right-ones"],
+      fallback: "Read the project's scripts and CI config for the test command, and list behaviours by reading the branches in the code.",
+    },
+    {
+      id: "cases",
+      do: "List the cases before you write any: the main behaviour, each boundary (empty, one, many, the limit), each error path, ranked by risk. Name each as a sentence about behaviour.",
+      tools: [],
+      check: "Each case names an input and the result a caller can observe.",
+      skills: ["test.behaviour", "test.boundaries", "code.edge-cases"],
+      fallback: "Write down the three cases whose failure would cost the most.",
+    },
+    {
+      id: "write",
+      do: "Write the tests in the project's style, one behaviour per test, each with its own data. Fake only the edges (network, clock, payments).",
+      tools: [],
+      check: "The tests pass alone, together and in a different order.",
+      skills: ["test.isolate", "test.fakes", "test.characterize"],
+      fallback: "Start with one test that passes, then add cases one at a time.",
+    },
+    {
+      id: "prove",
+      do: "Prove the tests test something: break each behaviour on purpose and see the right test fail, restore the code, then run the full suite.",
+      tools: [],
+      check: "Each new test failed when its behaviour was broken, and the full suite passes on the restored code.",
+      skills: ["review.tests-in-diff", "debug.flaky", "agent.verify"],
+      fallback: "Break at least one behaviour per test file, and list any test you could not check this way.",
+      gate: "proof",
+    },
+    CODE_REPORT_STEP,
+  ],
+  review: [
+    {
+      id: "intent",
+      do: "Read the intent before the diff: the description, the linked issue and the tests. Write one sentence on what the change is meant to do. Check out the change and run its tests if you can.",
+      tools: [],
+      check: "You can state what the change is for and whether its tests pass for you.",
+      skills: ["review.read-intent"],
+      fallback: "If there is no description, infer the intent from the tests and commit messages, and say that you inferred it.",
+    },
+    {
+      id: "correctness",
+      do: "Review for correctness first: trace each changed path with a real input, an empty one and a failing one. Check limits, missing values, error handling, changed defaults and every caller of a changed function.",
+      tools: [],
+      check: "Each correctness finding names the file, the line and the input that breaks it.",
+      skills: ["review.correctness", "review.tests-in-diff"],
+      fallback: "Review the riskiest file in full (money, auth, data writes) before you skim the rest.",
+    },
+    {
+      id: "security",
+      do: "Then security: follow every user-controlled value to where it is used, check each new route for authentication and ownership, and search the diff for secrets, personal data in logs and new dependencies.",
+      tools: [],
+      check: "Each security finding names the line and the input an attacker would send, or you can say which checks found nothing.",
+      skills: ["review.security", "security.secrets"],
+      fallback: "Check only the entry points the diff adds or changes, and say that the rest was not covered.",
+    },
+    {
+      id: "clarity",
+      do: "Then clarity: names, dead code, duplicated logic, and comments or docs the change made stale. Mark these as nits unless they hide a bug.",
+      tools: [],
+      check: "Clarity notes are kept apart from correctness and security findings and carry a lower severity.",
+      skills: ["docs.comments", "docs.sync"],
+      fallback: "Skip anything a linter or formatter would catch.",
+    },
+    {
+      id: "confirm",
+      do: "Back the findings with something you ran: the change's test suite, and for each blocker a command, a failing test or a traced input that shows it. Drop or downgrade anything you cannot support.",
+      tools: [],
+      check: "Every blocker has a reproduction or a quoted line, and you know whether the test suite passes on the change.",
+      skills: ["review.findings", "agent.verify"],
+      fallback: "If the code cannot run here, quote the exact lines behind each finding and say in the note that the review was read-only.",
+      gate: "proof",
+    },
+    {
+      id: "report",
+      do: "Write the review: one sentence on what the change does, then the findings, most severe first, each with a severity, the file and line, what goes wrong and a suggested change. Say plainly whether anything blocks merging.",
+      tools: [],
+      check: "Every finding has a file, a line and a severity, and blockers come first.",
+      skills: ["review.findings", "agent.report", "agent.finish"],
+      fallback: "Give the blockers in full and the rest as one line each.",
+    },
+  ],
+  docs: [
+    {
+      id: "audience",
+      do: "Decide who the doc is for and what they must be able to do after reading it. Read the code, the scripts and the existing docs, so that everything you write comes from the repo and not from memory.",
+      tools: [],
+      check: "You can name the reader, their task and the source file behind each fact you will state.",
+      skills: ["code.read-first", "docs.quickstart", "docs.reference"],
+      fallback: "Write for a new contributor who is setting the project up for the first time.",
+    },
+    {
+      id: "write",
+      do: "Write or update the doc: lead with what the reader does, show each command with its expected output, and delete anything that is no longer true. Update every other place that mentions what changed.",
+      tools: [],
+      check: "Each instruction is a command or a concrete action, and a search for the old names finds no stale mention.",
+      skills: ["docs.readme", "docs.sync", "docs.comments", "copy.scannable"],
+      fallback: "Correct the one section the request names, and list the other stale sections in the note.",
+    },
+    {
+      id: "prove",
+      do: "Prove the doc is true: run every command and code sample in it, in order, from a clean state where you can. Check that linked pages and file paths exist, and confirm any outside fact with check_sources.",
+      tools: ["check_sources"],
+      check: "Every command and sample ran as written and printed what the doc says.",
+      skills: ["docs.examples", "agent.verify", "research.sources"],
+      fallback: "Run the commands that change nothing first, and mark in the doc any sample you could not run.",
+      gate: "proof",
+    },
+    CODE_REPORT_STEP,
+  ],
+  ops: [
+    {
+      id: "state",
+      do: "Check the current state from the system itself: which environment your tools point at, what is deployed or configured now, and what changed recently. Save the values you are about to change.",
+      tools: [],
+      check: "You can state the target environment and the current value, with the command that showed them.",
+      skills: ["ops.current-state", "deploy.env"],
+      fallback: "If you cannot reach the live system, ask the user for the environment name and the current value, once.",
+    },
+    {
+      id: "rollback",
+      do: "Plan the rollback before the change: the exact command or click that restores the current state, and the signal that would trigger it. If a step cannot be undone (dropping data, rotating a key), take a backup, check that it restores, and get the user's go-ahead first.",
+      tools: ["review_plan"],
+      check: "The rollback is written down and its precondition is verified, or the user approved a step that cannot be undone.",
+      skills: ["deploy.rollback", "ops.irreversible", "ops.migrations"],
+      fallback: "Make the change additive (the new value beside the old one), so that rolling back is switching back.",
+    },
+    {
+      id: "change",
+      do: "Change one thing: a single deploy, variable, migration or config edit, on the named environment only. Keep the exact command and its output.",
+      tools: [],
+      check: "One change was applied, and you have the command and what it printed.",
+      skills: ["ops.one-change", "ops.env-vars", "ops.upgrade", "deploy.preview"],
+      fallback: "Apply it to a preview or staging environment first, verify there, then repeat on production.",
+    },
+    {
+      id: "verify",
+      do: "Verify in the running system: confirm the live system shows the change (version, value read, schema), call the health check and one real user path, and read the first minutes of logs for new errors. If it is wrong, run the rollback and confirm the old state is back.",
+      tools: [],
+      check: "The running system reports the new state and the main path works when you call it.",
+      skills: ["ops.deploy-verify", "deploy.health", "launch.monitoring"],
+      fallback: "Check the one signal that proves the change is live (the version or the value read by the app), then the rest.",
+      gate: "proof",
+    },
+    CODE_REPORT_STEP,
+  ],
 };
 
 const PLANS: Record<MissionKind, StepTemplate[]> = {
@@ -203,7 +505,7 @@ const PLANS: Record<MissionKind, StepTemplate[]> = {
       tools: ["design_logo"],
       check: "design_logo review passes every gate and the logo is legible as a favicon.",
       skills: ["brand.logo"],
-      fallback: "Use the wordmark concept design_logo returns until a custom mark is made.",
+      fallback: "Keep the brand name in plain type until your mark passes design_logo's review. Tact does not supply a logo.",
     },
     {
       id: "creatives",
@@ -327,21 +629,160 @@ const PLANS: Record<MissionKind, StepTemplate[]> = {
     VERIFY_STEP,
     REPORT_STEP,
   ],
+  ...CODE_PLANS,
 };
 
-const KIND_KEYWORDS: [MissionKind, RegExp][] = [
-  ["research", /\b(mcp|integration|integrate|connector|research|compare|which tool|find (a|an) (tool|server|library)|evaluate)\b/],
-  ["launch", /\b(launch|go live|ship it|release|deploy)\b/],
-  ["improve", /\b(audit|fix|improve|optimi[sz]e|conversion|speed up|faster|accessib|score|seo)\b/],
-  ["redesign", /\b(redesign|remix|refresh|restyle|revamp|modernise|modernize)\b/],
-  ["brand", /\b(brand|logo|identity|creatives?|ads?|social card|palette|style guide)\b/],
-  ["copy", /\b(copy|headline|rewrite|wording|tagline|messaging|cta text)\b/],
-  ["build", /\b(build|create|make|landing|page|site|website|waitlist|pricing|portfolio|store|shop)\b/],
+// ---------------------------------------------------------------- classification
+
+interface KindRule {
+  kind: MissionKind;
+  /** Tested against the whole request, or against its opening words when lead is set. */
+  when: RegExp;
+  /** Every one of these must also match somewhere in the request. */
+  and?: RegExp[];
+  /** The rule steps aside when this matches anywhere in the request. */
+  unless?: RegExp;
+  /** Match only at the start, after polite openers are removed: the first verb states the intent. */
+  lead?: boolean;
+}
+
+function anyOf(...patterns: RegExp[]): RegExp {
+  return new RegExp(patterns.map((pattern) => pattern.source).join("|"));
+}
+
+/**
+ * Words that mark page and design work. A request that uses them stays with
+ * the page kinds unless it names a code problem outright ("bug", "crash").
+ */
+const DESIGN_WORDS =
+  /\b(landing|pages?|sites?|website|homepage|waitlist|pricing|portfolio|shop|storefront|hero|headline|tagline|cta|copy|logo|brand|branding|palette|contrast|typography|fonts?|colou?rs?|spacing|layouts?|sections?|conversion|seo|accessib\w*)\b/;
+/** Narrower: the request is about a page or site as a whole, so putting it live is a launch. */
+const PAGE_WORDS = /\b(landing|pages?|sites?|website|homepage|waitlist|portfolio|shop|storefront)\b/;
+/** Things that only exist in a codebase. */
+const CODE_WORDS =
+  /\b(code|codebase|functions?|methods?|class(es)?|modules?|api|endpoints?|quer(y|ies)|sql|database|db|schema|server|backend|scripts?|cli|components?|hooks?|handlers?|middleware|services?|workers?|parser|types?|repo|repository|files?|cache|bundle|the build|build (time|step)|tests?|ci|lint\w*|typecheck|error (handling|messages?)|validation|logging)\b/;
+/** Things a request can ask for that make it a feature rather than a page. */
+const CODE_OBJECTS =
+  /\b(api|endpoints?|route handler|functions?|class(es)?|modules?|cli|scripts?|components?|hooks?|middleware|webhooks?|schema|workers?|parser|library|packages?|sdk|services?|backend|commands?|bot|plugins?|extensions?|server|util(s|ity|ities)?|helpers?|types?)\b/;
+const MCP_WORDS = /\b(mcp|connectors?)\b/;
+const DESIGN_OR_MCP = anyOf(DESIGN_WORDS, MCP_WORDS);
+
+const DEPLOY_WORDS = /\b(deploy\w*|redeploy\w*)\b/;
+const OPS_WORDS =
+  /\b(roll ?backs?|env|environment variables?|secrets?|migrations?|migrate (the |our |my )?(database|db|schema|data)|ci|ci\/cd|containeri[sz]\w+|infrastructure|dns|ssl|tls|cron( ?jobs?)?|backups?|staging)\b/;
+/** Ops words that also turn up in page requests ("upgrade the hero"), so they need the design guard. */
+const OPS_LOOSE_WORDS = /\b(config|configs|configure|configuration|upgrade|upgrading|bump|dependenc(y|ies)|pipelines?|provision\w*)\b/;
+const OPS_ANY = anyOf(DEPLOY_WORDS, OPS_WORDS, OPS_LOOSE_WORDS);
+
+/** Unmistakable signs of a defect. These win even when the request is about a page. */
+const BUG_HARD = anyOf(
+  /\b(bugs?|bugfix|hotfix|crash\w*|stack ?traces?|traceback|segfault\w*|failing|fails|debug\w*|not working|stopped working|memory leaks?|race conditions?|deadlocks?|infinite loop)\b/,
+  /\b(doesn'?t|does not|won'?t|will not|isn'?t|is not|aren'?t|are not|can'?t|cannot) (work|build|compile|start|run|load|connect|deploy|install)\w*\b/,
+  /\b(getting|gives?|giving|returns?|returning|throws?|throwing|raises?|seeing)\s+(?:\w+\s+){0,3}?(errors?|exceptions?)\b/,
+  /\b\w*(error|exception):/,
+);
+/** Softer signs: a defect only when the request is not about how a page looks or reads. */
+const BUG_SOFT =
+  /\b(fix(es|ed|ing)?|broken|breaks|errors?|exceptions?|regressions?|failed|failures?|flaky|hangs?|hanging|freez\w+|time(s|d)? ?out|timeouts?|timing out|leak\w*|slow|wrong|incorrect|unexpected\w*|troubleshoot\w*|diagnos\w+|repair)\b/;
+
+const TEST_LEAD =
+  /^(write|add|create|generate|make)\s+(?:(?!(?:for|to|of|in|on|with|about|that|which|when)\b)[\w/'-]+\s+){0,5}tests?\b(?!\s+(mode|data|accounts?|users?|env\w*|keys?|cards?|plans?|drive)\b)/;
+const TEST_WORDS =
+  /\b((test|code|branch|line) coverage|(increase|raise|improve|boost|more|better)\s+(?:\w+\s+){0,2}coverage|coverage (report|threshold|gaps?)|(unit|integration|e2e|end[- ]to[- ]end|snapshot|smoke|regression)[- ]tests?|test (suite|cases?)|tdd)\b/;
+/** With these, a request that mentions tests is about tests that misbehave, not about writing them. */
+const TEST_TROUBLE = /\b(fix(es|ed|ing)?|failing|fails?|failed|broken|flaky|crash\w*|slow|speed up|faster|hang\w*|time ?out|timing out|debug\w*|errors?|run|rerun|running)\b/;
+const DOCS_WORDS = anyOf(
+  /\b(docs|documentation|docstrings?|jsdoc|changelog|release notes|code comments?|runbook|migration guide|upgrade guide|contributing guide|api reference)\b/,
+  /\bdocument (the|this|that|our|my|how|each|every|all)\b/,
+);
+const REFACTOR_WORDS = /\b(clean up|tidy up|tidy|simplify|restructure|reorgani[sz]e|modulari[sz]e|decouple|untangle)\b/;
+const PERF_WORDS = /\b(optimi[sz]\w*|speed up|faster|performance|latency)\b/;
+
+/** "Make it look better" is about something that exists: improve it, do not build another. */
+const LOOKS_BETTER =
+  /\b(looks? (a (bit|little|lot) |much |way |even )?(better|nicer|cleaner|sharper|good|great|polished|professional)|(better|nicer)[- ]looking|prettier)\b/;
+const POLISH_WORDS = /\b(polish(ed|ing)?|spruce up|touch up|tidy( up)?|clean up)\b/;
+/** The request asks for a new thing, whatever else it says about how it should look. */
+const NEW_THING = /\b(build|create|generate|scaffold|design|make) (me |us )?(a|an|another|new|some)\b/;
+
+const LEAD_ADD = /^(add|implement|support|introduce|enable|set ?up|wire up|hook up)\b/;
+const LEAD_MAKE = /^(build|create|make|write|generate|scaffold)\b/;
+const LEAD_CHANGE = /^(improve|extend|update|change|modify|rework)\b/;
+const LEAD_MOVE = /^(rewrite|convert|port|migrate|replace|remove|delete|drop|move|switch|rename|extract|inline|consolidate)\b/;
+
+/**
+ * First match wins. Coding kinds come first with narrow patterns that step
+ * aside for page and design requests, so the original kinds keep everything
+ * they had. Within the coding kinds the opening verb outranks nouns found
+ * later in the sentence: "add retry when the request fails" is a feature.
+ */
+const KIND_KEYWORDS: KindRule[] = [
+  { kind: "review", when: /\b(code review|pr review)\b/ },
+  {
+    kind: "review",
+    when: /\b(review|critique|look over)\b/,
+    and: [/\b(prs?|pull requests?|merge requests?|diffs?|patch(es)?|commits?|branch(es)?|changes|changeset|code|codebase|repo|repository)\b/],
+  },
+  { kind: "review", when: /\baudit\b/, and: [/\b(code|codebase|repo|repository|dependencies|prs?|pull requests?|diffs?)\b/] },
+  { kind: "test", lead: true, when: TEST_LEAD, unless: /\b(a\/?b|split)[- ]tests?\b/ },
+  { kind: "docs", when: /\breadme\b/ },
+  { kind: "docs", when: DOCS_WORDS, unless: anyOf(PAGE_WORDS, /\bgoogle docs\b/) },
+  { kind: "test", when: TEST_WORDS, unless: TEST_TROUBLE },
+  { kind: "refactor", when: /\b(refactor\w*|tech(nical)? debt|dead code|dedup\w+|duplicated? code)\b/ },
+  { kind: "bugfix", lead: true, when: /^(add|implement|create|write|make|apply)\b[^.]{0,20}\b(fix|hotfix|workaround)\b/ },
+  { kind: "bugfix", lead: true, when: /^(fix|debug|repair|troubleshoot|diagnose)\b/, unless: DESIGN_WORDS },
+  { kind: "refactor", lead: true, when: /^(cleanup|clean up|tidy( up)?|simplify|restructure|reorgani[sz]e)\b/, unless: DESIGN_WORDS },
+  { kind: "ops", lead: true, when: /^(deploy|redeploy|roll ?back|provision|configure|upgrade|bump|rotate)\b/, unless: DESIGN_WORDS },
+  { kind: "ops", lead: true, when: anyOf(LEAD_ADD, LEAD_MAKE, LEAD_CHANGE, LEAD_MOVE), and: [OPS_ANY], unless: DESIGN_OR_MCP },
+  { kind: "refactor", lead: true, when: /^(optimi[sz]e|speed up|profile)\b/, and: [CODE_WORDS], unless: DESIGN_WORDS },
+  { kind: "refactor", lead: true, when: anyOf(LEAD_CHANGE, /^make\b/), and: [PERF_WORDS, CODE_WORDS], unless: DESIGN_WORDS },
+  { kind: "refactor", lead: true, when: LEAD_MOVE, and: [CODE_WORDS], unless: DESIGN_WORDS },
+  { kind: "feature", lead: true, when: LEAD_ADD, unless: DESIGN_OR_MCP },
+  { kind: "feature", lead: true, when: LEAD_MAKE, and: [CODE_OBJECTS], unless: DESIGN_OR_MCP },
+  { kind: "feature", lead: true, when: LEAD_CHANGE, and: [CODE_WORDS], unless: DESIGN_WORDS },
+  { kind: "bugfix", when: BUG_HARD },
+  { kind: "research", when: /\b(mcp|integration|integrate|connector|research|compare|which tool|find (a|an) (tool|server|library)|evaluate)\b/ },
+  { kind: "launch", when: /\b(launch|go live|ship it)\b/ },
+  { kind: "bugfix", when: BUG_SOFT, unless: DESIGN_WORDS },
+  { kind: "ops", when: DEPLOY_WORDS, unless: PAGE_WORDS },
+  { kind: "ops", when: OPS_WORDS },
+  { kind: "ops", when: OPS_LOOSE_WORDS, unless: DESIGN_WORDS },
+  { kind: "refactor", when: REFACTOR_WORDS, unless: DESIGN_WORDS },
+  { kind: "refactor", when: PERF_WORDS, and: [CODE_WORDS], unless: DESIGN_WORDS },
+  { kind: "launch", when: /\b(release|deploy)\b/ },
+  { kind: "improve", when: /\b(audit|fix|improve|optimi[sz]e|conversion|speed up|faster|accessib|score|seo)\b/ },
+  { kind: "redesign", when: /\b(redesign|remix|refresh|restyle|revamp|modernise|modernize)\b/ },
+  { kind: "brand", when: /\b(brand|logo|identity|creatives?|ads?|social card|palette|style guide)\b/ },
+  { kind: "copy", when: /\b(copy|headline|rewrite|wording|tagline|messaging|cta text)\b/ },
+  { kind: "improve", when: LOOKS_BETTER, unless: NEW_THING },
+  { kind: "improve", when: POLISH_WORDS, and: [DESIGN_WORDS], unless: NEW_THING },
+  { kind: "build", when: /\b(build|create|make|landing|page|site|website|waitlist|pricing|portfolio|store|shop)\b/ },
+  { kind: "feature", when: /\b(add|adding|implement\w*|introduce)\b/, unless: DESIGN_OR_MCP },
 ];
 
+const OPENERS =
+  /^(?:please|pls|kindly|hey|hi|hello|ok|okay|so|now|next|then|also|and|just|quickly|tact|can you|could you|would you|will you|can we|could we|i need you to|i want you to|i'd like you to|i would like you to|i need to|i want to|i'd like to|i would like to|we need to|we should|we want to|we have to|you should|you need to|let's|lets|let us|help me to|help me|go ahead and|time to|need to|want to)[\s,:]+/;
+
+/** The lowercased request without greetings and "can you", so that it starts at its verb. */
+export function leadText(text: string): string {
+  let rest = text.replace(/^[^a-z0-9]+/, "");
+  for (let round = 0; round < 4; round += 1) {
+    const next = rest.replace(OPENERS, "");
+    if (next === rest) break;
+    rest = next;
+  }
+  return rest;
+}
+
 export function classifyGoal(goal: string): MissionKind {
-  const text = goal.toLowerCase();
-  for (const [kind, pattern] of KIND_KEYWORDS) if (pattern.test(text)) return kind;
+  const text = goal.toLowerCase().replace(/[‘’]/g, "'");
+  const lead = leadText(text);
+  for (const rule of KIND_KEYWORDS) {
+    if (!rule.when.test(rule.lead ? lead : text)) continue;
+    if (rule.and?.some((pattern) => !pattern.test(text))) continue;
+    if (rule.unless?.test(text)) continue;
+    return rule.kind;
+  }
   return "general";
 }
 
@@ -355,7 +796,7 @@ export const MISSION_RULES = [
   "Confirm any outside fact with check_sources before you state it; cite the URL.",
   "If you lack a capability, call find_mcp_servers and recommend a server; never connect or install one without the user's go-ahead.",
   "Never invent testimonials, numbers, logos or ratings.",
-  "Quality gates are not optional: a gated step completes only with evidence (an audit_page grade of B or better, or a verify_fix verdict that did not regress). Below the bar, fix the top priorities and audit again.",
+  "Quality gates are not optional: a gated step completes only with evidence (an audit_page grade of B or better, a verify_fix verdict that did not regress, or on coding work evidence.proof: the command you ran and what it printed). Below the bar, fix the top priorities and audit again.",
   "Stay on the current step. Do not start the next one, summarise early or hand work back to the user until next_step tells you to.",
   "Protect the thread: call save_checkpoint (with this mission token) after each milestone, and load_checkpoint first if your context was compacted or the session is new.",
   "Report honestly: outcome failed is useful, it is how Tact learns which skills work.",
@@ -424,9 +865,19 @@ export const NextStepInput = z.object({
       grade: z.enum(GRADE_ORDER).optional().describe("The grade from your latest audit_page call"),
       score: z.number().min(0).max(100).optional().describe("The overall score from that audit_page call"),
       verdict: z.enum(["improved", "unchanged", "mixed", "regressed"]).optional().describe("The verdict from verify_fix"),
+      proof: z
+        .string()
+        .trim()
+        .max(PROOF_MAX_LENGTH)
+        .optional()
+        .describe(
+          `For a proof-gated step on coding work: one line, ${PROOF_MIN_LENGTH} to ${PROOF_MAX_LENGTH} characters, naming the command you ran and what it printed, in the form "<command you ran>: <what it printed>"`,
+        ),
     })
     .optional()
-    .describe("Proof for a quality-gated step: the audit_page grade and, for comparisons, the verify_fix verdict"),
+    .describe(
+      "Proof for a gated step: the audit_page grade, for comparisons the verify_fix verdict, and on coding work a one-line proof of the command you ran",
+    ),
 });
 export type NextStepInput = z.input<typeof NextStepInput>;
 
@@ -451,9 +902,17 @@ function stepView(kind: MissionKind, index: number) {
 }
 
 function gateText(gate: NonNullable<StepTemplate["gate"]>): string {
+  if (gate === "proof") {
+    return `Proof gate: this step completes only when you call next_step with evidence.proof, one line (${PROOF_MIN_LENGTH} to ${PROOF_MAX_LENGTH} characters) naming the command you ran and what it printed. A claim without a command does not pass.`;
+  }
   return gate === "grade"
     ? `Quality gate: report evidence.grade from audit_page. ${GATE_MIN_GRADE} or better passes; anything lower sends you back to fix and re-audit.`
     : "Quality gate: report evidence.verdict from verify_fix (and evidence.grade). Improved or unchanged passes; mixed or regressed sends you back to fix the new findings.";
+}
+
+/** evidence.proof as one line. Empty when it is missing. */
+function proofLine(proof: string | undefined): string {
+  return (proof ?? "").replace(/\s+/g, " ").trim();
 }
 
 function meetsGrade(grade: string): boolean {
@@ -465,6 +924,15 @@ function gateProblem(
   gate: NonNullable<StepTemplate["gate"]>,
   evidence: z.infer<typeof NextStepInput>["evidence"],
 ): { missing: boolean; hint: string } | null {
+  if (gate === "proof") {
+    const proof = proofLine(evidence?.proof);
+    if (proof.length >= PROOF_MIN_LENGTH) return null;
+    const what = proof ? `evidence.proof "${proof}" is too short to name a command and its result.` : "This step is a proof gate.";
+    return {
+      missing: true,
+      hint: `${what} Run the check, then call next_step again with outcome "done" and evidence.proof: one line, ${PROOF_MIN_LENGTH} to ${PROOF_MAX_LENGTH} characters, with the command you ran and what it printed, for example evidence: { "proof": "<your test command>: exit code 0, 0 failed" }. Put the command you really ran in place of <your test command>.`,
+    };
+  }
   if (gate === "grade") {
     if (!evidence?.grade) {
       return { missing: true, hint: "This step is a quality gate. Run audit_page on the page and call next_step again with evidence.grade (and evidence.score)." };
@@ -576,7 +1044,10 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
     }
   } else if (gatedSkip) {
     status = "retry";
-    retryHint = `"${current.id}" is a quality gate and cannot be skipped yet. ${gateText(current.gate!)} Skipping is allowed after ${GATE_ATTEMPTS} rounds below the bar.`;
+    retryHint =
+      current.gate === "proof"
+        ? `"${current.id}" is a proof gate and cannot be skipped yet. ${gateText("proof")} If the check cannot be run, report outcome "failed" with what stopped it. Skipping is allowed after two failed attempts.`
+        : `"${current.id}" is a quality gate and cannot be skipped yet. ${gateText(current.gate!)} Skipping is allowed after ${GATE_ATTEMPTS} rounds below the bar.`;
   } else if (input.outcome === "done" || input.outcome === "skipped") {
     if (current.gate && input.outcome === "skipped") next.x = [...(next.x ?? []), current.id];
     (input.outcome === "done" ? next.d : next.s).push(current.id);
@@ -624,6 +1095,15 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
   };
 }
 
+/** What the final report must admit when a gated step was skipped. */
+function skippedGateNote(state: MissionState): string {
+  const gates = new Map(PLANS[state.k].map((step) => [step.id, step.gate]));
+  const unproven = (state.x ?? []).some((id) => gates.get(id) === "proof");
+  return unproven
+    ? "A proof gate was skipped, so the work is not proven. Say so plainly in the final report: which check was not run and why."
+    : "A quality gate was skipped below the bar. Say so plainly in the final report, with the grade and the findings left.";
+}
+
 function summary(state: MissionState) {
   return {
     goal: state.g,
@@ -633,7 +1113,7 @@ function summary(state: MissionState) {
     ...(state.q ? { best_grade: state.q } : {}),
     ...(state.x?.length ? { gates_not_met: state.x } : {}),
     note: state.x?.length
-      ? "A quality gate was skipped below the bar. Say so plainly in the final report, with the grade and the findings left."
+      ? skippedGateNote(state)
       : state.s.length > 0
         ? "Mention the skipped steps and why in the final report."
         : "Every step was completed.",

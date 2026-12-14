@@ -1,0 +1,119 @@
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { EXAMPLE_FIRST_DRAFT, LogoResult, type LogoData } from "../src/components/demo-results";
+import { LiveDemo } from "../src/components/live-demo";
+import type { DemoTool } from "../src/lib/demo-tools";
+import { designLogo } from "../src/lib/tools/design-logo";
+import { DesignLogoInput } from "../src/lib/tools/schemas-brand";
+
+// The demo shows the logo coach to people who have no key. Tact does not make
+// logos, so nothing on that screen may be a drawing from Tact: the only
+// pictures are a draft that was sent in, and the files built around a draft
+// that passed.
+
+const input = { brand: "Northwind", industry: "developer tools", vibe: "technical, bold, editorial", scheme: "light" };
+const coach = (mark?: string) => designLogo(DesignLogoInput.parse(mark ? { ...input, mark_svg: mark } : input));
+
+const render = (props: Omit<Parameters<typeof LogoResult>[0], "brand">) =>
+  renderToStaticMarkup(React.createElement(LogoResult, { brand: input.brand, onReview: () => {}, ...props }));
+
+// LiveDemo's props argument has a default, which createElement's overloads read as "no props".
+const demo = (only?: DemoTool) => renderToStaticMarkup(React.createElement(LiveDemo as React.FC<{ only?: DemoTool }>, { only }));
+
+const count = (text: string, pattern: RegExp) => (text.match(pattern) ?? []).length;
+const pictures = (html: string) => count(html, /<img|<svg|<canvas|<picture|data:image|background-image/g);
+
+describe("the demo opens away from the logo coach", () => {
+  it("selects the audit tab first and lists the logo coach last", () => {
+    const html = demo();
+    const tabs = [...html.matchAll(/<button[^>]*role="tab"[^>]*aria-selected="(true|false)"[^>]*>([^<]*)<\/button>/g)].map((tab) => ({
+      label: tab[2],
+      selected: tab[1] === "true",
+    }));
+    expect(tabs.map((tab) => tab.label)).toEqual(["Audit", "Fonts", "Colour", "Creatives", "Logo coach"]);
+    expect(tabs.filter((tab) => tab.selected).map((tab) => tab.label)).toEqual(["Audit"]);
+    expect(html).toContain("Live call: audit_page");
+    expect(pictures(html)).toBe(0);
+  });
+
+  it("asks for a brief on the logo coach page, with nothing drawn before a call", () => {
+    const html = demo("design_logo");
+    expect(html).toContain("Live call: design_logo");
+    expect(html).toContain(">Get the brief</button>");
+    expect(html).toContain("Tact does not draw the logo.");
+    expect(html).not.toMatch(/run logo|generate|logo maker/i);
+    expect(pictures(html)).toBe(0);
+    // The request it shows an agent sends the fields alone: no drawing.
+    expect(html).not.toContain("mark_svg");
+  });
+});
+
+describe("the logo coach result", () => {
+  it("shows the brief in words, with no picture of any kind", () => {
+    const data = coach();
+    expect(data).toMatchObject({ review: null, kit: null });
+    const html = render({ data: data as LogoData });
+    expect(html).toContain("1. The brief your agent draws from");
+    expect(html).toContain("Tact does not draw the logo.");
+    for (const direction of data.brief.directions) expect(html).toContain(direction.title);
+    expect(pictures(html)).toBe(0);
+    expect(html).not.toContain("3. The files");
+  });
+
+  it("offers one sample, named as an example first draft", () => {
+    const html = render({ data: coach() as LogoData });
+    const buttons = [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((button) => button[1]);
+    expect(buttons).toEqual(["Check this mark", "Send an example first draft"]);
+    expect(html).not.toMatch(/sample logo|example logo|starter|concept/i);
+  });
+
+  it("never lets the example draft pass, so no files are shown for it", () => {
+    const data = coach(EXAMPLE_FIRST_DRAFT);
+    expect(data.review?.passes).toBe(false);
+    expect(data.review?.fixes.length).toBeGreaterThan(0);
+
+    const html = render({ data: data as LogoData, submitted: { svg: EXAMPLE_FIRST_DRAFT, sample: true } });
+    // One picture: the draft as it was sent, labelled as an example and not as Tact's.
+    expect(count(html, /<img/g)).toBe(1);
+    expect(count(html, /data:image/g)).toBe(1);
+    expect(html).not.toMatch(/<svg|<canvas|<picture|background-image/);
+    expect(html).toContain('alt="The example first draft, as it was sent"');
+    expect(html).toContain("It is not a logo from Tact.");
+    expect(html).toMatch(/This example draft needs \d+ fix(es)? before a person sees it\./);
+    expect(html).toContain("The files appear here once a mark passes every gate.");
+    expect(html).not.toContain("3. The files");
+    expect(html).not.toContain("download=");
+  });
+
+  it("holds the files back for any draft that fails, even when the response carries them", () => {
+    // A readable draft that breaks a gate still comes back with files built from it.
+    const paper = coach().brief.construction.colors.paper;
+    const faint = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="6" y="6" width="52" height="52" rx="12" fill="${paper}"/></svg>`;
+    const data = coach(faint);
+    expect(data.review?.passes).toBe(false);
+    expect(data.kit).not.toBeNull();
+
+    const html = render({ data: data as LogoData, submitted: { svg: faint, sample: false } });
+    expect(count(html, /<img/g)).toBe(1);
+    expect(count(html, /data:image/g)).toBe(1);
+    expect(html).toContain('alt="The draft that was sent"');
+    expect(html).not.toContain("3. The files");
+    expect(html).not.toContain("download=");
+  });
+
+  it("builds the files around the mark that was sent once it passes", () => {
+    const { mark, paper } = coach().brief.construction.colors;
+    const sent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="6" y="6" width="52" height="52" rx="12" fill="${mark}"/><rect x="18" y="14" width="28" height="28" rx="6" fill="${paper}"/></svg>`;
+    const data = coach(sent);
+    expect(data.review?.passes).toBe(true);
+
+    const html = render({ data: data as LogoData, submitted: { svg: sent, sample: false } });
+    expect(html).toContain("3. The files, built around that mark");
+    expect(html).toContain("The mark is the one that was sent.");
+    // Every file on screen carries the sender's own shape.
+    const files = [...html.matchAll(/(?:src|href)="data:image\/svg\+xml;charset=utf-8,([^"]+)"/g)].map((file) => decodeURIComponent(file[1]));
+    expect(files.length).toBeGreaterThan(6);
+    for (const file of files) expect(file).toContain('rx="12"');
+  });
+});

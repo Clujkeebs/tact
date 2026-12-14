@@ -12,45 +12,32 @@ const HEX = z.string().regex(/^#?[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/);
 /* design_logo                                                                 */
 /* -------------------------------------------------------------------------- */
 
-export const LOGO_STYLES = ["auto", "symbol", "monogram", "wordmark"] as const;
-export const LOGO_SYMBOLS = [
-  "stack",
-  "orbit",
-  "spark",
-  "wave",
-  "chevron",
-  "bracket",
-  "leaf",
-  "hex",
-  "bars",
-  "loop",
-  "arc",
-  "peak",
-  "bloom",
-  "grid",
-  "monogram",
-  "wordmark",
-] as const;
-
-export const DesignLogoShape = {
-  brand: z.string().trim().min(1).max(40).describe("The name to set in the logo, exactly as it should read"),
-  industry: z.string().min(2).max(80).optional().describe("e.g. 'developer tools', 'fintech', 'wellness'"),
-  vibe: z.string().min(2).max(160).optional().describe("Brand mood, e.g. 'technical, calm, confident'"),
-  base_color: HEX.optional().describe("Brand hex to build the logo colours from"),
-  style: z.enum(LOGO_STYLES).default("auto").describe("Which kind of logo leads the set (symbol, monogram or wordmark); auto mixes them"),
-  tagline: z.string().trim().max(60).optional().describe("Optional line under the stacked lockup"),
-  scheme: z.enum(["light", "dark"]).default("light").describe("The background the logo mostly sits on"),
-  count: z.number().int().min(1).max(4).default(3).describe("How many concepts to return"),
-  mark_svg: z
+/** A mark the caller drew. Tact never supplies one; it only reviews and packages what arrives here. */
+const markSvg = (describe: string) =>
+  z
     .string()
     .trim()
     .min(20)
     .max(20_000)
     .refine((value) => /<svg[\s>]/i.test(value), "mark_svg must be one complete <svg> element")
     .optional()
-    .describe(
-      "A mark you drew from `brief`, as one <svg> element (square viewBox, flat colour, paths only). Tact checks it against the gates, returns `review`, and builds every logo file around it",
-    ),
+    .describe(describe);
+
+/**
+ * `style` and `count` are no longer inputs: Tact returns no design of its own
+ * to choose between. A caller that still sends them gets no error, because
+ * these are plain (non-strict) objects and unknown keys are dropped.
+ */
+export const DesignLogoShape = {
+  brand: z.string().trim().min(1).max(40).describe("The name to set beside the mark, exactly as it should read"),
+  industry: z.string().min(2).max(80).optional().describe("e.g. 'developer tools', 'fintech', 'wellness'"),
+  vibe: z.string().min(2).max(160).optional().describe("Brand mood, e.g. 'technical, calm, confident'"),
+  base_color: HEX.optional().describe("Brand hex to build the logo colours from"),
+  tagline: z.string().trim().max(60).optional().describe("Optional line under the stacked lockup"),
+  scheme: z.enum(["light", "dark"]).default("light").describe("The background the logo mostly sits on"),
+  mark_svg: markSvg(
+    "The mark you drew from `brief`, as one <svg> element (square viewBox, flat colour, paths only). Tact checks it against the gates, returns `review`, and builds `kit`, the logo files, around it. Omit it to get the brief only",
+  ),
 };
 export const DesignLogoInput = z.object(DesignLogoShape);
 
@@ -90,39 +77,30 @@ const LogoReview = z.object({
   fixes: z.array(z.string()),
 });
 
+/** One file set, built around the caller's own mark. */
+const LogoKit = z.object({
+  colors: z.object({ primary: z.string(), secondary: z.string(), ink: z.string(), paper: z.string() }),
+  font: z.object({ family: z.string(), weight: z.number(), letter_spacing_em: z.number(), google_fonts_url: z.string() }),
+  contrast: z.object({ mark_on_paper: z.number(), ink_on_paper: z.number(), passes: z.boolean() }),
+  svg: LogoSvgSet,
+  usage: z.object({
+    min_size_px: z.object({ mark: z.number(), horizontal: z.number() }),
+    clear_space: z.string(),
+    do: z.array(z.string()),
+    dont: z.array(z.string()),
+  }),
+});
+
+/**
+ * Without `mark_svg`: the brief, and nothing drawn. With a mark Tact can read:
+ * the review and one kit. With a mark it cannot read: the review and its fixes,
+ * and still nothing drawn. Tact never returns a logo of its own.
+ */
 export const DesignLogoOutput = z.object({
   brief: LogoBrief,
   review: LogoReview.nullable(),
-  query: z.object({
-    brand: z.string(),
-    industry: z.string().nullable(),
-    vibe: z.string(),
-    style: z.enum(LOGO_STYLES),
-    scheme: z.enum(["light", "dark"]),
-  }),
-  concepts: z
-    .array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        kind: z.enum(["custom", "symbol", "monogram", "wordmark"]),
-        symbol: z.enum([...LOGO_SYMBOLS, "custom"]),
-        rationale: z.string(),
-        colors: z.object({ primary: z.string(), secondary: z.string(), ink: z.string(), paper: z.string() }),
-        font: z.object({ family: z.string(), weight: z.number(), letter_spacing_em: z.number(), google_fonts_url: z.string() }),
-        contrast: z.object({ mark_on_paper: z.number(), ink_on_paper: z.number(), passes: z.boolean() }),
-        svg: LogoSvgSet,
-        usage: z.object({
-          min_size_px: z.object({ mark: z.number(), horizontal: z.number() }),
-          clear_space: z.string(),
-          do: z.array(z.string()),
-          dont: z.array(z.string()),
-        }),
-      }),
-    )
-    .min(1),
-  recommendation: z.object({ concept_id: z.string(), why: z.string() }),
-  install: z.object({ files: z.array(z.object({ path: z.string(), from: z.string() })), head: z.string() }),
+  kit: LogoKit.nullable(),
+  install: z.object({ files: z.array(z.object({ path: z.string(), from: z.string() })), head: z.string() }).nullable(),
   next: z.array(z.string()),
 });
 
@@ -167,8 +145,12 @@ export const MakeCreativesShape = {
   industry: z.string().min(2).max(80).optional(),
   base_color: HEX.optional().describe("Brand hex; the palette is derived from it"),
   scheme: z.enum(["light", "dark"]).default("dark"),
-  logo_symbol: z.enum(LOGO_SYMBOLS).optional().describe("A design_logo symbol to place on each creative"),
+  mark_svg: markSvg(
+    "Your own mark as one <svg> element, ideally the one that passed design_logo's review. It goes through the same clean-up and is placed on each creative in one colour. Omit it and the creative carries the product name in type only",
+  ),
 };
+
+/** An older `logo_symbol` input is not part of the contract any more; like any unknown key it is dropped without an error. */
 
 export const MakeCreativesInput = z
   .object(MakeCreativesShape)

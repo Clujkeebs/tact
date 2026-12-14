@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Tact CLI — a thin client over the REST API.
+ * Tact CLI: a thin client over the REST API, which serves the design tools.
+ * The run loop (start, finish, setup, save_skill) is MCP only.
  *
  * The CLI deliberately contains no tool list, schemas or plan data. It reads the
  * public catalogue from `/api/v1`, so every tool added to the registry is
@@ -13,7 +14,8 @@ import { pathToFileURL } from "node:url";
 const DEFAULT_BASE_URL = "http://localhost:3001";
 const REQUEST_TIMEOUT_MS = 60_000;
 
-const USAGE = `Tact CLI — design intelligence for agents
+const USAGE = `Tact CLI: call Tact's design tools over REST.
+Tact is the manager for your coding agent. The run loop is MCP only.
 
 Usage:
   tact tools [--json]

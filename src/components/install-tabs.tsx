@@ -1,48 +1,176 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import Link from "next/link";
+import { useId, useRef, useState, type ReactNode } from "react";
+import { ACTIVATION_KEY_ENV, ACTIVATION_KEY_PLACEHOLDER, LEAN_TOOLS } from "@/lib/activation";
 import { CopyButton } from "./copy-button";
 
+/**
+ * The snippets this component shows. `activationSnippetsFor` returns all of
+ * them, so a page passes its result straight in.
+ */
 export interface InstallSnippets {
+  /** True when a key the user just created is already inside the key snippets. */
+  includesKey?: boolean;
+  mcpUrl: string;
+  leanUrl: string;
+  claudeCodePlugin: string;
   claudeCode: string;
-  claudeDesktop: string;
   mcpJson: string;
+  codexToml: string;
   curl: string;
 }
 
-const TABS = ["Claude Code", "Cursor", "Claude Desktop", "curl"] as const;
+const TABS = ["Claude Code", "Claude", "Grok Build", "Codex and others", "curl"] as const;
 type Tab = (typeof TABS)[number];
 
+interface Block {
+  /** What the snippet is and whether it needs a key, in a few words. */
+  label: string;
+  code: string;
+  /** Slash commands run one at a time, so each line gets its own copy button. */
+  perLine?: boolean;
+  note: ReactNode;
+}
+
+function Mono({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <code className={`font-mono text-[11.5px] text-ink/85 ${className}`}>{children}</code>;
+}
+
+const CODE = "font-mono text-[12px] leading-relaxed text-ink/85";
+
 /**
- * Install examples for the docs and the activation panel. The snippets are
- * built on the server from the registry, so this component never holds a second
- * hand-written copy of a tool example.
+ * How to connect each client, keyless first. Claude Code and Claude sign in
+ * through the server's OAuth flow and need no key; Grok Build, Codex and a raw
+ * request send an API key. The snippets are built once in `lib/activation`, so
+ * this component holds the instructions around them and no second copy of a URL.
  */
-export function InstallTabs({ snippets }: { snippets: InstallSnippets }) {
+export function InstallTabs({
+  snippets,
+  onNeedKey,
+}: {
+  snippets: InstallSnippets;
+  /**
+   * On the dashboard the key is on the same page: the "your API key" link
+   * becomes a button that reveals it. Elsewhere it links to the dashboard.
+   */
+  onNeedKey?: () => void;
+}) {
   const [tab, setTab] = useState<Tab>("Claude Code");
   const baseId = useId();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  const snippetsByTab: Record<Tab, { code: string; note: string }> = {
-    "Claude Code": {
-      note: "Adds the server for this project. Run it from your repo root.",
-      code: snippets.claudeCode,
-    },
-    Cursor: {
-      note: "Save as .cursor/mcp.json in the project, then reload MCP servers.",
-      code: snippets.mcpJson,
-    },
-    "Claude Desktop": {
-      note: "Customize → Connectors → Add → Custom (Web). Add the URL, then the Authorization header under Request headers. Free plans allow one custom connector.",
-      code: snippets.claudeDesktop,
-    },
-    curl: {
-      note: "The same tools over plain REST. No MCP client required.",
-      code: snippets.curl,
-    },
+  const keyLink = onNeedKey ? (
+    <button type="button" onClick={onNeedKey} className="link-underline text-ink">
+      your API key
+    </button>
+  ) : (
+    <Link href="/dashboard" className="link-underline text-ink">
+      your API key
+    </Link>
+  );
+  const keyVariable = ACTIVATION_KEY_ENV.slice(1);
+  const keyInFile = snippets.includesKey ? (
+    "The key you just created is already in it."
+  ) : (
+    <>
+      Replace <Mono>{ACTIVATION_KEY_PLACEHOLDER}</Mono> with {keyLink}.
+    </>
+  );
+
+  const blocksByTab: Record<Tab, Block[]> = {
+    "Claude Code": [
+      {
+        label: "Plugin, recommended. No key.",
+        code: snippets.claudeCodePlugin,
+        perLine: true,
+        note: (
+          <>
+            Run each line inside Claude Code, then run <Mono>/mcp</Mono>, choose tact and sign in. The plugin also
+            installs two hooks that remind the agent to call start on every task and after a compaction, and the{" "}
+            <Mono>/tact:setup</Mono> and <Mono>/tact:run</Mono> skills.
+          </>
+        ),
+      },
+      {
+        label: "Without the plugin. No key.",
+        code: snippets.claudeCode,
+        note: (
+          <>
+            Run it in a terminal, then <Mono>/mcp</Mono> inside Claude Code to sign in. To send an API key instead of
+            signing in, add <Mono>{`--header "Authorization: Bearer ${ACTIVATION_KEY_ENV}"`}</Mono>.
+          </>
+        ),
+      },
+    ],
+    Claude: [
+      {
+        label: "Connector URL. No key.",
+        code: snippets.mcpUrl,
+        note: "For Claude on the web, desktop and mobile. Open Customize, then Connectors, then Add custom connector. Name it Tact, paste the URL and sign in when Claude asks.",
+      },
+    ],
+    "Grok Build": [
+      {
+        label: "Config file, with your API key",
+        code: snippets.mcpJson,
+        note: (
+          <>
+            Save it as <Mono>.cursor/mcp.json</Mono> in the project, or <Mono>~/.cursor/mcp.json</Mono> for every
+            project. Grok Build was Cursor until 30 November 2026 and still reads that path. {keyInFile}
+          </>
+        ),
+      },
+    ],
+    "Codex and others": [
+      {
+        label: "Codex config, with your API key",
+        code: snippets.codexToml,
+        note: snippets.includesKey ? (
+          <>
+            Add it to <Mono>~/.codex/config.toml</Mono>. The key you just created is already in the header.
+          </>
+        ) : (
+          <>
+            Add it to <Mono>~/.codex/config.toml</Mono>, then export <Mono>{keyVariable}</Mono> with {keyLink} in the
+            shell that starts Codex.
+          </>
+        ),
+      },
+      {
+        label: "Any other MCP client",
+        code: snippets.mcpJson,
+        note: (
+          <>
+            Most clients take this shape: the server URL and an Authorization header. The server speaks streamable
+            HTTP, so there is nothing to install. {keyInFile}
+          </>
+        ),
+      },
+    ],
+    curl: [
+      {
+        label: "One start call, with your API key",
+        code: snippets.curl,
+        note: (
+          <>
+            No MCP client: one JSON-RPC request to the same endpoint. The reply is the brief and the plan your agent
+            would get, and it counts as one call.{" "}
+            {snippets.includesKey ? (
+              "The key you just created is already in the command."
+            ) : (
+              <>
+                Export <Mono>{keyVariable}</Mono> with {keyLink} first.
+              </>
+            )}
+          </>
+        ),
+      },
+    ],
   };
 
-  const active = snippetsByTab[tab];
+  const blocks = blocksByTab[tab];
+  const leanDirect = LEAN_TOOLS.filter((name) => name !== "use");
   const panelId = `${baseId}-panel`;
   const activeIndex = TABS.indexOf(tab);
 
@@ -65,39 +193,82 @@ export function InstallTabs({ snippets }: { snippets: InstallSnippets }) {
 
   return (
     <div className="min-w-0 overflow-hidden rounded-panel border border-line/40 bg-surface/60">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/40 px-3 py-2">
-        <div className="flex flex-wrap gap-1" role="tablist" aria-label="Install method" onKeyDown={onKeyDown}>
-          {TABS.map((item, index) => {
-            const selected = tab === item;
-            return (
-              <button
-                key={item}
-                ref={(node) => {
-                  tabRefs.current[index] = node;
-                }}
-                type="button"
-                role="tab"
-                id={`${baseId}-tab-${index}`}
-                aria-selected={selected}
-                aria-controls={panelId}
-                tabIndex={selected ? 0 : -1}
-                onClick={() => setTab(item)}
-                className={`rounded-control px-2.5 py-1.5 text-xs transition ${
-                  selected ? "bg-elevated text-ink" : "text-muted hover:text-ink"
-                }`}
-              >
-                {item}
-              </button>
-            );
-          })}
-        </div>
-        <CopyButton value={active.code} label="Copy" />
+      <div
+        className="flex flex-wrap gap-1 border-b border-line/40 px-2 py-1.5"
+        role="tablist"
+        aria-label="Client"
+        onKeyDown={onKeyDown}
+      >
+        {TABS.map((item, index) => {
+          const selected = tab === item;
+          return (
+            <button
+              key={item}
+              ref={(node) => {
+                tabRefs.current[index] = node;
+              }}
+              type="button"
+              role="tab"
+              id={`${baseId}-tab-${index}`}
+              aria-selected={selected}
+              aria-controls={panelId}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => setTab(item)}
+              className={`min-h-10 rounded-control px-3 text-[13px] transition ${
+                selected ? "bg-elevated text-ink" : "text-muted hover:text-ink"
+              }`}
+            >
+              {item}
+            </button>
+          );
+        })}
       </div>
+
       <div role="tabpanel" id={panelId} aria-labelledby={`${baseId}-tab-${activeIndex}`}>
-        <pre tabIndex={0} className="overflow-x-auto bg-background/60 p-4 font-mono text-[12px] leading-relaxed text-ink/85">
-          <code>{active.code}</code>
-        </pre>
-        <p className="border-t border-line/40 px-4 py-2.5 text-xs text-muted">{active.note}</p>
+        {blocks.map((block, blockIndex) => (
+          <div key={block.label} className={blockIndex > 0 ? "border-t border-line/40" : undefined}>
+            <div className="flex min-h-[52px] items-center justify-between gap-3 py-1.5 pl-4 pr-1.5">
+              <p className="min-w-0 text-[13px] font-medium leading-snug text-muted">{block.label}</p>
+              {block.perLine ? null : <CopyButton value={block.code} />}
+            </div>
+            {block.perLine ? (
+              <ol className="border-y border-line/30 bg-background/60">
+                {block.code.split("\n").map((line, lineIndex) => (
+                  <li
+                    key={line}
+                    className={`flex items-center gap-3 py-1.5 pl-4 pr-1.5 ${lineIndex > 0 ? "border-t border-line/20" : ""}`}
+                  >
+                    {/* One short command a line: wrap it so a phone shows the whole command. */}
+                    <pre className={`min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere] ${CODE}`}>
+                      <code>{line}</code>
+                    </pre>
+                    <CopyButton value={line} />
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <pre
+                tabIndex={block.code.includes("\n") ? 0 : undefined}
+                className={`border-y border-line/30 bg-background/60 p-4 ${
+                  // A config file keeps its shape and scrolls; a single command wraps.
+                  block.code.includes("\n") ? "overflow-x-auto" : "whitespace-pre-wrap [overflow-wrap:anywhere]"
+                } ${CODE}`}
+              >
+                <code>{block.code}</code>
+              </pre>
+            )}
+            <p className="px-4 py-3 text-xs leading-relaxed text-muted">{block.note}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line/40 bg-background/30 px-4 py-3">
+        <p className="min-w-0 flex-1 basis-64 text-xs leading-relaxed text-muted">
+          Watching your context? <Mono className="[overflow-wrap:anywhere]">{snippets.leanUrl}</Mono>
+          {` exposes ${LEAN_TOOLS.length} tools instead of the full list: `}
+          <Mono>{leanDirect.join(", ")}</Mono> and one <Mono>use</Mono> tool that reaches everything else.
+        </p>
+        <CopyButton value={snippets.leanUrl} label="Copy lean URL" />
       </div>
     </div>
   );

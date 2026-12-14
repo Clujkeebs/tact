@@ -21,7 +21,7 @@ export function svgDoc(width: number, height: number, body: string, title: strin
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${n(width)}" height="${n(height)}" viewBox="0 0 ${n(width)} ${n(height)}" role="img" aria-label="${escapeXml(title)}"><title>${escapeXml(title)}</title>${body}</svg>`;
 }
 
-/** Stable 32-bit FNV-1a hash, so the same input always draws the same thing. */
+/** Stable 32-bit FNV-1a hash, so the same input always gives the same answer. */
 export function hashString(value: string): number {
   let hash = 0x811c9dc5;
   for (let i = 0; i < value.length; i += 1) {
@@ -31,7 +31,7 @@ export function hashString(value: string): number {
   return hash >>> 0;
 }
 
-/** Up to two initials: "Tact" → "T", "Paper Trail" → "PT", "acme.io" → "A". */
+/** Up to two initials, for the brief's notes on the name: "Tact" → "T", "Paper Trail" → "PT", "acme.io" → "A". */
 export function initials(name: string): string {
   const words = name
     .replace(/[^\p{L}\p{N}\s-]/gu, " ")

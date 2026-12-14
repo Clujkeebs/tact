@@ -101,11 +101,8 @@ export function ArticleBody({ blocks }: { blocks: Block[] }) {
 export function PostCard({ post, featured = false }: { post: BlogPost; featured?: boolean }) {
   return (
     <article className={`card group flex flex-col p-5 transition hover:border-line/70 ${featured ? "sm:p-7" : ""}`}>
-      <div className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-        <span className="text-accent">{post.tag}</span>
-        <span aria-hidden="true" className="text-line">
-          /
-        </span>
+      <div className="meta flex items-center gap-3">
+        <span className="text-accent first-letter:uppercase">{post.tag}</span>
         <span>{post.readingMinutes} min read</span>
       </div>
       <h3 className={`mt-3 font-heading tracking-tight ${featured ? "text-2xl sm:text-3xl" : "text-lg"}`}>
@@ -116,9 +113,12 @@ export function PostCard({ post, featured = false }: { post: BlogPost; featured?
       <p className={`mt-2 flex-1 leading-relaxed text-muted ${featured ? "max-w-2xl text-base" : "text-sm"}`}>
         {post.excerpt}
       </p>
-      <p className="mt-4 font-mono text-[10px] uppercase tracking-wide text-muted">
-        <Link href={`/blog/${post.slug}`} className="transition hover:text-ink">
-          Read the post →
+      <p className="mt-2">
+        <Link
+          href={`/blog/${post.slug}`}
+          className="inline-flex min-h-10 items-center text-[13px] text-muted link-underline hover:text-ink"
+        >
+          Read the post
         </Link>
       </p>
     </article>

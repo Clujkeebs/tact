@@ -30,6 +30,7 @@ beforeAll(() => {
 });
 
 const FULL_ARGS: Record<string, string> = {
+  task: "fix the flaky checkout test",
   product: "Tact, a design API for coding agents",
   audience: "developers using Claude Code",
   goal: "signup",
@@ -80,10 +81,25 @@ describe("workflow prompt library", () => {
     const text = renderPrompt("build_landing_page", { product: "Acme invoices", goal: "purchase" })!.text;
     expect(text).toContain("Acme invoices");
     expect(text).toContain('goal "purchase"');
-    expect(text).toContain("none — do not add any");
+    expect(text).toContain("none: do not add any");
     expect(text).toMatch(/Definition of done/);
     expect(() => renderPrompt("build_landing_page", { goal: "signup" })).toThrow(PromptArgumentError);
     expect(renderPrompt("nope", {})).toBeNull();
+  });
+
+  it("leads with the run prompt: setup, start with the task as written, finish even on failure", () => {
+    expect(PROMPTS[0].name).toBe("run");
+    expect(PROMPTS[0].title).toBe("Run a task with Tact");
+    expect(PROMPTS[0].arguments).toEqual([expect.objectContaining({ name: "task", required: true })]);
+    const text = renderPrompt("run", { task: "fix the flaky checkout test" })!.text;
+    expect(text).toContain("**Task:** fix the flaky checkout test");
+    const order = ["`setup`", "`start`", "`finish`"].map((tool) => text.indexOf(tool));
+    expect(order.every((at) => at > 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(text).toContain("exactly as written");
+    expect(text).toMatch(/failed/);
+    expect(text).not.toMatch(/[–—]/);
+    expect(() => renderPrompt("run", {})).toThrow(PromptArgumentError);
   });
 
   it("validates saved prompts", () => {

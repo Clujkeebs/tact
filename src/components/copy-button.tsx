@@ -42,7 +42,7 @@ export function CopyButton({
       <button
         type="button"
         onClick={copy}
-        className={`inline-flex items-center gap-1.5 rounded-control border border-line/50 bg-background/70 px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide text-muted transition hover:border-ink/40 hover:text-ink ${className}`}
+        className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control border border-line/60 bg-background/70 px-3 text-[13px] font-medium text-ink/80 transition hover:border-ink/40 hover:text-ink ${className}`}
       >
         {state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : label}
       </button>

@@ -15,7 +15,8 @@ const PRACTICES = [
   ["API keys", "Keys are shown once. Only an HMAC digest with a server-side pepper is stored, so a database copy cannot be replayed as keys. Rotation revokes the old key immediately."],
   ["Passwords and sessions", "Passwords are stored as scrypt digests. Sessions are signed, HTTP-only cookies; mutations require a same-origin request."],
   ["Least privilege in the database", "Row-level security is on for every table. Anonymous visitors have no access, and the server scopes every query to the signed-in account."],
-  ["Fetching URLs you send", "audit_page and verify_fix fetch public pages only: private and loopback addresses are refused, redirects are re-checked, and size and time are capped."],
+  ["What your agent sends", "Memories, the setup, the run log and saved skills are stored per account and only ever returned to that account. Text from an agent is treated as data: control characters are stripped, lengths are capped, and it is echoed back, never run as an instruction."],
+  ["Fetching URLs you send", "The tools that fetch a URL (audit_page, verify_fix, remix_site and check_sources) fetch public pages only: private and loopback addresses are refused, redirects are re-checked, and size and time are capped."],
   ["Limits", "Every key has a per-minute request limit and a monthly quota; public endpoints are limited per address."],
   ["Transport and headers", "HTTPS only, with HSTS, a frame-ancestors policy, nosniff and a strict referrer policy on every response."],
   ["Your content", "Inputs are cached by hash so repeats are free. We do not train models on your content; copy briefs go to Claude only when you call optimize_copy."],
@@ -27,8 +28,8 @@ export default function SecurityPage() {
     <>
       <SiteNav />
       <main id="main-content" tabIndex={-1}>
-        <PageHero crumbs={crumbs} eyebrow="Security" title="How Tact protects keys, accounts and data.">
-          <p>What we do today, stated plainly — and how to tell us if you find a problem.</p>
+        <PageHero crumbs={crumbs} title="How Tact protects keys, accounts and data.">
+          <p>What we do today, stated plainly, and how to tell us if you find a problem.</p>
         </PageHero>
         <div className="container-page grid gap-10 py-12 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="space-y-6">

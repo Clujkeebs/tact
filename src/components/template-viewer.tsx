@@ -7,7 +7,7 @@ export function TemplateViewer({ src, title }: { src: string; title: string }) {
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   return (
     <div className="overflow-hidden rounded-card border border-line/50 bg-surface/40">
-      <div className="flex items-center justify-between gap-3 border-b border-line/40 px-3 py-2">
+      <div className="flex items-center justify-between gap-3 border-b border-line/40 py-1.5 pl-2 pr-4">
         <div role="group" aria-label="Preview size" className="flex gap-1">
           {(["desktop", "mobile"] as const).map((option) => (
             <button
@@ -15,14 +15,14 @@ export function TemplateViewer({ src, title }: { src: string; title: string }) {
               type="button"
               aria-pressed={device === option}
               onClick={() => setDevice(option)}
-              className={`rounded-control px-2.5 py-1 text-xs capitalize ${device === option ? "bg-elevated text-ink" : "text-muted hover:text-ink"}`}
+              className={`min-h-10 rounded-control px-3 text-[13px] capitalize ${device === option ? "bg-elevated text-ink" : "text-muted hover:text-ink"}`}
             >
               {option}
             </button>
           ))}
         </div>
-        <a href={src} target="_blank" rel="noopener" className="font-mono text-[10.5px] uppercase tracking-wide text-muted hover:text-ink">
-          Open full page ↗
+        <a href={src} target="_blank" rel="noopener" className="inline-flex min-h-10 items-center text-[13px] text-muted link-underline hover:text-ink">
+          Open full page
         </a>
       </div>
       <div className="flex justify-center bg-background/60 p-3">

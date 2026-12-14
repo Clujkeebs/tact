@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Store } from "../store/types";
+import { cleanText } from "./memory";
 
 /**
  * Context management for long agent sessions.
@@ -19,7 +20,19 @@ import type { Store } from "../store/types";
 
 const TTL_SECONDS = 60 * 60 * 24 * 30;
 const MAX_CHECKPOINTS = 20;
-const line = z.string().trim().min(1).max(300);
+// Checkpoint text comes from an agent and is stored as JSON: one unpaired
+// surrogate or control character would make Postgres refuse the whole document.
+const line = z.string().overwrite(cleanText).min(1).max(300);
+/** Notes may run over several lines, so line breaks and tabs stay; everything else unprintable goes. */
+const cleanBlock = (value: string) =>
+  value
+    .replace(/\r\n?/g, "\n")
+    // Any control character except a line break or a tab, and every format, separator or unpaired surrogate character.
+    .replace(/[^\P{Cc}\n\t]|[\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/gu, " ")
+    .replace(/[^\S\n]+/g, " ")
+    .replace(/ ?\n ?/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 const list = (max: number, what: string) => z.array(line).max(max).default([]).describe(what);
 
 export const SaveCheckpointInput = z.object({
@@ -30,14 +43,14 @@ export const SaveCheckpointInput = z.object({
     .regex(/^[a-z0-9][a-z0-9-_]{0,39}$/, "Use letters, numbers, - and _ (max 40).")
     .default("default")
     .describe("A short name for this job, e.g. 'pricing-page'. Saving again under the same name replaces it"),
-  goal: z.string().trim().min(3).max(300).describe("The job in one sentence"),
+  goal: z.string().overwrite(cleanText).min(3).max(300).describe("The job in one sentence"),
   done: list(20, "What is finished, one line each, with evidence where you have it"),
   decisions: list(20, "Decisions made and why, so they are not reopened"),
   next: list(10, "What to do next, in order, most important first"),
   files: list(30, "Paths or URLs that matter, one per line, with a few words on why"),
   open_questions: list(10, "Things only the user can answer"),
-  mission: z.string().max(2000).optional().describe("The current mission token from start_mission or next_step, if a mission is running"),
-  notes: z.string().trim().max(1500).optional().describe("Anything else you would need after losing your context"),
+  mission: z.string().overwrite(cleanText).max(2000).optional().describe("The current mission token from start_mission or next_step, if a mission is running"),
+  notes: z.string().overwrite(cleanBlock).max(1500).optional().describe("Anything else you would need after losing your context"),
 });
 export type SaveCheckpointInput = z.input<typeof SaveCheckpointInput>;
 type Checkpoint = z.infer<typeof SaveCheckpointInput> & { saved_at: string };

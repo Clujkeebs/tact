@@ -23,22 +23,29 @@ test("the activation endpoint rejects a request without a session", async ({ req
   expect(body.error.code).toBe("unauthenticated");
 });
 
-test("a new account goes from key to first call without a reload", async ({ page, request }) => {
+test("a new account goes from connecting a client to its first run without a reload", async ({ page, request }) => {
   const email = `activate-${Date.now()}@example.com`;
   await signIn(page, email);
 
-  await expect(page.getByRole("heading", { name: "From key to first call" })).toBeVisible();
-  await expect(page.getByText("No active key yet.")).toBeVisible();
-  await expect(page.getByText("The live check starts as soon as you create a key.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connect your agent" })).toBeVisible();
+  // A client that signs in needs no key, so the live check runs from the first
+  // paint and the key waits behind a disclosure.
+  await expect(page.getByText("Waiting for your agent's first start call…")).toBeVisible();
+  await expect(page.getByText(/checks every 4 seconds/)).toBeVisible();
+  await expect(page.getByText("No active key yet.")).toBeHidden();
+  await expect(page.getByText("First prompt", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy prompt" }).first()).toBeVisible();
 
   await page.setViewportSize({ width: 375, height: 812 });
+  await page.locator("summary").filter({ hasText: "API key for Grok Build, Codex and raw requests" }).click();
+  await expect(page.getByText("No active key yet.")).toBeVisible();
   await page.getByRole("button", { name: "Create API key" }).click();
+  // Wait for the key itself: reading the text of a node that is not there yet would return nothing.
+  await expect(page.locator("p.break-all").first()).toHaveText(/^tct_live_[A-Za-z0-9_-]+$/);
   const key = (await page.locator("p.break-all").first().textContent())?.trim() ?? "";
   expect(key).toMatch(/^tct_live_[A-Za-z0-9_-]+$/);
   // The key appears without a navigation, so focus lands on its copy action.
   await expect(page.getByRole("button", { name: "Copy key" })).toBeFocused();
-  // The live wait sits in the key card, next to the action, not below the fold.
-  await expect(page.getByText("Waiting for your first call…")).toBeInViewport();
   const createdOverflow = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
     innerWidth: window.innerWidth,
@@ -46,17 +53,24 @@ test("a new account goes from key to first call without a reload", async ({ page
   expect(createdOverflow.scrollWidth).toBeLessThanOrEqual(createdOverflow.innerWidth + 1);
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  // The snippets are keyed as soon as the key exists, no copy-paste of a placeholder.
-  const mcp = page.locator("pre").filter({ hasText: "claude mcp add" });
-  await expect(mcp).toContainText(key);
-  await expect(mcp).toContainText("/api/mcp");
+  // The keyless command stays keyless. The snippets that take a key carry the
+  // new one as soon as it exists, so nobody pastes a placeholder.
+  const keyless = page.locator("pre").filter({ hasText: "claude mcp add" });
+  await expect(keyless).toContainText("/mcp");
+  await expect(keyless).not.toContainText("/api/mcp");
+  await expect(keyless).not.toContainText(key);
+  await page.getByRole("tab", { name: "Grok Build" }).click();
+  const config = page.locator("pre").filter({ hasText: "mcpServers" });
+  await expect(config).toContainText(key);
+  await expect(config).toContainText("/mcp");
+  await expect(page.getByText("The key you just created is already in it.")).toBeVisible();
   await page.getByRole("tab", { name: "curl" }).click();
-  const curl = page.locator("pre").filter({ hasText: "/api/v1/pick_fonts" });
+  const curl = page.locator("pre").filter({ hasText: "tools/call" });
   await expect(curl).toContainText(key);
   await expect(curl).toContainText("Content-Type: application/json");
+  await expect(curl).toContainText("Accept: application/json, text/event-stream");
 
-  await expect(page.getByText("Waiting for your first call…")).toBeVisible();
-  await expect(page.getByText(/Listening every 4 seconds/)).toBeVisible();
+  await expect(page.getByText("Waiting for your agent's first start call…")).toBeVisible();
 
   const axe = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
@@ -69,28 +83,40 @@ test("a new account goes from key to first call without a reload", async ({ page
     })),
   ).toEqual([]);
 
-  // A unique input keeps this a real billable call; a cache hit is free and
-  // would leave the quota meter at 0, hiding the dashboard update.
-  const api = await request.post(`${ORIGIN}/api/v1/pick_fonts`, {
-    headers: { Authorization: `Bearer ${key}` },
+  // The proof is the first start call: the one request the curl tab shows, sent
+  // to the endpoint every snippet names. A run is always one billable call.
+  const task = "fix the login bug";
+  const started = await request.post(`${ORIGIN}/mcp`, {
+    headers: { Authorization: `Bearer ${key}`, Accept: "application/json, text/event-stream" },
     data: {
-      vibe: `activation ${Date.now()}, editorial`,
-      industry: "developer tools",
-      use_case: "landing",
-      count: 1,
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "start", arguments: { request: task } },
     },
   });
-  expect(api.status()).toBe(200);
-  expect(((await api.json()) as { ok: boolean }).ok).toBe(true);
+  expect(started.status()).toBe(200);
+  const reply = (await started.json()) as { result: { isError?: boolean; content: { text?: string }[] } };
+  expect(reply.result.isError).toBeFalsy();
+  expect(reply.result.content.map((block) => block.text ?? "").join("")).toContain("run_id");
 
-  // The panel polls in place: no navigation, then refreshes the meter by itself.
-  await expect(page.getByText(/First call received/)).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole("heading", { name: "Agent connected" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "From key to first call" })).toBeHidden();
+  // The panel polls in place: no navigation, then refreshes the agent section and the meter by itself.
+  await expect(page.getByRole("heading", { name: "Connected. Your agent ran its first task." })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByText(/Tact received the start call at/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connect your agent" })).toBeHidden();
   expect(new URL(page.url()).pathname).toBe("/dashboard");
 
+  // What to do next, and the run itself under "Your agent".
+  await expect(page.getByRole("heading", { name: "State a rule" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Run a second task" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your agent", exact: true }).getByText(task)).toBeVisible({
+    timeout: 20_000,
+  });
+
   await expect(page.getByText(/1\s*\/\s*50/).first()).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole("cell", { name: "pick_fonts" }).first()).toBeVisible();
+  await expect(page.getByRole("cell", { name: "start", exact: true }).first()).toBeVisible();
   await expect(page.getByText("No completed calls")).toBeHidden();
   await expect(page.getByText("Quota used this month")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Recent completed calls" })).toBeVisible();

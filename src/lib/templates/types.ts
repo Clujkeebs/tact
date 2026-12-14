@@ -132,9 +132,10 @@ export interface PageDoc {
   version: 1;
   kind: PageKind;
   /**
-   * `seed` gives the page its own logo mark and its own arrangement of the
-   * shared sections. Templates carry one; a page without it gets a mark from
-   * its name and the standard arrangement.
+   * `seed` gives the page its own wordmark setting and its own arrangement
+   * of the shared sections. Templates carry one; a page without it sets its
+   * name from the name itself and keeps the standard arrangement. A page has
+   * no logo: the brand is the name in type.
    */
   brand: { name: string; tagline: string; seed?: string };
   style: PageStyle;

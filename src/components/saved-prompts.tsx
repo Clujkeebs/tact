@@ -120,8 +120,8 @@ export function SavedPrompts({
         <h2 id="prompts-heading" className="font-heading text-lg tracking-tight">
           Your prompts
         </h2>
-        <span className="font-mono text-[10px] uppercase tracking-wide text-muted">
-          {prompts.length} / {limit} · served to your agent as my_&lt;name&gt;
+        <span className="meta">
+          {prompts.length} of {limit}, served to your agent as <code className="font-mono text-[11px]">my_&lt;name&gt;</code>
         </span>
       </div>
       <p className="mt-1 text-sm text-muted">

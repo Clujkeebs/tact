@@ -2,7 +2,7 @@
   "name": "tact",
   "version": "1.0.0",
   "private": true,
-  "description": "Tact — design & conversion intelligence API for AI agents (MCP + REST)",
+  "description": "One MCP server that manages your coding agent: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time.",
   "bin": {
     "tact": "bin/tact.mjs"
   },
@@ -27,6 +27,7 @@
     "audit:lighthouse": "node scripts/lighthouse.mjs",
     "brand": "tsx scripts/generate-brand.ts",
     "brand:fonts": "tsx scripts/fetch-brand-fonts.ts",
+    "demo:runs": "tsx scripts/demo-runs.ts",
     "og": "tsx scripts/og-image.tsx",
     "changelog": "tsx scripts/changelog.ts",
     "templates:index": "tsx scripts/templates-index.ts",

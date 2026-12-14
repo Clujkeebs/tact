@@ -3,15 +3,20 @@ import Link from "next/link";
 
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { CodeBlock } from "@/components/code-block";
+import { DocsAgentTools } from "@/components/docs-agent-tools";
 import { DocsDiscovery } from "@/components/docs-discovery";
 import { DocsErrors } from "@/components/docs-errors";
 import { DocsLimits } from "@/components/docs-limits";
+import { DocsLoop } from "@/components/docs-loop";
 import { DocsTools, type DocsToolSchema } from "@/components/docs-tools";
 import { InstallTabs } from "@/components/install-tabs";
 import { JsonLd } from "@/components/json-ld";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
+import { MEMORY_KINDS, MEMORY_LIMITS } from "@/lib/agent/memory";
 import { appUrl } from "@/lib/env";
+import { PLANS, PLAN_ORDER } from "@/lib/plans";
+import { PROMPT_NAMES } from "@/lib/prompts/library";
 import { breadcrumbSchema, breadcrumbs, metadataFor, PAGE_SEO } from "@/lib/seo";
 import { TOOL_LIST, TOOL_VERSION } from "@/lib/tools";
 import { inputJsonSchema } from "@/lib/tools/json-schema";
@@ -22,11 +27,38 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = metadataFor(PAGE_SEO.docs);
 
-/**
- * Keep example responses readable and the page light: long strings (SVG files,
- * CSS blocks) and long arrays are shortened with a note of what was cut. The
- * full response is one curl away.
- */
+/** The sections of the page, once, for the sidebar and for the small-screen contents list. */
+const SECTIONS: { title: string; links: { href: string; label: string }[] }[] = [
+  {
+    title: "Start",
+    links: [
+      { href: "#loop", label: "The loop" },
+      { href: "#mcp", label: "Connect a client" },
+      { href: "#authentication", label: "API keys" },
+      { href: "#oauth", label: "Sign in with OAuth" },
+    ],
+  },
+  {
+    title: "Your agent",
+    links: [
+      { href: "#agent-tools", label: "Agent tools" },
+      { href: "#memory", label: "Memory" },
+      { href: "#prompts", label: "Prompts and reprompting" },
+    ],
+  },
+  {
+    title: "Reference",
+    links: [
+      { href: "#ci-gate", label: "CI design gate" },
+      { href: "#discovery", label: "Discovery and CLI" },
+      { href: "#responses", label: "Response shape" },
+      { href: "#design-tools", label: "Design tools" },
+      { href: "#errors", label: "Errors" },
+      { href: "#limits", label: "Limits and caching" },
+    ],
+  },
+];
+
 const CI_GATE_WORKFLOW = `name: Tact design gate
 on: deployment_status
 
@@ -41,6 +73,11 @@ jobs:
           api-key: \${{ secrets.TACT_API_KEY }}
           min-grade: B`;
 
+/**
+ * Keep example responses readable and the page light: long strings (SVG files,
+ * CSS blocks) and long arrays are shortened with a note of what was cut. The
+ * full response is one curl away.
+ */
 function trimForDocs(value: unknown, depth = 0): unknown {
   if (typeof value === "string") {
     return value.length > 280 ? `${value.slice(0, 140)}… (${value.length.toLocaleString("en-US")} characters)` : value;
@@ -76,64 +113,23 @@ export default async function DocsPage() {
         <div className="grid gap-12 lg:grid-cols-[210px_minmax(0,1fr)]">
           {/* Sidebar */}
           <aside className="hidden lg:block">
-            <div className="sticky top-24 space-y-6 text-sm">
+            <nav aria-label="Documentation" className="sticky top-24 max-h-[calc(100vh-7rem)] space-y-6 overflow-y-auto pb-4 text-sm">
+              {SECTIONS.map((section) => (
+                <div key={section.title}>
+                  <p className="text-[13px] font-medium text-ink">{section.title}</p>
+                  <ul className="mt-3 space-y-1.5 text-muted">
+                    {section.links.map((link) => (
+                      <li key={link.href}>
+                        <a href={link.href} className="transition hover:text-ink">
+                          {link.label}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
               <div>
-                <p className="eyebrow">Start</p>
-                <ul className="mt-3 space-y-1.5 text-muted">
-                  <li>
-                    <a href="#authentication" className="hover:text-ink">
-                      Authentication
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#mcp" className="hover:text-ink">
-                      MCP setup
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#prompts" className="hover:text-ink">
-                      Prompts &amp; reprompting
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#oauth" className="hover:text-ink">
-                      Sign in with OAuth
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#memory" className="hover:text-ink">
-                      Memory &amp; plan review
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#ci-gate" className="hover:text-ink">
-                      CI design gate
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#responses" className="hover:text-ink">
-                      Response shape
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#errors" className="hover:text-ink">
-                      Errors
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#limits" className="hover:text-ink">
-                      Limits &amp; caching
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#discovery" className="hover:text-ink">
-                      Discovery &amp; CLI
-                    </a>
-                  </li>
-                </ul>
-              </div>
-              <div>
-                <p className="eyebrow">Tools</p>
+                <p className="text-[13px] font-medium text-ink">Design tools</p>
                 <ul className="mt-3 space-y-1.5 font-mono text-[12px] text-muted">
                   {TOOL_LIST.map((tool) => (
                     <li key={tool.name}>
@@ -145,7 +141,7 @@ export default async function DocsPage() {
                 </ul>
               </div>
               <div>
-                <p className="eyebrow">Reference</p>
+                <p className="text-[13px] font-medium text-ink">Machine-readable</p>
                 <ul className="mt-3 space-y-1.5 text-muted">
                   <li>
                     {/* /api/v1 is a JSON response, not a Next.js page; a plain anchor avoids an RSC navigation. */}
@@ -176,7 +172,7 @@ export default async function DocsPage() {
                   </li>
                 </ul>
               </div>
-            </div>
+            </nav>
           </aside>
 
           {/* Content */}
@@ -184,25 +180,72 @@ export default async function DocsPage() {
             <div className="mb-8">
               <Breadcrumbs items={breadcrumbs([{ name: "Documentation", path: "/docs" }])} />
             </div>
-            <p className="eyebrow">Documentation · v{TOOL_VERSION}</p>
-            <h1 className="mt-3 font-heading text-4xl tracking-tight sm:text-5xl">
-              Every tool, one bearer key.
-            </h1>
+            <h1 className="font-heading text-4xl tracking-tight sm:text-5xl">The loop, then every tool.</h1>
             <p className="mt-4 text-muted">
-              Tact is an HTTP API with an MCP server on top. Every response is JSON, every schema is published, and
-              every example below was generated by running the real tool against its own output schema.
+              Tact is one MCP server that manages your coding agent. This page covers the loop your agent runs on every
+              task, how to connect a client, and the reference for every tool. The start response and the tool examples
+              are real output, not mock-ups.
             </p>
+
+            {/* The sidebar is hidden below the large breakpoint, so small screens get the same list here. */}
+            <details className="group mt-8 rounded-card border border-line/40 lg:hidden">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 text-sm font-medium text-ink">
+                On this page
+                <span className="font-mono text-muted transition group-open:rotate-45" aria-hidden="true">
+                  +
+                </span>
+              </summary>
+              <nav aria-label="On this page" className="grid gap-x-8 gap-y-5 border-t border-line/30 px-4 py-4 text-sm sm:grid-cols-3">
+                {SECTIONS.map((section) => (
+                  <div key={section.title}>
+                    <p className="font-medium text-ink">{section.title}</p>
+                    <ul className="link-list text-muted">
+                      {section.links.map((link) => (
+                        <li key={link.href}>
+                          <a href={link.href} className="link-underline">
+                            {link.label}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </nav>
+            </details>
+
+            <DocsLoop />
+
+            {/* Connect */}
+            <section id="mcp" className="mt-16 scroll-mt-24 border-t border-line/30 pt-10">
+              <h2 className="font-heading text-2xl tracking-tight">Connect a client</h2>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                The MCP endpoint is <code className="font-mono text-ink [overflow-wrap:anywhere]">{snippets.mcpUrl}</code>, using
+                Streamable HTTP in stateless mode. There is nothing to install or run. Claude Code and Claude sign in
+                through OAuth and need no key. Grok Build (the app that was Cursor until 30 November 2026), Codex and
+                raw requests send an API key.
+              </p>
+              <div className="mt-5">
+                <InstallTabs snippets={snippets} />
+              </div>
+              <p className="mt-5 text-sm leading-relaxed text-muted">
+                Without an MCP client, one JSON-RPC request to the same endpoint is a complete call. This is the body
+                of a <code className="font-mono text-ink">start</code> call:
+              </p>
+              <div className="mt-3">
+                <CodeBlock title="json-rpc" code={snippets.jsonRpc} />
+              </div>
+            </section>
 
             {/* Authentication */}
             <section id="authentication" className="mt-14 scroll-mt-24">
-              <h2 className="font-heading text-2xl tracking-tight">Authentication</h2>
+              <h2 className="font-heading text-2xl tracking-tight">API keys</h2>
               <p className="mt-3 text-sm leading-relaxed text-muted">
-                Create a key in the{" "}
+                A client that cannot sign in, the REST API and CI send an API key. Create one in the{" "}
                 <Link href="/dashboard" className="text-ink link-underline">
                   dashboard
-                </Link>
-                . Send it as a bearer token on every request. Keys are stored as HMAC-SHA256 digests — we cannot show
-                one again, only rotate it.
+                </Link>{" "}
+                and send it as a bearer token on every request. Keys are stored as HMAC-SHA256 digests, so we cannot
+                show one again, only rotate it.
               </p>
               <div className="mt-4">
                 <CodeBlock
@@ -211,51 +254,15 @@ export default async function DocsPage() {
 X-Api-Key: tct_live_...   # alternative for clients that cannot set Authorization`}
                 />
               </div>
-              <p className="mt-3 text-xs leading-relaxed text-muted">
-                Keys are scoped to one account. Rotation revokes every previous key immediately. Never ship a key in
-                client-side code — call the API from your server or your agent runtime.
-              </p>
-            </section>
-
-            {/* MCP */}
-            <section id="mcp" className="mt-14 scroll-mt-24">
-              <h2 className="font-heading text-2xl tracking-tight">MCP setup</h2>
-              <p className="mt-3 text-sm leading-relaxed text-muted">
-                The MCP endpoint is <code className="font-mono text-ink">{base}/api/mcp</code>, using Streamable HTTP
-                in stateless mode. There is nothing to install or host.
-              </p>
-              <div className="mt-5">
-                <InstallTabs snippets={snippets} />
-              </div>
-              <p className="mt-4 text-xs leading-relaxed text-muted">
-                Tool names match the REST paths. A raw MCP call looks like this:
+              <p className="mt-4 text-sm leading-relaxed text-muted">
+                Claude Code can send a key instead of signing in, which is what a headless run needs:
               </p>
               <div className="mt-3">
-                <CodeBlock title="json-rpc" code={snippets.jsonRpc} />
+                <CodeBlock title="shell" code={snippets.claudeCodeKey} />
               </div>
-            </section>
-
-            {/* Prompts */}
-            <section id="prompts" className="mt-14 scroll-mt-24">
-              <h2 className="font-heading text-2xl tracking-tight">Prompts &amp; reprompting</h2>
-              <p className="mt-3 text-sm leading-relaxed text-muted">
-                <code className="font-mono text-ink">prompts/list</code> on the MCP endpoint returns guided workflows
-                (build_landing_page, waitlist_page, redesign_page, fix_audit_findings, brand_identity, brand_system, launch_creatives, conversion_copy) and
-                your saved prompts as <code className="font-mono text-ink">my_&lt;name&gt;</code>. Over REST,{" "}
-                <code className="font-mono text-ink">GET {base}/api/v1/prompts</code> lists them and{" "}
-                <code className="font-mono text-ink">POST /api/v1/prompts/{"{name}"}</code> renders one. Both are free.
-              </p>
-              <p className="mt-3 text-sm leading-relaxed text-muted">
-                Every audit_page and verify_fix response includes{" "}
-                <code className="font-mono text-ink">meta.reprompt</code>: a <code className="font-mono text-ink">status</code>{" "}
-                (done, retry, revert, fix_input or escalate), up to five findings to fix in order with a check for each,
-                and the next prompt to follow. Send a result to{" "}
-                <code className="font-mono text-ink">POST /api/v1/reprompt</code> with an{" "}
-                <code className="font-mono text-ink">attempt</code> number to apply the three-attempt stop rule.{" "}
-                <Link href="/prompts" className="text-ink link-underline">
-                  Browse and try the prompts
-                </Link>
-                .
+              <p className="mt-3 text-xs leading-relaxed text-muted">
+                Keys are scoped to one account. Rotation revokes every previous key immediately. Never ship a key in
+                client-side code. Call Tact from your server or your agent runtime.
               </p>
             </section>
 
@@ -286,40 +293,51 @@ X-Api-Key: tct_live_...   # alternative for clients that cannot set Authorizatio
               </ul>
             </section>
 
+            <DocsAgentTools />
+
             {/* Memory */}
             <section id="memory" className="mt-14 scroll-mt-24">
-              <h2 className="font-heading text-2xl tracking-tight">Memory &amp; plan review</h2>
+              <h2 className="font-heading text-2xl tracking-tight">Memory</h2>
               <p className="mt-3 text-sm leading-relaxed text-muted">
-                Five MCP tools make any model work like your agent. They are free to call and private to your account.
+                A memory is one sentence with a kind ({MEMORY_KINDS.join(", ")}) and a scope: global, or a project
+                name. Your agent saves one with <code className="font-mono text-ink">remember</code> when you state a
+                rule or it finds the cause of a failure, and <code className="font-mono text-ink">finish</code> saves
+                the problems and corrections of each run. <code className="font-mono text-ink">start</code> returns
+                the ones that apply to the task. <code className="font-mono text-ink">recall</code> reads or searches
+                the rest, <code className="font-mono text-ink">forget</code> deletes one or all of them, and{" "}
+                <code className="font-mono text-ink">export_rules</code> writes them into the rules file your client
+                reads on its own.
               </p>
-              <ul className="mt-4 space-y-3 text-sm leading-relaxed text-muted">
-                <li>
-                  <code className="font-mono text-ink">recall</code> returns a briefing of what Tact knows about you:
-                  rules, permissions, lessons from past mistakes, preferences, stack and brand facts, ranked for the
-                  task. Agents call it first in every session.
-                </li>
-                <li>
-                  <code className="font-mono text-ink">remember</code> saves one sentence with a kind (rule, preference,
-                  stack, brand, permission, lesson, fact) and a scope: global, or a project name. When a mission step is
-                  reported failed or blocked, its reason is saved as a lesson for you.
-                </li>
-                <li>
-                  <code className="font-mono text-ink">forget</code> deletes one memory by id, or all of them.
-                </li>
-                <li>
-                  <code className="font-mono text-ink">review_plan</code> takes a goal and steps and returns a verdict
-                  (ready, ready_with_notes, revise), the gaps to fix, the memories that apply and questions that push
-                  past the literal ask.
-                </li>
-                <li>
-                  <code className="font-mono text-ink">export_rules</code> writes the memory into CLAUDE.md, Cursor
-                  rules, AGENTS.md, Windsurf or Copilot instructions, and a starting permission list for Claude Code.
-                  Your agent shows you the file before writing it.
-                </li>
-              </ul>
-              <p className="mt-4 text-sm leading-relaxed text-muted">
-                Limits: Free keeps 25 memories, Pro 300, Builder 1,000. Memories are kept for a year after the last
-                change and removed when you delete your account.
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                How many are kept depends on the plan:{" "}
+                {PLAN_ORDER.map((plan) => `${PLANS[plan].name} ${MEMORY_LIMITS[plan].toLocaleString("en-US")}`).join(", ")}.
+                Memories are private to your account, kept for a year after the last change and removed when you delete
+                your account.
+              </p>
+            </section>
+
+            {/* Prompts */}
+            <section id="prompts" className="mt-14 scroll-mt-24">
+              <h2 className="font-heading text-2xl tracking-tight">Prompts and reprompting</h2>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                <code className="font-mono text-ink">prompts/list</code> on the MCP endpoint returns the guided
+                workflows and your saved prompts as <code className="font-mono text-ink">my_&lt;name&gt;</code>. Over
+                REST, <code className="font-mono text-ink [overflow-wrap:anywhere]">GET {base}/api/v1/prompts</code> lists them and{" "}
+                <code className="font-mono text-ink">POST /api/v1/prompts/{"{name}"}</code> renders one. Both are free.
+              </p>
+              <p className="mt-3 break-words font-mono text-[12px] leading-relaxed text-ink/85">{PROMPT_NAMES.join(", ")}</p>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                Every <code className="font-mono text-ink">audit_page</code> and{" "}
+                <code className="font-mono text-ink">verify_fix</code> response includes{" "}
+                <code className="font-mono text-ink">meta.reprompt</code>: a <code className="font-mono text-ink">status</code>{" "}
+                (done, retry, revert, fix_input or escalate), up to five findings to fix in order with a check for each,
+                and the next prompt to follow. Send a result to{" "}
+                <code className="font-mono text-ink">POST /api/v1/reprompt</code> with an{" "}
+                <code className="font-mono text-ink">attempt</code> number to apply the three-attempt stop rule.{" "}
+                <Link href="/prompts" className="text-ink link-underline">
+                  Browse and try the prompts
+                </Link>
+                .
               </p>
             </section>
 
@@ -327,9 +345,11 @@ X-Api-Key: tct_live_...   # alternative for clients that cannot set Authorizatio
             <section id="ci-gate" className="mt-14 scroll-mt-24">
               <h2 className="font-heading text-2xl tracking-tight">CI design gate</h2>
               <p className="mt-3 text-sm leading-relaxed text-muted">
-                Grade every preview deploy before it merges. The GitHub Action calls audit_page on the deployed URL,
-                writes the scores and the top fixes to the job summary, and fails the check when the grade is below{" "}
-                <code className="font-mono text-ink">min-grade</code> (default B). Each run is one audit_page call.
+                Grade every preview deploy before it merges. The GitHub Action calls{" "}
+                <code className="font-mono text-ink">audit_page</code> on the deployed URL, writes the scores and the
+                top fixes to the job summary, and fails the check when the grade is below{" "}
+                <code className="font-mono text-ink">min-grade</code> (default B). Each workflow run is one{" "}
+                <code className="font-mono text-ink">audit_page</code> call.
                 Store your API key as the <code className="font-mono text-ink">TACT_API_KEY</code> repository secret.
               </p>
               <div className="mt-5">
@@ -338,7 +358,7 @@ X-Api-Key: tct_live_...   # alternative for clients that cannot set Authorizatio
               <p className="mt-3 text-sm leading-relaxed text-muted">
                 Outputs: <code className="font-mono text-ink">grade</code>, <code className="font-mono text-ink">score</code>{" "}
                 and <code className="font-mono text-ink">passed</code>. When it fails, hand the summary to your agent and
-                finish with verify_fix to prove the score moved.
+                close with <code className="font-mono text-ink">verify_fix</code> to prove the score moved.
               </p>
             </section>
 
@@ -348,8 +368,10 @@ X-Api-Key: tct_live_...   # alternative for clients that cannot set Authorizatio
             <section id="responses" className="mt-14 scroll-mt-24">
               <h2 className="font-heading text-2xl tracking-tight">Response shape</h2>
               <p className="mt-3 text-sm leading-relaxed text-muted">
-                Every successful call returns the same envelope. `data` is the tool-specific payload; `meta` is what
-                your agent needs to decide whether to keep going.
+                Every successful design tool call returns the same envelope.{" "}
+                <code className="font-mono text-ink">data</code> is the tool-specific payload.{" "}
+                <code className="font-mono text-ink">meta</code> is what your agent needs to decide whether to keep
+                going. The agent tools return their own shapes, like the <a href="#loop" className="text-ink link-underline">start response</a> above.
               </p>
               <div className="mt-4">
                 <CodeBlock

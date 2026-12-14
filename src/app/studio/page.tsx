@@ -11,6 +11,7 @@ import { projectLimit } from "@/lib/projects/service";
 import { metadataFor, PAGE_SEO } from "@/lib/seo";
 import { getStore } from "@/lib/store";
 import { KIND_LABELS } from "@/lib/templates/catalog";
+import { LIBRARY_SIZE } from "@/lib/templates/library";
 import { PAGE_KINDS } from "@/lib/templates/types";
 
 export const dynamic = "force-dynamic";
@@ -29,12 +30,12 @@ export default async function StudioHome() {
             <p className="eyebrow">Studio</p>
             <h1 className="mt-2 font-heading text-3xl tracking-tight">Your pages</h1>
             <p className="mt-1 max-w-xl text-sm text-muted">
-              Edit here while your agent edits the same page over MCP — every change shows up on both sides.{" "}
+              Edit here while your agent edits the same page over MCP. Every change shows up on both sides.{" "}
               {projects.length} of {projectLimit(isAdmin(user.email))} projects.
             </p>
           </div>
           <Link href="/templates" className="btn-ghost !min-h-0 !py-2.5">
-            Browse 3,000+ templates
+            Browse {LIBRARY_SIZE.toLocaleString("en-US")} templates
           </Link>
         </div>
 

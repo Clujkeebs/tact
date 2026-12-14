@@ -1,0 +1,1270 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { ApiError, ValidationError } from "../errors";
+import { planLimits } from "../plans";
+import type { Store } from "../store/types";
+import type { Plan } from "../types";
+import { usageNotice, type QuotaState, type buildUpgradeBlock } from "../usage";
+import { capabilitiesForGoal, isPageWork } from "./capabilities";
+import { listCheckpoints } from "./context";
+import { clientSchema, readInventory, recordToolUse, routeForGoal } from "./inventory";
+import { readAccountSkillStats, readSkillStats, recordSkillOutcome } from "./learning";
+import { withAccountLock } from "./lock";
+import {
+  MEMORY_LIMITS,
+  afterWhen,
+  cleanText,
+  cutText,
+  isTrap,
+  learnLesson,
+  memoriesInScope,
+  memoryFullNote,
+  rankMemories,
+  readMemories,
+  remember,
+  scopeSchema,
+  type Memory,
+  type MemoryKind,
+} from "./memory";
+import { GATE_MIN_GRADE, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, missionPlan, nextStep, startMission, type MissionKind } from "./mission";
+import type { SkillStats } from "./skills";
+import { getAnySkill, listUserSkills, recordUserSkillOutcome, saveSkill, searchAllSkills, type AnySkill, type RankedAnySkill } from "./user-skills";
+
+/**
+ * The run: one task, from the user's request to what was learned from it.
+ *
+ * `start` takes the request as the user wrote it and returns everything the
+ * agent needs to do it the way this user wants: their rules and the lessons
+ * from earlier runs, the skills to follow, which of the agent's own installed
+ * tools fit, a plan with checks, and the definition of done. `finish` takes
+ * the outcome and keeps what it teaches (which skills and tools held up, what
+ * went wrong and its fix, what the user corrected), so the next `start`
+ * begins ahead.
+ *
+ * Deterministic: no model call, no network call. The run travels as a compact
+ * unsigned token the agent passes back, like a mission token; it only ever
+ * touches the caller's own account. The run log is one JSON document per
+ * account in the key/value cache, removed on account deletion.
+ */
+
+const TTL_SECONDS = 60 * 60 * 24 * 365;
+const key = (userId: string) => `runs:v1:${userId}`;
+
+export const RUN_OUTCOMES = ["done", "partial", "failed", "abandoned"] as const;
+export type RunOutcome = (typeof RUN_OUTCOMES)[number];
+export type RunSize = "quick" | "job";
+
+export interface RunEntry {
+  id: string;
+  goal: string;
+  kind: string;
+  scope: string;
+  client?: string;
+  size: RunSize;
+  started_at: string;
+  finished_at?: string;
+  outcome?: RunOutcome;
+  summary?: string;
+  /** The skills start suggested; once finished, the ones the agent reported using. */
+  skills: string[];
+}
+
+const clip = (text: string, max: number) => cutText(text, max).trim();
+
+/** Learning must not break the job: a failed read becomes its empty value. */
+async function safely<T>(read: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    console.warn("[tact] run data unavailable", error);
+    return fallback;
+  }
+}
+
+// ---------------------------------------------------------------- run log
+
+async function readRuns(store: Store, userId: string): Promise<RunEntry[]> {
+  const entry = await store.cacheGet(key(userId));
+  // A copy: callers add and replace entries before they write.
+  return Array.isArray(entry?.output) ? [...(entry.output as RunEntry[])] : [];
+}
+
+async function writeRuns(store: Store, userId: string, plan: Plan, runs: RunEntry[]) {
+  const kept = runs.slice(0, planLimits(plan).agent.runHistory);
+  await store.cacheSet({ key: key(userId), tool: "runs", output: kept, ttlSeconds: TTL_SECONDS });
+}
+
+/** The account's runs, newest first. */
+export async function listRuns(store: Store, userId: string, limit = 20): Promise<RunEntry[]> {
+  const runs = await safely(() => readRuns(store, userId), []);
+  return runs.slice(0, Math.max(0, limit));
+}
+
+/** How the finished runs went. */
+export function runRecord(runs: RunEntry[]) {
+  const finished = runs.filter((run) => run.finished_at);
+  const count = (outcome: RunOutcome) => finished.filter((run) => run.outcome === outcome).length;
+  const done = count("done");
+  return {
+    runs: finished.length,
+    done,
+    partial: count("partial"),
+    failed: count("failed"),
+    done_rate: finished.length === 0 ? 0 : Math.round((done / finished.length) * 100) / 100,
+  };
+}
+
+/** Remove the run log for an account (called on account deletion). */
+export async function clearRuns(store: Store, userId: string): Promise<number> {
+  const runs = await readRuns(store, userId);
+  await store.cacheSet({ key: key(userId), tool: "runs", output: [], ttlSeconds: TTL_SECONDS });
+  return runs.length;
+}
+
+// ---------------------------------------------------------------- token
+
+const TokenSchema = z.object({
+  v: z.literal(1),
+  id: z.string().regex(/^[a-z0-9]{6,16}$/),
+  // Only the kinds start can produce: the kind is used as a lookup key and stored in the run log.
+  k: z.enum(MISSION_KINDS),
+  g: z.string().overwrite(cleanText).max(300),
+  p: z.string().regex(/^[a-z0-9][a-z0-9-_./]{0,59}$/),
+  c: clientSchema.optional(),
+  s: z.array(z.string().max(120)).max(8),
+  t: z.iso.datetime(),
+});
+type RunState = z.infer<typeof TokenSchema>;
+
+function encodeRun(state: RunState): string {
+  return `r1.${Buffer.from(JSON.stringify(state), "utf8").toString("base64url")}`;
+}
+
+function decodeRun(token: string): RunState {
+  const damaged = () => new ValidationError("run is not a value from start, or it is damaged. Pass the exact run value from start.", null);
+  if (!token.startsWith("r1.")) throw damaged();
+  try {
+    return TokenSchema.parse(JSON.parse(Buffer.from(token.slice(3), "base64url").toString("utf8")));
+  } catch {
+    throw damaged();
+  }
+}
+
+// ---------------------------------------------------------------- start: input
+
+export const StartInput = z.object({
+  request: z.string().overwrite(cleanText).min(3).max(2000).describe("The user's request, exactly as they wrote it."),
+  project: scopeSchema.describe("The project or repo name. Scopes memory, skills and lessons."),
+  client: clientSchema.optional().describe("Your client's name, e.g. 'claude-code' or 'cursor', as you gave it to setup"),
+  model: z.string().overwrite(cleanText).max(60).optional().describe("The model you are running as, if you know it"),
+  context: z
+    .string()
+    .overwrite(cleanText)
+    .max(600)
+    .optional()
+    .describe("Facts you already know that help: the stack, the repo type, the file in question."),
+  depth: z
+    .enum(["auto", "quick", "full"])
+    .default("auto")
+    .describe("auto: Tact sizes the task. quick: one sitting, a three-step plan. full: a mission, one step at a time"),
+  kind: z.enum(MISSION_KINDS).optional().describe("Override the kind of work Tact detects from the request"),
+});
+export type StartInput = z.input<typeof StartInput>;
+
+// ---------------------------------------------------------------- start: what each kind of work needs
+
+interface KindGuide {
+  /** The first action, worded to follow "First:". */
+  first: string;
+  /** A quick run's one working step. */
+  do: string;
+  /** How the agent knows the working step is finished, before it proves the result. */
+  check: string;
+  /** How a quick run is proven. */
+  prove: string;
+  /** The definition of done: two to four lines. */
+  done_when: string[];
+}
+
+const KIND_GUIDES: Record<string, KindGuide> = {
+  build: {
+    first: "call design_page for the spec before writing any markup",
+    do: "Get the spec from design_page, then build the page from it with the user's real content.",
+    check: "The page renders with the user's own content, and no placeholder text is left.",
+    prove: `Run audit_page on the built page and fix what it lists until the grade is ${GATE_MIN_GRADE} or better.`,
+    done_when: [
+      "The page is built and loads without errors.",
+      `audit_page grades it ${GATE_MIN_GRADE} or better.`,
+      "Every claim, number and quote on it came from the user.",
+    ],
+  },
+  redesign: {
+    first: "run audit_page on the current page so there is a baseline to beat",
+    do: "Audit the current page, then rework it, keeping the content and links the user did not ask to change.",
+    check: "You have the baseline grade, and the reworked page has every section and link of the old one.",
+    prove: "Run verify_fix with the old page and the new one, and fix any new finding it reports.",
+    done_when: [
+      "The new page keeps the content and links the user did not ask to change.",
+      "verify_fix says improved or unchanged.",
+      `audit_page grades the new page ${GATE_MIN_GRADE} or better.`,
+    ],
+  },
+  improve: {
+    first: "run audit_page on the page and take its priorities in order",
+    do: "Audit the page and fix its top priorities in order, one at a time.",
+    check: "You have the first grade, and each fix is one change you can point to.",
+    prove: "Run verify_fix with the page before and after, or audit_page again, and compare with the first result.",
+    done_when: [
+      "The findings the request is about are fixed.",
+      `verify_fix says improved, or audit_page now grades ${GATE_MIN_GRADE} or better.`,
+      "Nothing that worked before is broken.",
+    ],
+  },
+  brand: {
+    first: "read the brand facts under know, then get the system from design_page",
+    do: "Choose the fonts, colour roles, radius and voice with design_page, pick_fonts and pick_colors.",
+    check: "Each choice is one line you can read back: the font pair, each colour's role, the radius, the voice.",
+    prove: "Show the user the system on one real page or card and check it against every brand fact under know.",
+    done_when: [
+      "Fonts, colour roles and voice are chosen and written down.",
+      "The system is saved with remember (kind design) so every later page matches.",
+      "The user has seen it applied to something real.",
+    ],
+  },
+  copy: {
+    first: "read the existing copy and the brand facts under know before writing a word",
+    do: "Write the copy from what the user gave you. optimize_copy grades a draft and says what to change.",
+    check: "The first sentence says what the product does, and the button names the next step.",
+    prove: "Check every claim against what the user gave you, and confirm outside facts with check_sources.",
+    done_when: [
+      "The copy says what the product does in plain words.",
+      "Every number, quote and claim came from the user or a cited source.",
+      "The user has the new copy next to the old.",
+    ],
+  },
+  launch: {
+    first: "run audit_page on the page that is going live",
+    do: "Audit the page that is going live and fix what would let the user down: broken links, missing metadata, a weak first screen.",
+    check: "No broken link, missing title or missing description is left in the audit.",
+    prove: "Load the live URL, follow the main action to the end, and run audit_page on it.",
+    done_when: [
+      `audit_page grades the live page ${GATE_MIN_GRADE} or better.`,
+      "Links, forms and the main action work on the live URL.",
+      "The user approved anything public before it went out.",
+    ],
+  },
+  research: {
+    first: "write the question as one sentence before searching",
+    do: "Write the question as one sentence, gather the options, and compare them on what the user cares about.",
+    check: "The options are compared on the same points, and you can say which one you would pick.",
+    prove: "Confirm each outside fact with check_sources and keep the URL.",
+    done_when: [
+      "The question is answered with one recommendation and the reasons.",
+      "Every outside fact has a source URL.",
+      "Nothing was installed or connected without the user's yes.",
+    ],
+  },
+  general: {
+    first: "split the request into at most five actions, each with a check you can run yourself",
+    do: "Do what was asked in the smallest steps that work, checking each one before the next.",
+    check: "Each step passed its own check before you started the next.",
+    prove: "Run a check that shows the result works (the build, a test, or loading it) and keep its output.",
+    done_when: [
+      "What the user asked for exists and works.",
+      "You ran a check that proves it and can quote the result.",
+      "The user knows what changed.",
+    ],
+  },
+  bugfix: {
+    first: "reproduce the bug before changing any code",
+    do: "Reproduce the bug, find the cause, and make the smallest change that fixes it.",
+    check: "You saw the bug happen, and you can say its cause in one sentence.",
+    prove: "Run the test or command that failed before the fix and show that it passes now, then run the rest of the tests.",
+    done_when: [
+      "The bug is reproduced and its cause is named.",
+      "A test or command that failed before the fix passes after it.",
+      "The rest of the tests still pass.",
+    ],
+  },
+  feature: {
+    first: "read the code the feature touches and write down how you will know it works",
+    do: "Read the code the feature touches, then build it the way the surrounding code is written.",
+    check: "One real request or click goes through the new code and gives the right result.",
+    prove: "Cover the new behaviour with a test or a command you run, and run the existing tests.",
+    done_when: [
+      "The feature does what the request describes.",
+      "A test or a command you ran shows the new behaviour working.",
+      "The existing tests still pass.",
+    ],
+  },
+  refactor: {
+    first: "run the tests before changing anything so there is a baseline",
+    do: "Run the tests first, then change the structure in small steps without changing behaviour.",
+    check: "You have the test result from before the change, and no test had to change what it expects.",
+    prove: "Run the same tests again and compare with the baseline.",
+    done_when: [
+      "Behaviour is unchanged: the same tests pass before and after.",
+      "The code is simpler in the way the request asked for.",
+      "No unrelated file changed.",
+    ],
+  },
+  test: {
+    first: "read the code under test and list the cases worth covering",
+    do: "Read the code under test, list the cases that matter, and write one test per case.",
+    check: "Every case on your list has a test, and each test's name says what it covers.",
+    prove: "Run the new tests, then break the behaviour on purpose once to see a test fail.",
+    done_when: [
+      "The new tests run and pass.",
+      "Each test fails when the behaviour it covers is broken.",
+      "No test depends on timing, order or the network.",
+    ],
+  },
+  review: {
+    first: "read the whole change before commenting on any line",
+    do: "Read the whole change, then list findings by severity with the file and line for each.",
+    check: "You can say in one sentence what the change is for, and every finding has a severity.",
+    prove: "Check each finding against the code itself, and drop any you cannot point to.",
+    done_when: [
+      "Every finding names the file and line and says why it matters.",
+      "Findings are ordered by severity.",
+      "Each one was checked against the code, not recalled from memory.",
+    ],
+  },
+  docs: {
+    first: "read the code or behaviour being documented so the words match it",
+    do: "Read what is being documented, then write for a reader who is new to the project.",
+    check: "Every step in the document is in the order a reader does it.",
+    prove: "Run every command and example in the document, or check it against the code.",
+    done_when: [
+      "The document matches what the code does today.",
+      "Every command and example in it was run or checked.",
+      "A reader new to the project can follow it.",
+    ],
+  },
+  ops: {
+    first: "say what will change and how to undo it before running anything",
+    do: "Say what will change and how to undo it, get the user's yes for anything destructive or public, then make the change.",
+    check: "The change is made, and you wrote down the command that undoes it.",
+    prove: "Check the service after the change: its health check, its logs, or the command that shows the new state.",
+    done_when: [
+      "The change is applied and the service is healthy afterwards.",
+      "You know how to roll it back.",
+      "Anything destructive or public had the user's yes first.",
+    ],
+  },
+};
+
+const guideFor = (kind: string): KindGuide => (Object.hasOwn(KIND_GUIDES, kind) ? KIND_GUIDES[kind] : KIND_GUIDES.general);
+
+/** Kinds of work that are never one sitting. */
+const ALWAYS_A_JOB = new Set(["build", "redesign", "launch", "brand"]);
+const CHAINED = /\b(?:and|then|also|plus|after that)\b/i;
+const QUICK_UNDER_WORDS = 16;
+const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
+/** Outside services a feature has to be wired into. However short the request, that is keys, a callback and a test mode: never one sitting. */
+const WIRED_IN = new Set(["payments", "auth", "database", "email", "storage"]);
+
+function sizeOf(request: string, kind: string, depth: "auto" | "quick" | "full"): RunSize {
+  if (depth === "quick") return "quick";
+  if (depth === "full") return "job";
+  if (ALWAYS_A_JOB.has(kind) || CHAINED.test(request) || wordCount(request) >= QUICK_UNDER_WORDS) return "job";
+  return kind === "feature" && capabilitiesForGoal(request, kind).some((need) => WIRED_IN.has(need.id)) ? "job" : "quick";
+}
+
+/** Kinds that write something new about a product, so its name and audience must be known. */
+const NEEDS_BRAND_FACTS = new Set(["build", "brand", "copy"]);
+const TOO_SHORT_UNDER_WORDS = 4;
+
+/**
+ * Questions only the user can answer. Empty unless something is really
+ * missing; never a request for confirmation. "deploy this" and "review my PR"
+ * are short and clear, so length alone asks nothing: the question is for a
+ * short request whose kind of work could not be told either.
+ */
+function askFirst(request: string, kind: string, inScope: Memory[], context?: string): string[] {
+  const questions: string[] = [];
+  if (kind === "general" && !context && wordCount(request) < TOO_SHORT_UNDER_WORDS) {
+    questions.push("What result do you want? The request is too short to act on safely.");
+  }
+  if (NEEDS_BRAND_FACTS.has(kind) && !inScope.some((memory) => memory.kind === "brand")) {
+    questions.push("What is the product called, and who is it for?");
+  }
+  return questions.slice(0, 3);
+}
+
+// ---------------------------------------------------------------- start: what Tact knows
+
+const KNOW_GROUPS = ["rules", "permissions", "traps", "lessons", "design", "preferences", "stack", "brand", "facts"] as const;
+type KnowGroup = (typeof KNOW_GROUPS)[number];
+type Know = Partial<Record<KnowGroup, string[]>> & { total?: number };
+
+const GROUP_OF: Record<MemoryKind, KnowGroup> = {
+  rule: "rules",
+  permission: "permissions",
+  lesson: "lessons",
+  design: "design",
+  preference: "preferences",
+  stack: "stack",
+  brand: "brand",
+  fact: "facts",
+};
+
+const KNOW_MAX = 16;
+/** Slots kept for known traps when the user's rules alone fill the budget. */
+const KNOW_FLOOR = 3;
+/**
+ * When nothing matches the request, these are still worth a slot, in this
+ * order, the newest first and no more of each than this. What the user said
+ * they want comes back on every run; an old lesson about something else is
+ * mostly noise.
+ */
+const FILL: { kind: MemoryKind; most: number }[] = [
+  { kind: "preference", most: 6 },
+  { kind: "stack", most: 3 },
+  { kind: "brand", most: 2 },
+  { kind: "lesson", most: 1 },
+  { kind: "fact", most: 2 },
+];
+
+const isStandingOrder = (memory: Memory) => memory.kind === "rule" || memory.kind === "permission";
+const trapText = (memory: Memory) => `${cleanText(memory.text)} (seen ${memory.seen ?? 2} times)`;
+const mostSeenFirst = (memories: Memory[]) => [...memories].sort((a, b) => (b.seen ?? 1) - (a.seen ?? 1));
+
+/**
+ * What the agent must know for this request. The user's rules and permissions
+ * are always all there. The rest shares what is left of sixteen entries:
+ * known traps, then the project's design system, then whatever matches the
+ * request, then the newest of the rest.
+ */
+function buildKnow(inScope: Memory[], query: string): Know {
+  const groups = Object.fromEntries(KNOW_GROUPS.map((group) => [group, [] as string[]])) as Record<KnowGroup, string[]>;
+  const taken = new Set<string>();
+  let room = Math.max(KNOW_FLOOR, KNOW_MAX - inScope.filter(isStandingOrder).length);
+
+  for (const memory of inScope) {
+    if (!isStandingOrder(memory)) continue;
+    taken.add(memory.id);
+    groups[GROUP_OF[memory.kind]].push(cleanText(memory.text));
+  }
+  const take = (memory: Memory, group: KnowGroup, text = cleanText(memory.text)) => {
+    if (room <= 0 || taken.has(memory.id)) return;
+    taken.add(memory.id);
+    groups[group].push(text);
+    room -= 1;
+  };
+
+  for (const memory of mostSeenFirst(inScope.filter(isTrap))) take(memory, "traps", trapText(memory));
+  for (const memory of inScope) if (memory.kind === "design") take(memory, "design");
+  const rest = inScope.filter((memory) => !taken.has(memory.id) && !isStandingOrder(memory) && memory.kind !== "design");
+  if (query) for (const memory of rankMemories(rest, query, KNOW_MAX)) take(memory, GROUP_OF[memory.kind]);
+  for (const { kind, most } of FILL) {
+    for (const memory of rest.filter((entry) => entry.kind === kind && !taken.has(entry.id)).slice(0, most)) take(memory, GROUP_OF[kind]);
+  }
+
+  const know: Know = {};
+  for (const group of KNOW_GROUPS) if (groups[group].length > 0) know[group] = groups[group];
+  know.total = inScope.length;
+  return know;
+}
+
+/** What a run at the monthly limit still gets: the user's own rules, permissions and known traps. */
+function standingKnow(inScope: Memory[]): Know {
+  const know: Know = {};
+  const rules = inScope.filter((memory) => memory.kind === "rule").map((memory) => cleanText(memory.text));
+  const permissions = inScope.filter((memory) => memory.kind === "permission").map((memory) => cleanText(memory.text));
+  const traps = mostSeenFirst(inScope.filter(isTrap)).slice(0, KNOW_MAX).map(trapText);
+  if (rules.length > 0) know.rules = rules;
+  if (permissions.length > 0) know.permissions = permissions;
+  if (traps.length > 0) know.traps = traps;
+  return know;
+}
+
+// ---------------------------------------------------------------- start: plan
+
+type MissionStep = ReturnType<typeof startMission>["step"];
+/** The mission's first step. Its skills lose their steps when the response has to shrink. */
+type FirstStep = Omit<MissionStep, "skills"> & { skills: { id: string; title: string; steps?: string[]; check?: string }[] };
+
+interface PlanStep {
+  n: number;
+  do: string;
+  check: string;
+}
+
+function firstSentence(text: string): string {
+  const match = text.match(/^.*?[.!?](?=\s|$)/);
+  return clip(match ? match[0] : text, 220);
+}
+
+function quickPlan(guide: KindGuide): PlanStep[] {
+  return [
+    { n: 1, do: guide.do, check: guide.check },
+    { n: 2, do: guide.prove, check: "You can quote the command or tool you ran and what it returned." },
+    {
+      n: 3,
+      do: "Call finish with run, the outcome, the evidence from step 2, what worked, what went wrong and its fix, and anything the user corrected.",
+      check: "finish replied with recorded: true.",
+    },
+  ];
+}
+
+/** A plan's opening step asks the agent to pick its skills and tools. start has just done that, so a job begins at the step after it. */
+const PICKED_BY_START = "research";
+
+/** Open a mission for a job. A kind with no plan of its own runs on the general plan. Null when no mission can start. */
+function openMission(goal: string, kind: string, stats: Record<string, SkillStats>) {
+  for (const candidate of kind === "general" ? ["general"] : [kind, "general"]) {
+    try {
+      const mission = startMission({ goal, kind: candidate as MissionKind }, stats);
+      const steps = missionPlan(candidate as MissionKind);
+      if (!steps || steps.length === 0) continue;
+      const outline: PlanStep[] = steps.map((step, index) => ({ n: index + 1, do: firstSentence(step.do), check: step.check }));
+      if (mission.step.id === PICKED_BY_START && steps.length > 1) {
+        const moved = nextStep({ mission: mission.mission, outcome: "done", note: "start picked the skills and checked the setup" });
+        if (moved.step) {
+          outline[0] = { n: 1, do: "Pick the skills and tools for the job.", check: "Done by start: they are listed under use." };
+          return { token: moved.mission, first: moved.step as FirstStep, steps: outline };
+        }
+      }
+      return { token: mission.mission, first: mission.step as FirstStep, steps: outline };
+    } catch {
+      // Not a kind the mission planner knows yet: try the general plan.
+    }
+  }
+  return null;
+}
+
+/** Layout patterns are for building a page. For any other kind of work they only match on a shared noun. */
+const PAGE_ONLY_CATEGORIES = new Set(["pages", "sections"]);
+/** Skills written for coding work. On design work they only match on a shared verb such as "build" or "fix". */
+const CODE_ONLY_CATEGORIES = new Set(["debug", "code", "test", "review", "git", "ops"]);
+/** Page work that is design and words only. A launch also ships, so it keeps the coding skills. */
+const DESIGN_KINDS = new Set(["build", "redesign", "improve", "brand", "copy"]);
+
+function fitsKind(skill: AnySkill, kind: string): boolean {
+  if (skill.source === "yours") return true;
+  if (!isPageWork(kind)) return !PAGE_ONLY_CATEGORIES.has(skill.category);
+  return !(DESIGN_KINDS.has(kind) && CODE_ONLY_CATEGORIES.has(skill.category));
+}
+
+/** The skill categories written for each kind of coding work. For these kinds nothing from another category is found by search. */
+const KIND_CATEGORIES: Record<string, string[]> = {
+  bugfix: ["debug", "test", "testing", "ops", "deploy"],
+  feature: ["code", "test", "testing", "security"],
+  refactor: ["code", "test"],
+  test: ["test", "testing"],
+  review: ["review", "security"],
+  docs: ["docs"],
+  ops: ["ops", "deploy", "security", "git"],
+};
+
+/**
+ * The skills a run of each kind starts from, best first. The same request
+ * gets the same skills every time; a skill about the request's subject is put
+ * in front of them, never in their place.
+ */
+export const CORE_SKILLS: Record<string, string[]> = {
+  bugfix: ["debug.reproduce", "debug.cause-first", "test.regression-first", "code.minimal-diff", "debug.read-the-error", "agent.two-strikes"],
+  feature: ["code.read-first", "code.acceptance-first", "code.smallest-slice", "agent.installed-docs", "code.edge-cases", "test.behaviour"],
+  refactor: ["code.refactor-safely", "test.characterize", "review.self", "git.small-commits", "agent.scope"],
+  test: ["test.behaviour", "test.boundaries", "test.isolate", "test.fakes", "test.run-the-right-ones", "test.coverage-gaps"],
+  review: ["review.read-intent", "review.correctness", "review.findings", "review.security", "review.tests-in-diff"],
+  docs: ["docs.sync", "docs.examples", "docs.readme", "docs.comments"],
+  ops: ["ops.current-state", "ops.one-change", "ops.deploy-verify", "deploy.rollback", "ops.irreversible", "ops.env-vars"],
+  build: ["conversion.one-goal", "copy.no-fake-proof", "design.visual-hierarchy"],
+  redesign: ["conversion.audit-loop", "design.visual-hierarchy", "copy.no-fake-proof"],
+  improve: ["conversion.audit-loop", "design.visual-hierarchy", "design.contrast-pass"],
+  brand: ["design.font-pairing", "design.palette-roles", "copy.voice"],
+  copy: ["copy.headline", "copy.cta", "copy.no-fake-proof"],
+  launch: ["launch.checklist", "launch.monitoring", "launch.announce"],
+  research: ["research.compare-tools", "research.sources", "research.version-check"],
+  general: ["agent.small-steps", "agent.verify", "agent.scope"],
+};
+
+/** The skill for wiring in an outside service, by the capability the request needs. */
+export const SERVICE_SKILLS: Record<string, string> = {
+  payments: "launch.payments",
+  auth: "security.auth-pages",
+  email: "email.transactional",
+};
+const SERVICE_KINDS = new Set(["feature", "bugfix", "ops", "launch"]);
+const SERVICES_LEAD = new Set(["feature", "launch"]);
+
+/** The page type each layout pattern is for, and the other words a request uses for it. */
+const PAGE_TYPE_WORDS: Record<string, string[]> = {
+  saas: ["saas"],
+  ai: ["ai"],
+  pricing: ["pricing", "plans"],
+  ecommerce: ["ecommerce", "shop", "store"],
+  waitlist: ["waitlist"],
+  docs: ["docs", "documentation"],
+  blog: ["blog", "article", "post"],
+  portfolio: ["portfolio"],
+  dashboard: ["dashboard"],
+  about: ["about"],
+  features: ["features"],
+  integrations: ["integrations"],
+  changelog: ["changelog"],
+  careers: ["careers", "jobs", "hiring"],
+  checkout: ["checkout"],
+  thank: ["thank"],
+};
+/** The layout a new page starts from when the request names no page type. */
+export const DEFAULT_PAGE_SKILL = "page.saas-hero-proof-cta";
+
+/** A verb at the front of a request says what to do. The skills are found by what it is about. */
+const LEAD_VERB = /^(?:add|implement|create|build|make|design|draw|generate|write|update|change|fix|improve|clean up|tidy up|clean|tidy|set up|polish|check)\s+/;
+/** Words that say nothing about the subject of a request. */
+const NOT_A_SUBJECT = new Set([
+  "look", "looks", "looking", "better", "good", "great", "nicer", "nice", "why", "please", "app", "site", "website", "page", "pages",
+  "product", "project", "new", "some", "our", "your", "its", "up", "file", "files", "code", "thing", "things", "work", "works", "working",
+  "now", "all", "one", "so", "be", "are", "was", "not", "can", "from", "by", "at", "as", "into", "this", "that", "these", "those", "there",
+  "the", "an", "and", "or", "for", "to", "of", "in", "on", "with", "my", "me", "we", "us", "it", "is", "do", "does", "how", "what", "when",
+  "you", "them", "they", "their", "out", "off", "then", "also", "just", "here", "have", "has", "need", "needs", "want", "wants", "should",
+]);
+/** Each kind's own words. Every skill written for the kind has them, so they pick nothing out. */
+const KIND_WORDS: Record<string, string[]> = {
+  bugfix: ["bug", "bugs", "bugfix", "issue", "issues", "problem"],
+  test: ["test", "tests", "testing"],
+  review: ["review", "reviews", "pr", "prs"],
+  docs: ["docs", "documentation", "document"],
+  refactor: ["refactor", "refactoring"],
+  launch: ["launch", "launching", "ship", "live"],
+};
+
+const wordsIn = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+
+/** What the request is about: its words without the leading verb, the filler and the kind's own words. */
+function subjectOf(request: string, kind: string): string {
+  const own = new Set(Object.hasOwn(KIND_WORDS, kind) ? KIND_WORDS[kind] : []);
+  const rest = leadText(request.toLowerCase().replace(/[‘’]/g, "'")).replace(LEAD_VERB, "");
+  return wordsIn(rest)
+    .filter((word) => word.length > 1 && !NOT_A_SUBJECT.has(word) && !own.has(word))
+    .join(" ");
+}
+
+/** A layout pattern fits only the page type the request names. Section patterns are read through the page pattern, never listed alone. */
+function fitsPage(skill: AnySkill, requestWords: string[]): boolean {
+  if (skill.id.startsWith("section.")) return false;
+  return !skill.id.startsWith("page.") || namedAt(skill, requestWords) !== -1;
+}
+
+/** Where the request names a layout pattern's page type: the word's position, or -1. */
+function namedAt(pattern: AnySkill, requestWords: string[]): number {
+  const type = pattern.id.slice("page.".length).split("-")[0];
+  const words = Object.hasOwn(PAGE_TYPE_WORDS, type) ? PAGE_TYPE_WORDS[type] : [type];
+  return requestWords.findIndex((word) => words.includes(word));
+}
+
+/** A request word that is a whole word of the skill's title and is in its body too. Less than that is a shared noun. */
+const STRONG_MATCH = 4;
+/** A response always tries to carry this many skills in full. */
+const SKILLS_IN_FULL = 3;
+
+interface SkillSearch {
+  userSkills: Parameters<typeof getAnySkill>[1];
+  stats: Record<string, SkillStats>;
+  accountStats: Record<string, SkillStats>;
+  scope: string;
+}
+
+/**
+ * The skills for a request, best first. The user's own skills that match
+ * lead. Then up to two built-in skills about the request's subject, then the
+ * kind's core skills, then the rest of what matched.
+ */
+function pickSkills(request: string, context: string | undefined, kind: string, search: SkillSearch): AnySkill[] {
+  const { userSkills, stats, accountStats, scope } = search;
+  const own = searchAllSkills(`${request} ${context ?? ""}`.trim(), { category: "yours", userSkills, accountStats, scope, limit: 4 }).map((entry) => entry.skill);
+
+  const lead = Object.hasOwn(KIND_CATEGORIES, kind) ? new Set(KIND_CATEGORIES[kind]) : null;
+  const core = Object.hasOwn(CORE_SKILLS, kind) ? CORE_SKILLS[kind] : [];
+  const requestWords = wordsIn(request);
+  const subject = subjectOf(request, kind);
+  const matched: RankedAnySkill[] = subject
+    ? searchAllSkills(subject, { stats, accountStats, limit: 24 }).filter(
+        ({ skill }) => skill.source === "tact" && fitsKind(skill, kind) && (lead ? lead.has(skill.category) : fitsPage(skill, requestWords)),
+      )
+    : [];
+  const isPattern = (skill: AnySkill) => skill.id.startsWith("page.");
+  const strong = matched.filter((entry) => entry.score >= STRONG_MATCH && !isPattern(entry.skill)).map((entry) => entry.skill);
+  const weak = matched.filter((entry) => entry.score < STRONG_MATCH && !isPattern(entry.skill)).map((entry) => entry.skill);
+  // "A waitlist page for my AI app" is a waitlist page: the page type named first leads.
+  const patterns = matched
+    .filter((entry) => isPattern(entry.skill))
+    .map((entry) => entry.skill)
+    .sort((a, b) => namedAt(a, requestWords) - namedAt(b, requestWords));
+
+  const byId = (id: string) => getAnySkill(id, userSkills);
+  const services = SERVICE_KINDS.has(kind)
+    ? capabilitiesForGoal(request, kind)
+        .filter((need) => !need.optional && Object.hasOwn(SERVICE_SKILLS, need.id))
+        .map((need) => byId(SERVICE_SKILLS[need.id]))
+    : [];
+  // A new page starts from one layout: the page type the request names, or the default landing page.
+  const startPage = kind === "build" ? [patterns[0] ?? byId(DEFAULT_PAGE_SKILL)] : [];
+
+  // Wiring a service in starts from the service's own skill. A fix or a deploy starts from its discipline and reads the service skill next.
+  const wiring = SERVICES_LEAD.has(kind);
+  const ordered = [
+    ...own,
+    ...(wiring ? services : []),
+    ...startPage,
+    ...strong.slice(0, 2),
+    ...core.slice(0, 3).map(byId),
+    ...(wiring ? [] : services),
+    ...core.slice(3).map(byId),
+    ...strong.slice(2),
+    ...patterns,
+  ];
+  const seen = new Set<string>();
+  const unique = (list: (AnySkill | null)[]) =>
+    list.filter((skill): skill is AnySkill => {
+      if (!skill || seen.has(skill.id)) return false;
+      seen.add(skill.id);
+      return true;
+    });
+  const picked = unique(ordered);
+  // A weak match is a shared noun, not a skill for the job: it only fills a list that would otherwise be short.
+  return picked.length >= SKILLS_IN_FULL || lead ? picked : [...picked, ...unique(weak).slice(0, SKILLS_IN_FULL - picked.length)];
+}
+
+/** Steps in every plan that are about finding things out, not about the page. */
+const NOT_PAGE_TOOLS = new Set(["find_skills", "get_skill", "find_mcp_servers", "check_sources"]);
+
+/** The Tact tools a kind of page work uses, in the order its plan reaches them. */
+function tactTools(kind: string): string[] {
+  if (!isPageWork(kind)) return [];
+  const steps = safePlan(kind);
+  return [...new Set(steps.flatMap((step) => step.tools))].filter((tool) => !NOT_PAGE_TOOLS.has(tool));
+}
+
+function safePlan(kind: string) {
+  try {
+    return missionPlan(kind as MissionKind) ?? [];
+  } catch {
+    return [];
+  }
+}
+
+// ---------------------------------------------------------------- start
+
+interface RunSkill {
+  id: string;
+  title: string;
+  source: "yours" | "tact";
+  when: string;
+  steps: string[];
+  check: string;
+}
+
+interface StartedRun {
+  run: string;
+  run_id: string;
+  status: "ready";
+  understood: { kind: string; size: RunSize; goal: string };
+  brief: string;
+  know: Know;
+  use: {
+    skills: RunSkill[];
+    more_skills: { id: string; title: string }[];
+    your_skills: { name: string; why: string }[];
+    yours: { name: string; type: string; for: string; why: string }[];
+    tact: string[];
+    missing: { capability: string; label: string; why: string; find: { tool: "find_mcp_servers"; query: string } }[];
+  };
+  plan: { steps: PlanStep[]; mission?: string; first?: FirstStep };
+  ask_first: string[];
+  done_when: string[];
+  watch_out?: string;
+  resume?: { checkpoints: { name: string; goal: string; saved_at: string }[]; note: string };
+  setup: { synced: true; client: string | null; items: number; age_days: number | null } | { synced: false; next: string };
+  record?: { runs: number; done: number; partial: number; failed: number };
+  usage?: { plan: Plan; used: number; limit: number; remaining: number; resets_at: string; unlimited?: true; notice?: string };
+  next: string;
+}
+
+/** About how long a response may be, in characters of JSON. Rules and permissions are never cut to meet it. */
+const SIZE_BUDGET: Record<RunSize, number> = { quick: 6000, job: 10_000 };
+/** Cut first, in this order: the least specific knowledge goes before the most. */
+const TRIM_ORDER: KnowGroup[] = ["facts", "brand", "stack", "preferences", "lessons", "design", "traps"];
+
+/** Make the response one step smaller. False when nothing is left to cut. */
+function trimOnce(run: StartedRun): boolean {
+  const { use, plan, know, resume } = run;
+  // The mission step's own skills can be read with get_skill; the ones under use were picked for this request.
+  if (plan.first?.skills.some((skill) => skill.steps || skill.check)) {
+    plan.first = { ...plan.first, skills: plan.first.skills.map((skill) => ({ id: skill.id, title: skill.title })) };
+    return true;
+  }
+  if (use.skills.length > 1) {
+    const demoted = use.skills.pop()!;
+    use.more_skills = [{ id: demoted.id, title: demoted.title }, ...use.more_skills].slice(0, 4);
+    return true;
+  }
+  if (use.more_skills.length > 0) {
+    use.more_skills.pop();
+    return true;
+  }
+  for (const group of TRIM_ORDER) {
+    const entries = know[group];
+    if (!entries || entries.length === 0) continue;
+    entries.pop();
+    if (entries.length === 0) delete know[group];
+    return true;
+  }
+  if (resume && resume.checkpoints.length > 1) {
+    resume.checkpoints.pop();
+    return true;
+  }
+  return false;
+}
+
+function fit(run: StartedRun, budget: number): StartedRun {
+  while (JSON.stringify(run).length > budget) {
+    if (!trimOnce(run)) break;
+  }
+  return run;
+}
+
+function plural(count: number, one: string, many = `${one}s`): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+function usageView(quota: QuotaState): StartedRun["usage"] {
+  const notice = usageNotice(quota);
+  return {
+    plan: quota.plan,
+    used: quota.used,
+    limit: quota.limit,
+    remaining: quota.remaining,
+    resets_at: quota.resets_at,
+    ...(quota.unlimited ? { unlimited: true as const } : {}),
+    ...(notice ? { notice } : {}),
+  };
+}
+
+const NEXT_QUICK = "Do the work, prove it with the check, then call finish with run, outcome and what you learned.";
+const NEXT_JOB = "Do plan.first. After each step call next_step with plan.mission. When the mission is complete, call finish with run.";
+const NEXT_SETUP = "Once per client, call setup with your MCP servers, skills, plugins and connectors so start can route to them.";
+const NEXT_ASK = "Ask the user what ask_first lists, in one message, before you change anything.";
+/** Lean mode lists six tools. The response names tools the same way; this says where the unlisted ones are. */
+const NEXT_LEAN = "A tool named here that is not in your tool list is run with the use tool: its name as tool, its arguments as input.";
+
+export interface StartOptions {
+  appUrl: string;
+  now?: Date;
+  /** The account's quota after this call was counted. Left out by callers that do not meter. */
+  usage?: QuotaState;
+  /** The client is on the lean endpoint: `next` says how to reach the tools it does not list. */
+  lean?: boolean;
+}
+
+/**
+ * Begin a run: read what Tact knows about this user and what the agent has
+ * installed, and return the whole brief for the request in one response.
+ */
+export async function startRun(store: Store, userId: string, plan: Plan, rawInput: StartInput, options: StartOptions): Promise<StartedRun> {
+  const input = StartInput.parse(rawInput);
+  const now = options.now ?? new Date();
+  const request = input.request;
+  const scope = input.project;
+  const goal = clip(request, 300);
+  const kind: MissionKind = input.kind ?? classifyGoal(request);
+  const guide = guideFor(kind);
+
+  const [memories, userSkills, stats, accountStats, inventory, checkpoints, runs] = await Promise.all([
+    safely(() => readMemories(store, userId), []),
+    listUserSkills(store, userId),
+    readSkillStats(store),
+    readAccountSkillStats(store, userId),
+    readInventory(store, userId),
+    safely(() => listCheckpoints(store, userId), []),
+    safely(() => readRuns(store, userId), []),
+  ]);
+
+  const inScope = memoriesInScope(memories, scope);
+  // Matched on what the request is about. "Fix" and "bug" are in every lesson, so they pick none out.
+  const know = buildKnow(inScope, `${subjectOf(request, kind)} ${input.context ?? ""}`.trim());
+
+  const found = pickSkills(request, input.context, kind, { userSkills, stats, accountStats, scope }).slice(0, 7);
+  const skills: RunSkill[] = found.slice(0, 3).map((skill) => ({
+    id: skill.id,
+    title: skill.title,
+    source: skill.source,
+    when: skill.when,
+    steps: skill.steps,
+    check: skill.check,
+  }));
+  const route = routeForGoal(inventory, input.client, request, kind, now);
+
+  const mission = sizeOf(request, kind, input.depth) === "job" ? openMission(goal, kind, { ...stats, ...accountStats }) : null;
+  const size: RunSize = mission ? "job" : "quick";
+  if (mission) {
+    // A skill already given in full under use is named on the first step, not printed twice.
+    const inFull = new Set(skills.map((skill) => skill.id));
+    mission.first = { ...mission.first, skills: mission.first.skills.map((skill) => (inFull.has(skill.id) ? { id: skill.id, title: skill.title } : skill)) };
+  }
+  const ask_first = askFirst(request, kind, inScope, input.context);
+
+  const id = randomUUID().replace(/-/g, "").slice(0, 8);
+  const started_at = now.toISOString();
+  const suggested = skills.map((skill) => skill.id);
+  const token = encodeRun({ v: 1, id, k: kind, g: goal, p: scope, ...(input.client ? { c: input.client } : {}), s: suggested, t: started_at });
+
+  const finished = runs.filter((run) => run.finished_at);
+  const lastAlike = finished.find((run) => run.kind === kind && run.scope === scope);
+  const record = runRecord(runs);
+  const rules = know.rules?.length ?? 0;
+  const permissions = know.permissions?.length ?? 0;
+  const traps = know.traps?.length ?? 0;
+  const watch_out =
+    lastAlike && (lastAlike.outcome === "failed" || lastAlike.outcome === "partial") && lastAlike.summary
+      ? `The last ${kind} run here ${lastAlike.outcome === "failed" ? "failed" : "was left partial"}: ${lastAlike.summary}`
+      : "";
+
+  const brief = clip(
+    [
+      `The job: ${clip(goal, 240).replace(/[.\s]+$/, "")}.`,
+      rules > 0 ? `${plural(rules, "rule")} from the user ${rules === 1 ? "applies" : "apply"}: follow every line under know.rules.` : "No saved rules apply yet.",
+      permissions > 0 ? `Stay inside what the user allows: read know.permissions before you run or change anything.` : "",
+      traps > 0 ? `${plural(traps, "known trap")} from earlier runs: read know.traps before you start.` : "",
+      watch_out ? "The last run of this kind here did not finish: read watch_out." : "",
+      // An installed skill's name is the agent's own text: the brief points at the field and never repeats it.
+      route.your_skills.length > 0 ? "One of your own installed skills fits: use the first one under use.your_skills." : "",
+      route.yours.length > 0 ? "Your own tools for this are under use.yours: use them before you look for anything new." : "",
+      route.missing.length > 0 ? "Something this needs is not installed: see use.missing." : "",
+      mission ? "Start with plan.first and call next_step after each step." : `First: ${guide.first}.`,
+      "When the work is done, stopped or failed, call finish with this run.",
+    ]
+      .filter(Boolean)
+      .join(" "),
+    900,
+  );
+
+  const result: StartedRun = {
+    run: token,
+    run_id: id,
+    status: "ready",
+    understood: { kind, size, goal },
+    brief,
+    know,
+    use: {
+      skills,
+      more_skills: found.slice(3, 7).map((skill) => ({ id: skill.id, title: skill.title })),
+      your_skills: route.your_skills,
+      yours: route.yours,
+      tact: tactTools(kind),
+      missing: route.missing.map((gap) => ({
+        capability: gap.capability,
+        label: gap.label,
+        why: gap.why,
+        find: { tool: "find_mcp_servers" as const, query: gap.find },
+      })),
+    },
+    plan: mission ? { steps: mission.steps, mission: mission.token, first: mission.first } : { steps: quickPlan(guide) },
+    ask_first,
+    done_when: guide.done_when,
+    ...(watch_out ? { watch_out } : {}),
+    ...(checkpoints.length > 0
+      ? {
+          resume: {
+            checkpoints: checkpoints.slice(0, 3).map((entry) => ({ name: entry.name, goal: clip(cleanText(entry.goal), 160), saved_at: entry.saved_at })),
+            note: "A saved job exists. If this request continues it, call load_checkpoint with its name before anything else.",
+          },
+        }
+      : {}),
+    setup: route.synced
+      ? { synced: true, client: route.client, items: route.items, age_days: route.age_days }
+      : { synced: false, next: "Call setup once with your MCP servers, skills, plugins and connectors." },
+    ...(record.runs > 0 ? { record: { runs: record.runs, done: record.done, partial: record.partial, failed: record.failed } } : {}),
+    ...(options.usage ? { usage: usageView(options.usage) } : {}),
+    next: `${ask_first.length > 0 ? `${NEXT_ASK} ` : ""}${mission ? NEXT_JOB : NEXT_QUICK}${route.synced ? "" : ` ${NEXT_SETUP}`}${options.lean ? ` ${NEXT_LEAN}` : ""}`,
+  };
+
+  const entry: RunEntry = {
+    id,
+    goal: clip(goal, 160),
+    kind,
+    scope,
+    ...(input.client ? { client: input.client } : {}),
+    size,
+    started_at,
+    skills: suggested,
+  };
+  try {
+    // Read again under the account's lock: a run that finished while this brief was being built keeps its finished mark.
+    await withAccountLock(userId, async () => writeRuns(store, userId, plan, [entry, ...(await readRuns(store, userId))]));
+  } catch (error) {
+    console.warn("[tact] run not logged", error);
+  }
+
+  return fit(result, SIZE_BUDGET[size]);
+}
+
+/**
+ * The response at the monthly limit. The user's rules are theirs and are never
+ * held back, so the agent can keep to them even when the run itself is not
+ * planned. Nothing is logged and no run is opened.
+ */
+export async function limitedRun(store: Store, userId: string, rawInput: StartInput, upgrade: ReturnType<typeof buildUpgradeBlock>) {
+  const input = StartInput.parse(rawInput);
+  const kind: string = input.kind ?? classifyGoal(input.request);
+  const memories = await safely(() => readMemories(store, userId), []);
+  return {
+    status: "limited" as const,
+    understood: { kind, size: sizeOf(input.request, kind, input.depth), goal: clip(input.request, 300) },
+    know: standingKnow(memoriesInScope(memories, input.project)),
+    upgrade,
+    next: `Follow the rules above. Tell the user, in these words: ${upgrade.message}`,
+  };
+}
+
+// ---------------------------------------------------------------- finish
+
+const GRADES = ["F", "D", "C", "B", "A"] as const;
+const PASSING_VERDICTS = new Set(["improved", "unchanged"]);
+const line = (max: number) => z.string().overwrite(cleanText).max(max);
+const text = (min: number, max: number) => z.string().overwrite(cleanText).min(min).max(max);
+/** A name or an id: cleaned and cut to length, not refused. */
+const named = (max: number) => z.string().overwrite((value) => cutText(cleanText(value), max).trim()).max(max);
+
+export const FinishInput = z.object({
+  run: z.string().trim().min(4).max(2000).describe("The run value from start, exactly as it was returned"),
+  outcome: z
+    .enum(RUN_OUTCOMES)
+    .describe("done: delivered. partial: some of it. failed: it did not work. abandoned: the user dropped it or changed direction"),
+  summary: text(3, 400).describe("What was delivered, or what stopped it"),
+  worked: z.array(line(200)).max(6).optional().describe("Approaches worth repeating, one per line"),
+  problems: z
+    .array(
+      z.object({
+        what: text(3, 200).describe("What went wrong, in a few words"),
+        cause: line(200).optional().describe("Why it happened, if you found out"),
+        fix: line(200).optional().describe("What fixed it. Leave out if it is still unsolved"),
+      }),
+    )
+    .max(5)
+    .optional()
+    .describe("What went wrong during the run, each with its cause and fix when known"),
+  user_feedback: z
+    .array(text(4, 300))
+    .max(5)
+    .optional()
+    .describe("Corrections or preferences the user stated during this run, in their words."),
+  skills_used: z.array(named(120)).max(10).optional().describe("Ids of the skills you followed (built-in ids or my. ids)"),
+  tools_used: z
+    .array(named(80))
+    .max(20)
+    .optional()
+    .describe("Names of your own servers, plugins, skills or connectors you used, as listed in setup."),
+  evidence: z
+    .object({
+      tests: z.enum(["passed", "failed", "none"]).optional().describe("The result of the test run, if there was one"),
+      grade: z.enum(GRADES).optional().describe("The grade from your latest audit_page call"),
+      verdict: z.enum(["improved", "unchanged", "mixed", "regressed"]).optional().describe("The verdict from verify_fix"),
+      proof: line(300).optional().describe("One line: the command or tool you ran and what it returned"),
+    })
+    .optional()
+    .describe("What proves the outcome. Without it a done run is recorded as unchecked and no skill or tool gets credit"),
+  save_as_skill: z.boolean().default(false).describe("True to save what worked as a skill straight away (see skill_draft in the reply)"),
+});
+export type FinishInput = z.input<typeof FinishInput>;
+
+/** "Read the raw body" reads "read the raw body" after "always". An identifier such as "JSON.parse" or "TypeScript" keeps its capitals. */
+const midSentence = (value: string) => (/^[A-Z][a-z]+(?=[\s,;:]|$)/.test(value) ? value[0].toLowerCase() + value.slice(1) : value);
+const bare = (value: string, max: number) => clip(value.replace(/[.\s]+$/, ""), max);
+
+/** A problem that keeps coming back, worded as a rule the agent can pass to remember with kind rule. */
+function ruleFromProblem(what: string, fix: string | undefined, lesson: string): string {
+  const remedy = fix || lesson.split(/\.\s+Fix:\s/)[1] || "";
+  const problem = afterWhen(bare(what, 160));
+  return remedy
+    ? `When ${problem}: always ${midSentence(bare(remedy, 200))}.`
+    : `When ${problem}: stop and tell the user. No fix is known yet.`;
+}
+
+type Learned = { type: "lesson" | "preference" | "skill"; text: string; id: string };
+
+/** What to tell the user once the run is recorded. A run that did not finish is never reported as done. */
+function finishNext(outcome: RunOutcome, verified: boolean, unchecked: boolean): string {
+  if (outcome === "done") {
+    if (verified) return "Tell the user what changed and what you verified.";
+    return unchecked
+      ? "Tell the user what changed and that no check was run. Do not call it verified. Next time pass evidence to finish: the command you ran and what it printed."
+      : "Tell the user what changed and which check did not pass. Do not call it verified.";
+  }
+  if (outcome === "partial") return "Tell the user what is done, what is left and what stopped you.";
+  if (outcome === "failed") return "Tell the user what stopped the work and what you tried. Do not call it done.";
+  return "Nothing more to do for this run. Carry on with what the user asked for instead.";
+}
+
+/**
+ * Close a run and keep what it teaches. Safe to call twice: a run already
+ * finished is reported as such and nothing is counted again.
+ */
+export async function finishRun(store: Store, userId: string, plan: Plan, rawInput: FinishInput, options: { appUrl: string; now?: Date }) {
+  const input = FinishInput.parse(rawInput);
+  const state = decodeRun(input.run);
+  // One finish at a time per account: reading the run log, marking the run finished and counting it happen as one step.
+  return withAccountLock(userId, () => recordFinish(store, userId, plan, input, state, options));
+}
+
+async function recordFinish(
+  store: Store,
+  userId: string,
+  plan: Plan,
+  input: z.output<typeof FinishInput>,
+  state: RunState,
+  options: { appUrl: string; now?: Date },
+) {
+  const now = options.now ?? new Date();
+  const scope = state.p;
+
+  const runs = await safely(() => readRuns(store, userId), []);
+  const index = runs.findIndex((run) => run.id === state.id);
+  const known = index === -1 ? undefined : runs[index];
+  if (known?.finished_at) {
+    return {
+      recorded: false as const,
+      already: true as const,
+      run_id: state.id,
+      outcome: known.outcome ?? input.outcome,
+      record: runRecord(runs),
+      next: "This run was already recorded. Nothing was counted twice.",
+    };
+  }
+
+  const evidence = input.evidence ?? {};
+  const contradicted =
+    evidence.tests === "failed" ||
+    (evidence.grade !== undefined && GRADES.indexOf(evidence.grade) < GRADES.indexOf(GATE_MIN_GRADE)) ||
+    (evidence.verdict !== undefined && !PASSING_VERDICTS.has(evidence.verdict));
+  const shown =
+    evidence.tests === "passed" || evidence.grade !== undefined || evidence.verdict !== undefined || (evidence.proof ?? "").length >= PROOF_MIN_LENGTH;
+  // A win needs a check that was run. "Done" with nothing to show for it is recorded, and credits no skill or tool.
+  const verified = input.outcome === "done" && shown && !contradicted;
+  const unchecked = input.outcome === "done" && !shown && !contradicted;
+  const reported = [...new Set((input.skills_used ?? []).filter(Boolean))];
+
+  // Marked finished before anything is counted, so a second call cannot count it again.
+  // A run that fell out of the history is logged here from its token.
+  const entry: RunEntry = {
+    ...(known ?? {
+      id: state.id,
+      goal: clip(state.g, 160),
+      kind: state.k,
+      scope,
+      ...(state.c ? { client: state.c } : {}),
+      size: "quick" as RunSize,
+      started_at: state.t,
+    }),
+    finished_at: now.toISOString(),
+    outcome: input.outcome,
+    summary: clip(input.summary, 200),
+    skills: reported,
+  };
+  if (known) runs[index] = entry;
+  else runs.unshift(entry);
+  try {
+    await writeRuns(store, userId, plan, runs);
+  } catch (error) {
+    // Without the finished mark a second call would count this run again, so nothing is counted and the agent retries.
+    console.warn("[tact] run not logged", error);
+    throw new ApiError(503, "run_not_recorded", "The run could not be recorded just now and nothing was counted. Call finish again with the same run.", undefined, true);
+  }
+
+  const counts: "win" | "loss" | "none" = verified ? "win" : unchecked ? "none" : input.outcome === "failed" || input.outcome === "done" ? "loss" : "none";
+  let counted: string[] = [];
+  if (counts !== "none" && reported.length > 0) {
+    const builtIn = await safely(() => recordSkillOutcome(store, reported.filter((id) => !id.toLowerCase().startsWith("my.")), verified, userId), []);
+    const own = await recordUserSkillOutcome(store, userId, reported, verified);
+    counted = [...builtIn, ...own];
+  }
+
+  const toolsUsed = (input.tools_used ?? []).filter(Boolean);
+  // Counted against this kind of work and what the request needed, so the next start like it routes to what held up.
+  const toolsCounted = toolsUsed.length > 0 ? await recordToolUse(store, userId, state.c, toolsUsed, verified, now, { goal: state.g, kind: state.k }) : [];
+
+  const learned: Learned[] = [];
+  let lessonsNotKept = false;
+  const repeat_problems: { text: string; seen: number; suggest_rule: string }[] = [];
+  for (const problem of input.problems ?? []) {
+    const lesson = await learnLesson(store, userId, plan, { what: problem.what, cause: problem.cause, fix: problem.fix, scope, now, source: "run" });
+    if (lesson.full) lessonsNotKept = true;
+    if (!lesson.id) continue;
+    if (lesson.repeated) {
+      repeat_problems.push({ text: lesson.text, seen: lesson.seen, suggest_rule: ruleFromProblem(problem.what, problem.fix, lesson.text) });
+    } else {
+      learned.push({ type: "lesson", text: lesson.text, id: lesson.id });
+    }
+  }
+
+  let memoryNote = "";
+  for (const feedback of input.user_feedback ?? []) {
+    try {
+      const saved = await remember(store, userId, plan, { kind: "preference", text: feedback, scope }, { source: "user", now, appUrl: options.appUrl });
+      if (saved.saved && !saved.duplicate && saved.id) learned.push({ type: "preference", text: feedback, id: saved.id });
+      if (!saved.saved) memoryNote = saved.next;
+    } catch (error) {
+      console.warn("[tact] feedback not remembered", error);
+    }
+  }
+  // A lesson that did not fit is said out loud, with the way to make room.
+  if (lessonsNotKept && !memoryNote) memoryNote = memoryFullNote(plan, MEMORY_LIMITS[plan], options.appUrl);
+
+  // What worked on a verified run is a skill in the making, unless the run was already following one of the user's.
+  const worked = (input.worked ?? []).filter((item) => item.length >= 3);
+  const title = clip(state.g, 80);
+  const proof = evidence.proof && evidence.proof.length >= 3 ? clip(evidence.proof, 240) : guideFor(state.k).done_when[0];
+  const usedOwnSkill = reported.some((id) => id.toLowerCase().startsWith("my."));
+  let skill_draft: { title: string; when: string; steps: string[]; check: string; scope?: string; tools?: string[] } | undefined;
+  let skill_saved: { saved: boolean; id?: string; count: number; limit: number; next: string } | undefined;
+  if (verified && worked.length >= 2 && !usedOwnSkill && title.length >= 4) {
+    const draft = {
+      title,
+      when: clip(state.g, 200),
+      steps: worked,
+      check: proof,
+      ...(scope === "global" ? {} : { scope }),
+      ...(toolsUsed.length > 0 ? { tools: toolsUsed.slice(0, 10) } : {}),
+    };
+    skill_draft = draft;
+    if (input.save_as_skill) {
+      try {
+        const saved = await saveSkill(store, userId, plan, draft, { appUrl: options.appUrl, now });
+        skill_saved = { saved: saved.saved, ...("id" in saved && saved.id ? { id: saved.id } : {}), count: saved.count, limit: saved.limit, next: saved.next };
+        if (saved.saved && "id" in saved && saved.id) {
+          if (!("duplicate" in saved && saved.duplicate)) learned.push({ type: "skill", text: title, id: saved.id });
+          skill_draft = undefined;
+        }
+      } catch (error) {
+        console.warn("[tact] skill not saved", error);
+      }
+    }
+  }
+
+  const memories = await safely(() => readMemories(store, userId), []);
+  const repeats = repeat_problems.reduce((most, problem) => Math.max(most, problem.seen), 0);
+  return {
+    recorded: true as const,
+    run_id: state.id,
+    outcome: input.outcome,
+    verified,
+    learned,
+    repeat_problems,
+    skills: { counted, as: counted.length > 0 ? counts : ("none" as const) },
+    tools: { counted: toolsCounted },
+    ...(skill_draft ? { skill_draft } : {}),
+    ...(skill_saved ? { skill_saved } : {}),
+    record: runRecord(runs),
+    memory: { count: memories.length, limit: MEMORY_LIMITS[plan], ...(memoryNote ? { note: memoryNote } : {}) },
+    next: [
+      finishNext(input.outcome, verified, unchecked),
+      repeats > 0 ? `This problem has now happened ${repeats} times: ask the user whether to make it a rule.` : "",
+      skill_draft ? "This went well: call save_skill with skill_draft so it is reused." : "",
+    ]
+      .filter(Boolean)
+      .join(" "),
+  };
+}

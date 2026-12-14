@@ -1,22 +1,21 @@
-import { PLANS } from "@/lib/plans";
-import { MissionDemo } from "@/components/mission-demo";
 import type { Metadata } from "next";
 import Link from "next/link";
-import brand from "@/data/brand.generated.json";
+import demo from "@/data/demo-runs.generated.json";
+import { CopyButton } from "@/components/copy-button";
 import { InstallTabs } from "@/components/install-tabs";
+import { JsonLd } from "@/components/json-ld";
 import { LiveDemo } from "@/components/live-demo";
 import { PricingCards } from "@/components/pricing-cards";
-import { LIBRARY_SIZE } from "@/lib/templates/library";
-import { Showcase } from "@/components/showcase";
-import { TemplateWall } from "@/components/template-wall";
+import { countWord, ordinalWord, RunCompare } from "@/components/run-compare";
+import { RunSheet } from "@/components/run-sheet";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
-import { COPY_FORMULAS } from "@/data/copy-formulas";
-import { FONT_PAIRS } from "@/data/font-pairs";
-import { LAYOUT_PATTERNS } from "@/data/layout-patterns";
-import { PALETTES } from "@/data/palettes";
-import { appUrl, stripeReadiness } from "@/lib/env";
-import { JsonLd } from "@/components/json-ld";
+import { TemplateWall } from "@/components/template-wall";
+import { FIRST_PROMPT } from "@/lib/activation";
+import { TRAP_SEEN } from "@/lib/agent/memory";
+import { stripeReadiness } from "@/lib/env";
+import type { WorkspaceToolName } from "@/lib/mcp/workspace-catalogue";
+import { PLANS } from "@/lib/plans";
 import {
   faqSchema,
   metadataFor,
@@ -25,6 +24,7 @@ import {
   softwareApplicationSchema,
   websiteSchema,
 } from "@/lib/seo";
+import { LIBRARY_SIZE } from "@/lib/templates/library";
 import { AUDIT_RULE_COUNT } from "@/lib/tools/audit-page";
 import { TOOL_LIST, type ToolName } from "@/lib/tools";
 import { activationSnippetsFor } from "@/lib/tools/examples";
@@ -32,601 +32,489 @@ import { activationSnippetsFor } from "@/lib/tools/examples";
 export const metadata: Metadata = metadataFor(PAGE_SEO.home);
 
 /**
- * The page follows the order `design_page` returns for a saas_landing brief:
- * hero → proof → problem/solution → feature ladder → how it works → objection
- * handling → final CTA. The demo and pricing sit inside that order because the
- * product needs them to be usable; the bands themselves are hand-applied.
+ * The home page shows one thing: a bare request becoming a managed run, and
+ * the run getting better. Nine sections, in this order: the run sheet, the
+ * loop, what Tact manages, the same request ten runs apart, why not a rules
+ * file, page work, install, pricing, questions.
+ *
+ * Nothing here is typed by hand that the code can say: prices and quotas come
+ * from PLANS, tool names from the registry and the workspace catalogue, and
+ * both sets of runs from `npm run demo:runs`.
  */
 
+/** One line per design tool. Keyed by the registry, so a tool cannot be in the API and missing from this page. */
 const TOOL_META = {
   pick_fonts: {
-    verb: "Type",
-    blurb: "Ranked Google Fonts pairings with a full type scale, CSS variables, a Tailwind config and the reasoning.",
-    sample: `"heading": "${brand.font.heading.family}"`,
+    blurb: "Ranked Google Fonts pairings with a type scale, CSS variables and a Tailwind config.",
   },
   pick_colors: {
-    verb: "Colour",
-    blurb: "WCAG-checked palettes with semantic roles, measured contrast ratios and ready-to-paste tokens.",
-    sample: '"accent": "#FAFAF9"',
+    blurb: "Palettes with a role for every colour, contrast measured against WCAG, and tokens to paste.",
   },
   optimize_copy: {
-    verb: "Copy",
-    blurb: "Headlines, CTAs and value props written with named conversion frameworks, each with a rationale.",
-    sample: '"framework": "PAS"',
+    blurb: "Headlines, calls to action and value props written to a named copy formula, each with its reasoning.",
   },
   choose_images: {
-    verb: "Imagery",
-    blurb: "Art direction that converts for the niche, plus Unsplash and Pexels search queries and alt text.",
-    sample: '"style": "editorial product"',
+    blurb: "Art direction for the niche, with stock photo search queries and alt text.",
   },
   audit_page: {
-    verb: "Audit",
-    blurb: `${AUDIT_RULE_COUNT} deterministic checks scored 0–100 across hierarchy, CTA, trust, clarity, mobile and speed.`,
-    sample: '"overall": 78',
+    blurb: `${AUDIT_RULE_COUNT} checks on your markup, graded A to F across hierarchy, calls to action, trust, clarity, mobile and speed.`,
   },
   verify_fix: {
-    verb: "Verify",
-    blurb: "Audits the old and the new page with the same checks, then shows the score delta, resolved findings and any regressions.",
-    sample: '"verdict": "improved"',
+    blurb: "Audits the page before and after a change with the same checks, and reports what improved and what regressed.",
   },
   get_layout_patterns: {
-    verb: "Layout",
-    blurb: "The proven section order for the page type, with copy notes, conversion tips and Tailwind markup.",
-    sample: '"page_type": "pricing"',
+    blurb: "The section order for a page type, with copy notes and Tailwind markup.",
   },
   design_page: {
-    verb: "Design",
-    blurb: "One brief becomes a whole page spec: page grid, layout, type scale, WCAG palette, spacing tokens and section classes.",
-    sample: '"confidence": "exact"',
+    blurb: "One brief in, a page spec out: grid, layout, type scale, palette, spacing tokens and section classes.",
   },
   design_logo: {
-    verb: "Logo",
-    blurb: "A logo brief your agent draws from, nine gates its mark has to pass, and the lockups, app icon and favicon built around it.",
-    sample: '"review": { "passes": true }',
+    blurb: "A logo brief for your agent, a review of the mark it draws, and the lockups, app icon and favicon built around that mark.",
   },
   make_creatives: {
-    verb: "Creatives",
-    blurb: "On-brand social and ad images at every placement's exact size, with safe zones and copy-length checks.",
-    sample: '"format": "instagram_story"',
+    blurb: "Social and ad images at each placement's exact size, with safe zones and copy length checks.",
   },
-} satisfies Record<ToolName, { verb: string; blurb: string; sample: string }>;
+} satisfies Record<ToolName, { blurb: string }>;
 
-// Plain stroke glyphs in the house style: 1.5px, round caps, currentColor. Keyed
-// by tool, so the registry-driven ladder cannot show a card without one.
-const ICONS: Record<ToolName, React.ReactNode> = {
-  pick_fonts: <path d="M4 6V4h16v2M9 20h6M12 4v16" />,
-  pick_colors: (
-    <>
-      <circle cx="9" cy="12" r="5" />
-      <circle cx="15" cy="12" r="5" />
-    </>
-  ),
-  optimize_copy: <path d="M4 6h16M4 12h10M4 18h13" />,
-  choose_images: (
-    <>
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <path d="M3 16l5-5 4 4 3-3 6 6" />
-    </>
-  ),
-  audit_page: (
-    <>
-      <path d="M21 12a9 9 0 1 1-9-9" />
-      <path d="M12 12l5-5" />
-    </>
-  ),
-  verify_fix: <path d="M4 12l5 5L20 6" />,
-  get_layout_patterns: (
-    <>
-      <rect x="3" y="3" width="7" height="7" rx="1" />
-      <rect x="14" y="3" width="7" height="7" rx="1" />
-      <rect x="3" y="14" width="7" height="7" rx="1" />
-      <rect x="14" y="14" width="7" height="7" rx="1" />
-    </>
-  ),
-  design_page: <path d="M4 20l4-1 11-11-3-3L5 16l-1 4zM14 6l3 3" />,
-  design_logo: <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />,
-  make_creatives: (
-    <>
-      <rect x="3" y="3" width="18" height="18" rx="3" />
-      <path d="M12 8v8M8 12h8" />
-    </>
-  ),
-};
+// The list follows the registry: a new tool cannot be in the API and missing
+// here, and removing one cannot leave a stale line.
+const DESIGN_TOOLS = TOOL_LIST.map((tool) => ({ name: tool.name, ...TOOL_META[tool.name] }));
 
-// The ladder follows the registry: a new tool cannot be listed in the API and
-// forgotten on the landing page, and removing one cannot leave a stale card.
-const TOOLS = TOOL_LIST.map((tool) => ({ name: tool.name, ...TOOL_META[tool.name] }));
+/** Any tool Tact lists. A name typed here that the server does not register fails the type check. */
+type AnyTool = WorkspaceToolName | ToolName;
 
-const COACH = [
+/**
+ * What Tact manages, always in this order. Each row: what goes wrong when
+ * nobody manages it, what Tact does about it, and the tools that do it.
+ */
+const MANAGES: { what: string; without: string; withTact: string; tools: AnyTool[] }[] = [
   {
-    tool: "recall · remember",
-    title: "It learns you",
-    body: "Your rules, your stack, your brand facts, how you like things done. Said once, applied in every session after, in every client.",
+    what: "Skills",
+    without: "You install skills and the agent never opens them.",
+    withTact: "Every run names the installed skill that fits the task, next to the ones from Tact's own library.",
+    tools: ["setup", "save_skill", "find_skills", "get_skill"],
   },
   {
-    tool: "lessons",
-    title: "It learns from its mistakes",
-    body: "When a step fails, the reason is saved. The next plan that touches the same thing gets the warning before it starts.",
+    what: "Servers, plugins and connectors",
+    without: "Dozens are loaded and nobody knows which ones earn their place.",
+    withTact: "Every run names the ones the task needs and says what is missing. Tact counts how often each one is used and how often that run passed its check.",
+    tools: ["setup", "find_mcp_servers"],
   },
   {
-    tool: "review_plan",
-    title: "It thinks before it builds",
-    body: "Plans are challenged first: no check that proves the work, a delete or deploy with nothing guarding it, a smaller version that ships today.",
+    what: "Rules and memory",
+    without: "The rules drop out of context after a few compactions. Lessons get written down and never read again.",
+    withTact: `Your rules come back at the start of every task. A problem met ${TRAP_SEEN === 2 ? "twice" : `${countWord(TRAP_SEEN)} times`} comes back as a trap, with its fix.`,
+    tools: ["remember", "recall", "forget", "export_rules"],
   },
   {
-    tool: "start_mission · next_step",
-    title: "It finishes the job",
-    body: "A goal becomes checked steps. Every reply is the next instruction, so the agent keeps going instead of handing work back half done.",
+    what: "Design",
+    without: "Fonts, colours and layout are guessed, and nobody grades the result.",
+    withTact: `When the job is a page, Tact supplies the type, colour and layout, then grades the markup with ${AUDIT_RULE_COUNT} checks.`,
+    tools: ["design_page", "audit_page", "verify_fix"],
   },
   {
-    tool: "save_checkpoint · context_budget",
-    title: "It keeps the thread",
-    body: "State is saved at each milestone and loaded back after a compaction or in a new session. It also says what to drop when context fills up.",
-  },
-  {
-    tool: "export_rules",
-    title: "It runs your rules and permissions",
-    body: "One call writes CLAUDE.md, Cursor rules or AGENTS.md from what it has learned, with a safe permission list, so the rules hold even without a tool call.",
-  },
-] as const;
-
-const COMPARISON = [
-  {
-    dimension: "Same brief",
-    prompt: "Different tokens on every call",
-    tact: "Deterministic dataset, same answer, cached",
-  },
-  {
-    dimension: "Accessibility",
-    prompt: "“Looks fine to me”",
-    tact: "Contrast ratios measured against WCAG 2.2 AA",
-  },
-  {
-    dimension: "Critique",
-    prompt: "Generic advice, ranked by nothing",
-    tact: `${AUDIT_RULE_COUNT} checks, ordered by impact ÷ effort`,
-  },
-  {
-    dimension: "Cost",
-    prompt: "Full token spend every time",
-    tact: "Cache hits are free; Claude only writes copy",
+    what: "Plans and checks",
+    without: "The agent says done when it stops, not when the work is checked.",
+    withTact: "Every step has a check, and a run counts as checked only with evidence.",
+    tools: ["start", "finish", "review_plan", "start_mission", "next_step"],
   },
 ];
 
 const FAQ = [
   {
-    q: "Do I need an MCP client?",
-    a: "No. Every tool is a plain HTTP endpoint under /api/v1 that takes JSON and returns JSON. MCP is the nicer path for Claude Code, Cursor and Claude Desktop, but curl works identically.",
+    q: "Which agents does it work with?",
+    a: "Claude Code, Grok Build (the app that was Cursor until 30 November 2026), Codex and any MCP client. Tact is one remote MCP server, so any client that can add a server by its URL can use it.",
+  },
+  {
+    q: "What does Tact see?",
+    a: "Only what your agent sends it. In the loop that is the request text, the names and descriptions of the tools you have installed, what happened on the task, and the rules and lessons it is asked to keep. Tact cannot read your files or your repository. It sees a page only when the agent sends that page's address or HTML to a design tool.",
   },
   {
     q: "What counts as a call?",
-    a: "One successful tool invocation. Cache hits are logged but never bill against your quota. Failed validation returns 400 and does not count.",
+    a: `A run is one call: the start. Each call to a design tool is one call too. Everything else is free, including finish, setup, your memory and your saved skills. The free plan has ${PLANS.free.callsPerMonth} calls a month.`,
   },
   {
-    q: "What happens when I hit the limit?",
-    a: "The tool returns a structured error with code usage_limit_exceeded and a message written to be quoted to your user, including the price and the upgrade link. No silent failures, no surprise overage charges.",
+    q: "What happens at the limit?",
+    a: "The start call still returns your rules, your permissions and the known traps, so the agent keeps to them. The plan, the skills and the routing to your tools wait for the next month or an upgrade.",
   },
   {
-    q: "Where does the design data come from?",
-    a: `Curated, hand-checked datasets: ${FONT_PAIRS.length} font pairings, ${PALETTES.length} palettes, ${LAYOUT_PATTERNS.length} layout patterns and ${COPY_FORMULAS.length} copy formulas. The colour tool recomputes contrast on every response, and the audit runs on your actual markup — the datasets are the starting point, not the answer.`,
+    q: "How is it different from a rules file or a memory plugin?",
+    a: "A rules file is read once, at the start of a session. A memory plugin stores notes and waits to be asked. Tact is called at the start of every task and returns what applies to that task: your rules, the trap from last time, the installed skill and server that fit, and a plan with checks. When the task ends, finish writes the lessons back, so nobody has to remember to.",
+  },
+  {
+    q: "Can I take my rules with me?",
+    a: "Yes. export_rules writes what Tact has learned about how you work as CLAUDE.md, AGENTS.md or the rules file your client reads. The text is yours to edit and keep.",
   },
   {
     q: "Is my content used for training?",
-    a: "No. Inputs are hashed and cached so repeat calls are free, and copy briefs go to Claude only when you call optimize_copy. We do not train models on your content.",
-  },
-  {
-    q: "Can I self-host it?",
-    a: "Yes. It is a Next.js app on Postgres (Neon, Supabase or any Postgres), or a local JSON store for development. The README covers local setup and deployment.",
+    a: "No. What your agent sends is used to answer that call and to keep your own rules, lessons and run log. It is not used to train models.",
   },
 ];
 
-const SPEC_SWATCHES = ["background", "surface", "elevated", "text", "accent", "border"] as const;
-
 export default function HomePage() {
-  const base = appUrl();
   const billingEnabled = stripeReadiness().ready;
-  const roles = brand.palette.roles;
-
-  const stats = [
-    { value: String(TOOL_LIST.length), label: "tools, one key" },
-    { value: String(FONT_PAIRS.length), label: "font pairings" },
-    { value: String(PALETTES.length), label: "accessible palettes" },
-    { value: String(AUDIT_RULE_COUNT), label: "audit checks" },
-  ];
+  const finished = demo.later.record.runs;
+  const daysApart = demo.later.setup.age_days;
+  const price = (plan: keyof typeof PLANS) => `$${PLANS[plan].priceMonthly}`;
 
   return (
     <>
       <SiteNav />
       <main id="main-content" tabIndex={-1}>
-        {/* Hero */}
-        <section className="relative overflow-hidden border-b border-line/40">
-          <div className="grid-bg absolute inset-0 opacity-[0.22]" aria-hidden="true" />
-          <div className="hero-atmosphere" aria-hidden="true" />
-          <div className="container-page relative grid grid-cols-1 gap-14 py-16 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:py-24">
-            <div className="hero-seq min-w-0">
-              <p className="inline-flex items-center gap-2.5 border border-line/60 bg-surface/60 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
-                <span className="h-1 w-1 bg-accent" aria-hidden="true" />
-                New · Memory · Plan review · Quality gates
-              </p>
-
-              <h1 className="mt-7 text-display text-ink">
-                Bring any model.{" "}
-                <span className="block italic text-ink/90">Tact makes it your agent.</span>
+        {/* 1. Hero: the headline, then the run sheet. */}
+        <section className="border-b border-line/40">
+          <div className="container-page pb-16 pt-12 sm:pt-16 lg:pb-24">
+            <div className="grid gap-x-16 gap-y-7 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end">
+              <h1 className="text-display text-ink lg:col-span-2">
+                Bring any model. <span className="block">Tact makes it your agent.</span>
               </h1>
 
-              <p className="mt-6 max-w-[48ch] text-body leading-relaxed text-muted">
-                Tact is one MCP server that coaches whatever model you use. It learns your rules and your stack,
-                challenges weak plans, keeps the thread across sessions, remembers its mistakes, and won&apos;t call a
-                page done until it grades B or better on {AUDIT_RULE_COUNT} checks. Free to start, ${PLANS.pro.priceMonthly} a
-                month after.
+              <p className="max-w-[52ch] text-body leading-relaxed text-muted">
+                One MCP server that manages your coding agent: your rules, skills, plugins and connectors on every
+                task, a plan with checks, and the lessons from last time. Free to start. {price("pro")} a month after.
               </p>
 
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <Link href="/login?next=/dashboard" className="btn-primary">
-                  Start free — 50 calls
-                  <span aria-hidden="true">→</span>
-                </Link>
-                <a href="#demo" className="btn-ghost">
-                  Try a live call
-                </a>
-              </div>
-
-              <p className="mt-5 font-mono text-[10.5px] uppercase tracking-[0.14em] text-muted">
-                No card · two-minute setup · Claude Code, Cursor, Claude Desktop
-              </p>
-            </div>
-
-            <aside className="relative min-w-0">
-              <div className="hero-card relative rounded-panel border border-line/70 bg-surface/80 p-6 shadow-[0_40px_120px_-40px_rgba(250,250,249,0.22)]">
-                <div className="flex items-center justify-between gap-4 font-mono text-[10px] uppercase tracking-[0.16em]">
-                  <span className="text-ink">design_page</span>
-                  <span className="text-muted">this page · v1</span>
+              <div>
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <Link href="/login?next=/dashboard" className="btn-primary">
+                    Start free
+                  </Link>
+                  {/* Small screens jump to the sheet below; wide ones already show it, so they go on to the loop. */}
+                  <a href="#run-sheet" className="btn-ghost lg:hidden">
+                    See a run
+                  </a>
+                  <a href="#loop" className="btn-ghost hidden lg:inline-flex">
+                    See a run
+                  </a>
                 </div>
-
-                <div className="mt-6 flex items-end justify-between gap-4 border-b border-line/50 pb-6">
-                  <span className="font-heading text-[92px] leading-[0.8] tracking-[-0.04em] text-ink">Aa</span>
-                  <div className="pb-1 text-right">
-                    <p className="font-heading text-2xl leading-tight text-ink">{brand.font.heading.family}</p>
-                    <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-                      / {brand.font.body.family}
-                    </p>
-                  </div>
-                </div>
-
-                <dl className="mt-5 space-y-3 text-sm">
-                  <div className="flex items-baseline justify-between gap-4">
-                    <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">Palette</dt>
-                    <dd className="text-ink">{brand.palette.name}</dd>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-4">
-                    <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">Contrast</dt>
-                    <dd className="whitespace-nowrap text-ink">
-                      {brand.palette.contrast.worst_ratio}:1 · {brand.palette.contrast.aaa_text ? "AAA" : "AA"}
-                    </dd>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-4">
-                    <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">Sections</dt>
-                    <dd className="text-ink">{brand.design.sections.length}</dd>
-                  </div>
-                </dl>
-
-                <div className="fill-in mt-4 flex gap-1.5" aria-hidden="true">
-                  {SPEC_SWATCHES.map((role, index) => (
-                    <span
-                      key={role}
-                      className="h-6 flex-1 rounded-sm border border-line/40"
-                      style={{ background: roles[role], ["--i" as string]: index }}
-                      title={`${role}: ${roles[role]}`}
-                    />
-                  ))}
-                </div>
-
-                <div className="mt-6 border-t border-line/50 pt-4">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">Section order</p>
-                  <ol className="fill-in mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 font-mono text-[10.5px] text-muted">
-                    {brand.design.sections.map((section, index) => (
-                      <li key={section.order} className="flex min-w-0 gap-2" style={{ ["--i" as string]: index + SPEC_SWATCHES.length }}>
-                        <span className="text-muted">{String(section.order).padStart(2, "0")}</span>
-                        <span className="truncate">{section.name}</span>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              </div>
-              <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-                Generated by the tool it sells — not a mockup
-              </p>
-            </aside>
-          </div>
-        </section>
-
-        {/* Template wall */}
-        <section className="border-b border-line/40 py-12 sm:py-14" aria-labelledby="wall-heading">
-          <div className="container-page flex flex-wrap items-end justify-between gap-4">
-            <h2 id="wall-heading" className="max-w-[26ch] font-heading text-2xl leading-tight tracking-tight text-ink sm:text-3xl">
-              {LIBRARY_SIZE.toLocaleString("en-US")} pages your agent can start from, every one audited.
-            </h2>
-            <Link href="/templates" className="text-sm text-ink link-underline">
-              Browse the library
-            </Link>
-          </div>
-          <div className="mt-8">
-            <TemplateWall />
-          </div>
-        </section>
-
-        {/* Proof strip */}
-        <section className="border-b border-line/40 bg-surface">
-          <div className="container-page py-10">
-            <div className="grid grid-cols-2 gap-y-8 sm:grid-cols-4">
-              {stats.map((stat) => (
-                <div key={stat.label}>
-                  <p className="font-heading text-4xl leading-none tracking-tight text-ink">{stat.value}</p>
-                  <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">{stat.label}</p>
-                </div>
-              ))}
-            </div>
-            <p className="mt-8 max-w-[70ch] border-t border-line/40 pt-5 text-sm leading-relaxed text-muted">
-              No invented logos, no testimonial we have not earned. The proof is the dataset: deterministic output,
-              measured contrast, and one cacheable answer per brief.
-            </p>
-          </div>
-        </section>
-
-        {/* What the coach does */}
-        <section id="coach" className="scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
-          <div className="container-page">
-            <p className="eyebrow">What it does for your agent</p>
-            <h2 className="mt-4 max-w-[24ch] text-h2 text-ink">The model is smart. Tact makes it tactical.</h2>
-            <p className="mt-4 max-w-prose text-muted">
-              A model starts every session knowing nothing about you and stops when it thinks it is done. Tact fixes
-              both, in Claude Code, Cursor, Codex or anything else that speaks MCP.
-            </p>
-            <ul className="mt-10 grid gap-px border border-line/50 bg-line/50 sm:grid-cols-2 lg:grid-cols-3">
-              {COACH.map((item) => (
-                <li key={item.title} className="bg-background p-6">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">{item.tool}</p>
-                  <h3 className="mt-3 font-heading text-xl leading-snug text-ink">{item.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-muted">{item.body}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        {/* Problem → solution */}
-        <section className="border-b border-line/40 bg-surface">
-          <div className="container-page grid gap-10 py-16 sm:py-20 lg:grid-cols-2 lg:items-start">
-            <div>
-              <p className="eyebrow">Why not just prompt it</p>
-              <h2 className="mt-4 text-h2 text-ink">Prompting is good at prose. It is bad at guarantees.</h2>
-              <p className="mt-5 max-w-[52ch] text-body leading-relaxed text-muted">
-                The things that make a page convert — measured contrast, CTA placement, trust signals, section
-                order — are checkable, so they should be checked. A model that guessed at them yesterday can guess
-                differently today.
-              </p>
-              <p className="mt-4 max-w-[52ch] text-sm leading-relaxed text-muted">
-                Tact turns those decisions into data: a deterministic dataset, one published schema, the reasoning
-                attached. Judgement is a system, not a talent.
-              </p>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-sm">
-                <caption className="sr-only">Prompting compared with the Tact API</caption>
-                <thead>
-                  <tr className="border-b border-line/60">
-                    <th scope="col" className="py-3 pr-4 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-                      Dimension
-                    </th>
-                    <th scope="col" className="px-4 py-3 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-                      Prompting
-                    </th>
-                    <th scope="col" className="px-4 py-3 font-mono text-[10px] uppercase tracking-[0.14em] text-ink">
-                      Tact
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {COMPARISON.map((row) => (
-                    <tr key={row.dimension} className="border-b border-line/40 last:border-0">
-                      <th scope="row" className="py-4 pr-4 text-left font-medium text-ink">
-                        {row.dimension}
-                      </th>
-                      <td className="px-4 py-4 text-muted">{row.prompt}</td>
-                      <td className="px-4 py-4 text-ink">{row.tact}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        {/* Feature ladder */}
-        <section id="tools" className="reveal scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
-          <div className="container-page">
-            <div className="max-w-[62ch]">
-              <p className="eyebrow">The toolkit</p>
-              <h2 className="mt-4 text-h2 text-ink">{TOOLS.length} tools. One key. No guessing.</h2>
-              <p className="mt-5 text-body leading-relaxed text-muted">
-                Each tool returns the decision, the tokens to apply, and the reasoning — in one call, with a stable
-                schema.
-              </p>
-            </div>
-
-            <div className="mt-12 grid grid-cols-2 gap-x-4 gap-y-7 sm:gap-x-8 sm:gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-              {TOOLS.map(({ name, ...meta }, index) => (
-                <article key={name} className="group flex flex-col border-t border-line/60 pt-4 transition duration-300 hover:-translate-y-1 hover:border-ink/60 sm:pt-5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-                      {String(index + 1).padStart(2, "0")} · {meta.verb}
-                    </span>
-                    <span className="font-mono text-[10px] text-muted" aria-hidden="true">
-                      ↗
-                    </span>
-                  </div>
-                  <div className="mt-4 flex flex-col items-start gap-2.5 sm:flex-row sm:items-center sm:gap-3">
-                    <span
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control border border-line/60 bg-surface text-ink transition duration-300 group-hover:border-ink/60 group-hover:bg-elevated"
-                      aria-hidden="true"
-                    >
-                      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                        {ICONS[name]}
-                      </svg>
-                    </span>
-                    <h3 className="break-words font-mono text-[12.5px] text-ink sm:text-[13px]">{name}</h3>
-                  </div>
-                  <p className="mt-2 hidden text-sm leading-relaxed text-muted sm:block">{meta.blurb}</p>
-                  <p className="mt-4 hidden truncate rounded-sm border border-line/40 bg-background/60 px-2.5 py-1.5 font-mono text-[10.5px] text-ink/70 sm:block">
-                    {meta.sample}
-                  </p>
-                </article>
-              ))}
-            </div>
-
-            <div className="mt-10 flex flex-col gap-3 border-t border-line/40 pt-5 sm:flex-row sm:items-center sm:justify-between">
-              <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted">
-                + {LAYOUT_PATTERNS.length} layout patterns · {COPY_FORMULAS.length} copy formulas · one key
-              </p>
-              <p className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-                <Link href="/font-pairing-generator" className="text-muted transition hover:text-ink">
-                  Font pairing generator
-                </Link>
-                <Link href="/color-palette-generator" className="text-muted transition hover:text-ink">
-                  Palette generator
-                </Link>
-                <Link href="/landing-page-audit" className="text-muted transition hover:text-ink">
-                  Page audit
-                </Link>
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <section id="missions" className="reveal scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
-          <div className="container-page">
-            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">Mission mode · the coach</p>
-            <h2 className="mt-4 max-w-[24ch] text-h2 text-ink">Give it a goal. It locks in until the page passes.</h2>
-            <p className="mt-4 max-w-prose text-muted">
-              Your agent calls <code className="font-mono text-[13px] text-ink">start_mission</code> once and Tact coaches
-              it one checked step at a time, with the right skills for each. It can&apos;t call the page done until the
-              audit says so.
-            </p>
-            <MissionDemo />
-          </div>
-        </section>
-
-        {/* Showcase */}
-        <section id="showcase" className="reveal scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
-          <span id="looks" className="block scroll-mt-24" aria-hidden="true" />
-          <div className="container-page">
-            <div className="mb-10 max-w-[62ch]">
-              <h2 className="text-h2 text-ink">A brief in, a brand out.</h2>
-              <p className="mt-5 text-body leading-relaxed text-muted">
-                Pick a brief, then change the art direction. The page is rebuilt from the hero down each time: new
-                composition, new graphics, new motion, with a palette and type pairing to match. These are live
-                pages from the template library, not screenshots.
-              </p>
-            </div>
-            <Showcase />
-            <p className="mt-8 text-sm text-muted">
-              Fictional brands.{" "}
-              <Link href="/templates" className="text-ink link-underline">
-                Browse all {LIBRARY_SIZE.toLocaleString("en-US")} templates
-              </Link>
-            </p>
-          </div>
-        </section>
-
-        {/* Live demo */}
-        <section id="demo" className="reveal scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
-          <div className="container-page">
-            <div className="mb-10 flex flex-wrap items-end justify-between gap-6">
-              <div className="max-w-[62ch]">
-                <p className="eyebrow">Live demo</p>
-                <h2 className="mt-4 text-h2 text-ink">Real output, not a screenshot.</h2>
-                <p className="mt-5 text-body leading-relaxed text-muted">
-                  Get a logo brief and have a mark checked, make ad creatives, pick type and colour, or audit a live page. Every tab runs the same
-                  handler, schema and cache the paid API uses — and downloads the real files.
+                <p className="mt-4 text-small text-muted">
+                  No card. {PLANS.free.callsPerMonth} calls a month free. Works in Claude Code, Grok Build, Codex and
+                  any MCP client.
                 </p>
               </div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-                no key required · rate-limited per IP
-              </p>
             </div>
-            <LiveDemo />
+
+            <div className="mt-12 lg:mt-14">
+              <RunSheet id="run-sheet" runs={demo.runs} />
+            </div>
           </div>
         </section>
 
-        {/* How it works */}
-        <section id="install" className="reveal scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
-          <div className="container-page grid grid-cols-1 gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:items-start">
+        {/* 2. The loop: a sequence of three, so it is numbered. */}
+        <section id="loop" className="scroll-mt-24 border-b border-line/40 py-20 sm:py-28">
+          <div className="container-page">
+            <h2 className="text-h2 text-ink">Start, work, finish. Every task.</h2>
+            <p className="mt-4 max-w-[58ch] text-body leading-relaxed text-muted">
+              Your agent calls Tact when a task begins and again when it ends. In between it does the work itself,
+              with its own tools.
+            </p>
+
+            <ol className="mt-12 grid gap-x-10 lg:grid-cols-3 lg:grid-rows-[auto_auto_auto]">
+              <li className="loop-step">
+                <h3 className="loop-name">
+                  <span className="loop-number" aria-hidden="true">
+                    1
+                  </span>
+                  Start
+                </h3>
+                <p>
+                  <span className="loop-side">The agent sends</span>
+                  Your request, exactly as you typed it.
+                </p>
+                <p>
+                  <span className="loop-side">Tact returns</span>
+                  Your rules and the known traps, the installed skill and servers that fit, a plan where every step
+                  has a check, and what done means.
+                </p>
+              </li>
+              <li className="loop-step">
+                <h3 className="loop-name">
+                  <span className="loop-number" aria-hidden="true">
+                    2
+                  </span>
+                  Work
+                </h3>
+                <p>
+                  <span className="loop-side">The agent sends</span>
+                  Nothing on a small task. On a bigger job, each step as it is finished, through{" "}
+                  <code className="font-mono text-[0.875em] text-ink">next_step</code>.
+                </p>
+                <p>
+                  <span className="loop-side">Tact returns</span>
+                  The next step and the check that proves it.
+                </p>
+              </li>
+              <li className="loop-step">
+                <h3 className="loop-name">
+                  <span className="loop-number" aria-hidden="true">
+                    3
+                  </span>
+                  Finish
+                </h3>
+                <p>
+                  <span className="loop-side">The agent sends</span>
+                  The outcome, the proof, what went wrong and how it was fixed, and anything you corrected.
+                </p>
+                <p>
+                  <span className="loop-side">Tact returns</span>
+                  What it kept: the lesson, your correction as a standing preference, and a count for each of your
+                  tools the run used.
+                </p>
+              </li>
+            </ol>
+
+            <p className="mt-10 border-t border-line/40 pt-5 text-body text-ink">
+              Once per client: <code className="font-mono text-[0.875em]">setup</code>. Tell Tact what you have
+              installed.
+            </p>
+          </div>
+        </section>
+
+        {/* 3. What it manages: five rows, read across. */}
+        <section id="tools" className="scroll-mt-24 border-b border-line/40 bg-surface py-20 sm:py-28">
+          <div className="container-page">
+            <h2 className="text-h2 text-ink">What Tact manages</h2>
+
+            <table className="mt-10 w-full border-collapse text-left">
+              <caption className="sr-only">
+                What goes wrong without a manager, what Tact does about it, and the tools that do it
+              </caption>
+              <thead className="max-lg:sr-only">
+                <tr className="border-b border-line/60 text-small text-muted">
+                  {/* p-0 first: a browser gives every cell 1px of padding, which would
+                      set the table a pixel in from the heading above it. */}
+                  <th scope="col" className="p-0 py-3 pr-8 font-normal">
+                    It manages
+                  </th>
+                  <th scope="col" className="p-0 py-3 pr-8 font-normal">
+                    Without a manager
+                  </th>
+                  <th scope="col" className="p-0 py-3 pr-8 font-normal">
+                    With Tact
+                  </th>
+                  <th scope="col" className="p-0 py-3 font-normal">
+                    Tools
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {MANAGES.map((row) => (
+                  <tr key={row.what} className="block border-b border-line/40 py-7 lg:table-row lg:py-0">
+                    <th
+                      scope="row"
+                      className="block p-0 font-heading text-h3 font-normal text-ink lg:table-cell lg:w-[21%] lg:py-7 lg:pr-8 lg:align-top"
+                    >
+                      {row.what}
+                    </th>
+                    <td className="mt-3 block p-0 text-muted lg:mt-0 lg:table-cell lg:w-[27%] lg:py-7 lg:pr-8 lg:align-top">
+                      <span className="mb-0.5 block text-caption text-muted/80 lg:hidden" aria-hidden="true">
+                        Without a manager
+                      </span>
+                      {row.without}
+                    </td>
+                    <td className="mt-3 block p-0 text-ink lg:mt-0 lg:table-cell lg:w-[31%] lg:py-7 lg:pr-8 lg:align-top">
+                      <span className="mb-0.5 block text-caption text-muted/80 lg:hidden" aria-hidden="true">
+                        With Tact
+                      </span>
+                      {row.withTact}
+                    </td>
+                    <td className="mt-3 block p-0 lg:mt-0 lg:table-cell lg:py-7 lg:align-top">
+                      <ul className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[12.5px] leading-6 text-muted lg:block">
+                        {row.tools.map((tool) => (
+                          <li key={tool}>
+                            <code>{tool}</code>
+                          </li>
+                        ))}
+                      </ul>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <p className="mt-14 max-w-[30ch] font-heading text-[clamp(1.625rem,1.1rem+1.7vw,2.25rem)] leading-[1.2] tracking-[-0.01em] text-ink">
+              Tact does not write your code, draw your logo or design your page. Your agent does. Tact makes it do
+              the job your way, every time.
+            </p>
+          </div>
+        </section>
+
+        {/* 4. It gets better: the same request, ten finished runs apart. */}
+        <section id="learns" className="scroll-mt-24 border-b border-line/40 py-20 sm:py-28">
+          <div className="container-page">
+            <h2 className="max-w-[22ch] text-h2 text-ink">
+              The {ordinalWord(finished + 1)} run knows what the first {countWord(finished)} taught it.
+            </h2>
+            <p className="mt-4 max-w-[60ch] text-body leading-relaxed text-muted">
+              One account sends the same request twice, {daysApart} days apart. In between, {countWord(finished)} runs
+              finish. The same problem comes up more than once, the user corrects the agent, and each run reports
+              which of the installed tools it used. The marked lines are what{" "}
+              <code className="font-mono text-[0.875em] text-ink">start</code> returned the second time and not the
+              first.
+            </p>
+
+            <div className="mt-12">
+              <RunCompare first={demo.first} later={demo.later} />
+            </div>
+            <p className="mt-5 text-small text-muted">
+              Real output of the start call for a sample account, before and after {countWord(finished)} finished
+              runs.
+            </p>
+          </div>
+        </section>
+
+        {/* 5. Why not a rules file. */}
+        <section className="border-b border-line/40 bg-surface py-20 sm:py-28">
+          <div className="container-page grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+            <h2 className="text-h2 text-ink">Why not a rules file?</h2>
+            <div className="max-w-[60ch] space-y-6 text-body leading-relaxed text-muted">
+              <p>
+                <span className="text-ink">A rules file is read once.</span> A few compactions later it has drifted out
+                of context and the agent is back to its defaults. Tact returns the rules that apply at the start of
+                every task, so they are never far behind the work.
+              </p>
+              <p>
+                <span className="text-ink">A rules file does not know what is installed.</span> It cannot say that the
+                debugging skill you added fits this bug, or that the task needs a payments server you do not have.
+                Tact reads your setup and routes each task to it.
+              </p>
+              <p>
+                <span className="text-ink">A rules file does not learn.</span> Someone has to notice the mistake, write
+                it down and hope it gets read. Tact records what went wrong when a run finishes and returns it at the
+                start of the runs that follow.
+              </p>
+              <p className="border-t border-line/40 pt-6 text-ink">
+                You can still have the file. <code className="font-mono text-[0.875em]">export_rules</code> writes it
+                for you, from what Tact has learned.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* 6. Pages: the design tools, a live call, and the library. */}
+        <section id="pages" className="scroll-mt-24 border-b border-line/40 py-20 sm:py-28">
+          <div className="container-page">
+            <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+              <div>
+                <h2 className="text-h2 text-ink">When the job is a page, Tact brings the design sense.</h2>
+                <p className="mt-5 max-w-[44ch] text-body leading-relaxed text-muted">
+                  Tact gives the spec and the grade. Your agent writes the page. In a mission, a page step counts as
+                  done only when the audit grades it B or better.
+                </p>
+              </div>
+
+              <dl className="border-b border-line/40">
+                {DESIGN_TOOLS.map((tool) => (
+                  <div key={tool.name} className="grid gap-x-6 gap-y-1 border-t border-line/40 py-3 sm:grid-cols-[11.5rem_minmax(0,1fr)]">
+                    <dt className="font-mono text-[13px] leading-6 text-ink">{tool.name}</dt>
+                    <dd className="text-small text-muted">{tool.blurb}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+
+            <div id="demo" className="mt-20 scroll-mt-24">
+              <h3 className="text-h3 text-ink">Try a call</h3>
+              <p className="mb-8 mt-2 max-w-[60ch] text-small text-muted">
+                No key needed. Each tab runs the code your agent would call and returns what it would get.
+              </p>
+              <LiveDemo />
+            </div>
+          </div>
+
+          <div className="mt-20">
+            <div className="container-page flex flex-wrap items-end justify-between gap-4">
+              <h3 className="text-h3 text-ink">
+                {LIBRARY_SIZE.toLocaleString("en-US")} audited pages your agent can start from
+              </h3>
+              <Link href="/templates" className="inline-flex min-h-10 items-center text-small text-ink link-underline">
+                Browse the library
+              </Link>
+            </div>
+            <div className="wall-still mt-8">
+              <TemplateWall />
+            </div>
+          </div>
+        </section>
+
+        {/* 7. Install: connect, paste the first prompt, give it a task. */}
+        <section id="install" className="scroll-mt-24 border-b border-line/40 bg-surface py-20 sm:py-28">
+          <div className="container-page grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-16">
             <div>
-              <p className="eyebrow">How it works</p>
-              <h2 className="mt-4 text-h2 text-ink">Two minutes from key to first call.</h2>
-              <ol className="mt-7 space-y-5 text-sm text-muted">
-                <li className="flex gap-4 border-t border-line/40 pt-4">
-                  <span className="font-mono text-[10px] text-muted">01</span>
+              <h2 className="text-h2 text-ink">Two minutes to the first run.</h2>
+              <ol className="mt-8 max-w-[44ch] text-body leading-relaxed text-muted">
+                <li className="grid grid-cols-[2rem_minmax(0,1fr)] border-t border-line/40 py-4">
+                  <span className="font-heading text-ink" aria-hidden="true">
+                    1
+                  </span>
                   <span>
-                    <span className="text-ink">Create a free key</span> in the dashboard. 50 calls a month, no card.
+                    <span className="text-ink">Connect Tact to your client.</span> The tabs have the exact lines for
+                    each one.
                   </span>
                 </li>
-                <li className="flex gap-4 border-t border-line/40 pt-4">
-                  <span className="font-mono text-[10px] text-muted">02</span>
+                <li className="grid grid-cols-[2rem_minmax(0,1fr)] border-t border-line/40 py-4">
+                  <span className="font-heading text-ink" aria-hidden="true">
+                    2
+                  </span>
                   <span>
-                    <span className="text-ink">Paste the snippet</span> for your client. The server is stateless
-                    Streamable HTTP — nothing to run locally.
+                    <span className="text-ink">Paste the first prompt</span> into your agent, with the task you want
+                    done.
                   </span>
                 </li>
-                <li className="flex gap-4 border-t border-line/40 pt-4">
-                  <span className="font-mono text-[10px] text-muted">03</span>
+                <li className="grid grid-cols-[2rem_minmax(0,1fr)] border-y border-line/40 py-4">
+                  <span className="font-heading text-ink" aria-hidden="true">
+                    3
+                  </span>
                   <span>
-                    <span className="text-ink">Ask your agent</span> to design the page. It calls the tools, applies
-                    the tokens, then audits the result.
+                    <span className="text-ink">Watch the run.</span> It opens with a plan and its checks, and closes
+                    with what it learned.
                   </span>
                 </li>
               </ol>
-              <p className="mt-6 text-xs leading-relaxed text-muted">
-                On an older Claude Desktop build, use{" "}
-                <code className="font-mono text-ink">npx -y mcp-remote {base}/api/mcp</code> with the Authorization
-                header. Cursor reads <code className="font-mono text-ink">.cursor/mcp.json</code>.
-              </p>
             </div>
-            <InstallTabs snippets={activationSnippetsFor(null)} />
+
+            <div className="min-w-0 space-y-8">
+              <InstallTabs snippets={activationSnippetsFor(null)} />
+
+              <figure>
+                <figcaption className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-small text-muted">The first prompt. Paste it into your agent.</span>
+                  <CopyButton value={FIRST_PROMPT} label="Copy prompt" />
+                </figcaption>
+                <blockquote className="mt-3 border-l-2 border-accent pl-5 font-heading text-[1.3125rem] italic leading-[1.4] text-ink">
+                  {FIRST_PROMPT}
+                </blockquote>
+              </figure>
+            </div>
           </div>
         </section>
 
-        {/* Pricing */}
-        <section id="pricing" className="reveal scroll-mt-24 border-b border-line/40 bg-surface py-16 sm:py-20">
+        {/* 8. Pricing. */}
+        <section id="pricing" className="scroll-mt-24 border-b border-line/40 py-20 sm:py-28">
           <div className="container-page">
-            <div className="mx-auto max-w-[58ch] text-center">
-              <p className="eyebrow">Pricing</p>
-              <h2 className="mt-4 text-h2 text-ink">Priced per call, not per seat.</h2>
-              <p className="mt-5 text-body leading-relaxed text-muted">
-                Start free. Upgrade when your agent gets busy. Cache hits never count against the quota.
-              </p>
-            </div>
+            <h2 className="text-h2 text-ink">A run is one call.</h2>
+            <p className="mt-4 max-w-[60ch] text-body leading-relaxed text-muted">
+              So is each call to a design tool. The rest of the loop is free:{" "}
+              <code className="font-mono text-[0.875em] text-ink">finish</code>,{" "}
+              <code className="font-mono text-[0.875em] text-ink">setup</code>, your memory and your saved skills.
+            </p>
             <div className="mt-12">
               <PricingCards billingEnabled={billingEnabled} />
             </div>
           </div>
         </section>
 
-        {/* Objection handling */}
-        <section id="faq" className="reveal scroll-mt-24 py-16 sm:py-20">
-          <div className="container-page grid gap-10 lg:grid-cols-[0.7fr_1.3fr]">
+        {/* 9. Questions, then the last call to action. */}
+        <section id="faq" className="scroll-mt-24 border-b border-line/40 bg-surface py-20 sm:py-28">
+          <div className="container-page grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
             <div>
-              <p className="eyebrow">Objections</p>
-              <h2 className="mt-4 text-h2 text-ink">The questions that decide it.</h2>
-              <p className="mt-5 text-sm leading-relaxed text-muted">
-                Still unsure? The docs include every request and response, generated from the live schemas.
-              </p>
-              <Link href="/docs" className="mt-4 inline-block text-sm text-ink link-underline">
-                Read the docs
-              </Link>
-              <p className="mt-3 text-sm leading-relaxed text-muted">
-                More questions:{" "}
+              <h2 className="text-h2 text-ink">Questions</h2>
+              <p className="mt-5 max-w-[40ch] text-small text-muted">
+                The{" "}
+                <Link href="/docs" className="text-ink link-underline">
+                  docs
+                </Link>{" "}
+                have every tool with its request and response. There are more{" "}
                 <Link href="/answers" className="text-ink link-underline">
                   answers
                 </Link>{" "}
@@ -639,34 +527,31 @@ export default function HomePage() {
             </div>
             <div className="divide-y divide-line/40 border-y border-line/40">
               {FAQ.map((item) => (
-                <details key={item.q} className="group py-4">
-                  <summary className="flex cursor-pointer list-none items-start justify-between gap-4 text-sm font-medium text-ink">
+                <details key={item.q} className="group">
+                  {/* The padding is on the summary, so the whole row opens the answer. */}
+                  <summary className="flex cursor-pointer list-none items-start justify-between gap-4 py-5 text-body font-medium text-ink">
                     {item.q}
                     <span className="mt-0.5 font-mono text-muted transition group-open:rotate-45" aria-hidden="true">
                       +
                     </span>
                   </summary>
-                  <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted">{item.a}</p>
+                  <p className="-mt-2 max-w-[62ch] pb-5 text-body leading-relaxed text-muted">{item.a}</p>
                 </details>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Final CTA */}
-        <section className="relative overflow-hidden border-t border-line/40 bg-elevated">
-          <div className="grid-bg absolute inset-0 opacity-20" aria-hidden="true" />
-          <div className="container-page relative py-20 text-center">
-            <p className="eyebrow">Start with 50 calls</p>
-            <h2 className="mx-auto mt-4 max-w-[26ch] text-h1 text-ink">
-              The next page your agent ships can look designed.
-            </h2>
-            <p className="mx-auto mt-5 max-w-[48ch] text-body text-muted">
-              One key unlocks the toolkit over REST and MCP. No card.
+        <section className="bg-elevated">
+          <div className="container-page py-20 sm:py-28">
+            <h2 className="text-h1 text-ink">Give your agent a manager.</h2>
+            <p className="mt-5 max-w-[52ch] text-body leading-relaxed text-muted">
+              Tact is the manager for your coding agent. Connect it once and the next task starts with your rules, the
+              right tools and a plan with checks.
             </p>
-            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link href="/login?next=/dashboard" className="btn-primary">
-                Get an API key
+                Start free
               </Link>
               <Link href="/docs" className="btn-ghost">
                 Read the docs
