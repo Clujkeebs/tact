@@ -1,9 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { markUpgradePending, trackEvent } from "@/lib/analytics/client";
 import type { Plan } from "@/lib/types";
+
+/** One automatic checkout per page load, however many buttons a page shows for the plan. */
+let autoStarted = false;
 
 /**
  * Starts Stripe Checkout. Signed-out visitors are sent to /login first; if billing
@@ -47,7 +50,8 @@ export function PlanButton({
       });
       const payload = (await response.json()) as { url?: string; error?: { message?: string } };
       if (response.status === 401) {
-        router.push("/login?next=/pricing");
+        // Come straight back to this plan's checkout after signing in, without a second click.
+        router.push(`/login?next=${encodeURIComponent(`/pricing?buy=${plan}`)}`);
         return;
       }
       if (!response.ok || !payload.url) {
@@ -61,6 +65,22 @@ export function PlanButton({
       setLoading(false);
     }
   }
+
+  // Arriving with ?buy=<plan> (after sign-in, or from an upgrade link) opens checkout at once.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("buy") !== plan) return;
+    const timer = window.setTimeout(() => {
+      if (autoStarted) return;
+      autoStarted = true;
+      url.searchParams.delete("buy");
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+      void checkout();
+    }, 0);
+    return () => window.clearTimeout(timer);
+    // Runs once on arrival; `checkout` is recreated every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div>

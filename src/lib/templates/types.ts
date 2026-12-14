@@ -131,7 +131,12 @@ export type ImageSlot = (typeof IMAGE_SLOTS)[number];
 export interface PageDoc {
   version: 1;
   kind: PageKind;
-  brand: { name: string; tagline: string };
+  /**
+   * `seed` gives the page its own logo mark and its own arrangement of the
+   * shared sections. Templates carry one; a page without it gets a mark from
+   * its name and the standard arrangement.
+   */
+  brand: { name: string; tagline: string; seed?: string };
   style: PageStyle;
   sections: SectionId[];
   content: PageContent;

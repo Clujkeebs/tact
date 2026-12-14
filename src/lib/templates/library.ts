@@ -1,6 +1,6 @@
 import index from "../../data/templates.generated.json";
 import { getPack, PACKS } from "./packs";
-import { KIND_LABELS, parseTemplateSlug, STYLE_IDS, STYLE_LABELS, templateTitle, type StyleId, type TemplateRef } from "./catalog";
+import { KIND_LABELS, parseTemplateSlug, STYLE_IDS, STYLE_LABELS, templateIdentity, templateTitle, type StyleId, type TemplateRef } from "./catalog";
 import { DIRECTIONS } from "./directions";
 import { PAGE_KINDS, type PageKind } from "./types";
 
@@ -29,7 +29,7 @@ const ENTRIES: LibraryEntry[] = index.templates
       title: templateTitle(ref),
       kindLabel: KIND_LABELS[ref.kind],
       industry: pack.label,
-      brand: pack.brand,
+      brand: templateIdentity(ref).name,
       styleLabel: STYLE_LABELS[ref.style],
       grade: item.grade,
       score: item.score,

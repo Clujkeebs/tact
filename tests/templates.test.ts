@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import index from "../src/data/templates.generated.json";
 import { allTemplateRefs, auditGoal, buildTemplate, parseTemplateSlug, templateSlug } from "../src/lib/templates/catalog";
 import { LIBRARY_SIZE, searchLibrary } from "../src/lib/templates/library";
-import { renderPage } from "../src/lib/templates/render";
+import { logoFile, renderPage } from "../src/lib/templates/render";
 import { DIRECTION_IDS } from "../src/lib/templates/types";
 import { auditPage } from "../src/lib/tools/audit-page";
 import { contrastRatio } from "../src/lib/wcag";
@@ -74,7 +74,27 @@ describe("template catalogue", () => {
     const coffee = searchLibrary({ industry: "coffee" });
     expect(coffee.total).toBe(128);
     expect(searchLibrary({ kind: "pricing", style: "poster" }).total).toBe(24);
-    expect(searchLibrary({ q: "northwind" }).total).toBe(128);
+    expect(searchLibrary({ q: "roasters" }).total).toBeGreaterThan(0);
     expect(searchLibrary({ page: 999 }).page).toBe(searchLibrary({}).pages);
+  });
+
+  it("gives every template its own name, logo and arrangement", () => {
+    const refs = allTemplateRefs();
+    const docs = refs.map((ref) => buildTemplate(ref));
+    expect(new Set(docs.map((doc) => doc.brand.name)).size).toBe(refs.length);
+    expect(new Set(docs.map((doc) => logoFile({ ...doc, style: docs[0].style }))).size).toBe(refs.length);
+    // No pack's house brand leaks into a page that has its own name.
+    const coffee = buildTemplate(parseTemplateSlug("saas-landing--coffee--cinematic")!);
+    expect(JSON.stringify(coffee.content)).not.toContain("Ember Roasters");
+    expect(renderPage(coffee)).toMatch(/<body class="ln\d lh\d /);
+    // Landing pages of one kind and direction do not share one section order.
+    const orders = new Set(docs.filter((doc) => doc.kind === "saas_landing" && doc.style.direction === "product").map((doc) => doc.sections.join()));
+    expect(orders.size).toBeGreaterThan(3);
+    // Rebuilding gives the same identity.
+    expect(buildTemplate(refs[100])).toEqual(docs[100]);
+    // A page without a seed still gets a mark, drawn from its name, and the standard arrangement.
+    const plain = { ...coffee, brand: { name: "Cluj Keebs", tagline: "Keyboards" } };
+    expect(renderPage(plain)).toContain('<svg class="logo');
+    expect(renderPage(plain)).toContain("<body>");
   });
 });

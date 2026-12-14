@@ -1,4 +1,5 @@
-import { DIRECTIONS, type Direction } from "./directions";
+import { DIRECTIONS, sectionCss, sectionSource, type Direction, type SectionPart } from "./directions";
+import { brandLockup, brandMarkBody, layoutClasses, pageLayout } from "./identity";
 import { artPlate, esc, glyph, MARQUEE_CSS, MINI_CSS, PHOTO_CSS, imageFor, photo, PLATE_CSS, WINDOW_CSS, windowMock, marquee, mini, withAssetBase } from "./parts";
 import type { DirectionId, PageDoc, SectionId } from "./types";
 
@@ -22,6 +23,34 @@ export function directionOf(doc: PageDoc): DirectionId {
 }
 
 const dir = (doc: PageDoc): Direction => DIRECTIONS[directionOf(doc)];
+
+/**
+ * The header button. A long brand name beside a long call to action does not
+ * fit a phone, so those pages carry a one-word label for narrow screens; the
+ * full wording stays as the accessible name.
+ */
+function navCta(doc: PageDoc): string {
+  const label = doc.content.cta;
+  if (doc.brand.name.length + label.length <= 28) return `<a class="btn btn-primary" href="#start">${esc(label)}</a>`;
+  const first = label.split(/\s+/)[0] ?? label;
+  const short = /^(get|run|see|try|read|view|find|make|take)$/i.test(first) ? "Start" : first;
+  return `<a class="btn btn-primary" href="#start" aria-label="${esc(label)}"><span class="cta-l">${esc(label)}</span><span class="cta-s" aria-hidden="true">${esc(short)}</span></a>`;
+}
+
+/** The direction that draws one of the page's sections: its own, unless the layout borrows another's. */
+function partSource(doc: PageDoc, part: SectionPart): DirectionId {
+  const own = directionOf(doc);
+  return doc.brand.seed ? sectionSource(own, pageLayout(doc.brand.seed)[part]) : own;
+}
+
+function borrowed(doc: PageDoc): string {
+  const own = directionOf(doc);
+  return (["features", "steps"] as const)
+    .map((part) => [part, partSource(doc, part)] as const)
+    .filter(([, from]) => from !== own)
+    .map(([part, from]) => sectionCss(from, part))
+    .join("\n");
+}
 
 function css(doc: PageDoc): string {
   const r = doc.style.roles;
@@ -60,8 +89,19 @@ p{text-wrap:pretty}
 .nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
 .nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:4.25rem}
 .brand{display:flex;align-items:center;gap:.6rem;font-family:var(--font-heading);font-weight:700;font-size:1.15rem;text-decoration:none}
-.mark{width:1.6rem;height:1.6rem;border-radius:calc(var(--r-control) / 2 + 4px);background:var(--accent);display:grid;place-items:center;color:var(--accent-text);font-size:.8rem}
-.nav .btn{min-height:2.4rem;padding:.5rem 1.05rem;font-size:.92rem}
+.logo{width:1.75rem;height:1.75rem;flex:none;color:var(--accent);overflow:visible}
+.logo.lt1{color:var(--text)}
+.logo.lt2{color:var(--secondary)}
+.logo.lt3{width:2rem;height:2rem;padding:.38rem;border-radius:calc(var(--r-control) / 2 + 5px);background:var(--accent);color:var(--accent-text);--bg:var(--accent)}
+.bw1{text-transform:uppercase;letter-spacing:.14em;font-size:.92rem;font-weight:600}
+.bw2{text-transform:lowercase;letter-spacing:-.02em;font-size:1.25rem}
+.bw3{font-family:var(--font-body);font-weight:800;letter-spacing:-.03em}
+.bw4{font-weight:500;font-size:1.25rem;letter-spacing:-.01em}
+.bw5::after{content:".";color:var(--accent);margin-left:-.5rem}
+.nav .btn{min-height:2.4rem;padding:.5rem 1.05rem;font-size:.92rem;white-space:nowrap;flex:none}
+.nav .brand{white-space:nowrap;min-width:0}
+.cta-s{display:none}
+@media(max-width:480px){.nav .wrap{gap:.5rem}.nav .brand{font-size:.98rem;gap:.4rem;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - .9rem),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - .9rem),transparent)}.nav .brand .logo{flex:none;width:1.5rem;height:1.5rem}.nav .btn{padding:.4rem .7rem;font-size:.78rem;min-height:2.2rem}.ln2 .nav .wrap{padding-inline:.8rem .4rem}.cta-l{display:none}.cta-s{display:inline}}
 .links{display:none;gap:1.75rem;font-size:.95rem;color:var(--muted)}
 .links a{text-decoration:none}
 @media(min-width:820px){.links{display:flex}}
@@ -110,8 +150,8 @@ details p{margin-top:.6rem;color:var(--muted)}
 .meta-row{display:flex;justify-content:space-between;gap:1rem;font-size:.9rem;color:var(--muted)}
 .timeline{border-left:2px solid var(--border);padding-left:1.5rem;display:grid;gap:2.2rem}
 .timeline time{font-size:.85rem;color:var(--accent);font-weight:600}
-.docs{display:grid;gap:2.5rem}
-@media(min-width:860px){.docs{grid-template-columns:14rem 1fr}}
+.docs{display:grid;gap:2.5rem;grid-template-columns:minmax(0,1fr)}.docs>*{min-width:0}
+@media(min-width:860px){.docs{grid-template-columns:14rem minmax(0,1fr)}}
 .docs nav a{display:block;padding:.35rem 0;color:var(--muted);text-decoration:none}
 .docs pre{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-control);padding:1rem;overflow:auto;font-size:.9rem}
 .app{display:grid;min-height:100vh}
@@ -139,6 +179,38 @@ ${PLATE_CSS}
 ${PHOTO_CSS}
 ${MARQUEE_CSS}
 ${dir(doc).css}
+${borrowed(doc)}
+@media(min-width:820px){
+.ln1 .nav .wrap{display:grid;grid-template-columns:1fr auto 1fr}.ln1 .nav .brand{order:2}.ln1 .nav .links{order:1}.ln1 .nav .btn{order:3;justify-self:end}
+.ln3 .nav .links{margin-left:auto}.ln3 .nav .btn{background:transparent;color:inherit;border-color:currentColor}
+}
+.ln2 .nav{top:.75rem;border-bottom:0;background:none;backdrop-filter:none}
+.ln2 .nav .wrap{min-height:3.6rem;padding-inline:1.1rem .6rem;border:1px solid var(--border);border-radius:999px;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(12px)}
+@media(min-width:960px){
+.lh1 :is(.pr-hero,.or-hero,.bp-hero,.at-hero)>.wrap>:first-child{order:2}
+.lh2 :is(.pr-hero,.bp-hero)>.wrap{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}
+.lh1 .ci-in{text-align:left}.lh1 .ci-in h1,.lh1 .ci-in .lede{margin-inline:0}.lh1 .ci-in .actions,.lh1 .ci-in .form{justify-content:flex-start}
+.lh2 .ci-in{text-align:right}.lh2 .ci-in h1,.lh2 .ci-in .lede{margin-inline:auto 0}.lh2 .ci-in .actions,.lh2 .ci-in .form{justify-content:flex-end}
+.lq1 #faq>.wrap{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);column-gap:4rem;align-content:start}
+.lq1 #faq>.wrap>div{grid-column:2;grid-row:1/span 3;margin-top:0!important}
+.lq2 #faq>.wrap{max-width:none}
+.lq2 #faq>.wrap>div{display:grid;grid-template-columns:repeat(2,1fr);gap:1rem;align-items:start}
+.lc1 .final{text-align:left}.lc1 .final>.wrap{display:grid;grid-template-columns:1.2fr 1fr;column-gap:4rem;align-items:center}
+.lc1 .final>.wrap>:is(h2,.lede){grid-column:1}.lc1 .final>.wrap>:is(.form,.note){grid-column:2}.lc1 .final .form{grid-row:1;justify-content:flex-start;margin-top:0}.lc1 .final .note{grid-row:2}.lc1 .final .lede{margin-inline:0}
+}
+.lq2 #faq details{border:1px solid var(--border);border-radius:var(--r-card);padding:1.15rem 1.4rem;background:var(--surface)}
+.lc2 .final{background:transparent;border:0}.lc2 .final::before{display:none}
+.lc2 .final>.wrap{background:var(--accent);color:var(--accent-text);border-radius:var(--r-card);padding:clamp(2.5rem,6vw,5rem) clamp(1.25rem,4vw,4rem)}
+.lc2 .final :is(.lede,.note){color:inherit;opacity:.85}
+.lc2 .final .btn-primary{background:var(--accent-text);color:var(--accent)}
+.lc2 .final input{background:color-mix(in srgb,var(--accent-text) 12%,transparent);border-color:color-mix(in srgb,var(--accent-text) 45%,transparent);color:inherit}
+.lc2 .final input::placeholder{color:inherit;opacity:.7}
+.lc3 .final{background:transparent;color:var(--text)}.lc3 .final::before{display:none}.lc3 .final :is(.lede,.note){color:var(--muted)}.lc3 .final .form input{background:var(--bg);border-color:var(--border);color:var(--text)}.lc3 .final .form input::placeholder{color:var(--muted)}.lc3 .final .btn-primary{background:var(--accent);color:var(--accent-text)}.lc3 .final h2{font-size:clamp(2.4rem,7vw,5.5rem);letter-spacing:-.04em;max-width:16ch;margin-inline:auto}
+.lo1 .footer>.wrap{grid-template-columns:1fr;justify-items:center;text-align:center;gap:1.25rem}.lo1 .footer nav{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;justify-content:center}.lo1 .footer p{margin-inline:auto}
+.lo2 .footer{overflow:hidden;padding-bottom:0}
+.lo2 .footer::after{content:attr(data-name);display:block;margin-top:3rem;font-family:var(--font-heading);font-weight:700;font-size:clamp(3.5rem,15vw,13rem);line-height:.8;letter-spacing:-.05em;white-space:nowrap;text-align:center;color:color-mix(in srgb,var(--text) 10%,transparent);transform:translateY(12%)}
+.lo3 .footer{background:var(--text);color:color-mix(in srgb,var(--bg) 72%,var(--text));border-top:0}.lo3 .footer .brand{color:var(--bg)}.lo3 .footer a:hover{color:var(--bg)}
+.lp1 .ph img{object-position:30% 50%}.lp2 .ph img{object-position:70% 40%}
 .mq-band{padding-block:clamp(2.5rem,6vw,5rem);border-block:1px solid var(--border)}
 .mq-band .marquee{font-family:var(--font-heading);font-size:clamp(2.2rem,6.5vw,5.5rem);line-height:1;letter-spacing:-0.03em}
 .mq-band .marquee-track{animation-duration:46s}
@@ -151,7 +223,29 @@ ${dir(doc).css}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto}}`;
 }
 
-const mark = (doc: PageDoc) => `<span class="mark" aria-hidden="true">${esc(doc.brand.name.slice(0, 1).toUpperCase())}</span>`;
+/** The page's logo mark: drawn from the brand's seed, or from its name when it has none. */
+export function logoSvg(doc: PageDoc): string {
+  const seed = doc.brand.seed ?? doc.brand.name;
+  const letter = doc.brand.name.replace(/[^A-Za-z0-9]/g, "").slice(0, 1).toUpperCase() || "A";
+  return `<svg class="logo lt${brandLockup(seed).tone}" viewBox="0 0 64 64" fill="currentColor" aria-hidden="true">${brandMarkBody(seed, letter)}</svg>`;
+}
+
+/** The same mark as a standalone SVG file, with the page's colours written in. */
+export function logoFile(doc: PageDoc): string {
+  const seed = doc.brand.seed ?? doc.brand.name;
+  const letter = doc.brand.name.replace(/[^A-Za-z0-9]/g, "").slice(0, 1).toUpperCase() || "A";
+  const r = doc.style.roles;
+  const tone = brandLockup(seed).tone;
+  const color = tone === 1 ? r.text : tone === 2 ? r.secondary : r.accent;
+  const body = brandMarkBody(seed, letter)
+    .split("var(--bg)")
+    .join(r.background)
+    .replace(/ style="font-family:var\(--font-heading\)"/g, ` font-family="${esc(doc.style.fonts.headingStack)}"`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="${color}" color="${color}" role="img" aria-label="${esc(doc.brand.name)} logo">${body}</svg>`;
+}
+
+const mark = logoSvg;
+const brandClass = (doc: PageDoc) => `brand bw${brandLockup(doc.brand.seed ?? doc.brand.name).word}`;
 
 function heading(level: 2 | 3, text: string): string {
   return `<h${level}>${esc(text)}</h${level}>`;
@@ -178,13 +272,13 @@ function emailForm(doc: PageDoc, label = doc.content.cta): string {
 
 const SECTIONS: Record<SectionId, (doc: PageDoc) => string> = {
   nav: (doc) =>
-    `<header class="nav"><div class="wrap"><a class="brand" href="#top">${mark(doc)}${esc(doc.brand.name)}</a><nav class="links" aria-label="Main"><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav><a class="btn btn-primary" href="#start">${esc(doc.content.cta)}</a></div></header>`,
+    `<header class="nav"><div class="wrap"><a class="${brandClass(doc)}" href="#top">${mark(doc)}${esc(doc.brand.name)}</a><nav class="links" aria-label="Main"><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav>${navCta(doc)}</div></header>`,
   hero: (doc) => dir(doc).hero(doc, heroBody(doc, "actions")),
   hero_split: (doc) => dir(doc).hero(doc, heroBody(doc, "actions")),
   hero_form: (doc) => dir(doc).hero(doc, heroBody(doc, "form")),
   pills: (doc) => dir(doc).band(doc),
-  features: (doc) => dir(doc).features(doc),
-  steps: (doc) => dir(doc).steps(doc),
+  features: (doc) => DIRECTIONS[partSource(doc, "features")].features(doc),
+  steps: (doc) => DIRECTIONS[partSource(doc, "steps")].steps(doc),
   visual: (doc) => {
     // The Kinetic and Product heroes already stage the product window, so their preview section shows live graphics instead.
     const staged = directionOf(doc) === "kinetic" || directionOf(doc) === "product";
@@ -277,7 +371,7 @@ const SECTIONS: Record<SectionId, (doc: PageDoc) => string> = {
       .map((x) => `<article class="card"><div class="icon" aria-hidden="true">${glyph(x.title, 0)}</div>${heading(3, x.title)}<p class="muted" style="margin-top:.4rem">${esc(x.body)}</p></article>`)
       .join("")}</div></div></section>`,
   dashboard: (doc) =>
-    `<div class="app" id="top"><aside class="side"><a class="brand" href="#top" style="margin-bottom:1.5rem">${mark(doc)}${esc(doc.brand.name)}</a><nav aria-label="App">${["Overview", "Activity", "Reports", "Team", "Settings"]
+    `<div class="app" id="top"><aside class="side"><a class="${brandClass(doc)}" href="#top" style="margin-bottom:1.5rem">${mark(doc)}${esc(doc.brand.name)}</a><nav aria-label="App">${["Overview", "Activity", "Reports", "Team", "Settings"]
       .map((x, i) => `<a href="#top"${i === 0 ? ' class="on" aria-current="page"' : ""}>${x}</a>`)
       .join("")}</nav></aside><main class="main"><div class="meta-row"><h1 style="font-size:2rem">Overview</h1><a class="btn btn-primary" href="#start">${esc(doc.content.cta)}</a></div><p class="muted" style="margin-top:.5rem">${esc(doc.content.subhead)}</p><div class="grid g4" style="margin-top:2rem">${doc.content.features
       .slice(0, 4)
@@ -298,7 +392,7 @@ const SECTIONS: Record<SectionId, (doc: PageDoc) => string> = {
       .map((x, i) => `<div class="card"><p class="step-n">0${i + 1}</p>${heading(2, x.title).replace("<h2>", '<h2 style="font-size:1.2rem;margin-top:.6rem">')}<p class="muted" style="margin-top:.4rem">${esc(x.body)}</p></div>`)
       .join("")}</div><div class="actions"><a class="btn btn-primary" href="#start">Get started now</a></div></div></section>`,
   footer: (doc) =>
-    `<footer class="footer"><div class="wrap"><div><a class="brand" href="#top">${mark(doc)}${esc(doc.brand.name)}</a><p style="margin-top:.8rem;max-width:30ch">${esc(doc.brand.tagline)}</p></div><nav aria-label="Company"><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav><nav aria-label="Legal"><a href="#start">Contact us</a><a href="#top">Privacy policy</a><a href="#top">Terms of service</a></nav></div><div class="wrap legal">© ${esc(doc.brand.name)}. Template by Tact.</div></footer>`,
+    `<footer class="footer" data-name="${esc(doc.brand.name)}"><div class="wrap"><div><a class="${brandClass(doc)}" href="#top">${mark(doc)}${esc(doc.brand.name)}</a><p style="margin-top:.8rem;max-width:30ch">${esc(doc.brand.tagline)}</p></div><nav aria-label="Company"><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav><nav aria-label="Legal"><a href="#start">Contact us</a><a href="#top">Privacy policy</a><a href="#top">Terms of service</a></nav></div><div class="wrap legal">© ${esc(doc.brand.name)}. Template by Tact.</div></footer>`,
 };
 
 /** Where root-relative pictures (the library's own photography) are served from. */
@@ -334,7 +428,7 @@ ${social}${canonical}
 <link rel="stylesheet" href="${esc(doc.style.fonts.googleFontsUrl)}">
 <style>${css(doc)}</style>
 </head>
-<body>
+<body${doc.brand.seed ? ` class="${layoutClasses(pageLayout(doc.brand.seed))}"` : ""}>
 ${renderSections(doc, options.assetBase)}
 </body>
 </html>`;

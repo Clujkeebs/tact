@@ -35,8 +35,8 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
       <main id="main-content" tabIndex={-1}>
         <PageHero crumbs={crumbs} eyebrow="Template library" title={`${LIBRARY_SIZE.toLocaleString("en-US")} templates, every one audited.`}>
           <p>
-            Sixteen page types for 24 brands, each in eight art directions. A direction is a different composition, with
-            its own graphics and motion, so no two takes on a page share a layout. Every template is scored by
+            Sixteen page types across 24 industries and eight art directions. Every template is its own brand, with its
+            own name, logo and arrangement of sections, so no two are the same page with different words. Every template is scored by
             audit_page and published only at grade A or B. Remix any of them in Studio, or hand the slug to your agent.
           </p>
         </PageHero>
@@ -45,7 +45,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
           <form method="get" className="grid gap-3 rounded-card border border-line/40 bg-surface/40 p-4 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_auto] lg:items-end" role="search">
             <label className="block">
               <span className="eyebrow">Search</span>
-              <input name="q" defaultValue={params.q ?? ""} placeholder="e.g. coffee, pricing, Northwind" className={SELECT} />
+              <input name="q" defaultValue={params.q ?? ""} placeholder="e.g. coffee, pricing, roasters" className={SELECT} />
             </label>
             {(
               [

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { appUrl } from "./env";
 import { PLANS, PLAN_ORDER } from "./plans";
+import { X_HANDLE, X_URL } from "./support";
 
 /**
  * One place for every page's search identity: title, description, canonical and
@@ -264,6 +265,8 @@ export function metadataFor(page: PageSeo, options: MetadataOptions = {}): Metad
     openGraph,
     twitter: {
       card: "summary_large_image",
+      site: `@${X_HANDLE}`,
+      creator: `@${X_HANDLE}`,
       title: ogTitle,
       description,
       images: [image.url],
@@ -346,6 +349,7 @@ export function organizationSchema() {
     logo: absoluteUrl("/icon.svg"),
     image: absoluteUrl("/opengraph-image.png"),
     description: SITE_DESCRIPTION,
+    sameAs: [X_URL, "https://github.com/clujkeebs/tact"],
     contactPoint: {
       "@type": "ContactPoint",
       contactType: "customer support",

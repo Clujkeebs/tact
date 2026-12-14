@@ -45,7 +45,7 @@ export const PageImageSchema = z.object({
 export const PageDocSchema = z.object({
   version: z.literal(1),
   kind: z.enum(PAGE_KINDS),
-  brand: z.object({ name: text(40).min(1), tagline: text(120) }),
+  brand: z.object({ name: text(40).min(1), tagline: text(120), seed: z.string().regex(/^[\w-]{1,120}$/).optional() }),
   style: z.object({
     scheme: z.enum(["light", "dark"]),
     roles: RolesSchema,

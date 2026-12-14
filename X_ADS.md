@@ -1,6 +1,6 @@
 # Tact MCP on X: launch kit
 
-Tact MCP by Cluj Keebs. This file covers the X (Twitter) ads launch. The Reddit and Google plan lives in `ADS_PLAYBOOK.md`.
+Tact MCP by Cluj Keebs. This file covers the X (Twitter) ads launch, run from **@samuel_hustles** (https://x.com/samuel_hustles). The bio and profile checklist are in `LAUNCH_50.md` under "X profile". The Reddit and Google plan lives in `ADS_PLAYBOOK.md`.
 
 ## The goal, in numbers
 

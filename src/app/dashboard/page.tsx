@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PLANS } from "@/lib/plans";
 import { ActivationPanel } from "@/components/activation-panel";
 import { ConversionEvents } from "@/components/conversion-events";
 import { ConnectedApps } from "@/components/connected-apps";
@@ -222,12 +223,17 @@ export default async function DashboardPage({
                   Owner account: every tool, no monthly cap, 500 Studio projects and 200 remixes an hour. No billing needed.
                 </p>
               ) : account.plan === "free" ? (
-                <Link
-                  href="/pricing"
-                  className="block w-full rounded-full bg-accent py-2.5 text-center text-sm font-medium text-accent-ink"
-                >
-                  Upgrade
-                </Link>
+                <>
+                  <Link
+                    href="/pricing?buy=pro"
+                    className="block w-full rounded-full bg-accent py-2.5 text-center text-sm font-medium text-accent-ink"
+                  >
+                    Get Pro for ${PLANS.pro.priceMonthly} a month
+                  </Link>
+                  <Link href="/pricing" className="block text-center text-xs text-muted link-underline">
+                    Compare plans
+                  </Link>
+                </>
               ) : user.stripe_customer_id && billingEnabled ? (
                 <PortalButton />
               ) : (

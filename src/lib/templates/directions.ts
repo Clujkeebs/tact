@@ -470,7 +470,8 @@ h2{font-size:clamp(2rem,4.6vw,3.6rem);line-height:1.05}
 body:has(.ci-hero) .nav{position:absolute;inset:0 0 auto;background:transparent;backdrop-filter:none;border-bottom-color:rgba(255,255,255,.2);color:#fff}
 body:has(.ci-hero) .nav .links{color:rgba(255,255,255,.85)}
 body:has(.ci-hero) .nav .links a:hover{color:#fff}
-body:has(.ci-hero) .nav .btn-primary,body:has(.ci-hero) .nav .mark{background:#fff;color:#111}
+body:has(.ci-hero).ln2 .nav .wrap{background:rgba(20,17,15,.5);border-color:rgba(255,255,255,.22)}
+body:has(.ci-hero) .nav .btn-primary{background:#fff;color:#111}body:has(.ci-hero) .nav .logo{color:#fff;--bg:#14110f}body:has(.ci-hero) .nav .logo.lt3{background:#fff;color:#111;--bg:#fff}
 .ci-hero{position:relative;min-height:min(100svh,58rem);display:grid;align-items:end;color:#fff;overflow:hidden;isolation:isolate;background:#14110f}
 .ci-bg{position:absolute;inset:0;z-index:-2;animation:ci-zoom 16s cubic-bezier(.2,.6,.2,1) both}
 .ci-bg .plate{opacity:.55}
@@ -612,3 +613,80 @@ h2{font-size:clamp(2rem,4.4vw,3.4rem);line-height:1.05}
 };
 
 export const DIRECTIONS: Record<DirectionId, Direction> = { cinematic, atelier, editorial, kinetic, product, poster, organic, blueprint };
+
+/* ------------------------------------------------------ Borrowed sections */
+
+/**
+ * A page keeps its direction's type, colour, hero and motion, but its feature
+ * and step sections can come from any direction. That is what stops two pages
+ * in one direction from being the same page with different words.
+ */
+export type SectionPart = "features" | "steps";
+
+const ORDER = Object.keys(DIRECTIONS) as DirectionId[];
+
+/** The class names each direction's section markup is built from. */
+const SECTION_KEYS: Record<DirectionId, Record<SectionPart, RegExp>> = {
+  editorial: { features: /\.ed-rows?\b/, steps: /\.ed-steps\b/ },
+  kinetic: { features: /\.(bento|cell|center-head)\b/, steps: /\.(ki-steps|center-head)\b/ },
+  product: { features: /\.(scenes?|scene-art|more)\b/, steps: /\.pr-steps\b/ },
+  poster: { features: /\.po-(grid|card)\b/, steps: /\.po-steps\b/ },
+  organic: { features: /\.or-(grid|card)\b/, steps: /\.or-steps\b/ },
+  blueprint: { features: /\.spec\b/, steps: /\.(bp-steps|tick)\b/ },
+  cinematic: { features: /\.ci-(story|fig|rows)\b/, steps: /\.ci-(steps|dark)\b/ },
+  atelier: { features: /\.at-(grid|wide)\b/, steps: /\.at-steps\b/ },
+};
+
+const SECTION_ID: Record<SectionPart, string> = { features: "#features", steps: "#how" };
+
+/** The direction a page borrows a section from; 0 keeps its own. */
+export function sectionSource(own: DirectionId, offset: number): DirectionId {
+  return ORDER[(ORDER.indexOf(own) + offset) % ORDER.length];
+}
+
+/** Prefix every selector in `css` so the rules only reach inside one section. */
+function scope(css: string, id: string): string {
+  let out = "";
+  let i = 0;
+  while (i < css.length) {
+    const open = css.indexOf("{", i);
+    if (open < 0) break;
+    const head = css.slice(i, open).trim();
+    let depth = 1;
+    let j = open + 1;
+    while (j < css.length && depth > 0) {
+      if (css[j] === "{") depth++;
+      else if (css[j] === "}") depth--;
+      j++;
+    }
+    const body = css.slice(open + 1, j - 1);
+    if (head.startsWith("@media") || head.startsWith("@supports")) out += `${head}{${scope(body, id)}}`;
+    else if (!head.startsWith("@"))
+      out += `${head
+        .split(",")
+        .map((sel) => (sel.trim().startsWith(".") ? `${id} ${sel.trim()},${id}${sel.trim()}` : `${id} ${sel.trim()}`))
+        .join(",")}{${body}}`;
+    i = j;
+  }
+  return out;
+}
+
+const borrowedCss = new Map<string, string>();
+
+/** The stylesheet a borrowed section needs, scoped to that section. */
+export function sectionCss(from: DirectionId, part: SectionPart): string {
+  const key = `${from}:${part}`;
+  const cached = borrowedCss.get(key);
+  if (cached !== undefined) return cached;
+  const lines = DIRECTIONS[from].css.split("\n");
+  const wanted = lines.filter((line) => !line.startsWith("@keyframes") && SECTION_KEYS[from][part].test(line));
+  const text = wanted.join("\n");
+  const frames = lines.filter((line) => {
+    const name = /^@keyframes ([\w-]+)/.exec(line)?.[1];
+    return name !== undefined && text.includes(name);
+  });
+  const id = SECTION_ID[part];
+  const css = `${id}{--ink:var(--text);--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}\n${scope(text, id)}\n${frames.join("\n")}`;
+  borrowedCss.set(key, css);
+  return css;
+}

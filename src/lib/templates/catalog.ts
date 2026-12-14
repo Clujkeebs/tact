@@ -2,6 +2,7 @@ import { googleFontsUrl } from "../text";
 import { pickColors } from "../tools/pick-colors";
 import { pickFonts } from "../tools/pick-fonts";
 import { PickColorsInput, PickFontsInput } from "../tools/schemas";
+import { brandMarkBody, brandName, pageLayout } from "./identity";
 import { getPack, PACKS, type ContentPack } from "./packs";
 import { packImages } from "./photos";
 import { DIRECTION_IDS, LOOK_VARIANTS, PAGE_KINDS, type DirectionId, type PageDoc, type PageKind, type PageStyle, type SectionId } from "./types";
@@ -89,8 +90,7 @@ const STYLES: Record<StyleId, StyleRecipe> = {
 };
 
 /** Page-specific headline tweaks so a pricing page doesn't repeat the landing hero. */
-function kindCopy(kind: PageKind, pack: ContentPack): Partial<PageDoc["content"]> {
-  const brand = pack.brand;
+function kindCopy(kind: PageKind, pack: ContentPack, brand: string): Partial<PageDoc["content"]> {
   switch (kind) {
     case "pricing":
       return { eyebrow: "Pricing", headline: `${brand} pricing: pick the plan that fits` };
@@ -217,16 +217,82 @@ export function styleFor(input: {
   };
 }
 
+interface Identity {
+  name: string;
+  /** Seed for the logo mark and the layout; unique across the catalogue. */
+  seed: string;
+}
+
+let identities: Map<string, Identity> | null = null;
+
+/**
+ * One name and one logo per template, with no repeats anywhere in the
+ * catalogue. Built once, in catalogue order: each template takes the first
+ * candidate name and the first mark that nothing before it has used.
+ */
+function identityTable(): Map<string, Identity> {
+  if (identities) return identities;
+  const table = new Map<string, Identity>();
+  const names = new Set<string>();
+  const marks = new Set<string>();
+  for (const ref of allTemplateRefs()) {
+    let attempt = 0;
+    let name = brandName(ref.pack, ref.slug, attempt);
+    while (names.has(name)) name = brandName(ref.pack, ref.slug, (attempt += 1));
+    names.add(name);
+    const letter = name[0].toUpperCase();
+    let turn = 0;
+    let seed = ref.slug;
+    while (marks.has(brandMarkBody(seed, letter))) seed = `${ref.slug}-${(turn += 1)}`;
+    marks.add(brandMarkBody(seed, letter));
+    table.set(ref.slug, { name, seed });
+  }
+  identities = table;
+  return table;
+}
+
+/** The brand a template was given: its name and the seed its logo is drawn from. */
+export function templateIdentity(ref: Pick<TemplateRef, "kind" | "pack" | "style">): Identity {
+  return identityTable().get(templateSlug(ref.kind, ref.pack, ref.style))!;
+}
+
+/** Swap the pack's house brand for the template's own, everywhere it is written. */
+function rename<T>(value: T, from: string, to: string): T {
+  if (typeof value === "string") return value.split(from).join(to) as T;
+  if (Array.isArray(value)) return value.map((item) => rename(item, from, to)) as T;
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, rename(item, from, to)])) as T;
+  return value;
+}
+
+/** Rotate the sections between the opening and the close, so pages of one kind are not in one order. */
+function reorder(sections: SectionId[], turns: number): SectionId[] {
+  const tail = new Set<SectionId>(["faq", "cta", "footer"]);
+  const end = sections.findIndex((id, index) => index > 1 && tail.has(id));
+  const stop = end === -1 ? sections.length : end;
+  const middle = sections.slice(2, stop);
+  if (middle.length < 2) return sections;
+  const by = turns % middle.length;
+  return [...sections.slice(0, 2), ...middle.slice(by), ...middle.slice(0, by), ...sections.slice(stop)];
+}
+
 export function buildTemplate(ref: TemplateRef): PageDoc {
   const pack = getPack(ref.pack)!;
   const recipe = STYLES[ref.style];
+  const identity = templateIdentity(ref);
+  const layout = pageLayout(identity.seed);
+  const base = rename(pack.content, pack.brand, identity.name);
+  const tagline = rename(pack.tagline, pack.brand, identity.name);
+  // Three honest openings from the pack's own copy; the page kind may still set its own.
+  const headline = [base.headline, tagline, base.closing][layout.headline];
+  const closing = layout.headline === 2 ? base.headline : base.closing;
+  const features = base.features.map((_, index) => base.features[(index + layout.lead) % base.features.length]);
   return {
     version: 1,
     kind: ref.kind,
-    brand: { name: pack.brand, tagline: pack.tagline },
+    brand: { name: identity.name, tagline, seed: identity.seed },
     style: { ...styleFor({ mood: recipe.mood(pack), industry: pack.industry, scheme: recipe.scheme(pack), radius: recipe.radius, pick: recipe.pick, seed: pack.brand }), direction: ref.style },
-    sections: [...KIND_SECTIONS[ref.kind]],
-    content: { ...pack.content, ...kindCopy(ref.kind, pack) },
+    sections: reorder([...KIND_SECTIONS[ref.kind]], layout.order),
+    content: { ...base, headline, closing, features, ...kindCopy(ref.kind, pack, identity.name) },
     images: packImages(pack.id),
   };
 }

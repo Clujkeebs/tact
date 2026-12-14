@@ -6,7 +6,7 @@ import { PageHero } from "@/components/page-hero";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
 import { breadcrumbSchema, breadcrumbs, metadataFor, PAGE_SEO } from "@/lib/seo";
-import { supportEmail } from "@/lib/support";
+import { supportEmail, X_HANDLE, X_URL } from "@/lib/support";
 
 export const metadata: Metadata = metadataFor(PAGE_SEO.contact);
 
@@ -36,6 +36,13 @@ export default function ContactPage() {
               <a href={`mailto:${email}`} className="mt-2 block text-ink link-underline">
                 {email}
               </a>
+            </div>
+            <div className="card p-5 text-sm">
+              <p className="eyebrow">On X</p>
+              <a href={X_URL} rel="me" className="mt-2 block text-ink link-underline">
+                @{X_HANDLE}
+              </a>
+              <p className="mt-2 text-muted">The maker posts build notes there and answers replies.</p>
             </div>
             <div className="card p-5 text-sm text-muted">
               <p className="eyebrow">Faster answers</p>

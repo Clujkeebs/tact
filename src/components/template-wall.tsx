@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { STYLE_LABELS, templateSlug, type StyleId } from "@/lib/templates/catalog";
+import { STYLE_LABELS, templateIdentity, templateSlug, type StyleId } from "@/lib/templates/catalog";
 import { getPack } from "@/lib/templates/packs";
 
 /**
@@ -29,7 +29,7 @@ const ROWS: [string, StyleId][][] = [
 ];
 
 function Tile({ pack, style, clone }: { pack: string; style: StyleId; clone: boolean }) {
-  const brand = getPack(pack)?.brand ?? pack;
+  const brand = getPack(pack) ? templateIdentity({ kind: "saas_landing", pack, style }).name : pack;
   return (
     <Link
       href={`/templates/${templateSlug("saas_landing", pack, style)}`}

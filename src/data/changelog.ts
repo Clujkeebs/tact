@@ -16,6 +16,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-16",
+    title: "Every template is its own brand",
+    summary:
+      "The 3,072 templates no longer share 24 house brands. Each one has its own name, its own logo and its own arrangement of sections, so two templates in one art direction are different pages, not one page with different words.",
+    changes: [
+      { kind: "added", text: "Every template has a unique brand name and a generated logo: seven constructions (tile grids, petals, rings, bars, stacks, cut shapes and letter marks), six wordmark styles and four ways of colouring the mark. All 3,072 logos are distinct, and the template card shows each one." },
+      { kind: "added", text: "Seeded layouts: the navigation (four arrangements), hero, FAQ, closing section and footer vary per template, and so does the order of the middle sections and which headline leads." },
+      { kind: "improved", text: "Feature and step sections are no longer tied to the page's art direction. A template keeps its direction's type, colour, hero and motion, and its feature and step sections are drawn by any of the eight directions." },
+      { kind: "improved", text: "Buying is one click shorter. Choosing a plan while signed out now returns you straight into checkout after sign-in, and the dashboard's upgrade button opens checkout directly." },
+      { kind: "fixed", text: "Templates: the docs page no longer scrolls sideways on a phone, and a long brand name beside a long button no longer wraps the header." },
+    ],
+  },
+  {
     date: "2026-12-15",
     title: "design_logo is now a coach: brief, review, then files",
     summary:

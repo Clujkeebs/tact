@@ -5,6 +5,9 @@ import { useState } from "react";
 
 export interface ShowcaseDirection {
   id: string;
+  name: string;
+  mark: string;
+  paper: string;
   label: string;
   blurb: string;
   slug: string;
@@ -16,10 +19,8 @@ export interface ShowcaseDirection {
 
 export interface ShowcaseBrand {
   id: string;
-  name: string;
+  label: string;
   brief: string;
-  mark: string;
-  icon: string;
   open: string;
   directions: ShowcaseDirection[];
 }
@@ -46,13 +47,11 @@ export function ShowcaseStage({ brands }: { brands: ShowcaseBrand[] }) {
               role="tab"
               aria-selected={item.id === brand.id}
               onClick={() => setBrandId(item.id)}
-              className={`flex items-center gap-2.5 rounded-full border py-1.5 pl-1.5 pr-4 text-sm transition ${
+              className={`rounded-full border px-4 py-2 text-sm transition ${
                 item.id === brand.id ? "border-ink/60 bg-elevated text-ink" : "border-line/50 text-muted hover:border-ink/40 hover:text-ink"
               }`}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element -- generated SVG */}
-              <img src={item.icon} width={28} height={28} alt="" className="h-7 w-7 rounded-full" />
-              {item.name}
+              {item.label}
             </button>
           ))}
         </div>
@@ -75,7 +74,7 @@ export function ShowcaseStage({ brands }: { brands: ShowcaseBrand[] }) {
             <iframe
               key={direction.slug}
               src={`/templates/${direction.slug}/html`}
-              title={`${brand.name} landing page, ${direction.label} direction`}
+              title={`${direction.name} landing page, ${direction.label} direction`}
               sandbox=""
               loading="lazy"
               // Laid out at twice the frame's width (a desktop viewport), then scaled to fit it exactly.
@@ -119,12 +118,11 @@ export function ShowcaseStage({ brands }: { brands: ShowcaseBrand[] }) {
 
         <dl className="grid gap-4 border-t border-line/40 pt-5 text-sm">
           <div className="flex items-center justify-between gap-4">
-            <dt className="text-muted">Mark</dt>
-            <dd className="flex items-center gap-2">
+            <dt className="text-muted">Brand</dt>
+            <dd className="flex items-center gap-2.5">
+              <span className="text-ink">{direction.name}</span>
               {/* eslint-disable-next-line @next/next/no-img-element -- generated SVG */}
-              <img src={brand.mark} width={36} height={36} alt={`${brand.name} mark from design_logo`} className="h-9 w-9 rounded-md bg-white p-1" />
-              {/* eslint-disable-next-line @next/next/no-img-element -- generated SVG */}
-              <img src={brand.icon} width={36} height={36} alt={`${brand.name} app icon`} className="h-9 w-9" />
+              <img src={direction.mark} width={36} height={36} alt={`${direction.name} logo`} className="h-9 w-9 rounded-md p-1.5 ring-1 ring-line/50" style={{ background: direction.paper }} />
             </dd>
           </div>
           <div className="flex items-center justify-between gap-4">

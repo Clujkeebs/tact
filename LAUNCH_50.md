@@ -100,7 +100,7 @@ Plan to be reachable for the whole Pacific day. Do nothing else that day.
 **00:01 Pacific (08:01 UTC): Product Hunt goes live. About 30 minutes, then check every 30 to 60 minutes.**
 
 1. Open the launch page. Check it is live, the links work and the first comment is pinned.
-2. Post on X and pin the post:
+2. Post on X from @samuel_hustles and pin the post:
 
 ```
 Tact MCP is live on Product Hunt today.
@@ -259,6 +259,7 @@ Pricing: Free with 50 calls a month, Pro at $7 a month for 2,000 calls, Builder 
 | GitHub | https://github.com/clujkeebs/tact (public; source available, no licence yet) |
 | Templates | https://www.tactmcp.com/templates |
 | Skills | https://www.tactmcp.com/skills |
+| X | https://x.com/samuel_hustles (@samuel_hustles) |
 | Prompts | https://www.tactmcp.com/prompts |
 | Changelog | https://www.tactmcp.com/changelog |
 | Privacy / Terms | https://www.tactmcp.com/privacy · https://www.tactmcp.com/terms |
@@ -276,6 +277,43 @@ Install line (Claude Code):
 ```bash
 claude mcp add --transport http tact https://www.tactmcp.com/mcp --header "Authorization: Bearer YOUR_KEY"
 ```
+
+### X profile (@samuel_hustles)
+
+Set this up before launch day. People who see the launch post open the profile next, and the profile decides whether they click through.
+
+**Bio (pick one, 160 characters is the limit):**
+
+```
+Building Tact MCP: a coach for the coding agent you already use. Memory, plan review, design specs, 34-check page audits. Free to start. tactmcp.com
+```
+
+```
+Solo maker of Tact MCP. I got tired of re-explaining my rules to coding agents, so I built the thing that remembers them. Build notes daily.
+```
+
+```
+I build tools for people who build with AI agents. Now: Tact MCP, one server that makes Claude Code, Cursor and Codex finish the job properly.
+```
+
+**The rest of the profile:**
+
+- **Name:** your name, then "· Tact MCP". Keep the person first; people follow people.
+- **Website field:** https://www.tactmcp.com (on launch day, swap it for the Product Hunt link, then swap back on Thursday).
+- **Location field:** use it as a second line, for example "Building in public".
+- **Header image:** `public/shots/` has the template wall; or use the Product Hunt gallery image 1 cropped to 1500 by 500.
+- **Pinned post:** before launch, one post that shows the product working (a screen recording of an agent running `audit_page` and fixing what it found). On launch day, replace it with the launch post above.
+- **Photo:** a clear face photo converts better than a logo on a personal account.
+
+**The week before and after launch, one post a day, each with a picture or a recording:**
+
+1. The problem in one screenshot: an agent saying "done" on a page that fails contrast.
+2. The install line and the first thing the agent does with it.
+3. A template direction, before and after "borrow a look".
+4. The logo coach rejecting a mark, then passing the fixed one.
+5. A real number once there is one (calls made, pages audited). Do not post a number you cannot show.
+
+Reply to people who post about Claude Code, Cursor, Codex and MCP with something useful, not a link. The link is in the bio.
 
 ### Pricing line
 
@@ -1020,7 +1058,7 @@ Description: A design and conversion coach for AI coding agents. One MCP server 
 | Number of employees | [fill in] |
 | Funding | Leave empty unless there is a real round to report |
 | Contact email | hello@tactmcp.com |
-| Social links | [fill in: X, LinkedIn]; GitHub: https://github.com/clujkeebs/tact |
+| Social links | X: https://x.com/samuel_hustles; LinkedIn: [fill in]; GitHub: https://github.com/clujkeebs/tact |
 | Logo | Square logo from the shared assets |
 
 Do not enter funding, investors, employee counts or dates you cannot back up.
