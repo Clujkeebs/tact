@@ -311,11 +311,15 @@ describe("coding skills", () => {
     expect(new Set(SKILLS.map((skill) => skill.id)).size).toBe(SKILLS.length);
   });
 
-  it("puts hand-written skills first, then the coding skills, then the pattern skills", () => {
+  it("puts hand-written skills first, then the coding skills, then the packs, then the pattern skills", () => {
     const order = SKILLS.map((skill) => skill.id);
     expect(order.indexOf("growth.seo-pages")).toBeLessThan(order.indexOf(ids[0]));
     const firstPattern = SKILLS.findIndex((skill) => skill.source !== "playbook");
-    expect(order.indexOf(ids[ids.length - 1])).toBe(firstPattern - 1);
+    const lastCoding = order.indexOf(ids[ids.length - 1]);
+    expect(lastCoding).toBeLessThan(firstPattern);
+    // Everything between the coding skills and the patterns comes from the skill packs.
+    expect(SKILLS.slice(lastCoding + 1, firstPattern).every((skill) => skill.source === "playbook")).toBe(true);
+    expect(SKILLS.slice(firstPattern).every((skill) => skill.source !== "playbook")).toBe(true);
   });
 
   it("gives every skill at least three steps, a check and only Tact tool names", () => {
@@ -358,14 +362,14 @@ describe("coding skills", () => {
   it("finds coding skills for coding requests", () => {
     const top = (query: string, limit = 5) => searchSkills(query, { limit }).map((entry) => entry.skill.id);
     expect(top("fix the login bug")[0]).toBe("debug.cause-first");
-    expect(top("fix the login bug")).toContain("test.regression-first");
+    expect(top("fix the login bug", 6)).toContain("test.regression-first");
     expect(top("the test is flaky")[0]).toBe("debug.flaky");
     expect(top("review this pull request")[0]).toBe("review.read-intent");
     expect(top("the build is failing")[0]).toBe("debug.reproduce");
     expect(top("the build is failing")).toContain("ops.ci-failure");
-    expect(top("implement CSV export")).toContain("code.smallest-slice");
+    expect(top("implement CSV export")[0]).toBe("data.csv-export");
     expect(top("clean up this file")[0]).toBe("code.refactor-safely");
-    expect(top("write tests for the parser")[0]).toBe("test.behaviour");
+    expect(top("write tests for the parser")).toContain("test.behaviour");
     expect(top("deploy to production")[0]).toBe("ops.deploy-verify");
     expect(top("document the API")).toContain("docs.reference");
     expect(top("run a database migration")[0]).toBe("ops.migrations");

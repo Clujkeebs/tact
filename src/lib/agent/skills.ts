@@ -178,12 +178,34 @@ const SYNONYMS: Record<string, string[]> = {
   broken: ["bug", "debug", "error"],
   ci: ["github", "action", "pipeline"],
   payment: ["stripe", "checkout", "pay"],
+  bug: ["debug", "reproduce", "cause", "regression"],
+  clean: ["refactor", "tidy"],
+  cleanup: ["refactor", "tidy"],
+  document: ["docs", "reference", "readme"],
+  documentation: ["docs", "reference", "readme"],
+  refactor: ["safely", "behavior"],
 };
 
-function queryTerms(query: string): string[] {
+// Verbs that show up in almost every request and almost every title. They
+// still count, but a skill should win on the subject of the request, not on
+// sharing the word "fix".
+const GENERIC = new Set(["fix", "make", "add", "build", "improve", "update", "change", "create", "set", "get", "use", "new", "page", "app", "write", "file", "module", "run"]);
+
+interface QueryTerm {
+  term: string;
+  weight: number;
+}
+
+function queryTerms(query: string): QueryTerm[] {
   const base = tokens(query);
-  const extra = base.flatMap((term) => SYNONYMS[term] ?? []).map(normalize);
-  return [...new Set([...base, ...extra])];
+  const weights = new Map<string, number>();
+  for (const term of base) weights.set(term, GENERIC.has(term) ? 0.3 : 1);
+  // Synonyms widen the net at half weight, so a word the user actually typed
+  // outranks one Tact guessed they meant.
+  for (const term of base.flatMap((word) => SYNONYMS[word] ?? []).map(normalize)) {
+    if (!weights.has(term)) weights.set(term, 0.5);
+  }
+  return [...weights].map(([term, weight]) => ({ term, weight }));
 }
 
 export interface SkillStats {
@@ -205,6 +227,15 @@ export function successRate(stats: SkillStats | undefined): number {
   return (wins + 1) / (wins + losses + 2);
 }
 
+const VENDORS = new Set([
+  "vercel", "railway", "netlify", "render", "fly", "heroku", "aws", "gcp", "azure", "cloudflare", "docker", "kubernetes",
+  "django", "rails", "laravel", "prisma", "drizzle", "supabase", "firebase", "postgres", "mysql", "mongodb", "redis",
+  "stripe", "paddle", "lemon", "resend", "sendgrid", "clerk", "auth0", "playwright", "cypress", "jest", "vitest", "pytest",
+  "github", "gitlab", "sentry", "posthog", "expo", "flutter", "svelte", "sveltekit", "vue", "nuxt", "astro", "remix",
+]);
+
+const ORDER = new Map(SKILLS.map((skill, index) => [skill.id, index]));
+
 export function searchSkills(
   query: string,
   options: { category?: string; limit?: number; stats?: Record<string, SkillStats> } = {},
@@ -217,12 +248,15 @@ export function searchSkills(
     const title = tokens(skill.title);
     const body = tokens(`${skill.when} ${skill.steps.join(" ")} ${skill.tools.join(" ")} ${skill.id} ${skill.category}`);
     let score = 0;
-    for (const term of terms) {
-      if (title.includes(term)) score += 3;
-      else if (title.some((word) => word.startsWith(term) || term.startsWith(word))) score += 2;
-      if (body.includes(term)) score += 1;
+    for (const { term, weight } of terms) {
+      if (title.includes(term)) score += 3 * weight;
+      else if (title.some((word) => word.startsWith(term) || term.startsWith(word))) score += 2 * weight;
+      if (body.includes(term)) score += weight;
     }
     if (terms.length > 0 && score === 0) continue;
+    // A skill for one vendor fits a request that names it. "Deploy to
+    // production" wants the general deploy check, not the Vercel one.
+    if (title.some((word) => VENDORS.has(word) && !terms.some(({ term }) => term === word))) score *= 0.7;
     // Playbooks are the most general; prefer them on ties over per-section notes.
     if (skill.source === "playbook") score += 0.5;
     const stats = options.stats?.[skill.id];
@@ -234,7 +268,9 @@ export function searchSkills(
       uses: (stats?.wins ?? 0) + (stats?.losses ?? 0),
     });
   }
-  ranked.sort((a, b) => b.score - a.score || a.skill.id.localeCompare(b.skill.id));
+  // Ties go to the skill listed first: the hand-written playbooks come before
+  // the packs, and they are the ones with a track record.
+  ranked.sort((a, b) => b.score - a.score || ORDER.get(a.skill.id)! - ORDER.get(b.skill.id)!);
   // Drop weak tail matches: a skill that shares one incidental word with the
   // query is noise next to one that matches the title.
   const floor = terms.length > 0 && ranked.length > 0 ? ranked[0].score * 0.4 : 0;

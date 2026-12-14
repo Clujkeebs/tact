@@ -43,7 +43,7 @@
           },
           {
             "id": "test.regression-first",
-            "title": "Write the failing test before the fix",
+            "title": "Write the failing test for a bug before the fix",
             "source": "tact"
           }
         ],
@@ -141,13 +141,13 @@
       "use": {
         "skills": [
           {
-            "id": "conversion.pricing-anchor",
-            "title": "Anchor pricing honestly",
+            "id": "copy.pricing-copy",
+            "title": "Make pricing easy to choose",
             "source": "tact"
           },
           {
-            "id": "copy.pricing-copy",
-            "title": "Make pricing easy to choose",
+            "id": "conversion.pricing-anchor",
+            "title": "Anchor pricing honestly",
             "source": "tact"
           },
           {
@@ -478,7 +478,7 @@
         },
         {
           "id": "test.regression-first",
-          "title": "Write the failing test before the fix",
+          "title": "Write the failing test for a bug before the fix",
           "source": "tact"
         }
       ],
@@ -575,7 +575,7 @@
         },
         {
           "id": "test.regression-first",
-          "title": "Write the failing test before the fix",
+          "title": "Write the failing test for a bug before the fix",
           "source": "tact"
         }
       ],

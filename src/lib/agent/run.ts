@@ -548,6 +548,9 @@ function fitsKind(skill: AnySkill, kind: string): boolean {
 }
 
 /** The skill categories written for each kind of coding work. For these kinds nothing from another category is found by search. */
+const TEST_CATEGORIES = new Set(["test", "testing"]);
+const mentionsTests = (words: string[]) => words.some((word) => word.startsWith("test") || word === "e2e" || word === "playwright");
+
 const KIND_CATEGORIES: Record<string, string[]> = {
   bugfix: ["debug", "test", "testing", "ops", "deploy"],
   feature: ["code", "test", "testing", "security"],
@@ -683,7 +686,12 @@ function pickSkills(request: string, context: string | undefined, kind: string, 
   const subject = subjectOf(request, kind);
   const matched: RankedAnySkill[] = subject
     ? searchAllSkills(subject, { stats, accountStats, limit: 24 }).filter(
-        ({ skill }) => skill.source === "tact" && fitsKind(skill, kind) && (lead ? lead.has(skill.category) : fitsPage(skill, requestWords)),
+        ({ skill }) =>
+          skill.source === "tact" &&
+          fitsKind(skill, kind) &&
+          (lead ? lead.has(skill.category) : fitsPage(skill, requestWords)) &&
+          // A skill about test tooling leads only when the request is about tests.
+          (!TEST_CATEGORIES.has(skill.category) || kind === "test" || mentionsTests(requestWords)),
       )
     : [];
   const isPattern = (skill: AnySkill) => skill.id.startsWith("page.");

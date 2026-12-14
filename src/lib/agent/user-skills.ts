@@ -306,6 +306,7 @@ export function searchAllSkills(query: string, options: SearchAllOptions = {}): 
   const best = Math.max(0, ...own.map((entry) => entry.score / OWN_SKILL_BOOST), ...builtIn.map((entry) => entry.score));
   const floor = terms.length > 0 ? best * 0.4 : 0;
   return [...own.filter((entry) => entry.score >= floor), ...builtIn]
-    .sort((a, b) => b.score - a.score || a.skill.id.localeCompare(b.skill.id))
+    // Stable sort: ties keep the built-in search's own order.
+    .sort((a, b) => b.score - a.score)
     .slice(0, limit);
 }
