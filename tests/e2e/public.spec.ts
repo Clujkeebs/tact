@@ -217,6 +217,13 @@ test("unknown routes render the designed 404", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Read the docs" })).toBeVisible();
 });
 
+test("an unknown template slug is a 404, not the listing", async ({ page }) => {
+  const response = await page.goto("/templates/nope--nope--bold", { waitUntil: "domcontentloaded" });
+  expect(response?.status()).toBe(404);
+  await expect(page.getByText("404", { exact: true })).toBeVisible();
+  await expect(page.locator("h1")).toHaveText(/never made it to production/i);
+});
+
 test("key pages have no horizontal overflow at 375px and 1440px", async ({ page }) => {
   const paths = ["/", "/pricing", "/docs", "/blog", "/blog/mcp-design-sequence", "/font-pairing-generator", "/privacy", "/status"];
   for (const width of [375, 1440]) {

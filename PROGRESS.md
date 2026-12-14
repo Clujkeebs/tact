@@ -1,4 +1,4 @@
-> **Current tree counts (9 December 2026):** `npm test` reports **525 tests in 48 files**; Playwright defines **46 tests in 6 files** (`npx playwright test --list`) and its last full browser run was 46/46; `npm run db:verify` is **74/74**; the template index is **1,152 published, 0 rejected**. Production is live at https://tact.freebuff.site (Freebuff Sites on Cloudflare Workers, Neon Postgres, password sign-in; launch gate 14/14). The dated entries below record the numbers that were true for their own date.
+> **Current tree counts (12 December 2026):** `npm test` reports **525 tests in 48 files**; Playwright defines **46 tests in 6 files** (`npx playwright test --list`) and its last full browser run was 46/46; `npm run db:verify` is **74/74**; the template index is **1,152 published, 0 rejected**. Production is live at https://tact.freebuff.site (Freebuff Sites on Cloudflare Workers, Neon Postgres, password sign-in; launch gate 14/14). The dated entries below record the numbers that were true for their own date.
 
 # Tact — Phase 5 + 6 final report
 
@@ -442,3 +442,26 @@ Note: a workspace checkpoint restore removed `node_modules`; `npm ci` from the l
 ## Owner admin account (9 December 2026)
 
 `clujkeebs@aol.com` is now the built-in owner (`OWNER_EMAIL`), always an admin alongside any `ADMIN_EMAILS`. Admin accounts resolve to the Builder plan without a subscription (every tool, 300 req/min), tool calls are recorded as non-billable so the monthly cap never applies, Studio allows 500 projects and remix 200 an hour, and the dashboard shows an Admin badge, Admin and Studio links, "Unlimited" remaining and an owner note instead of billing. Production already has this account (created 8 December, password set). Sign-in is password-only with no email verification, so the owner address must stay registered to its owner. Verified: 525 tests / 48 files (`tests/owner-account.test.ts`), typecheck 0, lint 0; dashboard, /admin and Studio checked on a dev server signed in as the owner, and /admin is a 404 for others.
+
+## Live on Freebuff Sites (12 December 2026)
+
+The daily site-request cap that blocked this deploy reset on 10 December. The prepared OpenNext bundle (built 9 December from commit `d662620`; only `.gitignore` changed after) was deployed to the preview environment, verified, then to production. `sites inspect` reports the production environment **published** at https://tact.freebuff.site; the old `tact-e0tly3.freebuff.site` host 307-redirects to it, so there is one canonical origin.
+
+**Verified on the deployed Workers build, against the production Neon database:**
+- Deployed-origin gate: **14/14** on https://tact.freebuff.site (health, canonical, security headers, robots, sitemap with **1,172 URLs all on the canonical host**, sign-in, `/dashboard` 307, the API catalogue and OpenAPI, `llms.txt`, REST and MCP 401s, terms/privacy, 404).
+- Full HTTP loop, run on both preview and production: sign-up → API key → MCP `list_templates` → `create_project` → `update_project` (v2) → the browser session reads v2 and patches subhead (v3) → the agent reads v3 → `export_project` contains both edits → account deleted → old key and session both 401.
+- Browser on production: sign-in form created the account, `/studio` created a project from `saas-landing--devtools--signature`, and an MCP `update_project` made from the page reached the open editor as **SAVED · V2** with the headline in the field. Zero console errors; all 24 template previews on `/templates` returned 200.
+- Network-backed tools on Workers: `pick_fonts` 200, `audit_page` 200 (fetched `https://example.com/`, 577 bytes, graded), and `design_page` rejects a missing `vibe` with the documented 400. The checklist no longer says Freebuff Sites is unsupported.
+- Test accounts from the checks were deleted (each delete revoked its key and returned `deleted: true`; the SQL check found no active test accounts left). No projects or keys remain for them.
+
+**Not changed:** no application code changed in this pass, so the 525 tests, typecheck, lint, `db:verify` 74/74 and template index results from 9 December still describe this tree. Stripe is still unconfigured, so checkout remains closed.
+
+### Soft 404 and audit retryability (12 December 2026)
+
+An audit of the deploy found three defects, all fixed and redeployed the same day.
+
+- **`/templates/<unknown>` was a soft 404.** It answered **200** with the designed 404 body, the listing title and two robots tags. The route is dynamic, and the root `src/app/loading.tsx` boundary streamed the shell before `notFound()` ran, so the status was already committed as 200. Removing that one root boundary fixes the status (the blog and dashboard keep their own `loading.tsx` skeletons); `generateMetadata` now also calls `notFound()`, and the 404's two robots tags are both `noindex`. Verified on the deployed Worker: unknown slug **404** with the designed page, valid slug 200, `/blog/no-such-post` 404. A Playwright case covers it (`tests/e2e/public.spec.ts`).
+- **`audit_page` called permanent errors retryable.** A private IP, a metadata address, an http downgrade or a PDF returned `audit_fetch_failed` with `retryable: true`, which sends agents into a loop of metered calls. Only a timeout or an upstream 429/5xx is retryable now; verified on the Worker (`127.0.0.1` and `169.254.169.254` → 400, `retryable: false`).
+- **Pre-rendering all 1,152 template pages was tried first** and cannot ship: the Sites manifest accepts at most 1,000 cache entries, and 1,152 pages made the deploy fail with `invalid_site_request`. The bundle was rebuilt without pre-rendering.
+
+Checks after the fix: typecheck 0, lint 0, **525 tests / 48 files**, production build 0, Workers build 0, gate **14/14**, 12-step Studio/MCP funnel PASS, and the invalid-slug status above. The Playwright case was not executed here (no Chromium in this VM).

@@ -653,7 +653,13 @@ export async function auditPage(input: Input): Promise<Output> {
       };
     } catch (error) {
       if (error instanceof UnsafeUrlError) {
-        throw new ApiError(400, "audit_fetch_failed", error.message, undefined, true);
+        // Only transient failures are worth another metered call: a timeout or
+        // an upstream 429/5xx. Bad input (private IP, http downgrade, a PDF)
+        // is permanent, and calling it retryable sends agents into a loop.
+        const retryable =
+          /^Timed out after /.test(error.message) ||
+          /^The page returned HTTP (?:429|5\d\d)\.$/.test(error.message);
+        throw new ApiError(400, "audit_fetch_failed", error.message, undefined, retryable);
       }
       throw error;
     }

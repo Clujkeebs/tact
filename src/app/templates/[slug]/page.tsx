@@ -17,7 +17,9 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const entry = getLibraryEntry((await params).slug);
-  if (!entry) return metadataFor(PAGE_SEO.templates);
+  // An unknown slug must be a real 404: falling back to the listing metadata
+  // answered 200 with index/follow plus a noindex from the body.
+  if (!entry) notFound();
   return metadataFor(PAGE_SEO.templates, {
     path: `/templates/${entry.slug}`,
     title: `${entry.kindLabel} template for ${entry.industry.toLowerCase()} — ${entry.styleLabel}`,

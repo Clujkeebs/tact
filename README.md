@@ -317,9 +317,9 @@ Coverage highlights:
 
 ---
 
-## Launch status (9 December 2026)
+## Launch status (12 December 2026)
 
-Tact is **live on Freebuff Sites** at [tact.freebuff.site](https://tact.freebuff.site) (Cloudflare Workers, site id in `freebuff-site.json`) with the same Neon Postgres database, session secret and key pepper as Vercel, so accounts and API keys work on both. That origin passes the deployed-origin gate **14/14** and the 17-step HTTPS funnel. The Vercel deployment at [tact-clujkeebs-projects.vercel.app](https://tact-clujkeebs-projects.vercel.app) is still up; it was the reference origin until this date: `/api/health` reports `storage: "postgres"`, `auth: "password"` and no warnings; the deployed-origin gate passes **14/14**; and a real HTTPS funnel (sign-up, key, REST, MCP, usage, sign-out, deletion) passed.
+Tact is **live on Freebuff Sites** at [tact.freebuff.site](https://tact.freebuff.site) (Cloudflare Workers, site id in `freebuff-site.json`) with the same Neon Postgres database and key pepper as Vercel, so accounts and API keys work on both (the session cookie is per origin, so a sign-in on one host does not carry to the other). The Workers deploy was published on 12 December 2026; that origin passed the deployed-origin gate **14/14**, a 12-step HTTPS loop (sign-up → key → MCP `create_project`/`update_project` → browser read-back and patch → agent read → export with both edits → delete → 401s), and a browser sign-in → Studio → live MCP agent edit with 0 console errors. The longer 17-step funnel passed on the earlier origin. The Vercel deployment at [tact-clujkeebs-projects.vercel.app](https://tact-clujkeebs-projects.vercel.app) is still up; it was the reference origin until this date: `/api/health` reports `storage: "postgres"`, `auth: "password"` and no warnings; the deployed-origin gate passes **14/14**; and a real HTTPS funnel (sign-up, key, REST, MCP, usage, sign-out, deletion) passed.
 
 The current tree adds **first-touch campaign attribution** (`users.acquisition`, migration `0010_acquisition.sql`), the **paid-ads operator** (typed plan, platform exports, guardrails and a metrics decision engine) and a fix for spoofable client IPs in the per-IP limits. Production runs this build: `vercel-build` applied migration `0010_acquisition.sql`, `/api/health` passes its acquisition probe, and the deployed-origin gate is 14/14.
 
