@@ -7,6 +7,7 @@ import { executeTool } from "../tools/execute";
 import { PromptArgumentError, PROMPTS, renderPrompt } from "../prompts";
 import { mcpNameForSaved } from "../prompts/saved";
 import { CreateProjectInput, createProject, patchProject, projectHtml, projectView, requireProject } from "../projects/service";
+import { BusinessBrief } from "../projects/remix";
 import { remixToProject } from "../projects/remix-handler";
 import { workspaceToolMeta, WORKSPACE_TOOL_NAMES } from "./workspace-catalogue";
 import { searchLibrary } from "../templates/library";
@@ -271,6 +272,8 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
       inputSchema: {
         url: z.string().url().max(2048).optional(),
         html: z.string().min(50).max(1_000_000).optional(),
+        business: BusinessBrief.optional().describe("Describe the business when there is no page yet; write the copy from what the user told you, never invent claims"),
+        reference_url: z.string().url().max(2048).optional().describe("A site whose look to borrow, e.g. https://www.apple.com. Only design traits are read, never its words, images or logo"),
         mood: z.string().max(160).optional(),
         scheme: z.enum(["light", "dark"]).optional(),
         keep_brand_color: z.boolean().optional(),
@@ -278,8 +281,15 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
     wrap("remix_site", async (args: Record<string, unknown>) => {
-      const { project, kept, dropped } = await remixToProject(context.store, context.userId, args, "agent", context.admin);
-      return ok({ project: projectView(project, { includeDoc: false, appUrl: context.appUrl }), kept, dropped });
+      const { project, kept, dropped, reference, image_briefs } = await remixToProject(context.store, context.userId, args, "agent", context.admin);
+      return ok({
+        project: projectView(project, { includeDoc: false, appUrl: context.appUrl }),
+        kept,
+        dropped,
+        reference,
+        image_briefs,
+        next: "If you have an image tool (an image model, Higgsfield, etc.), generate each image_briefs prompt, host the file at an https URL, and set it with update_project: {\"set\": {\"images.hero\": {\"src\": \"https://…\", \"alt\": \"…\"}}}. Without one, the page shows generated artwork in those places.",
+      });
     }),
   );
 

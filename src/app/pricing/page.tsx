@@ -10,7 +10,7 @@ import { loadCurrentAccount } from "@/lib/account";
 import { getSessionUser } from "@/lib/auth/server";
 import { stripeReadiness } from "@/lib/env";
 import { supportEmail } from "@/lib/support";
-import { breadcrumbSchema, breadcrumbs, metadataFor, PAGE_SEO } from "@/lib/seo";
+import { breadcrumbSchema, breadcrumbs, faqSchema, metadataFor, PAGE_SEO, pricingSchema } from "@/lib/seo";
 import type { Plan } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -169,6 +169,8 @@ export default async function PricingPage() {
       </main>
       <SiteFooter />
       <JsonLd data={breadcrumbSchema([{ name: "Pricing", path: "/pricing" }])} />
+      <JsonLd data={pricingSchema()} />
+      <JsonLd data={faqSchema(BILLING_FAQ)} />
     </>
   );
 }

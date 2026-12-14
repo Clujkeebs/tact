@@ -1,5 +1,5 @@
 import { DIRECTIONS, type Direction } from "./directions";
-import { artPlate, esc, glyph, MARQUEE_CSS, MINI_CSS, PLATE_CSS, WINDOW_CSS, windowMock, mini } from "./parts";
+import { artPlate, esc, glyph, MARQUEE_CSS, MINI_CSS, PHOTO_CSS, photo, PLATE_CSS, WINDOW_CSS, windowMock, mini, withAssetBase } from "./parts";
 import type { DirectionId, PageDoc, SectionId } from "./types";
 
 /**
@@ -136,6 +136,7 @@ details p{margin-top:.6rem;color:var(--muted)}
 ${MINI_CSS}
 ${WINDOW_CSS}
 ${PLATE_CSS}
+${PHOTO_CSS}
 ${MARQUEE_CSS}
 ${dir(doc).css}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto}}`;
@@ -225,7 +226,7 @@ const SECTIONS: Record<SectionId, (doc: PageDoc) => string> = {
       .map((item) => `<div class="card">${heading(3, item.title)}<p class="muted" style="margin-top:.5rem">${esc(item.body)}</p></div>`)
       .join("")}</div></div></section>`,
   product: (doc) =>
-    `<section class="hero" id="top"><div class="wrap grid split"><div><div class="media">${artPlate(doc, 20, 4, 3, `${doc.content.product.name} photo`)}</div><div class="thumbs" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div><div><p class="eyebrow">${esc(doc.brand.name)}</p><h1>${esc(doc.content.product.name)}</h1><p class="price">${esc(doc.content.product.price)}</p><p class="lede">${esc(doc.content.product.detail)}</p><div class="actions"><a class="btn btn-primary" href="#start">Add to cart — ${esc(doc.content.product.price)}</a></div><p class="note">${esc(doc.content.reassurance)}</p><ul class="ticks">${doc.content.features
+    `<section class="hero" id="top"><div class="wrap grid split"><div><div class="media">${photo(doc, "detail", artPlate(doc, 20, 4, 3, `${doc.content.product.name} photo`), { eager: true })}</div><div class="thumbs" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div><div><p class="eyebrow">${esc(doc.brand.name)}</p><h1>${esc(doc.content.product.name)}</h1><p class="price">${esc(doc.content.product.price)}</p><p class="lede">${esc(doc.content.product.detail)}</p><div class="actions"><a class="btn btn-primary" href="#start">Add to cart — ${esc(doc.content.product.price)}</a></div><p class="note">${esc(doc.content.reassurance)}</p><ul class="ticks">${doc.content.features
       .slice(0, 3)
       .map((x) => `<li>${esc(x.title)}</li>`)
       .join("")}</ul></div></div></section>`,
@@ -282,12 +283,16 @@ const SECTIONS: Record<SectionId, (doc: PageDoc) => string> = {
     `<footer class="footer"><div class="wrap"><div><a class="brand" href="#top">${mark(doc)}${esc(doc.brand.name)}</a><p style="margin-top:.8rem;max-width:30ch">${esc(doc.brand.tagline)}</p></div><nav aria-label="Company"><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav><nav aria-label="Legal"><a href="#start">Contact us</a><a href="#top">Privacy policy</a><a href="#top">Terms of service</a></nav></div><div class="wrap legal">© ${esc(doc.brand.name)}. Template by Tact.</div></footer>`,
 };
 
-export function renderSections(doc: PageDoc): string {
+/** Where root-relative pictures (the library's own photography) are served from. */
+const ASSET_BASE = process.env.NEXT_PUBLIC_APP_URL || "https://www.tactmcp.com";
+
+export function renderSections(input: PageDoc, assetBase = ASSET_BASE): string {
+  const doc = withAssetBase(input, assetBase);
   return doc.sections.map((id) => SECTIONS[id](doc)).join("\n");
 }
 
 /** A full, self-contained HTML document for the page. */
-export function renderPage(doc: PageDoc, options: { canonical?: string } = {}): string {
+export function renderPage(doc: PageDoc, options: { canonical?: string; assetBase?: string } = {}): string {
   const title = `${doc.brand.name} — ${doc.brand.tagline}`;
   const description = doc.content.subhead;
   const canonical = options.canonical ? `<link rel="canonical" href="${esc(options.canonical)}">` : "";
@@ -307,7 +312,7 @@ ${canonical}
 <style>${css(doc)}</style>
 </head>
 <body>
-${renderSections(doc)}
+${renderSections(doc, options.assetBase)}
 </body>
 </html>`;
 }

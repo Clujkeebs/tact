@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { contrastWarnings } from "@/lib/projects/contrast";
 import { newAgentActivity, setPath, withPending } from "@/lib/projects/sync";
 import { directionOf, renderPage } from "@/lib/templates/render";
-import { DIRECTION_IDS, LOOK_VARIANTS, SECTION_IDS, type PageDoc, type SectionId } from "@/lib/templates/types";
+import { DIRECTION_IDS, IMAGE_SLOTS, LOOK_VARIANTS, SECTION_IDS, type ImageSlot, type PageDoc, type PageImage, type SectionId } from "@/lib/templates/types";
 import { CopyButton } from "./copy-button";
 
 /**
@@ -66,6 +66,82 @@ function timeAgo(at: string, now: number | null): string {
   if (seconds < 60) return `${seconds}s ago`;
   if (seconds < 3600) return `${Math.round(seconds / 60)}m ago`;
   return `${Math.round(seconds / 3600)}h ago`;
+}
+
+const IMAGE_URL = /^(https:\/\/[^\s"'<>]+|\/[^\s"'<>]*)$/;
+
+/** One photograph slot: a link, its alt text and the prompt that would generate it. */
+function ImageField({ slot, image, onChange }: { slot: ImageSlot; image: PageImage | undefined; onChange: (image: PageImage) => void }) {
+  const [src, setSrc] = useState(image?.src ?? "");
+  const [seen, setSeen] = useState(image?.src ?? "");
+  const [alt, setAlt] = useState(image?.alt ?? "");
+  const [seenAlt, setSeenAlt] = useState((image?.alt ?? "").trim());
+  const [copied, setCopied] = useState(false);
+  if ((image?.alt ?? "").trim() !== seenAlt) {
+    setSeenAlt((image?.alt ?? "").trim());
+    setAlt(image?.alt ?? "");
+  }
+  // Follow the agent's edits without fighting the person typing.
+  if ((image?.src ?? "") !== seen) {
+    setSeen(image?.src ?? "");
+    setSrc(image?.src ?? "");
+  }
+  const invalid = src.trim() !== "" && !IMAGE_URL.test(src.trim());
+  const base: PageImage = { alt: image?.alt || `${slot} photograph`, ...(image?.prompt ? { prompt: image.prompt } : {}), ...(image?.credit ? { credit: image.credit } : {}) };
+  return (
+    <div className="mt-2 rounded-control border border-line/30 p-2">
+      <label className="block">
+        <span className="text-xs capitalize text-muted">{slot} image link</span>
+        <input
+          value={src}
+          spellCheck={false}
+          placeholder="https://…"
+          aria-invalid={invalid}
+          onChange={(e) => {
+            const value = e.target.value;
+            setSrc(value);
+            const trimmed = value.trim();
+            if (trimmed === "" || IMAGE_URL.test(trimmed)) {
+              setSeen(trimmed);
+              onChange(trimmed ? { ...base, src: trimmed } : base);
+            }
+          }}
+          className={FIELD}
+        />
+      </label>
+      {invalid ? <p className="mt-1 text-xs text-danger">Use an https link.</p> : null}
+      <label className="mt-2 block">
+        <span className="text-xs text-muted">Describe it for screen readers</span>
+        <input
+          value={alt}
+          maxLength={200}
+          onChange={(e) => {
+            setAlt(e.target.value);
+            const trimmed = e.target.value.trim();
+            if (trimmed) {
+              setSeenAlt(trimmed);
+              onChange({ ...base, ...(image?.src ? { src: image.src } : {}), alt: trimmed });
+            }
+          }}
+          className={FIELD}
+        />
+      </label>
+      {image?.prompt ? (
+        <button
+          type="button"
+          className="mt-2 text-xs text-muted underline underline-offset-2 hover:text-ink"
+          onClick={() => {
+            void navigator.clipboard.writeText(image.prompt ?? "").then(() => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            });
+          }}
+        >
+          {copied ? "Prompt copied" : "Copy the image prompt"}
+        </button>
+      ) : null}
+    </div>
+  );
 }
 
 export function StudioEditor({ initial, mcpUrl }: { initial: StudioProject; mcpUrl: string }) {
@@ -248,6 +324,13 @@ export function StudioEditor({ initial, mcpUrl }: { initial: StudioProject; mcpU
                 )}
               </label>
             ))}
+            <div>
+              <p className="eyebrow">Photographs</p>
+              <p className="mt-1 text-xs text-muted">Paste an https image link, or hand the prompt to an image model. Your agent can set these too.</p>
+              {IMAGE_SLOTS.map((slot) => (
+                <ImageField key={slot} slot={slot} image={doc.images?.[slot]} onChange={(image) => edit(`images.${slot}`, image)} />
+              ))}
+            </div>
             <div>
               <p className="eyebrow">Features</p>
               {doc.content.features.map((feature, index) => (

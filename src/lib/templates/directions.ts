@@ -1,4 +1,4 @@
-import { artPlate, esc, glyph, hash, marquee, mini, MINI_KINDS, windowMock } from "./parts";
+import { artPlate, esc, glyph, hash, marquee, mini, MINI_KINDS, photo, windowMock } from "./parts";
 import type { DirectionId, PageDoc } from "./types";
 
 /**
@@ -75,7 +75,7 @@ h3{font-size:1.6rem}
 .media{border-radius:0;border:1px solid var(--text)}`,
   hero: (doc, body) => {
     const ring = `${doc.brand.name} · ${doc.brand.tagline} · `;
-    return `<section class="ed-hero" id="top"><div class="wrap">${body.h}<div class="ed-meta"><svg class="ed-seal" viewBox="0 0 140 140" aria-hidden="true"><defs><path id="ed-c" d="M70 70m-54 0a54 54 0 1 1 108 0a54 54 0 1 1-108 0"/></defs><text><textPath href="#ed-c" textLength="335">${esc(ring.repeat(3).slice(0, 62))}</textPath></text><circle cx="70" cy="70" r="14" fill="var(--accent)"/></svg><div>${body.rest}</div></div></div><div class="ed-plate">${artPlate(doc, 0, 12, 3)}</div></section>`;
+    return `<section class="ed-hero" id="top"><div class="wrap">${body.h}<div class="ed-meta"><svg class="ed-seal" viewBox="0 0 140 140" aria-hidden="true"><defs><path id="ed-c" d="M70 70m-54 0a54 54 0 1 1 108 0a54 54 0 1 1-108 0"/></defs><text><textPath href="#ed-c" textLength="335">${esc(ring.repeat(3).slice(0, 62))}</textPath></text><circle cx="70" cy="70" r="14" fill="var(--accent)"/></svg><div>${body.rest}</div></div></div><div class="ed-plate">${photo(doc, "hero", artPlate(doc, 0, 12, 3), { eager: true })}</div></section>`;
   },
   band: (doc) => `<div class="ed-band" role="group" aria-label="Highlights">${marquee(titles(doc), "—")}</div>`,
   features: (doc) =>
@@ -368,7 +368,7 @@ h2{font-size:clamp(2rem,4.4vw,3.4rem)}
 .media{border:0;border-radius:999px 999px 1.5rem 1.5rem;overflow:hidden}
 .win{border-radius:2rem}`,
   hero: (doc, body) =>
-    `<section class="or-hero" id="top"><i class="or-blob one" aria-hidden="true"></i><i class="or-blob two" aria-hidden="true"></i><div class="wrap"><div>${body.h}${body.rest}</div><div class="or-frames"><div class="arch">${artPlate(doc, 1, 3, 4, `${doc.brand.name} photograph`)}</div><div class="col" aria-hidden="true"><div class="round">${artPlate(doc, 2, 2, 2)}</div><div class="lozenge">${artPlate(doc, 3, 2, 3)}</div></div></div></div></section>${wave()}`,
+    `<section class="or-hero" id="top"><i class="or-blob one" aria-hidden="true"></i><i class="or-blob two" aria-hidden="true"></i><div class="wrap"><div>${body.h}${body.rest}</div><div class="or-frames"><div class="arch">${photo(doc, "detail", artPlate(doc, 1, 3, 4, `${doc.brand.name} photograph`), { eager: true })}</div><div class="col" aria-hidden="true"><div class="round">${artPlate(doc, 2, 2, 2)}</div><div class="lozenge">${artPlate(doc, 3, 2, 3)}</div></div></div></div></section>${wave()}`,
   band: (doc) =>
     `<div class="or-band"><div class="wrap"><ul aria-label="Highlights">${titles(doc)
       .map((item) => `<li>${esc(item)}</li>`)
@@ -460,4 +460,155 @@ summary{font-family:var(--mono);font-size:.95rem}
       .join("")}</div></div></section>`,
 };
 
-export const DIRECTIONS: Record<DirectionId, Direction> = { editorial, kinetic, product, poster, organic, blueprint };
+/* ---------------------------------------------------------------- Cinematic */
+
+const cinematic: Direction = {
+  label: "Cinematic",
+  blurb: "A full-screen photograph that slowly settles, a centred title over it, and a picture that travels beside the story.",
+  css: `h1,h2,h3{font-weight:500;letter-spacing:-0.02em}
+h2{font-size:clamp(2rem,4.6vw,3.6rem);line-height:1.05}
+body:has(.ci-hero) .nav{position:absolute;inset:0 0 auto;background:transparent;backdrop-filter:none;border-bottom-color:rgba(255,255,255,.2);color:#fff}
+body:has(.ci-hero) .nav .links{color:rgba(255,255,255,.85)}
+body:has(.ci-hero) .nav .links a:hover{color:#fff}
+body:has(.ci-hero) .nav .btn-primary,body:has(.ci-hero) .nav .mark{background:#fff;color:#111}
+.ci-hero{position:relative;min-height:min(100svh,58rem);display:grid;align-items:end;color:#fff;overflow:hidden;isolation:isolate;background:#14110f}
+.ci-bg{position:absolute;inset:0;z-index:-2;animation:ci-zoom 16s cubic-bezier(.2,.6,.2,1) both}
+.ci-bg .plate{opacity:.55}
+@keyframes ci-zoom{from{transform:scale(1.16)}to{transform:scale(1)}}
+.ci-hero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(0,0,0,.55) 0,rgba(0,0,0,.18) 28%,rgba(0,0,0,.3) 55%,rgba(0,0,0,.82) 100%)}
+.ci-in{padding:9rem 0 clamp(3.5rem,8vw,6rem);text-align:center}
+.ci-in>*{animation:ci-up 1.1s cubic-bezier(.2,.7,.1,1) both}
+.ci-in>:nth-child(2){animation-delay:.12s}.ci-in>:nth-child(3){animation-delay:.24s}.ci-in>:nth-child(4){animation-delay:.36s}.ci-in>:nth-child(5){animation-delay:.48s}
+@keyframes ci-up{from{opacity:0;transform:translateY(2rem)}}
+.ci-hero .eyebrow{color:rgba(255,255,255,.88)}
+.ci-hero h1{font-size:clamp(2.8rem,7.4vw,6.4rem);line-height:1;max-width:16ch;margin:1.2rem auto 0;text-shadow:0 2px 40px rgba(0,0,0,.4)}
+.ci-hero .lede{color:rgba(255,255,255,.9);margin:1.4rem auto 0;font-size:1.2rem}
+.ci-hero .actions,.ci-hero .form{justify-content:center}
+.ci-hero .btn-ghost{border-color:rgba(255,255,255,.6);color:#fff;background:rgba(255,255,255,.1);backdrop-filter:blur(8px)}
+.ci-hero .note{color:rgba(255,255,255,.8)}
+.ci-hero .form input{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.45);color:#fff;backdrop-filter:blur(8px)}
+.ci-hero .form input::placeholder{color:rgba(255,255,255,.75)}
+.ci-cue{position:absolute;left:50%;bottom:1.1rem;width:1px;height:2.4rem;background:rgba(255,255,255,.35);overflow:hidden}
+.ci-cue::after{content:"";position:absolute;inset:0;background:#fff;animation:ci-cue 2.2s cubic-bezier(.6,0,.2,1) infinite}
+@keyframes ci-cue{from{transform:translateY(-100%)}to{transform:translateY(100%)}}
+.ci-band{border-bottom:1px solid var(--border)}
+.ci-band ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;justify-content:center}
+.ci-band li{padding:1.3rem 1.6rem;font-family:var(--font-heading);font-size:1.1rem}
+@media(min-width:720px){.ci-band li+li{border-left:1px solid var(--border)}}
+@media(max-width:719px){.ci-band li{flex:1 1 100%;text-align:center;padding:.9rem 0}.ci-band li+li{border-top:1px solid var(--border)}}
+.thumbs{display:none}
+.section+.section{border-top:0}
+.ci-story{display:grid;gap:3rem}
+@media(min-width:900px){.ci-story{grid-template-columns:.9fr 1.1fr;gap:clamp(3rem,7vw,6rem);align-items:start}.ci-fig{position:sticky;top:2rem}}
+.ci-fig{aspect-ratio:4/5;overflow:hidden;background:var(--surface);max-height:44rem;width:100%}
+.ci-fig .ph{height:118%;animation:ci-par linear both;animation-timeline:view();animation-range:cover}
+@keyframes ci-par{from{transform:translateY(-13%)}to{transform:translateY(0)}}
+@supports not (animation-timeline:view()){.ci-fig .ph{height:100%;animation:none}}
+.ci-rows{margin-top:2.5rem}
+.ci-rows article{padding:1.7rem 0;border-top:1px solid var(--border);display:grid;gap:.5rem}
+.ci-rows h3{font-size:1.5rem}
+.ci-dark{background:var(--text);color:var(--bg)}
+.ci-dark .eyebrow,.ci-dark .muted{color:color-mix(in srgb,var(--bg) 70%,var(--text))}
+.ci-steps{display:grid;gap:2.5rem;margin-top:3.5rem}
+@media(min-width:820px){.ci-steps{grid-template-columns:repeat(3,1fr);gap:3rem}}
+.ci-steps b{display:block;font-family:var(--font-heading);font-weight:400;font-size:clamp(3.5rem,7vw,5.5rem);line-height:1;padding-bottom:1.2rem;margin-bottom:1.4rem;border-bottom:1px solid color-mix(in srgb,var(--bg) 35%,transparent)}
+.card{border-radius:0}
+.media{border-radius:0;border:0}
+.final{background:var(--bg)}
+.final h2{font-size:clamp(2.4rem,6vw,5rem);line-height:1}`,
+  hero: (doc, body) =>
+    `<section class="ci-hero" id="top"><div class="ci-bg">${photo(doc, "hero", artPlate(doc, 0, 8, 5, `${doc.brand.name} artwork`), { eager: true })}</div><div class="wrap ci-in">${body.h.replace("</p><h1>", "</p>\n<h1>")}${body.rest}</div><i class="ci-cue" aria-hidden="true"></i></section>`,
+  band: (doc) =>
+    `<div class="ci-band"><div class="wrap"><ul aria-label="Highlights">${titles(doc)
+      .slice(0, 4)
+      .map((item) => `<li>${esc(item)}</li>`)
+      .join("")}</ul></div></div>`,
+  features: (doc) =>
+    `<section class="section" id="features"><div class="wrap ci-story"><figure class="ci-fig">${photo(doc, "detail", artPlate(doc, 5, 4, 5, `${doc.brand.name} artwork`))}</figure><div><p class="eyebrow">Why ${esc(doc.brand.name)}</p>${h2(doc.brand.tagline)}<div class="ci-rows">${doc.content.features
+      .map((item) => `<article>${h3(item.title)}<p class="muted">${esc(item.body)}</p></article>`)
+      .join("")}</div></div></div></section>`,
+  steps: (doc) =>
+    `<section class="section ci-dark" id="how"><div class="wrap"><p class="eyebrow">How it works</p>${h2("Three steps to get started")}<div class="ci-steps">${doc.content.steps
+      .map((item, i) => `<div><b aria-hidden="true">${i + 1}</b>${h3(item.title)}<p class="muted" style="margin-top:.6rem">${esc(item.body)}</p></div>`)
+      .join("")}</div></div></section>`,
+};
+
+/* ------------------------------------------------------------------ Atelier */
+
+const atelier: Direction = {
+  label: "Atelier",
+  blurb: "A rounded photograph with a floating product card, soft cards and a wide picture banner.",
+  css: `h1,h2,h3{letter-spacing:-0.03em}
+h2{font-size:clamp(2rem,4.4vw,3.4rem);line-height:1.05}
+.nav{border-bottom-color:transparent}
+.btn{border-radius:999px}
+.at-hero{padding:clamp(2.5rem,6vw,5rem) 0 clamp(3rem,7vw,5.5rem);overflow-x:clip}
+.at-hero .wrap{display:grid;gap:3rem;align-items:center}
+@media(min-width:900px){.at-hero .wrap{grid-template-columns:1fr 1fr;gap:clamp(3rem,7vw,6rem)}}
+.at-hero .eyebrow{display:inline-block;background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--text);border-radius:999px;padding:.42rem .95rem;letter-spacing:0;text-transform:none;font-size:.88rem}
+.at-hero h1{font-size:clamp(2.6rem,5.6vw,4.8rem);line-height:1.02;max-width:13ch;margin-top:1.3rem}
+.at-copy>*{animation:at-in .9s cubic-bezier(.2,.7,.1,1) both}
+.at-copy>:nth-child(2){animation-delay:.08s}.at-copy>:nth-child(3){animation-delay:.16s}.at-copy>:nth-child(4){animation-delay:.24s}.at-copy>:nth-child(5){animation-delay:.32s}
+@keyframes at-in{from{opacity:0;transform:translateY(1.4rem)}}
+.at-stage{position:relative}
+.at-photo{aspect-ratio:4/5;max-height:44rem;width:100%;border-radius:clamp(1.5rem,3vw,2.5rem);overflow:hidden;background:var(--surface);animation:at-reveal 1.3s cubic-bezier(.2,.7,.1,1) both}
+@keyframes at-reveal{from{clip-path:inset(14% round 2.5rem);opacity:0}to{clip-path:inset(0 round 2.5rem);opacity:1}}
+.at-photo .ph,.at-photo .plate{animation:at-settle 1.8s cubic-bezier(.2,.7,.1,1) both}
+@keyframes at-settle{from{transform:scale(1.18)}}
+.at-card{position:absolute;left:1rem;bottom:1.5rem;display:grid;gap:.2rem;min-width:13rem;max-width:17rem;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:1.25rem;padding:1rem 1.2rem;box-shadow:0 28px 60px -22px rgba(0,0,0,.45);animation:at-pop .8s .6s cubic-bezier(.2,.7,.1,1) both,at-float 6s 1.4s ease-in-out infinite alternate}
+@media(min-width:900px){.at-card{left:-2.5rem;bottom:2.5rem}}
+.at-card b{font-family:var(--font-heading);font-size:1.05rem;line-height:1.2}
+.at-card span{color:var(--muted);font-size:.86rem;line-height:1.4}
+.at-card em{font-style:normal;font-weight:700;font-size:1.25rem;color:var(--text);margin-top:.3rem}
+.at-chip{position:absolute;right:1rem;top:1.25rem;display:flex;align-items:center;gap:.5rem;background:color-mix(in srgb,var(--bg) 88%,transparent);color:var(--text);backdrop-filter:blur(10px);border-radius:999px;padding:.5rem .95rem;font-size:.85rem;font-weight:600;animation:at-pop .8s .8s cubic-bezier(.2,.7,.1,1) both,at-float 7s 1.6s ease-in-out infinite alternate-reverse}
+.at-chip i{width:.55rem;height:.55rem;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 25%,transparent)}
+@keyframes at-pop{from{opacity:0;transform:translateY(1rem) scale(.94)}}
+@keyframes at-float{to{translate:0 -.6rem}}
+.at-band{padding:0 0 1rem}
+.at-band ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.6rem}
+.at-band li{display:flex;align-items:center;gap:.5rem;background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:.55rem 1rem;font-size:.93rem}
+.at-band .glyph{width:1rem;height:1rem;color:var(--accent)}
+.section+.section{border-top:0}
+.at-grid{display:grid;gap:1rem;margin-top:3rem}
+@media(min-width:760px){.at-grid{grid-template-columns:repeat(3,1fr)}}
+.at-grid article{background:var(--surface);border-radius:1.6rem;padding:1.8rem;transition:transform .35s cubic-bezier(.2,.7,.1,1),box-shadow .35s}
+.at-grid article:hover{transform:translateY(-6px);box-shadow:0 30px 60px -30px rgba(0,0,0,.35)}
+.at-grid .ico{width:2.8rem;height:2.8rem;border-radius:.9rem;background:var(--bg);color:var(--accent);display:grid;place-items:center;margin-bottom:1.2rem}
+.at-grid .glyph{width:1.3rem;height:1.3rem}
+.at-wide{position:relative;margin-top:1rem;border-radius:clamp(1.5rem,3vw,2.5rem);overflow:hidden;aspect-ratio:21/9;min-height:17rem;width:100%;background:var(--surface);display:grid;align-items:end;isolation:isolate}
+.at-wide .ph,.at-wide .plate{position:absolute;inset:0;z-index:-2;height:120%;animation:at-par linear both;animation-timeline:view();animation-range:cover}
+@keyframes at-par{from{transform:translateY(-14%)}to{transform:translateY(0)}}
+@supports not (animation-timeline:view()){.at-wide .ph,.at-wide .plate{height:100%;animation:none}}
+.at-wide::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.72))}
+.at-wide p{color:#fff;font-family:var(--font-heading);font-size:clamp(1.5rem,3.4vw,2.6rem);line-height:1.1;letter-spacing:-0.02em;padding:clamp(1.25rem,3vw,2.5rem);max-width:22ch}
+.at-steps{display:grid;gap:2rem;margin-top:3rem}
+@media(min-width:820px){.at-steps{grid-template-columns:repeat(3,1fr)}}
+.at-steps>div{position:relative;padding-top:4rem}
+.at-steps b{position:absolute;top:0;left:0;width:3rem;height:3rem;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--accent-text);font-family:var(--font-heading)}
+@media(min-width:820px){.at-steps>div:not(:last-child)::after{content:"";position:absolute;top:1.5rem;left:3.8rem;right:-1.2rem;border-top:2px dashed var(--border)}}
+.card{border-radius:1.6rem}
+.media{border-radius:1.6rem;border:0}
+.thumbs{display:none}
+.final{border-radius:clamp(1.5rem,4vw,3rem);margin:0 clamp(.75rem,2vw,1.5rem) clamp(.75rem,2vw,1.5rem)}`,
+  hero: (doc, body) => {
+    const c = doc.content;
+    const chip = c.reassurance.split(/\s[·•|]\s/)[0];
+    return `<section class="at-hero" id="top"><div class="wrap"><div class="at-copy">${body.h.replace("</p><h1>", "</p>\n<h1>")}${body.rest}</div><div class="at-stage"><div class="at-photo">${photo(doc, "detail", artPlate(doc, 1, 4, 5, `${doc.brand.name} artwork`), { eager: true })}</div>${
+      c.product.name ? `<p class="at-card"><b>${esc(c.product.name)}</b><span>${esc(c.product.detail.split(/(?<=[.!?])\s/)[0])}</span>${c.product.price ? `<em>${esc(c.product.price)}</em>` : ""}</p>` : ""
+    }${chip ? `<p class="at-chip"><i aria-hidden="true"></i>${esc(chip)}</p>` : ""}</div></div></section>`;
+  },
+  band: (doc) =>
+    `<div class="at-band"><div class="wrap"><ul aria-label="Highlights">${titles(doc)
+      .map((item, i) => `<li>${glyph(item, i)}${esc(item)}</li>`)
+      .join("")}</ul></div></div>`,
+  features: (doc) =>
+    `<section class="section" id="features"><div class="wrap"><p class="eyebrow">Why ${esc(doc.brand.name)}</p>${h2(doc.brand.tagline)}<div class="at-grid">${doc.content.features
+      .map((item, i) => `<article><div class="ico" aria-hidden="true">${glyph(item.title, i)}</div>${h3(item.title)}<p class="muted" style="margin-top:.5rem">${esc(item.body)}</p></article>`)
+      .join("")}</div><div class="at-wide">${photo(doc, "hero", artPlate(doc, 6, 9, 4, `${doc.brand.name} artwork`))}<p>${esc(doc.content.closing)}</p></div></div></section>`,
+  steps: (doc) =>
+    `<section class="section" id="how"><div class="wrap"><p class="eyebrow">How it works</p>${h2("Three steps to get started")}<div class="at-steps">${doc.content.steps
+      .map((item, i) => `<div><b aria-hidden="true">${i + 1}</b>${h3(item.title)}<p class="muted" style="margin-top:.5rem">${esc(item.body)}</p></div>`)
+      .join("")}</div></div></section>`,
+};
+
+export const DIRECTIONS: Record<DirectionId, Direction> = { cinematic, atelier, editorial, kinetic, product, poster, organic, blueprint };

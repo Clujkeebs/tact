@@ -72,9 +72,9 @@ describe("template catalogue", () => {
 
   it("filters and paginates the library", () => {
     const coffee = searchLibrary({ industry: "coffee" });
-    expect(coffee.total).toBe(96);
+    expect(coffee.total).toBe(128);
     expect(searchLibrary({ kind: "pricing", style: "poster" }).total).toBe(24);
-    expect(searchLibrary({ q: "northwind" }).total).toBe(96);
+    expect(searchLibrary({ q: "northwind" }).total).toBe(128);
     expect(searchLibrary({ page: 999 }).page).toBe(searchLibrary({}).pages);
   });
 });

@@ -34,18 +34,18 @@ export default async function StudioHome() {
             </p>
           </div>
           <Link href="/templates" className="btn-ghost !min-h-0 !py-2.5">
-            Browse 1,000+ templates
+            Browse 3,000+ templates
           </Link>
         </div>
 
         <div className="mt-8 grid gap-4 lg:grid-cols-2">
           <section className="card p-5" aria-labelledby="remix-heading">
             <h2 id="remix-heading" className="font-heading text-xl tracking-tight">
-              Remix a site
+              Remix a site, or borrow a look
             </h2>
             <p className="mt-1 text-sm text-muted">
-              Paste a page you own. Tact reads its structure and words and rebuilds it as an editable page in the style you
-              choose.
+              Paste your page, or describe your business. Name a site you like, say apple.com, and Tact rebuilds yours in
+              that style with your own words.
             </p>
             <div className="mt-4">
               <RemixForm />

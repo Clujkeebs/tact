@@ -4,18 +4,24 @@
 
 Product changes to Tact, newest first. Also at /changelog and /changelog.xml.
 
-## 2026-12-14 — Templates rebuilt: six art directions
+## 2026-12-14 — Templates rebuilt: eight art directions, photography, and borrow-a-look
 
-The template library used to be one layout in three colourways. It is now six art directions, each with its own composition, graphics and motion.
+The template library used to be one layout in three colourways. It is now eight art directions, two of them led by photography, and remix_site can rebuild your page in the look of a site you like.
 
 ### Added
 
+- Borrow a look: give remix_site (or the Studio form) a reference_url such as apple.com and Tact rebuilds your page in that site's style. It reads design traits only: light or dark, colour family, type, corners, hero style and section order. It never copies the reference's words, images, logo or code.
+- No site yet? Pass remix_site a short business brief (name, what it is, offers, steps, FAQs) instead of a URL. Only what you write is used; sections with nothing to fill are left out.
+- Pages have photograph slots (images.hero and images.detail). Every remix returns image_briefs, ready-made prompts an agent with an image model can generate and set with update_project. Studio has matching fields for a link, alt text and the prompt.
+- Two photo-led art directions: Cinematic (a full-bleed photograph with the headline over it) and Atelier (a split hero with a framed photograph and a floating product card). Every brand in the library has generated photography.
+- Answers and comparisons: short, sourced pages at /answers and /compare, plus /llms-full.txt, a single file that describes every tool for AI assistants.
 - Templates carry real graphics: a product window drawn from the page's own words, generative artwork that is different for every brand, drawn diagrams, and small charts that animate. All of it is HTML, SVG and CSS with no script, and it stops for visitors who prefer reduced motion.
 - Art direction is a setting in Studio and in update_project (restyle.direction or style.direction), so you or your agent can switch a page between directions without rewriting it.
 
 ### Improved
 
-- Every template now comes in six art directions: Editorial, Kinetic, Product, Poster, Organic and Blueprint. A direction changes the layout from the hero down, the graphics that lead the page and how it moves, so two takes on one page no longer look like recolours of each other. The library grows from 1,152 to 2,304 audited pages.
+- The home page moves: a load sequence in the hero and a drifting wall of real template pages. Motion stops for visitors who prefer reduced motion.
+- Every template now comes in eight art directions: Cinematic, Atelier, Editorial, Kinetic, Product, Poster, Organic and Blueprint. A direction changes the layout from the hero down, the graphics that lead the page and how it moves, so two takes on one page no longer look like recolours of each other. The library grows from 1,152 to 3,072 audited pages.
 - The home page showcase is now live: pick a brief, change the direction and the real page rebuilds in front of you. The library no longer lists several takes on one brand side by side.
 - Pricing cards compare the plans line by line and show the price per 1,000 calls.
 - design_logo draws better logos. Names are set in the real typeface and converted to outlines, so a logo looks the same in a browser tab, an image viewer or an email, with or without the font installed. Marks are one colour with tints instead of two clashing colours, there are 14 symbols instead of 9, and monograms can be built from a single geometric stroke (tile, line, ring or disc).

@@ -222,3 +222,129 @@
     transform: none;
   }
 }
+
+/* Template wall: two rows of real pages drifting in opposite directions. Each
+   track holds its tiles twice, so a shift of half its width loops seamlessly.
+   Hover or keyboard focus pauses the row; reduced motion turns the rows into
+   plain horizontal scrollers. */
+.wall {
+  display: grid;
+  gap: 18px;
+  padding-block: 8px;
+  mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+}
+
+.wall-row {
+  overflow: hidden;
+}
+
+.wall-track {
+  display: flex;
+  width: max-content;
+  gap: 18px;
+  padding-right: 18px;
+  animation: wall-slide 80s linear infinite;
+}
+
+.wall-row-back .wall-track {
+  animation-direction: reverse;
+  animation-duration: 95s;
+}
+
+.wall-row:hover .wall-track,
+.wall-row:focus-within .wall-track {
+  animation-play-state: paused;
+}
+
+.wall-tile {
+  display: block;
+  flex: none;
+  width: clamp(240px, 26vw, 380px);
+}
+
+.wall-tile img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  transition:
+    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.3s;
+}
+
+.wall-tile:hover img,
+.wall-tile:focus-visible img {
+  transform: translateY(-6px) scale(1.015);
+  border-color: color-mix(in srgb, var(--color-text) 55%, transparent);
+}
+
+.wall-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+}
+
+@keyframes wall-slide {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wall-row {
+    overflow-x: auto;
+  }
+
+  .wall-track {
+    animation: none;
+  }
+}
+
+/* Hero entrance: one sequence on load. The copy rises line by line, then the
+   spec card settles and its swatches and section list fill in, as if the tool
+   had just returned. Nothing repeats. */
+.hero-seq > * {
+  animation: seq-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hero-seq > :nth-child(1) { animation-delay: 0.05s; }
+.hero-seq > :nth-child(2) { animation-delay: 0.14s; }
+.hero-seq > :nth-child(3) { animation-delay: 0.26s; }
+.hero-seq > :nth-child(4) { animation-delay: 0.36s; }
+.hero-seq > :nth-child(5) { animation-delay: 0.46s; }
+
+.hero-card {
+  animation: card-settle 1s cubic-bezier(0.22, 1, 0.36, 1) 0.35s both;
+}
+
+.hero-card .fill-in > * {
+  animation: seq-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(0.9s + var(--i, 0) * 0.06s);
+}
+
+@keyframes seq-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+  }
+}
+
+@keyframes card-settle {
+  from {
+    opacity: 0;
+    transform: perspective(1400px) translate3d(0, 34px, 0) rotateX(7deg) rotateY(-5deg);
+  }
+}
+
+@keyframes seq-pop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.96);
+  }
+}

@@ -57,7 +57,7 @@ export const SECTION_IDS = [
 ] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 
-export const DIRECTION_IDS = ["editorial", "kinetic", "product", "poster", "organic", "blueprint"] as const;
+export const DIRECTION_IDS = ["cinematic", "atelier", "editorial", "kinetic", "product", "poster", "organic", "blueprint"] as const;
 export type DirectionId = (typeof DIRECTION_IDS)[number];
 
 export interface Feature {
@@ -112,6 +112,22 @@ export interface PageStyle {
   direction?: DirectionId;
 }
 
+/**
+ * A photograph slot. `src` is an https URL or a root-relative path; without one
+ * the page shows generated artwork in its place. `prompt` is the brief an image
+ * model (or a photographer) needs to make the picture, so an agent with an
+ * image tool can generate it and set `src`.
+ */
+export interface PageImage {
+  src?: string;
+  alt: string;
+  prompt?: string;
+  credit?: string;
+}
+
+export const IMAGE_SLOTS = ["hero", "detail"] as const;
+export type ImageSlot = (typeof IMAGE_SLOTS)[number];
+
 export interface PageDoc {
   version: 1;
   kind: PageKind;
@@ -119,6 +135,8 @@ export interface PageDoc {
   style: PageStyle;
   sections: SectionId[];
   content: PageContent;
+  /** Photography. `hero` is a wide landscape picture, `detail` a portrait close-up. */
+  images?: Partial<Record<ImageSlot, PageImage>>;
 }
 
 /** How many ranked looks one mood offers (`restyle.variant` 0-23): the same range as design_page's `variation`. */

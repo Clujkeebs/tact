@@ -36,6 +36,7 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
       { href: "/api/v1", label: "API catalogue", raw: true },
       { href: "/openapi.json", label: "OpenAPI", raw: true },
       { href: "/llms.txt", label: "llms.txt", raw: true },
+      { href: "/llms-full.txt", label: "llms-full.txt", raw: true },
       { href: "/status", label: "Status" },
     ],
   },
@@ -44,6 +45,8 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
     links: [
       { href: "/about", label: "About" },
       { href: "/blog", label: "Blog" },
+      { href: "/answers", label: "Answers" },
+      { href: "/compare", label: "Compare" },
       { href: "/contact", label: "Contact" },
       { href: "/security", label: "Security" },
       { href: "/privacy", label: "Privacy policy" },

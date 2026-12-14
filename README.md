@@ -5,7 +5,7 @@
 Humans only use the website to sign up, pay, create a key, and watch usage.
 
 - Landing page with a live, unauthenticated tool call
-- Template library: **2,304 generated, audit-gated pages** across 16 page types and six art directions (each a different layout, with its own graphics and motion), each with a live preview, HTML download and its own page
+- Template library: **3,072 generated, audit-gated pages** across 16 page types and eight art directions (each a different layout, with its own graphics, photography and motion), each with a live preview, HTML download and its own page
 - Studio: shared page editing where you and your agent work on the same Postgres-backed project, with a version history
 - Remix: rebuild a public page as a Tact template in a chosen style, then keep editing it in Studio
 - Guided prompts, reprompting and saved prompts for agents
@@ -54,11 +54,11 @@ Every successful response uses the same envelope:
 
 ## Templates, Studio and remix
 
-**1,152 audited templates.** `src/lib/templates/catalog.ts` builds a page from a page kind, a content pack and a style — 16 kinds × 24 industries × 3 styles. Nothing is stored: the slug rebuilds the exact page from the same `pick_colors` and `pick_fonts` engines the API uses. `npm run templates:index` audits every one with `audit_page` and publishes only grades A and B to `src/data/templates.generated.json` (990 A, 162 B, lowest score 81). Browse and filter them at `/templates`; each page has a live preview, its grade, its tokens, a download and a copy-ready agent prompt.
+**3,072 audited templates.** `src/lib/templates/catalog.ts` builds a page from a page kind, a content pack and an art direction — 16 kinds × 24 industries × 8 directions (Cinematic, Atelier, Editorial, Kinetic, Product, Poster, Organic, Blueprint). Photo-led directions use the generated photography in `public/photos/`; a page's `images.hero` and `images.detail` slots carry a prompt so an agent with an image tool can replace them. Nothing is stored: the slug rebuilds the exact page from the same `pick_colors` and `pick_fonts` engines the API uses. `npm run templates:index` audits every one with `audit_page` and publishes only grades A and B to `src/data/templates.generated.json`. Browse and filter them at `/templates`; each page has a live preview, its grade, its tokens, a download and a copy-ready agent prompt.
 
 **Studio is the shared workspace.** A project is one `PageDoc` in Postgres (`projects`, migration `0012_projects.sql`) with a version and an activity feed. A person edits it at `/studio/{id}` with a live preview; their agent edits the same project over MCP. Both send small patches (`src/lib/projects/patch.ts`), the server applies each patch to the latest version and retries a version conflict, so edits to different fields both land. Every path is allow-listed and the result is re-validated before it is saved.
 
-**Remix.** `remix_site` (MCP), `POST /api/v1/projects/remix` and the Studio form read a page with the same SSRF-safe fetcher as `audit_page`, keep its own words and structure, and rebuild it as an editable project in a new style. It never copies scripts, markup or images, and it drops a section rather than inventing content for it. Rate limit: 20 an hour.
+**Remix.** `remix_site` (MCP), `POST /api/v1/projects/remix` and the Studio form read a page with the same SSRF-safe fetcher as `audit_page`, keep its own words and structure, and rebuild it as an editable project in a new style. It never copies scripts, markup or images, and it drops a section rather than inventing content for it. Pass `reference_url` (say `https://www.apple.com`) to borrow a site's look: `src/lib/projects/reference.ts` reads design traits only — light or dark, colour family, type class, corner radius, hero style and section order — and never the reference's words, images or logo. With no page yet, pass `business` (name, description, optional offers, steps and FAQs) instead of `url`. The result includes `image_briefs`: prompts for the hero and detail photographs, which an agent with an image tool can generate and set with `update_project` (`images.hero`, `images.detail`). Rate limit: 20 an hour.
 
 **Agent tools over MCP** (unmetered, scoped to the key's account): `list_templates`, `create_project`, `remix_site`, `list_projects`, `get_project`, `update_project`, `export_project`.
 
@@ -325,7 +325,7 @@ The current tree adds **first-touch campaign attribution** (`users.acquisition`,
 
 **Not configured yet:** Stripe (checkout is closed and `features.stripe` is false), Anthropic, and a custom domain. Those need operator credentials, not code. A Supabase deployment is supported but still unverified against a live project.
 
-**Current tree:** `typecheck` 0, `lint` 0, **525 tests in 48 files**, production build 0, `db:verify` **74/74**. The template library holds **1,152 published templates** (990 A, 162 B, lowest 81), and `npm run templates:index -- --check` confirms the committed index is current. Playwright defines **46 tests in 6 files** (counted, not re-run this pass). The private preview (`npm run live`) remains available for inspection; production is the reference origin.
+**Current tree:** `typecheck` 0, `lint` 0, **525 tests in 48 files**, production build 0, `db:verify` **74/74**. The template library holds **3,072 published templates**, and `npm run templates:index -- --check` confirms the committed index is current. Playwright defines **46 tests in 6 files** (counted, not re-run this pass). The private preview (`npm run live`) remains available for inspection; production is the reference origin.
 
 See [`LAUNCH_CHECKLIST.md`](LAUNCH_CHECKLIST.md) for the operator sequence and [`ADS_PLAYBOOK.md`](ADS_PLAYBOOK.md) for the paid-acquisition rules.
 

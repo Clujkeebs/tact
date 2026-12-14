@@ -25,10 +25,12 @@ export async function remixToProject(store: Store, userId: string, raw: unknown,
   const project = await createProject(store, userId, {
     doc: result.doc,
     sourceUrl: result.source.url ?? undefined,
-    name: `${result.doc.brand.name} — remix`,
+    name: result.reference ? `${result.doc.brand.name} — in the style of ${new URL(result.reference.url).hostname.replace(/^www\./, "")}` : `${result.doc.brand.name} — remix`,
     by,
     admin,
-    summary: `Remixed ${result.source.url ?? "pasted HTML"}: kept ${result.kept.join(", ") || "the headline"}`,
+    summary: `${result.source.url ? `Remixed ${result.source.url}` : parsed.data.business ? "Built from your brief" : "Remixed pasted HTML"}: kept ${result.kept.join(", ") || "the headline"}${
+      result.reference ? `; borrowed ${result.reference.borrowed.join(", ")} from ${result.reference.url}` : ""
+    }`.slice(0, 480),
   });
-  return { project, kept: result.kept, dropped: result.dropped };
+  return { project, kept: result.kept, dropped: result.dropped, reference: result.reference ?? null, image_briefs: result.doc.images ?? null };
 }

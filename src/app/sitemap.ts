@@ -1,5 +1,8 @@
 import type { MetadataRoute } from "next";
+import { ANSWERS } from "@/content/answers";
 import { BLOG_POSTS, postPath } from "@/content/blog";
+import { COMPARISONS } from "@/content/comparisons";
+import { guidePath } from "@/content/guides";
 import { SEO_PAGES, seoPath } from "@/content/seo-pages";
 import { absoluteUrl, PAGE_SEO, SITE_UPDATED, SITEMAP_PAGE_KEYS } from "@/lib/seo";
 import { allLibraryEntries } from "@/lib/templates/library";
@@ -13,6 +16,8 @@ const PRIORITY: Record<string, number> = {
   "/prompts": 0.8,
   "/changelog": 0.5,
   "/blog": 0.8,
+  "/answers": 0.8,
+  "/compare": 0.7,
   "/terms": 0.3,
   "/privacy": 0.3,
 };
@@ -46,5 +51,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.7,
   }));
 
-  return [...pages, ...tools, ...templates, ...posts];
+  const guides = [...ANSWERS, ...COMPARISONS].map((page) => ({
+    url: absoluteUrl(guidePath(page)),
+    lastModified: new Date(`${page.updated ?? page.date}T00:00:00Z`),
+    changeFrequency: "monthly" as const,
+    priority: 0.7,
+  }));
+
+  return [...pages, ...tools, ...guides, ...templates, ...posts];
 }

@@ -35,7 +35,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
       <main id="main-content" tabIndex={-1}>
         <PageHero crumbs={crumbs} eyebrow="Template library" title={`${LIBRARY_SIZE.toLocaleString("en-US")} templates, every one audited.`}>
           <p>
-            Sixteen page types for 24 brands, each in six art directions. A direction is a different composition, with
+            Sixteen page types for 24 brands, each in eight art directions. A direction is a different composition, with
             its own graphics and motion, so no two takes on a page share a layout. Every template is scored by
             audit_page and published only at grade A or B. Remix any of them in Studio, or hand the slug to your agent.
           </p>

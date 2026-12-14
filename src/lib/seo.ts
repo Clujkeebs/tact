@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { appUrl } from "./env";
+import { PLANS, PLAN_ORDER } from "./plans";
 
 /**
  * One place for every page's search identity: title, description, canonical and
@@ -14,8 +15,11 @@ export const SITE_TITLE = "Tact MCP — bring any model, Tact makes it your agen
 export const SITE_DESCRIPTION =
   "One MCP server that coaches any coding agent: it learns your rules, reviews plans, keeps the thread, remembers mistakes and grades every page until it earns a B. From $7 a month.";
 
+/** The product name as it appears in directories and the footer byline. */
+export const SITE_PRODUCT_NAME = "Tact MCP";
+
 /** Bumped when the marketing pages change; used by the sitemap. */
-export const SITE_UPDATED = "2026-12-13";
+export const SITE_UPDATED = "2026-12-14";
 
 export interface PageSeo {
   path: string;
@@ -56,6 +60,18 @@ export const PAGE_SEO = {
     description:
       "Practical notes on giving coding agents a design system: MCP workflows, landing-page section order, hero copy and conversion audits.",
   },
+  answers: {
+    path: "/answers",
+    title: "Answers: design, MCP and coding agent questions",
+    description:
+      "Short, direct answers to questions people ask about MCP servers, coding agents, design systems, accessible colour and landing page audits, each with steps.",
+  },
+  compare: {
+    path: "/compare",
+    title: "Compare: Tact and the alternatives, by category",
+    description:
+      "When to use a design coach over MCP and when a component library, a rules file, an AI website builder, a design system server or a designer is the better choice.",
+  },
   terms: {
     path: "/terms",
     title: "Terms of service, billing and refunds",
@@ -82,9 +98,9 @@ export const PAGE_SEO = {
   },
   templates: {
     path: "/templates",
-    title: "Website templates in six art directions, every one audited",
+    title: "Website templates in eight art directions, every one audited",
     description:
-      "Landing pages, pricing, docs, dashboards and checkouts in six art directions, each with its own layout, graphics and motion. All pass audit_page at grade A or B. Remix in Studio or with your agent.",
+      "Landing pages, pricing, docs, dashboards and checkouts in eight art directions, each with its own layout, graphics and motion. All pass audit_page at grade A or B. Remix in Studio or with your agent.",
   },
   skills: {
     path: "/skills",
@@ -146,12 +162,56 @@ export const SITEMAP_PAGE_KEYS = [
   "prompts",
   "changelog",
   "blog",
+  "answers",
+  "compare",
   "about",
   "contact",
   "security",
   "terms",
   "privacy",
 ] as const;
+
+/* -------------------------------------------------------------------------- */
+/* Crawlers                                                                   */
+/* -------------------------------------------------------------------------- */
+
+/** Private account surfaces, the API itself and the sign-in page. */
+export const ROBOTS_DISALLOW = ["/dashboard", "/admin", "/studio", "/api/", "/login"];
+
+/**
+ * Search and AI crawlers that are named explicitly. A crawler that finds its own
+ * group ignores the "*" group, so the named group repeats the same disallow
+ * list: every public page (including the template library, the answers and
+ * llms.txt) is open to them, and the account surfaces stay closed.
+ */
+export const NAMED_CRAWLERS = [
+  // OpenAI: training, search index, user-triggered fetches.
+  "GPTBot",
+  "OAI-SearchBot",
+  "ChatGPT-User",
+  // Anthropic.
+  "ClaudeBot",
+  "Claude-SearchBot",
+  "Claude-User",
+  "anthropic-ai",
+  // Perplexity.
+  "PerplexityBot",
+  "Perplexity-User",
+  // Google, Bing, Apple and DuckDuckGo.
+  "Google-Extended",
+  "Googlebot",
+  "Bingbot",
+  "Applebot",
+  "Applebot-Extended",
+  "DuckAssistBot",
+  // Others.
+  "Amazonbot",
+  "meta-externalagent",
+  "CCBot",
+  "MistralAI-User",
+  "cohere-ai",
+  "YouBot",
+];
 
 export function absoluteUrl(path: string): string {
   const base = appUrl().replace(/\/$/, "");
@@ -265,8 +325,131 @@ export function websiteSchema() {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
+    "@id": `${absoluteUrl("/")}#website`,
     name: SITE_NAME,
+    alternateName: SITE_PRODUCT_NAME,
     url: absoluteUrl("/"),
     description: SITE_DESCRIPTION,
+    inLanguage: "en",
+    publisher: { "@id": `${absoluteUrl("/")}#organization` },
+  };
+}
+
+export function organizationSchema() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "@id": `${absoluteUrl("/")}#organization`,
+    name: SITE_NAME,
+    alternateName: [SITE_PRODUCT_NAME, SITE_BYLINE],
+    url: absoluteUrl("/"),
+    logo: absoluteUrl("/icon.svg"),
+    image: absoluteUrl("/opengraph-image.png"),
+    description: SITE_DESCRIPTION,
+    contactPoint: {
+      "@type": "ContactPoint",
+      contactType: "customer support",
+      url: absoluteUrl("/contact"),
+    },
+  };
+}
+
+/**
+ * One schema.org Offer per plan, read from `PLANS` so the structured data can
+ * never quote a price the pricing page does not charge.
+ */
+export function planOffers() {
+  return PLAN_ORDER.map((id) => {
+    const plan = PLANS[id];
+    return {
+      "@type": "Offer",
+      name: plan.name,
+      description: `${plan.callsPerMonth.toLocaleString("en-US")} calls a month. ${plan.tagline}.`,
+      price: String(plan.priceMonthly),
+      priceCurrency: "USD",
+      url: absoluteUrl("/pricing"),
+      category: plan.priceMonthly === 0 ? "free" : "subscription",
+      priceSpecification: {
+        "@type": "UnitPriceSpecification",
+        price: String(plan.priceMonthly),
+        priceCurrency: "USD",
+        billingDuration: "P1M",
+      },
+    };
+  });
+}
+
+/** The product as software: no ratings or reviews, because none are published. */
+export function softwareApplicationSchema() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "@id": `${absoluteUrl("/")}#software`,
+    name: SITE_PRODUCT_NAME,
+    alternateName: SITE_NAME,
+    description: SITE_DESCRIPTION,
+    url: absoluteUrl("/"),
+    applicationCategory: "DeveloperApplication",
+    applicationSubCategory: "MCP server",
+    operatingSystem: "Any (hosted, reached over HTTPS)",
+    image: absoluteUrl("/opengraph-image.png"),
+    softwareHelp: { "@type": "CreativeWork", url: absoluteUrl("/docs") },
+    publisher: { "@id": `${absoluteUrl("/")}#organization` },
+    offers: planOffers(),
+  };
+}
+
+/** Product and offers for the pricing page. */
+export function pricingSchema() {
+  const prices = PLAN_ORDER.map((id) => PLANS[id].priceMonthly);
+  return {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    "@id": `${absoluteUrl("/pricing")}#product`,
+    name: SITE_PRODUCT_NAME,
+    description: PAGE_SEO.pricing.description,
+    url: absoluteUrl("/pricing"),
+    image: absoluteUrl("/opengraph-image.png"),
+    brand: { "@type": "Brand", name: SITE_NAME },
+    offers: {
+      "@type": "AggregateOffer",
+      priceCurrency: "USD",
+      lowPrice: String(Math.min(...prices)),
+      highPrice: String(Math.max(...prices)),
+      offerCount: prices.length,
+      offers: planOffers(),
+    },
+  };
+}
+
+/**
+ * FAQPage for questions that are visible on the page. Pass the same array the
+ * page renders, so the markup and the structured data cannot drift apart.
+ */
+export function faqSchema(items: { q: string; a: string }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: { "@type": "Answer", text: item.a },
+    })),
+  };
+}
+
+/** ItemList for a hub page, so each child page is named with its URL. */
+export function itemListSchema(name: string, items: { name: string; path: string }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name,
+    numberOfItems: items.length,
+    itemListElement: items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.name,
+      url: absoluteUrl(item.path),
+    })),
   };
 }

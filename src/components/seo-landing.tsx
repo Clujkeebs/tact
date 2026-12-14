@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getPost } from "@/content/blog";
 import type { SeoPage } from "@/content/seo-pages";
 import { getSeoPage, seoPath } from "@/content/seo-pages";
-import { breadcrumbSchema, breadcrumbs } from "@/lib/seo";
+import { breadcrumbSchema, breadcrumbs, faqSchema } from "@/lib/seo";
 import { Breadcrumbs } from "./breadcrumbs";
 import { isDemoTool } from "@/lib/demo-tools";
 import { LiveDemo } from "./live-demo";
@@ -264,6 +264,7 @@ export function SeoLanding({ page }: { page: SeoPage }) {
       </main>
       <SiteFooter />
       <JsonLd data={breadcrumbSchema([{ name: page.label, path: seoPath(page.slug) }])} />
+      <JsonLd data={faqSchema(page.faqs)} />
     </>
   );
 }

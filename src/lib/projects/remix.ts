@@ -4,8 +4,14 @@ import { safeFetchHtml } from "../fetch-safe";
 import { KIND_SECTIONS, styleFor } from "../templates/catalog";
 import type { Feature, PageContent, PageDoc, PageKind, SectionId } from "../templates/types";
 import { PageDocSchema } from "./patch";
+import { fetchReference, reorderSections, type ReferenceTraits } from "./reference";
 
 /**
+ * Remix has two sources that never mix. The words come from you: your own page
+ * (`url` or `html`) or a short brief of your business (`business`). The look
+ * can come from somewhere else: `reference_url` names a site whose design to
+ * borrow, and only its design traits are read.
+ *
  * Remix a site: read an existing page's structure and words, and rebuild it as
  * an editable Tact page in a new style.
  *
@@ -15,15 +21,38 @@ import { PageDocSchema } from "./patch";
  * fetched with the same SSRF-safe fetcher as audit_page.
  */
 
+const line = (max: number) => z.string().trim().min(1).max(max);
+const pair = z.object({ title: line(120), body: line(400) });
+
+export const BusinessBrief = z.object({
+  name: line(40).describe("Business or product name"),
+  description: line(300).describe("One or two sentences: what it is and who it is for"),
+  headline: line(140).optional().describe("The main headline; defaults to the description's first sentence"),
+  cta: line(40).optional().describe("The main action, e.g. 'Book a table'"),
+  reassurance: line(140).optional().describe("A true risk reducer, e.g. 'Free cancellation up to 24 hours before'"),
+  features: z.array(pair).max(6).optional().describe("What you offer, in your words"),
+  steps: z.array(pair).max(4).optional().describe("How it works, in order"),
+  faqs: z.array(z.object({ q: line(160), a: line(500) })).max(8).optional(),
+  kind: z.enum(["saas_landing", "ai_landing", "waitlist", "about", "ecommerce_pdp"]).optional(),
+});
+export type BusinessBrief = z.infer<typeof BusinessBrief>;
+
 export const RemixInput = z
   .object({
-    url: z.string().url().max(2048).optional().describe("Public page to remix"),
-    html: z.string().min(50).max(1_000_000).optional().describe("Or the page's HTML"),
-    mood: z.string().trim().min(2).max(160).default("modern, clear, confident").describe("The new look, e.g. 'warm, editorial, premium'"),
-    scheme: z.enum(["light", "dark"]).default("light"),
-    keep_brand_color: z.boolean().default(true).describe("Derive the palette from the site's own brand colour when it declares one"),
+    url: z.string().url().max(2048).optional().describe("Your own public page to remix: its words are kept"),
+    html: z.string().min(50).max(1_000_000).optional().describe("Or your page's HTML"),
+    business: BusinessBrief.optional().describe("Or describe the business when there is no page yet. Only what you write here is used: nothing is invented"),
+    reference_url: z
+      .string()
+      .url()
+      .max(2048)
+      .optional()
+      .describe("A site whose look to borrow, e.g. https://www.apple.com. Only design traits are read (light or dark, colour family, type, corners, hero style, section order); its words, images and logo are never copied"),
+    mood: z.string().trim().min(2).max(160).optional().describe("The new look, e.g. 'warm, editorial, premium'. Defaults to the reference site's mood, or 'modern, clear, confident'"),
+    scheme: z.enum(["light", "dark"]).optional().describe("Defaults to the reference site's scheme, or light"),
+    keep_brand_color: z.boolean().default(true).describe("Derive the palette from your own site's brand colour when it declares one"),
   })
-  .refine((value) => Boolean(value.url) !== Boolean(value.html), { message: "Provide exactly one of url or html." });
+  .refine((value) => [value.url, value.html, value.business].filter(Boolean).length === 1, { message: "Provide exactly one of url, html or business." });
 export type RemixInput = z.input<typeof RemixInput>;
 
 const CTA = /\b(get started|start|sign up|try|book|buy|add to cart|subscribe|join|request|download|talk to|contact|get|shop|create|see pricing|apply|donate|order|reserve)\b/i;
@@ -69,9 +98,98 @@ export interface RemixResult {
   source: { url: string | null; title: string };
   kept: string[];
   dropped: SectionId[];
+  /** What was borrowed from the reference site's design, when one was given. */
+  reference?: { url: string; borrowed: string[] };
 }
 
-export function remixFromHtml(html: string, input: z.infer<typeof RemixInput>, sourceUrl: string | null): RemixResult {
+type Parsed = z.infer<typeof RemixInput>;
+
+/** Design tokens for the page: the reference's look when there is one, else the brief's mood. */
+function lookFor(input: Parsed, brand: string, ownColor: string | undefined, reference?: ReferenceTraits): PageDoc["style"] {
+  const scheme = input.scheme ?? reference?.scheme ?? "light";
+  const style = styleFor({
+    mood: input.mood ?? reference?.mood ?? "modern, clear, confident",
+    industry: "general",
+    scheme,
+    radius: reference?.radius ?? "soft",
+    seed: brand,
+    // Your own brand colour wins; a reference lends only its colour family.
+    baseColor: ownColor ?? reference?.accent,
+  });
+  return reference ? { ...style, direction: reference.direction } : style;
+}
+
+/** A photograph brief for the page, so an agent with an image tool can make the picture. */
+function imageBriefs(brand: string, about: string): NonNullable<PageDoc["images"]> {
+  const subject = clean(about, 220) || brand;
+  return {
+    hero: { alt: `${brand}: ${clean(about, 120) || "hero photograph"}`.slice(0, 200), prompt: `Editorial photograph for the website of ${brand}. ${subject} Wide 16:9 landscape with calm space on the left for a headline. Natural light, shallow depth of field, photorealistic. No text, no logos, no watermarks.` },
+    detail: { alt: `${brand} close-up`, prompt: `Close-up photograph for ${brand}. ${subject} Vertical 4:5 composition, natural light, shallow depth of field, photorealistic. No text, no logos, no watermarks.` },
+  };
+}
+
+function finish(result: RemixResult, reference: ReferenceTraits | undefined): RemixResult {
+  if (!reference) return result;
+  return {
+    ...result,
+    doc: { ...result.doc, sections: reorderSections(result.doc.sections, reference.order) },
+    reference: { url: reference.url, borrowed: reference.borrowed },
+  };
+}
+
+/** Build a page from a short brief of the business. Only sections the brief can fill are kept. */
+export function remixFromBrief(input: Parsed, reference?: ReferenceTraits): RemixResult {
+  const brief = input.business!;
+  const kind: PageKind = brief.kind ?? "saas_landing";
+  const features = brief.features ?? [];
+  const steps = brief.steps ?? [];
+  const faqs = brief.faqs ?? [];
+  const firstSentence = clean(brief.description.split(/(?<=[.!?])\s/)[0], 140);
+  const content: PageContent = {
+    eyebrow: "",
+    headline: brief.headline ?? firstSentence,
+    // Never say the same sentence twice: the subhead is whatever the headline left unsaid.
+    subhead: brief.headline ? brief.description : clean(brief.description.slice(firstSentence.length), 300),
+    cta: brief.cta ?? "Get in touch",
+    ctaSecondary: steps.length >= 2 ? "See how it works" : "Learn more",
+    reassurance: brief.reassurance ?? "",
+    features,
+    steps,
+    faqs,
+    tiers: [],
+    product: { name: brief.name, price: "", detail: brief.description },
+    items: features,
+    closing: `Get started with ${brief.name}`,
+  };
+  const has: Partial<Record<SectionId, boolean>> = {
+    features: features.length >= 2,
+    pills: features.length >= 3,
+    values: features.length >= 2,
+    visual: false,
+    steps: steps.length >= 2,
+    faq: faqs.length >= 1,
+    pricing: false,
+    compare: false,
+    quote: false,
+    product: kind === "ecommerce_pdp",
+  };
+  const wanted = KIND_SECTIONS[kind];
+  const sections = wanted.filter((id) => has[id] !== false);
+  if (!sections.includes("cta")) sections.splice(Math.max(0, sections.indexOf("footer")), 0, "cta");
+  const doc = PageDocSchema.parse({
+    version: 1,
+    kind,
+    brand: { name: brief.name, tagline: clean(firstSentence, 120) },
+    style: lookFor(input, brief.name, undefined, reference),
+    sections,
+    content,
+    images: imageBriefs(brief.name, brief.description),
+  }) as PageDoc;
+  const kept = ["your description", features.length ? `${features.length} offers` : "", steps.length ? `${steps.length} steps` : "", faqs.length ? `${faqs.length} FAQs` : ""].filter(Boolean);
+  return finish({ doc, source: { url: null, title: brief.name }, kept, dropped: wanted.filter((id) => has[id] === false) }, reference);
+}
+
+export function remixFromHtml(html: string, input: Parsed, sourceUrl: string | null, reference?: ReferenceTraits): RemixResult {
   const $ = cheerio.load(html);
   $("script, style, noscript, svg, iframe, template").remove();
   const host = sourceUrl ? new URL(sourceUrl).hostname.replace(/^www\./, "") : "";
@@ -194,9 +312,10 @@ export function remixFromHtml(html: string, input: z.infer<typeof RemixInput>, s
     // Never repeat the brand as its own tagline; an empty tagline renders as
     // just the wordmark, which is honest when the page has no description.
     brand: { name: brand, tagline: clean(description || subhead, 120) },
-    style: styleFor({ mood: input.mood, industry: "general", scheme: input.scheme, radius: "soft", seed: brand, baseColor }),
+    style: lookFor(input, brand, baseColor, reference),
     sections,
     content,
+    images: imageBriefs(brand, description || subhead),
   }) as PageDoc;
 
   const kept = [
@@ -208,12 +327,14 @@ export function remixFromHtml(html: string, input: z.infer<typeof RemixInput>, s
     content.tiers.length ? `${content.tiers.length} pricing tiers` : "",
     baseColor ? `brand colour ${baseColor}` : "",
   ].filter(Boolean);
-  return { doc, source: { url: sourceUrl, title }, kept, dropped };
+  return finish({ doc, source: { url: sourceUrl, title }, kept, dropped }, reference);
 }
 
 export async function remixSite(raw: RemixInput): Promise<RemixResult> {
   const input = RemixInput.parse(raw);
-  if (input.html) return remixFromHtml(input.html, input, null);
+  const reference = input.reference_url ? await fetchReference(input.reference_url) : undefined;
+  if (input.business) return remixFromBrief(input, reference);
+  if (input.html) return remixFromHtml(input.html, input, null, reference);
   const fetched = await safeFetchHtml(input.url!, { maxBytes: 1_500_000 });
-  return remixFromHtml(fetched.html, input, fetched.finalUrl);
+  return remixFromHtml(fetched.html, input, fetched.finalUrl, reference);
 }

@@ -30,6 +30,8 @@ export interface SafeFetchOptions {
   maxBytes?: number;
   maxRedirects?: number;
   userAgent?: string;
+  /** Also accept stylesheets (`text/css`), for reading a reference site's design. */
+  allowCss?: boolean;
 }
 
 export interface SafeFetchResult {
@@ -236,7 +238,7 @@ export async function safeFetchHtml(rawUrl: string, options: SafeFetchOptions = 
       signal: controller.signal,
       headers: {
         "user-agent": userAgent,
-        accept: "text/html,application/xhtml+xml",
+        accept: options.allowCss ? "text/css,*/*;q=0.1" : "text/html,application/xhtml+xml",
         "accept-language": "en-US,en;q=0.8",
       },
       // Connect to the address we already validated, not a fresh lookup.
@@ -269,7 +271,7 @@ export async function safeFetchHtml(rawUrl: string, options: SafeFetchOptions = 
       if (!response.ok) throw new UnsafeUrlError(`The page returned HTTP ${response.status}.`);
 
       const contentType = response.headers.get("content-type") ?? "";
-      if (!/text\/html|application\/xhtml/i.test(contentType)) {
+      if (!(/text\/html|application\/xhtml/i.test(contentType) || (options.allowCss && /text\/css/i.test(contentType)))) {
         throw new UnsafeUrlError(`Expected an HTML page, got ${contentType || "an unknown content type"}.`);
       }
 

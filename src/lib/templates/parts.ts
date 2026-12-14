@@ -1,4 +1,4 @@
-import type { PageDoc } from "./types";
+import type { ImageSlot, PageDoc, PageImage } from "./types";
 
 /**
  * Shared building blocks for the template renderer: escaping, a stable hash for
@@ -204,6 +204,39 @@ export function artPlate(doc: PageDoc, index: number, cols = 4, rows = 3, label?
 export const PLATE_CSS = `.plate{width:100%;height:100%;display:block}
 .plate .spin{animation:tact-quarter 9s cubic-bezier(.7,0,.2,1) infinite}
 @keyframes tact-quarter{0%,20%{transform:rotate(0)}30%,45%{transform:rotate(90deg)}55%,70%{transform:rotate(180deg)}80%,100%{transform:rotate(360deg)}}`;
+
+/* ---------------------------------------------------------------- photos */
+
+const SAFE_SRC = /^(https:\/\/[^\s"'<>]+|http:\/\/localhost(:\d+)?\/[^\s"'<>]*|\/(?!\/)[^\s"'<>]*)$/;
+
+/** The picture for a slot, falling back to the other slot, when it has a usable address. */
+export function imageFor(doc: PageDoc, slot: ImageSlot): PageImage | undefined {
+  const order: ImageSlot[] = slot === "hero" ? ["hero", "detail"] : ["detail", "hero"];
+  return order.map((id) => doc.images?.[id]).find((image) => image?.src && SAFE_SRC.test(image.src));
+}
+
+/**
+ * A photograph for a slot, or `fallback` (generated artwork) when the page has
+ * none yet. Only https and root-relative addresses are ever written.
+ */
+export function photo(doc: PageDoc, slot: ImageSlot, fallback: string, options: { eager?: boolean } = {}): string {
+  const image = imageFor(doc, slot);
+  if (!image) return fallback;
+  return `<img class="ph" src="${esc(image.src!)}" alt="${esc(image.alt)}" ${options.eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+}
+
+export const PHOTO_CSS = `.ph{display:block;width:100%;height:100%;object-fit:cover}`;
+
+/** Resolve root-relative picture addresses against a site, so an exported page works anywhere. */
+export function withAssetBase(doc: PageDoc, base: string): PageDoc {
+  if (!doc.images) return doc;
+  const root = base.replace(/\/$/, "");
+  const images: PageDoc["images"] = {};
+  for (const [slot, image] of Object.entries(doc.images) as [ImageSlot, PageImage | undefined][]) {
+    if (image) images[slot] = image.src?.startsWith("/") ? { ...image, src: `${root}${image.src}` } : image;
+  }
+  return { ...doc, images };
+}
 
 /* --------------------------------------------------------------- marquee */
 

@@ -29,6 +29,19 @@ const RolesSchema = z.object({
   secondary: HEX,
 });
 
+/** An https URL or a root-relative path: never a data:, javascript: or protocol-relative address. */
+const ImageSrc = z
+  .string()
+  .trim()
+  .max(600)
+  .regex(/^(https:\/\/[^\s"'<>]+|\/(?!\/)[^\s"'<>]*)$/, "Use an https:// URL or a path that starts with /.");
+export const PageImageSchema = z.object({
+  src: ImageSrc.optional(),
+  alt: text(200),
+  prompt: text(700).optional(),
+  credit: text(120).optional(),
+});
+
 export const PageDocSchema = z.object({
   version: z.literal(1),
   kind: z.enum(PAGE_KINDS),
@@ -74,6 +87,7 @@ export const PageDocSchema = z.object({
     items: z.array(item).max(12),
     closing: text(160),
   }),
+  images: z.object({ hero: PageImageSchema.optional(), detail: PageImageSchema.optional() }).optional(),
 });
 
 /** Editable scalar paths. Arrays (features, faqs…) are replaced whole. */
@@ -101,7 +115,7 @@ const SCALAR_PATHS = [
   "style.roles.accentText",
   "style.roles.secondary",
 ] as const;
-const ARRAY_PATHS = ["content.features", "content.steps", "content.faqs", "content.tiers", "content.items", "sections"] as const;
+const ARRAY_PATHS = ["content.features", "content.steps", "content.faqs", "content.tiers", "content.items", "sections", "images.hero", "images.detail"] as const;
 export const PATCH_PATHS = [...SCALAR_PATHS, ...ARRAY_PATHS] as const;
 
 export const ProjectPatch = z
@@ -119,7 +133,7 @@ export const ProjectPatch = z
         }
       })
       .optional()
-      .describe("Path → new value, e.g. {\"content.headline\": \"…\"}"),
+      .describe("Path → new value, e.g. {\"content.headline\": \"…\"}. Set a photograph with {\"images.hero\": {\"src\": \"https://…\", \"alt\": \"…\"}} (wide) or images.detail (portrait)"),
     restyle: z
       .object({
         mood: z.string().trim().min(2).max(160),
@@ -200,6 +214,7 @@ export function applyPatch(current: PageDoc, patch: ProjectPatch): PatchResult {
     doc.style.direction = direction;
   }
   for (const [path, value] of Object.entries(patch.set ?? {})) {
+    if (path.startsWith("images.")) doc.images ??= {};
     setPath(next, path, typeof value === "string" && path.startsWith("style.roles.") ? value.toUpperCase() : value);
   }
 

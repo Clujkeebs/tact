@@ -124,7 +124,7 @@ const PLANS: Record<MissionKind, StepTemplate[]> = {
     },
     {
       id: "remix",
-      do: "Call remix_site with the URL (only for pages the user owns or may use) and a mood, to rebuild it as an editable project in a new style.",
+      do: "Call remix_site with the URL (only for pages the user owns or may use) and a mood, to rebuild it as an editable project in a new style. If the user names a site whose look they like, pass it as reference_url: only its design traits are borrowed. If you have an image tool, generate the returned image_briefs and set images.hero and images.detail with update_project.",
       tools: ["remix_site", "update_project"],
       check: "The project keeps the headline, calls to action and real content, in the new style.",
       skills: ["design.looks", "design.visual-hierarchy"],

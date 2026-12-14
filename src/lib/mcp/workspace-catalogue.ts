@@ -10,7 +10,7 @@ export const WORKSPACE_TOOL_CATALOGUE = [
     name: "list_templates",
     title: "Browse the template library",
     description:
-      "Search Tact's 1,000+ audited page templates (every one graded A or B by audit_page) by page type, industry, style or text. Returns slugs to pass to create_project. Free.",
+      "Search Tact's 3,000+ audited page templates (every one graded A or B by audit_page) by page type, industry, style or text. Returns slugs to pass to create_project. Free.",
   },
   {
     name: "create_project",
@@ -22,7 +22,7 @@ export const WORKSPACE_TOOL_CATALOGUE = [
     name: "remix_site",
     title: "Remix a site into a Studio project",
     description:
-      "Read an existing page (URL or HTML) and rebuild it as an editable Tact page in a new style: keeps its headline, calls to action, features, steps, FAQs, pricing and brand colour; drops sections it has nothing to fill. Only remix pages the user owns or may use. Returns the project and what was kept or dropped. 20 per hour.",
+      "Read an existing page (URL or HTML) and rebuild it as an editable Tact page in a new style: keeps its headline, calls to action, features, steps, FAQs, pricing and brand colour; drops sections it has nothing to fill. Pass reference_url (e.g. https://www.apple.com) to borrow another site's look: only its design traits are read (light or dark, colour family, type, corners, hero style, section order), never its words, images or logo. With no page yet, pass business (name, description, offers) instead of url. Only remix pages the user owns or may use. Returns the project, what was kept or dropped, and image_briefs: prompts for the hero and detail photos to generate with an image tool and set via update_project. 20 per hour.",
   },
   {
     name: "list_projects",

@@ -7,14 +7,14 @@ import { ShowcaseStage, type ShowcaseBrand } from "./showcase-stage";
 
 /**
  * "A brief in, a brand out": three fictional briefs, each built into a full
- * page in all six art directions. Everything shown is computed at render time
+ * page in all eight art directions. Everything shown is computed at render time
  * from the same engines the API uses: the page is the real template HTML, the
  * mark is design_logo's output, and the palette and type are the page's tokens.
  */
 const BRIEFS = [
+  { pack: "coffee", open: "cinematic" },
+  { pack: "fashion", open: "atelier" },
   { pack: "logistics", open: "kinetic" },
-  { pack: "wellness", open: "organic" },
-  { pack: "accounting", open: "editorial" },
 ] as const;
 
 function dataUrl(svg: string): string {

@@ -3,10 +3,11 @@ import { pickColors } from "../tools/pick-colors";
 import { pickFonts } from "../tools/pick-fonts";
 import { PickColorsInput, PickFontsInput } from "../tools/schemas";
 import { getPack, PACKS, type ContentPack } from "./packs";
+import { packImages } from "./photos";
 import { DIRECTION_IDS, LOOK_VARIANTS, PAGE_KINDS, type DirectionId, type PageDoc, type PageKind, type PageStyle, type SectionId } from "./types";
 
 /**
- * The template catalogue: every page kind × every content pack × six art directions.
+ * The template catalogue: every page kind × every content pack × eight art directions.
  * A template is never stored — its slug is enough to rebuild it exactly, from
  * the same palette and font engines the API uses. The quality gate
  * (`npm run templates:index`) audits every one and publishes only A/B grades.
@@ -55,6 +56,8 @@ export const STYLE_IDS = DIRECTION_IDS;
 export type StyleId = DirectionId;
 
 export const STYLE_LABELS: Record<StyleId, string> = {
+  cinematic: "Cinematic",
+  atelier: "Atelier",
   editorial: "Editorial",
   kinetic: "Kinetic",
   product: "Product",
@@ -75,6 +78,8 @@ interface StyleRecipe {
 }
 
 const STYLES: Record<StyleId, StyleRecipe> = {
+  cinematic: { mood: (p) => `${p.vibe}, cinematic, elegant, premium`, scheme: (p) => p.scheme, radius: "sharp", pick: 1 },
+  atelier: { mood: (p) => `${p.vibe}, warm, friendly, crafted`, scheme: () => "light", radius: "round", pick: 2 },
   editorial: { mood: () => "editorial, elegant, refined, serif", scheme: () => "light", radius: "sharp", pick: 0 },
   kinetic: { mood: () => "bold, futuristic, vivid, modern", scheme: () => "dark", radius: "soft", pick: 0 },
   product: { mood: (p) => `${p.vibe}, clean, friendly`, scheme: () => "light", radius: "soft", pick: 1 },
@@ -222,6 +227,7 @@ export function buildTemplate(ref: TemplateRef): PageDoc {
     style: { ...styleFor({ mood: recipe.mood(pack), industry: pack.industry, scheme: recipe.scheme(pack), radius: recipe.radius, pick: recipe.pick, seed: pack.brand }), direction: ref.style },
     sections: [...KIND_SECTIONS[ref.kind]],
     content: { ...pack.content, ...kindCopy(ref.kind, pack) },
+    images: packImages(pack.id),
   };
 }
 

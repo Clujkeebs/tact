@@ -1,15 +1,26 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import robots from "../src/app/robots";
 import sitemap from "../src/app/sitemap";
+import { ANSWERS } from "../src/content/answers";
 import { BLOG_POSTS, getPost, postLinks, postPath } from "../src/content/blog";
+import { COMPARISONS } from "../src/content/comparisons";
+import { guidePath } from "../src/content/guides";
+import { PLANS, PLAN_ORDER } from "../src/lib/plans";
 import { getSeoPage, SEO_PAGES, seoPath } from "../src/content/seo-pages";
 import {
   absoluteUrl,
   breadcrumbSchema,
+  faqSchema,
   metadataFor,
+  NAMED_CRAWLERS,
+  organizationSchema,
   PAGE_SEO,
+  pricingSchema,
+  ROBOTS_DISALLOW,
   SITE_TITLE,
   SITEMAP_PAGE_KEYS,
+  softwareApplicationSchema,
+  websiteSchema,
 } from "../src/lib/seo";
 
 const STATIC_PAGES = Object.values(PAGE_SEO);
@@ -40,7 +51,18 @@ function allMetadata() {
       path: seoPath(page.slug),
     }),
   }));
-  return [...staticEntries, ...posts, ...tools];
+  const guides = [...ANSWERS, ...COMPARISONS].map((page) => ({
+    kind: "guide" as const,
+    path: guidePath(page),
+    ...metadataFor(page.kind === "answer" ? PAGE_SEO.answers : PAGE_SEO.compare, {
+      title: page.title,
+      description: page.description,
+      path: guidePath(page),
+      type: "article",
+      publishedTime: page.date,
+    }),
+  }));
+  return [...staticEntries, ...posts, ...tools, ...guides];
 }
 
 describe("search metadata", () => {
@@ -227,6 +249,9 @@ describe("crawl surface", () => {
     }
     for (const page of SEO_PAGES) expect(urls).toContain(`https://tact.test${seoPath(page.slug)}`);
     for (const post of BLOG_POSTS) expect(urls).toContain(`https://tact.test${postPath(post.slug)}`);
+    expect(urls).toContain("https://tact.test/answers");
+    expect(urls).toContain("https://tact.test/compare");
+    for (const page of [...ANSWERS, ...COMPARISONS]) expect(urls).toContain(`https://tact.test${guidePath(page)}`);
 
     // Match the path, not the whole URL: /templates/dashboard--… is public.
     const paths = urls.map((url) => new URL(url).pathname);
@@ -238,8 +263,93 @@ describe("crawl surface", () => {
   it("points robots at the sitemap and blocks private routes", () => {
     const config = robots();
     expect(config.sitemap).toBe("https://tact.test/sitemap.xml");
+    const disallow = ["/dashboard", "/admin", "/studio", "/api/", "/login"];
+    expect(ROBOTS_DISALLOW).toEqual(disallow);
     expect(config.rules).toEqual([
-      expect.objectContaining({ allow: "/", disallow: ["/dashboard", "/admin", "/studio", "/api/", "/login"] }),
+      expect.objectContaining({ userAgent: "*", allow: "/", disallow }),
+      expect.objectContaining({ userAgent: NAMED_CRAWLERS, allow: "/", disallow }),
     ]);
+  });
+
+  it("names the AI and search crawlers explicitly, with the same rules as everyone else", () => {
+    const expected = [
+      "GPTBot",
+      "OAI-SearchBot",
+      "ChatGPT-User",
+      "ClaudeBot",
+      "Claude-SearchBot",
+      "Claude-User",
+      "anthropic-ai",
+      "PerplexityBot",
+      "Perplexity-User",
+      "Google-Extended",
+      "Googlebot",
+      "Bingbot",
+      "Applebot",
+      "Applebot-Extended",
+      "DuckAssistBot",
+      "Amazonbot",
+      "meta-externalagent",
+      "CCBot",
+      "MistralAI-User",
+      "cohere-ai",
+      "YouBot",
+    ];
+    for (const agent of expected) expect(NAMED_CRAWLERS, agent).toContain(agent);
+    expect(new Set(NAMED_CRAWLERS).size).toBe(NAMED_CRAWLERS.length);
+  });
+
+  it("keeps the template library, answers and llms files crawlable", () => {
+    const open = ["/templates", "/templates/dashboard--coffee--signature", "/answers", "/compare", "/llms.txt", "/llms-full.txt", "/mcp"];
+    for (const path of open) {
+      // Robots rules are prefix matches: "/dashboard" must not catch "/templates/dashboard--…".
+      expect(ROBOTS_DISALLOW.some((rule) => path.startsWith(rule)), path).toBe(false);
+    }
+  });
+});
+
+describe("product structured data", () => {
+  beforeEach(() => {
+    process.env.NEXT_PUBLIC_APP_URL = "https://tact.test";
+  });
+
+  it("describes the organization and the website", () => {
+    const organization = organizationSchema();
+    expect(organization["@type"]).toBe("Organization");
+    expect(organization.url).toBe("https://tact.test/");
+    expect(organization.logo).toBe("https://tact.test/icon.svg");
+    const website = websiteSchema();
+    expect(website["@type"]).toBe("WebSite");
+    expect(website.publisher["@id"]).toBe(organization["@id"]);
+  });
+
+  it("lists the three plans as offers at the prices the plans charge", () => {
+    const software = softwareApplicationSchema();
+    expect(software["@type"]).toBe("SoftwareApplication");
+    expect(software.offers.map((offer) => offer.price)).toEqual(["0", "7", "19"]);
+    expect(software.offers.map((offer) => offer.price)).toEqual(PLAN_ORDER.map((id) => String(PLANS[id].priceMonthly)));
+    for (const offer of software.offers) expect(offer.priceCurrency).toBe("USD");
+
+    const product = pricingSchema();
+    expect(product["@type"]).toBe("Product");
+    expect(product.offers).toMatchObject({ "@type": "AggregateOffer", lowPrice: "0", highPrice: "19", offerCount: 3 });
+  });
+
+  it("never claims ratings, reviews or awards", () => {
+    const json = JSON.stringify([organizationSchema(), websiteSchema(), softwareApplicationSchema(), pricingSchema()]);
+    for (const banned of ["aggregateRating", "ratingValue", "reviewCount", "\"review\"", "award"]) {
+      expect(json).not.toContain(banned);
+    }
+  });
+
+  it("builds a FAQPage from the questions a page renders", () => {
+    const schema = faqSchema([{ q: "Do cache hits count?", a: "No." }]);
+    expect(schema).toEqual({
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: [
+        { "@type": "Question", name: "Do cache hits count?", acceptedAnswer: { "@type": "Answer", text: "No." } },
+      ],
+    });
   });
 });
