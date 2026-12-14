@@ -15,11 +15,14 @@ export function PlanButton({
   label,
   billingEnabled,
   highlight = false,
+  inverse = false,
 }: {
   plan: Plan;
   label: string;
   billingEnabled: boolean;
   highlight?: boolean;
+  /** For a button that sits on the accent colour. */
+  inverse?: boolean;
 }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -30,7 +33,7 @@ export function PlanButton({
     // has not configured Stripe yet. Consent-gated and never blocks checkout.
     trackEvent("upgrade_click", { plan });
     if (!billingEnabled) {
-      setError("Billing is not configured on this deployment. See the README to add Stripe keys.");
+      setError("Paid plans open shortly. Start free now and upgrade from your dashboard.");
       return;
     }
     setLoading(true);
@@ -60,13 +63,15 @@ export function PlanButton({
   }
 
   return (
-    <div className="mt-6">
+    <div>
       <button
         type="button"
         onClick={checkout}
         disabled={loading}
-        className={`w-full rounded-full py-2.5 text-sm font-medium transition disabled:opacity-60 ${
-          highlight
+        className={`w-full rounded-full py-3 text-sm font-medium transition disabled:opacity-60 ${
+          inverse
+            ? "bg-accent-ink text-accent hover:opacity-90"
+            : highlight
             ? "bg-accent text-accent-ink hover:brightness-105"
             : "border border-line/60 text-ink hover:border-ink/40 hover:bg-elevated/60"
         }`}
@@ -74,7 +79,7 @@ export function PlanButton({
         {loading ? "Opening checkout…" : label}
       </button>
       {error ? (
-        <p role="alert" className="mt-2 text-center text-[11px] leading-snug text-muted">
+        <p role="alert" className="mt-2 text-center text-xs leading-snug opacity-80">
           {error}
         </p>
       ) : null}

@@ -3,10 +3,10 @@ import { pickColors } from "../tools/pick-colors";
 import { pickFonts } from "../tools/pick-fonts";
 import { PickColorsInput, PickFontsInput } from "../tools/schemas";
 import { getPack, PACKS, type ContentPack } from "./packs";
-import { LOOK_VARIANTS, PAGE_KINDS, type PageDoc, type PageKind, type PageStyle, type SectionId } from "./types";
+import { DIRECTION_IDS, LOOK_VARIANTS, PAGE_KINDS, type DirectionId, type PageDoc, type PageKind, type PageStyle, type SectionId } from "./types";
 
 /**
- * The template catalogue: every page kind × every content pack × three styles.
+ * The template catalogue: every page kind × every content pack × six art directions.
  * A template is never stored — its slug is enough to rebuild it exactly, from
  * the same palette and font engines the API uses. The quality gate
  * (`npm run templates:index`) audits every one and publishes only A/B grades.
@@ -50,23 +50,37 @@ export const KIND_SECTIONS: Record<PageKind, SectionId[]> = {
   thank_you: ["nav", "next_steps", "faq", "footer"],
 };
 
-export const STYLE_IDS = ["signature", "minimal", "bold"] as const;
-export type StyleId = (typeof STYLE_IDS)[number];
+/** A template's style is its art direction: six different compositions, not six colourways. */
+export const STYLE_IDS = DIRECTION_IDS;
+export type StyleId = DirectionId;
 
-export const STYLE_LABELS: Record<StyleId, string> = { signature: "Signature", minimal: "Minimal", bold: "Bold" };
+export const STYLE_LABELS: Record<StyleId, string> = {
+  editorial: "Editorial",
+  kinetic: "Kinetic",
+  product: "Product",
+  poster: "Poster",
+  organic: "Organic",
+  blueprint: "Blueprint",
+};
+
+/** Slugs published before art directions existed, so old links still open a template. */
+const LEGACY_STYLES: Record<string, StyleId> = { signature: "product", minimal: "editorial", bold: "kinetic" };
 
 interface StyleRecipe {
   mood: (pack: ContentPack) => string;
   scheme: (pack: ContentPack) => "light" | "dark";
   radius: PageStyle["radius"];
-  /** Which ranked palette / font result to take, so styles differ. */
+  /** Which ranked palette / font result to take, so directions differ in colour and type as well as layout. */
   pick: number;
 }
 
 const STYLES: Record<StyleId, StyleRecipe> = {
-  signature: { mood: (p) => p.vibe, scheme: (p) => p.scheme, radius: "soft", pick: 0 },
-  minimal: { mood: () => "minimal, clean, calm, editorial", scheme: () => "light", radius: "sharp", pick: 1 },
-  bold: { mood: () => "bold, vivid, confident, modern", scheme: () => "dark", radius: "round", pick: 0 },
+  editorial: { mood: () => "editorial, elegant, refined, serif", scheme: () => "light", radius: "sharp", pick: 0 },
+  kinetic: { mood: () => "bold, futuristic, vivid, modern", scheme: () => "dark", radius: "soft", pick: 0 },
+  product: { mood: (p) => `${p.vibe}, clean, friendly`, scheme: () => "light", radius: "soft", pick: 1 },
+  poster: { mood: () => "playful, loud, bold, confident", scheme: () => "light", radius: "sharp", pick: 2 },
+  organic: { mood: () => "warm, organic, calm, natural", scheme: () => "light", radius: "round", pick: 0 },
+  blueprint: { mood: () => "technical, precise, engineered", scheme: (p) => p.scheme, radius: "sharp", pick: 1 },
 };
 
 /** Page-specific headline tweaks so a pricing page doesn't repeat the landing hero. */
@@ -116,10 +130,11 @@ export function templateSlug(kind: PageKind, pack: string, style: StyleId): stri
 }
 
 export function parseTemplateSlug(slug: string): TemplateRef | null {
-  const [kindPart, pack, style] = slug.split("--");
+  const [kindPart, pack, rawStyle] = slug.split("--");
   const kind = kindPart?.replace(/-/g, "_") as PageKind;
-  if (!PAGE_KINDS.includes(kind) || !getPack(pack ?? "") || !STYLE_IDS.includes(style as StyleId)) return null;
-  return { slug, kind, pack, style: style as StyleId };
+  const style = (LEGACY_STYLES[rawStyle ?? ""] ?? rawStyle) as StyleId;
+  if (!PAGE_KINDS.includes(kind) || !getPack(pack ?? "") || !STYLE_IDS.includes(style)) return null;
+  return { slug: templateSlug(kind, pack!, style), kind, pack: pack!, style };
 }
 
 export function allTemplateRefs(): TemplateRef[] {
@@ -204,7 +219,7 @@ export function buildTemplate(ref: TemplateRef): PageDoc {
     version: 1,
     kind: ref.kind,
     brand: { name: pack.brand, tagline: pack.tagline },
-    style: styleFor({ mood: recipe.mood(pack), industry: pack.industry, scheme: recipe.scheme(pack), radius: recipe.radius, pick: recipe.pick, seed: pack.brand }),
+    style: { ...styleFor({ mood: recipe.mood(pack), industry: pack.industry, scheme: recipe.scheme(pack), radius: recipe.radius, pick: recipe.pick, seed: pack.brand }), direction: ref.style },
     sections: [...KIND_SECTIONS[ref.kind]],
     content: { ...pack.content, ...kindCopy(ref.kind, pack) },
   };

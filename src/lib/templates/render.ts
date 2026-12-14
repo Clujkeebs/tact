@@ -1,4 +1,6 @@
-import type { PageDoc, SectionId } from "./types";
+import { DIRECTIONS, type Direction } from "./directions";
+import { artPlate, esc, glyph, MARQUEE_CSS, MINI_CSS, PLATE_CSS, WINDOW_CSS, windowMock, mini } from "./parts";
+import type { DirectionId, PageDoc, SectionId } from "./types";
 
 /**
  * Render a PageDoc to one self-contained HTML document: tokens as CSS custom
@@ -10,24 +12,31 @@ import type { PageDoc, SectionId } from "./types";
  * the server runs it for the library, exports and the quality gate.
  */
 
-const esc = (value: string): string =>
-  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-
 const RADIUS = { sharp: ["2px", "4px"], soft: ["10px", "16px"], round: ["999px", "24px"] } as const;
+
+/** A document's art direction. Documents saved before directions existed get one from their corner style. */
+export function directionOf(doc: PageDoc): DirectionId {
+  const id = doc.style.direction;
+  if (id && id in DIRECTIONS) return id;
+  return doc.style.radius === "sharp" ? "editorial" : doc.style.radius === "round" ? "kinetic" : "product";
+}
+
+const dir = (doc: PageDoc): Direction => DIRECTIONS[directionOf(doc)];
 
 function css(doc: PageDoc): string {
   const r = doc.style.roles;
   const [control, card] = RADIUS[doc.style.radius];
   return `:root{--bg:${r.background};--surface:${r.surface};--border:${r.border};--text:${r.text};--muted:${r.textMuted};--accent:${r.accent};--accent-text:${r.accentText};--secondary:${r.secondary};--font-heading:${doc.style.fonts.headingStack};--font-body:${doc.style.fonts.bodyStack};--r-control:${control};--r-card:${card};color-scheme:${doc.style.scheme}}
 *{box-sizing:border-box;margin:0}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;overflow-x:clip}
 body{background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:1.0625rem;line-height:1.65;-webkit-font-smoothing:antialiased}
 a{color:inherit}
 img,svg{max-width:100%;display:block}
 h1,h2,h3{font-family:var(--font-heading);line-height:1.1;letter-spacing:-0.015em;font-weight:600}
 h1{font-size:clamp(2.3rem,5.5vw,4.25rem);text-wrap:balance}
 h2{font-size:clamp(1.7rem,3.4vw,2.6rem);text-wrap:balance}
-h3{font-size:1.15rem}
+h3{font-size:1.3rem}
+h1+.lede{margin-top:1.4rem}
 p{text-wrap:pretty}
 .wrap{width:min(1120px,100% - 3rem);margin-inline:auto}
 .narrow{max-width:780px}
@@ -62,6 +71,7 @@ p{text-wrap:pretty}
 .hero .lede{margin-top:1.4rem}
 .pills{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:center}
 .pill{border:1px solid var(--border);border-radius:999px;padding:.45rem .95rem;font-size:.9rem;color:var(--muted)}
+.icon .glyph{width:1.3rem;height:1.3rem}
 .icon{width:2.4rem;height:2.4rem;border-radius:var(--r-control);background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);display:grid;place-items:center;font-weight:700;margin-bottom:1rem}
 .step-n{font-family:var(--font-heading);font-size:2.2rem;color:var(--accent);line-height:1}
 .visual{border-radius:var(--r-card);border:1px solid var(--border);background:linear-gradient(160deg,var(--surface),color-mix(in srgb,var(--accent) 10%,var(--surface)));padding:1.25rem;min-height:18rem}
@@ -93,8 +103,9 @@ details p{margin-top:.6rem;color:var(--muted)}
 .form input{flex:1 1 15rem;max-width:22rem;min-height:2.9rem;padding:.7rem 1rem;border-radius:var(--r-control);border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit}
 .form input:focus,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .final{background:var(--surface)}
-.media{aspect-ratio:4/3;border-radius:var(--r-card);border:1px solid var(--border);background:radial-gradient(circle at 30% 30%,color-mix(in srgb,var(--accent) 35%,transparent),transparent 60%),var(--surface)}
+.media{aspect-ratio:4/3;border-radius:var(--r-card);border:1px solid var(--border);background:var(--surface)}
 .thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem;margin-top:.6rem}
+.trio{display:grid;gap:1.25rem}@media(min-width:720px){.trio{grid-template-columns:repeat(3,1fr)}}.trio .mini{margin-top:1rem;height:7rem}
 .thumbs span{aspect-ratio:1;border-radius:var(--r-control);border:1px solid var(--border);background:var(--surface)}
 .meta-row{display:flex;justify-content:space-between;gap:1rem;font-size:.9rem;color:var(--muted)}
 .timeline{border-left:2px solid var(--border);padding-left:1.5rem;display:grid;gap:2.2rem}
@@ -117,7 +128,17 @@ details p{margin-top:.6rem;color:var(--muted)}
 .footer a:hover,.links a:hover{color:var(--text)}
 .legal{margin-top:2rem;font-size:.85rem}
 .placeholder{border:1px dashed var(--border);border-radius:var(--r-control);padding:.2rem .5rem;font-size:.8rem;color:var(--muted)}
-@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}`;
+.glyph{display:block}
+.media{overflow:hidden}
+.rv{animation:tact-rise linear both;animation-timeline:view();animation-range:entry 0% entry 40%}
+@keyframes tact-rise{from{opacity:.3;transform:translateY(3rem)}}
+@supports not (animation-timeline:view()){.rv{animation:none}}
+${MINI_CSS}
+${WINDOW_CSS}
+${PLATE_CSS}
+${MARQUEE_CSS}
+${dir(doc).css}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto}}`;
 }
 
 const mark = (doc: PageDoc) => `<span class="mark" aria-hidden="true">${esc(doc.brand.name.slice(0, 1).toUpperCase())}</span>`;
@@ -133,6 +154,14 @@ function actions(doc: PageDoc, secondary = true): string {
   }</div><p class="note">${esc(c.reassurance)}</p>`;
 }
 
+function heroBody(doc: PageDoc, mode: "actions" | "form") {
+  const c = doc.content;
+  return {
+    h: `<p class="eyebrow">${esc(c.eyebrow)}</p><h1>${esc(c.headline)}</h1>`,
+    rest: `<p class="lede">${esc(c.subhead)}</p>${mode === "form" ? `${emailForm(doc)}<p class="note">${esc(c.reassurance)}</p>` : actions(doc)}`,
+  };
+}
+
 function emailForm(doc: PageDoc, label = doc.content.cta): string {
   return `<form class="form" action="#" method="post"><input type="email" name="email" placeholder="you@company.com" aria-label="Email address" autocomplete="email" required><button class="btn btn-primary" type="submit">${esc(label)}</button></form>`;
 }
@@ -140,27 +169,23 @@ function emailForm(doc: PageDoc, label = doc.content.cta): string {
 const SECTIONS: Record<SectionId, (doc: PageDoc) => string> = {
   nav: (doc) =>
     `<header class="nav"><div class="wrap"><a class="brand" href="#top">${mark(doc)}${esc(doc.brand.name)}</a><nav class="links" aria-label="Main"><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav><a class="btn btn-primary" href="#start">${esc(doc.content.cta)}</a></div></header>`,
-  hero: (doc) =>
-    `<section class="hero center" id="top"><div class="wrap"><p class="eyebrow">${esc(doc.content.eyebrow)}</p><h1>${esc(doc.content.headline)}</h1><p class="lede">${esc(doc.content.subhead)}</p>${actions(doc)}</div></section>`,
-  hero_split: (doc) =>
-    `<section class="hero" id="top"><div class="wrap grid split"><div><p class="eyebrow">${esc(doc.content.eyebrow)}</p><h1>${esc(doc.content.headline)}</h1><p class="lede">${esc(doc.content.subhead)}</p>${actions(doc)}</div>${SECTIONS.visual(doc).replace(/^<section[^>]*><div class="wrap">|<\/div><\/section>$/g, "")}</div></section>`,
-  hero_form: (doc) =>
-    `<section class="hero center" id="top"><div class="wrap"><p class="eyebrow">${esc(doc.content.eyebrow)}</p><h1>${esc(doc.content.headline)}</h1><p class="lede">${esc(doc.content.subhead)}</p>${emailForm(doc)}<p class="note">${esc(doc.content.reassurance)}</p></div></section>`,
-  pills: (doc) =>
-    `<section class="section" aria-label="Highlights"><div class="wrap"><div class="pills">${doc.content.features
-      .slice(0, 6)
-      .map((item) => `<span class="pill">${esc(item.title)}</span>`)
-      .join("")}</div></div></section>`,
-  features: (doc) =>
-    `<section class="section" id="features"><div class="wrap"><p class="eyebrow">Why ${esc(doc.brand.name)}</p>${heading(2, doc.brand.tagline)}<div class="grid g3" style="margin-top:2.5rem">${doc.content.features
-      .map((item, i) => `<article class="card"><div class="icon" aria-hidden="true">${i + 1}</div>${heading(3, item.title)}<p class="muted" style="margin-top:.5rem">${esc(item.body)}</p></article>`)
-      .join("")}</div></div></section>`,
-  steps: (doc) =>
-    `<section class="section" id="how"><div class="wrap"><p class="eyebrow">How it works</p>${heading(2, "Three steps to get started")}<div class="grid g3" style="margin-top:2.5rem">${doc.content.steps
-      .map((item, i) => `<div class="stack"><p class="step-n">0${i + 1}</p>${heading(3, item.title)}<p class="muted">${esc(item.body)}</p></div>`)
-      .join("")}</div></div></section>`,
-  visual: () =>
-    `<section class="section" aria-label="Product preview"><div class="wrap"><div class="visual" role="img" aria-label="Product interface preview"><div class="bar a"></div><div class="bar b"></div><div class="bar c"></div><div class="row"><div class="tile on"></div><div class="tile"></div><div class="tile"></div></div><div class="row"><div class="tile"></div><div class="tile on"></div><div class="tile"></div></div></div></div></section>`,
+  hero: (doc) => dir(doc).hero(doc, heroBody(doc, "actions")),
+  hero_split: (doc) => dir(doc).hero(doc, heroBody(doc, "actions")),
+  hero_form: (doc) => dir(doc).hero(doc, heroBody(doc, "form")),
+  pills: (doc) => dir(doc).band(doc),
+  features: (doc) => dir(doc).features(doc),
+  steps: (doc) => dir(doc).steps(doc),
+  visual: (doc) => {
+    // The Kinetic and Product heroes already stage the product window, so their preview section shows live graphics instead.
+    const staged = directionOf(doc) === "kinetic" || directionOf(doc) === "product";
+    const inner = staged
+      ? `<div class="trio">${doc.content.features
+          .slice(0, 3)
+          .map((item, i) => `<div class="card"><p class="muted" style="font-size:.9rem">${esc(item.title)}</p>${mini((["line", "bars", "pulse"] as const)[i], i)}</div>`)
+          .join("")}</div>`
+      : windowMock(doc);
+    return `<section class="section rv" aria-label="Product preview"><div class="wrap">${inner}</div></section>`;
+  },
   pricing: (doc) =>
     // As the first section after the nav (a pricing page), it carries the H1.
     `<section class="${doc.sections[1] === "pricing" ? "hero" : "section"}" id="pricing"><div class="wrap"><div class="center"><p class="eyebrow">${esc(doc.sections[1] === "pricing" ? doc.content.eyebrow : "Pricing")}</p>${
@@ -183,29 +208,29 @@ const SECTIONS: Record<SectionId, (doc: PageDoc) => string> = {
       .join("")}</tbody></table></div></div></section>`;
   },
   quote: () =>
-    `<section class="section quote center" aria-label="Customer quote"><div class="wrap"><figure><blockquote>“Add a real customer quote here — one specific result, in their words.”</blockquote><figcaption><span class="placeholder">Name, role, company</span></figcaption></figure></div></section>`,
+    `<section class="section rv quote center" aria-label="Customer quote"><div class="wrap"><figure><blockquote>“Add a real customer quote here — one specific result, in their words.”</blockquote><figcaption><span class="placeholder">Name, role, company</span></figcaption></figure></div></section>`,
   faq: (doc) =>
-    `<section class="section" id="faq"><div class="wrap narrow"><p class="eyebrow">FAQ</p>${heading(2, "Questions, answered")}<div style="margin-top:2rem">${doc.content.faqs
+    `<section class="section rv" id="faq"><div class="wrap narrow"><p class="eyebrow">FAQ</p>${heading(2, "Questions, answered")}<div style="margin-top:2rem">${doc.content.faqs
       .map((x) => `<details><summary>${esc(x.q)}</summary><p>${esc(x.a)}</p></details>`)
       .join("")}</div></div></section>`,
   cta: (doc) =>
-    `<section class="section final center" id="start"><div class="wrap">${heading(2, doc.content.closing)}<p class="lede" style="margin-top:1rem">${esc(doc.content.subhead)}</p>${emailForm(doc)}<p class="note">${esc(doc.content.reassurance)}</p></div></section>`,
+    `<section class="section rv final center" id="start"><div class="wrap">${heading(2, doc.content.closing)}<p class="lede" style="margin-top:1rem">${esc(doc.content.subhead)}</p>${emailForm(doc)}<p class="note">${esc(doc.content.reassurance)}</p></div></section>`,
   cases: (doc) =>
-    `<section class="section" id="work"><div class="wrap"><p class="eyebrow">Selected work</p>${heading(2, "Recent projects")}<div class="grid g3" style="margin-top:2.5rem">${doc.content.items
-      .map((item) => `<article><div class="media" role="img" aria-label="${esc(item.title)} project image"></div>${heading(3, item.title).replace("<h3>", '<h3 style="margin-top:1rem">')}<p class="muted">${esc(item.body)}</p></article>`)
+    `<section class="section rv" id="work"><div class="wrap"><p class="eyebrow">Selected work</p>${heading(2, "Recent projects")}<div class="grid g3" style="margin-top:2.5rem">${doc.content.items
+      .map((item, i) => `<article><div class="media">${artPlate(doc, 10 + i, 4, 3, `${item.title} project image`)}</div>${heading(3, item.title).replace("<h3>", '<h3 style="margin-top:1rem">')}<p class="muted">${esc(item.body)}</p></article>`)
       .join("")}</div></div></section>`,
   values: (doc) =>
-    `<section class="section" id="values"><div class="wrap"><p class="eyebrow">What we believe</p>${heading(2, `How ${doc.brand.name} works`)}<div class="grid g2" style="margin-top:2.5rem">${doc.content.features
+    `<section class="section rv" id="values"><div class="wrap"><p class="eyebrow">What we believe</p>${heading(2, `How ${doc.brand.name} works`)}<div class="grid g2" style="margin-top:2.5rem">${doc.content.features
       .slice(0, 4)
       .map((item) => `<div class="card">${heading(3, item.title)}<p class="muted" style="margin-top:.5rem">${esc(item.body)}</p></div>`)
       .join("")}</div></div></section>`,
   product: (doc) =>
-    `<section class="hero" id="top"><div class="wrap grid split"><div><div class="media" role="img" aria-label="${esc(doc.content.product.name)} photo"></div><div class="thumbs" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div><div><p class="eyebrow">${esc(doc.brand.name)}</p><h1>${esc(doc.content.product.name)}</h1><p class="price">${esc(doc.content.product.price)}</p><p class="lede">${esc(doc.content.product.detail)}</p><div class="actions"><a class="btn btn-primary" href="#start">Add to cart — ${esc(doc.content.product.price)}</a></div><p class="note">${esc(doc.content.reassurance)}</p><ul class="ticks">${doc.content.features
+    `<section class="hero" id="top"><div class="wrap grid split"><div><div class="media">${artPlate(doc, 20, 4, 3, `${doc.content.product.name} photo`)}</div><div class="thumbs" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div><div><p class="eyebrow">${esc(doc.brand.name)}</p><h1>${esc(doc.content.product.name)}</h1><p class="price">${esc(doc.content.product.price)}</p><p class="lede">${esc(doc.content.product.detail)}</p><div class="actions"><a class="btn btn-primary" href="#start">Add to cart — ${esc(doc.content.product.price)}</a></div><p class="note">${esc(doc.content.reassurance)}</p><ul class="ticks">${doc.content.features
       .slice(0, 3)
       .map((x) => `<li>${esc(x.title)}</li>`)
       .join("")}</ul></div></div></section>`,
   articles: (doc) =>
-    `<section class="section" id="articles"><div class="wrap"><p class="eyebrow">Latest</p>${heading(2, `Notes from ${doc.brand.name}`)}<div class="grid g3" style="margin-top:2.5rem">${doc.content.features
+    `<section class="section rv" id="articles"><div class="wrap"><p class="eyebrow">Latest</p>${heading(2, `Notes from ${doc.brand.name}`)}<div class="grid g3" style="margin-top:2.5rem">${doc.content.features
       .map((item) => `<article class="card"><p class="eyebrow">Guide · 5 min read</p>${heading(3, item.title).replace("<h3>", '<h3 style="margin-top:.6rem">')}<p class="muted" style="margin-top:.5rem">${esc(item.body)}</p><a class="btn btn-ghost" style="margin-top:1rem" href="#start">Read the guide</a></article>`)
       .join("")}</div></div></section>`,
   docs: (doc) =>
@@ -219,25 +244,25 @@ const SECTIONS: Record<SectionId, (doc: PageDoc) => string> = {
       .map((x) => `${heading(3, x.q)}<p class="muted">${esc(x.a)}</p>`)
       .join("")}<div class="actions"><a class="btn btn-primary" href="#start">${esc(doc.content.cta)}</a></div></article></div></section>`,
   timeline: (doc) =>
-    `<section class="section" id="updates"><div class="wrap narrow">${heading(2, "Recent updates")}<div class="timeline" style="margin-top:2rem">${doc.content.features
+    `<section class="section rv" id="updates"><div class="wrap narrow">${heading(2, "Recent updates")}<div class="timeline" style="margin-top:2rem">${doc.content.features
       .map((x, i) => `<article><time>Release ${doc.content.features.length - i}</time>${heading(3, x.title).replace("<h3>", '<h3 style="margin-top:.3rem">')}<p class="muted">${esc(x.body)}</p></article>`)
       .join("")}</div></div></section>`,
   roles: () =>
-    `<section class="section" id="roles"><div class="wrap">${heading(2, "Open roles")}<div class="grid" style="margin-top:2rem">${["Senior engineer", "Product designer", "Customer lead", "Operations manager"]
+    `<section class="section rv" id="roles"><div class="wrap">${heading(2, "Open roles")}<div class="grid" style="margin-top:2rem">${["Senior engineer", "Product designer", "Customer lead", "Operations manager"]
       .map((role, i) => `<article class="card meta-row"><div>${heading(3, role)}<p class="muted">Remote · Full time</p></div><a class="btn ${i === 0 ? "btn-primary" : "btn-ghost"}" href="#start">Apply now</a></article>`)
       .join("")}</div></div></section>`,
   directory: (doc) =>
-    `<section class="section" id="integrations"><div class="wrap"><div class="pills" style="justify-content:flex-start">${["All", "Popular", "Data", "Messaging", "Payments"]
+    `<section class="section rv" id="integrations"><div class="wrap"><div class="pills" style="justify-content:flex-start">${["All", "Popular", "Data", "Messaging", "Payments"]
       .map((x) => `<span class="pill">${x}</span>`)
       .join("")}</div><div class="grid g3" style="margin-top:2rem">${doc.content.items
-      .map((x) => `<article class="card"><div class="icon" aria-hidden="true">${esc(x.title.slice(0, 1))}</div>${heading(3, x.title)}<p class="muted" style="margin-top:.4rem">${esc(x.body)}</p></article>`)
+      .map((x) => `<article class="card"><div class="icon" aria-hidden="true">${glyph(x.title, 0)}</div>${heading(3, x.title)}<p class="muted" style="margin-top:.4rem">${esc(x.body)}</p></article>`)
       .join("")}</div></div></section>`,
   dashboard: (doc) =>
     `<div class="app" id="top"><aside class="side"><a class="brand" href="#top" style="margin-bottom:1.5rem">${mark(doc)}${esc(doc.brand.name)}</a><nav aria-label="App">${["Overview", "Activity", "Reports", "Team", "Settings"]
       .map((x, i) => `<a href="#top"${i === 0 ? ' class="on" aria-current="page"' : ""}>${x}</a>`)
       .join("")}</nav></aside><main class="main"><div class="meta-row"><h1 style="font-size:2rem">Overview</h1><a class="btn btn-primary" href="#start">${esc(doc.content.cta)}</a></div><p class="muted" style="margin-top:.5rem">${esc(doc.content.subhead)}</p><div class="grid g4" style="margin-top:2rem">${doc.content.features
       .slice(0, 4)
-      .map((x) => `<div class="card"><p class="eyebrow">${esc(x.title)}</p><p class="kpi">—</p></div>`)
+      .map((x, i) => `<div class="card"><p class="muted" style="font-size:.9rem">${esc(x.title)}</p>${mini((["line", "bars", "ring", "dots"] as const)[i], i)}</div>`)
       .join("")}</div><div class="card" style="margin-top:1.25rem">${heading(2, "Recent activity").replace("<h2>", '<h2 style="font-size:1.3rem">')}<table style="margin-top:1rem"><thead><tr><th scope="col">Item</th><th scope="col">Status</th><th scope="col">Updated</th></tr></thead><tbody>${doc.content.items
       .slice(0, 5)
       .map((x, i) => `<tr><td>${esc(x.title)}</td><td>${i % 2 ? "In review" : "Done"}</td><td>${i + 1}h ago</td></tr>`)

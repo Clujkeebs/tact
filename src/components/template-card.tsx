@@ -24,9 +24,9 @@ export function TemplateCard({ entry }: { entry: LibraryEntry }) {
       </div>
       <div className="flex items-start justify-between gap-3 px-4 py-3">
         <div className="min-w-0">
-          <p className="truncate text-sm text-ink">{entry.brand} · {entry.kindLabel}</p>
+          <p className="truncate text-sm text-ink">{entry.brand} <span className="text-muted">{entry.kindLabel}</span></p>
           <p className="truncate font-mono text-[10.5px] uppercase tracking-wide text-muted">
-            {entry.industry} · {entry.styleLabel}
+            {entry.styleLabel} · {entry.industry}
           </p>
         </div>
         <span

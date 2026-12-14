@@ -57,6 +57,9 @@ export const SECTION_IDS = [
 ] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 
+export const DIRECTION_IDS = ["editorial", "kinetic", "product", "poster", "organic", "blueprint"] as const;
+export type DirectionId = (typeof DIRECTION_IDS)[number];
+
 export interface Feature {
   title: string;
   body: string;
@@ -105,6 +108,8 @@ export interface PageStyle {
   paletteName: string;
   fonts: { heading: string; body: string; headingStack: string; bodyStack: string; googleFontsUrl: string };
   radius: "sharp" | "soft" | "round";
+  /** The art direction: composition, graphics and motion. Older documents without one get a direction from their corners. */
+  direction?: DirectionId;
 }
 
 export interface PageDoc {

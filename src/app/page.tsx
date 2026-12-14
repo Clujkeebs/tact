@@ -5,8 +5,8 @@ import Link from "next/link";
 import brand from "@/data/brand.generated.json";
 import { InstallTabs } from "@/components/install-tabs";
 import { LiveDemo } from "@/components/live-demo";
-import { LookGallery } from "@/components/look-gallery";
 import { PricingCards } from "@/components/pricing-cards";
+import { LIBRARY_SIZE } from "@/lib/templates/library";
 import { Showcase } from "@/components/showcase";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
@@ -494,31 +494,24 @@ export default function HomePage() {
         </section>
 
         {/* Showcase */}
-        <section id="looks" className="reveal scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
-          <div className="container-page">
-            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">Looks · one brief</p>
-            <h2 className="mt-4 max-w-[22ch] text-h2 text-ink">The same brief, a different look every time.</h2>
-            <p className="mt-4 max-w-prose text-muted">
-              Each variation is a ranked font pairing and palette, chosen deterministically. Pass <code className="font-mono text-[13px] text-ink">variation</code> to design_page and the look changes; the same number always returns the same look.
-            </p>
-            <LookGallery />
-          </div>
-        </section>
-
         <section id="showcase" className="reveal scroll-mt-24 border-b border-line/40 py-16 sm:py-20">
+          <span id="looks" className="block scroll-mt-24" aria-hidden="true" />
           <div className="container-page">
-            <div className="mb-10 flex flex-wrap items-end justify-between gap-6">
-              <div className="max-w-[62ch]">
-                <p className="eyebrow">Made with Tact</p>
-                <h2 className="mt-4 text-h2 text-ink">A brief in, a brand out.</h2>
-                <p className="mt-5 text-body leading-relaxed text-muted">
-                  Three sample brands, each one design_logo call and one make_creatives call — the logo, app icon and
-                  link-preview ad below are the tools&apos; raw output, not mock-ups.
-                </p>
-              </div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">fictional brands · real output</p>
+            <div className="mb-10 max-w-[62ch]">
+              <h2 className="text-h2 text-ink">A brief in, a brand out.</h2>
+              <p className="mt-5 text-body leading-relaxed text-muted">
+                Pick a brief, then change the art direction. The page is rebuilt from the hero down each time: new
+                composition, new graphics, new motion, with a palette and type pairing to match. These are live
+                pages from the template library, not screenshots.
+              </p>
             </div>
             <Showcase />
+            <p className="mt-8 text-sm text-muted">
+              Fictional brands.{" "}
+              <Link href="/templates" className="text-ink link-underline">
+                Browse all {LIBRARY_SIZE.toLocaleString("en-US")} templates
+              </Link>
+            </p>
           </div>
         </section>
 
@@ -593,10 +586,6 @@ export default function HomePage() {
             <div className="mt-12">
               <PricingCards billingEnabled={billingEnabled} />
             </div>
-            <p className="mt-6 text-center text-xs text-muted">
-              Every plan includes every tool, REST and MCP. Builder adds priority support and the highest self-serve
-              quota.
-            </p>
           </div>
         </section>
 

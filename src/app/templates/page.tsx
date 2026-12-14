@@ -35,9 +35,9 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
       <main id="main-content" tabIndex={-1}>
         <PageHero crumbs={crumbs} eyebrow="Template library" title={`${LIBRARY_SIZE.toLocaleString("en-US")} templates, every one audited.`}>
           <p>
-            Sixteen page types across 24 industries in three styles — landing pages, pricing, waitlists, docs, dashboards,
-            checkouts and more. Each one is generated from Tact&apos;s palettes and font pairings, scored by audit_page,
-            and published only at grade A or B. Remix any of them in Studio, or hand the slug to your agent.
+            Sixteen page types for 24 brands, each in six art directions. A direction is a different composition, with
+            its own graphics and motion, so no two takes on a page share a layout. Every template is scored by
+            audit_page and published only at grade A or B. Remix any of them in Studio, or hand the slug to your agent.
           </p>
         </PageHero>
 
@@ -51,7 +51,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
               [
                 ["kind", "Page type", FILTERS.kinds],
                 ["industry", "Industry", FILTERS.industries],
-                ["style", "Style", FILTERS.styles],
+                ["style", "Direction", FILTERS.styles],
               ] as const
             ).map(([name, label, options]) => (
               <label key={name} className="block">
@@ -71,6 +71,23 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
             </button>
           </form>
 
+          <ul className="mt-4 flex flex-wrap gap-2" aria-label="Art directions">
+            {FILTERS.styles.map((style) => (
+              <li key={style.value}>
+                <Link
+                  href={href({ ...params, style: params.style === style.value ? undefined : style.value }, 1)}
+                  aria-current={params.style === style.value ? "true" : undefined}
+                  title={style.blurb}
+                  className={`inline-flex rounded-full border px-3.5 py-1.5 text-sm transition ${
+                    params.style === style.value ? "border-accent bg-accent text-accent-ink" : "border-line/50 text-muted hover:border-ink/40 hover:text-ink"
+                  }`}
+                >
+                  {style.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+
           <p className="mt-6 font-mono text-[11px] uppercase tracking-wide text-muted" aria-live="polite">
             {result.total.toLocaleString("en-US")} templates · page {result.page} of {result.pages}
           </p>
@@ -80,7 +97,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
               Nothing matches those filters. <Link href="/templates" className="text-ink link-underline">Clear filters</Link>
             </p>
           ) : (
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="mt-4 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {result.entries.map((entry) => (
                 <TemplateCard key={entry.slug} entry={entry} />
               ))}

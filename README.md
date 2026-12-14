@@ -5,7 +5,7 @@
 Humans only use the website to sign up, pay, create a key, and watch usage.
 
 - Landing page with a live, unauthenticated tool call
-- Template library: **1,152 generated, audit-gated pages** across 16 page types, each with a live preview, HTML download and its own page
+- Template library: **2,304 generated, audit-gated pages** across 16 page types and six art directions (each a different layout, with its own graphics and motion), each with a live preview, HTML download and its own page
 - Studio: shared page editing where you and your agent work on the same Postgres-backed project, with a version history
 - Remix: rebuild a public page as a Tact template in a chosen style, then keep editing it in Studio
 - Guided prompts, reprompting and saved prompts for agents

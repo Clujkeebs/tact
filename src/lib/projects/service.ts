@@ -25,14 +25,14 @@ const MAX_RETRIES = 4;
 
 export const CreateProjectInput = z
   .object({
-    template: z.string().max(120).optional().describe("A template slug from the library, e.g. saas-landing--coffee--signature"),
+    template: z.string().max(120).optional().describe("A template slug from the library, e.g. saas-landing--coffee--editorial"),
     kind: z.enum(PAGE_KINDS).optional().describe("Start a blank page of this type when no template is given"),
     name: z.string().trim().min(1).max(80).optional(),
   })
   .refine((value) => Boolean(value.template) || Boolean(value.kind), { message: "Give a template slug or a page kind." });
 
 function blankDoc(kind: (typeof PAGE_KINDS)[number]): PageDoc {
-  const base = buildTemplate({ slug: "", kind, pack: "devtools", style: "minimal" });
+  const base = buildTemplate({ slug: "", kind, pack: "devtools", style: "product" });
   return { ...base, sections: [...KIND_SECTIONS[kind]], brand: { name: "Your brand", tagline: "Say what you do in one line" } };
 }
 

@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { contrastWarnings } from "@/lib/projects/contrast";
 import { newAgentActivity, setPath, withPending } from "@/lib/projects/sync";
-import { renderPage } from "@/lib/templates/render";
-import { LOOK_VARIANTS, SECTION_IDS, type PageDoc, type SectionId } from "@/lib/templates/types";
+import { directionOf, renderPage } from "@/lib/templates/render";
+import { DIRECTION_IDS, LOOK_VARIANTS, SECTION_IDS, type PageDoc, type SectionId } from "@/lib/templates/types";
 import { CopyButton } from "./copy-button";
 
 /**
@@ -331,6 +331,16 @@ export function StudioEditor({ initial, mcpUrl }: { initial: StudioProject; mcpU
                 ))}
               </div>
             </div>
+            <label className="block">
+              <span className="eyebrow">Art direction</span>
+              <select value={directionOf(doc)} onChange={(e) => edit("style.direction", e.target.value)} className={FIELD}>
+                {DIRECTION_IDS.map((id) => (
+                  <option key={id} value={id}>
+                    {id.charAt(0).toUpperCase() + id.slice(1)}
+                  </option>
+                ))}
+              </select>
+            </label>
             <label className="block">
               <span className="eyebrow">Corners</span>
               <select value={doc.style.radius} onChange={(e) => edit("style.radius", e.target.value)} className={FIELD}>

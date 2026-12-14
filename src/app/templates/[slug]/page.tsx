@@ -9,7 +9,8 @@ import { TemplateViewer } from "@/components/template-viewer";
 import { StudioNewButton } from "@/components/studio-new";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { buildTemplate } from "@/lib/templates/catalog";
-import { getLibraryEntry, relatedEntries } from "@/lib/templates/library";
+import { DIRECTIONS } from "@/lib/templates/directions";
+import { getLibraryEntry, otherDirections, relatedEntries } from "@/lib/templates/library";
 import { breadcrumbSchema, breadcrumbs, metadataFor, PAGE_SEO } from "@/lib/seo";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -80,7 +81,7 @@ export default async function TemplatePage({ params }: Props) {
                 {doc.style.fonts.heading} / {doc.style.fonts.body}
               </p>
               <p className="mt-1 font-mono text-[10.5px] uppercase tracking-wide text-muted">
-                {doc.style.scheme} · {doc.style.radius} corners
+                {doc.style.scheme} · {entry.styleLabel} direction
               </p>
             </div>
             <div className="card p-5">
@@ -103,11 +104,26 @@ export default async function TemplatePage({ params }: Props) {
           </aside>
         </div>
 
+        <section className="mt-14" aria-labelledby="directions">
+          <h2 id="directions" className="font-heading text-2xl tracking-tight">
+            The same page in five other directions
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm text-muted">
+            Same brand, same words. {DIRECTIONS[entry.style].label} is {DIRECTIONS[entry.style].blurb.charAt(0).toLowerCase()}
+            {DIRECTIONS[entry.style].blurb.slice(1)} The others rebuild the page from the hero down.
+          </p>
+          <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {otherDirections(entry).map((item) => (
+              <TemplateCard key={item.slug} entry={item} />
+            ))}
+          </div>
+        </section>
+
         <section className="mt-14" aria-labelledby="related">
           <h2 id="related" className="font-heading text-2xl tracking-tight">
             Related templates
           </h2>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {relatedEntries(entry).map((item) => (
               <TemplateCard key={item.slug} entry={item} />
             ))}

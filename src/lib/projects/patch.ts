@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { contrastWarnings } from "./contrast";
 import { KIND_SECTIONS, styleFor } from "../templates/catalog";
-import { PAGE_KINDS, SECTION_IDS, type PageDoc } from "../templates/types";
+import { directionOf } from "../templates/render";
+import { DIRECTION_IDS, PAGE_KINDS, SECTION_IDS, type PageDoc } from "../templates/types";
 
 /**
  * Edits to a page document, from the Studio UI or from an agent over MCP/REST.
@@ -44,6 +45,7 @@ export const PageDocSchema = z.object({
       googleFontsUrl: z.string().url().max(500).refine((url) => url.startsWith("https://fonts.googleapis.com/"), "Fonts must come from Google Fonts."),
     }),
     radius: z.enum(["sharp", "soft", "round"]),
+    direction: z.enum(DIRECTION_IDS).optional(),
   }),
   sections: z.array(z.enum(SECTION_IDS)).min(1).max(20),
   content: z.object({
@@ -89,6 +91,7 @@ const SCALAR_PATHS = [
   "content.product.price",
   "content.product.detail",
   "style.radius",
+  "style.direction",
   "style.roles.background",
   "style.roles.surface",
   "style.roles.border",
@@ -123,6 +126,7 @@ export const ProjectPatch = z
         industry: z.string().trim().min(2).max(80).optional(),
         scheme: z.enum(["light", "dark"]).optional(),
         radius: z.enum(["sharp", "soft", "round"]).optional(),
+        direction: z.enum(DIRECTION_IDS).optional().describe("Art direction: a different composition, graphics and motion, not a colour change"),
         variant: z
           .number()
           .int()
@@ -183,6 +187,8 @@ export function applyPatch(current: PageDoc, patch: ProjectPatch): PatchResult {
     doc.sections = [...KIND_SECTIONS[patch.kind]];
   }
   if (patch.restyle) {
+    // A restyle changes colour and type; the composition stays unless a direction is named.
+    const direction = patch.restyle.direction ?? directionOf(doc);
     doc.style = styleFor({
       mood: patch.restyle.mood,
       industry: patch.restyle.industry ?? "general",
@@ -191,6 +197,7 @@ export function applyPatch(current: PageDoc, patch: ProjectPatch): PatchResult {
       pick: patch.restyle.variant ?? 0,
       seed: doc.brand.name,
     });
+    doc.style.direction = direction;
   }
   for (const [path, value] of Object.entries(patch.set ?? {})) {
     setPath(next, path, typeof value === "string" && path.startsWith("style.roles.") ? value.toUpperCase() : value);

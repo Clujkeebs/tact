@@ -148,7 +148,7 @@ describe("MCP workspace tools", () => {
     };
     try {
       const found = await call("list_templates", { kind: "waitlist", industry: "fashion" });
-      expect(found.templates.length).toBe(3);
+      expect(found.templates.length).toBe(6);
       const created = await call("create_project", { template: found.templates[0].slug });
       expect(created.project.studio_url).toBe(`https://tact.dev/studio/${created.project.id}`);
       const updated = await call("update_project", { project_id: created.project.id, set: { "content.headline": "Knitwear that lasts a decade" }, summary: "Sharper headline" });

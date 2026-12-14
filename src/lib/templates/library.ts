@@ -1,6 +1,7 @@
 import index from "../../data/templates.generated.json";
 import { getPack, PACKS } from "./packs";
 import { KIND_LABELS, parseTemplateSlug, STYLE_IDS, STYLE_LABELS, templateTitle, type StyleId, type TemplateRef } from "./catalog";
+import { DIRECTIONS } from "./directions";
 import { PAGE_KINDS, type PageKind } from "./types";
 
 /**
@@ -36,13 +37,30 @@ const ENTRIES: LibraryEntry[] = index.templates
   })
   .filter((entry): entry is LibraryEntry => entry !== null);
 
+/**
+ * Browse order. The index is grouped by page type, brand and direction, which
+ * would put six takes on one brand side by side. A fixed stride that shares no
+ * factor with the library size visits every entry once and makes neighbours
+ * differ in page type, brand and direction.
+ */
+function mixed(entries: LibraryEntry[]): LibraryEntry[] {
+  const size = entries.length;
+  if (size < 3) return entries;
+  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+  let stride = Math.floor(size * 0.38196601125) | 1;
+  while (gcd(stride, size) !== 1) stride += 2;
+  return entries.map((_, i) => entries[(i * stride) % size]);
+}
+
+const BROWSE = mixed(ENTRIES);
+
 export const LIBRARY_SIZE = ENTRIES.length;
 export const PAGE_SIZE = 24;
 
 export const FILTERS = {
   kinds: PAGE_KINDS.map((kind) => ({ value: kind, label: KIND_LABELS[kind] })),
   industries: PACKS.map((pack) => ({ value: pack.id, label: pack.label })),
-  styles: STYLE_IDS.map((style) => ({ value: style, label: STYLE_LABELS[style] })),
+  styles: STYLE_IDS.map((style) => ({ value: style, label: STYLE_LABELS[style], blurb: DIRECTIONS[style].blurb })),
 };
 
 export interface LibraryQuery {
@@ -55,7 +73,7 @@ export interface LibraryQuery {
 
 export function searchLibrary(query: LibraryQuery) {
   const q = query.q?.trim().toLowerCase();
-  const matches = ENTRIES.filter(
+  const matches = BROWSE.filter(
     (entry) =>
       (!query.kind || entry.kind === query.kind) &&
       (!query.industry || entry.pack === query.industry) &&
@@ -68,7 +86,9 @@ export function searchLibrary(query: LibraryQuery) {
 }
 
 export function getLibraryEntry(slug: string): LibraryEntry | undefined {
-  return ENTRIES.find((entry) => entry.slug === slug);
+  // Parsing first lets links published under the old style names open their successor.
+  const canonical = parseTemplateSlug(slug)?.slug ?? slug;
+  return ENTRIES.find((entry) => entry.slug === canonical);
 }
 
 /** Every published entry, for the sitemap. */
@@ -76,9 +96,14 @@ export function allLibraryEntries(): LibraryEntry[] {
   return ENTRIES;
 }
 
-/** Same kind in other industries, then same industry in other kinds. */
+/** The same page in the other art directions. */
+export function otherDirections(entry: LibraryEntry): LibraryEntry[] {
+  return ENTRIES.filter((item) => item.kind === entry.kind && item.pack === entry.pack && item.style !== entry.style);
+}
+
+/** Same page type for other brands, then other pages for this brand, in the same direction. */
 export function relatedEntries(entry: LibraryEntry, limit = 6): LibraryEntry[] {
-  const sameKind = ENTRIES.filter((item) => item.kind === entry.kind && item.pack !== entry.pack && item.style === entry.style);
+  const sameKind = BROWSE.filter((item) => item.kind === entry.kind && item.pack !== entry.pack && item.style === entry.style);
   const sameIndustry = ENTRIES.filter((item) => item.pack === entry.pack && item.kind !== entry.kind && item.style === entry.style);
   return [...sameKind.slice(0, Math.ceil(limit / 2)), ...sameIndustry.slice(0, Math.floor(limit / 2))];
 }

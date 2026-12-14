@@ -82,9 +82,9 @@ export const PAGE_SEO = {
   },
   templates: {
     path: "/templates",
-    title: "Website templates — 1,152, every one audited",
+    title: "Website templates in six art directions, every one audited",
     description:
-      "Landing pages, pricing, waitlists, docs, dashboards and checkouts across 24 industries. Every template passes audit_page at grade A or B. Remix in Studio or with your agent.",
+      "Landing pages, pricing, docs, dashboards and checkouts in six art directions, each with its own layout, graphics and motion. All pass audit_page at grade A or B. Remix in Studio or with your agent.",
   },
   skills: {
     path: "/skills",

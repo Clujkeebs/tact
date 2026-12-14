@@ -1,67 +1,54 @@
 import { designLogo } from "@/lib/tools/design-logo";
-import { makeCreatives } from "@/lib/tools/make-creatives";
-import { DesignLogoInput, MakeCreativesInput } from "@/lib/tools/schemas-brand";
+import { DesignLogoInput } from "@/lib/tools/schemas-brand";
+import { buildTemplate, STYLE_IDS, STYLE_LABELS, templateSlug } from "@/lib/templates/catalog";
+import { DIRECTIONS } from "@/lib/templates/directions";
+import { getPack } from "@/lib/templates/packs";
+import { ShowcaseStage, type ShowcaseBrand } from "./showcase-stage";
 
 /**
- * "Made with Tact": three fictional sample brands, each run through design_logo
- * and make_creatives exactly as an agent would call them. Nothing here is
- * hand-drawn; change a brief and the artwork changes with it.
+ * "A brief in, a brand out": three fictional briefs, each built into a full
+ * page in all six art directions. Everything shown is computed at render time
+ * from the same engines the API uses: the page is the real template HTML, the
+ * mark is design_logo's output, and the palette and type are the page's tokens.
  */
-const SAMPLES = [
-  { brand: "Northwind", industry: "logistics software", vibe: "fast, bold, modern", scheme: "light" as const, headline: "Every shipment, one dashboard", cta: "Start free" },
-  { brand: "Calma", industry: "wellness", vibe: "calm, warm, organic", scheme: "light" as const, headline: "Ten quiet minutes a day", cta: "Try a session" },
-  { brand: "Ledgerly", industry: "fintech accounting", vibe: "institutional, trustworthy, clean", scheme: "dark" as const, headline: "Close your books in a day", cta: "See how" },
-];
-
-/** The intrinsic size an SVG declares, so the browser can reserve its space. */
-function size(svg: string): { width: number; height: number } {
-  const width = Number(/width="([\d.]+)"/.exec(svg)?.[1] ?? 64);
-  const height = Number(/height="([\d.]+)"/.exec(svg)?.[1] ?? 64);
-  return { width: Math.round(width), height: Math.round(height) };
-}
+const BRIEFS = [
+  { pack: "logistics", open: "kinetic" },
+  { pack: "wellness", open: "organic" },
+  { pack: "accounting", open: "editorial" },
+] as const;
 
 function dataUrl(svg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
 export function Showcase() {
-  const cards = SAMPLES.map((sample) => {
-    const logo = designLogo(DesignLogoInput.parse({ brand: sample.brand, industry: sample.industry, vibe: sample.vibe, scheme: sample.scheme, count: 1 })).concepts[0];
-    const ad = makeCreatives(
-      MakeCreativesInput.parse({
-        product: sample.brand,
-        headline: sample.headline,
-        cta: sample.cta,
-        industry: sample.industry,
-        vibe: sample.vibe,
-        scheme: sample.scheme,
-        logo_symbol: logo.symbol,
-        formats: ["og"],
+  const brands: ShowcaseBrand[] = BRIEFS.map(({ pack: id, open }) => {
+    const pack = getPack(id)!;
+    const logo = designLogo(
+      DesignLogoInput.parse({ brand: pack.brand, industry: pack.industry, vibe: pack.vibe, scheme: pack.scheme, style: "symbol", count: 1 }),
+    ).concepts[0];
+    return {
+      id,
+      name: pack.brand,
+      brief: `${pack.label}: ${pack.tagline.charAt(0).toLowerCase()}${pack.tagline.slice(1)}. ${pack.vibe.charAt(0).toUpperCase()}${pack.vibe.slice(1)}.`,
+      mark: dataUrl(logo.svg.mark),
+      icon: dataUrl(logo.svg.app_icon),
+      open,
+      directions: STYLE_IDS.map((style) => {
+        const doc = buildTemplate({ slug: "", kind: "saas_landing", pack: id, style });
+        const r = doc.style.roles;
+        return {
+          id: style,
+          label: STYLE_LABELS[style],
+          blurb: DIRECTIONS[style].blurb,
+          slug: templateSlug("saas_landing", id, style),
+          palette: doc.style.paletteName,
+          swatches: [r.background, r.surface, r.text, r.accent, r.secondary],
+          heading: doc.style.fonts.heading,
+          body: doc.style.fonts.body,
+        };
       }),
-    ).creatives[0];
-    return { ...sample, logo, ad };
+    };
   });
-
-  return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      {cards.map((card) => (
-        <figure key={card.brand} className="card overflow-hidden">
-          <div className="flex items-center justify-between gap-4 p-5" style={{ background: card.logo.colors.paper }}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- generated SVG */}
-            <img src={dataUrl(card.logo.svg.horizontal)} {...size(card.logo.svg.horizontal)} alt={`${card.brand} logo, ${card.logo.name}`} className="h-12 w-auto max-w-[70%]" loading="lazy" />
-            {/* eslint-disable-next-line @next/next/no-img-element -- generated SVG */}
-            <img src={dataUrl(card.logo.svg.app_icon)} width={48} height={48} alt={`${card.brand} app icon`} className="h-12 w-12" loading="lazy" />
-          </div>
-          {/* eslint-disable-next-line @next/next/no-img-element -- generated SVG */}
-          <img src={dataUrl(card.ad.svg)} width={card.ad.width} height={card.ad.height} alt={`${card.brand} link-preview ad: ${card.headline}`} className="block aspect-[1200/630] w-full border-t border-line/30" loading="lazy" />
-          <figcaption className="flex items-center justify-between gap-3 px-4 py-3 text-xs text-muted">
-            <span>
-              <span className="text-ink">{card.brand}</span> · {card.industry}
-            </span>
-            <span className="font-mono text-[10px] uppercase tracking-wide">{card.logo.font.family}</span>
-          </figcaption>
-        </figure>
-      ))}
-    </div>
-  );
+  return <ShowcaseStage brands={brands} />;
 }

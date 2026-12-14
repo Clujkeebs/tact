@@ -4,6 +4,25 @@
 
 Product changes to Tact, newest first. Also at /changelog and /changelog.xml.
 
+## 2026-12-14 — Templates rebuilt: six art directions
+
+The template library used to be one layout in three colourways. It is now six art directions, each with its own composition, graphics and motion.
+
+### Added
+
+- Templates carry real graphics: a product window drawn from the page's own words, generative artwork that is different for every brand, drawn diagrams, and small charts that animate. All of it is HTML, SVG and CSS with no script, and it stops for visitors who prefer reduced motion.
+- Art direction is a setting in Studio and in update_project (restyle.direction or style.direction), so you or your agent can switch a page between directions without rewriting it.
+
+### Improved
+
+- Every template now comes in six art directions: Editorial, Kinetic, Product, Poster, Organic and Blueprint. A direction changes the layout from the hero down, the graphics that lead the page and how it moves, so two takes on one page no longer look like recolours of each other. The library grows from 1,152 to 2,304 audited pages.
+- The home page showcase is now live: pick a brief, change the direction and the real page rebuilds in front of you. The library no longer lists several takes on one brand side by side.
+- Pricing cards compare the plans line by line and show the price per 1,000 calls.
+
+### Fixed
+
+- Links to templates published under the old style names (signature, minimal, bold) open the matching new direction.
+
 ## 2026-12-13 — Mission mode, 200+ skills and MCP research
 
 Give your agent a goal and Tact walks it through the job one checked step at a time, with a skills library, live MCP server search and source checking built in.

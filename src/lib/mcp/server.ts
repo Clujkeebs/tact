@@ -10,7 +10,7 @@ import { CreateProjectInput, createProject, patchProject, projectHtml, projectVi
 import { remixToProject } from "../projects/remix-handler";
 import { workspaceToolMeta, WORKSPACE_TOOL_NAMES } from "./workspace-catalogue";
 import { searchLibrary } from "../templates/library";
-import { PAGE_KINDS } from "../templates/types";
+import { DIRECTION_IDS, PAGE_KINDS } from "../templates/types";
 import { UsageLimitError } from "../usage";
 import { RateLimitError } from "../errors";
 import { checkRateLimit } from "../ratelimit";
@@ -318,6 +318,7 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
             industry: z.string().optional(),
             scheme: z.enum(["light", "dark"]).optional(),
             radius: z.enum(["sharp", "soft", "round"]).optional(),
+            direction: z.enum(DIRECTION_IDS).optional(),
             variant: z.number().int().min(0).max(23).optional(),
           })
           .optional(),
