@@ -74,7 +74,7 @@ if (isMain) {
     url: env("TACT_URL"),
     apiKey: env("TACT_API_KEY"),
     minGrade: env("TACT_MIN_GRADE", "B"),
-    baseUrl: env("TACT_BASE_URL", "https://tact-mcp.up.railway.app"),
+    baseUrl: env("TACT_BASE_URL", "https://www.tactmcp.com"),
   })
     .then(({ passed, grade }) => {
       if (!passed) {

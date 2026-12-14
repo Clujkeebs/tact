@@ -4,7 +4,7 @@
   "title": "Tact MCP",
   "description": "Coach any coding agent: memory, plan review, missions, design specs and a graded quality gate.",
   "version": "1.0.0",
-  "websiteUrl": "https://tact-mcp.up.railway.app",
+  "websiteUrl": "https://www.tactmcp.com",
   "repository": {
     "url": "https://github.com/clujkeebs/tact",
     "source": "github"
@@ -12,7 +12,7 @@
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://tact-mcp.up.railway.app/api/mcp",
+      "url": "https://www.tactmcp.com/api/mcp",
       "headers": [
         {
           "name": "Authorization",

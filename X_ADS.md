@@ -39,9 +39,9 @@ How it behaves:
 Use these as the ad destination so sign-ups are credited to the right ad (the dashboard reads `utm_*`):
 
 ```
-https://tact-mcp.up.railway.app/?utm_source=x&utm_medium=paid&utm_campaign=launch&utm_content=mission
-https://tact-mcp.up.railway.app/?utm_source=x&utm_medium=paid&utm_campaign=launch&utm_content=taste
-https://tact-mcp.up.railway.app/pricing?utm_source=x&utm_medium=paid&utm_campaign=launch&utm_content=builder
+https://www.tactmcp.com/?utm_source=x&utm_medium=paid&utm_campaign=launch&utm_content=mission
+https://www.tactmcp.com/?utm_source=x&utm_medium=paid&utm_campaign=launch&utm_content=taste
+https://www.tactmcp.com/pricing?utm_source=x&utm_medium=paid&utm_campaign=launch&utm_content=builder
 ```
 
 Swap the host once a custom domain is connected.

@@ -19,7 +19,7 @@ inputs:
   base-url:
     description: The Tact server to call.
     required: false
-    default: https://tact-mcp.up.railway.app
+    default: https://www.tactmcp.com
 
 outputs:
   grade:

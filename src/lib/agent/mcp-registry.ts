@@ -148,7 +148,7 @@ async function fetchRegistry(query: string, fetchImpl: FetchLike): Promise<Regis
     try {
       response = await fetchImpl(url.toString(), {
         signal: controller.signal,
-        headers: { accept: "application/json", "user-agent": "TactMCP/1.0 (+https://tact-mcp.up.railway.app)" },
+        headers: { accept: "application/json", "user-agent": "TactMCP/1.0 (+https://www.tactmcp.com)" },
       });
     } catch {
       throw new ApiError(502, "upstream_unavailable", "The MCP Registry did not answer. Retry in a minute.", undefined, true);
