@@ -95,7 +95,12 @@ class FakeStripe {
     sessions: {
       create: async (params: { customer: string; metadata?: Record<string, string> }, options?: { idempotencyKey?: string }) => {
         const key = options?.idempotencyKey;
-        if (key && this.idempotency.has(key)) return this.idempotency.get(key) as never;
+        if (key && this.idempotency.has(key)) {
+          const prior = this.idempotency.get(key)!;
+          // Stripe rejects a key that comes back with different parameters.
+          if (prior.metadata.plan && params.metadata?.plan && prior.metadata.plan !== params.metadata.plan) throw new Error("Keys for idempotent requests can only be used with the same parameters");
+          return prior as never;
+        }
         this.createdSessions += 1;
         const session: FakeSession = {
           id: `cs_${this.createdSessions}`,
@@ -342,7 +347,7 @@ describe("checkout flow", () => {
   it("refuses to replay a just-completed checkout session", async () => {
     const ctx = await setup();
     const user = await ctx.withCustomer();
-    const key = `tact-checkout-${user.id}-${Math.floor(new Date("2026-12-02T00:00:00Z").getTime() / 60_000)}`;
+    const key = `tact-checkout-${user.id}-builder-${Math.floor(new Date("2026-12-02T00:00:00Z").getTime() / 60_000)}`;
     ctx.fake.seedIdempotent(key, "complete");
 
     await expect(runCheckoutFlow(deps(ctx, user))).rejects.toThrow(/just completed/);
@@ -352,7 +357,7 @@ describe("checkout flow", () => {
   it("creates a fresh session when the idempotent replay has expired", async () => {
     const ctx = await setup();
     const user = await ctx.withCustomer();
-    const key = `tact-checkout-${user.id}-${Math.floor(new Date("2026-12-02T00:00:00Z").getTime() / 60_000)}`;
+    const key = `tact-checkout-${user.id}-builder-${Math.floor(new Date("2026-12-02T00:00:00Z").getTime() / 60_000)}`;
     ctx.fake.seedIdempotent(key, "expired");
 
     const result = await runCheckoutFlow(deps(ctx, user));
@@ -526,6 +531,20 @@ describe("checkout flow", () => {
     expect(result.mode).toBe("checkout");
     expect(ctx.fake.expired).toEqual(["cs_other"]);
     expect(ctx.fake.createdSessions).toBe(1);
+  });
+
+  it("lets someone switch plans within the same minute", async () => {
+    const ctx = await setup();
+    const user = await ctx.withCustomer();
+
+    const pro = await runCheckoutFlow(deps(ctx, user, "pro"));
+    const builder = await runCheckoutFlow(deps(ctx, user, "builder"));
+
+    expect(pro.mode).toBe("checkout");
+    expect(builder.mode).toBe("checkout");
+    expect(builder.url).not.toBe(pro.url);
+    expect(ctx.fake.expired).toEqual(["cs_1"]);
+    expect(ctx.fake.createdSessions).toBe(2);
   });
 
   it("expires open checkout sessions before opening the billing portal", async () => {

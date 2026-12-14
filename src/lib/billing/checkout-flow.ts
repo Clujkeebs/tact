@@ -560,7 +560,9 @@ export async function runCheckoutFlow(deps: Deps): Promise<CheckoutFlowResult> {
       metadata: { userId: user.id, plan },
       subscription_data: { metadata: { userId: user.id, plan } },
     };
-    const idempotencyKey = `tact-checkout-${user.id}-${Math.floor(now.getTime() / 60_000)}`;
+    // The plan is part of the key: Stripe rejects a key reused with other parameters,
+    // so someone who opens Pro and then picks Builder inside the same minute needs a new one.
+    const idempotencyKey = `tact-checkout-${user.id}-${plan}-${Math.floor(now.getTime() / 60_000)}`;
     let session = await stripe.checkout.sessions.create(sessionParams, { idempotencyKey });
 
     if (session.status === "expired") {
