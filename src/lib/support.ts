@@ -6,9 +6,12 @@ import { optionalEnv } from "./env";
  * Both the Privacy and Terms pages publish it, and the Pro plan promises email
  * support, so it must be a monitored mailbox rather than a placeholder. Set
  * `SUPPORT_EMAIL` to route support and billing mail somewhere else; the default
- * is the operator address this deployment was launched with.
+ * is the product's own support address, which forwards to the operator.
  */
-export const DEFAULT_SUPPORT_EMAIL = "clujkeebs@aol.com";
+export const DEFAULT_SUPPORT_EMAIL = "support@tactmcp.com";
+
+/** General enquiries: partnerships, press and listings. */
+export const HELLO_EMAIL = "hello@tactmcp.com";
 
 /** The operator's own account: always an admin, on the top plan, unmetered. */
 export const OWNER_EMAIL = "clujkeebs@aol.com";

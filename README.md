@@ -1,6 +1,37 @@
-# Tact
+# Tact MCP
 
-**Design and conversion intelligence for AI agents.** Tools that let a coding agent make a page look designed and convert better — exposed over **MCP** (Streamable HTTP) and a plain **REST API**, returning compact JSON with the decisions, the tokens to apply, and the reasoning.
+**Bring any model. Tact makes it your agent.** One MCP server that coaches whatever coding agent you use: it learns your rules and stack, reviews plans before work starts, runs goals as checked steps, keeps the thread across sessions, and will not call a page done until it grades B or better on 34 checks.
+
+**Site:** https://www.tactmcp.com · **MCP endpoint:** `https://www.tactmcp.com/mcp` · **Docs:** https://www.tactmcp.com/docs · **Templates:** https://www.tactmcp.com/templates
+
+[![Eight pages from the Tact template library](public/readme-templates.jpg)](https://www.tactmcp.com/templates)
+
+## Connect it in two minutes
+
+1. Get a free key at https://www.tactmcp.com (50 calls a month; memory, missions and plan review do not count).
+2. Add the server to your client. Claude Code:
+
+   ```bash
+   claude mcp add --transport http tact https://www.tactmcp.com/mcp --header "Authorization: Bearer YOUR_KEY"
+   ```
+
+   Cursor, Claude Desktop, Codex and others: copy the snippet from https://www.tactmcp.com/docs.
+3. Ask your agent to "start a Tact mission to redesign my landing page" and watch it work one checked step at a time.
+
+## What it does
+
+- **Coaches:** saved rules, stack and brand facts are briefed into every session; `review_plan` flags plans with no check or an unguarded delete or deploy; mission mode hands out one verified step at a time.
+- **Designs:** `design_page`, `pick_fonts`, `pick_colors`, `design_logo` and `make_creatives` return real specs, palettes with measured contrast, logos and ad images.
+- **Audits:** `audit_page` scores a page from 0 to 100 across 34 checks and `verify_fix` shows what a change actually did.
+- **Builds:** 3,072 audited page templates in eight art directions, a shared editor (Studio) where you and your agent edit the same page, and `remix_site`, which rebuilds your page in the look of a site you like without copying its content.
+
+Questions: hello@tactmcp.com. Support: support@tactmcp.com.
+
+---
+
+## About this repository
+
+This is the full source of the hosted service: a Next.js app with the MCP server, REST API, website and tests.
 
 Humans only use the website to sign up, pay, create a key, and watch usage.
 

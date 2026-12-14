@@ -67,7 +67,7 @@ Ads to a product that cannot take money is a donation. All four must be true:
    misattribute their own signup, never another account's. Keep Stripe and the
    platform's own report as the money source of truth.
 4. **A support address you read is published.** `/terms` and `/privacy` show
-   `SUPPORT_EMAIL` (currently `clujkeebs@aol.com`). Billing replies are part of
+   `SUPPORT_EMAIL` (default `support@tactmcp.com`). Billing replies are part of
    the product.
 
 ## The economics, without optimism
