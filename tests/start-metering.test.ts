@@ -174,7 +174,7 @@ describe("what start costs", () => {
       expect(limited.body.know.traps).toHaveLength(1);
       expect(limited.body.know.traps[0]).toContain("Verify the signature against the raw body");
       expect(limited.body.know).not.toHaveProperty("facts");
-      expect(limited.body.upgrade.message).toMatch(/\(\$\d+\/mo, [\d,]+ calls\) or wait for next month\. Upgrade: https:\/\/tact\.dev\/pricing\?buy=pro$/);
+      expect(limited.body.upgrade.message).toMatch(/\(\$\d+ a month, [\d,]+ calls\) or wait for next month\. Upgrade: https:\/\/tact\.dev\/pricing\?buy=pro$/);
       expect(limited.body.next).toContain(limited.body.upgrade.message);
       expect(limited.body.upgrade.url).toBe("https://tact.dev/pricing?buy=pro");
       expect(limited.body).not.toHaveProperty("run");

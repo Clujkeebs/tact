@@ -230,7 +230,7 @@ export function SavedPrompts({
           />
         </label>
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-          <button type="submit" disabled={busy} className="btn-primary !min-h-0 !py-2 disabled:opacity-60">
+          <button type="submit" disabled={busy} className="btn-primary !min-h-10 !py-2 disabled:opacity-60">
             {busy ? "Saving…" : "Save prompt"}
           </button>
           {form.name || form.body ? (

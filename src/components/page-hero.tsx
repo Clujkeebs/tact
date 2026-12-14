@@ -22,7 +22,7 @@ export function PageHero({
         <Breadcrumbs items={crumbs} />
         <div className="mt-8 max-w-3xl">
           {eyebrow ? <p className="eyebrow mb-3">{eyebrow}</p> : null}
-          <h1 className="font-heading text-4xl tracking-tight sm:text-5xl">{title}</h1>
+          <h1 className="text-balance font-heading text-4xl tracking-tight sm:text-5xl">{title}</h1>
           {children ? <div className="mt-4 text-lg leading-relaxed text-muted">{children}</div> : null}
         </div>
       </div>

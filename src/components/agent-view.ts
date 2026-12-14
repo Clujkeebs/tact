@@ -1,13 +1,14 @@
 import type { Inventory, SetupType } from "@/lib/agent/inventory";
-import { isTrap, type Memory, type MemoryKind } from "@/lib/agent/memory";
+import { cleanText, isTrap, type Memory, type MemoryKind } from "@/lib/agent/memory";
 import type { RunEntry, RunOutcome } from "@/lib/agent/run";
 import type { UserSkill } from "@/lib/agent/user-skills";
 
 /**
  * What the dashboard's "Your agent" section shows, worked out from the
  * account's own records. Pure functions over data the page already loaded:
- * nothing here reads the store, and every string that came from the user or
- * their agent is passed through unchanged for React to render as text.
+ * nothing here reads the store. Strings that came from the user or their agent
+ * were cleaned and cut when they were written, and React renders them as text.
+ * Memory text is cleaned again here, for entries written before that.
  */
 
 /** How many rows a list shows before it says how many are left. */
@@ -155,7 +156,9 @@ export function learned(memories: Memory[], cap = AGENT_LIST_CAP): { items: Lear
   const all: LearnedItem[] = [...traps, ...rest].map((memory) => ({
     id: memory.id,
     kind: isTrap(memory) ? "trap" : memory.kind === "preference" ? "preference" : "lesson",
-    text: memory.text,
+    // Memories written before remember cleaned its text can still hold control and direction characters.
+    // Cleaned here the same way start cleans them before an agent reads them.
+    text: cleanText(memory.text),
     scope: memory.scope,
     seen: Math.max(1, memory.seen ?? 1),
     at: lastTouched(memory),

@@ -127,13 +127,15 @@ function expectPriceAndLink(message: string, plan: Plan, label: string) {
   expect(message.match(/https:\/\/\S+/g), label).toEqual([`${APP}/pricing?buy=${next.id}`]);
 }
 
-/** The top plan has nothing above it: the message says who to ask, and sells nothing. */
+/** The top plan has nothing above it: the message says who to ask, links to them, and sells nothing. */
 function expectContactSupport(message: string, label: string) {
   expect(message, label).toContain("Builder is the highest self-serve plan");
   expect(message, label).toMatch(/contact support/i);
   expect(message, label).not.toContain("pricing");
   expect(message, label).not.toContain("Upgrade");
   expect(message, label).not.toMatch(/\$\d/);
+  // One link, the contact page, with nothing glued to its end.
+  expect(message.match(/https:\/\/\S+/g), label).toEqual([`${APP}/contact`]);
 }
 
 beforeAll(() => {
@@ -163,9 +165,10 @@ describe("the monthly call limit", () => {
         expect(refused.isError).toBe(true);
         expect(refused.body.error).toMatchObject({ code: "usage_limit_exceeded", used: limit, limit, plan, period: PERIOD, resets_at: "2027-01-01T00:00:00.000Z" });
         expect(refused.body.error.message).toBe(
-          `Monthly quota reached: ${limit}/${limit} on the ${PLANS[plan].name} plan (resets 2027-01-01). ` +
-            `Tell your user they can upgrade to ${next.name} ($${next.priceMonthly}/mo, ${thousands(next.callsPerMonth)} calls) or wait for next month. Upgrade: ${APP}/pricing?buy=${next.id}`,
+          `Monthly quota reached: ${thousands(limit)}/${thousands(limit)} on the ${PLANS[plan].name} plan (resets 2027-01-01). ` +
+            `Tell your user they can upgrade to ${next.name} ($${next.priceMonthly} a month, ${thousands(next.callsPerMonth)} calls) or wait for next month. Upgrade: ${APP}/pricing?buy=${next.id}`,
         );
+        expectPriceAndLink(refused.body.error.message, plan, `monthly ${plan}`);
         expect(refused.body.error.upgrade).toMatchObject({ url: `${APP}/pricing?buy=${next.id}`, recommended_plan: next.id, message: refused.body.error.message });
 
         // start does not fail at the limit. It says the same words and keeps working on the rules.
@@ -188,7 +191,11 @@ describe("the monthly call limit", () => {
     try {
       const refused = await mine.call("pick_colors", { scheme: "dark", count: 1 });
       expect(refused.body.error.code).toBe("usage_limit_exceeded");
-      expect(refused.body.error.message).toContain(`Monthly quota reached: ${limit}/${limit} on the Builder plan (resets 2027-01-01).`);
+      expect(refused.body.error.message).toBe(
+        "Monthly quota reached: 10,000/10,000 on the Builder plan (resets 2027-01-01). Builder is the highest self-serve plan. " +
+          `Tell your user they can wait for next month, or contact support for a higher limit: ${APP}/contact`,
+      );
+      expect(limit).toBe(10_000);
       expectContactSupport(refused.body.error.message, "monthly");
       expect(refused.body.error.upgrade).toMatchObject({ recommended_plan: null, plans: [] });
       expect(refused.body.error.upgrade.url).not.toContain("buy=");
@@ -259,7 +266,9 @@ describe("the notice at 80 percent", () => {
       const first = Math.ceil(limit * 0.8);
       expect(first / limit).toBeCloseTo(0.8, 5);
       expect(usageNotice({ used: first - 1, limit, unlimited: false, resets_at }), plan).toBe("");
-      expect(usageNotice({ used: first, limit, unlimited: false, resets_at }), plan).toBe(`${first} of ${limit} calls used this month. Resets 2027-01-01.`);
+      expect(usageNotice({ used: first, limit, unlimited: false, resets_at }), plan).toBe(
+        `${thousands(first)} of ${thousands(limit)} calls used this month. Resets 2027-01-01.`,
+      );
       expect(usageNotice({ used: limit, limit, unlimited: true, resets_at }), plan).toBe("");
     }
     expect(usageNotice({ used: 0, limit: 0, unlimited: false, resets_at })).toBe("");
@@ -287,7 +296,9 @@ describe("a start at the limit", () => {
         // Another project's rule stays with that project.
         expect(limited.body.know.rules).not.toContain("Only for the billing service: keep invoices immutable");
         expect(limited.body.next).toContain("Follow the rules above");
-        expectPriceAndLink(limited.body.upgrade.message.replace("$7/mo", "$7 a month"), "free", "limited start");
+        expectPriceAndLink(limited.body.upgrade.message, "free", "limited start");
+        // The next step quotes the message, so the link still ends it.
+        expect(limited.body.next.endsWith(`${APP}/pricing?buy=pro`)).toBe(true);
         expect(limited.body.upgrade.message).toContain("50/50");
       }
       const scoped = await mine.call("start", { request: "fix the invoice rounding bug", project: "billing" });
@@ -507,5 +518,15 @@ describe("the sentence every plan limit ends with", () => {
     expect(limitUpgradeNote("builder", "https://tact.dev/", "keeps more")).toBe(
       "Tell the user: Builder is the highest self-serve plan. For a higher limit, contact support: https://tact.dev/contact",
     );
+  });
+
+  it("trims the address in the monthly message and its upgrade block too", () => {
+    for (const plan of PLAN_ORDER) {
+      const block = buildUpgradeBlock({ plan, used: 1, limit: 1, period: PERIOD, appUrl: `${APP}//` });
+      expect(block.url, plan).not.toContain("//pricing");
+      expect(block.message, plan).not.toMatch(/\/\/(pricing|contact)/);
+      // Every message ends on its one link, so a client that auto-links does not sweep a full stop into it.
+      expect(block.message, plan).toMatch(/ https:\/\/tact\.dev\/(pricing\?buy=(pro|builder)|contact)$/);
+    }
   });
 });

@@ -41,20 +41,54 @@ export const TRAP_SEEN = 2;
 
 // Cs is half of a surrogate pair on its own: a Postgres jsonb column refuses the whole document over one.
 const CONTROL_CHARACTERS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/gu;
+const ZERO_WIDTH_JOINER = "\u200D";
+// The end of an emoji a joiner can follow: the pictograph, then an optional presentation selector or skin tone.
+const EMOJI_BEFORE = /\p{Extended_Pictographic}[\uFE0F\u{1F3FB}-\u{1F3FF}]?$/u;
+const EMOJI_AFTER = /^\p{Extended_Pictographic}/u;
 
 /**
  * Text that came from an agent is data: control characters, zero-width
  * characters, direction overrides and unpaired surrogates are removed and
- * whitespace is collapsed before it is stored or echoed.
+ * whitespace is collapsed before it is stored or echoed. The one format
+ * character kept is a zero-width joiner between two emoji, which is what makes
+ * "👩‍💻" one emoji instead of two.
  */
 export function cleanText(value: string): string {
-  return value.replace(CONTROL_CHARACTERS, " ").replace(/\s+/g, " ").trim();
+  return value
+    // Only the few units around a joiner are read, so a long run of joiners costs no more than any other text.
+    .replace(CONTROL_CHARACTERS, (match, offset: number, whole: string) =>
+      match === ZERO_WIDTH_JOINER &&
+      EMOJI_BEFORE.test(whole.slice(Math.max(0, offset - 4), offset)) &&
+      EMOJI_AFTER.test(whole.slice(offset + 1, offset + 3))
+        ? match
+        : " ",
+    )
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
-/** The first `max` characters, never ending on half of a surrogate pair. */
+const GRAPHEMES = new Intl.Segmenter("en", { granularity: "grapheme" });
+
+/**
+ * At most `max` UTF-16 units (the unit Zod's `.max` counts), cut between two
+ * characters as a reader sees them: never through a surrogate pair, an emoji
+ * sequence or a letter and its accents.
+ */
 export function cutText(value: string, max: number): string {
-  const cut = value.slice(0, max);
-  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+  if (value.length <= max) return value;
+  let end = 0;
+  for (const { index, segment } of GRAPHEMES.segment(value)) {
+    if (index + segment.length > max) break;
+    end = index + segment.length;
+  }
+  if (end > 0) return value.slice(0, end);
+  // A first character longer than the whole budget (a letter under hundreds of accents): cut it by code point.
+  let cut = "";
+  for (const point of value) {
+    if (cut.length + point.length > max) break;
+    cut += point;
+  }
+  return cut;
 }
 
 /** A project or repo name. Scopes memory, saved skills, lessons and runs. */

@@ -12,7 +12,7 @@ const ADMIN_REMIX_LIMIT = 200;
 export async function remixToProject(store: Store, userId: string, raw: unknown, by: "user" | "agent", admin = false) {
   const limit = admin ? ADMIN_REMIX_LIMIT : REMIX_LIMIT;
   const rate = checkRateLimit(`remix:${userId}`, limit, 60 * 60_000);
-  if (!rate.allowed) throw new RateLimitError(`That's ${limit} remixes this hour; try again in ${Math.ceil(rate.retryAfterSeconds / 60)} minutes.`, rate.retryAfterSeconds);
+  if (!rate.allowed) throw new RateLimitError(`That's ${limit} remixes this hour; try again in ${Math.ceil(rate.retryAfterSeconds / 60)} minute${Math.ceil(rate.retryAfterSeconds / 60) === 1 ? "" : "s"}.`, rate.retryAfterSeconds);
   const parsed = RemixInput.safeParse(raw);
   if (!parsed.success) throw new ValidationError(parsed.error.issues[0]?.message ?? "Invalid remix.", parsed.error.issues);
   let result;

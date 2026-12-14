@@ -2,6 +2,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { loadAccount } from "@/lib/account";
 import { authenticateApiRequest, CORS_HEADERS, json, preflight, type AuthResult } from "@/lib/api/http";
 import { appUrl, sessionSecret } from "@/lib/env";
+import { requestOrigin } from "@/lib/hosts";
 import { extractApiKey } from "@/lib/keys";
 import { ACCESS_PREFIX, verifyAccessToken } from "@/lib/oauth";
 import { planLimits } from "@/lib/plans";
@@ -28,7 +29,7 @@ export const maxDuration = 60;
  * fresh server, handles one request, and returns JSON.
  */
 
-function withCors(response: Response): Response {
+function withCors(response: Response, request: Request): Response {
   const headers = new Headers(response.headers);
   for (const [key, value] of Object.entries(CORS_HEADERS)) headers.set(key, value);
   headers.set("Cache-Control", "no-store");
@@ -37,7 +38,8 @@ function withCors(response: Response): Response {
   // Every 401 from this endpoint is a bearer challenge, including a malformed or unknown key.
   // The challenge also tells OAuth-capable clients where to find the sign-in flow.
   if (response.status === 401) {
-    const metadata = `${appUrl().replace(/\/$/, "")}/.well-known/oauth-protected-resource`;
+    // On the host the client used (www or the bare domain): see src/lib/hosts.ts.
+    const metadata = `${requestOrigin(request)}/.well-known/oauth-protected-resource`;
     headers.set("WWW-Authenticate", `Bearer realm="tact", resource_metadata="${metadata}"`);
   }
   return new Response(response.body, {
@@ -127,7 +129,7 @@ function wantsLean(request: Request): boolean {
 async function handle(request: Request): Promise<Response> {
   const store = getStore();
   const auth = await authenticate(request, store);
-  if (!auth.ok) return withCors(auth.response);
+  if (!auth.ok) return withCors(auth.response, request);
 
   const server = createTactMcpServer({
     store,
@@ -149,7 +151,7 @@ async function handle(request: Request): Promise<Response> {
   await server.connect(transport);
   try {
     const response = await transport.handleRequest(request);
-    return withCors(response);
+    return withCors(response, request);
   } finally {
     // JSON responses are fully constructed by now; close to release handlers.
     await server.close().catch((error) => logSuppressed("MCP server close", error));
@@ -167,8 +169,8 @@ export async function POST(request: Request) {
  */
 async function notOffered(request: Request): Promise<Response> {
   const auth = await authenticate(request, getStore());
-  if (!auth.ok) return withCors(auth.response);
-  return withCors(new Response(null, { status: 405, headers: { Allow: "POST, OPTIONS" } }));
+  if (!auth.ok) return withCors(auth.response, request);
+  return withCors(new Response(null, { status: 405, headers: { Allow: "POST, OPTIONS" } }), request);
 }
 
 export async function GET(request: Request) {

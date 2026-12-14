@@ -349,13 +349,18 @@ export function authorizationServerMetadata(base: string) {
   };
 }
 
-export function protectedResourceMetadata(base: string, path: string) {
+/**
+ * RFC 9728 metadata for the MCP endpoint. `base` is the origin the client
+ * connected to; `issuer` (the authorization server) defaults to it and is the
+ * configured app address when the client came in on the bare domain.
+ */
+export function protectedResourceMetadata(base: string, path: string, issuer: string = base) {
   return {
     resource: `${base}${path}`,
-    authorization_servers: [base],
+    authorization_servers: [issuer],
     bearer_methods_supported: ["header"],
     scopes_supported: [SCOPE],
     resource_name: "Tact MCP",
-    resource_documentation: `${base}/docs`,
+    resource_documentation: `${issuer}/docs`,
   };
 }

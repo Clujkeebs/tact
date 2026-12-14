@@ -31,7 +31,7 @@ export function SeoLanding({ page }: { page: SeoPage }) {
             <div className="mt-8 grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
               <div>
                 <p className="eyebrow">{page.eyebrow.replaceAll(" · ", ": ")}</p>
-                <h1 className="mt-3 max-w-3xl font-heading text-4xl tracking-tight sm:text-5xl">
+                <h1 className="mt-3 max-w-3xl text-balance font-heading text-4xl tracking-tight sm:text-5xl">
                   {page.h1}
                 </h1>
                 <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">{page.intro}</p>

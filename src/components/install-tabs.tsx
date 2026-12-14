@@ -225,13 +225,16 @@ export function InstallTabs({
       </div>
 
       <div role="tabpanel" id={panelId} aria-labelledby={`${baseId}-tab-${activeIndex}`}>
-        {blocks.map((block, blockIndex) => (
+        {blocks.map((block, blockIndex) => {
+          // A command on one line gets its copy button beside it, like the plugin lines.
+          const lines = block.perLine || !block.code.includes("\n");
+          return (
           <div key={block.label} className={blockIndex > 0 ? "border-t border-line/40" : undefined}>
             <div className="flex min-h-[52px] items-center justify-between gap-3 py-1.5 pl-4 pr-1.5">
               <p className="min-w-0 text-[13px] font-medium leading-snug text-muted">{block.label}</p>
-              {block.perLine ? null : <CopyButton value={block.code} />}
+              {lines ? null : <CopyButton value={block.code} />}
             </div>
-            {block.perLine ? (
+            {lines ? (
               <ol className="border-y border-line/30 bg-background/60">
                 {block.code.split("\n").map((line, lineIndex) => (
                   <li
@@ -247,19 +250,15 @@ export function InstallTabs({
                 ))}
               </ol>
             ) : (
-              <pre
-                tabIndex={block.code.includes("\n") ? 0 : undefined}
-                className={`border-y border-line/30 bg-background/60 p-4 ${
-                  // A config file keeps its shape and scrolls; a single command wraps.
-                  block.code.includes("\n") ? "overflow-x-auto" : "whitespace-pre-wrap [overflow-wrap:anywhere]"
-                } ${CODE}`}
-              >
+              // A config file keeps its shape and scrolls.
+              <pre tabIndex={0} className={`overflow-x-auto border-y border-line/30 bg-background/60 p-4 ${CODE}`}>
                 <code>{block.code}</code>
               </pre>
             )}
             <p className="px-4 py-3 text-xs leading-relaxed text-muted">{block.note}</p>
           </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line/40 bg-background/30 px-4 py-3">

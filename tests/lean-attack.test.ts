@@ -298,7 +298,7 @@ describe("use, given input no schema allows", () => {
         { tool: "recall", input: { scope: "x".repeat(100_000) } },
         { tool: "update_project", input: { project_id: "00000000-0000-4000-8000-000000000000", set: deep } },
         { tool: "recall\u0000" },
-        { tool: "‮recall" },
+        { tool: "\u202Erecall" },
         { tool: "re\uD83Dcall" },
         { tool: "forget", input: { all: "yes" } },
         { tool: "get_skill", input: { id: { $ne: null } } },

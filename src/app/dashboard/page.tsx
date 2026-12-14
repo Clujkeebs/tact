@@ -96,14 +96,14 @@ export default async function DashboardPage({
           </div>
           <div className="flex items-center gap-5">
             {account.admin ? (
-              <Link href="/admin" className="inline-flex min-h-10 items-center text-sm text-muted transition hover:text-ink">
+              <Link href="/admin" className="inline-flex min-h-10 min-w-10 items-center justify-center text-sm text-muted transition hover:text-ink">
                 Admin
               </Link>
             ) : null}
-            <Link href="/studio" className="inline-flex min-h-10 items-center text-sm text-muted transition hover:text-ink">
+            <Link href="/studio" className="inline-flex min-h-10 min-w-10 items-center justify-center text-sm text-muted transition hover:text-ink">
               Studio
             </Link>
-            <Link href="/docs" className="inline-flex min-h-10 items-center text-sm text-muted transition hover:text-ink">
+            <Link href="/docs" className="inline-flex min-h-10 min-w-10 items-center justify-center text-sm text-muted transition hover:text-ink">
               Docs
             </Link>
             <SignOutButton />
@@ -161,7 +161,7 @@ export default async function DashboardPage({
         </div>
 
         {/* Stats */}
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-4 grid gap-4 sm:grid-cols-3">
           <div className="card p-5">
             <p className="eyebrow">Quota used this month</p>
             <p className="mt-2 font-heading text-3xl tracking-tight">
@@ -181,13 +181,9 @@ export default async function DashboardPage({
             ) : quota.used === 0 ? (
               <p className="mt-2 text-[11px] leading-relaxed text-muted">Your first call will appear here.</p>
             ) : null}
-          </div>
-          <div className="card p-5">
-            <p className="eyebrow">Quota remaining</p>
-            <p className="mt-2 font-heading text-3xl tracking-tight">
-              {account.admin ? "Unlimited" : quota.remaining.toLocaleString("en-US")}
+            <p className="mt-2 text-xs text-muted">
+              {account.admin ? "Owner account: no monthly cap." : `${quota.remaining.toLocaleString("en-US")} left. Resets ${resetDate}.`}
             </p>
-            <p className="mt-1 text-xs text-muted">Resets {resetDate}</p>
           </div>
           <div className="card p-5">
             <p className="eyebrow">Plan</p>
@@ -222,7 +218,7 @@ export default async function DashboardPage({
                   title="No completed calls yet"
                   body="Connect your agent above and give it a task. Each run is one call; completed cached and billable calls both appear here."
                   action={
-                    <Link href="/docs#loop" className="text-xs text-accent link-underline">
+                    <Link href="/docs#loop" className="inline-flex min-h-10 items-center text-xs text-accent link-underline">
                       Read how a run works
                     </Link>
                   }
@@ -272,7 +268,7 @@ export default async function DashboardPage({
                       Billing is not configured on this deployment, so plan changes are disabled.
                     </p>
                   )}
-                  <Link href="/pricing" className="block text-center text-xs text-muted link-underline">
+                  <Link href="/pricing" className="mx-auto flex min-h-10 w-fit items-center text-xs text-muted link-underline">
                     Compare plans
                   </Link>
                 </>
@@ -340,7 +336,7 @@ export default async function DashboardPage({
           />
         </div>
 
-        <div className="mt-4">
+        <div className="mt-4 space-y-4">
           <ConnectedApps grants={await listGrants(getStore(), user.id).catch(() => [])} />
 
           <DeleteAccount email={user.email} />

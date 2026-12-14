@@ -7,14 +7,14 @@ export function UsageChart({ days }: { days: UsageDay[] }) {
   return (
     <div>
       <div
-        className="flex h-32 items-end gap-1.5"
+        className="flex h-32 items-stretch gap-1.5"
         role="img"
         aria-label="Completed calls per day, last 14 days"
       >
         {days.map((day) => {
           const height = Math.max(2, Math.round((day.calls / max) * 100));
           return (
-            <div key={day.date} className="group relative flex flex-1 flex-col justify-end">
+            <div key={day.date} className="group relative flex h-full flex-1 flex-col justify-end">
               <div
                 className={`w-full rounded-sm ${day.calls > 0 ? "bg-accent/80" : "bg-line/40"}`}
                 style={{ height: `${height}%` }}

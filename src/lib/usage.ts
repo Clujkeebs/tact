@@ -57,18 +57,19 @@ export function buildUpgradeBlock(opts: {
   const options = upgradeOptions(opts.plan);
   const next = options[0] ?? null;
   const resetsAt = nextPeriodStart(opts.period);
+  const base = opts.appUrl.replace(/\/+$/, "");
   return {
     needed: true,
     recommended_plan: next?.plan ?? null,
     message: upgradeMessage({
       current: opts.plan,
-      appUrl: opts.appUrl,
+      appUrl: base,
       used: opts.used,
       limit: opts.limit,
       resetsAt,
     }),
     // `?buy=` is what the pricing page reads to open checkout for that plan.
-    url: next ? `${opts.appUrl}/pricing?buy=${next.plan}` : `${opts.appUrl}/pricing`,
+    url: next ? `${base}/pricing?buy=${next.plan}` : `${base}/pricing`,
     resets_at: resetsAt,
     plans: options.map((p) => ({
       plan: p.plan,
@@ -160,12 +161,13 @@ const NOTICE_FROM = 0.8;
 
 /**
  * One line an agent can pass on once most of the month's calls are used, e.g.
- * "40 of 50 calls used this month. Resets 2027-01-01." Empty below 80% and for
- * unmetered accounts, so a response never warns about a limit that is far away.
+ * "40 of 50 calls used this month. Resets 2027-01-01." or "1,600 of 2,000 ...",
+ * the way the dashboard writes it. Empty below 80% and for unmetered accounts,
+ * so a response never warns about a limit that is far away.
  */
 export function usageNotice(quota: Pick<QuotaState, "used" | "limit" | "unlimited" | "resets_at">): string {
   if (quota.unlimited || quota.limit <= 0 || quota.used < quota.limit * NOTICE_FROM) return "";
-  return `${quota.used} of ${quota.limit} calls used this month. Resets ${quota.resets_at.slice(0, 10)}.`;
+  return `${quota.used.toLocaleString("en-US")} of ${quota.limit.toLocaleString("en-US")} calls used this month. Resets ${quota.resets_at.slice(0, 10)}.`;
 }
 
 /** Usage payload attached to every successful tool response. */

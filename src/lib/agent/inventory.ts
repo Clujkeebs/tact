@@ -350,7 +350,9 @@ export async function syncSetup(store: Store, userId: string, plan: Plan, rawInp
     existing
       ? "Saved. start now routes each task to the updated list."
       : "Saved. From now on start routes each task to these. Call setup again when you add or remove something.",
-    truncated > 0 ? `${truncated} ${truncated === 1 ? "item was" : "items were"} left out: this plan keeps ${limits.setupItems} per setup (servers and connectors first, then plugins, then skills).` : "",
+    truncated > 0
+      ? `${truncated.toLocaleString("en-US")} ${truncated === 1 ? "item was" : "items were"} left out: this plan keeps ${limits.setupItems.toLocaleString("en-US")} per setup (servers and connectors first, then plugins, then skills).`
+      : "",
     view.unused.length > 0 ? UNUSED_ADVICE : "",
   ]
     .filter(Boolean)

@@ -25,7 +25,8 @@ test("the skip link focuses the main landmark, then continues into content", asy
   await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("main-content");
 
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: /Start free/i }).first()).toBeFocused();
+  // The header has its own Start free; the skip link must land past it, in main.
+  await expect(page.locator("#main-content").getByRole("link", { name: /Start free/i }).first()).toBeFocused();
 });
 
 test("the small-screen menu dismisses on an outside click, and Escape restores focus", async ({ page }) => {
@@ -51,7 +52,11 @@ test("the small-screen menu dismisses on an outside click, and Escape restores f
   // cover the page while focus is elsewhere.
   await menu.click();
   await expect(menu).toHaveAttribute("aria-expanded", "true");
-  for (let index = 0; index < 6; index += 1) await page.keyboard.press("Tab");
+  // Sign in is the last link in the panel; count the links rather than pin the
+  // nav's length, so adding or removing a nav item does not break this check.
+  const panel = page.locator(`[id="${await menu.getAttribute("aria-controls")}"]`);
+  const stops = await panel.getByRole("link").count();
+  for (let index = 0; index < stops; index += 1) await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(menu).toHaveAttribute("aria-expanded", "false");

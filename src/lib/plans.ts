@@ -134,24 +134,29 @@ export function upgradeMessage(opts: {
   limit: number;
   resetsAt: string;
 }): string {
-  const { current, appUrl, used, limit, resetsAt } = opts;
+  const { current, used, limit, resetsAt } = opts;
   const options = upgradeOptions(current);
+  const base = opts.appUrl.replace(/\/+$/, "");
+  // "2,000/2,000", written the way the plan table and the other limit messages write numbers.
+  const reached =
+    `Monthly quota reached: ${used.toLocaleString("en-US")}/${limit.toLocaleString("en-US")} ` +
+    `on the ${planLabel(current)} plan (resets ${resetsAt.slice(0, 10)}). `;
 
-  // Builder is the top self-serve plan: there is nothing to upgrade to.
+  // Builder is the top self-serve plan: there is nothing to upgrade to, so it says who to ask.
+  // Every link ends its message: punctuation right after a URL gets swept into it by clients that auto-link.
   if (!opts.required && options.length === 0) {
     return (
-      `Monthly quota reached: ${used}/${limit} on the ${planLabel(current)} plan (resets ${resetsAt.slice(0, 10)}). ` +
-      `${planLabel(current)} is the highest self-serve plan: tell your user to contact support for a higher limit, ` +
-      `or wait for next month.`
+      reached +
+      `${planLabel(current)} is the highest self-serve plan. Tell your user they can wait for next month, ` +
+      `or contact support for a higher limit: ${base}/contact`
     );
   }
 
   const next = opts.required ? planLimits(opts.required) : planLimits(options[0].plan);
   return (
-    `Monthly quota reached: ${used}/${limit} on the ${planLabel(current)} plan (resets ${resetsAt.slice(0, 10)}). ` +
-    `Tell your user they can upgrade to ${next.name} (${formatUsd(next.priceMonthly)}/mo, ${next.callsPerMonth.toLocaleString("en-US")} calls) ` +
-    // The link ends the message: punctuation right after a URL gets swept into it by clients that auto-link.
-    `or wait for next month. Upgrade: ${appUrl}/pricing?buy=${next.id}`
+    reached +
+    `Tell your user they can upgrade to ${next.name} (${formatUsd(next.priceMonthly)} a month, ${next.callsPerMonth.toLocaleString("en-US")} calls) ` +
+    `or wait for next month. Upgrade: ${base}/pricing?buy=${next.id}`
   );
 }
 

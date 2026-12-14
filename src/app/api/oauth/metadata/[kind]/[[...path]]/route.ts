@@ -1,5 +1,6 @@
 import { CORS_HEADERS, json, preflight } from "@/lib/api/http";
 import { appUrl } from "@/lib/env";
+import { requestOrigin } from "@/lib/hosts";
 import { authorizationServerMetadata, protectedResourceMetadata } from "@/lib/oauth";
 
 export const runtime = "nodejs";
@@ -10,15 +11,18 @@ export const dynamic = "force-dynamic";
  * /.well-known/oauth-protected-resource[/mcp|/api/mcp] (RFC 9728) and
  * /.well-known/oauth-authorization-server (RFC 8414).
  */
-export async function GET(_request: Request, context: { params: Promise<{ kind: string; path?: string[] }> }) {
+export async function GET(request: Request, context: { params: Promise<{ kind: string; path?: string[] }> }) {
   const { kind, path } = await context.params;
   const base = appUrl().replace(/\/$/, "");
-  const headers = { ...CORS_HEADERS, "Cache-Control": "public, max-age=300" };
+  // The answer depends on the host asked (www or the bare domain), so shared caches must key on it.
+  const headers = { ...CORS_HEADERS, "Cache-Control": "public, max-age=300", Vary: "Host" };
   if (kind === "server") return json(authorizationServerMetadata(base), 200, headers);
   if (kind === "resource") {
-    // The resource a client asks about is the MCP URL it was given: /mcp or /api/mcp.
+    // The resource a client asks about is the MCP URL it was given: /mcp or /api/mcp, on the
+    // host it used. Sign-in stays on the configured address (the authorization server).
     const suffix = `/${(path ?? []).join("/")}`;
-    return json(protectedResourceMetadata(base, suffix === "/api/mcp" ? "/api/mcp" : "/mcp"), 200, headers);
+    const resourcePath = suffix === "/api/mcp" ? "/api/mcp" : "/mcp";
+    return json(protectedResourceMetadata(requestOrigin(request), resourcePath, base), 200, headers);
   }
   return json({ error: "not_found" }, 404);
 }

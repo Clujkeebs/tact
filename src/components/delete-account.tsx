@@ -77,7 +77,7 @@ export function DeleteAccount({ email }: { email: string }) {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="mt-4 rounded-full border border-danger/50 px-4 py-2 text-xs font-medium text-danger transition hover:bg-danger/10"
+          className="mt-4 min-h-10 rounded-full border border-danger/50 px-4 py-2 text-xs font-medium text-danger transition hover:bg-danger/10"
         >
           Delete my account
         </button>

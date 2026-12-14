@@ -1,3 +1,33 @@
+// The one address the app is configured with, for example https://www.tactmcp.com.
+const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "").trim().replace(/\/$/, "");
+
+/**
+ * Pages on the bare domain move to the www address: a session cookie set on one
+ * host is not sent to the other, so a visitor who signed in on tactmcp.com would
+ * land on www signed out. /mcp, /api and /.well-known stay on whichever host the
+ * client used, because MCP and OAuth clients check that the discovery metadata
+ * names the URL they connected to (src/lib/hosts.ts).
+ */
+function bareDomainRedirects() {
+  let url;
+  try {
+    url = new URL(APP_URL);
+  } catch {
+    return [];
+  }
+  if (!url.hostname.startsWith("www.")) return [];
+  const bare = url.hostname.slice(4);
+  if (!bare.includes(".")) return [];
+  return [
+    {
+      source: "/:path((?!mcp(?:/|$)|api(?:/|$)|\\.well-known(?:/|$)).*)",
+      has: [{ type: "host", value: bare.replace(/\./g, "\\.") }],
+      destination: `${url.origin}/:path`,
+      permanent: true,
+    },
+  ];
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -25,6 +55,7 @@ const nextConfig = {
   },
   async redirects() {
     return [
+      ...bareDomainRedirects(),
       // The social card is a static file now (npm run og); keep shared links working.
       { source: "/opengraph-image", destination: "/opengraph-image.png", permanent: true },
       // The page was renamed: Tact coaches a logo, it does not make one.

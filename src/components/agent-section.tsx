@@ -106,7 +106,7 @@ export function AgentSection({
             agent.
           </p>
         </div>
-        <Link href="/docs#loop" className={`${TAG} text-muted hover:text-ink`}>
+        <Link href="/docs#loop" className={`${TAG} inline-flex min-h-10 items-center text-muted hover:text-ink`}>
           How the loop works
         </Link>
       </div>

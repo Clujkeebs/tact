@@ -58,7 +58,7 @@ export async function createProject(
   const project = await store.createProject(
     {
       userId,
-      name: input.name ?? `${doc.brand.name} — ${doc.kind.replace(/_/g, " ")}`,
+      name: input.name ?? `${doc.brand.name}: ${doc.kind.replace(/_/g, " ")}`,
       doc,
       template,
       sourceUrl: input.sourceUrl ?? null,
