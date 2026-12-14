@@ -144,6 +144,10 @@ ${dir(doc).css}
 .mq-band .marquee-track{animation-duration:46s}
 .mq-band li:nth-child(even){color:transparent;-webkit-text-stroke:1px color-mix(in srgb,var(--text) 55%,transparent)}
 .mq-band li span{margin:0 .5em;font-size:.45em}
+.ph-band{position:relative;margin:clamp(2.5rem,6vw,4.5rem) 0 0;aspect-ratio:21/8;min-height:14rem;width:100%;overflow:hidden;border-radius:var(--r-card);isolation:isolate;display:grid;align-items:end}
+.ph-band .ph{position:absolute;inset:0;z-index:-2}
+.ph-band::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,transparent 35%,rgba(0,0,0,.7))}
+.ph-band figcaption{color:#fff;font-family:var(--font-heading);font-size:clamp(1.3rem,2.8vw,2.1rem);line-height:1.15;letter-spacing:-0.02em;padding:clamp(1rem,2.5vw,2rem);max-width:26ch}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto}}`;
 }
 
@@ -207,7 +211,12 @@ const SECTIONS: Record<SectionId, (doc: PageDoc) => string> = {
         (t) =>
           `<article class="card tier${t.highlight ? " on" : ""}">${t.highlight ? `<p class="eyebrow">Most popular</p>` : ""}${heading(3, t.name)}<p class="price">${esc(t.price)}<small>${esc(t.period)}</small></p><p class="muted">${esc(t.blurb)}</p><ul class="ticks">${t.features.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><a class="btn ${t.highlight ? "btn-primary" : "btn-ghost"}" href="#start">Choose ${esc(t.name)}</a></article>`,
       )
-      .join("")}</div></div></section>`,
+      .join("")}</div>${
+      // A pricing page in a photo-led direction keeps one photograph, so it still belongs to the brand.
+      doc.sections[1] === "pricing" && (directionOf(doc) === "cinematic" || directionOf(doc) === "atelier") && imageFor(doc, "hero")
+        ? `<figure class="ph-band">${photo(doc, "hero", "")}<figcaption>${esc(doc.brand.tagline)}</figcaption></figure>`
+        : ""
+    }</div></section>`,
   compare: (doc) => {
     const tiers = doc.content.tiers;
     const rows = [...new Set(tiers.flatMap((t) => t.features))].slice(0, 8);
