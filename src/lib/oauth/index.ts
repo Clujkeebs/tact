@@ -92,22 +92,71 @@ export function registerClient(body: unknown, secret: string, now = Date.now()) 
   if (uris.length === 0 || uris.length > 8 || !uris.every(validRedirectUri)) {
     throw new OAuthError("invalid_redirect_uri", "redirect_uris must be 1 to 8 https, loopback or app-scheme URLs without a fragment.");
   }
-  const method = input.token_endpoint_auth_method;
-  if (method !== undefined && method !== "none") {
-    throw new OAuthError("invalid_client_metadata", "Only public clients are supported: use token_endpoint_auth_method \"none\" with PKCE.");
+  const method = input.token_endpoint_auth_method ?? "none";
+  if (typeof method !== "string" || !CLIENT_AUTH_METHODS.includes(method)) {
+    throw new OAuthError("invalid_client_metadata", `token_endpoint_auth_method must be one of: ${CLIENT_AUTH_METHODS.join(", ")}.`);
   }
   const name = typeof input.client_name === "string" && input.client_name.trim() ? input.client_name.trim().slice(0, 80) : "An MCP client";
   const client: OAuthClient = { name, redirect_uris: uris as string[], iat: Math.floor(now / 1000) };
+  const clientId = seal(CLIENT_PREFIX, client, secret);
   return {
-    client_id: seal(CLIENT_PREFIX, client, secret),
+    client_id: clientId,
     client_id_issued_at: client.iat,
+    // Clients that ask for a secret (Claude's connector, among others) get one; PKCE is required either way.
+    ...(method === "none" ? {} : { client_secret: clientSecretFor(clientId, secret), client_secret_expires_at: 0 }),
     client_name: name,
     redirect_uris: client.redirect_uris,
-    token_endpoint_auth_method: "none",
+    token_endpoint_auth_method: method,
     grant_types: ["authorization_code", "refresh_token"],
     response_types: ["code"],
     scope: SCOPE,
   };
+}
+
+/** Token endpoint auth methods accepted at registration. PKCE is required for all of them. */
+export const CLIENT_AUTH_METHODS = ["none", "client_secret_post", "client_secret_basic"];
+
+const SECRET_PREFIX = "tcs_";
+
+/** A client's secret is derived from its id, so nothing has to be stored to check it. */
+export function clientSecretFor(clientId: string, secret: string): string {
+  return `${SECRET_PREFIX}${mac(`client-secret:${clientId}`, secret)}`;
+}
+
+/**
+ * Client authentication at the token endpoint. A public client sends client_id
+ * in the form; a confidential one sends client_id and client_secret in the form
+ * (client_secret_post) or in an HTTP Basic header (client_secret_basic). Returns
+ * the form with client_id filled in from the header, or throws invalid_client
+ * when a secret is presented and does not match.
+ */
+export function authenticateClient(form: URLSearchParams, authorization: string | null, secret: string): URLSearchParams {
+  const out = new URLSearchParams(form);
+  let presented = out.get("client_secret");
+  if (authorization && /^basic\s/i.test(authorization)) {
+    let decoded = "";
+    try {
+      decoded = Buffer.from(authorization.replace(/^basic\s+/i, ""), "base64").toString("utf8");
+    } catch {
+      throw new OAuthError("invalid_client", "Unreadable Basic authorization header.", 401);
+    }
+    const colon = decoded.indexOf(":");
+    if (colon < 0) throw new OAuthError("invalid_client", "Unreadable Basic authorization header.", 401);
+    // RFC 6749 section 2.3.1: both parts are form-urlencoded before encoding.
+    const id = decodeURIComponent(decoded.slice(0, colon).replace(/\+/g, " "));
+    const headerSecret = decodeURIComponent(decoded.slice(colon + 1).replace(/\+/g, " "));
+    const formId = out.get("client_id");
+    if (formId && formId !== id) throw new OAuthError("invalid_client", "client_id in the form and the header differ.", 401);
+    out.set("client_id", id);
+    presented = headerSecret;
+  }
+  if (presented !== null && presented !== "") {
+    const id = out.get("client_id") ?? "";
+    if (!readClient(id, secret) || !safeEqual(presented, clientSecretFor(id, secret))) {
+      throw new OAuthError("invalid_client", "Client authentication failed.", 401);
+    }
+  }
+  return out;
 }
 
 export function readClient(clientId: unknown, secret: string): OAuthClient | null {
@@ -343,7 +392,7 @@ export function authorizationServerMetadata(base: string) {
     response_types_supported: ["code"],
     grant_types_supported: ["authorization_code", "refresh_token"],
     code_challenge_methods_supported: ["S256"],
-    token_endpoint_auth_methods_supported: ["none"],
+    token_endpoint_auth_methods_supported: CLIENT_AUTH_METHODS,
     scopes_supported: [SCOPE],
     service_documentation: `${base}/docs`,
   };

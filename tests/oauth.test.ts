@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   OAuthError,
+  authenticateClient,
+  clientSecretFor,
   consentToken,
   exchangeCode,
   issueCode,
@@ -59,7 +61,7 @@ describe("oauth clients", () => {
     const { client_id } = registerClient({ redirect_uris: [REDIRECT] }, SECRET);
     expect(() => parseAuthorize(request(`${client_id}x`), SECRET)).toThrow(OAuthError);
     expect(() => parseAuthorize(request(client_id, { redirect_uri: "https://evil.example/cb" }), SECRET)).toThrow(/return address/);
-    expect(() => registerClient({ redirect_uris: [REDIRECT], token_endpoint_auth_method: "client_secret_post" }, SECRET)).toThrow(OAuthError);
+    expect(() => registerClient({ redirect_uris: [REDIRECT], token_endpoint_auth_method: "private_key_jwt" }, SECRET)).toThrow(OAuthError);
   });
 
   it("requires PKCE with S256", () => {
@@ -129,5 +131,44 @@ describe("oauth tokens", () => {
     expect(await verifyAccessToken(s, tokens.access_token, SECRET)).toBeNull();
     const refresh = new URLSearchParams({ grant_type: "refresh_token", refresh_token: tokens.refresh_token });
     await expect(refreshTokens(s, refresh, SECRET)).rejects.toThrow(/removed/);
+  });
+});
+
+describe("clients that hold a secret (Claude's custom connector registers this way)", () => {
+  const CLAUDE = "https://claude.ai/api/mcp/auth_callback";
+
+  it.each(["client_secret_post", "client_secret_basic"])("registers %s and returns a secret", (method) => {
+    const registered = registerClient({ client_name: "Claude", redirect_uris: [CLAUDE], token_endpoint_auth_method: method }, SECRET);
+    expect(registered.token_endpoint_auth_method).toBe(method);
+    expect(registered).toMatchObject({ client_secret: clientSecretFor(registered.client_id, SECRET), client_secret_expires_at: 0 });
+  });
+
+  it("issues no secret to a public client", () => {
+    expect(registerClient({ redirect_uris: [CLAUDE] }, SECRET)).not.toHaveProperty("client_secret");
+  });
+
+  it("completes the code exchange with the secret in a Basic header", async () => {
+    const s = store();
+    const { client_id, form } = await connect(s);
+    form.delete("client_id");
+    const basic = `Basic ${Buffer.from(`${encodeURIComponent(client_id)}:${encodeURIComponent(clientSecretFor(client_id, SECRET))}`).toString("base64")}`;
+    const tokens = await exchangeCode(s, authenticateClient(form, basic, SECRET), SECRET);
+    expect(tokens.access_token).toMatch(/^tca_/);
+  });
+
+  it("completes the code exchange with the secret in the form", async () => {
+    const s = store();
+    const { client_id, form } = await connect(s);
+    form.set("client_secret", clientSecretFor(client_id, SECRET));
+    const tokens = await exchangeCode(s, authenticateClient(form, null, SECRET), SECRET);
+    expect(tokens.access_token).toMatch(/^tca_/);
+  });
+
+  it("refuses a wrong secret and a header that disagrees with the form", async () => {
+    const s = store();
+    const { client_id, form } = await connect(s);
+    expect(() => authenticateClient(new URLSearchParams({ ...Object.fromEntries(form), client_secret: "tcs_wrong" }), null, SECRET)).toThrow(/Client authentication failed/);
+    const other = `Basic ${Buffer.from(`someone-else:${clientSecretFor(client_id, SECRET)}`).toString("base64")}`;
+    expect(() => authenticateClient(form, other, SECRET)).toThrow(/differ/);
   });
 });

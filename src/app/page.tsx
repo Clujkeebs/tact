@@ -10,7 +10,6 @@ import { countWord, ordinalWord, RunCompare } from "@/components/run-compare";
 import { RunSheet } from "@/components/run-sheet";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
-import { TemplateWall } from "@/components/template-wall";
 import { FIRST_PROMPT } from "@/lib/activation";
 import { TRAP_SEEN } from "@/lib/agent/memory";
 import { stripeReadiness } from "@/lib/env";
@@ -24,7 +23,6 @@ import {
   softwareApplicationSchema,
   websiteSchema,
 } from "@/lib/seo";
-import { LIBRARY_SIZE } from "@/lib/templates/library";
 import { AUDIT_RULE_COUNT } from "@/lib/tools/audit-page";
 import { TOOL_LIST, type ToolName } from "@/lib/tools";
 import { activationSnippetsFor } from "@/lib/tools/examples";
@@ -422,19 +420,6 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="mt-20">
-            <div className="container-page flex flex-wrap items-end justify-between gap-4">
-              <h3 className="text-h3 text-ink">
-                {LIBRARY_SIZE.toLocaleString("en-US")} audited pages your agent can start from
-              </h3>
-              <Link href="/templates" className="inline-flex min-h-10 items-center text-small text-ink link-underline">
-                Browse the library
-              </Link>
-            </div>
-            <div className="wall-still mt-8">
-              <TemplateWall />
-            </div>
-          </div>
         </section>
 
         {/* 7. Install: connect, paste the first prompt, give it a task. */}

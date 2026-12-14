@@ -1,6 +1,6 @@
 import { clientIp, json, preflight } from "@/lib/api/http";
 import { sessionSecret } from "@/lib/env";
-import { OAuthError, exchangeCode, refreshTokens } from "@/lib/oauth";
+import { OAuthError, authenticateClient, exchangeCode, refreshTokens } from "@/lib/oauth";
 import { checkRateLimit } from "@/lib/ratelimit";
 import { getStore } from "@/lib/store";
 
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 const NO_STORE = { "Cache-Control": "no-store", Pragma: "no-cache" };
 
-/** Token endpoint: authorization_code (with PKCE) and refresh_token, for public clients. */
+/** Token endpoint: authorization_code (with PKCE) and refresh_token, for public and secret-holding clients. */
 export async function POST(request: Request) {
   const rate = checkRateLimit(`oauth-token:${clientIp(request)}`, 120, 60_000);
   if (!rate.allowed) {
@@ -33,6 +33,7 @@ export async function POST(request: Request) {
   }
 
   try {
+    form = authenticateClient(form, request.headers.get("authorization"), sessionSecret());
     const grantType = form.get("grant_type");
     if (grantType === "authorization_code") return json(await exchangeCode(getStore(), form, sessionSecret()), 200, NO_STORE);
     if (grantType === "refresh_token") return json(await refreshTokens(getStore(), form, sessionSecret()), 200, NO_STORE);
