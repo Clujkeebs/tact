@@ -87,10 +87,17 @@ describe("remix from a brief", () => {
     expect(html).not.toMatch(/SECRET|secret-hero|Orchard/);
   });
 
-  it("returns photograph briefs without a picture", () => {
+  it("returns photograph briefs for the business, with a labelled stand-in from the library", () => {
     const result = remixFromBrief(input);
     expect(result.doc.images?.hero?.prompt).toMatch(/Cluj Keebs/);
+    expect(result.doc.images?.hero?.src).toBe("/photos/devtools.webp");
+    expect(result.doc.images?.hero?.credit).toMatch(/Stand-in/);
+  });
+
+  it("leaves the picture empty when no library photograph fits", () => {
+    const result = remixFromBrief(RemixInput.parse({ business: { name: "Zorb", description: "Quantum widgets for llamas." } }));
     expect(result.doc.images?.hero?.src).toBeUndefined();
+    expect(result.doc.images?.hero?.prompt).toMatch(/Zorb/);
   });
 
   it("needs exactly one source", () => {

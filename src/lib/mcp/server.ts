@@ -288,7 +288,7 @@ function registerWorkspaceTools(server: McpServer, context: McpContext) {
         dropped,
         reference,
         image_briefs,
-        next: "If you have an image tool (an image model, Higgsfield, etc.), generate each image_briefs prompt, host the file at an https URL, and set it with update_project: {\"set\": {\"images.hero\": {\"src\": \"https://…\", \"alt\": \"…\"}}}. Without one, the page shows generated artwork in those places.",
+        next: "If you have an image tool (an image model, Higgsfield, etc.), generate each image_briefs prompt, host the file at an https URL, and set it with update_project: {\"set\": {\"images.hero\": {\"src\": \"https://…\", \"alt\": \"…\"}}}. Where a brief already has a src it is a stand-in from Tact's library (see its credit), so the page is not empty; replace it. Without any picture the page shows generated artwork in those places.",
       });
     }),
   );

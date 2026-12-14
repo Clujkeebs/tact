@@ -20,6 +20,8 @@ The template library used to be one layout in three colourways. It is now eight 
 
 ### Improved
 
+- A page built from a brief starts with the nearest photograph from Tact's library as a labelled stand-in, so it is never empty, and keeps a prompt written for your business to replace it. Pages with a photograph now share with it (og:image).
+- Photo-led pages no longer show an app window that a shop or a kitchen does not have. They carry a slow band of the brand's own promises in display type instead.
 - The home page moves: a load sequence in the hero and a drifting wall of real template pages. Motion stops for visitors who prefer reduced motion.
 - Every template now comes in eight art directions: Cinematic, Atelier, Editorial, Kinetic, Product, Poster, Organic and Blueprint. A direction changes the layout from the hero down, the graphics that lead the page and how it moves, so two takes on one page no longer look like recolours of each other. The library grows from 1,152 to 3,072 audited pages.
 - The home page showcase is now live: pick a brief, change the direction and the real page rebuilds in front of you. The library no longer lists several takes on one brand side by side.

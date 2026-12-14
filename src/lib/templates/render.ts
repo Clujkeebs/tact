@@ -1,5 +1,5 @@
 import { DIRECTIONS, type Direction } from "./directions";
-import { artPlate, esc, glyph, MARQUEE_CSS, MINI_CSS, PHOTO_CSS, photo, PLATE_CSS, WINDOW_CSS, windowMock, mini, withAssetBase } from "./parts";
+import { artPlate, esc, glyph, MARQUEE_CSS, MINI_CSS, PHOTO_CSS, imageFor, photo, PLATE_CSS, WINDOW_CSS, windowMock, marquee, mini, withAssetBase } from "./parts";
 import type { DirectionId, PageDoc, SectionId } from "./types";
 
 /**
@@ -139,6 +139,11 @@ ${PLATE_CSS}
 ${PHOTO_CSS}
 ${MARQUEE_CSS}
 ${dir(doc).css}
+.mq-band{padding-block:clamp(2.5rem,6vw,5rem);border-block:1px solid var(--border)}
+.mq-band .marquee{font-family:var(--font-heading);font-size:clamp(2.2rem,6.5vw,5.5rem);line-height:1;letter-spacing:-0.03em}
+.mq-band .marquee-track{animation-duration:46s}
+.mq-band li:nth-child(even){color:transparent;-webkit-text-stroke:1px color-mix(in srgb,var(--text) 55%,transparent)}
+.mq-band li span{margin:0 .5em;font-size:.45em}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto}}`;
 }
 
@@ -185,6 +190,10 @@ const SECTIONS: Record<SectionId, (doc: PageDoc) => string> = {
           .map((item, i) => `<div class="card"><p class="muted" style="font-size:.9rem">${esc(item.title)}</p>${mini((["line", "bars", "pulse"] as const)[i], i)}</div>`)
           .join("")}</div>`
       : windowMock(doc);
+    // Photo-led pages are for shops, studios and kitchens: an app window would be a prop.
+    // They get a slow band of the brand's own promises in display type instead.
+    if (directionOf(doc) === "cinematic" || directionOf(doc) === "atelier")
+      return `<section class="section mq-band" aria-label="${esc(doc.brand.name)} in short">${marquee(doc.content.features.map((item) => item.title))}</section>`;
     return `<section class="section rv" aria-label="Product preview"><div class="wrap">${inner}</div></section>`;
   },
   pricing: (doc) =>
@@ -296,6 +305,11 @@ export function renderPage(doc: PageDoc, options: { canonical?: string; assetBas
   const title = `${doc.brand.name} — ${doc.brand.tagline}`;
   const description = doc.content.subhead;
   const canonical = options.canonical ? `<link rel="canonical" href="${esc(options.canonical)}">` : "";
+  // A page with a photograph shares with it, and fetches it before the stylesheet is parsed.
+  const lead = imageFor(withAssetBase(doc, options.assetBase ?? ASSET_BASE), "hero");
+  const social = lead
+    ? `<meta property="og:image" content="${esc(lead.src!)}">\n<meta property="og:image:alt" content="${esc(lead.alt)}">\n<meta name="twitter:card" content="summary_large_image">\n${directionOf(doc) === "cinematic" ? `<link rel="preload" as="image" href="${esc(lead.src!)}" fetchpriority="high">\n` : ""}`
+    : "";
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -306,7 +320,7 @@ export function renderPage(doc: PageDoc, options: { canonical?: string; assetBas
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:type" content="website">
-${canonical}
+${social}${canonical}
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="${esc(doc.style.fonts.googleFontsUrl)}">
 <style>${css(doc)}</style>

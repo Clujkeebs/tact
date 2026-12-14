@@ -2,6 +2,7 @@ import * as cheerio from "cheerio";
 import { z } from "zod";
 import { safeFetchHtml } from "../fetch-safe";
 import { KIND_SECTIONS, styleFor } from "../templates/catalog";
+import { standInImages } from "../templates/photos";
 import type { Feature, PageContent, PageDoc, PageKind, SectionId } from "../templates/types";
 import { PageDocSchema } from "./patch";
 import { fetchReference, reorderSections, type ReferenceTraits } from "./reference";
@@ -121,6 +122,17 @@ function lookFor(input: Parsed, brand: string, ownColor: string | undefined, ref
 
 /** A photograph brief for the page, so an agent with an image tool can make the picture. */
 function imageBriefs(brand: string, about: string): NonNullable<PageDoc["images"]> {
+  const briefs = ownBriefs(brand, about);
+  // Until the real photographs exist, show the nearest library one: the prompt stays the business's own.
+  const standIn = standInImages(`${brand} ${about}`);
+  if (!standIn) return briefs;
+  return {
+    hero: { ...briefs.hero!, ...(standIn.hero ? { src: standIn.hero.src, alt: standIn.hero.alt, credit: standIn.hero.credit } : {}) },
+    detail: { ...briefs.detail!, ...(standIn.detail ? { src: standIn.detail.src, alt: standIn.detail.alt, credit: standIn.detail.credit } : {}) },
+  };
+}
+
+function ownBriefs(brand: string, about: string): NonNullable<PageDoc["images"]> {
   const subject = clean(about, 220) || brand;
   return {
     hero: { alt: `${brand}: ${clean(about, 120) || "hero photograph"}`.slice(0, 200), prompt: `Editorial photograph for the website of ${brand}. ${subject} Wide 16:9 landscape with calm space on the left for a headline. Natural light, shallow depth of field, photorealistic. No text, no logos, no watermarks.` },

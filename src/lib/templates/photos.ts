@@ -78,3 +78,46 @@ export function packImages(pack: string): PageDoc["images"] {
 }
 
 export const PHOTO_PACKS = Object.keys(HERO);
+
+/** Words that point a business at the nearest library photograph. First match wins, so order is specific to general. */
+const STAND_INS: [RegExp, string][] = [
+  [/\b(coffee|cafe|café|espresso|roast|tea\b|bakery|bake)/, "coffee"],
+  [/\b(restaurant|kitchen|dinner|menu|chef|bar\b|food|catering|pizza|bistro)/, "restaurant"],
+  [/\b(fashion|cloth|apparel|knit|wear|shoe|jewel|bags?\b|boutique)/, "fashion"],
+  [/\b(furniture|tables?\b|chair|wood|interior|home ?ware|decor|ceramic|craft)/, "furniture"],
+  [/\b(real estate|property|home|house|apartment|rent|mortgage|realt)/, "real-estate"],
+  [/\b(travel|trip|tour|hotel|holiday|flight|hostel|adventure)/, "travel"],
+  [/\b(yoga|wellness|meditat|spa|massage|skincare|beauty|salon|sleep)/, "wellness"],
+  [/\b(gym|fitness|coach|training|workout|sport|run|cycling)/, "fitness"],
+  [/\b(photo|portrait|wedding|video|film)/, "photography"],
+  [/\b(solar|energy|ev\b|battery|heat pump|electric)/, "energy"],
+  [/\b(clinic|doctor|dental|dentist|health|medical|therap|physio|vet)/, "clinic"],
+  [/\b(law\b|lawyer|legal|attorney|solicitor|contract)/, "legal"],
+  [/\b(account|bookkeep|tax|invoice|payroll)/, "accounting"],
+  [/\b(budget|bank|saving|invest|finance|money|insurance)/, "budgeting"],
+  [/\b(course|class(es)?\b|lesson|school|learn|tutor|bootcamp|education)/, "course"],
+  [/\b(podcast|audio|radio|music|show\b|newsletter)/, "podcast"],
+  [/\b(charity|non-?profit|donat|volunteer|community)/, "nonprofit"],
+  [/\b(recruit|hiring|talent|job|staffing|hr\b)/, "recruiting"],
+  [/\b(shipping|logistics|delivery|freight|warehouse|courier|fleet)/, "logistics"],
+  [/\b(security|privacy|compliance|password|encrypt)/, "security"],
+  [/\b(analytics|dashboard|metrics|data|report)/, "saas-analytics"],
+  [/\b(ai\b|assistant|chatbot|agent|llm|writing)/, "ai-assistant"],
+  [/\b(agency|studio|design|brand|creative|marketing)/, "studio"],
+  [/\b(developer|software|apps?\b|api\b|code|saas|keyboard|computer|tech|hardware|gaming)/, "devtools"],
+];
+
+/**
+ * The nearest library photograph for a business described in words, or
+ * undefined when nothing fits. It is a stand-in so a new page is not empty:
+ * the page keeps a prompt written for the real business, to replace it with.
+ */
+export function standInImages(about: string): PageDoc["images"] {
+  const text = about.toLowerCase();
+  const match = STAND_INS.find(([pattern]) => pattern.test(text));
+  if (!match) return undefined;
+  const images = packImages(match[1]);
+  if (!images) return undefined;
+  const mark = (image: PageImage | undefined): PageImage | undefined => (image ? { src: image.src, alt: image.alt, credit: "Stand-in from the Tact library; replace with your own" } : undefined);
+  return { hero: mark(images.hero), ...(images.detail ? { detail: mark(images.detail) } : {}) };
+}
