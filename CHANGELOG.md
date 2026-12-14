@@ -4,6 +4,21 @@
 
 Product changes to Tact, newest first. Also at /changelog and /changelog.xml.
 
+## 2026-12-15 — design_logo is now a coach: brief, review, then files
+
+Tact no longer pretends to be the logo designer. It briefs your agent on what to draw, checks the mark the agent sends back against nine gates, and builds the logo files around it.
+
+### Added
+
+- design_logo returns `brief`: notes on the name (length, initials, repeated letters, the shape of the first letter), three directions to draw, the clichés to avoid for the industry, and construction rules on a 64 grid with the colours to use.
+- Send the mark your agent drew as `mark_svg` and the response adds `review`: nine gates (square canvas, plain shapes, no live text, simplicity, flat colour, colour count, 3:1 contrast, stroke width at 16px, fill and centring), each pass or fail with the fix. The checks are read from the markup, so the same file always gets the same review.
+- A mark you send comes back first in `concepts` with every file built around it: lockups with the name outlined in the real typeface, a 512px app icon, a favicon and a one-colour version. Scripts, images, styles and external references are stripped first.
+
+### Improved
+
+- Tact's own concepts are now labelled as starting points and lead with the wordmark and monogram, which use real type, instead of a stock symbol. The response fields they had before are unchanged.
+- The logo page, the live demo, the brand-kit prompt and the mission step now follow the same loop: read the brief, draw, send it back, fix, then show a person.
+
 ## 2026-12-14 — Templates rebuilt: eight art directions, photography, and borrow-a-look
 
 The template library used to be one layout in three colourways. It is now eight art directions, two of them led by photography, and remix_site can rebuild your page in the look of a site you like.

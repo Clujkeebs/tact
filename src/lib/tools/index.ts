@@ -65,7 +65,7 @@ export const TOOL_NAMES = [
 
 export type ToolName = (typeof TOOL_NAMES)[number];
 
-export const TOOL_VERSION = "2026-12-14";
+export const TOOL_VERSION = "2026-12-15";
 
 export interface ToolContext {
   appUrl: string;
@@ -368,9 +368,9 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
   },
   design_logo: {
     name: "design_logo",
-    title: "Design logo concepts as SVG",
+    title: "Coach, review and package a logo",
     description:
-      "Return logo concepts for a brand as ready-to-ship SVG: a geometric symbol, monogram or wordmark, each with a mark, horizontal and stacked lockups, a 512px app icon, a favicon and a one-colour version. Colours and typeface come from the same engines as pick_colors and pick_fonts, every mark is contrast-checked against its background, and each concept includes usage rules and install paths. Use when a product has no logo, needs a favicon, or before make_creatives. Deterministic and cached.",
+      "Coach a logo instead of guessing one. Call it with the brand to get `brief`: what is particular about the name, three directions worth drawing, the clichés to avoid for that industry, construction rules (64 grid, stroke, radius, colours) and the gates a mark must pass. Draw the mark yourself as SVG and call again with `mark_svg`: Tact returns `review` (each gate, pass or fail, with the fix) and builds the files around your mark: horizontal and stacked lockups with the name outlined in the real typeface, a 512px app icon, a favicon and a one-colour version. `concepts` also holds Tact's own starting points (wordmark, monogram, a simple symbol) to react to. Colours and typeface come from the same engines as pick_colors and pick_fonts. Deterministic and cached.",
     inputSchema: DesignLogoInput,
     inputShape: DesignLogoShape,
     outputSchema: DesignLogoOutput,

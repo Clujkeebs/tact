@@ -121,9 +121,17 @@ export function ColorsResult({ data }: { data: ColorsData }) {
 /* -------------------------------------------------------------------- logo */
 
 export interface LogoData {
+  brief?: {
+    name_notes: string[];
+    directions: { id: string; title: string; idea: string }[];
+    avoid: string[];
+    construction: { view_box: string; stroke_px: number; corner_radius_px: number; colors: { mark: string; ink: string; paper: string } };
+  };
+  review?: { passes: boolean; score: number; checks: { id: string; rule: string; ok: boolean; detail: string }[] } | null;
   concepts?: {
     id: string;
     name: string;
+    kind?: string;
     rationale: string;
     colors: { primary: string; paper: string; ink: string };
     contrast: { mark_on_paper: number };
@@ -133,7 +141,121 @@ export interface LogoData {
   recommendation?: { concept_id: string };
 }
 
-export function LogoResult({ data, brand }: { data: LogoData; brand: string }) {
+/**
+ * Two marks a visitor can send in place of an agent: one drawn to the brief,
+ * one with the faults agents usually make, so the gates have something to catch.
+ */
+function sampleMarks(mark: string) {
+  return {
+    clean: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M8 56V32a24 24 0 0 1 24-24h24v16H32a8 8 0 0 0-8 8v24z" fill="${mark}"/><rect x="40" y="40" width="16" height="16" fill="${mark}"/></svg>`,
+    flawed: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 64"><defs><linearGradient id="g"><stop offset="0" stop-color="#ff7a59"/><stop offset="1" stop-color="#7a5cff"/></linearGradient></defs><circle cx="24" cy="24" r="14" fill="none" stroke="url(#g)" stroke-width="1"/><text x="46" y="30" font-family="Arial" font-size="18" fill="#bbbbbb">logo</text></svg>`,
+  };
+}
+
+function LogoCoach({ data, busy, onReview }: { data: LogoData; busy?: boolean; onReview?: (mark: string) => void }) {
+  const brief = data.brief;
+  const [draft, setDraft] = useState("");
+  if (!brief) return null;
+  const samples = sampleMarks(brief.construction.colors.mark);
+  const review = data.review;
+  const failed = review ? review.checks.filter((check) => !check.ok).length : 0;
+  return (
+    <div className="overflow-hidden rounded-card border border-line/40">
+      <div className="grid gap-px bg-line/30 md:grid-cols-2">
+        <div className="bg-surface/60 p-4">
+          <h3 className="text-sm text-ink">What Tact tells your agent to draw</h3>
+          <ol className="mt-3 space-y-3">
+            {brief.directions.map((direction) => (
+              <li key={direction.id}>
+                <p className="text-xs text-ink">{direction.title}</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-muted">{direction.idea}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div className="bg-surface/60 p-4">
+          <h3 className="text-sm text-ink">About the name</h3>
+          <ul className="mt-3 space-y-1.5">
+            {brief.name_notes.slice(0, 3).map((note) => (
+              <li key={note} className="text-xs leading-relaxed text-muted">
+                {note}
+              </li>
+            ))}
+          </ul>
+          <h3 className="mt-4 text-sm text-ink">What it rules out</h3>
+          <ul className="mt-2 space-y-1.5">
+            {brief.avoid.slice(0, 3).map((item) => (
+              <li key={item} className="text-xs leading-relaxed text-muted">
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      {onReview ? (
+        <div className="border-t border-line/30 bg-background/40 p-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="max-w-[52ch]">
+              <h3 className="text-sm text-ink">Then it checks what the agent drew</h3>
+              <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                Paste a mark as SVG, or send one of these two in your agent&rsquo;s place. Tact measures it against nine gates and
+                builds the logo files around it.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button type="button" disabled={busy} onClick={() => onReview(samples.clean)} className="rounded-full border border-line/50 px-3 py-1.5 text-xs text-ink transition hover:border-accent disabled:opacity-50">
+                Send a clean mark
+              </button>
+              <button type="button" disabled={busy} onClick={() => onReview(samples.flawed)} className="rounded-full border border-line/50 px-3 py-1.5 text-xs text-ink transition hover:border-accent disabled:opacity-50">
+                Send a flawed mark
+              </button>
+            </div>
+          </div>
+          <form
+            className="mt-3 flex flex-col gap-2 sm:flex-row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (draft.trim()) onReview(draft);
+            }}
+          >
+            <label className="sr-only" htmlFor="logo-mark-svg">
+              Your mark as SVG
+            </label>
+            <textarea
+              id="logo-mark-svg"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              rows={2}
+              spellCheck={false}
+              placeholder={'<svg viewBox="0 0 64 64">…</svg>'}
+              className="min-h-[44px] flex-1 rounded-control border border-line/50 bg-background/60 px-3 py-2 font-mono text-[11px] text-ink outline-none focus:border-accent"
+            />
+            <button type="submit" disabled={busy || draft.trim().length < 20} className="rounded-control border border-accent px-4 py-2 text-sm text-accent transition hover:bg-accent hover:text-accent-ink disabled:opacity-40">
+              Check my mark
+            </button>
+          </form>
+          {review ? (
+            <div className="mt-4" aria-live="polite">
+              <p className="text-sm text-ink">
+                {review.passes ? `Passes all ${review.checks.length} gates.` : `${failed} of ${review.checks.length} gates need a fix before a person sees this.`}
+              </p>
+              <ul className="mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-2">
+                {review.checks.map((check) => (
+                  <li key={check.id} className="flex gap-2 text-xs leading-relaxed">
+                    <span className={`mt-px shrink-0 font-mono text-[10px] uppercase tracking-wide ${check.ok ? "text-success" : "text-danger"}`}>{check.ok ? "Pass" : "Fix"}</span>
+                    <span className={check.ok ? "text-muted" : "text-ink"}>{check.detail}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function LogoResult({ data, brand, busy, onReview }: { data: LogoData; brand: string; busy?: boolean; onReview?: (mark: string) => void }) {
   const concepts = data.concepts ?? [];
   const [chosen, setChosen] = useState(0);
   const concept = concepts[Math.min(chosen, concepts.length - 1)];
@@ -142,6 +264,10 @@ export function LogoResult({ data, brand }: { data: LogoData; brand: string }) {
   const { paper, ink, primary } = concept.colors;
   return (
     <div className="space-y-3">
+      <LogoCoach data={data} busy={busy} onReview={onReview} />
+      <p className="pt-1 text-xs text-muted">
+        {concept.kind === "custom" ? "The files Tact built around the mark it was sent:" : "Tact\u2019s own starting points, for the agent to react to:"}
+      </p>
       {/* The chosen concept as a brand sheet: lockup, icon, one-colour and reversed. */}
       <div className="overflow-hidden rounded-card border border-line/40">
         <div className="grid gap-px bg-line/30 sm:grid-cols-3">
@@ -178,7 +304,7 @@ export function LogoResult({ data, brand }: { data: LogoData; brand: string }) {
             <p className="text-sm text-ink">
               {concept.name}
               {data.recommendation?.concept_id === concept.id ? (
-                <span className="ml-2 rounded-full border border-accent/50 px-2 py-0.5 text-[11px] text-accent">Recommended</span>
+                <span className="ml-2 rounded-full border border-accent/50 px-2 py-0.5 text-[11px] text-accent">{concept.kind === "custom" ? "Your mark" : "Start here"}</span>
               ) : null}
             </p>
             <p className="mt-0.5 text-xs leading-relaxed text-muted">{concept.rationale}</p>

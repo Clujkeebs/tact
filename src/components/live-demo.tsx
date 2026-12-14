@@ -19,7 +19,7 @@ import {
 import type { DemoTool } from "@/lib/demo-tools";
 
 const TABS: { tool: DemoTool; label: string; blurb: string }[] = [
-  { tool: "design_logo", label: "Logo", blurb: "Logo concepts with lockups, app icon and favicon." },
+  { tool: "design_logo", label: "Logo", blurb: "A logo brief for your agent, a check of the mark it draws, and the files built around it." },
   { tool: "make_creatives", label: "Creatives", blurb: "Social and ad images at each placement's exact size." },
   { tool: "pick_fonts", label: "Fonts", blurb: "A Google Fonts pairing and type scale." },
   { tool: "pick_colors", label: "Colour", blurb: "A WCAG-checked palette with roles." },
@@ -57,19 +57,21 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
   const [cta, setCta] = useState("Start free");
   const [url, setUrl] = useState("https://example.com");
   const [view, setView] = useState<"preview" | "json">("preview");
+  // The mark a visitor (standing in for their agent) sends back for review.
+  const [markSvg, setMarkSvg] = useState("");
   const [loading, setLoading] = useState(false);
   const [responses, setResponses] = useState<Partial<Record<DemoTool, DemoResponse>>>({});
   const [error, setError] = useState<string | null>(null);
   const response = responses[tool] ?? null;
 
-  function body(): Record<string, unknown> {
+  function body(mark: string = markSvg): Record<string, unknown> {
     switch (tool) {
       case "pick_fonts":
         return { vibe, industry, use_case: "landing", count: 1 };
       case "pick_colors":
         return { brand, mood: vibe, industry, scheme: "dark", count: 1 };
       case "design_logo":
-        return { brand, industry, vibe, scheme: "light", count: 3 };
+        return { brand, industry, vibe, scheme: "light", count: 3, ...(mark.trim() ? { mark_svg: mark.trim() } : {}) };
       case "make_creatives":
         return {
           product: brand,
@@ -124,15 +126,16 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function run(event?: React.FormEvent) {
+  async function run(event?: React.FormEvent, mark?: string) {
     event?.preventDefault();
+    if (mark !== undefined) setMarkSvg(mark);
     setLoading(true);
     setError(null);
     try {
       const res = await fetch(`/api/demo/${tool}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body()),
+        body: JSON.stringify(body(mark)),
       });
       const payload = (await res.json()) as DemoResponse;
       if (!res.ok) {
@@ -288,7 +291,7 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
             ) : tool === "pick_colors" ? (
               <ColorsResult data={response.data as ColorsData} />
             ) : tool === "design_logo" ? (
-              <LogoResult data={response.data as LogoData} brand={brand} />
+              <LogoResult data={response.data as LogoData} brand={brand} busy={loading} onReview={(mark) => void run(undefined, mark)} />
             ) : tool === "make_creatives" ? (
               <CreativesResult data={response.data as CreativesData} />
             ) : (

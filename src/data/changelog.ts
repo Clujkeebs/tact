@@ -16,6 +16,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-15",
+    title: "design_logo is now a coach: brief, review, then files",
+    summary:
+      "Tact no longer pretends to be the logo designer. It briefs your agent on what to draw, checks the mark the agent sends back against nine gates, and builds the logo files around it.",
+    changes: [
+      { kind: "added", text: "design_logo returns `brief`: notes on the name (length, initials, repeated letters, the shape of the first letter), three directions to draw, the clichés to avoid for the industry, and construction rules on a 64 grid with the colours to use." },
+      { kind: "added", text: "Send the mark your agent drew as `mark_svg` and the response adds `review`: nine gates (square canvas, plain shapes, no live text, simplicity, flat colour, colour count, 3:1 contrast, stroke width at 16px, fill and centring), each pass or fail with the fix. The checks are read from the markup, so the same file always gets the same review." },
+      { kind: "added", text: "A mark you send comes back first in `concepts` with every file built around it: lockups with the name outlined in the real typeface, a 512px app icon, a favicon and a one-colour version. Scripts, images, styles and external references are stripped first." },
+      { kind: "improved", text: "Tact's own concepts are now labelled as starting points and lead with the wordmark and monogram, which use real type, instead of a stock symbol. The response fields they had before are unchanged." },
+      { kind: "improved", text: "The logo page, the live demo, the brand-kit prompt and the mission step now follow the same loop: read the brief, draw, send it back, fix, then show a person." },
+    ],
+  },
+  {
     date: "2026-12-14",
     title: "Templates rebuilt: eight art directions, photography, and borrow-a-look",
     summary:

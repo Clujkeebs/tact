@@ -81,8 +81,8 @@ const TOOL_META = {
   },
   design_logo: {
     verb: "Logo",
-    blurb: "Logo concepts as SVG — symbol, monogram or wordmark — with lockups, app icon, favicon and usage rules.",
-    sample: '"symbol": "stack"',
+    blurb: "A logo brief your agent draws from, nine gates its mark has to pass, and the lockups, app icon and favicon built around it.",
+    sample: '"review": { "passes": true }',
   },
   make_creatives: {
     verb: "Creatives",
@@ -547,7 +547,7 @@ export default function HomePage() {
                 <p className="eyebrow">Live demo</p>
                 <h2 className="mt-4 text-h2 text-ink">Real output, not a screenshot.</h2>
                 <p className="mt-5 text-body leading-relaxed text-muted">
-                  Design a logo, make ad creatives, pick type and colour, or audit a live page. Every tab runs the same
+                  Get a logo brief and have a mark checked, make ad creatives, pick type and colour, or audit a live page. Every tab runs the same
                   handler, schema and cache the paid API uses — and downloads the real files.
                 </p>
               </div>

@@ -378,11 +378,13 @@ export const PROMPTS: WorkflowPrompt[] = [
         section(
           "Steps",
           [
-            `Call design_logo with brand "${brandName}", vibe "${vibe}"${clean(args.industry) ? `, industry "${clean(args.industry)}"` : ""}${color ? `, base_color "${color}"` : ""} and count 3. Show the user every concept (render the horizontal SVGs) and ask which one to use.`,
+            `Call design_logo with brand "${brandName}", vibe "${vibe}"${clean(args.industry) ? `, industry "${clean(args.industry)}"` : ""}${color ? `, base_color "${color}"` : ""} and count 3. Read \`brief\`: the name notes, the three directions and the list to avoid.`,
+            "Draw one mark yourself as SVG on the 64 grid in `brief.construction`, following one direction. Call design_logo again with the same inputs plus mark_svg. Apply `review.fixes` and resend until `review.passes` is true.",
+            "Show the user your mark beside the starting concepts (render the horizontal SVGs) and ask which one to use.",
             "Write the chosen concept's files to the paths in `install.files` and add `install.head` to the document head. Rasterise icon-512.svg to PNG for apple-touch-icon.",
             `Call pick_colors with brand "${brandName}" and mood "${vibe}"${color ? `, base_color "${color}"` : ""}.`,
             `Call pick_fonts with vibe "${vibe}". Write both tools' CSS variables and Tailwind config as the site's tokens.`,
-            `Call make_creatives with product "${brandName}", a headline the user approves, formats ["og"] and logo_symbol set to the chosen concept's symbol; save the Open Graph image as the site's social card.`,
+            `Call make_creatives with product "${brandName}", a headline the user approves, formats ["og"] and logo_symbol set to the chosen concept's symbol when it is one of Tact's; save the Open Graph image as the site's social card.`,
             "Add a /brand page (or a section in the README) with the mark, colours, type and the concept's do and don't rules.",
           ],
           true,
@@ -390,7 +392,7 @@ export const PROMPTS: WorkflowPrompt[] = [
         "",
         section("Definition of done", [
           "The favicon, app icon and header logo come from the same concept, and the browser tab shows the new favicon.",
-          "The mark meets 3:1 contrast on the site background (design_logo reports it).",
+          "The chosen mark passes every gate in design_logo's review, including 3:1 contrast on the site background.",
           "Link previews show the new Open Graph image.",
         ]),
         "",

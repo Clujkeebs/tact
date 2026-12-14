@@ -16,6 +16,8 @@ import {
   type LettermarkStyle,
   type SymbolName,
 } from "./logo-symbols";
+import { logoBrief } from "./logo-brief";
+import { reviewMark, type ReviewedMark } from "./logo-review";
 import { outlineSvg, outlineText } from "./logo-type";
 import { escapeXml, hashString, initials, n, svgDoc, textWidth } from "./svg";
 
@@ -24,14 +26,20 @@ type Output = z.infer<typeof DesignLogoOutput>;
 type Concept = Output["concepts"][number];
 
 /**
- * design_logo — logo concepts as ready-to-ship SVG.
+ * design_logo — a logo brief, a review, and the files.
  *
- * Deterministic: the brand name, industry and vibe pick the symbols, the same
- * engines as pick_fonts and pick_colors pick the typeface and colours (so the
- * logo matches a design_page spec for the same brief), and every mark is
- * contrast-checked against the background it will sit on. Each concept comes
- * with the full set of files a product needs: mark, horizontal and stacked
- * lockups, an app icon, a favicon and a one-colour version.
+ * Tact coaches; the agent draws. The first call returns `brief`: what is
+ * particular about the name, three directions, the clichés to avoid, the
+ * construction rules and the gates. The agent draws a mark and calls again
+ * with `mark_svg`; Tact checks it (`review`) and builds the full file set
+ * around it: lockups with the name outlined in the real typeface, an app
+ * icon, a favicon and a one-colour version.
+ *
+ * The built-in concepts stay as starting points. They lead with what Tact can
+ * do properly (the name in a real typeface, a constructed initial) and put
+ * the stock symbols last. Deterministic throughout: the same engines as
+ * pick_fonts and pick_colors choose the typeface and colours, so the logo
+ * matches a design_page spec for the same brief.
  */
 
 const DEFAULT_VIBE = "modern, clear, confident";
@@ -43,6 +51,8 @@ interface Plan {
   kind: Concept["kind"];
   symbol: Concept["symbol"];
   treatment?: Treatment;
+  /** The agent's own reviewed mark, for kind "custom". */
+  custom?: ReviewedMark;
 }
 
 const SOFT_WORDS = ["warm", "friendly", "playful", "calm", "soft", "wellness", "organic", "bright", "gentle", "kind", "cosy", "cozy"];
@@ -81,7 +91,7 @@ function planConcepts(input: Input): Plan[] {
         ? [...monograms, ...symbols]
         : input.style === "wordmark"
           ? [wordmark, monograms[0], ...symbols]
-          : [symbols[0], monograms[0], symbols[1], wordmark, symbols[2]];
+          : [wordmark, monograms[0], symbols[0], symbols[1]];
   return order.slice(0, input.count);
 }
 
@@ -114,7 +124,8 @@ function fontFor(input: Input) {
 }
 
 /** The mark on a transparent ground: `color` draws it, `ground` is what shows through a tile. */
-function markBody(plan: Plan, input: Input, color: string, ground: string, font: ReturnType<typeof fontFor>): string {
+function markBody(plan: Plan, input: Input, color: string, ground: string, font: ReturnType<typeof fontFor>, mono = false): string {
+  if (plan.custom) return plan.custom.body(mono ? color : undefined, ground);
   if (plan.kind === "symbol") return drawSymbol(plan.symbol as SymbolName, color);
   const letters = plan.kind === "wordmark" ? initials(input.brand).slice(0, 1) : initials(input.brand);
   if (plan.treatment && plan.treatment !== "type") return drawLettermark(letters[0], plan.treatment, color, ground, isSoft(input));
@@ -123,7 +134,8 @@ function markBody(plan: Plan, input: Input, color: string, ground: string, font:
 }
 
 /** The mark alone in one colour, for sitting on a filled tile (app icon, favicon). */
-function markOnTile(plan: Plan, input: Input, color: string, font: ReturnType<typeof fontFor>): string {
+function markOnTile(plan: Plan, input: Input, color: string, font: ReturnType<typeof fontFor>, tile: string): string {
+  if (plan.custom) return plan.custom.body(color, tile);
   if (plan.kind === "symbol") return drawSymbol(plan.symbol as SymbolName, color);
   const letters = plan.kind === "wordmark" ? initials(input.brand).slice(0, 1) : initials(input.brand);
   if (plan.treatment && plan.treatment !== "type") return drawLettermark(letters[0], "line", color, color, isSoft(input));
@@ -166,7 +178,7 @@ function buildSvgs(input: Input, plan: Plan, colors: ReturnType<typeof colorsFor
   const { primary, ink, paper } = colors;
   const brand = input.brand;
   const mark = markBody(plan, input, primary, paper, font);
-  const monoMark = markBody(plan, input, ink, paper, font);
+  const monoMark = markBody(plan, input, ink, paper, font, true);
 
   // Horizontal lockup: 64px mark, then the name with its capitals centred on the mark.
   const pad = 16;
@@ -205,7 +217,7 @@ function buildSvgs(input: Input, plan: Plan, colors: ReturnType<typeof colorsFor
 
   // App icon and favicon: the mark in the background colour on a tile of the
   // brand colour, which keeps the silhouette legible in tabs and on home screens.
-  const onTile = markOnTile(plan, input, paper, font);
+  const onTile = markOnTile(plan, input, paper, font, primary);
   const tile = (size: number, radius: number, inset: number) =>
     svgDoc(
       size,
@@ -232,6 +244,7 @@ const TREATMENT_NOTES: Record<Treatment, string> = {
 };
 
 function conceptName(plan: Plan, brand: string): string {
+  if (plan.kind === "custom") return `Your mark for ${brand}`;
   if (plan.kind === "monogram") {
     const letters = initials(brand);
     return plan.treatment && plan.treatment !== "type" ? `${letters[0]} lettermark, ${plan.treatment}` : `${letters} monogram`;
@@ -243,6 +256,9 @@ function conceptName(plan: Plan, brand: string): string {
 
 function rationaleFor(plan: Plan, input: Input, colors: ReturnType<typeof colorsFor>, font: ReturnType<typeof fontFor>): string {
   const type = `${font.family} ${font.weight}`;
+  if (plan.kind === "custom") {
+    return `The mark you drew, cleaned to plain geometry and fitted to a 64 grid, with the name outlined in ${type}. The app icon and favicon use it in ${colors.paper} on ${colors.primary}.`;
+  }
   if (plan.kind === "monogram") {
     const letters = initials(input.brand);
     return plan.treatment && plan.treatment !== "type"
@@ -262,37 +278,96 @@ function rationaleFor(plan: Plan, input: Input, colors: ReturnType<typeof colors
 export function designLogo(input: Input): Output {
   const colors = colorsFor(input);
   const font = fontFor(input);
-  const markContrast = Math.round(contrastRatio(colors.primary, colors.paper) * 100) / 100;
   const inkContrast = Math.round(contrastRatio(colors.ink, colors.paper) * 100) / 100;
+  const ratio = (color: string) => Math.round(contrastRatio(color, colors.paper) * 100) / 100;
 
-  const concepts: Concept[] = planConcepts(input).map((plan, index) => ({
-    id: `${plan.kind}-${plan.treatment ?? plan.symbol}-${index + 1}`,
-    name: conceptName(plan, input.brand),
-    kind: plan.kind,
-    symbol: plan.symbol,
-    rationale: rationaleFor(plan, input, colors, font),
-    colors: { primary: colors.primary, secondary: colors.secondary, ink: colors.ink, paper: colors.paper },
-    font: { family: font.family, weight: font.weight, letter_spacing_em: font.letter_spacing_em, google_fonts_url: font.google_fonts_url },
-    contrast: { mark_on_paper: markContrast, ink_on_paper: inkContrast, passes: markContrast >= 3 && inkContrast >= 4.5 },
-    svg: buildSvgs(input, plan, colors, font),
-    usage: {
-      min_size_px: { mark: plan.kind === "symbol" ? 16 : 20, horizontal: 96 },
-      clear_space: "Keep space equal to half the mark's height on every side.",
-      do: [
-        `Use the horizontal lockup in headers and the mark alone where space is square (avatars, favicons).`,
-        `Use the one-colour version on photos or busy backgrounds, in ${colors.ink} or white.`,
-        `The name is already converted to outlines in ${font.family}, so the files look the same with or without the font installed.`,
-      ],
-      dont: [
-        "Don't stretch, rotate or recolour the mark outside the palette.",
-        "Don't place the full-colour mark on a background below 3:1 contrast.",
-        "Don't add effects (shadows, gradients, outlines) to the mark, and don't swap its tints for a second colour.",
-      ],
-    },
-  }));
+  // The agent's own mark, if it sent one: reviewed, cleaned, and first in the set.
+  const reviewed = input.mark_svg ? reviewMark(input.mark_svg, colors) : null;
+  const starters = planConcepts(reviewed?.mark ? { ...input, count: Math.max(1, input.count - 1) } : input);
+  const custom: Plan | null = reviewed?.mark ? { kind: "custom", symbol: "custom", custom: reviewed.mark } : null;
+  const plans: Plan[] = custom ? [custom, ...starters].slice(0, input.count) : starters;
 
-  const recommended = concepts[0];
+  const concepts: Concept[] = plans.map((plan, index) => {
+    // A custom mark keeps its own lead colour for icons when that colour is legible on the background.
+    const own = plan.custom?.colors.find((color) => ratio(color) >= 3);
+    const palette = own ? { ...colors, primary: own } : colors;
+    const markContrast = ratio(palette.primary);
+    return {
+      id: `${plan.kind}-${plan.treatment ?? plan.symbol}-${index + 1}`,
+      name: conceptName(plan, input.brand),
+      kind: plan.kind,
+      symbol: plan.symbol,
+      rationale: rationaleFor(plan, input, palette, font),
+      colors: { primary: palette.primary, secondary: palette.secondary, ink: palette.ink, paper: palette.paper },
+      font: { family: font.family, weight: font.weight, letter_spacing_em: font.letter_spacing_em, google_fonts_url: font.google_fonts_url },
+      contrast: { mark_on_paper: markContrast, ink_on_paper: inkContrast, passes: markContrast >= 3 && inkContrast >= 4.5 },
+      svg: buildSvgs(input, plan, palette, font),
+      usage: {
+        min_size_px: { mark: plan.kind === "symbol" || plan.kind === "custom" ? 16 : 20, horizontal: 96 },
+        clear_space: "Keep space equal to half the mark's height on every side.",
+        do: [
+          `Use the horizontal lockup in headers and the mark alone where space is square (avatars, favicons).`,
+          `Use the one-colour version on photos or busy backgrounds, in ${palette.ink} or white.`,
+          `The name is already converted to outlines in ${font.family}, so the files look the same with or without the font installed.`,
+        ],
+        dont: [
+          "Don't stretch, rotate or recolour the mark outside the palette.",
+          "Don't place the full-colour mark on a background below 3:1 contrast.",
+          "Don't add effects (shadows, gradients, outlines) to the mark, and don't swap its tints for a second colour.",
+        ],
+      },
+    };
+  });
+
+  const brief = logoBrief({
+    brand: input.brand,
+    industry: input.industry,
+    vibe: input.vibe ?? DEFAULT_VIBE,
+    paper: colors.paper,
+    primary: colors.primary,
+    ink: colors.ink,
+    fontFamily: font.family,
+  });
+  const review = reviewed ? { passes: reviewed.passes, score: reviewed.score, checks: reviewed.checks, fixes: reviewed.fixes } : null;
+  const lead = concepts[0];
+
+  const recommendation = !review
+    ? {
+        concept_id: lead.id,
+        why: `Draw your own mark from \`brief\` and send it back as mark_svg: a mark made for "${input.brand}" will beat any stock shape. Until then, ${lead.name} is the safest starting point because it relies on the name and the typeface, not on a generic symbol.`,
+      }
+    : review.passes
+      ? { concept_id: lead.id, why: `Your mark passes all ${review.checks.length} gates and stays legible from a 16px favicon to a 512px app icon. Show it to the user next to the starting points and let them choose.` }
+      : {
+          concept_id: lead.id,
+          why: reviewed?.mark
+            ? `Your mark passes ${review.checks.filter((check) => check.ok).length} of ${review.checks.length} gates. Apply \`review.fixes\` and send it again before showing it to the user.`
+            : `Your mark could not be used. Apply \`review.fixes\` and send it again; the concepts below are Tact's starting points.`,
+        };
+
+  const next = !review
+    ? [
+        "Read `brief.name_notes` and `brief.directions`, pick one direction, and draw the mark as SVG on the 64 grid in `brief.construction`.",
+        "Call design_logo again with the same inputs plus `mark_svg`. Fix whatever `review.fixes` lists and resend until `review.passes` is true.",
+        "Show the user your mark beside the starting concepts and let them choose before writing files.",
+        "Write the chosen SVGs to the paths in `install.files` and add `install.head` to the document head.",
+      ]
+    : review.passes
+      ? [
+          "Show the user your mark (concepts[0]) beside the starting concepts and let them choose before writing files.",
+          "Write the chosen SVGs to the paths in `install.files` and add `install.head` to the document head.",
+          "Rasterise icon-512.svg to PNG for apple-touch-icon and app stores (resvg, Sharp or a headless browser).",
+          "Call make_creatives with the same vibe to put the brand on social and ad images.",
+        ]
+      : [
+          "Apply every item in `review.fixes` to your SVG and call design_logo again with the corrected `mark_svg`.",
+          "If the idea itself fails the simplicity gate, go back to `brief.directions` and try a different one instead of trimming detail.",
+          "Do not show the user a mark that fails a gate.",
+        ];
+
   return {
+    brief,
+    review,
     query: {
       brand: input.brand,
       industry: input.industry ?? null,
@@ -301,10 +376,7 @@ export function designLogo(input: Input): Output {
       scheme: input.scheme,
     },
     concepts,
-    recommendation: {
-      concept_id: recommended.id,
-      why: `${recommended.name} scores highest for the brief and stays legible from a 16px favicon to a 512px app icon.`,
-    },
+    recommendation,
     install: {
       files: [
         { path: "public/logo.svg", from: "concepts[i].svg.horizontal" },
@@ -314,11 +386,6 @@ export function designLogo(input: Input): Output {
       ],
       head: '<link rel="icon" href="/favicon.svg" type="image/svg+xml" />\n<link rel="apple-touch-icon" href="/icon-512.png" />',
     },
-    next: [
-      "Show the user every concept and let them choose before writing files.",
-      "Write the chosen SVGs to the paths in `install.files` and add `install.head` to the document head.",
-      "Rasterise icon-512.svg to PNG for apple-touch-icon and app stores (resvg, Sharp or a headless browser).",
-      "Call make_creatives with the same vibe and `logo_symbol` to put the mark on social and ad images.",
-    ],
+    next,
   };
 }

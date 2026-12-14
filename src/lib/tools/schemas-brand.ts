@@ -41,6 +41,16 @@ export const DesignLogoShape = {
   tagline: z.string().trim().max(60).optional().describe("Optional line under the stacked lockup"),
   scheme: z.enum(["light", "dark"]).default("light").describe("The background the logo mostly sits on"),
   count: z.number().int().min(1).max(4).default(3).describe("How many concepts to return"),
+  mark_svg: z
+    .string()
+    .trim()
+    .min(20)
+    .max(20_000)
+    .refine((value) => /<svg[\s>]/i.test(value), "mark_svg must be one complete <svg> element")
+    .optional()
+    .describe(
+      "A mark you drew from `brief`, as one <svg> element (square viewBox, flat colour, paths only). Tact checks it against the gates, returns `review`, and builds every logo file around it",
+    ),
 };
 export const DesignLogoInput = z.object(DesignLogoShape);
 
@@ -53,7 +63,36 @@ const LogoSvgSet = z.object({
   mono: z.string(),
 });
 
+const LogoBrief = z.object({
+  summary: z.string(),
+  name_notes: z.array(z.string()),
+  directions: z.array(z.object({ id: z.string(), title: z.string(), idea: z.string(), how_to_draw: z.array(z.string()) })),
+  avoid: z.array(z.string()),
+  construction: z.object({
+    view_box: z.string(),
+    grid_px: z.number(),
+    stroke_px: z.number(),
+    corner_radius_px: z.number(),
+    line_cap: z.enum(["butt", "round"]),
+    safe_area: z.string(),
+    max_shapes: z.number(),
+    max_colors: z.number(),
+    colors: z.object({ mark: z.string(), ink: z.string(), paper: z.string() }),
+  }),
+  gates: z.array(z.object({ id: z.string(), rule: z.string() })),
+  submit: z.string(),
+});
+
+const LogoReview = z.object({
+  passes: z.boolean(),
+  score: z.number(),
+  checks: z.array(z.object({ id: z.string(), rule: z.string(), ok: z.boolean(), detail: z.string() })),
+  fixes: z.array(z.string()),
+});
+
 export const DesignLogoOutput = z.object({
+  brief: LogoBrief,
+  review: LogoReview.nullable(),
   query: z.object({
     brand: z.string(),
     industry: z.string().nullable(),
@@ -66,8 +105,8 @@ export const DesignLogoOutput = z.object({
       z.object({
         id: z.string(),
         name: z.string(),
-        kind: z.enum(["symbol", "monogram", "wordmark"]),
-        symbol: z.enum(LOGO_SYMBOLS),
+        kind: z.enum(["custom", "symbol", "monogram", "wordmark"]),
+        symbol: z.enum([...LOGO_SYMBOLS, "custom"]),
         rationale: z.string(),
         colors: z.object({ primary: z.string(), secondary: z.string(), ink: z.string(), paper: z.string() }),
         font: z.object({ family: z.string(), weight: z.number(), letter_spacing_em: z.number(), google_fonts_url: z.string() }),

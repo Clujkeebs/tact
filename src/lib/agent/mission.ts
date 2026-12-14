@@ -199,11 +199,11 @@ const PLANS: Record<MissionKind, StepTemplate[]> = {
     },
     {
       id: "logo",
-      do: "Call design_logo with the name and mood and pick the variant that reads at 16px.",
+      do: "Call design_logo with the name and mood, draw a mark from its brief, and send it back as mark_svg until the review passes.",
       tools: ["design_logo"],
-      check: "The logo is legible as a favicon.",
+      check: "design_logo review passes every gate and the logo is legible as a favicon.",
       skills: ["brand.logo"],
-      fallback: "Use a wordmark in the heading font until a custom mark is made.",
+      fallback: "Use the wordmark concept design_logo returns until a custom mark is made.",
     },
     {
       id: "creatives",

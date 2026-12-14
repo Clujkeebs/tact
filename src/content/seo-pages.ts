@@ -377,62 +377,72 @@ export const SEO_PAGES: SeoPage[] = [
   },
   {
     slug: "logo-maker",
-    label: "Logo maker",
-    title: "Logo maker for developers and AI agents — SVG",
+    label: "Logo coach",
+    title: "Logo coach for AI agents — brief, review and SVG files",
     description:
-      "Generate logo concepts as clean SVG: a symbol, monogram or wordmark with lockups, a 512px app icon and a favicon. Contrast-checked, with usage rules.",
-    h1: "A logo maker that ships files, not mood boards",
-    eyebrow: "Free generator · design_logo",
+      "Tact briefs your coding agent on the logo, checks the mark it draws against nine gates, and builds the lockups, app icon and favicon around it as SVG.",
+    h1: "Your agent draws the logo. Tact makes sure it is a good one.",
+    eyebrow: "Free tool · design_logo",
     intro:
-      "Give it the name, the industry and a few words for the feel. It returns logo concepts as real SVG files — mark, horizontal and stacked lockups, app icon, favicon and a one-colour version — in the same colours and type your agent uses for the rest of the page.",
+      "A generator hands every brand the same stock shapes. Tact works the other way round: it tells your agent what is worth drawing for this name and this business, measures what comes back, and then does the parts that need real tooling: the name outlined in the actual typeface, the lockups, the app icon and the favicon.",
     tool: "design_logo",
     output: {
-      title: "What one call returns",
+      title: "What the two calls return",
       bullets: [
-        "Up to four concepts: geometric symbols, a monogram and a wordmark",
-        "Six SVG files per concept: mark, horizontal, stacked, 512px app icon, favicon, one-colour",
-        "Colours from the same engine as the palette generator, with the mark checked at 3:1 against its background",
-        "A typeface from the font pairing engine, with weight and letter spacing",
-        "Usage rules: minimum sizes, clear space, do and don't",
-        "Install paths and the <head> tags for favicon and touch icon",
+        "A brief: notes on the name, three directions to draw, and the clichés to avoid for the industry",
+        "Construction rules: a 64 grid, stroke width, corner radius and the colours to use",
+        "A review of the mark your agent sends back: nine gates, each pass or fail, with the fix",
+        "Six SVG files built around that mark: mark, horizontal, stacked, 512px app icon, favicon, one-colour",
+        "The name converted to outlines in a typeface from the font pairing engine",
+        "Starting points from Tact (wordmark, monogram, a simple symbol) to react to, plus install paths and <head> tags",
       ],
     },
     example: {
-      title: "POST /api/v1/design_logo · trimmed response",
+      title: "POST /api/v1/design_logo with mark_svg · trimmed response",
       code: `{
+  "brief": {
+    "directions": [{ "title": "An idea from the business", "idea": "A text cursor doing the job of one stroke of the initial." }],
+    "avoid": ["Angle brackets </>: the first thing everyone in this field draws."],
+    "construction": { "view_box": "0 0 64 64", "stroke_px": 6, "colors": { "mark": "#D8F45C", "paper": "#0A0B0C" } }
+  },
+  "review": {
+    "passes": false,
+    "checks": [
+      { "id": "stroke", "ok": false, "detail": "Thinnest stroke is 0.25px at 16px and will vanish in a browser tab. Make it at least 4 units wide." },
+      { "id": "contrast", "ok": true, "detail": "Every colour is at least 3:1 on #0A0B0C." }
+    ]
+  },
   "concepts": [{
-    "name": "Bracket mark",
-    "kind": "symbol",
-    "rationale": "Code brackets around a point — software with a centre, chosen for developer, api.",
-    "colors": { "primary": "#D8F45C", "ink": "#F3F4EF", "paper": "#0A0B0C" },
-    "contrast": { "mark_on_paper": 15.8, "ink_on_paper": 17.4, "passes": true },
-    "svg": {
-      "mark": "<svg … viewBox=\\"0 0 64 64\\">…</svg>",
-      "horizontal": "<svg …>…Forge</text></svg>",
-      "favicon": "<svg width=\\"32\\" height=\\"32\\" …>…</svg>"
-    }
-  }],
-  "install": { "head": "<link rel=\\"icon\\" href=\\"/favicon.svg\\" type=\\"image/svg+xml\\" />" }
+    "kind": "custom",
+    "svg": { "horizontal": "<svg …>…</svg>", "app_icon": "<svg width=\\"512\\" …>…</svg>", "favicon": "<svg width=\\"32\\" …>…</svg>" }
+  }]
 }`,
     },
     sections: [
       {
-        heading: "Simple marks survive small sizes",
+        heading: "Why a coach and not a generator",
         paragraphs: [
-          "Most logos are seen at 16 to 64 pixels: a browser tab, an avatar, a home-screen icon. Detailed illustrations turn to mush there. The symbols are built from a few bold shapes on a 64-pixel grid, so they still read as a favicon, and every concept ships its own favicon and app icon rather than leaving the agent to shrink the full lockup.",
-          "The symbol is chosen from the brief, not at random: brackets and tiles for developer tools, rising bars for analytics and finance, a leaf or wave for wellness. Ties are broken by the brand name, so the same brief always returns the same set.",
+          "A logo is the one asset that has to belong to a single company. A tool that picks from a fixed set of symbols gives a coffee roaster and a keyboard shop the same leaf or the same bracket. A coding agent can draw something specific; what it lacks is an art director telling it what to draw and when to stop.",
+          "So the first call returns a brief instead of an answer. It reads the name (its length, its initials, a double letter, the shape of the first letter), offers three directions tied to the business, and lists what everyone else in that field already drew.",
         ],
         bullets: [
           "A mark should be recognisable as a silhouette in one colour.",
-          "A monogram is the most compact option for long or two-word names.",
-          "A wordmark works when the name is short and distinctive.",
+          "One deliberate change to a letter is stronger than a symbol placed next to it.",
+          "A short name can be its own logo; a long one needs a compact mark for small sizes.",
         ],
       },
       {
-        heading: "One system, not a separate brand exercise",
+        heading: "Nine gates, read from the markup",
         paragraphs: [
-          "The logo uses the same palette and typeface engines as the rest of Tact, so the mark, the page tokens and the social images agree. Pass a brand colour to keep it; the tool adjusts lightness only as far as needed to reach 3:1 contrast for graphics against the background.",
-          "After choosing a concept, use the colour palette generator for the full set of UI roles and the ad creative generator to put the mark on social and display images.",
+          "When the agent sends its SVG back, Tact checks it: a square canvas, plain shapes only, no live text, at most eight shapes, flat colour, one or two colours, 3:1 contrast on the background, no stroke thinner than a pixel at favicon size, and artwork that fills and centres the canvas. Each failed gate comes back with the fix, so the agent can correct the file and send it again.",
+          "The checks are measured from the SVG itself, not judged by a model, so the same file always gets the same review. Where a measurement cannot be made from markup (for example when the mark uses transforms), the review says so instead of guessing.",
+        ],
+      },
+      {
+        heading: "The parts Tact does for you",
+        paragraphs: [
+          "Some work needs real tooling. The name is converted to outlines from the actual font file, so the logo looks identical with or without the font installed. The lockups centre the capitals on the mark. The app icon and favicon are redrawn for their sizes instead of shrinking the full logo. Scripts, images and external references are stripped from whatever the agent sent.",
+          "The colours and typeface come from the same engines as the rest of Tact, so the logo, the page tokens and the social images agree.",
         ],
         links: [
           { text: "Accessible colour palette generator", href: "/color-palette-generator" },
@@ -442,32 +452,40 @@ export const SEO_PAGES: SeoPage[] = [
       {
         heading: "What to do before you trademark it",
         paragraphs: [
-          "These are starting concepts built from simple geometry, so similar shapes exist elsewhere. Before relying on one commercially, search your local trademark register, and convert the wordmark text to outlines in a design tool so it renders identically everywhere.",
+          "Passing the gates means the file is sound, not that the idea is unique. Before relying on a logo commercially, search your local trademark register.",
           "The usage block in each concept gives the minimum sizes and clear space to put in a brand guide, plus the do and don't rules agents and contractors should follow.",
         ],
       },
     ],
     faqs: [
       {
+        q: "Does Tact design the logo for me?",
+        a: "It coaches the design and builds the files. Your agent draws the mark from the brief; Tact reviews it and produces the lockups, app icon and favicon. It also returns a wordmark, a monogram and a simple symbol as starting points if you want something right away.",
+      },
+      {
+        q: "What does the review check?",
+        a: "Nine things: a square viewBox, plain shapes only, no live text, at most eight shapes and 120 path commands, flat colour, one or two colours, 3:1 contrast, strokes of at least one pixel at 16px, and artwork that fills and centres the canvas.",
+      },
+      {
         q: "What file formats do I get?",
         a: "SVG for every asset. Rasterise the app icon to PNG for app stores and apple-touch-icon with resvg, Sharp or a headless browser; the response says which file goes where.",
       },
       {
         q: "Can I use my existing brand colour?",
-        a: "Yes. Pass base_color as a hex value. The mark uses it, adjusted only if needed to keep 3:1 contrast against the background you choose.",
+        a: "Yes. Pass base_color as a hex value. It is adjusted only if needed to keep 3:1 contrast against the background you choose, and the brief tells the agent to draw in it.",
       },
       {
         q: "Will the wordmark render in the right font?",
-        a: "The SVG names the typeface and includes a fallback stack. Load the returned Google Fonts URL on your site, or convert the text to outlines for files that travel.",
+        a: "Yes. The name is converted to outlines from the font file, so it does not depend on the font being installed.",
       },
       {
         q: "Is it the same result every time?",
-        a: "Yes. The same brief returns the same concepts, which is why results are cached for 30 days and repeat calls cost no quota.",
+        a: "Yes. The same brief and the same mark return the same response, which is why results are cached for 30 days and repeat calls cost no quota.",
       },
     ],
     relatedPosts: ["mcp-design-sequence"],
     relatedPages: ["color-palette-generator", "ad-creative-generator"],
-    keywords: ["logo maker", "svg logo generator", "favicon generator", "logo generator for developers"],
+    keywords: ["logo maker", "ai logo design", "svg logo review", "favicon generator", "logo brief for ai agents"],
   },
   {
     slug: "ad-creative-generator",
