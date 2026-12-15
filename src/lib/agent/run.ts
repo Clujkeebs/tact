@@ -621,7 +621,7 @@ const LEAD_VERB = /^(?:add|implement|create|build|make|design|draw|generate|writ
 const NOT_A_SUBJECT = new Set([
   "look", "looks", "looking", "better", "good", "great", "nicer", "nice", "why", "please", "app", "site", "website", "page", "pages",
   "product", "project", "new", "some", "our", "your", "its", "up", "file", "files", "code", "thing", "things", "work", "works", "working",
-  "now", "all", "one", "so", "be", "are", "was", "not", "can", "from", "by", "at", "as", "into", "this", "that", "these", "those", "there",
+  "now", "all", "one", "so", "tact", "try", "trying", "running", "ok", "okay", "be", "are", "was", "not", "can", "from", "by", "at", "as", "into", "this", "that", "these", "those", "there",
   "the", "an", "and", "or", "for", "to", "of", "in", "on", "with", "my", "me", "we", "us", "it", "is", "do", "does", "how", "what", "when",
   "you", "them", "they", "their", "out", "off", "then", "also", "just", "here", "have", "has", "need", "needs", "want", "wants", "should",
 ]);
@@ -1223,7 +1223,7 @@ async function recordFinish(
 
   // What worked on a verified run is a skill in the making, unless the run was already following one of the user's.
   const worked = (input.worked ?? []).filter((item) => item.length >= 3);
-  const title = clip(state.g, 80);
+  const title = skillTitle(state.g);
   const proof = evidence.proof && evidence.proof.length >= 3 ? clip(evidence.proof, 240) : guideFor(state.k).done_when[0];
   const usedOwnSkill = reported.some((id) => id.toLowerCase().startsWith("my."));
   let skill_draft: { title: string; when: string; steps: string[]; check: string; scope?: string; tools?: string[] } | undefined;
@@ -1275,4 +1275,20 @@ async function recordFinish(
       .filter(Boolean)
       .join(" "),
   };
+}
+
+/**
+ * A skill's title from the request that started the run: the greeting and
+ * "can you" go, the first letter is a capital, and a long request is cut at a
+ * word, not mid-word.
+ */
+export function skillTitle(request: string): string {
+  const trimmed = request.trim().replace(/[.!?]+$/, "");
+  const rest = leadText(trimmed.toLowerCase().replace(/[‘’]/g, "'"));
+  const kept = rest.length > 0 && rest.length <= trimmed.length ? trimmed.slice(trimmed.length - rest.length) : trimmed;
+  const capital = kept.charAt(0).toUpperCase() + kept.slice(1);
+  if (capital.length <= 70) return capital;
+  const cut = capital.slice(0, 70);
+  const space = cut.lastIndexOf(" ");
+  return space > 30 ? cut.slice(0, space) : cut;
 }

@@ -765,7 +765,7 @@ const KIND_KEYWORDS: KindRule[] = [
 ];
 
 const OPENERS =
-  /^(?:please|pls|kindly|hey|hi|hello|ok|okay|so|now|next|then|also|and|just|quickly|tact|can you|could you|would you|will you|can we|could we|i need you to|i want you to|i'd like you to|i would like you to|i need to|i want to|i'd like to|i would like to|we need to|we should|we want to|we have to|you should|you need to|let's|lets|let us|help me to|help me|go ahead and|time to|need to|want to)[\s,:]+/;
+  /^(?:please|pls|kindly|hey|hi|hello|ok|okay|so|now|next|then|also|and|just|quickly|tact|try to|try and|try|can you|could you|would you|will you|can we|could we|i need you to|i want you to|i'd like you to|i would like you to|i need to|i want to|i'd like to|i would like to|we need to|we should|we want to|we have to|you should|you need to|let's|lets|let us|help me to|help me|go ahead and|time to|need to|want to)[\s,:]+/;
 
 /** The lowercased request without greetings and "can you", so that it starts at its verb. */
 export function leadText(text: string): string {

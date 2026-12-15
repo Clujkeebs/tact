@@ -149,6 +149,11 @@ const SPELLING: Record<string, string> = { colour: "color", colours: "color", gr
 /** "fonts" and "font" are the same word to a reader; so are "colour" and "color". */
 function normalize(token: string): string {
   const word = SPELLING[token] ?? token;
+  // "fixing", "improving", "running": the stem, so it meets "fix", "improve" and "run".
+  if (word.length > 5 && word.endsWith("ing") && !word.endsWith("ring") && !word.endsWith("thing")) {
+    const stem = word.slice(0, -3);
+    return /([b-df-hj-np-tv-z])\1$/.test(stem) ? stem.slice(0, -1) : stem;
+  }
   return word.length > 3 && word.endsWith("s") && !word.endsWith("ss") && !word.endsWith("us") ? word.slice(0, -1) : word;
 }
 
@@ -179,6 +184,7 @@ const SYNONYMS: Record<string, string[]> = {
   ci: ["github", "action", "pipeline"],
   payment: ["stripe", "checkout", "pay"],
   bug: ["debug", "reproduce", "cause", "regression"],
+  fail: ["failure", "ci", "pipeline"],
   clean: ["refactor", "tidy"],
   cleanup: ["refactor", "tidy"],
   document: ["docs", "reference", "readme"],
@@ -189,15 +195,18 @@ const SYNONYMS: Record<string, string[]> = {
 // Verbs that show up in almost every request and almost every title. They
 // still count, but a skill should win on the subject of the request, not on
 // sharing the word "fix".
-const GENERIC = new Set(["fix", "make", "add", "build", "improve", "update", "change", "create", "set", "get", "use", "new", "page", "app", "write", "file", "module", "run"]);
+const GENERIC = new Set(["fix", "make", "add", "build", "improve", "update", "change", "create", "set", "get", "use", "new", "page", "app", "write", "file", "module", "run", "running", "try", "trying", "work", "working", "thing", "now", "ok", "okay"]);
 
 interface QueryTerm {
   term: string;
   weight: number;
 }
 
+/** Words that say nothing about the job: the product's own name, said in requests to it. */
+const IGNORED = new Set(["tact"]);
+
 function queryTerms(query: string): QueryTerm[] {
-  const base = tokens(query);
+  const base = tokens(query).filter((term) => !IGNORED.has(term));
   const weights = new Map<string, number>();
   for (const term of base) weights.set(term, GENERIC.has(term) ? 0.3 : 1);
   // Synonyms widen the net at half weight, so a word the user actually typed
@@ -233,6 +242,8 @@ const VENDORS = new Set([
   "stripe", "paddle", "lemon", "resend", "sendgrid", "clerk", "auth0", "playwright", "cypress", "jest", "vitest", "pytest",
   "github", "gitlab", "sentry", "posthog", "expo", "flutter", "svelte", "sveltekit", "vue", "nuxt", "astro", "remix",
 ]);
+
+const MIN_MATCH = 2.5;
 
 const ORDER = new Map(SKILLS.map((skill, index) => [skill.id, index]));
 
@@ -274,5 +285,7 @@ export function searchSkills(
   // Drop weak tail matches: a skill that shares one incidental word with the
   // query is noise next to one that matches the title.
   const floor = terms.length > 0 && ranked.length > 0 ? ranked[0].score * 0.4 : 0;
+  // A query made only of filler matches everything a little: below this, nothing really matched.
+  if (terms.length > 0 && ranked.length > 0 && ranked[0].score < MIN_MATCH) return [];
   return ranked.filter((entry) => entry.score >= floor).slice(0, limit);
 }

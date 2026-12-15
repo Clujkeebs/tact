@@ -590,6 +590,21 @@ describe("finish", () => {
     expect(database(second)).toBe("Neon");
   });
 
+  it("names a drafted skill after the job, not the greeting around it", async () => {
+    const s = await freshStore();
+    const request = "Ok now try running tact improving tact with tact";
+    const run = await startRun(s, "u1", "pro", { request, project: "tact" }, options);
+    const done = await recordRun(
+      s,
+      "u1",
+      "pro",
+      { run: run.run, outcome: "done", summary: "Fixed it", worked: ["Pin each case in a test", "Deploy and re-run start"], evidence: { tests: "passed", proof: "vitest: all passed" } },
+      options,
+    );
+    expect(done.skill_draft?.title).toBe("Running tact improving tact with tact");
+    expect(done.skill_draft?.when).toBe(request);
+  });
+
   it("drafts a skill from what worked on a verified run", async () => {
     const s = await freshStore();
     const request = "cut the 2.4 release of the billing API";
@@ -603,7 +618,7 @@ describe("finish", () => {
       options,
     );
 
-    expect(done.skill_draft).toEqual({ title: request, when: request, steps: worked, check: "gh release view v2.4: published", scope: "billing-api", tools: ["GitHub"] });
+    expect(done.skill_draft).toEqual({ title: "Cut the 2.4 release of the billing API", when: request, steps: worked, check: "gh release view v2.4: published", scope: "billing-api", tools: ["GitHub"] });
     expect(done.skill_saved).toBeUndefined();
     expect(done.next).toBe("Tell the user what changed and what you verified. This went well: call save_skill with skill_draft so it is reused.");
     expect(await listUserSkills(s, "u1")).toEqual([]);
@@ -640,7 +655,7 @@ describe("finish", () => {
 
     expect(done.skill_saved).toMatchObject({ saved: true, id: "my.cut-the-2-4-release-of-the-billing-api", count: 1, limit: 100 });
     expect(done.skill_draft).toBeUndefined();
-    expect(done.learned).toEqual([{ type: "skill", text: request, id: "my.cut-the-2-4-release-of-the-billing-api" }]);
+    expect(done.learned).toEqual([{ type: "skill", text: "Cut the 2.4 release of the billing API", id: "my.cut-the-2-4-release-of-the-billing-api" }]);
     expect(done.next).toBe("Tell the user what changed and what you verified.");
 
     const next = await startRun(s, "u1", "pro", { request: "cut the 2.5 release of the billing API" }, options);

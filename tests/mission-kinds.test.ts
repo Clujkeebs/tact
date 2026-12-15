@@ -365,8 +365,8 @@ describe("coding skills", () => {
     expect(top("fix the login bug", 6)).toContain("test.regression-first");
     expect(top("the test is flaky")[0]).toBe("debug.flaky");
     expect(top("review this pull request")[0]).toBe("review.read-intent");
-    expect(top("the build is failing")[0]).toBe("debug.reproduce");
-    expect(top("the build is failing")).toContain("ops.ci-failure");
+    expect(top("the build is failing")[0]).toBe("ops.ci-failure");
+    expect(top("the build is failing")).toContain("debug.reproduce");
     expect(top("implement CSV export")[0]).toBe("data.csv-export");
     expect(top("clean up this file")[0]).toBe("code.refactor-safely");
     expect(top("write tests for the parser")).toContain("test.behaviour");

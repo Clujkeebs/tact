@@ -73,4 +73,9 @@ describe("skill library", () => {
     const top = searchSkills(request, { limit: 3 }).map((entry) => entry.skill.id);
     expect(top.some((id) => expected.includes(id)), `${request} -> ${top.join(", ")}`).toBe(true);
   });
+
+  it("ignores filler and the product's own name when ranking", () => {
+    const top = searchSkills("Ok now try running tact improving tact with tact", { limit: 3 }).map((entry) => entry.skill.id);
+    for (const noise of ["api.async-operations", "queue.cron", "skill.save-tact"]) expect(top).not.toContain(noise);
+  });
 });
