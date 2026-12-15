@@ -7,6 +7,7 @@ import { PACK_DESIGN_FOUNDATIONS_SKILLS } from "./skills-pack-design-foundations
 import { PACK_DESIGN_SCREENS_SKILLS } from "./skills-pack-design-screens";
 import { PACK_DEVOPS_SKILLS } from "./skills-pack-devops";
 import { PACK_FRONTEND_SKILLS } from "./skills-pack-frontend";
+import { PACK_MARKETING_SKILLS } from "./skills-pack-marketing";
 import { PACK_QUALITY_SKILLS } from "./skills-pack-quality";
 import { PACK_SECURITY_PAYMENTS_SKILLS } from "./skills-pack-security-payments";
 
@@ -120,6 +121,7 @@ export const SKILLS: readonly Skill[] = dedupe([
   ...parseHandwritten(HANDWRITTEN_SKILLS),
   ...parseHandwritten(AGENTWORK_SKILLS),
   ...parseHandwritten(PACK_AGENT_OPS_SKILLS),
+  ...parseHandwritten(PACK_MARKETING_SKILLS),
   ...parseHandwritten(PACK_BACKEND_DATA_SKILLS),
   ...parseHandwritten(PACK_DESIGN_FOUNDATIONS_SKILLS),
   ...parseHandwritten(PACK_DESIGN_SCREENS_SKILLS),

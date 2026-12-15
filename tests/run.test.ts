@@ -119,6 +119,37 @@ describe("start", () => {
     expect(run.gather?.ask.map((entry) => entry.need)).toEqual([expect.stringContaining("hosted")]);
   });
 
+  it("plans marketing as access, positioning, content, one-yes publish and measure, using connected accounts", async () => {
+    const s = await freshStore();
+    await syncSetup(
+      s,
+      "u1",
+      "pro",
+      {
+        client: "claude-code",
+        connectors: [
+          { name: "Windsor social", description: "Post to Instagram, LinkedIn, TikTok and YouTube" },
+          { name: "Product Hunt", description: "Create and schedule launches" },
+          { name: "Resend", description: "Send email" },
+        ],
+      },
+      options,
+    );
+    const run = await startRun(s, "u1", "pro", { request: "I need marketing done: post on LinkedIn, email the list and launch on Product Hunt", client: "claude-code" }, options);
+    expect(run.understood.kind).toBe("marketing");
+    // The channel the request names leads; every skill is a marketing one.
+    expect(run.use.skills[0].id).toBe("marketing.launch-email");
+    for (const skill of run.use.skills) expect(skill.id.startsWith("marketing.") || skill.id.startsWith("growth.")).toBe(true);
+    expect(run.use.access).toEqual([
+      { need: "social", use: "Windsor social" },
+      { need: "email", use: "Resend" },
+      { need: "launch_sites", use: "Product Hunt" },
+    ]);
+    expect(run.gather?.ask.map((entry) => entry.need)).toEqual([expect.stringContaining("analytics account")]);
+    expect(run.plan.steps.map((step) => step.do.split(":")[0])).toContain("Get access to every channel");
+    expect(run.done_when).toContain("The user approved the public pieces once, as one batch.");
+  });
+
   it("asks for no accounts when the job is editing code", async () => {
     const s = await freshStore();
     const run = await startRun(s, "u1", "pro", { request: BUG }, options);

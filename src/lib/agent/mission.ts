@@ -20,7 +20,7 @@ import { getSkill, searchSkills, type SkillStats } from "./skills";
 export const CODE_KINDS = ["bugfix", "feature", "refactor", "test", "review", "docs", "ops"] as const;
 export type CodeKind = (typeof CODE_KINDS)[number];
 
-export const MISSION_KINDS = ["build", "redesign", "improve", "brand", "copy", "launch", "research", "general", ...CODE_KINDS] as const;
+export const MISSION_KINDS = ["build", "redesign", "improve", "brand", "copy", "launch", "marketing", "research", "general", ...CODE_KINDS] as const;
 export type MissionKind = (typeof MISSION_KINDS)[number];
 
 interface StepTemplate {
@@ -574,6 +574,50 @@ const PLANS: Record<MissionKind, StepTemplate[]> = {
     },
     REPORT_STEP,
   ],
+  marketing: [
+    {
+      id: "access",
+      do: "Get access to every channel: use what is connected (use.access, use.yours) and ask the user for all of gather.ask in one message. Do not wait for the answer: carry on with the next steps.",
+      tools: [],
+      check: "Every channel is connected, or named once in a single message to the user.",
+      skills: ["marketing.channel-access", "marketing.channel-plan"],
+      fallback: "Start with the channels that are already connected and add the rest as access arrives.",
+    },
+    {
+      id: "position",
+      do: "Write the positioning: who it is for, the problem, what changes, why it is different, in one sentence under 20 words, plus one line of proof that already exists. Save it with remember as a brand fact.",
+      tools: ["optimize_copy", "remember"],
+      check: "One sentence under 20 words and one line of real proof, saved as a brand fact.",
+      skills: ["marketing.positioning", "copy.no-fake-proof"],
+      fallback: "Use the live site's headline as the positioning and say so.",
+    },
+    {
+      id: "content",
+      do: "Make the content for each channel in its own shape: posts per network with an image each, a launch email, a community post and any listing text. One link per piece, tagged with UTM parameters.",
+      tools: ["optimize_copy", "make_creatives"],
+      check: "Every channel has its piece with one tagged link and an image at the right size.",
+      skills: ["marketing.social-posts", "marketing.utm-links", "marketing.community-post", "marketing.launch-email", "growth.product-hunt"],
+      fallback: "Make one strong post and adapt it to each channel.",
+    },
+    {
+      id: "publish",
+      do: "Show the user the whole batch in one message (where, when, the exact text and image) and get one yes. Then post or schedule every piece from their accounts without asking again, and record each live URL.",
+      tools: [],
+      check: "Every piece has a live URL or a scheduled time.",
+      skills: ["marketing.batch-approval"],
+      fallback: "Post on the connected channels now and hand the user the exact text for the rest.",
+      gate: "proof",
+    },
+    {
+      id: "measure",
+      do: "Open one tagged link yourself and confirm the visit shows in analytics with the right source; then answer every reply and write down signups per channel.",
+      tools: [],
+      check: "A test visit shows the right source, and signups per channel are written down.",
+      skills: ["marketing.follow-up", "analytics.events"],
+      fallback: "Record clicks per link from the link host if analytics is not set up yet.",
+    },
+    REPORT_STEP,
+  ],
   research: [
     {
       id: "question",
@@ -746,9 +790,9 @@ const KIND_KEYWORDS: KindRule[] = [
   { kind: "feature", lead: true, when: LEAD_CHANGE, and: [CODE_WORDS], unless: DESIGN_WORDS },
   { kind: "bugfix", when: BUG_HARD },
   { kind: "research", when: /\b(mcp|integration|integrate|connector|research|compare|which tool|find (a|an) (tool|server|library)|evaluate)\b/ },
+  // "I need marketing done", "promote it", "get users": the marketing plan (access, positioning, content, one-yes publish, measure), unless a page is being built.
+  { kind: "marketing", when: /\b(marketing|market (it|this)|promot(e|es|ing|ion)|get (users|customers|signups|the word out)|grow (the )?(audience|user base)|go viral)\b/, unless: PAGE_WORDS },
   { kind: "launch", when: /\b(launch|go live|ship it)\b/ },
-  // "I need marketing done", "promote it", "get users": the launch plan (accounts, announce, measure), unless a page is being built.
-  { kind: "launch", when: /\b(marketing|market (it|this)|promot(e|es|ing|ion)|get (users|customers|signups|the word out)|grow (the )?(audience|user base)|go viral)\b/, unless: PAGE_WORDS },
   { kind: "bugfix", when: BUG_SOFT, unless: DESIGN_WORDS },
   { kind: "ops", when: DEPLOY_WORDS, unless: PAGE_WORDS },
   { kind: "ops", when: OPS_WORDS },

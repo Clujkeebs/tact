@@ -37,7 +37,7 @@ const NEEDS: Need[] = [
   {
     id: "social",
     when: /\b(marketing|market it|promot\w*|social|posts?|posting|tweets?|twitter|x\.com|linkedin|reddit|instagram|tiktok|threads|audience|followers|growth|launch(ing)?|announce\w*)\b/i,
-    kinds: ["launch"],
+    kinds: ["launch", "marketing"],
     ask: "Which social accounts to post from (X, LinkedIn, Reddit, others), and a login or connection for each",
     why: "posting and scheduling need the account itself",
     covered: /postiz|buffer|typefully|hypefury|windsor|twitter|linkedin|reddit|social/i,
@@ -73,6 +73,7 @@ const NEEDS: Need[] = [
   {
     id: "analytics",
     when: /\b(analytics|metrics|track(ing)?|conversions?|funnel|signups? (count|rate))\b/i,
+    kinds: ["marketing"],
     ask: "An analytics account (PostHog, Plausible, Google Analytics or similar), or a yes to set one up",
     why: "results can only be measured where the numbers are collected",
     covered: /posthog|plausible|mixpanel|amplitude|google analytics|\bga4\b|umami|fathom/i,

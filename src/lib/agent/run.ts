@@ -255,6 +255,17 @@ const KIND_GUIDES: Record<string, KindGuide> = {
       "The user approved anything public before it went out.",
     ],
   },
+  marketing: {
+    first: "ask the user for every account and login under gather.ask in one message, then write the positioning while you wait",
+    do: "Get access to each channel, write the positioning, make a piece for each channel with a tagged link, get one yes for the batch and post it.",
+    check: "Every channel has its piece live or scheduled, each with a tagged link.",
+    prove: "Open one tagged link and confirm the visit shows in analytics with the right source, and list each live URL.",
+    done_when: [
+      "Every channel in the plan has its piece posted or scheduled, with the live URLs listed.",
+      "Every link is tagged and a test visit shows the right source in analytics.",
+      "The user approved the public pieces once, as one batch.",
+    ],
+  },
   research: {
     first: "write the question as one sentence before searching",
     do: "Write the question as one sentence, gather the options, and compare them on what the user cares about.",
@@ -359,7 +370,7 @@ const KIND_GUIDES: Record<string, KindGuide> = {
 const guideFor = (kind: string): KindGuide => (Object.hasOwn(KIND_GUIDES, kind) ? KIND_GUIDES[kind] : KIND_GUIDES.general);
 
 /** Kinds of work that are never one sitting. */
-const ALWAYS_A_JOB = new Set(["build", "redesign", "launch", "brand"]);
+const ALWAYS_A_JOB = new Set(["build", "redesign", "launch", "marketing", "brand"]);
 const CHAINED = /\b(?:and|then|also|plus|after that)\b/i;
 const QUICK_UNDER_WORDS = 16;
 const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
@@ -580,6 +591,7 @@ const KIND_CATEGORIES: Record<string, string[]> = {
   review: ["review", "security"],
   docs: ["docs"],
   ops: ["ops", "deploy", "security", "git"],
+  marketing: ["marketing", "growth", "copy", "email", "content", "analytics", "seo"],
 };
 
 /**
@@ -601,6 +613,7 @@ export const CORE_SKILLS: Record<string, string[]> = {
   brand: ["design.font-pairing", "design.palette-roles", "copy.voice"],
   copy: ["copy.headline", "copy.cta", "copy.no-fake-proof"],
   launch: ["launch.checklist", "launch.monitoring", "launch.announce"],
+  marketing: ["marketing.channel-access", "marketing.positioning", "marketing.social-posts", "marketing.batch-approval", "marketing.utm-links", "marketing.follow-up"],
   research: ["research.compare-tools", "research.sources", "research.version-check"],
   general: ["agent.small-steps", "agent.verify", "agent.scope"],
 };
@@ -654,6 +667,7 @@ const KIND_WORDS: Record<string, string[]> = {
   docs: ["docs", "documentation", "document"],
   refactor: ["refactor", "refactoring"],
   launch: ["launch", "launching", "ship", "live"],
+  marketing: ["marketing", "market", "promote", "promotion"],
 };
 
 const wordsIn = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
@@ -763,7 +777,8 @@ const NOT_PAGE_TOOLS = new Set(["find_skills", "get_skill", "find_mcp_servers", 
 
 /** The Tact tools a kind of page work uses, in the order its plan reaches them. */
 function tactTools(kind: string): string[] {
-  if (!isPageWork(kind)) return [];
+  // Marketing is not page work, but its copy and images come from Tact's page tools.
+  if (!isPageWork(kind) && kind !== "marketing") return [];
   const steps = safePlan(kind);
   return [...new Set(steps.flatMap((step) => step.tools))].filter((tool) => !NOT_PAGE_TOOLS.has(tool));
 }
