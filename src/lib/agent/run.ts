@@ -979,7 +979,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     const inFull = new Set(skills.map((skill) => skill.id));
     mission.first = { ...mission.first, skills: mission.first.skills.map((skill) => (inFull.has(skill.id) ? { id: skill.id, title: skill.title } : skill)) };
   }
-  const ask_first = askFirst(request, kind, inScope, input.context);
+  // A check-in is a full instruction on its own: it must never stop to ask what the user wants.
+  const ask_first = isCheckIn(request) ? [] : askFirst(request, kind, inScope, input.context);
   const gather = gatherFor(request, kind, inventory, input.client, inScope);
   const gathering = gather.ask.length > 0;
   const guard = guardsFor(request, kind);

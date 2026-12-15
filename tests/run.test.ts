@@ -191,6 +191,7 @@ describe("start", () => {
     expect(run.check_in?.routine).toContain("every few hours");
     expect(run.brief).toContain("This is a check-in: work check_in.priorities from the top, 3 items");
     expect(run.next.startsWith("Work check_in.priorities from the top")).toBe(true);
+    expect(run.ask_first).toEqual([]);
   });
 
   it("does not treat a job that mentions priorities as a check-in", async () => {
