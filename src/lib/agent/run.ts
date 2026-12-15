@@ -22,6 +22,7 @@ import {
   rankMemories,
   readMemories,
   remember,
+  sameMemory,
   scopeSchema,
   type Memory,
   type MemoryKind,
@@ -441,14 +442,21 @@ function buildKnow(inScope: Memory[], query: string): Know {
   const taken = new Set<string>();
   let room = Math.max(KNOW_FLOOR, KNOW_MAX - inScope.filter(isStandingOrder).length);
 
+  // The same instruction saved twice (once by the agent, once from a run report) is shown once.
+  const shown: Memory[] = [];
+  const repeats = (memory: Memory) => shown.some((other) => sameMemory(other, memory));
   for (const memory of inScope) {
     if (!isStandingOrder(memory)) continue;
     taken.add(memory.id);
+    if (repeats(memory)) continue;
+    shown.push(memory);
     groups[GROUP_OF[memory.kind]].push(cleanText(memory.text));
   }
   const take = (memory: Memory, group: KnowGroup, text = cleanText(memory.text)) => {
     if (room <= 0 || taken.has(memory.id)) return;
     taken.add(memory.id);
+    if (repeats(memory)) return;
+    shown.push(memory);
     groups[group].push(text);
     room -= 1;
   };
@@ -1050,6 +1058,10 @@ export const FinishInput = z.object({
         what: text(3, 200).describe("What went wrong, in a few words"),
         cause: line(200).optional().describe("Why it happened, if you found out"),
         fix: line(200).optional().describe("What fixed it. Leave out if it is still unsolved"),
+        resolved: z
+          .boolean()
+          .optional()
+          .describe("True when this run fixed the cause for good (in the code or config), so later runs need no warning unless it comes back"),
       }),
     )
     .max(5)
@@ -1198,10 +1210,18 @@ async function recordFinish(
   let lessonsNotKept = false;
   const repeat_problems: { text: string; seen: number; suggest_rule: string }[] = [];
   for (const problem of input.problems ?? []) {
-    const lesson = await learnLesson(store, userId, plan, { what: problem.what, cause: problem.cause, fix: problem.fix, scope, now, source: "run" });
+    const lesson = await learnLesson(store, userId, plan, {
+      what: problem.what,
+      cause: problem.cause,
+      fix: problem.fix,
+      scope,
+      now,
+      source: "run",
+      resolved: problem.resolved,
+    });
     if (lesson.full) lessonsNotKept = true;
     if (!lesson.id) continue;
-    if (lesson.repeated) {
+    if (lesson.repeated && !lesson.resolved) {
       repeat_problems.push({ text: lesson.text, seen: lesson.seen, suggest_rule: ruleFromProblem(problem.what, problem.fix, lesson.text) });
     } else {
       learned.push({ type: "lesson", text: lesson.text, id: lesson.id });

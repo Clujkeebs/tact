@@ -527,6 +527,36 @@ describe("finish", () => {
     ]);
   });
 
+  it("drops a resolved problem from the traps and asks for no rule", async () => {
+    const s = await freshStore();
+    const what = "The webhook signature check failed";
+    const fix = "Read the raw body before verifying.";
+    for (let i = 0; i < 2; i += 1) {
+      const run = await startRun(s, "u1", "pro", { request: BUG }, options);
+      await recordRun(s, "u1", "pro", finished(run.run, { problems: [{ what, fix }] }), options);
+    }
+    const before = await startRun(s, "u1", "pro", { request: BUG }, options);
+    expect(before.know.traps).toHaveLength(1);
+    const done = await recordRun(s, "u1", "pro", finished(before.run, { problems: [{ what, fix, resolved: true }] }), options);
+    expect(done.repeat_problems).toEqual([]);
+    expect(done.next).not.toContain("make it a rule");
+    const after = await startRun(s, "u1", "pro", { request: BUG }, options);
+    expect(after.know.traps).toBeUndefined();
+  });
+
+  it("shows one memory once when it was saved twice in other words", async () => {
+    const s = await freshStore();
+    await remember(s, "u1", "pro", { kind: "rule", text: "Build things that actually work in production, not demos." });
+    await learnLesson(s, "u1", "pro", { what: "placeholder so memory is not empty" });
+    // Stored before deduping existed: both are in the store.
+    const raw = await readMemories(s, "u1");
+    raw.unshift({ id: "dup1", kind: "preference", text: "Build things that actually work, no demos", scope: "global", source: "user", created_at: new Date().toISOString() });
+    await s.cacheSet({ key: "mem:v1:u1", tool: "memory", output: raw, ttlSeconds: 3600 });
+    const run = await startRun(s, "u1", "pro", { request: BUG }, options);
+    expect(run.know.rules).toEqual(["Build things that actually work in production, not demos."]);
+    expect(run.know.preferences ?? []).not.toContain("Build things that actually work, no demos");
+  });
+
   it("suggests stopping when a problem keeps coming back with no known fix", async () => {
     const s = await freshStore();
     const problems = [{ what: "The preview deploy times out" }];

@@ -146,7 +146,7 @@ describe("design_logo with the agent's mark", () => {
   });
 
   it("keeps elements only: comments, CDATA and processing instructions never reach the files", () => {
-    const { mark, paper } = logo(base).brief.construction.colors;
+    const { mark } = logo(base).brief.construction.colors;
     const shape = `<rect x="6" y="6" width="52" height="52" rx="12" fill="${mark}"/>`;
     const wrap = (extra: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${extra}${shape}</svg>`;
     const nothingHidden = (out: ReturnType<typeof logo>) => {

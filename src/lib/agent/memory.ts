@@ -110,6 +110,8 @@ export interface Memory {
   /** How many times the same lesson has come up. Absent means once. */
   seen?: number;
   last_seen?: string;
+  /** Set when a run reported the problem fixed for good. A resolved lesson is not a trap until it comes back. */
+  resolved_at?: string;
 }
 
 export const RememberInput = z.object({
@@ -178,7 +180,33 @@ function overlap(queryWords: string[], text: string): number {
 const inScope = (memory: Memory, scope?: string) => !scope || memory.scope === "global" || memory.scope === scope;
 
 /** A lesson that has come back at least once: put in front of the agent before the others. */
-export const isTrap = (memory: Memory) => memory.kind === "lesson" && (memory.seen ?? 1) >= TRAP_SEEN;
+export const isTrap = (memory: Memory) => memory.kind === "lesson" && (memory.seen ?? 1) >= TRAP_SEEN && !memory.resolved_at;
+
+const NEGATION = /\b(never|not|no|don'?t|avoid|stop|without)\b/;
+/** Kinds that say how to work: a preference a rule already covers is the same instruction twice. */
+const INSTRUCTION_KINDS = new Set<MemoryKind>(["rule", "preference"]);
+
+/**
+ * True when two memories say the same thing: the same words once filler is
+ * dropped, or one's words all inside the other's ("Do it without asking
+ * questions" inside "Do the work without asking questions; keep replies
+ * short"). Opposite instructions ("never" against "always") are never the same.
+ */
+export function sameMemory(a: Pick<Memory, "kind" | "text">, b: Pick<Memory, "kind" | "text">): boolean {
+  if (a.kind !== b.kind && !(INSTRUCTION_KINDS.has(a.kind) && INSTRUCTION_KINDS.has(b.kind))) return false;
+  if (normalise(a.text) === normalise(b.text)) return true;
+  if (NEGATION.test(normalise(a.text)) !== NEGATION.test(normalise(b.text))) return false;
+  // "Rule 1" and "Rule 2", "port 3000" and "port 4000": different numbers are different things.
+  const numbers = (text: string) => (text.match(/\d+/g) ?? []).sort().join(" ");
+  if (numbers(a.text) !== numbers(b.text)) return false;
+  const left = new Set(words(a.text));
+  const right = new Set(words(b.text));
+  const smaller = Math.min(left.size, right.size);
+  if (smaller < 3) return false;
+  let shared = 0;
+  for (const word of left) if (right.has(word)) shared += 1;
+  return shared / smaller >= 0.8;
+}
 
 /** Every memory for an account, newest first. */
 export async function readMemories(store: Store, userId: string): Promise<Memory[]> {
@@ -233,9 +261,11 @@ export async function remember(
   const input = RememberInput.parse(rawInput);
   const memories = await read(store, userId);
   const limit = MEMORY_LIMITS[plan];
-  const same = memories.find(
-    (memory) => memory.kind === input.kind && memory.scope === input.scope && normalise(memory.text) === normalise(input.text),
-  );
+  const same =
+    memories.find((memory) => memory.kind === input.kind && memory.scope === input.scope && normalise(memory.text) === normalise(input.text)) ??
+    (input.kind === "lesson" || input.kind === "design"
+      ? undefined
+      : memories.find((memory) => (memory.scope === input.scope || memory.scope === "global") && sameMemory(memory, input)));
   if (same) {
     return { saved: true, duplicate: true, id: same.id, count: memories.length, limit, next: "Already known. Carry on." };
   }
@@ -350,6 +380,8 @@ export interface LessonInput {
   now?: Date;
   /** Where the lesson came from. Both are Tact's own records, so both make room first at the plan limit. */
   source?: "run" | "mission";
+  /** True when the run fixed the cause for good, so the problem should not be warned about again unless it comes back. */
+  resolved?: boolean;
 }
 
 export interface LearnedLesson {
@@ -361,6 +393,8 @@ export interface LearnedLesson {
   seen: number;
   /** True when the lesson was not stored because the plan's memory limit is reached and nothing could make room. */
   full?: boolean;
+  /** True when the report marked the problem fixed for good. */
+  resolved?: boolean;
 }
 
 /**
@@ -390,10 +424,19 @@ export async function learnLesson(store: Store, userId: string, plan: Plan, inpu
 
     if (known) {
       const solvedNow = isUnsolved(known.text) && Boolean(sentence(input.fix, 150));
-      const updated: Memory = { ...known, seen: (known.seen ?? 1) + 1, last_seen: now, ...(solvedNow ? { text } : {}) };
+      const resolved = Boolean(input.resolved) && !isUnsolved(solvedNow ? text : known.text);
+      // A problem reported again after it was resolved has come back: it is a trap again.
+      const updated: Memory = {
+        ...known,
+        seen: (known.seen ?? 1) + 1,
+        last_seen: now,
+        ...(solvedNow ? { text } : {}),
+        resolved_at: resolved ? now : undefined,
+      };
+      if (!resolved) delete updated.resolved_at;
       memories[memories.indexOf(known)] = updated;
       await write(store, userId, memories);
-      return { id: updated.id, text: updated.text, repeated: true, seen: updated.seen ?? TRAP_SEEN };
+      return { id: updated.id, text: updated.text, repeated: true, seen: updated.seen ?? TRAP_SEEN, ...(resolved ? { resolved: true } : {}) };
     }
 
     if (!makeRoom(memories, MEMORY_LIMITS[plan])) return { ...nothing, full: true };
@@ -404,6 +447,7 @@ export async function learnLesson(store: Store, userId: string, plan: Plan, inpu
       scope,
       source: input.source ?? "run",
       created_at: now,
+      ...(input.resolved && input.fix ? { resolved_at: now } : {}),
     };
     memories.unshift(memory);
     await write(store, userId, memories);

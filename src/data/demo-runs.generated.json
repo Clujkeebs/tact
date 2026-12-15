@@ -311,7 +311,7 @@
           },
           {
             "n": 6,
-            "do": "Write the final report: what changed and in which files, the proof (the command you ran and what it printed), what you noticed and did not touch, and anything the user must do next.",
+            "do": "Fix the follow-ups you found that belong to this job before you report; never end with next steps or things to fix next.",
             "check": "Every claim has a command result behind it, and nothing outside the request was changed without being listed."
           }
         ]

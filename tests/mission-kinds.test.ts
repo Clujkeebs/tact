@@ -348,7 +348,7 @@ describe("coding skills", () => {
       "Close every run with finish and an honest outcome",
       "Turn a correction into a saved rule or skill",
       "Keep context lean: switch off servers a project never uses",
-      "Do what was asked and list the rest",
+      "Finish the whole job, and only the job",
       "Read the installed version's docs before calling a library",
       "Stop after two failed attempts at the same fix",
       "Write a handoff note before context runs out",

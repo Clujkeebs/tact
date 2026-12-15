@@ -17,12 +17,41 @@ import {
   remember,
   reviewPlan,
   reviewPlanFor,
+  sameMemory,
 } from "../src/lib/agent/memory";
 import { LocalStore } from "../src/lib/store/local";
 
 const store = () => new LocalStore(mkdtempSync(join(tmpdir(), "tact-mem-")));
 
 describe("memory", () => {
+  it("treats the same instruction saved twice as one, but keeps opposites and different numbers apart", async () => {
+    const s = store();
+    await remember(s, "u1", "pro", { kind: "preference", text: "Do the work without asking questions; keep replies short and direct." });
+    const again = await remember(s, "u1", "pro", { kind: "preference", text: "Do it without asking questions" });
+    expect(again.duplicate).toBe(true);
+    await remember(s, "u1", "pro", { kind: "rule", text: "Build things that actually work in production, not demos: test end to end." });
+    expect((await remember(s, "u1", "pro", { kind: "preference", text: "Build things that actually work, no demos" })).duplicate).toBe(true);
+    expect((await readMemories(s, "u1")).length).toBe(2);
+
+    expect(sameMemory({ kind: "rule", text: "Never use em dashes in copy" }, { kind: "rule", text: "Always use em dashes in copy" })).toBe(false);
+    expect(sameMemory({ kind: "rule", text: "Run the dev server on port 3000" }, { kind: "rule", text: "Run the dev server on port 4000" })).toBe(false);
+    expect(sameMemory({ kind: "stack", text: "Hosted on Railway with Postgres" }, { kind: "rule", text: "Hosted on Railway with Postgres" })).toBe(false);
+  });
+
+  it("stops treating a lesson as a trap once a run resolves it, until it comes back", async () => {
+    const s = store();
+    const what = "The webhook signature check failed";
+    await learnLesson(s, "u1", "pro", { what });
+    const trap = await learnLesson(s, "u1", "pro", { what, fix: "read the raw body first" });
+    expect(trap).toMatchObject({ repeated: true, seen: 2 });
+    const resolved = await learnLesson(s, "u1", "pro", { what, fix: "read the raw body first", resolved: true });
+    expect(resolved).toMatchObject({ repeated: true, seen: 3, resolved: true });
+    expect((await readMemories(s, "u1"))[0].resolved_at).toBeTruthy();
+    const back = await learnLesson(s, "u1", "pro", { what });
+    expect(back.resolved).toBeUndefined();
+    expect((await readMemories(s, "u1"))[0].resolved_at).toBeUndefined();
+  });
+
   it("remembers, dedupes and briefs with rules first", async () => {
     const s = store();
     await remember(s, "u1", "free", { kind: "stack", text: "Next.js 16 on Railway with Postgres" });

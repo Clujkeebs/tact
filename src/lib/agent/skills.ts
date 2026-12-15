@@ -142,7 +142,7 @@ export function skillCategories(): { category: string; count: number }[] {
   return [...counts.entries()].map(([category, count]) => ({ category, count })).sort((a, b) => b.count - a.count);
 }
 
-const STOP = new Set(["a", "an", "the", "and", "or", "for", "to", "of", "in", "on", "with", "my", "is", "it", "that", "this", "how", "do", "i", "me", "make", "page"]);
+const STOP = new Set(["a", "an", "the", "and", "or", "for", "to", "of", "in", "on", "with", "my", "is", "it", "that", "this", "how", "do", "i", "me", "make", "page", "you", "your", "are", "be", "was", "were", "we", "our", "us", "so", "at", "by", "as", "but", "if", "be", "can", "should", "will", "just", "about"]);
 
 const SPELLING: Record<string, string> = { colour: "color", colours: "color", grey: "gray", optimise: "optimize", behaviour: "behavior" };
 
@@ -195,7 +195,7 @@ const SYNONYMS: Record<string, string[]> = {
 // Verbs that show up in almost every request and almost every title. They
 // still count, but a skill should win on the subject of the request, not on
 // sharing the word "fix".
-const GENERIC = new Set(["fix", "make", "add", "build", "improve", "update", "change", "create", "set", "get", "use", "new", "page", "app", "write", "file", "module", "run", "running", "try", "trying", "work", "working", "thing", "now", "ok", "okay"]);
+const GENERIC = new Set(["fix", "make", "add", "build", "improve", "update", "change", "create", "set", "get", "use", "new", "page", "app", "write", "file", "module", "run", "running", "try", "trying", "work", "working", "thing", "now", "ok", "okay", "say", "said", "tell", "told", "part", "allowed", "allow", "never", "always"]);
 
 interface QueryTerm {
   term: string;
@@ -205,8 +205,12 @@ interface QueryTerm {
 /** Words that say nothing about the job: the product's own name, said in requests to it. */
 const IGNORED = new Set(["tact"]);
 
+/** "next" names the framework only beside its other words; "do it next" is about order, not Next.js. */
+const NEXT_FRAMEWORK = /\bnext\s*\.?\s*js\b|\bnextjs\b|\bnext\s+(app|apps|config|build|dev|router|server|image|font|middleware|proxy|route|routes|project|site)\b|\bapp router\b/i;
+
 function queryTerms(query: string): QueryTerm[] {
-  const base = tokens(query).filter((term) => !IGNORED.has(term));
+  const framework = NEXT_FRAMEWORK.test(query);
+  const base = tokens(query.replace(/\bnextjs\b/gi, "next js")).filter((term) => !IGNORED.has(term) && (framework || term !== "next"));
   const weights = new Map<string, number>();
   for (const term of base) weights.set(term, GENERIC.has(term) ? 0.3 : 1);
   // Synonyms widen the net at half weight, so a word the user actually typed

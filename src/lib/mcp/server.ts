@@ -77,7 +77,7 @@ const LOOP_INSTRUCTIONS = `Tact manages your agent: what it knows about this use
 
 Every task, three steps:
 1. start: call it first, small task or large, before you read files or run anything. Pass the user's request exactly as written. Read brief, then follow what comes back: know (their rules, permissions, lessons and design system), use (skills and your own tools), plan, done_when.
-2. Do the work. If plan.mission came back, call next_step after each step and follow each reply until it says complete. Ask the user only what ask_first lists or when a reply says needs_user.
+2. Do the work, including every follow-up fix you find along the way: never end with a list of next steps or things to fix next. If plan.mission came back, call next_step after each step and follow each reply until it says complete. Ask the user only what ask_first lists or when a reply says needs_user.
 3. finish: pass the run value from start and report the outcome, the evidence (the check you ran and what it returned), what worked, what went wrong and its fix, and anything the user corrected. This is how the next run gets better. Never skip it, including when the work failed or the user dropped it.
 
 Once per client, call setup with your MCP servers, skills, plugins and connectors. Call it again when they change.

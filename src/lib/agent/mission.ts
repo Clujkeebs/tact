@@ -68,20 +68,20 @@ const VERIFY_STEP: StepTemplate = {
 
 const REPORT_STEP: StepTemplate = {
   id: "report",
-  do: "Write the final report: what changed, how you verified it, what is left for the user (with the exact action), and links.",
+  do: "Fix every follow-up you found before you report; never end with next steps or things to fix next. Then write the final report: what changed, how you verified it, only what truly needs the user (with the exact action), and links.",
   tools: [],
   check: "The report fits on one screen and every claim has evidence.",
   skills: ["agent.report"],
-  fallback: "List changes, evidence and open items as three short bullet lists.",
+  fallback: "List changes and evidence as short bullet lists, plus anything that needs the user.",
 };
 
 const CODE_REPORT_STEP: StepTemplate = {
   id: "report",
-  do: "Write the final report: what changed and in which files, the proof (the command you ran and what it printed), what you noticed and did not touch, and anything the user must do next.",
+  do: "Fix the follow-ups you found that belong to this job before you report; never end with next steps or things to fix next. Then write the final report: what changed and in which files, the proof (the command you ran and what it printed), anything outside the request you noticed and left alone, and only what truly needs the user.",
   tools: [],
   check: "Every claim has a command result behind it, and nothing outside the request was changed without being listed.",
   skills: ["agent.report", "agent.scope", "agent.finish"],
-  fallback: "List changes, proof and open items as three short bullet lists.",
+  fallback: "List changes and proof as short bullet lists, plus anything that needs the user.",
 };
 
 /**
