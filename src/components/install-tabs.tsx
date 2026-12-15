@@ -10,6 +10,7 @@ import { CopyButton } from "./copy-button";
  * them, so a page passes its result straight in.
  */
 export interface InstallSnippets {
+  claudeConnectorUrl: string;
   /** True when a key the user just created is already inside the key snippets. */
   includesKey?: boolean;
   mcpUrl: string;
@@ -31,6 +32,8 @@ interface Block {
   /** Slash commands run one at a time, so each line gets its own copy button. */
   perLine?: boolean;
   note: ReactNode;
+  /** A one-click way to do what the snippet does, shown above it. */
+  action?: { href: string; label: string };
 }
 
 function Mono({ children, className = "" }: { children: ReactNode; className?: string }) {
@@ -107,7 +110,8 @@ export function InstallTabs({
       {
         label: "Connector URL. No key.",
         code: snippets.mcpUrl,
-        note: "For Claude on the web, desktop and mobile. Open Customize, then Connectors, then Add custom connector. Name it Tact, paste the URL and sign in when Claude asks.",
+        action: { href: snippets.claudeConnectorUrl, label: "Add to Claude" },
+        note: "Add to Claude opens Claude's connector dialog with the name and URL filled in: check the URL, click Add, then sign in to Tact and allow access. To do it by hand, open Customize, then Connectors, then Add custom connector, name it Tact and paste the URL.",
       },
     ],
     "Grok Build": [
@@ -230,6 +234,13 @@ export function InstallTabs({
           const lines = block.perLine || !block.code.includes("\n");
           return (
           <div key={block.label} className={blockIndex > 0 ? "border-t border-line/40" : undefined}>
+            {block.action ? (
+              <div className="px-4 pt-4">
+                <a href={block.action.href} target="_blank" rel="noopener noreferrer" className="btn-primary w-full sm:w-auto">
+                  {block.action.label}
+                </a>
+              </div>
+            ) : null}
             <div className="flex min-h-[52px] items-center justify-between gap-3 py-1.5 pl-4 pr-1.5">
               <p className="min-w-0 text-[13px] font-medium leading-snug text-muted">{block.label}</p>
               {lines ? null : <CopyButton value={block.code} />}

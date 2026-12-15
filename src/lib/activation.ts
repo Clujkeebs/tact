@@ -60,6 +60,8 @@ export interface ActivationSnippets {
   mcpUrl: string;
   /** The same endpoint with the short tool list. */
   leanUrl: string;
+  /** Opens Claude's Add custom connector dialog with the name and URL already filled in. */
+  claudeConnectorUrl: string;
   /** Claude Code, recommended: the plugin. No key. */
   claudeCodePlugin: string;
   /** Claude Code without the plugin: add the server, then sign in with /mcp. No key. */
@@ -140,6 +142,7 @@ export function buildActivationSnippets(input: ActivationSnippetInput): Activati
     includesKey: key !== null,
     mcpUrl,
     leanUrl: `${mcpUrl}?tools=lean`,
+    claudeConnectorUrl: claudeConnectorLink(mcpUrl),
     claudeCodePlugin: CLAUDE_CODE_PLUGIN,
     claudeCode,
     claudeCodeKey,
@@ -213,4 +216,14 @@ export function parseActivationSnapshot(payload: unknown): ActivationSnapshot | 
   if (payload.activated !== (latest !== null)) return null;
 
   return { activated: payload.activated, latest };
+}
+
+/**
+ * A claude.ai link that opens Add custom connector with Tact's name and URL
+ * filled in. Claude shows the URL and asks the person to check it before
+ * connecting, then runs the sign-in.
+ */
+export function claudeConnectorLink(mcpUrl: string, name = "Tact"): string {
+  const query = new URLSearchParams({ modal: "add-custom-connector", connectorName: name, connectorUrl: mcpUrl });
+  return `https://claude.ai/customize/connectors?${query}`;
 }

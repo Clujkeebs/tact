@@ -174,7 +174,10 @@ export default function HomePage() {
 
               <div>
                 <div className="flex flex-col gap-3 sm:flex-row">
-                  <Link href="/login?next=/dashboard" className="btn-primary">
+                  <a href={activationSnippetsFor(null).claudeConnectorUrl} target="_blank" rel="noopener noreferrer" className="btn-primary">
+                    Add to Claude
+                  </a>
+                  <Link href="/login?next=/dashboard" className="btn-ghost">
                     Start free
                   </Link>
                   {/* Small screens jump to the sheet below; wide ones already show it, so they go on to the loop. */}
