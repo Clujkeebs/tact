@@ -13,7 +13,7 @@ const LOOP = [
   ["Research", "It reads widely on how people reach the goal and keeps only what several sources agree on."],
   ["Plan", "It writes the plan as rules with numbers and a stop rule, and checks it before acting."],
   ["Ask once", "Every login, account and limit it needs comes in one message. It keeps working while you answer."],
-  ["Do", "It runs small first, logs every action with its reason, and never crosses a limit you set."],
+  ["Do", "It uses your connected tools, and works sites with no connector through your own signed-in browser (Claude in Chrome or computer use). It runs small first, logs every action with its reason, and never crosses a limit you set."],
   ["Adjust", "When results fall short it finds why, changes one thing and goes again, until the goal is met or a stop rule ends it."],
 ] as const;
 

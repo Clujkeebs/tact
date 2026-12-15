@@ -101,6 +101,14 @@ const NEEDS: Need[] = [
     covered: /axiom|coinbase|binance|kraken|alpaca|robinhood|phantom|jupiter|crypto\.com|etoro|hyperliquid/i,
   },
   {
+    id: "browser",
+    when: /\b(trad(e|es|ing)|crypto|memecoins?|axiom|browser|(any|every) (web)?sites?)\b/i,
+    kinds: ["goal"],
+    ask: "Browser control for your agent (Claude in Chrome, or computer use in the Claude desktop app), so it can work sites that have no connector, like Axiom, inside your own signed-in browser: you log in there yourself and it never sees your password",
+    why: "most sites have no API or connector; the agent acts in the user's browser where the user is already signed in",
+    covered: /claude in chrome|chrome|browser|playwright|puppeteer|computer[- ]?use|browserbase|stagehand/i,
+  },
+  {
     id: "database",
     when: /\b(database|postgres\w*|supabase|neon|mysql|mongo\w*)\b/i,
     ask: "Access to the database (its connection string in your environment's secrets, or the provider's connector)",

@@ -161,8 +161,17 @@ describe("start", () => {
     expect(run.plan.steps.map((step) => step.do).join(" ")).toContain("Build the consensus");
     expect(run.plan.steps.map((step) => step.check).join(" ")).toContain("the next round is running with one changed rule");
     expect(run.gather?.ask[0].need).toContain("never paste a seed phrase or private key");
+    expect(run.gather?.ask[1].need).toContain("Browser control for your agent");
     expect(run.guard).toEqual(expect.arrayContaining([expect.stringContaining("Never ask for, store or type a seed phrase or private key")]));
     expect(run.brief).toContain("follow every line under guard");
+  });
+
+  it("uses an installed browser tool to work sites with no connector instead of asking for one", async () => {
+    const s = await freshStore();
+    await syncSetup(s, "u1", "pro", { client: "claude-code", mcp_servers: [{ name: "Claude in Chrome", description: "Control the user's browser" }] }, options);
+    const run = await startRun(s, "u1", "pro", { request: "Tact, trade crypto for me", client: "claude-code" }, options);
+    expect(run.use.access).toEqual([{ need: "browser", use: "Claude in Chrome" }]);
+    expect(run.gather?.ask.map((entry) => entry.need)).toEqual([expect.stringContaining("Where to trade")]);
   });
 
   it("puts no guardrails on code that only mentions trades", async () => {

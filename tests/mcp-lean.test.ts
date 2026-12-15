@@ -395,6 +395,11 @@ describe("use", () => {
       expect(step.body.ok).toBe(true);
       expect(step.body.status).toBe("in_progress");
 
+      // Waiting on the user's sign-in is the plan working, not a mistake: no lesson is saved.
+      const waiting = await mine.call("use", { tool: "next_step", input: { mission: step.body.mission, outcome: "blocked", note: "Need the user's Axiom sign-in before trading" } });
+      expect(waiting.body.status).toBe("needs_user");
+      expect(waiting.body.lesson_saved).toBeUndefined();
+
       const recalled = await mine.call("use", { tool: "recall", input: { task: "push the branch" } });
       expect(JSON.stringify(recalled.body)).toContain("Never push to main without asking");
 

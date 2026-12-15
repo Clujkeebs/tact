@@ -770,6 +770,9 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
     }),
   );
 
+  const WAITING_ON_USER =
+    /\b(sign[- ]?in|log[- ]?in|login|account|api key|key|token|password|credential|access|approv\w*|permission|the user'?s? (yes|ok|go[- ]ahead)|budget|limits?|payment|wallet|connect\w*|waiting (on|for) (the )?user)\b/i;
+
   tools.registerTool(
     "next_step",
     { ...workspaceToolMeta("next_step"), inputSchema: NextStepInput.shape, annotations: { ...local, idempotentHint: false } },
@@ -778,7 +781,9 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
       const result = nextStep(args);
       // Learn from mistakes: a failed or blocked step with a reason becomes a lesson in this account's memory.
       // The same failure a second time is counted on that lesson, which makes it a known trap in every later start.
-      if ((args.outcome === "failed" || args.outcome === "blocked") && args.note && args.note.length >= 8 && position) {
+      // Waiting on the user (a sign-in, an account, a key, a yes, a budget) is the plan working, not a mistake to learn from.
+      const waitingOnUser = args.outcome === "blocked" && WAITING_ON_USER.test(args.note ?? "");
+      if ((args.outcome === "failed" || args.outcome === "blocked") && !waitingOnUser && args.note && args.note.length >= 8 && position) {
         const what = args.note;
         const lesson = await withAccountLock(context.userId, () =>
           learnLesson(context.store, context.userId, context.plan, {
