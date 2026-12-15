@@ -445,6 +445,7 @@ const KIND_SKILLS: Record<string, { label: string; words: string[] }> = {
   copy: { label: "copywriting", words: ["copy", "copywriting"] },
   launch: { label: "a launch", words: ["launch", "release"] },
   marketing: { label: "marketing", words: ["marketing", "social", "growth", "promote"] },
+  goal: { label: "a goal", words: ["goal", "trading", "money", "growth"] },
   research: { label: "research", words: ["research"] },
 };
 

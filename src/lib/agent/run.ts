@@ -27,7 +27,7 @@ import {
   type Memory,
   type MemoryKind,
 } from "./memory";
-import { DRIVE, gatherFor, type Gather } from "./drive";
+import { DRIVE, gatherFor, goalSkillsFor, guardsFor, type Gather } from "./drive";
 import { GATE_MIN_GRADE, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, missionPlan, nextStep, startMission, type MissionKind } from "./mission";
 import type { SkillStats } from "./skills";
 import { getAnySkill, listUserSkills, recordUserSkillOutcome, saveSkill, searchAllSkills, type AnySkill, type RankedAnySkill } from "./user-skills";
@@ -255,6 +255,17 @@ const KIND_GUIDES: Record<string, KindGuide> = {
       "The user approved anything public before it went out.",
     ],
   },
+  goal: {
+    first: "research at least 20 sources on how people reach this goal, then build the consensus before planning",
+    do: "Research, find the consensus, write the strategy as rules with numbers and stop rules, get access and limits, run small, then review and adjust in rounds.",
+    check: "Every action is logged with its rule and result, inside the limits the user set.",
+    prove: "Measure the result against the success number and show the log behind it.",
+    done_when: [
+      "The goal's success number is met, or a stop rule ended it and the user knows why.",
+      "Every action is logged with the rule behind it, and no limit the user set was crossed.",
+      "What was learned each round is saved, so the next round starts from it.",
+    ],
+  },
   marketing: {
     first: "ask the user for every account and login under gather.ask in one message, then write the positioning while you wait",
     do: "Get access to each channel, write the positioning, make a piece for each channel with a tagged link, get one yes for the batch and post it.",
@@ -370,7 +381,7 @@ const KIND_GUIDES: Record<string, KindGuide> = {
 const guideFor = (kind: string): KindGuide => (Object.hasOwn(KIND_GUIDES, kind) ? KIND_GUIDES[kind] : KIND_GUIDES.general);
 
 /** Kinds of work that are never one sitting. */
-const ALWAYS_A_JOB = new Set(["build", "redesign", "launch", "marketing", "brand"]);
+const ALWAYS_A_JOB = new Set(["build", "redesign", "launch", "marketing", "goal", "brand"]);
 const CHAINED = /\b(?:and|then|also|plus|after that)\b/i;
 const QUICK_UNDER_WORDS = 16;
 const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
@@ -592,6 +603,7 @@ const KIND_CATEGORIES: Record<string, string[]> = {
   docs: ["docs"],
   ops: ["ops", "deploy", "security", "git"],
   marketing: ["marketing", "growth", "copy", "email", "content", "analytics", "seo"],
+  goal: ["goal", "trading", "research", "marketing", "growth", "analytics"],
 };
 
 /**
@@ -613,6 +625,7 @@ export const CORE_SKILLS: Record<string, string[]> = {
   brand: ["design.font-pairing", "design.palette-roles", "copy.voice"],
   copy: ["copy.headline", "copy.cta", "copy.no-fake-proof"],
   launch: ["launch.checklist", "launch.monitoring", "launch.announce"],
+  goal: ["goal.research-sweep", "goal.consensus", "goal.strategy-rules", "goal.run-log", "goal.review-adjust"],
   marketing: ["marketing.channel-access", "marketing.positioning", "marketing.social-posts", "marketing.batch-approval", "marketing.utm-links", "marketing.follow-up"],
   research: ["research.compare-tools", "research.sources", "research.version-check"],
   general: ["agent.small-steps", "agent.verify", "agent.scope"],
@@ -668,6 +681,7 @@ const KIND_WORDS: Record<string, string[]> = {
   refactor: ["refactor", "refactoring"],
   launch: ["launch", "launching", "ship", "live"],
   marketing: ["marketing", "market", "promote", "promotion"],
+  goal: ["goal", "money", "trade", "trading"],
 };
 
 const wordsIn = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
@@ -778,7 +792,7 @@ const NOT_PAGE_TOOLS = new Set(["find_skills", "get_skill", "find_mcp_servers", 
 /** The Tact tools a kind of page work uses, in the order its plan reaches them. */
 function tactTools(kind: string): string[] {
   // Marketing is not page work, but its copy and images come from Tact's page tools.
-  if (!isPageWork(kind) && kind !== "marketing") return [];
+  if (!isPageWork(kind) && kind !== "marketing" && kind !== "goal") return [];
   const steps = safePlan(kind);
   return [...new Set(steps.flatMap((step) => step.tools))].filter((tool) => !NOT_PAGE_TOOLS.has(tool));
 }
@@ -823,6 +837,8 @@ interface StartedRun {
   ask_first: string[];
   /** Keep going until done_when holds. */
   drive: string;
+  /** Lines this run never crosses, for what the request touches (money, outreach, websites, advice). */
+  guard?: string[];
   /** What only the user can give for this job, asked for once, up front. */
   gather?: { ask: Gather["ask"] };
   done_when: string[];
@@ -938,7 +954,11 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   // Matched on what the request is about. "Fix" and "bug" are in every lesson, so they pick none out.
   const know = buildKnow(inScope, `${subjectOf(request, kind)} ${input.context ?? ""}`.trim());
 
-  const found = pickSkills(request, input.context, kind, { userSkills, stats, accountStats, scope }).slice(0, 7);
+  const picked = pickSkills(request, input.context, kind, { userSkills, stats, accountStats, scope });
+  const leading = goalSkillsFor(request, kind)
+    .map((id) => getAnySkill(id, userSkills))
+    .filter((skill): skill is AnySkill => Boolean(skill));
+  const found = [...leading, ...picked.filter((skill) => !leading.some((lead) => lead.id === skill.id))].slice(0, 7);
   const skills: RunSkill[] = found.slice(0, 3).map((skill) => ({
     id: skill.id,
     title: skill.title,
@@ -959,6 +979,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const ask_first = askFirst(request, kind, inScope, input.context);
   const gather = gatherFor(request, kind, inventory, input.client, inScope);
   const gathering = gather.ask.length > 0;
+  const guard = guardsFor(request, kind);
 
   const id = randomUUID().replace(/-/g, "").slice(0, 8);
   const started_at = now.toISOString();
@@ -988,6 +1009,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       route.yours.length > 0 ? "Your own tools for this are under use.yours: use them before you look for anything new." : "",
       route.missing.length > 0 ? "Something this needs is not installed: see use.missing." : "",
       gathering ? "This job needs things only the user can give: ask for all of gather.ask in one message now and keep working meanwhile." : "",
+      guard.length > 0 ? "This touches money, people or other sites: follow every line under guard." : "",
       "Keep going until done_when holds; do not stop between steps (see drive).",
       mission ? "Start with plan.first and call next_step after each step." : `First: ${guide.first}.`,
       "When the work is done, stopped or failed, call finish with this run.",
@@ -1021,6 +1043,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     plan: mission ? { steps: mission.steps, mission: mission.token, first: mission.first } : { steps: quickPlan(guide) },
     ask_first,
     drive: DRIVE,
+    ...(guard.length > 0 ? { guard } : {}),
     ...(gathering ? { gather: { ask: gather.ask } } : {}),
     done_when: guide.done_when,
     ...(watch_out ? { watch_out } : {}),
@@ -1057,7 +1080,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     console.warn("[tact] run not logged", error);
   }
 
-  return fit(result, SIZE_BUDGET[size]);
+  // The drive, the guardrails and the access list are instructions, not knowledge: they never push out a skill or a lesson.
+  const instructions = JSON.stringify({ drive: result.drive, guard: result.guard, gather: result.gather }).length;
+  return fit(result, SIZE_BUDGET[size] + instructions);
 }
 
 /**

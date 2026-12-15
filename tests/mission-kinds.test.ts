@@ -143,7 +143,7 @@ describe("coding plans", () => {
   it("adds seven coding kinds to the mission kinds", () => {
     expect([...CODE_KINDS]).toEqual(["bugfix", "feature", "refactor", "test", "review", "docs", "ops"]);
     for (const kind of CODE_KINDS) expect(MISSION_KINDS).toContain(kind);
-    expect(MISSION_KINDS).toHaveLength(16);
+    expect(MISSION_KINDS).toHaveLength(17);
   });
 
   it.each([...MISSION_KINDS])("every skill id a %s step names exists", (kind) => {

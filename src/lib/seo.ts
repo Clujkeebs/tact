@@ -104,6 +104,12 @@ export const PAGE_SEO = {
     description:
       "Landing pages, pricing, docs, dashboards and checkouts in eight art directions, each with its own layout, graphics and motion. All pass audit_page at grade A or B. Remix in Studio or with your agent.",
   },
+  go: {
+    path: "/go",
+    title: "Go: say a goal and your agent runs it to the end",
+    description:
+      "Speak or type a goal and run it in Claude, ChatGPT or Claude Code with Tact: research, a plan with stop rules, one ask for every login, then work until it is done.",
+  },
   skills: {
     path: "/skills",
     title: "Skills library: playbooks for coding and page work",
@@ -157,6 +163,7 @@ export const PAGE_SEO = {
 
 export const SITEMAP_PAGE_KEYS = [
   "home",
+  "go",
   "pricing",
   "docs",
   "templates",

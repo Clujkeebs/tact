@@ -21,6 +21,8 @@ const dirs: string[] = [];
 const NOW = new Date("2026-12-10T00:00:00.000Z");
 const PERIOD = "2026-12";
 const options = { appUrl: "https://tact.dev", now: NOW };
+/** The drive, guardrails and access list sit outside the size budget: they are instructions, not knowledge. */
+const extra = (run: { drive?: string; guard?: string[]; gather?: unknown }) => JSON.stringify({ drive: run.drive, guard: run.guard, gather: run.gather }).length;
 
 const NEXT_QUICK = "Do the work, prove it with the check, then call finish with run, outcome and what you learned.";
 const NEXT_JOB = "Do plan.first. After each step call next_step with plan.mission. When the mission is complete, call finish with run.";
@@ -150,6 +152,26 @@ describe("start", () => {
     expect(run.done_when).toContain("The user approved the public pieces once, as one batch.");
   });
 
+  it("runs an open goal as research, consensus, rules, access, a small run and review rounds, inside guardrails", async () => {
+    const s = await freshStore();
+    const run = await startRun(s, "u1", "pro", { request: "Tact, trade memecoins on Axiom for me and make money" }, options);
+    expect(run.understood.kind).toBe("goal");
+    expect(run.use.skills.map((skill) => skill.id)).toEqual(["trading.risk-limits", "trading.no-keys", "trading.token-safety"]);
+    expect(run.plan.first?.do).toContain("at least 20 independent, recent sources");
+    expect(run.plan.steps.map((step) => step.do).join(" ")).toContain("Build the consensus");
+    expect(run.plan.steps.map((step) => step.check).join(" ")).toContain("the next round is running with one changed rule");
+    expect(run.gather?.ask[0].need).toContain("never paste a seed phrase or private key");
+    expect(run.guard).toEqual(expect.arrayContaining([expect.stringContaining("Never ask for, store or type a seed phrase or private key")]));
+    expect(run.brief).toContain("follow every line under guard");
+  });
+
+  it("puts no guardrails on code that only mentions trades", async () => {
+    const s = await freshStore();
+    const run = await startRun(s, "u1", "pro", { request: "fix the trade history table bug" }, options);
+    expect(run.understood.kind).toBe("bugfix");
+    expect(run.guard).toBeUndefined();
+  });
+
   it("asks for no accounts when the job is editing code", async () => {
     const s = await freshStore();
     const run = await startRun(s, "u1", "pro", { request: BUG }, options);
@@ -220,7 +242,7 @@ describe("start", () => {
     expect(run.brief).toContain("22 rules from the user apply");
     // The rest shares what is left, and the whole response still fits.
     expect((run.know.facts ?? []).length).toBeLessThanOrEqual(3);
-    expect(JSON.stringify(run).length).toBeLessThanOrEqual(6000);
+    expect(JSON.stringify(run).length).toBeLessThanOrEqual(6000 + extra(run));
   });
 
   it("stays inside the size budget when memory is large, without cutting a rule", async () => {
@@ -231,14 +253,14 @@ describe("start", () => {
     }
 
     const quick = await startRun(s, "u1", "pro", { request: BUG }, options);
-    expect(JSON.stringify(quick).length).toBeLessThanOrEqual(6000);
+    expect(JSON.stringify(quick).length).toBeLessThanOrEqual(6000 + extra(quick));
     expect(quick.know.rules).toEqual(["Never push to main without asking"]);
     expect(quick.know.total).toBe(15);
     expect(quick.use.skills.length).toBeGreaterThanOrEqual(1);
 
     const job = await startRun(s, "u1", "pro", { request: PAGE }, options);
     expect(job.understood.size).toBe("job");
-    expect(JSON.stringify(job).length).toBeLessThanOrEqual(10_000);
+    expect(JSON.stringify(job).length).toBeLessThanOrEqual(10_000 + extra(job));
     expect(job.know.rules).toEqual(["Never push to main without asking"]);
     expect(job.plan.mission).toBeDefined();
   });

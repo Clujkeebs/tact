@@ -182,6 +182,9 @@ interface Started {
   status: string;
   understood: { kind: string; size: "quick" | "job"; goal: string };
   brief: string;
+  drive?: string;
+  guard?: string[];
+  gather?: { ask: { need: string; why: string }[] };
   know: Partial<Record<"rules" | "permissions" | "traps" | "lessons" | "preferences" | "stack" | "brand" | "facts" | "design", string[]>> & { total?: number };
   use: {
     skills: { id: string; title: string; source: string; steps: string[]; check: string }[];
@@ -293,7 +296,8 @@ describe("a week with one agent", () => {
 
   it("keeps every response inside its size budget and free of dashes", () => {
     for (const { text, body } of [...starts, last]) {
-      expect(text.length, body.understood.goal).toBeLessThanOrEqual(SIZE_BUDGET[body.understood.size]);
+      const instructions = JSON.stringify({ drive: body.drive, guard: body.guard, gather: body.gather }).length;
+      expect(text.length, body.understood.goal).toBeLessThanOrEqual(SIZE_BUDGET[body.understood.size] + instructions);
       expect(text, body.understood.goal).not.toMatch(DASHES);
     }
   });
@@ -460,6 +464,9 @@ describe("a week with one agent", () => {
     expect(classifyGoal("launch it on product hunt")).toBe("launch");
     expect(classifyGoal("promote it on reddit and get users")).toBe("marketing");
     expect(classifyGoal("build a marketing landing page")).toBe("build");
+    expect(classifyGoal("trade crypto for me")).toBe("goal");
+    expect(classifyGoal("get 100 paying customers for my app")).toBe("goal");
+    expect(classifyGoal("build a crypto trading dashboard page")).not.toBe("goal");
     // Words that ask for a new thing, a redesign or a logo still win.
     expect(classifyGoal("redesign the pricing page so it looks better")).toBe("redesign");
     expect(classifyGoal("make me a better looking landing page")).toBe("build");

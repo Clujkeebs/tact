@@ -232,7 +232,7 @@ Why it exists: agents forget your rules after a few compactions. Installed skill
 
 The loop is start, work, finish. `start` takes the task as you wrote it and returns one brief: your rules, the skills that apply, which servers, plugins and connectors to use, a plan with checks, and the lessons from last time. `finish` records what worked and what went wrong, so the next run starts from it. `setup` runs once per client and records the servers, skills, plugins and connectors you have installed. `save_skill` and `remember` can be called at any time.
 
-What it manages, in this order: skills; servers, plugins and connectors; rules and memory; design; plans and checks. Plans cover 16 kinds of work, from a bug fix to a marketing push. In a mission, a page step counts as done only when the audit grades it B or better.
+What it manages, in this order: skills; servers, plugins and connectors; rules and memory; design; plans and checks. Plans cover 17 kinds of work, from a bug fix to an open goal. In a mission, a page step counts as done only when the audit grades it B or better.
 
 For design work, `design_page` returns one page spec: grid, layout, type scale, palette, spacing tokens and section order. `pick_fonts` chooses from 49 font pairings and `pick_colors` from 39 palettes, each with measured WCAG 2.2 contrast. `audit_page` scores a page from 0 to 100 across 34 checks, and `verify_fix` shows what changed after a fix. `design_logo` writes the logo brief and reviews the mark your agent draws. `make_creatives` lays out ad and social images at each placement's size.
 
@@ -469,7 +469,7 @@ How it works. The loop is start, work, finish.
 
 Some details that may interest people here:
 
-- Plans cover 16 kinds of work, from a bug fix to a marketing push. Each coding plan has one step that counts as done only with the command that was run and what it printed.
+- Plans cover 17 kinds of work, from a bug fix to an open goal. Each coding plan has one step that counts as done only with the command that was run and what it printed.
 - The design tools are lookups and maths, not model calls: 49 font pairings, 39 palettes, a page audit with 34 checks. Same brief, same answer. Only optimize_copy can call a model, and it falls back to formulas.
 - audit_page fetches arbitrary URLs, so the fetcher resolves DNS, rejects private ranges, pins the validated IP for the connection and re-checks every redirect.
 - Auth is OAuth (authorization code with PKCE, dynamic client registration) or a bearer API key.
@@ -1616,7 +1616,7 @@ Three more things help:
 | Logos | `design_logo` writes the brief and reviews the mark. Your agent draws it. Tact returns no artwork of its own |
 | Design data | 49 font pairings, 39 palettes, contrast measured against WCAG 2.2 |
 | Skills | 280 skills in the library. Recount with `SKILLS.length` in `src/lib/agent/skills.ts` before quoting it |
-| Kinds of work | Plans cover 16 kinds of work, from a bug fix to a marketing push |
+| Kinds of work | Plans cover 17 kinds of work, from a bug fix to an open goal |
 | Templates | 3,072 audited page templates in eight art directions: Cinematic, Atelier, Editorial, Kinetic, Product, Poster, Organic and Blueprint |
 | Borrow a look | `remix_site` takes a reference site such as apple.com and rebuilds your page in that style. It reads design traits only and never copies content |
 | Price line | Free: 50 calls a month. Pro: $7 a month. Builder: $19 a month. A run is one call. |

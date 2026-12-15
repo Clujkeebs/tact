@@ -20,7 +20,7 @@ import { getSkill, searchSkills, type SkillStats } from "./skills";
 export const CODE_KINDS = ["bugfix", "feature", "refactor", "test", "review", "docs", "ops"] as const;
 export type CodeKind = (typeof CODE_KINDS)[number];
 
-export const MISSION_KINDS = ["build", "redesign", "improve", "brand", "copy", "launch", "marketing", "research", "general", ...CODE_KINDS] as const;
+export const MISSION_KINDS = ["build", "redesign", "improve", "brand", "copy", "launch", "marketing", "goal", "research", "general", ...CODE_KINDS] as const;
 export type MissionKind = (typeof MISSION_KINDS)[number];
 
 interface StepTemplate {
@@ -574,6 +574,58 @@ const PLANS: Record<MissionKind, StepTemplate[]> = {
     },
     REPORT_STEP,
   ],
+  goal: [
+    {
+      id: "sources",
+      do: "Research before acting: read at least 20 independent, recent sources (articles, docs, threads, transcripts of videos) on how people reach this goal, with your web tools. For each, note its date, who wrote it, and the claims it makes.",
+      tools: ["check_sources"],
+      check: "At least 20 sources are listed with date, author and claims, and none is older than the field moves.",
+      skills: ["goal.research-sweep"],
+      fallback: "Read the 10 most recent and most cited sources you can reach and say the sample is small.",
+    },
+    {
+      id: "consensus",
+      do: "Build the consensus: group the claims, count how many independent sources back each one, and list where they disagree and why. Keep only what three or more sources agree on as the base of the plan.",
+      tools: ["check_sources"],
+      check: "A table of claims with the number of sources behind each, and the disagreements named.",
+      skills: ["goal.consensus"],
+      fallback: "Keep the five claims with the most independent support.",
+    },
+    {
+      id: "strategy",
+      do: "Write the strategy as rules with numbers: what to do, when, how much, and the stop rules (the loss, cost or time that ends it). Name the one number that says it is working. Save it with remember.",
+      tools: ["review_plan", "remember"],
+      check: "Every rule has a number, there is a stop rule and one success measure, and review_plan raised no blocker.",
+      skills: ["goal.strategy-rules"],
+      fallback: "Start with the simplest rule set the consensus supports and the tightest stop rule.",
+    },
+    {
+      id: "access",
+      do: "Get access and limits: use connected tools first, and ask the user for everything under gather.ask in one message (accounts, sign-ins, budget, limits). Keep preparing while you wait.",
+      tools: [],
+      check: "Every account is connected or named once in a single message, and the user set the budget and limits.",
+      skills: ["marketing.channel-access"],
+      fallback: "Do everything that needs no account: a paper run, a simulation or a draft.",
+    },
+    {
+      id: "run",
+      do: "Run it small first (paper, test mode or one small unit), inside the user's limits, logging every action with its reason. Scale only after the small run meets the success measure and the user says yes to the bigger size.",
+      tools: ["save_checkpoint"],
+      check: "Every action is logged with its reason and result, and no limit was crossed.",
+      skills: ["goal.run-log"],
+      fallback: "Run the paper or test version only and report what it shows.",
+      gate: "proof",
+    },
+    {
+      id: "review",
+      do: "Measure against the success number. If it is short, find why from the log (which rule lost, which assumption broke), research that cause, change one rule, save the lesson with remember, and run the next round. Keep looping until the goal is met or a stop rule ends it.",
+      tools: ["remember", "save_checkpoint"],
+      check: "The result is measured against the success number, and either the goal is met, a stop rule ended it, or the next round is running with one changed rule.",
+      skills: ["goal.review-adjust"],
+      fallback: "Write down the result, the most likely cause, and the one change for the next round.",
+    },
+    REPORT_STEP,
+  ],
   marketing: [
     {
       id: "access",
@@ -790,6 +842,8 @@ const KIND_KEYWORDS: KindRule[] = [
   { kind: "feature", lead: true, when: LEAD_CHANGE, and: [CODE_WORDS], unless: DESIGN_WORDS },
   { kind: "bugfix", when: BUG_HARD },
   { kind: "research", when: /\b(mcp|integration|integrate|connector|research|compare|which tool|find (a|an) (tool|server|library)|evaluate)\b/ },
+  // An outcome to reach, not a thing to build: research, consensus, rules, access, run small, review and loop.
+  { kind: "goal", when: /\b(trad(e|ing) (crypto|stocks?|memecoins?|meme coins?|options|forex|for me)|(crypto|memecoin|meme coin|stock|options|forex) trading|make (me )?money|earn (me )?(money|\$?\d)|(get|reach|hit) (\d[\d,k]*|my first \d*) ?(\w+ )?(users|customers|followers|subscribers|sales|signups|dollars|\$)|grow (it|my \w+|the \w+) to \d|passive income|side income)\b/, unless: PAGE_WORDS },
   // "I need marketing done", "promote it", "get users": the marketing plan (access, positioning, content, one-yes publish, measure), unless a page is being built.
   { kind: "marketing", when: /\b(marketing|market (it|this)|promot(e|es|ing|ion)|get (users|customers|signups|the word out)|grow (the )?(audience|user base)|go viral)\b/, unless: PAGE_WORDS },
   { kind: "launch", when: /\b(launch|go live|ship it)\b/ },

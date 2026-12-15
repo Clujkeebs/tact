@@ -94,6 +94,13 @@ const NEEDS: Need[] = [
     covered: /product ?hunt/i,
   },
   {
+    id: "trading",
+    when: /\b(trad(e|es|ing)|crypto|memecoins?|meme coins?|altcoins?|tokens?|stocks?|options|forex|portfolio|wallet|exchange|axiom|binance|coinbase|kraken|robinhood|phantom|solana|bitcoin|btc|eth)\b/i,
+    ask: "Where to trade (exchange or wallet app, e.g. Axiom, Coinbase, Phantom): you sign in yourself, never paste a seed phrase or private key; plus the budget, the most per trade and the most you accept losing in a day",
+    why: "orders run from the user's own account, inside limits only the user can set",
+    covered: /axiom|coinbase|binance|kraken|alpaca|robinhood|phantom|jupiter|crypto\.com|etoro|hyperliquid/i,
+  },
+  {
     id: "database",
     when: /\b(database|postgres\w*|supabase|neon|mysql|mongo\w*)\b/i,
     ask: "Access to the database (its connection string in your environment's secrets, or the provider's connector)",
@@ -104,7 +111,7 @@ const NEEDS: Need[] = [
 
 /** Code work needs accounts only when the request is about operating something, not editing code that talks to it. */
 const CODE_KINDS = new Set(["bugfix", "feature", "refactor", "test", "review", "docs"]);
-const OPERATE = /\b(set ?(it )?up|connect|deploy\w*|configure|create (an? |the )?accounts?|sign ?up|launch\w*|post(ing)?|send(ing)?|publish\w*|schedul\w*|run (ads|a campaign)|go live|marketing|promot\w*)\b/i;
+const OPERATE = /\b(trade for|run (it|the bot) live|go live with|set ?(it )?up|connect|deploy\w*|configure|create (an? |the )?accounts?|sign ?up|launch\w*|post(ing)?|send(ing)?|publish\w*|schedul\w*|run (ads|a campaign)|go live|marketing|promot\w*)\b/i;
 
 export interface Gather {
   /** Ask the user for all of these in one message, then keep working while you wait. */
@@ -136,4 +143,59 @@ export function gatherFor(request: string, kind: string, inventory: Inventory, c
   }
   gather.ask = gather.ask.slice(0, 5);
   return gather;
+}
+
+/**
+ * Guardrails: the lines a run never crosses, by what the request touches.
+ * They protect the user and the people the agent acts on, and keep the work
+ * inside the law and the platforms' terms. Shown with every matching run.
+ */
+const GUARDS: { id: string; when: RegExp; rules: string[] }[] = [
+  {
+    id: "money",
+    when: /\b(trad(e|es|ing)|crypto|memecoins?|meme coins?|altcoins?|tokens?|stocks?|options|forex|invest\w*|portfolio|wallet|exchange|bet(s|ting)?|gambl\w*)\b/i,
+    rules: [
+      "Paper-trade or test first, then go live only with the user's own yes and inside the budget, per-trade and daily-loss limits they set; stop for the day when the loss limit is hit.",
+      "The user signs in to their own wallet or exchange. Never ask for, store or type a seed phrase or private key, and never move funds to an address the user did not give.",
+      "Log every order with the reason for it, and report profit and loss honestly, losses included.",
+      "This is the user's own trading, not advice to others: do not promise returns, and do not promote tokens to other people.",
+    ],
+  },
+  {
+    id: "outreach",
+    when: /\b(e-?mails?|newsletter|outreach|cold (email|dm|message)|dms?|sms|texts?|calls?|posts?|posting|marketing|promot\w*)\b/i,
+    rules: [
+      "Contact only people who opted in or have a clear business reason to hear from the user; every marketing email carries the sender's real address and a working unsubscribe.",
+      "Post from the user's own accounts as the user, follow each platform's rules on self-promotion and automation, and never buy followers, fake reviews or invent proof.",
+    ],
+  },
+  {
+    id: "web",
+    when: /\b(scrap\w*|crawl\w*|every (website|site)|any (website|site)|websites?|sign ?ups?|create (an? )?accounts?|log ?in|automat\w*|bots?)\b/i,
+    rules: [
+      "Use sites the way their terms allow: official APIs first, respect robots.txt and rate limits, and never get past a CAPTCHA, paywall or login that is not the user's own.",
+      "Create accounts only for the user, with their details and their yes, one account per service.",
+    ],
+  },
+  {
+    id: "advice",
+    when: /\b(legal|lawsuit|contract|tax(es)?|medical|diagnos\w*|symptoms?|medication|dosage)\b/i,
+    rules: ["Give information with sources, not professional advice: say when a lawyer, accountant or doctor should decide, and never file anything official without the user's yes."],
+  },
+];
+
+/** The guardrails that apply to this request, as plain rules. Empty when nothing risky is touched. */
+export function guardsFor(request: string, kind: string): string[] {
+  // Editing code about trades or emails is not trading or emailing anyone.
+  if (CODE_KINDS.has(kind) && !OPERATE.test(request)) return [];
+  return GUARDS.filter((guard) => guard.when.test(request)).flatMap((guard) => guard.rules);
+}
+
+const TRADING = /\b(trad(e|es|ing)|crypto|memecoins?|meme coins?|altcoins?|tokens?|stocks?|options|forex|wallet|exchange|axiom)\b/i;
+const NEW_TOKENS = /\b(memecoins?|meme coins?|altcoins?|new tokens?|small caps?|pump\.?fun|axiom|launches)\b/i;
+
+/** Trading goals lead with the skills that keep the user's money safe. */
+export function goalSkillsFor(request: string, kind: string): string[] {
+  if (kind !== "goal" || !TRADING.test(request)) return [];
+  return ["trading.risk-limits", "trading.no-keys", ...(NEW_TOKENS.test(request) ? ["trading.token-safety"] : []), "trading.paper-first"];
 }
