@@ -92,20 +92,16 @@ describe("install tabs", () => {
     expect(panel).toContain(`aria-labelledby="${selectedId}"`);
   });
 
-  it("opens on Claude Code with the plugin, each command with its own copy button, and no key", () => {
+  it("opens on the Claude app with a one-click Add to Claude link and no key", () => {
     const html = renderToStaticMarkup(React.createElement(InstallTabs, { snippets: SNIPPETS }));
     const names = Array.from(html.matchAll(/<button[^>]*role="tab"[^>]*>([^<]+)</g)).map((match) => match[1]);
-    expect(names).toEqual(["Claude Code", "Claude", "Grok Build", "Codex and others", "curl"]);
+    expect(names).toEqual(["Claude app", "Claude Code", "Grok Build", "Codex and others", "curl"]);
 
     const panel = html.slice(html.indexOf('role="tabpanel"'), html.indexOf("Watching your context?"));
-    expect(panel).toContain("/plugin marketplace add clujkeebs/tact");
-    expect(panel).toContain("/plugin install tact@tact");
-    expect(panel).toContain("claude mcp add --transport http tact http://localhost:3001/mcp");
-    // Two plugin lines and the one-line command: three snippets, three copy buttons.
-    expect(panel.match(/>Copy</g)).toHaveLength(3);
-    // Neither Claude Code path carries a key; the note names the header for people who want one.
+    expect(panel).toContain(">Add to Claude<");
+    expect(panel).toContain("https://claude.ai/customize/connectors?modal=add-custom-connector");
+    expect(panel).toContain("http://localhost:3001/mcp");
     expect(panel).not.toContain("tct_live");
-    expect(panel).not.toContain("api/mcp");
   });
 
   it("describes the short tool list from the list itself", () => {

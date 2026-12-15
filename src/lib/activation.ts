@@ -23,6 +23,9 @@ export const ACTIVATION_REQUEST = "fix the login bug";
 /** The two slash commands that install the Claude Code plugin from this repository. */
 export const CLAUDE_CODE_PLUGIN = ["/plugin marketplace add clujkeebs/tact", "/plugin install tact@tact"].join("\n");
 
+/** The same plugin install as one terminal line, run outside Claude Code. */
+export const CLAUDE_CODE_TERMINAL = "claude plugin marketplace add clujkeebs/tact && claude plugin install tact@tact";
+
 /**
  * The tools the `?tools=lean` endpoint lists, in the server's order. The
  * server's own list lives beside the tool catalogue, which is too large to
@@ -64,6 +67,8 @@ export interface ActivationSnippets {
   claudeConnectorUrl: string;
   /** Claude Code, recommended: the plugin. No key. */
   claudeCodePlugin: string;
+  /** The plugin install as one line for a terminal. */
+  claudeCodeTerminal: string;
   /** Claude Code without the plugin: add the server, then sign in with /mcp. No key. */
   claudeCode: string;
   /** Claude Code with an API key instead of signing in. */
@@ -144,6 +149,7 @@ export function buildActivationSnippets(input: ActivationSnippetInput): Activati
     leanUrl: `${mcpUrl}?tools=lean`,
     claudeConnectorUrl: claudeConnectorLink(mcpUrl),
     claudeCodePlugin: CLAUDE_CODE_PLUGIN,
+    claudeCodeTerminal: CLAUDE_CODE_TERMINAL,
     claudeCode,
     claudeCodeKey,
     mcpJson,

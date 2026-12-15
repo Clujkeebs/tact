@@ -174,23 +174,22 @@ export default function HomePage() {
 
               <div>
                 <div className="flex flex-col gap-3 sm:flex-row">
-                  <a href={activationSnippetsFor(null).claudeConnectorUrl} target="_blank" rel="noopener noreferrer" className="btn-primary">
-                    Add to Claude
+                  <a href={activationSnippetsFor(null).claudeConnectorUrl} target="_blank" rel="noopener noreferrer" className="btn-primary whitespace-nowrap">
+                    Add to Claude app
                   </a>
-                  <Link href="/login?next=/dashboard" className="btn-ghost">
-                    Start free
-                  </Link>
-                  {/* Small screens jump to the sheet below; wide ones already show it, so they go on to the loop. */}
-                  <a href="#run-sheet" className="btn-ghost lg:hidden">
-                    See a run
-                  </a>
-                  <a href="#loop" className="btn-ghost hidden lg:inline-flex">
+                  <CopyButton
+                    value={activationSnippetsFor(null).claudeCodeTerminal}
+                    label="Copy Claude Code install"
+                    className="min-h-11 justify-center px-4 text-[14px]"
+                  />
+                  {/* Small screens jump to the sheet below; wide ones already show it right under the buttons. */}
+                  <a href="#run-sheet" className="btn-ghost whitespace-nowrap lg:hidden">
                     See a run
                   </a>
                 </div>
                 <p className="mt-4 text-small text-muted">
-                  No card. {PLANS.free.callsPerMonth} calls a month free. Works in Claude Code, Grok Build, Codex and
-                  any MCP client.
+                  Claude app, web or phone: click, then Add and sign in. Claude Code: paste the command in your terminal,
+                  then run /mcp to sign in. No card, {PLANS.free.callsPerMonth} calls a month free.
                 </p>
               </div>
             </div>

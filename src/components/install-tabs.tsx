@@ -11,6 +11,7 @@ import { CopyButton } from "./copy-button";
  */
 export interface InstallSnippets {
   claudeConnectorUrl: string;
+  claudeCodeTerminal: string;
   /** True when a key the user just created is already inside the key snippets. */
   includesKey?: boolean;
   mcpUrl: string;
@@ -22,7 +23,7 @@ export interface InstallSnippets {
   curl: string;
 }
 
-const TABS = ["Claude Code", "Claude", "Grok Build", "Codex and others", "curl"] as const;
+const TABS = ["Claude app", "Claude Code", "Grok Build", "Codex and others", "curl"] as const;
 type Tab = (typeof TABS)[number];
 
 interface Block {
@@ -59,7 +60,7 @@ export function InstallTabs({
    */
   onNeedKey?: () => void;
 }) {
-  const [tab, setTab] = useState<Tab>("Claude Code");
+  const [tab, setTab] = useState<Tab>("Claude app");
   const baseId = useId();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -82,14 +83,33 @@ export function InstallTabs({
   );
 
   const blocksByTab: Record<Tab, Block[]> = {
+    "Claude app": [
+      {
+        label: "One click. No key.",
+        code: snippets.mcpUrl,
+        action: { href: snippets.claudeConnectorUrl, label: "Add to Claude" },
+        note: "For claude.ai, the Claude desktop app and the Claude phone app: a connector added once shows up in all three. Add to Claude opens Claude's connector window with the name and URL filled in. Check the URL is this one, click Add, then Connect, sign in to Tact and click Allow access. In a chat, turn Tact on from the tools menu. To do it by hand: Customize, Connectors, Add custom connector, name it Tact and paste the URL.",
+      },
+    ],
     "Claude Code": [
       {
-        label: "Plugin, recommended. No key.",
+        label: "Terminal, one line. Recommended. No key.",
+        code: snippets.claudeCodeTerminal,
+        note: (
+          <>
+            Paste it into your terminal, not inside Claude. Then start <Mono>claude</Mono>, run <Mono>/mcp</Mono>,
+            choose tact and sign in. Restart any Claude Code session that was already open.
+          </>
+        ),
+      },
+      {
+        label: "Inside Claude Code. No key.",
         code: snippets.claudeCodePlugin,
         perLine: true,
         note: (
           <>
-            Run each line inside Claude Code, then run <Mono>/mcp</Mono>, choose tact and sign in. The plugin also
+            The same plugin, typed inside Claude Code in a terminal or the desktop app, one line at a time. Then run{" "}
+            <Mono>/mcp</Mono>, choose tact and sign in. The plugin also
             installs two hooks that remind the agent to call start on every task and after a compaction, and the{" "}
             <Mono>/tact:setup</Mono> and <Mono>/tact:run</Mono> skills.
           </>
@@ -104,14 +124,6 @@ export function InstallTabs({
             signing in, add <Mono>{`--header "Authorization: Bearer ${ACTIVATION_KEY_ENV}"`}</Mono>.
           </>
         ),
-      },
-    ],
-    Claude: [
-      {
-        label: "Connector URL. No key.",
-        code: snippets.mcpUrl,
-        action: { href: snippets.claudeConnectorUrl, label: "Add to Claude" },
-        note: "Add to Claude opens Claude's connector dialog with the name and URL filled in: check the URL, click Add, then sign in to Tact and allow access. To do it by hand, open Customize, then Connectors, then Add custom connector, name it Tact and paste the URL.",
       },
     ],
     "Grok Build": [

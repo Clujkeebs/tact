@@ -86,10 +86,10 @@ test("the menu stays above the consent card and a link is clickable on a short v
 test("install tabs follow the arrow, Home and End keyboard model", async ({ page }) => {
   await openHydrated(page, "/docs");
 
-  const first = page.getByRole("tab", { name: "Claude Code" });
+  const first = page.getByRole("tab", { name: "Claude app" });
   await first.focus();
   await page.keyboard.press("ArrowRight");
-  const second = page.getByRole("tab", { name: "Claude", exact: true });
+  const second = page.getByRole("tab", { name: "Claude Code", exact: true });
   await expect(second).toHaveAttribute("aria-selected", "true");
   await expect(second).toBeFocused();
 
