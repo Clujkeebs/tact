@@ -97,6 +97,35 @@ describe("start", () => {
     expect(run.next).toBe(`${NEXT_QUICK} ${NEXT_SETUP}`);
   });
 
+  it("tells every run to keep going, and asks for marketing access up front in one go", async () => {
+    const s = await freshStore();
+    const run = await startRun(s, "u1", "pro", { request: "I need marketing done for the launch: post on X and LinkedIn and email the waitlist" }, options);
+    expect(run.drive).toContain("Keep going until done_when holds");
+    expect(run.drive).toContain("all of it in one message");
+    expect(run.gather?.ask.map((entry) => entry.need)).toEqual([
+      expect.stringContaining("social accounts"),
+      expect.stringContaining("email sending account"),
+      expect.stringContaining("launch sites"),
+    ]);
+    expect(run.brief).toContain("ask for all of gather.ask in one message now");
+    expect(run.next.startsWith("Ask the user for everything under gather.ask in one message now")).toBe(true);
+  });
+
+  it("uses a connected tool instead of asking for that access", async () => {
+    const s = await freshStore();
+    await syncSetup(s, "u1", "pro", SETUP, options);
+    const run = await startRun(s, "u1", "pro", { request: "set up stripe checkout for the pro plan and deploy it", client: "claude-code" }, options);
+    expect(run.use.access).toEqual([{ need: "payments", use: "Stripe" }]);
+    expect(run.gather?.ask.map((entry) => entry.need)).toEqual([expect.stringContaining("hosted")]);
+  });
+
+  it("asks for no accounts when the job is editing code", async () => {
+    const s = await freshStore();
+    const run = await startRun(s, "u1", "pro", { request: BUG }, options);
+    expect(run.gather).toBeUndefined();
+    expect(run.drive).toContain("Keep going");
+  });
+
   it("opens a mission for a job and hands back its first step", async () => {
     const s = await freshStore();
     const run = await startRun(s, "u1", "pro", { request: PAGE }, options);

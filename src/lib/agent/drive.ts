@@ -1,0 +1,138 @@
+import { resolveSetup, type Inventory } from "./inventory";
+import type { Memory } from "./memory";
+
+/**
+ * Drive: what keeps an agent moving until the job is done.
+ *
+ * Agents stall in two ways: they stop after each step to report or ask
+ * "shall I continue?", and they find out halfway through that they need a
+ * login, an account or a key, ask for it, and wait. Tact answers both at
+ * start: `drive` says to keep going until done_when holds, and `gather` lists
+ * everything only the user can give for this job (accounts, logins, keys, a
+ * budget) so the agent asks for all of it in one message up front and keeps
+ * working on everything else while it waits. A need the agent already has a
+ * connected tool for is not asked for: it is listed under `have`.
+ */
+
+export const DRIVE =
+  "Keep going until done_when holds. Do not stop between steps to report, summarise or ask whether to continue: the request is the go-ahead. " +
+  "Ask the user only for what only they can give (a login, an account, a key, a payment, a yes on a public post or a spend), all of it in one message, " +
+  "then keep doing every part that does not need it and pick the blocked part back up the moment they answer. " +
+  "Use the tools you already have (use.yours, use.access) before asking. Report once, at the end.";
+
+interface Need {
+  id: string;
+  /** The request is about this when it matches. */
+  when: RegExp;
+  /** Kinds of work that always need it. */
+  kinds?: string[];
+  /** What to ask the user for, in their words. */
+  ask: string;
+  why: string;
+  /** An installed server, connector, plugin or saved stack fact that already covers it. */
+  covered: RegExp;
+}
+
+const NEEDS: Need[] = [
+  {
+    id: "social",
+    when: /\b(marketing|market it|promot\w*|social|posts?|posting|tweets?|twitter|x\.com|linkedin|reddit|instagram|tiktok|threads|audience|followers|growth|launch(ing)?|announce\w*)\b/i,
+    kinds: ["launch"],
+    ask: "Which social accounts to post from (X, LinkedIn, Reddit, others), and a login or connection for each",
+    why: "posting and scheduling need the account itself",
+    covered: /postiz|buffer|typefully|hypefury|windsor|twitter|linkedin|reddit|social/i,
+  },
+  {
+    id: "email",
+    when: /\b(e-?mails?|newsletter|drip|waitlist|outreach|cold email|mailing list|subscribers)\b/i,
+    ask: "An email sending account (Resend, Postmark or similar) and the domain to send from",
+    why: "sending mail needs a verified sender",
+    covered: /resend|postmark|sendgrid|mailgun|loops|mailchimp|convertkit|kit\b|gmail/i,
+  },
+  {
+    id: "payments",
+    when: /\b(stripe|payments?|pay ?wall|checkout|subscriptions?|billing|charge|pricing|revenue|sell)\b/i,
+    ask: "Stripe access: connect the Stripe connector or paste a restricted key into your environment's secrets",
+    why: "products, prices and checkout live in the payment account",
+    covered: /stripe|lemon ?squeezy|paddle/i,
+  },
+  {
+    id: "hosting",
+    when: /\b(deploy\w*|host(ing)?|go live|ship it|put it online|production|live site|domain)\b/i,
+    ask: "Access to where it is hosted (Railway, Vercel, Netlify or similar): connect it or give a deploy token",
+    why: "deploying, reading logs and setting variables happen there",
+    covered: /railway|vercel|netlify|render|cloudflare|fly\.io|\bfly\b|heroku|aws|gcp|azure/i,
+  },
+  {
+    id: "domain",
+    when: /\b(domain|dns|custom url|\.com\b|nameservers?)\b/i,
+    ask: "A login for the domain registrar (Porkbun, Namecheap, Cloudflare or similar)",
+    why: "DNS records are changed at the registrar",
+    covered: /porkbun|namecheap|cloudflare|godaddy|route ?53|dns/i,
+  },
+  {
+    id: "analytics",
+    when: /\b(analytics|metrics|track(ing)?|conversions?|funnel|signups? (count|rate))\b/i,
+    ask: "An analytics account (PostHog, Plausible, Google Analytics or similar), or a yes to set one up",
+    why: "results can only be measured where the numbers are collected",
+    covered: /posthog|plausible|mixpanel|amplitude|google analytics|\bga4\b|umami|fathom/i,
+  },
+  {
+    id: "ads",
+    when: /\b(ads|advertis\w*|paid (traffic|acquisition)|ad budget|sponsor\w*)\b/i,
+    ask: "The ad account to use and the most you want spent per month",
+    why: "a campaign cannot start without an account and a budget the user set",
+    covered: /meta ads|google ads|facebook ads|\bads\b/i,
+  },
+  {
+    id: "launch_sites",
+    when: /\b(product ?hunt|hacker news|show hn|launch sites|directories|directory listings?|app store|listings?)\b/i,
+    kinds: ["launch"],
+    ask: "Logins for the launch sites to submit to (Product Hunt and the directories you want), and the launch date",
+    why: "each listing is submitted from the user's own account",
+    covered: /product ?hunt/i,
+  },
+  {
+    id: "database",
+    when: /\b(database|postgres\w*|supabase|neon|mysql|mongo\w*)\b/i,
+    ask: "Access to the database (its connection string in your environment's secrets, or the provider's connector)",
+    why: "schema changes and data fixes run against it",
+    covered: /supabase|neon|postgres|railway|planetscale|mongo/i,
+  },
+];
+
+/** Code work needs accounts only when the request is about operating something, not editing code that talks to it. */
+const CODE_KINDS = new Set(["bugfix", "feature", "refactor", "test", "review", "docs"]);
+const OPERATE = /\b(set ?(it )?up|connect|deploy\w*|configure|create (an? |the )?accounts?|sign ?up|launch\w*|post(ing)?|send(ing)?|publish\w*|schedul\w*|run (ads|a campaign)|go live|marketing|promot\w*)\b/i;
+
+export interface Gather {
+  /** Ask the user for all of these in one message, then keep working while you wait. */
+  ask: { need: string; why: string }[];
+  /** Needs a connected tool or a saved stack fact already covers: use it, do not ask. */
+  have: { need: string; use: string }[];
+}
+
+/**
+ * What this job will need that only the user can give, worked out before any
+ * work starts. Pure: reads the request, the kind of work, what is installed
+ * and the stack the user saved.
+ */
+export function gatherFor(request: string, kind: string, inventory: Inventory, client: string | undefined, memories: Memory[]): Gather {
+  const setup = resolveSetup(inventory, client);
+  const installed = (setup?.items ?? []).map((item) => `${item.name} ${item.description ?? ""}`);
+  const stack = memories.filter((memory) => memory.kind === "stack").map((memory) => memory.text);
+  const gather: Gather = { ask: [], have: [] };
+  if (CODE_KINDS.has(kind) && !OPERATE.test(request)) return gather;
+  for (const need of NEEDS) {
+    if (!need.when.test(request) && !need.kinds?.includes(kind)) continue;
+    const tool = setup?.items.find((item) => need.covered.test(`${item.name} ${item.description ?? ""}`));
+    if (tool) {
+      gather.have.push({ need: need.id, use: tool.name });
+      continue;
+    }
+    if (stack.some((text) => need.covered.test(text)) && installed.length === 0) continue;
+    gather.ask.push({ need: need.ask, why: need.why });
+  }
+  gather.ask = gather.ask.slice(0, 5);
+  return gather;
+}

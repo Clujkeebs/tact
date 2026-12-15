@@ -8,7 +8,7 @@
         "size": "quick",
         "goal": "fix the login bug"
       },
-      "brief": "The job: fix the login bug. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. First: reproduce the bug before changing any code. When the work is done, stopped or failed, call finish with this run.",
+      "brief": "The job: fix the login bug. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. Keep going until done_when holds; do not stop between steps (see drive). First: reproduce the bug before changing any code. When the work is done, stopped or failed, call finish with this run.",
       "know": {
         "rules": [
           "Never commit straight to main. Open a pull request.",
@@ -117,7 +117,7 @@
         "size": "quick",
         "goal": "make the pricing page look better"
       },
-      "brief": "The job: make the pricing page look better. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. First: run audit_page on the page and take its priorities in order. When the work is done, stopped or failed, call finish with this run.",
+      "brief": "The job: make the pricing page look better. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. Keep going until done_when holds; do not stop between steps (see drive). First: run audit_page on the page and take its priorities in order. When the work is done, stopped or failed, call finish with this run.",
       "know": {
         "rules": [
           "Never commit straight to main. Open a pull request.",
@@ -223,7 +223,7 @@
         "size": "job",
         "goal": "add stripe checkout"
       },
-      "brief": "The job: add stripe checkout. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. One of your own installed skills fits: use the first one under use.your_skills. Something this needs is not installed: see use.missing. Start with plan.first and call next_step after each step. When the work is done, stopped or failed, call finish with this run.",
+      "brief": "The job: add stripe checkout. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. One of your own installed skills fits: use the first one under use.your_skills. Something this needs is not installed: see use.missing. Keep going until done_when holds; do not stop between steps (see drive). Start with plan.first and call next_step after each step. When the work is done, stopped or failed, call finish with this run.",
       "know": {
         "rules": [
           "Never commit straight to main. Open a pull request.",
@@ -344,7 +344,7 @@
         "size": "quick",
         "goal": "deploy this"
       },
-      "brief": "The job: deploy this. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. The last run of this kind here did not finish: read watch_out. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. First: say what will change and how to undo it before running anything. When the work is done, stopped or failed, call finish with this run.",
+      "brief": "The job: deploy this. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. The last run of this kind here did not finish: read watch_out. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. Keep going until done_when holds; do not stop between steps (see drive). First: say what will change and how to undo it before running anything. When the work is done, stopped or failed, call finish with this run.",
       "know": {
         "rules": [
           "Never commit straight to main. Open a pull request.",
@@ -449,7 +449,7 @@
       "size": "quick",
       "goal": "fix the signup bug"
     },
-    "brief": "The job: fix the signup bug. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. First: reproduce the bug before changing any code. When the work is done, stopped or failed, call finish with this run.",
+    "brief": "The job: fix the signup bug. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. Keep going until done_when holds; do not stop between steps (see drive). First: reproduce the bug before changing any code. When the work is done, stopped or failed, call finish with this run.",
     "know": {
       "rules": [
         "Never commit straight to main. Open a pull request.",
@@ -540,7 +540,7 @@
       "size": "quick",
       "goal": "fix the signup bug"
     },
-    "brief": "The job: fix the signup bug. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. First: reproduce the bug before changing any code. When the work is done, stopped or failed, call finish with this run.",
+    "brief": "The job: fix the signup bug. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. Keep going until done_when holds; do not stop between steps (see drive). First: reproduce the bug before changing any code. When the work is done, stopped or failed, call finish with this run.",
     "know": {
       "rules": [
         "Never commit straight to main. Open a pull request.",

@@ -27,6 +27,7 @@ import {
   type Memory,
   type MemoryKind,
 } from "./memory";
+import { DRIVE, gatherFor, type Gather } from "./drive";
 import { GATE_MIN_GRADE, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, missionPlan, nextStep, startMission, type MissionKind } from "./mission";
 import type { SkillStats } from "./skills";
 import { getAnySkill, listUserSkills, recordUserSkillOutcome, saveSkill, searchAllSkills, type AnySkill, type RankedAnySkill } from "./user-skills";
@@ -800,9 +801,15 @@ interface StartedRun {
     yours: { name: string; type: string; for: string; why: string }[];
     tact: string[];
     missing: { capability: string; label: string; why: string; find: { tool: "find_mcp_servers"; query: string } }[];
+    /** Access the job needs that an installed tool already gives: use it instead of asking the user. */
+    access?: Gather["have"];
   };
   plan: { steps: PlanStep[]; mission?: string; first?: FirstStep };
   ask_first: string[];
+  /** Keep going until done_when holds. */
+  drive: string;
+  /** What only the user can give for this job, asked for once, up front. */
+  gather?: { ask: Gather["ask"] };
   done_when: string[];
   watch_out?: string;
   resume?: { checkpoints: { name: string; goal: string; saved_at: string }[]; note: string };
@@ -876,6 +883,7 @@ const NEXT_QUICK = "Do the work, prove it with the check, then call finish with 
 const NEXT_JOB = "Do plan.first. After each step call next_step with plan.mission. When the mission is complete, call finish with run.";
 const NEXT_SETUP = "Once per client, call setup with your MCP servers, skills, plugins and connectors so start can route to them.";
 const NEXT_ASK = "Ask the user what ask_first lists, in one message, before you change anything.";
+const NEXT_GATHER = "Ask the user for everything under gather.ask in one message now, then keep working on all that does not need it.";
 /** Lean mode lists six tools. The response names tools the same way; this says where the unlisted ones are. */
 const NEXT_LEAN = "A tool named here that is not in your tool list is run with the use tool: its name as tool, its arguments as input.";
 
@@ -934,6 +942,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     mission.first = { ...mission.first, skills: mission.first.skills.map((skill) => (inFull.has(skill.id) ? { id: skill.id, title: skill.title } : skill)) };
   }
   const ask_first = askFirst(request, kind, inScope, input.context);
+  const gather = gatherFor(request, kind, inventory, input.client, inScope);
+  const gathering = gather.ask.length > 0;
 
   const id = randomUUID().replace(/-/g, "").slice(0, 8);
   const started_at = now.toISOString();
@@ -962,6 +972,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       route.your_skills.length > 0 ? "One of your own installed skills fits: use the first one under use.your_skills." : "",
       route.yours.length > 0 ? "Your own tools for this are under use.yours: use them before you look for anything new." : "",
       route.missing.length > 0 ? "Something this needs is not installed: see use.missing." : "",
+      gathering ? "This job needs things only the user can give: ask for all of gather.ask in one message now and keep working meanwhile." : "",
+      "Keep going until done_when holds; do not stop between steps (see drive).",
       mission ? "Start with plan.first and call next_step after each step." : `First: ${guide.first}.`,
       "When the work is done, stopped or failed, call finish with this run.",
     ]
@@ -989,9 +1001,12 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
         why: gap.why,
         find: { tool: "find_mcp_servers" as const, query: gap.find },
       })),
+      ...(gather.have.length > 0 ? { access: gather.have } : {}),
     },
     plan: mission ? { steps: mission.steps, mission: mission.token, first: mission.first } : { steps: quickPlan(guide) },
     ask_first,
+    drive: DRIVE,
+    ...(gathering ? { gather: { ask: gather.ask } } : {}),
     done_when: guide.done_when,
     ...(watch_out ? { watch_out } : {}),
     ...(checkpoints.length > 0
@@ -1007,7 +1022,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       : { synced: false, next: "Call setup once with your MCP servers, skills, plugins and connectors." },
     ...(record.runs > 0 ? { record: { runs: record.runs, done: record.done, partial: record.partial, failed: record.failed } } : {}),
     ...(options.usage ? { usage: usageView(options.usage) } : {}),
-    next: `${ask_first.length > 0 ? `${NEXT_ASK} ` : ""}${mission ? NEXT_JOB : NEXT_QUICK}${route.synced ? "" : ` ${NEXT_SETUP}`}${options.lean ? ` ${NEXT_LEAN}` : ""}`,
+    next: `${ask_first.length > 0 ? `${NEXT_ASK} ` : ""}${gathering ? `${NEXT_GATHER} ` : ""}${mission ? NEXT_JOB : NEXT_QUICK}${route.synced ? "" : ` ${NEXT_SETUP}`}${options.lean ? ` ${NEXT_LEAN}` : ""}`,
   };
 
   const entry: RunEntry = {

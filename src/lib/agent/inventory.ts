@@ -178,7 +178,7 @@ function mostRecent(inventory: Inventory): ClientSetup | null {
 }
 
 /** The setup for a client, or the most recently synced one when that client has none. */
-function resolveSetup(inventory: Inventory, client?: string): ClientSetup | null {
+export function resolveSetup(inventory: Inventory, client?: string): ClientSetup | null {
   return setupOf(inventory, client) ?? mostRecent(inventory);
 }
 

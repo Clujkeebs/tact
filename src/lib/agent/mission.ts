@@ -747,6 +747,8 @@ const KIND_KEYWORDS: KindRule[] = [
   { kind: "bugfix", when: BUG_HARD },
   { kind: "research", when: /\b(mcp|integration|integrate|connector|research|compare|which tool|find (a|an) (tool|server|library)|evaluate)\b/ },
   { kind: "launch", when: /\b(launch|go live|ship it)\b/ },
+  // "I need marketing done", "promote it", "get users": the launch plan (accounts, announce, measure), unless a page is being built.
+  { kind: "launch", when: /\b(marketing|market (it|this)|promot(e|es|ing|ion)|get (users|customers|signups|the word out)|grow (the )?(audience|user base)|go viral)\b/, unless: PAGE_WORDS },
   { kind: "bugfix", when: BUG_SOFT, unless: DESIGN_WORDS },
   { kind: "ops", when: DEPLOY_WORDS, unless: PAGE_WORDS },
   { kind: "ops", when: OPS_WORDS },
@@ -970,7 +972,7 @@ function instruction(status: MissionStatus, token: string): string {
     case "complete":
       return "Mission complete. Send the user your final report. Do not call next_step again.";
     case "needs_user":
-      return `Stop and ask the user one clear question (what you need and why). When they answer, continue this step and call next_step with mission="${token}" and the outcome.`;
+      return `Ask the user for exactly what you need and why, everything at once in one message. Meanwhile keep doing any work that does not depend on the answer. When they answer, finish this step and call next_step with mission="${token}" and the outcome.`;
     case "retry":
       return `Try this step again with a different approach (see retry_hint), then call next_step with mission="${token}" and the outcome.`;
     default:

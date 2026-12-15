@@ -455,6 +455,9 @@ describe("a week with one agent", () => {
     expect(classifyGoal("improve my app")).toBe("improve");
     expect(classifyGoal("make the pricing page faster")).toBe("improve");
     expect(classifyGoal("make a better landing page")).toBe("build");
+    expect(classifyGoal("I need marketing done")).toBe("launch");
+    expect(classifyGoal("promote it on reddit and get users")).toBe("launch");
+    expect(classifyGoal("build a marketing landing page")).toBe("build");
     // Words that ask for a new thing, a redesign or a logo still win.
     expect(classifyGoal("redesign the pricing page so it looks better")).toBe("redesign");
     expect(classifyGoal("make me a better looking landing page")).toBe("build");
