@@ -557,6 +557,16 @@ describe("finish", () => {
     expect(run.know.preferences ?? []).not.toContain("Build things that actually work, no demos");
   });
 
+  it("keeps the fuller wording when two memories say the same thing", async () => {
+    const s = await freshStore();
+    await remember(s, "u1", "pro", { kind: "preference", text: "Do the work without asking questions; keep replies short and direct." });
+    const raw = await readMemories(s, "u1");
+    raw.unshift({ id: "dup2", kind: "preference", text: "Do it without asking questions", scope: "global", source: "user", created_at: new Date().toISOString() });
+    await s.cacheSet({ key: "mem:v1:u1", tool: "memory", output: raw, ttlSeconds: 3600 });
+    const run = await startRun(s, "u1", "pro", { request: BUG }, options);
+    expect(run.know.preferences).toEqual(["Do the work without asking questions; keep replies short and direct."]);
+  });
+
   it("suggests stopping when a problem keeps coming back with no known fix", async () => {
     const s = await freshStore();
     const problems = [{ what: "The preview deploy times out" }];

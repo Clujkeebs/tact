@@ -443,20 +443,32 @@ function buildKnow(inScope: Memory[], query: string): Know {
   let room = Math.max(KNOW_FLOOR, KNOW_MAX - inScope.filter(isStandingOrder).length);
 
   // The same instruction saved twice (once by the agent, once from a run report) is shown once.
-  const shown: Memory[] = [];
-  const repeats = (memory: Memory) => shown.some((other) => sameMemory(other, memory));
+  // Of the two, the fuller wording stays where the first one was shown.
+  const shown: { memory: Memory; group: KnowGroup; text: string }[] = [];
+  const merged = (memory: Memory, text: string) => {
+    const twin = shown.find((entry) => sameMemory(entry.memory, memory));
+    if (!twin) return false;
+    if (text.length > twin.text.length) {
+      const list = groups[twin.group];
+      list[list.indexOf(twin.text)] = text;
+      twin.text = text;
+      twin.memory = memory;
+    }
+    return true;
+  };
   for (const memory of inScope) {
     if (!isStandingOrder(memory)) continue;
     taken.add(memory.id);
-    if (repeats(memory)) continue;
-    shown.push(memory);
-    groups[GROUP_OF[memory.kind]].push(cleanText(memory.text));
+    const text = cleanText(memory.text);
+    if (merged(memory, text)) continue;
+    shown.push({ memory, group: GROUP_OF[memory.kind], text });
+    groups[GROUP_OF[memory.kind]].push(text);
   }
   const take = (memory: Memory, group: KnowGroup, text = cleanText(memory.text)) => {
     if (room <= 0 || taken.has(memory.id)) return;
     taken.add(memory.id);
-    if (repeats(memory)) return;
-    shown.push(memory);
+    if (merged(memory, text)) return;
+    shown.push({ memory, group, text });
     groups[group].push(text);
     room -= 1;
   };
