@@ -448,8 +448,11 @@ describe("a week with one agent", () => {
     expect(classifyGoal("make the pricing page look better")).toBe("improve");
     expect(classifyGoal("polish the hero")).toBe("improve");
     // Found by running Tact on itself: a gerund and "make it better" are changes to something that exists.
-    expect(classifyGoal("Ok now try running tact improving tact with tact")).toBe("improve");
-    expect(classifyGoal("make tact better")).toBe("improve");
+    // Nothing about a page or screen: it is work on the product's code, not a page audit.
+    expect(classifyGoal("Ok now try running tact improving tact with tact")).toBe("feature");
+    expect(classifyGoal("make tact better")).toBe("feature");
+    expect(classifyGoal("improve the onboarding")).toBe("improve");
+    expect(classifyGoal("improve my app")).toBe("improve");
     expect(classifyGoal("make the pricing page faster")).toBe("improve");
     expect(classifyGoal("make a better landing page")).toBe("build");
     // Words that ask for a new thing, a redesign or a logo still win.

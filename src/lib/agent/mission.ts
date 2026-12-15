@@ -702,6 +702,8 @@ const PERF_WORDS = /\b(optimi[sz]\w*|speed up|faster|performance|latency)\b/;
 const LOOKS_BETTER =
   /\b(looks? (a (bit|little|lot) |much |way |even )?(better|nicer|cleaner|sharper|good|great|polished|professional)|(better|nicer)[- ]looking|prettier)\b/;
 const POLISH_WORDS = /\b(polish(ed|ing)?|spruce up|touch up|tidy( up)?|clean up)\b/;
+/** Requests about something a person sees, even when no page is named. */
+const SCREEN_WORDS = /\b(apps?|ui|ux|onboarding|dashboard|screens?|design|flows?|forms?|checkout|signup|sign-up|look|feel|visual\w*)\b/;
 /** "Make it better", "make onboarding simpler": change something that exists. */
 const MAKE_BETTER = /\bmake\b[^.]{0,40}\b(better|faster|smoother|simpler|easier|stronger|clearer|good|great)\b/;
 /** The request asks for a new thing, whatever else it says about how it should look. */
@@ -752,6 +754,8 @@ const KIND_KEYWORDS: KindRule[] = [
   { kind: "refactor", when: REFACTOR_WORDS, unless: DESIGN_WORDS },
   { kind: "refactor", when: PERF_WORDS, and: [CODE_WORDS], unless: DESIGN_WORDS },
   { kind: "launch", when: /\b(release|deploy)\b/ },
+  // "Improve tact", "make the product better" with nothing about a page or screen: work on the product's code, not a page audit.
+  { kind: "feature", when: anyOf(/\bimprov(e|es|ed|ing|ement|ements)\b/, MAKE_BETTER), unless: anyOf(DESIGN_WORDS, SCREEN_WORDS, LOOKS_BETTER) },
   { kind: "improve", when: /\b(audit(s|ed|ing)?|fix(es|ed|ing)?|improv(e|es|ed|ing|ement|ements)|optimi[sz](e|es|ed|ing)|conversion|speed up|faster|accessib|score|seo)\b/ },
   // "Make tact better" is about something that exists, not a new build.
   { kind: "improve", when: MAKE_BETTER, unless: NEW_THING },
