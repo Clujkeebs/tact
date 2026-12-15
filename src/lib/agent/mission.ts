@@ -702,6 +702,8 @@ const PERF_WORDS = /\b(optimi[sz]\w*|speed up|faster|performance|latency)\b/;
 const LOOKS_BETTER =
   /\b(looks? (a (bit|little|lot) |much |way |even )?(better|nicer|cleaner|sharper|good|great|polished|professional)|(better|nicer)[- ]looking|prettier)\b/;
 const POLISH_WORDS = /\b(polish(ed|ing)?|spruce up|touch up|tidy( up)?|clean up)\b/;
+/** "Make it better", "make onboarding simpler": change something that exists. */
+const MAKE_BETTER = /\bmake\b[^.]{0,40}\b(better|faster|smoother|simpler|easier|stronger|clearer|good|great)\b/;
 /** The request asks for a new thing, whatever else it says about how it should look. */
 const NEW_THING = /\b(build|create|generate|scaffold|design|make) (me |us )?(a|an|another|new|some)\b/;
 
@@ -750,7 +752,9 @@ const KIND_KEYWORDS: KindRule[] = [
   { kind: "refactor", when: REFACTOR_WORDS, unless: DESIGN_WORDS },
   { kind: "refactor", when: PERF_WORDS, and: [CODE_WORDS], unless: DESIGN_WORDS },
   { kind: "launch", when: /\b(release|deploy)\b/ },
-  { kind: "improve", when: /\b(audit|fix|improve|optimi[sz]e|conversion|speed up|faster|accessib|score|seo)\b/ },
+  { kind: "improve", when: /\b(audit(s|ed|ing)?|fix(es|ed|ing)?|improv(e|es|ed|ing|ement|ements)|optimi[sz](e|es|ed|ing)|conversion|speed up|faster|accessib|score|seo)\b/ },
+  // "Make tact better" is about something that exists, not a new build.
+  { kind: "improve", when: MAKE_BETTER, unless: NEW_THING },
   { kind: "redesign", when: /\b(redesign|remix|refresh|restyle|revamp|modernise|modernize)\b/ },
   { kind: "brand", when: /\b(brand|logo|identity|creatives?|ads?|social card|palette|style guide)\b/ },
   { kind: "copy", when: /\b(copy|headline|rewrite|wording|tagline|messaging|cta text)\b/ },
