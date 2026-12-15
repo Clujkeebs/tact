@@ -66,6 +66,53 @@ export default function GoPage() {
             </div>
           </div>
         </section>
+        <section id="duet" className="container-page border-t border-line/60 py-12 lg:py-16">
+          <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr]">
+            <div>
+              <h2 className="font-heading text-3xl tracking-tight">Keep it running all day in Claude Duet</h2>
+              <p className="mt-4 max-w-md leading-relaxed text-muted">
+                Claude Duet works from its own computer in the cloud and keeps going after you close the app. It uses the connectors and
+                skills on your Claude account, so Tact comes with it. Tact tells it what matters most each time it checks in.
+              </p>
+            </div>
+            <ol className="space-y-5">
+              <li className="flex gap-4">
+                <span className="font-heading text-lg text-accent" aria-hidden="true">1</span>
+                <div>
+                  <p className="font-medium">Add Tact to your Claude account</p>
+                  <p className="mt-1 text-sm leading-relaxed text-muted">
+                    <a href={connect} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-ink">
+                      Add the Tact connector
+                    </a>{" "}
+                    and sign in. Duet, chats and Claude Code all use it.
+                  </p>
+                </div>
+              </li>
+              <li className="flex gap-4">
+                <span className="font-heading text-lg text-accent" aria-hidden="true">2</span>
+                <div>
+                  <p className="font-medium">Add the Tact skill</p>
+                  <p className="mt-1 text-sm leading-relaxed text-muted">
+                    <a href="/tact-skill.zip" download className="underline underline-offset-4 hover:text-ink">
+                      Download tact-skill.zip
+                    </a>{" "}
+                    and upload it in Claude&rsquo;s skills settings. Every chat then knows that &ldquo;Tact&rdquo; means this connector.
+                  </p>
+                </div>
+              </li>
+              <li className="flex gap-4">
+                <span className="font-heading text-lg text-accent" aria-hidden="true">3</span>
+                <div>
+                  <p className="font-medium">Give Duet one standing task</p>
+                  <p className="mt-1 text-sm leading-relaxed text-muted">
+                    Tell Duet: &ldquo;Every few hours, run: Tact, check in.&rdquo; Each check-in gets your open goals, failed or stuck work and
+                    saved jobs, most important first, and works them in order. Duet still asks you before it pays, sends money or messages people.
+                  </p>
+                </div>
+              </li>
+            </ol>
+          </div>
+        </section>
       </main>
       <SiteFooter />
     </>

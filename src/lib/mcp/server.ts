@@ -73,7 +73,9 @@ export interface McpContext {
 }
 
 /** The loop every client reads first. The same text in both modes. */
-const LOOP_INSTRUCTIONS = `Tact manages your agent: what it knows about this user, which skills to use, which of your own tools fit, the plan, the checks, and what was learned last time. You do the work. Tact makes it consistent.
+const LOOP_INSTRUCTIONS = `Tact (tactmcp.com) is the agent manager connected to you as this MCP server. When the user says "Tact", "use Tact", "Tact, do X" or "Tact, check in", they mean these tools: call start with what they said. It is not the word tact (diplomacy) and not a product to research.
+
+Tact manages your agent: what it knows about this user, which skills to use, which of your own tools fit, the plan, the checks, and what was learned last time. You do the work. Tact makes it consistent.
 
 Every task, three steps:
 1. start: call it first, small task or large, before you read files or run anything. Pass the user's request exactly as written. Read brief, then follow what comes back: know (their rules, permissions, lessons and design system), use (skills and your own tools), plan, done_when.
@@ -81,7 +83,8 @@ Every task, three steps:
 3. finish: pass the run value from start and report the outcome, the evidence (the check you ran and what it returned), what worked, what went wrong and its fix, and anything the user corrected. This is how the next run gets better. Never skip it, including when the work failed or the user dropped it.
 
 Once per client, call setup with your MCP servers, skills, plugins and connectors. Call it again when they change.
-When the user states a rule, preference, permission or brand fact, call remember. When they like how something was done, call save_skill.`;
+When the user states a rule, preference, permission or brand fact, call remember. When they like how something was done, call save_skill.
+Always-on agents (Claude Duet, scheduled tasks): a start request like "Tact, check in" returns check_in.priorities, what matters most now, ranked. Work them from the top and keep one scheduled task that says "Tact, check in" every few hours.`;
 
 /** The other tools by need, then what holds for every response. */
 const REFERENCE_INSTRUCTIONS = `Other tools, by need:

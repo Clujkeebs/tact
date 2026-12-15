@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { checkInFor, isCheckIn, type CheckIn } from "./checkin";
 import { ApiError, ValidationError } from "../errors";
 import { planLimits } from "../plans";
 import type { Store } from "../store/types";
@@ -837,6 +838,8 @@ interface StartedRun {
   ask_first: string[];
   /** Keep going until done_when holds. */
   drive: string;
+  /** A check-in ("Tact, check in", a scheduled task): what matters most now, ranked. */
+  check_in?: CheckIn;
   /** Lines this run never crosses, for what the request touches (money, outreach, websites, advice). */
   guard?: string[];
   /** What only the user can give for this job, asked for once, up front. */
@@ -980,6 +983,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const gather = gatherFor(request, kind, inventory, input.client, inScope);
   const gathering = gather.ask.length > 0;
   const guard = guardsFor(request, kind);
+  const checkIn = isCheckIn(request) ? checkInFor(runs, checkpoints, inScope, now) : null;
 
   const id = randomUUID().replace(/-/g, "").slice(0, 8);
   const started_at = now.toISOString();
@@ -1000,6 +1004,11 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const brief = clip(
     [
       `The job: ${clip(goal, 240).replace(/[.\s]+$/, "")}.`,
+      checkIn
+        ? checkIn.priorities.length > 0
+          ? `This is a check-in: work check_in.priorities from the top, ${plural(checkIn.priorities.length, "item")} (see check_in.routine).`
+          : "This is a check-in and nothing is open: find what is broken or waiting with your own tools and fix the most important (see check_in.routine)."
+        : "",
       rules > 0 ? `${plural(rules, "rule")} from the user ${rules === 1 ? "applies" : "apply"}: follow every line under know.rules.` : "No saved rules apply yet.",
       permissions > 0 ? `Stay inside what the user allows: read know.permissions before you run or change anything.` : "",
       traps > 0 ? `${plural(traps, "known trap")} from earlier runs: read know.traps before you start.` : "",
@@ -1043,6 +1052,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     plan: mission ? { steps: mission.steps, mission: mission.token, first: mission.first } : { steps: quickPlan(guide) },
     ask_first,
     drive: DRIVE,
+    ...(checkIn ? { check_in: checkIn } : {}),
     ...(guard.length > 0 ? { guard } : {}),
     ...(gathering ? { gather: { ask: gather.ask } } : {}),
     done_when: guide.done_when,
@@ -1060,7 +1070,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       : { synced: false, next: "Call setup once with your MCP servers, skills, plugins and connectors." },
     ...(record.runs > 0 ? { record: { runs: record.runs, done: record.done, partial: record.partial, failed: record.failed } } : {}),
     ...(options.usage ? { usage: usageView(options.usage) } : {}),
-    next: `${ask_first.length > 0 ? `${NEXT_ASK} ` : ""}${gathering ? `${NEXT_GATHER} ` : ""}${mission ? NEXT_JOB : NEXT_QUICK}${route.synced ? "" : ` ${NEXT_SETUP}`}${options.lean ? ` ${NEXT_LEAN}` : ""}`,
+    next: `${checkIn ? "Work check_in.priorities from the top, as check_in.routine says. " : ""}${ask_first.length > 0 ? `${NEXT_ASK} ` : ""}${gathering ? `${NEXT_GATHER} ` : ""}${mission ? NEXT_JOB : NEXT_QUICK}${route.synced ? "" : ` ${NEXT_SETUP}`}${options.lean ? ` ${NEXT_LEAN}` : ""}`,
   };
 
   const entry: RunEntry = {
@@ -1081,7 +1091,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   }
 
   // The drive, the guardrails and the access list are instructions, not knowledge: they never push out a skill or a lesson.
-  const instructions = JSON.stringify({ drive: result.drive, guard: result.guard, gather: result.gather }).length;
+  const instructions = JSON.stringify({ drive: result.drive, guard: result.guard, gather: result.gather, check_in: result.check_in }).length;
   return fit(result, SIZE_BUDGET[size] + instructions);
 }
 

@@ -174,6 +174,31 @@ describe("start", () => {
     expect(run.gather?.ask.map((entry) => entry.need)).toEqual([expect.stringContaining("Where to trade")]);
   });
 
+  it("answers a check-in with what matters most now, ranked, and leaves itself out", async () => {
+    const s = await freshStore();
+    const fix = await startRun(s, "u1", "pro", { request: "fix the stripe webhook bug" }, options);
+    await finishRun(s, "u1", "pro", { run: fix.run, outcome: "failed", summary: "The signing secret was missing" }, options);
+    await startRun(s, "u1", "pro", { request: "get 100 paying customers for my app" }, options);
+    await saveCheckpoint(s, "u1", { name: "pricing-page", goal: "Rebuild the pricing page", done: [], decisions: [], next: ["Write the hero"], files: [] }, NOW);
+    await startRun(s, "u1", "pro", { request: "Tact, check in" }, options);
+    const run = await startRun(s, "u1", "pro", { request: "Tact, check in" }, options);
+    expect(run.check_in?.priorities.map((item) => [item.state, item.what])).toEqual([
+      ["open", "get 100 paying customers for my app"],
+      ["failed", "fix the stripe webhook bug"],
+      ["saved", "Rebuild the pricing page"],
+    ]);
+    expect(run.check_in?.priorities[1].why).toContain("The signing secret was missing");
+    expect(run.check_in?.routine).toContain("every few hours");
+    expect(run.brief).toContain("This is a check-in: work check_in.priorities from the top, 3 items");
+    expect(run.next.startsWith("Work check_in.priorities from the top")).toBe(true);
+  });
+
+  it("does not treat a job that mentions priorities as a check-in", async () => {
+    const s = await freshStore();
+    const run = await startRun(s, "u1", "pro", { request: "add a priority field to the tasks table and sort the dashboard list by it, highest first, with a migration and tests for the new column" }, options);
+    expect(run.check_in).toBeUndefined();
+  });
+
   it("puts no guardrails on code that only mentions trades", async () => {
     const s = await freshStore();
     const run = await startRun(s, "u1", "pro", { request: "fix the trade history table bug" }, options);

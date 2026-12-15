@@ -841,6 +841,8 @@ const KIND_KEYWORDS: KindRule[] = [
   { kind: "feature", lead: true, when: LEAD_MAKE, and: [CODE_OBJECTS], unless: DESIGN_OR_MCP },
   { kind: "feature", lead: true, when: LEAD_CHANGE, and: [CODE_WORDS], unless: DESIGN_WORDS },
   { kind: "bugfix", when: BUG_HARD },
+  // "Make it so I can use X in Claude Duet": a capability to add to the product, not a page to audit.
+  { kind: "feature", when: /\b(make it so|so (that )?(i|we|you|people|users) can (use|run)|(work|works|run|runs) (perfectly |right )?(in|inside|with) (claude|chatgpt|cursor|duet|codex|windsurf))\b/, unless: anyOf(DESIGN_WORDS, SCREEN_WORDS) },
   { kind: "research", when: /\b(mcp|integration|integrate|connector|research|compare|which tool|find (a|an) (tool|server|library)|evaluate)\b/ },
   // An outcome to reach, not a thing to build: research, consensus, rules, access, run small, review and loop.
   { kind: "goal", when: /\b(trad(e|ing) (crypto|stocks?|memecoins?|meme coins?|options|forex|for me)|(crypto|memecoin|meme coin|stock|options|forex) trading|make (me )?money|earn (me )?(money|\$?\d)|(get|reach|hit) (\d[\d,k]*|my first \d*) ?(\w+ )?(users|customers|followers|subscribers|sales|signups|dollars|\$)|grow (it|my \w+|the \w+) to \d|passive income|side income)\b/, unless: PAGE_WORDS },
