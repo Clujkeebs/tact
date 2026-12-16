@@ -396,6 +396,15 @@ const KIND_GUIDES: Record<string, KindGuide> = {
 
 const guideFor = (kind: string): KindGuide => (Object.hasOwn(KIND_GUIDES, kind) ? KIND_GUIDES[kind] : KIND_GUIDES.general);
 
+/** Improving a product with no page: measure, change, measure again. There is no page to audit. */
+const PRODUCT_IMPROVE: KindGuide = {
+  first: "measure the key number (contract.success_metric) so there is a baseline to beat",
+  do: "Measure the key number, make the one change most likely to move it, and run the tests and build.",
+  check: "You have the baseline, how you measured it, and one change you can point to.",
+  prove: "Measure again exactly as for the baseline and compare.",
+  done_when: ["The key number was measured before and after, the same way.", "It moved, or it is reported as unchanged.", "Nothing that worked before is broken."],
+};
+
 /** Kinds of work that are never one sitting. */
 const ALWAYS_A_JOB = new Set(["build", "redesign", "launch", "marketing", "goal", "brand"]);
 const CHAINED = /\b(?:and|then|also|plus|after that)\b/i;
@@ -988,13 +997,13 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const contract = intake(request, { project: input.project, kind: input.kind, memories, runs, now });
   const scope = contract.project;
   const kind: MissionKind = contract.kind;
-  const guide = guideFor(kind);
   // What the job is about: the clean goal, plus the job a bare "continue" picks back up.
   const topic = `${contract.original || contract.continues || contract.modes.length > 0 ? contract.real_goal : request}${contract.continues ? ` ${contract.continues.goal}` : ""}`;
   // A bare "continue" is logged as the job it continues, so the board keeps one line per job.
   const goal = clip(contract.continues ? contract.continues.goal : contract.original ? contract.real_goal : request, 300);
   const looping = contract.modes.includes("loop") || contract.modes.includes("check_in");
   const measured = kind === "improve" && !contract.page && (contract.modes.includes("optimize") || contract.modes.includes("loop"));
+  const guide = kind === "improve" && !contract.page && scope !== "global" ? PRODUCT_IMPROVE : guideFor(kind);
 
   // Said in passing, kept for good: "from now on, never push to main" is a rule; "that was wrong" is a lesson.
   const saved_from_request: { kind: "rule" | "lesson" | "fact"; text: string; id: string }[] = [];

@@ -308,5 +308,8 @@ describe("dogfood: the run for a spoken improve request", () => {
     expect(started.brief).toContain("The job: Improve tact; move launch to saturday (2026-12-19).");
     expect(JSON.stringify(started.use)).not.toMatch(/redis-lock|page design/);
     expect(started.saved?.some((entry) => entry.kind === "fact" && /2026-12-19/.test(entry.text))).toBe(true);
+    expect(JSON.stringify(started.plan)).not.toMatch(/audit_page|the page/);
+    const quick = await startRun(await fresh(), "u", "builder", { request: "lock in and improve tact", project: "tact", depth: "quick" }, at("2026-12-16T18:00:00Z"));
+    expect(JSON.stringify(quick.plan) + quick.brief).not.toMatch(/audit_page|the page/);
   });
 });
