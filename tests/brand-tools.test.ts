@@ -23,16 +23,23 @@ const count = (text: string, pattern: RegExp) => (text.match(pattern) ?? []).len
 describe("design_logo without a mark", () => {
   const base = { brand: "Cluj Keebs", industry: "custom mechanical keyboards", vibe: "technical, warm", scheme: "dark" };
 
-  it("returns the brief and nothing drawn", () => {
+  it("returns three starter logos, each passing every gate, and the brief", () => {
     const out = logo(base);
     expect(DesignLogoOutput.parse(out)).toBeTruthy();
-    expect(Object.keys(out)).toEqual(["brief", "review", "kit", "install", "next"]);
+    expect(Object.keys(out)).toEqual(["starters", "brief", "review", "kit", "install", "next"]);
     expect(out).toMatchObject({ review: null, kit: null, install: null });
-    // No artwork of any kind: Tact does not make logos.
-    const text = JSON.stringify(out);
-    expect(text).not.toContain("<svg");
-    expect(text).not.toMatch(/<path|<rect|<circle|<polygon|<g[ >]/);
+    expect(out.starters.map((s) => s.id)).toEqual(["signed", "tile", "geometric"]);
+    for (const starter of out.starters) {
+      // A starter sent back is accepted as it is: every gate passes and the kit is built.
+      const sent = logo({ ...base, mark_svg: starter.mark_svg });
+      expect(sent.review?.passes).toBe(true);
+      expect(sent.kit?.svg.horizontal).toContain("<svg");
+      expect(starter.horizontal).toContain("<svg");
+      expect(starter.horizontal).not.toContain("<text");
+    }
+    // Deterministic, and different names get different geometric marks.
     expect(logo(base)).toEqual(out);
+    expect(logo({ ...base, brand: "Pylon" }).starters[2].mark_svg).not.toBe(out.starters[2].mark_svg);
   });
 
   it("briefs the agent on the name, the business and what to avoid", () => {
@@ -49,16 +56,14 @@ describe("design_logo without a mark", () => {
     expect(logo({ brand: "Fixit", industry: "bike repair" }).brief.avoid.join(" ")).not.toMatch(/brain|robot/i);
   });
 
-  it("describes the loop: draw, send, fix, send again, use the files", () => {
+  it("describes the loop: show the starters, pick or draw, send, fix, use the files", () => {
     const { brief, next } = logo(base);
-    expect(next.map((step) => step.split(":")[0])).toEqual(expect.arrayContaining(["Draw", "Send", "Fix", "Use the files"]));
+    expect(next[0]).toMatch(/starters/);
+    expect(next.map((step) => step.split(":")[0])).toEqual(expect.arrayContaining(["Picked one", "Drawing your own", "Use the files"]));
     expect(next.join(" ")).toMatch(/mark_svg/);
     expect(next.join(" ")).toMatch(/review\.fixes/);
-    expect(next.at(-1)).toMatch(/plain type/);
     expect(brief.submit).toMatch(/mark_svg/);
-    // Nothing points the agent at a design of Tact's to fall back on.
-    expect(JSON.stringify({ brief, next })).not.toMatch(/concept|starting point|starter|recommendation/i);
-    expect(brief.summary).toMatch(/Tact does not draw the mark/);
+    expect(brief.summary).toMatch(/starters/);
   });
 
   it("accepts the older style and count inputs and ignores them", () => {
@@ -86,7 +91,8 @@ describe("design_logo with the agent's mark", () => {
     const svg = cleanMark(mark, paper);
     const out = logo({ ...base, mark_svg: svg });
     expect(DesignLogoOutput.parse(out)).toBeTruthy();
-    expect(Object.keys(out)).toEqual(["brief", "review", "kit", "install", "next"]);
+    expect(Object.keys(out)).toEqual(["starters", "brief", "review", "kit", "install", "next"]);
+    expect(out.starters).toEqual([]);
     expect(out.review).toMatchObject({ passes: true, score: 100, fixes: [] });
     expect(out.review?.checks.map((check) => check.id)).toEqual(out.brief.gates.map((gate) => gate.id));
     const kit = out.kit!;
@@ -185,7 +191,8 @@ describe("design_logo with the agent's mark", () => {
   it("returns the review and no files when no mark can be read, with no fallback design", () => {
     const out = logo({ ...base, mark_svg: "<svg viewBox='0 0 64 64'><text>hello</text></svg>" });
     expect(DesignLogoOutput.parse(out)).toBeTruthy();
-    expect(Object.keys(out)).toEqual(["brief", "review", "kit", "install", "next"]);
+    expect(Object.keys(out)).toEqual(["starters", "brief", "review", "kit", "install", "next"]);
+    expect(out.starters).toEqual([]);
     expect(out.review?.passes).toBe(false);
     expect(out.review?.fixes.length).toBeGreaterThan(0);
     expect(out.kit).toBeNull();

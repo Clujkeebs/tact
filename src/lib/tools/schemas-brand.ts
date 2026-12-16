@@ -96,7 +96,20 @@ const LogoKit = z.object({
  * the review and one kit. With a mark it cannot read: the review and its fixes,
  * and still nothing drawn. Tact never returns a logo of its own.
  */
+export const LogoStarter = z.object({
+  id: z.enum(["signed", "tile", "geometric"]),
+  title: z.string(),
+  why: z.string(),
+  /** The mark alone, 64×64. Send it back as `mark_svg` to get the full kit for it. */
+  mark_svg: z.string(),
+  /** The mark with the name set beside it, as it would sit in a header. */
+  horizontal: z.string(),
+  favicon: z.string(),
+});
+
 export const DesignLogoOutput = z.object({
+  /** Three finished marks built from the brand, each passing every gate. Empty once a mark is sent. */
+  starters: z.array(LogoStarter),
   brief: LogoBrief,
   review: LogoReview.nullable(),
   kit: LogoKit.nullable(),

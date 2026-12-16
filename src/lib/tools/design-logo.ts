@@ -5,6 +5,7 @@ import { pickFonts } from "./pick-fonts";
 import { PickColorsInput, PickFontsInput } from "./schemas";
 import type { DesignLogoInput, DesignLogoOutput } from "./schemas-brand";
 import { logoBrief } from "./logo-brief";
+import { starterMarks } from "./logo-starters";
 import { reviewMark, type ReviewedMark } from "./logo-review";
 import { outlineSvg, outlineText } from "./logo-type";
 import { escapeXml, n, svgDoc, textWidth } from "./svg";
@@ -14,18 +15,20 @@ type Output = z.infer<typeof DesignLogoOutput>;
 type Kit = NonNullable<Output["kit"]>;
 
 /**
- * design_logo: a logo brief, a review, and the files. Tact does not make logos.
+ * design_logo: starter logos, a brief, a review, and the files.
  *
- * Tact coaches; the agent draws. The first call returns `brief`: what is
- * particular about the name, three directions, the clichés to avoid, the
- * construction rules and the gates. There is no artwork in that response.
- * The agent draws a mark and calls again with `mark_svg`; Tact checks it
+ * The first call returns `starters`: three finished marks built from the brand
+ * (a signed initial, a tile, a geometric mark), each passing every gate and
+ * shown with the name beside it, so the user sees logos straight away. It also
+ * returns `brief`: what is particular about the name, three directions, the
+ * clichés to avoid, the construction rules and the gates, for an agent that
+ * draws its own. The agent sends the chosen or redrawn mark as `mark_svg`; Tact checks it
  * (`review`) and packages it (`kit`): lockups with the name typeset and
  * outlined in the real typeface, an app icon, a favicon and a one-colour
  * version, all built around the agent's own mark.
  *
  * When no mark can be read from what was sent, the response is the brief and
- * the review with its fixes, and nothing else. There are no fallback designs.
+ * the review with its fixes.
  *
  * Deterministic throughout: the same engines as pick_fonts and pick_colors
  * choose the typeface and colours, so the kit matches a design_page spec for
@@ -184,7 +187,7 @@ const INSTALL: NonNullable<Output["install"]> = {
   head: '<link rel="icon" href="/favicon.svg" type="image/svg+xml" />\n<link rel="apple-touch-icon" href="/icon-512.png" />',
 };
 
-const PLAIN_TYPE = "Until a mark passes, show the brand name in plain type. Tact does not supply a logo to use in the meantime.";
+const PLAIN_TYPE = "Until a mark passes, show the brand name in plain type.";
 
 export function designLogo(input: Input): Output {
   const colors = colorsFor(input);
@@ -199,19 +202,24 @@ export function designLogo(input: Input): Output {
     fontFamily: font.family,
   });
 
-  // The loop, in every state: draw, send mark_svg, fix what review says, send again, use the files.
+  // The loop, in every state: pick or draw, send mark_svg, fix what review says, send again, use the files.
   if (!input.mark_svg) {
+    const starters = starterMarks(input.brand, font.family, colors).map((mark) => {
+      const reviewed = reviewMark(mark.svg, colors).mark;
+      const svg = reviewed ? buildSvgs(input, reviewed, colors, font) : null;
+      return { id: mark.id, title: mark.title, why: mark.why, mark_svg: mark.svg, horizontal: svg?.horizontal ?? mark.svg, favicon: svg?.favicon ?? mark.svg };
+    });
     return {
+      starters,
       brief,
       review: null,
       kit: null,
       install: null,
       next: [
-        "Draw: read `brief.name_notes` and `brief.directions`, pick one direction, and draw the mark yourself as SVG on the 64 grid in `brief.construction`.",
-        "Send: call design_logo again with the same inputs plus your drawing in `mark_svg`.",
-        "Fix: apply everything in `review.fixes` and send the corrected mark again. Repeat until `review.passes` is true.",
-        "Use the files: show the user the mark that passed, then write `kit.svg` to the paths in `install.files` and add `install.head` to the document head.",
-        PLAIN_TYPE,
+        `Show the user the ${starters.length} marks in \`starters\` (render each \`horizontal\`) and ask which one they want, or whether you should draw one of your own.`,
+        "Picked one: call design_logo again with the same inputs and that starter's `mark_svg` to get the full kit (lockups, app icon, favicon, one-colour).",
+        "Drawing your own: read `brief.name_notes` and `brief.directions`, draw on the 64 grid in `brief.construction`, and send it as `mark_svg`. Apply `review.fixes` until `review.passes` is true.",
+        "Use the files: write `kit.svg` to the paths in `install.files` and add `install.head` to the document head.",
       ],
     };
   }
@@ -221,6 +229,7 @@ export function designLogo(input: Input): Output {
 
   if (!reviewed.mark) {
     return {
+      starters: [],
       brief,
       review,
       kit: null,
@@ -237,6 +246,7 @@ export function designLogo(input: Input): Output {
   if (!review.passes) {
     const passed = review.checks.filter((check) => check.ok).length;
     return {
+      starters: [],
       brief,
       review,
       kit,
@@ -251,6 +261,7 @@ export function designLogo(input: Input): Output {
   }
 
   return {
+    starters: [],
     brief,
     review,
     kit,

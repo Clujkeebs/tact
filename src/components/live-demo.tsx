@@ -29,9 +29,9 @@ const TABS: { tool: DemoTool; label: string; blurb: string; action?: string }[] 
   { tool: "make_creatives", label: "Creatives", blurb: "Social and ad images at each placement's exact size, with the product name in type." },
   {
     tool: "design_logo",
-    label: "Logo coach",
-    blurb: "A brief your agent draws a logo from, a check of the mark it draws, and the files built around that mark. Tact does not draw the logo.",
-    action: "Get the brief",
+    label: "Logos",
+    blurb: "Three logos built from the name, then every file built around the one you pick: lockups, app icon and favicon.",
+    action: "Show me logos",
   },
 ];
 

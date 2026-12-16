@@ -7,10 +7,10 @@ import type { DemoTool } from "../src/lib/demo-tools";
 import { designLogo } from "../src/lib/tools/design-logo";
 import { DesignLogoInput } from "../src/lib/tools/schemas-brand";
 
-// The demo shows the logo coach to people who have no key. Tact does not make
-// logos, so nothing on that screen may be a drawing from Tact: the only
-// pictures are a draft that was sent in, and the files built around a draft
-// that passed.
+// The demo shows the logo coach to people who have no key. It opens on three
+// starter logos built from the name, each passing every gate; picking one, or
+// sending a drawing that passes, builds the files. A draft that fails never
+// gets files on screen.
 
 const input = { brand: "Northwind", industry: "developer tools", vibe: "technical, bold, editorial", scheme: "light" };
 const coach = (mark?: string) => designLogo(DesignLogoInput.parse(mark ? { ...input, mark_svg: mark } : input));
@@ -31,17 +31,17 @@ describe("the demo opens away from the logo coach", () => {
       label: tab[2],
       selected: tab[1] === "true",
     }));
-    expect(tabs.map((tab) => tab.label)).toEqual(["Audit", "Fonts", "Colour", "Creatives", "Logo coach"]);
+    expect(tabs.map((tab) => tab.label)).toEqual(["Audit", "Fonts", "Colour", "Creatives", "Logos"]);
     expect(tabs.filter((tab) => tab.selected).map((tab) => tab.label)).toEqual(["Audit"]);
     expect(html).toContain("Live call: audit_page");
     expect(pictures(html)).toBe(0);
   });
 
-  it("asks for a brief on the logo coach page, with nothing drawn before a call", () => {
+  it("offers logos on the logo coach page, with nothing drawn before a call", () => {
     const html = demo("design_logo");
     expect(html).toContain("Live call: design_logo");
-    expect(html).toContain(">Get the brief</button>");
-    expect(html).toContain("Tact does not draw the logo.");
+    expect(html).toContain(">Show me logos</button>");
+    expect(html).toContain("Three logos built from the name");
     expect(html).not.toMatch(/run logo|generate|logo maker/i);
     expect(pictures(html)).toBe(0);
     // The request it shows an agent sends the fields alone: no drawing.
@@ -50,22 +50,32 @@ describe("the demo opens away from the logo coach", () => {
 });
 
 describe("the logo coach result", () => {
-  it("shows the brief in words, with no picture of any kind", () => {
+  it("opens on three starter logos, with the brief for drawing your own behind them", () => {
     const data = coach();
     expect(data).toMatchObject({ review: null, kit: null });
     const html = render({ data: data as LogoData });
-    expect(html).toContain("1. The brief your agent draws from");
-    expect(html).toContain("Tact does not draw the logo.");
+    expect(html).toContain("1. Three logos for Northwind");
+    // Each starter shows as a lockup and a favicon.
+    expect(count(html, /<img/g)).toBe(6);
+    for (const starter of data.starters) expect(html).toContain(starter.title);
+    expect(html).toContain("Or have your agent draw its own");
     for (const direction of data.brief.directions) expect(html).toContain(direction.title);
-    expect(pictures(html)).toBe(0);
-    expect(html).not.toContain("3. The files");
+    expect(html).not.toContain("2. The files");
   });
 
-  it("offers one sample, named as an example first draft", () => {
+  it("lets a visitor pick a starter, or send a drawing or the example draft", () => {
     const html = render({ data: coach() as LogoData });
     const buttons = [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((button) => button[1]);
-    expect(buttons).toEqual(["Check this mark", "Send an example first draft"]);
-    expect(html).not.toMatch(/sample logo|example logo|starter|concept/i);
+    expect(buttons).toEqual(["Use this one", "Use this one", "Use this one", "Check this mark", "Send an example first draft"]);
+  });
+
+  it("builds the files around a starter that is picked", () => {
+    const first = coach().starters[0];
+    const data = coach(first.mark_svg);
+    expect(data.review?.passes).toBe(true);
+    const html = render({ data: data as LogoData, submitted: { svg: first.mark_svg, sample: false } });
+    expect(html).toContain("2. The files, built around that mark");
+    expect(html).toContain("download=");
   });
 
   it("never lets the example draft pass, so no files are shown for it", () => {
@@ -82,7 +92,7 @@ describe("the logo coach result", () => {
     expect(html).toContain("It is not a logo from Tact.");
     expect(html).toMatch(/This example draft needs \d+ fix(es)? before a person sees it\./);
     expect(html).toContain("The files appear here once a mark passes every gate.");
-    expect(html).not.toContain("3. The files");
+    expect(html).not.toContain("2. The files");
     expect(html).not.toContain("download=");
   });
 
@@ -98,7 +108,7 @@ describe("the logo coach result", () => {
     expect(count(html, /<img/g)).toBe(1);
     expect(count(html, /data:image/g)).toBe(1);
     expect(html).toContain('alt="The draft that was sent"');
-    expect(html).not.toContain("3. The files");
+    expect(html).not.toContain("2. The files");
     expect(html).not.toContain("download=");
   });
 
@@ -109,8 +119,8 @@ describe("the logo coach result", () => {
     expect(data.review?.passes).toBe(true);
 
     const html = render({ data: data as LogoData, submitted: { svg: sent, sample: false } });
-    expect(html).toContain("3. The files, built around that mark");
-    expect(html).toContain("The mark is the one that was sent.");
+    expect(html).toContain("2. The files, built around that mark");
+    expect(html).toContain("The mark you picked or sent.");
     // Every file on screen carries the sender's own shape.
     const files = [...html.matchAll(/(?:src|href)="data:image\/svg\+xml;charset=utf-8,([^"]+)"/g)].map((file) => decodeURIComponent(file[1]));
     expect(files.length).toBeGreaterThan(6);

@@ -121,7 +121,17 @@ export function ColorsResult({ data }: { data: ColorsData }) {
 
 /* -------------------------------------------------------------------- logo */
 
+export interface LogoStarter {
+  id: string;
+  title: string;
+  why: string;
+  mark_svg: string;
+  horizontal: string;
+  favicon: string;
+}
+
 export interface LogoData {
+  starters?: LogoStarter[];
   brief?: {
     name_notes: string[];
     directions: { id: string; title: string; idea: string }[];
@@ -157,16 +167,74 @@ type Brief = NonNullable<LogoData["brief"]>;
 type Review = NonNullable<LogoData["review"]>;
 type Kit = NonNullable<LogoData["kit"]>;
 
-/** Step 1: the brief, shown as soon as the response arrives. Words only; nothing here is drawn. */
+/** Step 1: three finished logos built from the brand. Pick one to get every file built around it. */
+function LogoStarters({
+  starters,
+  brand,
+  chosen,
+  busy,
+  onPick,
+}: {
+  starters: LogoStarter[];
+  brand: string;
+  chosen?: string;
+  busy?: boolean;
+  onPick?: (starter: LogoStarter) => void;
+}) {
+  return (
+    <section className="rounded-card border border-line/40 bg-surface/60 p-4">
+      <h3 className="text-sm text-ink">1. Three logos for {brand}</h3>
+      <p className="mt-0.5 max-w-[62ch] text-xs leading-relaxed text-muted">
+        Built from the name and the palette, each passing every gate. Pick one and Tact builds the lockups, app icon and
+        favicon around it.
+      </p>
+      <ul className="mt-4 grid gap-3 md:grid-cols-3">
+        {starters.map((starter) => {
+          const picked = chosen === starter.mark_svg;
+          return (
+            <li
+              key={starter.id}
+              className={`flex flex-col rounded-card border bg-white p-3 ${picked ? "border-accent ring-1 ring-accent" : "border-line/40"}`}
+            >
+              <div className="flex h-28 items-center justify-center">
+                {/* eslint-disable-next-line @next/next/no-img-element -- generated SVG */}
+                <img src={svgDataUrl(starter.horizontal)} alt={`${starter.title}: the mark with the name ${brand}`} className="max-h-20 max-w-full" />
+              </div>
+              <div className="mt-2 flex items-center gap-2 text-xs text-neutral-900">
+                {/* eslint-disable-next-line @next/next/no-img-element -- generated SVG */}
+                <img src={svgDataUrl(starter.favicon)} alt="" className="h-4 w-4" />
+                <span>{starter.title}</span>
+              </div>
+              <p className="mt-1 flex-1 text-[11px] leading-relaxed text-neutral-600">{starter.why}</p>
+              {onPick ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-pressed={picked}
+                  onClick={() => onPick(starter)}
+                  className="mt-3 min-h-10 rounded-control border border-neutral-300 px-3 text-xs text-neutral-900 transition hover:border-neutral-900 disabled:opacity-50"
+                >
+                  {picked ? "Picked" : "Use this one"}
+                </button>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** The brief, for an agent that draws its own mark instead of a starter. Words only. */
 function LogoBrief({ brief }: { brief: Brief }) {
   return (
-    <section className="overflow-hidden rounded-card border border-line/40">
-      <div className="bg-surface/60 px-4 py-3">
-        <h3 className="text-sm text-ink">1. The brief your agent draws from</h3>
-        <p className="mt-0.5 max-w-[62ch] text-xs leading-relaxed text-muted">
-          Tact does not draw the logo. It tells your agent what to draw and how, and your agent draws the mark.
-        </p>
-      </div>
+    <details className="group overflow-hidden rounded-card border border-line/40">
+      <summary className="cursor-pointer list-none bg-surface/60 px-4 py-3">
+        <span className="text-sm text-ink">Or have your agent draw its own</span>
+        <span className="mt-0.5 block max-w-[62ch] text-xs leading-relaxed text-muted">
+          The brief it draws from: directions for this name, what to avoid, and the grid. Open to read it.
+        </span>
+      </summary>
       <div className="grid gap-px border-t border-line/30 bg-line/30 md:grid-cols-2">
         <div className="bg-surface/60 p-4">
           <h4 className="text-xs text-ink">Directions to draw from</h4>
@@ -198,7 +266,7 @@ function LogoBrief({ brief }: { brief: Brief }) {
           </ul>
         </div>
       </div>
-    </section>
+    </details>
   );
 }
 
@@ -264,9 +332,9 @@ function LogoKit({ kit, brand }: { kit: Kit; brand: string }) {
   return (
     <section className="overflow-hidden rounded-card border border-line/40">
       <div className="bg-surface/60 px-4 py-3">
-        <h3 className="text-sm text-ink">3. The files, built around that mark</h3>
+        <h3 className="text-sm text-ink">2. The files, built around that mark</h3>
         <p className="mt-0.5 max-w-[62ch] text-xs leading-relaxed text-muted">
-          The mark is the one that was sent. Tact set the name beside it in {kit.font.family} and sized it for each use.
+          The mark you picked or sent. Tact set the name beside it in {kit.font.family} and sized it for each use.
         </p>
       </div>
       <div className="grid gap-px border-t border-line/30 bg-line/30 sm:grid-cols-3">
@@ -310,10 +378,9 @@ function LogoKit({ kit, brand }: { kit: Kit; brand: string }) {
 }
 
 /**
- * The logo coach, in the order an agent meets it: the brief, the drawing sent
- * back, the review, and the files once the mark passes. Nothing on screen is a
- * logo from Tact: the only drawings are the draft that was sent and the files
- * built around it.
+ * The logo coach, in the order a visitor meets it: three starter logos, the
+ * files built around the one picked, and, for an agent that draws its own,
+ * the brief and a review of the drawing it sends back.
  */
 export function LogoResult({
   data,
@@ -329,6 +396,9 @@ export function LogoResult({
   onReview?: (mark: SubmittedMark) => void;
 }) {
   const [draft, setDraft] = useState("");
+  // A review response carries no starters, so the ones from the first call stay on screen.
+  const [starters, setStarters] = useState<LogoStarter[]>(data.starters ?? []);
+  if (data.starters?.length && data.starters !== starters) setStarters(data.starters);
   const brief = data.brief;
   if (!brief) return null;
   const review = data.review ?? null;
@@ -336,9 +406,19 @@ export function LogoResult({
   const gates = brief.gates?.length ?? review?.checks.length;
   return (
     <div className="space-y-3">
+      {starters.length > 0 ? (
+        <LogoStarters
+          starters={starters}
+          brand={brand}
+          busy={busy}
+          chosen={submitted && !submitted.sample ? submitted.svg : undefined}
+          onPick={onReview ? (starter) => onReview({ svg: starter.mark_svg, sample: false }) : undefined}
+        />
+      ) : null}
+      {kit ? <LogoKit kit={kit} brand={brand} /> : null}
       <LogoBrief brief={brief} />
       <section className="rounded-card border border-line/40 bg-background/40 p-4">
-        <h3 className="text-sm text-ink">2. Your agent sends its drawing back</h3>
+        <h3 className="text-sm text-ink">Check a mark your agent drew</h3>
         <p className="mt-0.5 max-w-[62ch] text-xs leading-relaxed text-muted">
           Paste the mark your agent drew, as SVG. Tact checks it against {gates ? `${gates} gates` : "its gates"} and lists what to fix. No drawing yet? Send an
           example first draft to see a review.
@@ -389,7 +469,6 @@ export function LogoResult({
           </p>
         ) : null}
       </section>
-      {kit ? <LogoKit kit={kit} brand={brand} /> : null}
     </div>
   );
 }

@@ -380,11 +380,11 @@ export const SEO_PAGES: SeoPage[] = [
     label: "Logo coach",
     title: "Logo coach for AI agents: brief, review and SVG files",
     description:
-      "Tact does not draw the logo. It briefs your coding agent, checks the mark the agent draws against nine gates, and builds the SVG files around that mark.",
+      "Tact gives your coding agent three finished logos built from the name, checks any mark against nine gates, and builds the SVG files around the one you pick.",
     h1: "Your agent draws the logo. Tact makes sure it is a good one.",
     eyebrow: "Free tool · design_logo",
     intro:
-      "Tact is a logo coach, not a logo maker. It does not draw the logo and it has no stock marks to hand out. It tells your agent what is worth drawing for this name and this business, checks the mark the agent draws against nine gates, and then builds the files around that mark: the name set in a real typeface, the lockups, the app icon and the favicon.",
+      "Tact starts with three finished marks built from the name and palette: a signed initial, a tile and a geometric mark, each already passing all nine gates. Pick one, or have your agent draw its own from the brief (what is worth drawing for this name and this business, and what to avoid), and Tact builds the files around it: the name set in a real typeface, the lockups, the app icon and the favicon.",
     tool: "design_logo",
     output: {
       title: "What the two calls return",
@@ -394,7 +394,7 @@ export const SEO_PAGES: SeoPage[] = [
         "A review of the mark your agent sends back: nine gates, each pass or fail, with the fix",
         "Six SVG files built around that mark: mark, horizontal, stacked, 512px app icon, favicon, one-colour",
         "The name converted to outlines in a typeface from the font pairing engine",
-        "Install paths and <head> tags for the files, and no logo of any kind until your agent sends a mark",
+        "Install paths and <head> tags for the files",
       ],
     },
     example: {
@@ -460,7 +460,7 @@ export const SEO_PAGES: SeoPage[] = [
     faqs: [
       {
         q: "Does Tact design the logo for me?",
-        a: "No. Tact does not draw logos and does not hand out ready-made ones. Your agent draws the mark from the brief; Tact reviews it and builds the lockups, app icon and favicon around it. Until a mark passes, show the brand name in plain type.",
+        a: "It gives you three to start from: finished marks built from your name and palette, each passing every gate. Pick one, or have your agent draw its own from the brief; Tact reviews it and builds the lockups, app icon and favicon around it.",
       },
       {
         q: "What does the review check?",
