@@ -151,6 +151,16 @@ async function handle(request: Request): Promise<Response> {
   await server.connect(transport);
   try {
     const response = await transport.handleRequest(request);
+    if (response.status === 400) {
+      // Why a client was turned away (an unsupported protocol version, a bad message): the reason only, no body or key.
+      const reason = await response.clone().text().catch(() => "");
+      console.warn("[tact] mcp 400", {
+        protocol: request.headers.get("mcp-protocol-version"),
+        session: request.headers.has("mcp-session-id"),
+        agent: (request.headers.get("user-agent") ?? "").slice(0, 60),
+        reason: reason.slice(0, 300),
+      });
+    }
     return withCors(response, request);
   } finally {
     // JSON responses are fully constructed by now; close to release handlers.

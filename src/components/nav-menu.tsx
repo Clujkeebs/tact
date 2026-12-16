@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 const NAV_LINKS = [
   // The agent manager first: how it works, what it carries, then the page library.
-  { href: "/go", label: "Go" },
+  { href: "/go", label: "Go" }, { href: "/redesign", label: "Redesign" },
   { href: "/docs", label: "Docs" },
   { href: "/skills", label: "Skills" },
   { href: "/#tools", label: "Tools" },

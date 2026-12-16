@@ -817,6 +817,12 @@ const LEAD_MOVE = /^(rewrite|convert|port|migrate|replace|remove|delete|drop|mov
  * later in the sentence: "add retry when the request fails" is a feature.
  */
 const KIND_KEYWORDS: KindRule[] = [
+  // "My vibecoded app looks AI-built": make what exists look and convert like a real product.
+  {
+    kind: "redesign",
+    when: /\b(vibe ?cod\w*|ai[- ](built|generated|made)|looks? (like )?(a )?(template|generic|ai|cheap|amateur)|look (like )?(a )?(real|professional|premium|legit) (product|app|site|company)|look professional|humani[sz]e)\b/,
+    unless: /\b(bug|error|crash|broken|fails?|test|deploy)\b/,
+  },
   { kind: "review", when: /\b(code review|pr review)\b/ },
   {
     kind: "review",

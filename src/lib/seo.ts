@@ -104,6 +104,12 @@ export const PAGE_SEO = {
     description:
       "Landing pages, pricing, docs, dashboards and checkouts in eight art directions, each with its own layout, graphics and motion. All pass audit_page at grade A or B. Remix in Studio or with your agent.",
   },
+  redesign: {
+    path: "/redesign",
+    title: "Make your AI-built app look like a real product",
+    description:
+      "Tact audits your page, writes a design spec for your product, has your own agent rebuild it in your code, and grades it again until it passes. No agency, no handoff.",
+  },
   go: {
     path: "/go",
     title: "Go: say a goal and your agent runs it to the end",
@@ -164,6 +170,7 @@ export const PAGE_SEO = {
 export const SITEMAP_PAGE_KEYS = [
   "home",
   "go",
+  "redesign",
   "pricing",
   "docs",
   "templates",

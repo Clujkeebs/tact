@@ -466,6 +466,8 @@ describe("a week with one agent", () => {
     expect(classifyGoal("build a marketing landing page")).toBe("build");
     expect(classifyGoal("trade crypto for me")).toBe("goal");
     expect(classifyGoal("get 100 paying customers for my app")).toBe("goal");
+    expect(classifyGoal("make my vibecoded app look like a real product")).toBe("redesign");
+    expect(classifyGoal("fix the login bug in my vibecoded app")).toBe("bugfix");
     expect(classifyGoal("Make it so i can use tact in Claude duet and it will work perfectly there 24/7 optimizing everything")).toBe("feature");
     expect(classifyGoal("build a crypto trading dashboard page")).not.toBe("goal");
     // Words that ask for a new thing, a redesign or a logo still win.

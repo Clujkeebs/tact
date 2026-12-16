@@ -31,7 +31,7 @@ const EXAMPLES = [
   "Do the marketing for my launch on X, LinkedIn and Reddit",
 ];
 
-export function GoComposer() {
+export function GoComposer({ examples = EXAMPLES, label }: { examples?: readonly string[]; label?: string } = {}) {
   const id = useId();
   const [goal, setGoal] = useState("");
   const [interim, setInterim] = useState("");
@@ -94,7 +94,7 @@ export function GoComposer() {
   return (
     <div className="card p-5 sm:p-6">
       <label htmlFor={id} className="font-heading text-xl tracking-tight">
-        What do you want done?
+        {label ?? "What do you want done?"}
       </label>
       <p className="mt-1 text-sm text-muted">Say it or type it. Tact turns it into a plan your agent runs until it is done.</p>
       <textarea
@@ -103,7 +103,7 @@ export function GoComposer() {
         maxLength={GO_MAX}
         value={listening && interim ? `${goal}${goal ? " " : ""}${interim}` : goal}
         onChange={(event) => setGoal(event.target.value)}
-        placeholder={EXAMPLES[0]}
+        placeholder={examples[0]}
         className="mt-4 w-full resize-y rounded-md border border-line bg-background px-3 py-3 text-base leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-accent"
       />
       <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -154,7 +154,7 @@ export function GoComposer() {
       <div className="mt-6">
         <p className="text-sm text-muted">Try one:</p>
         <ul className="mt-2 flex flex-wrap gap-2">
-          {EXAMPLES.map((example) => (
+          {examples.map((example) => (
             <li key={example}>
               <button type="button" onClick={() => setGoal(example)} className="rounded-full border border-line px-3 py-1.5 text-sm text-muted transition hover:text-ink">
                 {example}
