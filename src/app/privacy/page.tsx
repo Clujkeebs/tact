@@ -94,6 +94,13 @@ const AGENT_DATA = [
       "For each built-in skill a finished run reports: the skill id and a count of wins and losses for your account. The same win or loss is also added to a table shared by all accounts. That table holds skill ids and counts only: no text, and nothing that points to an account.",
     limit: "One row per skill",
   },
+  {
+    // src/lib/agent/commons.ts
+    name: "Shared lessons",
+    stored:
+      "When a finished run reports a problem together with its fix, a scrubbed copy of that one lesson is added to a table shared by all accounts: the lesson text with email addresses, links, file paths, IP addresses, keys, tokens and long ids removed, the kind of work, and a one-way code per reporting account (a keyed hash, used only so one account is not counted twice; it cannot be turned back into the account). No account id, email, project name or request text is stored. Another account is shown a shared lesson only after at least two accounts reported the same problem. On by default; turn it off on the dashboard.",
+    limit: "500 lessons in all",
+  },
 ];
 
 export default function PrivacyPage() {
@@ -113,10 +120,11 @@ export default function PrivacyPage() {
               <p className="mt-4 text-lg leading-relaxed text-muted">
                 The short version: Tact needs an email, a key digest and usage counts. What your agent sends it to
                 keep (memories, its setup, the run log and saved skills) is private to your account, kept for a year
-                after the last change and deleted with the account. Analytics is four product events, first-party,
-                and off until you allow it.
+                after the last change and deleted with the account. A problem your agent fixed is shared, scrubbed
+                and without your account, so other users&apos; agents avoid it too; you can turn that off. Analytics is
+                four product events, first-party, and off until you allow it.
               </p>
-              <p className="mt-4 text-sm text-muted">Effective 14 December 2026</p>
+              <p className="mt-4 text-sm text-muted">Effective 16 December 2026</p>
             </div>
           </div>
         </section>
@@ -206,7 +214,7 @@ export default function PrivacyPage() {
 
             <h2 id="agent-data">What the agent manager keeps</h2>
             <p>
-              Tact manages your agent by keeping five things for your account. Each is written only when your agent
+              Tact manages your agent by keeping six things for your account. Each is written only when your agent
               calls Tact (remember, setup, start, finish or save_skill), and each is kept for one year from its last
               write. Every new write starts the year again.
             </p>
@@ -244,11 +252,27 @@ export default function PrivacyPage() {
               </table>
             </div>
             <p>
-              All of it is private to your account and is never shown to, or used for, another account. The one
-              exception is the shared skill count described in the last row, which carries no text and no account.
-              Your agent can remove a memory, every memory, a saved skill or a client&apos;s setup with the forget tool.
-              Deleting your account removes the memories, the setup, the run log, the saved skills and your own skill
-              counts. The shared count stays, because nothing in it points to you.
+              All of it is private to your account and is never shown to, or used for, another account, with two
+              exceptions described in the last two rows: the shared skill counts, which carry no text and no account,
+              and shared lessons, which carry scrubbed lesson text and no account. Your agent can remove a memory,
+              every memory, a saved skill or a client&apos;s setup with the forget tool. Deleting your account removes
+              the memories, the setup, the run log, the saved skills, your own skill counts and your code from every
+              shared lesson; a shared lesson only your account reported is deleted with it. The shared skill counts
+              stay, because nothing in them points to you.
+            </p>
+
+            <h3 id="shared-lessons">Shared lessons</h3>
+            <p>
+              This is how Tact gets better for everyone: when your agent finishes a run and reports a problem and its
+              fix, other users&apos; agents are warned about the same problem before they hit it, and you get the
+              fixes they found. Only solved problems are shared, never the request, your memories, your rules or
+              your code. Before a lesson is stored, email addresses, links, file paths under a home folder, IP
+              addresses, keys, tokens and long ids are taken out, and a lesson that still carries too many of them is
+              not shared at all. A lesson is shown to other accounts only once at least two different accounts have
+              reported the same problem. Shared lessons are not used to train AI models. Sharing is on by default:
+              turn it off on the dashboard and your agent stops adding lessons and stops being shown them. Turning it
+              off does not remove lessons already shared; deleting the account does. Self-hosted copies of Tact
+              share only between their own accounts.
             </p>
 
             <h2>Cookies</h2>
@@ -357,6 +381,7 @@ export default function PrivacyPage() {
             <h2>Your choices and rights</h2>
             <ul>
               <li>Withdraw analytics consent at any time from the footer.</li>
+              <li>Turn shared lessons off at any time from the dashboard.</li>
               <li>Request a copy of your account data, or its deletion, by email.</li>
               <li>Rotate or revoke API keys from the dashboard at any time.</li>
               <li>

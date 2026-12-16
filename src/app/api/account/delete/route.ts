@@ -1,3 +1,4 @@
+import { clearAccountFromCommons } from "@/lib/agent/commons";
 import { clearCheckpoints } from "@/lib/agent/context";
 import { clearInventory } from "@/lib/agent/inventory";
 import { clearAccountSkillStats } from "@/lib/agent/learning";
@@ -141,6 +142,11 @@ export async function POST(request: Request) {
         await clearAccountSkillStats(store, user.id);
       } catch (error) {
         logSuppressed("Skill stats cleanup", error);
+      }
+      try {
+        await clearAccountFromCommons(store, user.id);
+      } catch (error) {
+        logSuppressed("Shared lessons cleanup", error);
       }
     });
     try {

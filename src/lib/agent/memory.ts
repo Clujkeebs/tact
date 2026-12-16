@@ -170,7 +170,7 @@ const STOP = new Set(
   ),
 );
 
-function words(text: string): string[] {
+export function words(text: string): string[] {
   return normalise(text)
     .split(" ")
     .filter((word) => word.length > 2 && !STOP.has(word));
@@ -428,7 +428,7 @@ export async function recordLesson(store: Store, userId: string, plan: Plan, tex
 
 const LESSON_MAX = 400;
 /** Word-set overlap from which two lessons are the same problem. */
-const SAME_PROBLEM = 0.55;
+export const SAME_PROBLEM = 0.55;
 
 const sentence = (value: string | undefined, max: number) => cutText(cleanText(value ?? "").replace(/[.\s]+$/, ""), max).trim();
 
@@ -481,7 +481,7 @@ function jaccard(a: Set<string>, b: Set<string>): number {
  * lessons keep their causes in the comparison, so the same symptom with a
  * different cause stays a lesson of its own.
  */
-function sameProblem(a: string, b: string): number {
+export function sameProblem(a: string, b: string): number {
   const whole = jaccard(new Set(words(a)), new Set(words(b)));
   if (!isUnsolved(a) && !isUnsolved(b)) return Math.max(whole, jaccard(problemWords(a), problemWords(b)));
   const readings = whatReadings(b);

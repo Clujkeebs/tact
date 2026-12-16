@@ -1,3 +1,4 @@
+import { sharingEnabled } from "@/lib/agent/commons";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActivationPanel } from "@/components/activation-panel";
@@ -11,6 +12,7 @@ import { EmptyState } from "@/components/empty-state";
 import { PortalButton } from "@/components/portal-button";
 import { RecentCalls } from "@/components/recent-calls";
 import { SavedPrompts } from "@/components/saved-prompts";
+import { SharingSetting } from "@/components/sharing-setting";
 import { SignOutButton } from "@/components/sign-out-button";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
@@ -338,6 +340,8 @@ export default async function DashboardPage({
 
         <div className="mt-4 space-y-4">
           <ConnectedApps grants={await listGrants(getStore(), user.id).catch(() => [])} />
+
+          <SharingSetting initial={await sharingEnabled(getStore(), user.id)} />
 
           <DeleteAccount email={user.email} />
         </div>
