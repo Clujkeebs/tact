@@ -126,8 +126,8 @@ describe("content graph", () => {
     process.env.NEXT_PUBLIC_APP_URL = "https://tact.test";
   });
 
-  it("has three substantial posts with unique slugs and titles", () => {
-    expect(BLOG_POSTS).toHaveLength(3);
+  it("has substantial posts with unique slugs and titles", () => {
+    expect(BLOG_POSTS.length).toBeGreaterThanOrEqual(8);
     expect(new Set(BLOG_POSTS.map((post) => post.slug)).size).toBe(BLOG_POSTS.length);
     expect(new Set(BLOG_POSTS.map((post) => post.title)).size).toBe(BLOG_POSTS.length);
 

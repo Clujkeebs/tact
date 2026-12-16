@@ -10,12 +10,17 @@ import { BLOG_POSTS } from "@/content/blog";
 import { SEO_PAGES, seoPath } from "@/content/seo-pages";
 import { breadcrumbSchema, breadcrumbs, metadataFor, PAGE_SEO } from "@/lib/seo";
 
-export const metadata: Metadata = metadataFor(PAGE_SEO.blog);
+const base = metadataFor(PAGE_SEO.blog);
+export const metadata: Metadata = {
+  ...base,
+  alternates: { ...base.alternates, types: { "application/rss+xml": [{ url: "/blog/feed.xml", title: "Tact blog" }] } },
+};
 
 const crumbs = breadcrumbs([{ name: "Blog", path: "/blog" }]);
 
 export default function BlogIndexPage() {
-  const [latest, ...rest] = BLOG_POSTS;
+  const byDate = [...BLOG_POSTS].sort((a, b) => b.date.localeCompare(a.date) || BLOG_POSTS.indexOf(a) - BLOG_POSTS.indexOf(b));
+  const [latest, ...rest] = byDate;
 
   return (
     <>
@@ -31,8 +36,8 @@ export default function BlogIndexPage() {
                 Design notes for agents that ship.
               </h1>
               <p className="mt-4 text-lg leading-relaxed text-muted">
-                Practical pieces on giving coding agents a design system: the MCP call order, section structure,
-                copy briefs and the checks that catch the expensive mistakes.
+                Practical pieces on making coding agents consistent: the design call order, lessons that stop
+                repeat mistakes, evidence that a task is done, logos, and running Tact yourself.
               </p>
             </div>
           </div>

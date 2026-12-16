@@ -335,6 +335,256 @@ export const BLOG_POSTS: BlogPost[] = [
       ),
     ],
   },
+  {
+    slug: "agent-repeats-mistakes",
+    title: "Why your coding agent makes the same mistake twice",
+    description:
+      "Coding agents forget everything between sessions, so a bug they fixed on Monday comes back on Friday. How to turn each fix into a lesson the next run starts with.",
+    date: "2026-12-16",
+    tag: "Agents",
+    readingMinutes: 6,
+    excerpt:
+      "An agent that fixed a Stripe webhook bug last week will happily write the same bug again today. The fix is not a better prompt; it is a record of what went wrong.",
+    relatedPosts: ["agent-done-means-evidence", "shared-lessons-without-leaking-code"],
+    relatedPages: ["landing-page-audit"],
+    blocks: [
+      p(
+        "Every coding agent session starts from zero. The model is the same, the repo is the same, and the agent reads the same files, so it reaches the same wrong conclusion it reached last time. You correct it, it fixes the bug, and the correction disappears when the session ends.",
+      ),
+      h2("Why it keeps happening"),
+      p(
+        "Three things are missing from a normal session. The agent has no memory of the problems it already solved in this project. It has no record of which approach worked and which one it had to undo. And nothing at the end of a task asks it to write either of those down.",
+      ),
+      p(
+        "Rules files help with the first part, but only for what you thought to write in advance. The expensive mistakes are the ones nobody predicted: a webhook that has to read the raw body, a migration that locks a table, a build that runs out of memory on CI.",
+      ),
+      h2("Turn every fix into a lesson"),
+      p("The pattern that works is small. At the end of each task, the agent reports what went wrong in three parts:"),
+      ul(
+        ["What went wrong, in a few words: \u201cthe Stripe webhook returns 400 on signature check\u201d."],
+        ["Why: \u201cthe body was parsed as JSON before verifying\u201d."],
+        ["What fixed it: \u201cread the raw request body first\u201d."],
+      ),
+      p(
+        "That becomes one sentence: \u201cWhen the Stripe webhook returns 400 on signature check: the body was parsed as JSON first. Fix: read the raw body before verifying.\u201d The next time a task mentions webhooks or Stripe in that project, the lesson is in front of the agent before it reads a single file.",
+      ),
+      h2("Count repeats, and promote them"),
+      p(
+        "A lesson that comes back is worth more than one that did not. When the same problem is reported a second time, it should be counted rather than duplicated, and shown first as a known trap. If it keeps coming back, it is no longer a lesson: it is a rule, and the agent should suggest saving it as one.",
+      ),
+      h2("Keep lessons honest"),
+      p(
+        "Lessons can also be noise. The fix is to credit each lesson by how the runs that saw it went: one that has been shown six times and never once came before a verified run is pruned, because it costs tokens and changes nothing. Known traps and anything you chose to save are never pruned. That only works if \u201cdone\u201d means something, which is the subject of ",
+        link("what done should mean for an agent", "/blog/agent-done-means-evidence"),
+        ".",
+      ),
+      h2("How Tact does it"),
+      p(
+        "Tact runs this loop for you. Every task starts with ",
+        { text: "start", href: "/docs" },
+        ", which hands the agent the rules, traps and lessons that apply to this project, and ends with finish, which records the problems, causes and fixes. Lessons are scoped to the project they came from, so a bug in one repo never warns another.",
+      ),
+      p(
+        "If you want the lessons other teams' agents learned as well, without sharing your code, read ",
+        link("how shared lessons work", "/blog/shared-lessons-without-leaking-code"),
+        ".",
+      ),
+    ],
+  },
+  {
+    slug: "agent-done-means-evidence",
+    title: "What \u201cdone\u201d should mean for an AI coding agent",
+    description:
+      "An agent saying it is done proves nothing. A short guide to evidence: the check that ran, what it returned, and the number before and after, so a done task really is.",
+    date: "2026-12-16",
+    tag: "Agents",
+    readingMinutes: 5,
+    excerpt:
+      "\u201cDone, all tests pass\u201d is the most common thing a coding agent says and the least checked. Asking for evidence changes what the agent does, not just what it reports.",
+    relatedPosts: ["agent-repeats-mistakes", "mcp-design-sequence"],
+    relatedPages: ["landing-page-audit"],
+    blocks: [
+      p(
+        "Ask a coding agent whether the work is finished and it will almost always say yes. Sometimes it ran the tests. Sometimes it ran one test. Sometimes it read the code and decided the tests would pass. The message looks the same in all three cases.",
+      ),
+      h2("Evidence is one line"),
+      p("A useful definition of done is short enough for an agent to follow every time:"),
+      ol(
+        ["The check: the command or tool that was run, such as npx vitest run or a request to the live endpoint."],
+        ["What it returned: \u201c1,304 passed\u201d, \u201cHTTP 200\u201d, \u201cgrade A\u201d."],
+        ["For improvement work, the number before and after, measured the same way."],
+      ),
+      p(
+        "That is all. It does not need a report. But an agent that has to write \u201cnpx vitest run returned 1,304 passed\u201d has to have run it, and an agent that has to give a before number has to measure before it changes anything.",
+      ),
+      h2("Reproduce before you fix"),
+      p(
+        "For a bug, the first piece of evidence comes before the fix: the shortest command that shows the failure. If the agent cannot make the bug happen, it cannot show that it stopped happening. A regression test written from that reproduction is the strongest evidence there is, because it fails before the fix and passes after.",
+      ),
+      h2("Break it on purpose"),
+      p(
+        "A test that passes on the first try may not test anything. A quick check: undo the fix, or change the rule the test protects, and run it again. If it still passes, it was never checking the behaviour. This takes a minute and catches tests that only look like coverage.",
+      ),
+      h2("Unchecked is not failed"),
+      p(
+        "Sometimes there is no test to run: a copy change, a config value. That is fine, as long as the agent says so. A run recorded as unchecked is honest; a run recorded as verified without a check is the one that hurts you later.",
+      ),
+      h2("How Tact records it"),
+      p(
+        "Tact's finish call takes the outcome, the evidence and, for improvement work, the metrics before and after. A done run without evidence is recorded as unchecked, and no skill or lesson gets credit for it, which keeps the ranking of what works honest. See ",
+        link("why agents repeat mistakes", "/blog/agent-repeats-mistakes"),
+        " for how that credit is used.",
+      ),
+    ],
+  },
+  {
+    slug: "shared-lessons-without-leaking-code",
+    title: "Shared lessons: agents that learn from each other, privately",
+    description:
+      "How Tact lets one team's agent benefit from a bug another team's agent already fixed, without sharing code, prompts or anything that identifies an account.",
+    date: "2026-12-16",
+    tag: "Privacy",
+    readingMinutes: 5,
+    excerpt:
+      "Thousands of agents fix the same Stripe, Postgres and Next.js bugs every week, each one alone. Sharing what fixed them is useful only if nothing private comes along.",
+    relatedPosts: ["agent-repeats-mistakes", "agent-done-means-evidence"],
+    relatedPages: [],
+    blocks: [
+      p(
+        "Most bugs a coding agent hits are not unique. Webhook signatures, CORS, connection pools, hydration mismatches: the same problems, with the same causes and the same fixes, in thousands of repos. An agent that already knew the fix would skip an hour of guessing.",
+      ),
+      h2("What is shared"),
+      p(
+        "Only a solved problem: the one sentence an agent reports at the end of a run, in the form \u201cwhen X: cause. Fix: Y\u201d. Not the request, not the code, not your rules or memories, and not unsolved problems.",
+      ),
+      h2("What is taken out first"),
+      ul(
+        ["Email addresses, links and IP addresses."],
+        ["File paths under a home folder, which often contain a name."],
+        ["Keys and tokens, by their known prefixes, and any long mixed string that looks like one."],
+        ["Long ids and long numbers."],
+      ),
+      p("A lesson that still carries too many of these after scrubbing is not shared at all."),
+      h2("Nothing points back to you"),
+      p(
+        "Each lesson stores a one-way code per reporting account, a keyed hash used only so the same account is not counted twice. It cannot be turned back into the account. No account id, email or project name is stored.",
+      ),
+      h2("Nothing is shown until two accounts agree"),
+      p(
+        "A lesson reported by one account is never shown to anyone else. Only when a second, different account reports the same problem does it become visible, and then only to agents working on something that matches it. That rule keeps one-off details of one project from ever reaching another.",
+      ),
+      h2("You can turn it off, and leaving takes your words with you"),
+      p(
+        "Sharing is a switch on the dashboard. Off means your agent stops adding lessons and stops being shown them. Deleting the account removes its code from every shared lesson, and deletes any lesson stored in its wording. The details are in the ",
+        link("privacy policy", "/privacy#shared-lessons"),
+        ".",
+      ),
+      p(
+        "Shared lessons are not used to train AI models. They are shown to agents as text at the start of a task, the same way your own ",
+        link("lessons", "/blog/agent-repeats-mistakes"),
+        " are.",
+      ),
+    ],
+  },
+  {
+    slug: "logos-for-coding-agents",
+    title: "Logos for coding agents: three marks, nine gates, one kit",
+    description:
+      "Coding agents draw bad logos because nobody checks them. How Tact gives an agent three starter marks that pass every gate, and builds the full file kit around the pick.",
+    date: "2026-12-16",
+    tag: "Brand",
+    readingMinutes: 5,
+    excerpt:
+      "Ask an agent for a logo and you get angle brackets in a hexagon. The problem is not drawing; it is that nothing tells the agent what a mark has to survive.",
+    relatedPosts: ["mcp-design-sequence", "hero-copy-brief"],
+    relatedPages: ["logo-coach", "color-palette-generator", "font-pairing-generator"],
+    blocks: [
+      p(
+        "A logo has a harder job than any other drawing on a site. It has to read at 16 pixels in a browser tab, at 512 on a phone, in one colour on a photo, and beside the name in a header. Coding agents do not know that, so they draw illustrations: thin outlines, gradients, live text, and the first symbol everyone in the field draws.",
+      ),
+      p(
+        "None of that is the agent's fault. It was asked to draw, so it drew. Nothing in the request said the result would be shrunk to a browser tab, printed in one colour or set beside a word, so it optimised for how the SVG looks at 400 pixels in a preview pane.",
+      ),
+      h2("Nine gates every mark has to pass"),
+      p("Every gate is a check a machine can run on the SVG, so the agent gets a pass or a fix rather than an opinion:"),
+      ul(
+        ["A square viewBox, ideally 64 by 64."],
+        ["Only shapes and paths: no scripts, images or external files."],
+        ["No live text: letters are paths, so the file looks the same everywhere."],
+        ["Simple: at most 8 shapes and 120 path commands."],
+        ["Flat colour: no gradients, filters or shadows."],
+        ["One or two colours, as hex."],
+        ["Every colour at least 3:1 against its background."],
+        ["No stroke thinner than one pixel at favicon size."],
+        ["The artwork fills at least 70% of the canvas and sits centred."],
+      ),
+      h2("Start from three marks that already pass"),
+      p(
+        "Tact's design_logo now opens with three finished marks built from the name and the palette: a signed initial (the letter with a full stop in the second colour), the initial on a tile with one square corner, and a geometric mark of four shapes picked from the name. Each passes all nine gates, and each is shown with the name beside it, so you judge a logo and not a symbol.",
+      ),
+      h2("Pick one, get every file"),
+      p(
+        "Send the chosen mark back and Tact builds the kit around it: a horizontal and a stacked lockup with the name set in the real typeface and converted to outlines, a 512 pixel app icon, a favicon and a one-colour version, with the paths to write them to and the head tags to add.",
+      ),
+      p(
+        "Because the name is converted to outlines, the lockup looks identical on a machine without the font installed, and the files work in places that strip web fonts, such as email signatures and app store listings.",
+      ),
+      h2("Or draw your own"),
+      p(
+        "The starters are a floor, not a ceiling. The same response carries a brief for the name: what is particular about it, three directions worth drawing for the business, and the clichés to avoid. Whatever the agent draws goes through the same gates, with a fix for each one it fails. Try it on the ",
+        link("logo coach page", "/logo-coach"),
+        ", and match the palette with the ",
+        link("colour palette generator", "/color-palette-generator"),
+        ".",
+      ),
+    ],
+  },
+  {
+    slug: "self-host-mcp-server",
+    title: "Self-hosting an MCP server for your team",
+    description:
+      "How to run Tact yourself: clone it, set one switch so your own deployment is never metered, give each teammate a key, and connect Claude Code over HTTP.",
+    date: "2026-12-16",
+    tag: "MCP",
+    readingMinutes: 4,
+    excerpt:
+      "Tact's source is open under the FSL. Running it for your own team takes a clone, one environment variable and a key per person.",
+    relatedPosts: ["mcp-design-sequence", "agent-repeats-mistakes"],
+    relatedPages: [],
+    blocks: [
+      p(
+        "Tact is source-available under the Functional Source License: you can run it for yourself or your company, read every line, and change it. Each release becomes Apache 2.0 two years after it ships. The one thing the licence rules out is offering it as a competing hosted service.",
+      ),
+      h2("Run it locally"),
+      { type: "code", title: "Terminal", code: "git clone https://github.com/Clujkeebs/tact.git\ncd tact && npm install\nTACT_UNMETERED=true npm run dev" },
+      p(
+        "TACT_UNMETERED=true turns off the monthly call quota, which exists for the hosted plans and has no place on your own machine. Without a database URL, Tact keeps its data in a local folder, which is fine for one person.",
+      ),
+      p(
+        "Everything an agent calls runs in the same process: the audits, the font and colour tools, the logo review and the run loop. There is no model to host and no outside API to pay for, so a small server is enough.",
+      ),
+      h2("Connect your agent"),
+      p("Sign in on the local site, create a key on the dashboard, and add the server to Claude Code:"),
+      { type: "code", title: "Terminal", code: 'claude mcp add --transport http tact http://localhost:3001/mcp \\\n  --header "Authorization: Bearer tct_live_..."' },
+      h2("For a team"),
+      ul(
+        ["Point DATABASE_URL at a Postgres database so everyone shares one store."],
+        ["Set AUTH_SECRET to a long random value, and API_KEY_PEPPER if you want keys hashed with a separate secret."],
+        ["Give each person their own account and key, so memories, lessons and runs stay per person."],
+      ),
+      p(
+        "Put it behind your own domain with HTTPS before anyone outside your machine connects: keys travel in a header, and a plain-HTTP server would expose them. Any host that runs a Node server and a Postgres database works.",
+      ),
+      h2("Self-hosted or hosted"),
+      p(
+        "A self-hosted copy has everything except what only a shared service can have: the skill ranking and the ",
+        link("shared lessons", "/blog/shared-lessons-without-leaking-code"),
+        " learned across every hosted account. If that matters more than running it yourself, the hosted plans are on the ",
+        link("pricing page", "/pricing"),
+        ".",
+      ),
+    ],
+  },
 ];
 
 export function getPost(slug: string): BlogPost | undefined {
