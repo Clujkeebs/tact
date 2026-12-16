@@ -57,7 +57,7 @@ Call Tact setup with the MCP servers, skills, plugins and connectors you have in
 
 | # | Directory | How | Needs your login? |
 |---|---|---|---|
-| 1 | **Official MCP Registry** (feeds Glama, PulseMCP, mcp.directory, GitHub/VS Code) | `server.json` is in this repo. On GitHub: Actions, Publish to MCP Registry, Run workflow (`.github/workflows/publish-mcp.yml`, namespace `io.github.clujkeebs/tact`) | GitHub login |
+| 1 | **Official MCP Registry** (feeds Glama, PulseMCP, mcp.directory, GitHub/VS Code) | `server.json` is in this repo. On GitHub: Actions, Publish to MCP Registry, Run workflow (`.github/workflows/publish-mcp.yml`, namespace `io.github.Clujkeebs/tact`) | GitHub login |
 | 2 | **Glama** | Auto-imports the registry within about an hour. Then claim the listing and add a test API key so its health check passes | Glama login to claim |
 | 3 | **Claude Connectors Directory** | `claude.ai/directory/manage` → Submit new → MCP connector. Needs docs URL, privacy policy, support contact, icon. Every Tact tool already has a title and read-only/destructive hints. The server supports OAuth sign-in, which this directory expects | Your paid Claude account |
 | 4 | **GitHub MCP Registry / VS Code** | After step 1, post an onboarding request in `github/github-mcp-server` discussion #1257 | GitHub login |
