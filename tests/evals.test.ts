@@ -85,6 +85,7 @@ describe("intake evals", () => {
     expect(run.plan.first?.id).toBe("baseline");
     expect(run.ask_first).toEqual([]);
     expect(run.brief).toContain("Optimize: measure");
+    expect(run.done_when[0]).toContain("measured before and after");
   });
 
   it("a master prompt is a spec job, not marketing copy", async () => {

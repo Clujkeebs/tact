@@ -1117,7 +1117,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     ...(opportunities.length > 0 ? { loop: { project: scope, opportunities, routine: LOOP_ROUTINE } } : {}),
     ...(guard.length > 0 ? { guard } : {}),
     ...(gathering ? { gather: { ask: gather.ask } } : {}),
-    done_when: guide.done_when,
+    done_when: measured
+      ? ["The key number was measured before and after, the same way.", "It moved, or it is reported as unchanged.", "Nothing that worked before is broken."]
+      : guide.done_when,
     ...(watch_out ? { watch_out } : {}),
     ...(checkpoints.length > 0
       ? {
