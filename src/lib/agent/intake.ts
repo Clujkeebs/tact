@@ -72,7 +72,7 @@ interface RunLike {
 }
 
 const FILLER =
-  /\b(um+|uh+|erm|(?<!\b(?:look\w*|feel\w*|i|we|you|they|would|sounds?|seems?) )like|you know|i mean|basically|literally|honestly|actually|kind of|kinda|sort of|sorta|i guess|i think|or something|or whatever|whatever|yeah|so yeah|okay so|ok so|anyway|just|really|pretty much|you figure it out|that's basically it|what i mean)\b/g;
+  /\b(um+|uh+|erm|(?<!\b(?:look\w*|feel\w*|i|we|you|they|would|sounds?|seems?) )like|you know|i mean|basically|literally|honestly|actually|kind of|kinda|sort of|sorta|i guess|i think|or something|or whatever|whatever|yeah|so yeah|okay so|ok so|okay|alright|let's try this|lets try this|let's do this|here we go|anyway|just|really|pretty much|you figure it out|that's basically it|what i mean)\b/g;
 
 const words = (text: string) => text.split(/\s+/).filter(Boolean);
 const countWords = (text: string) => words(text).length;
@@ -120,7 +120,7 @@ const ONLY_USER = [
   { when: /\b(domain|dns)\b/, line: "Change the DNS record at your registrar" },
 ];
 
-function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean, saved: { name: string; value?: string }[]): { metric: string; assumed?: string } {
+function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean, saved: { name: string; value?: string }[], project?: string): { metric: string; assumed?: string } {
   if (saved[0]) return { metric: `${saved[0].name}${saved[0].value ? ` (now ${saved[0].value})` : ""}` };
   if (modes.includes("optimize") && /\b(convert\w*|conversion|subscribe\w*|signups?)\b/.test(text)) {
     return { metric: "visit-to-signup conversion rate", assumed: "Metric: visit-to-signup conversion rate; measure it first, set up tracking if none." };
@@ -136,7 +136,7 @@ function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean
   ];
   const hit = guess.find(([pattern]) => pattern.test(text));
   if (modes.includes("optimize") || kind === "improve") {
-    const metric = hit?.[1] ?? "the one number the user cares most about for this project";
+    const metric = hit?.[1] ?? (!page && project ? "problems a repeatable check finds (failing tests, evals or defects), counted before and after" : "the one number the user cares most about for this project");
     return { metric, assumed: `Metric: ${metric}; none saved yet, so measure it first.` };
   }
   const byKind: Partial<Record<MissionKind, string>> = {
@@ -229,6 +229,8 @@ export interface Contract {
   rules?: string[];
   /** The user saying the last result was wrong; start keeps it as a lesson. */
   feedback?: string[];
+  /** Plans said with a day, kept as facts: "Decided: Move launch to saturday (2026-12-19)". */
+  decisions?: string[];
   /** How sure intake is of its reading: high with nothing assumed, low when it had to guess the job or the project. */
   sure: "high" | "medium" | "low";
   /** The request carried no job of its own ("work", "continue"): run the project's opportunity list. */
@@ -267,6 +269,9 @@ export function fixVoice(text: string): { text: string; fixed: boolean } {
 /** "Do it again", "same again": the last job, run once more. */
 const AGAIN = /^(?:(?:ok(?:ay)?|now|please|tact|just|and)\s+)*(?:do (?:it|that|this|the last one) again|again|same again|one more time|repeat (?:it|that|the last one|the last job))(?:\s+(?:please|now|tact))*$/;
 
+/** How people lead into an ask without starting on the verb: "we're going to move…", "let's fix…", "to improve…". */
+const LEAD_IN = /^(?:(?:please|also|then|and|so|now|ok(?:ay)?|to|we(?:'re| are) (?:going to|gonna)|we(?:'re)? gonna|we need to|we should|let'?s|i (?:want|need) (?:you )?to|you need to|can you|could you|go)[,\s]+)+/i;
+
 const ACTION = /^(?:please\s+|also\s+|then\s+|and\s+)*(fix|add|make|build|write|update|remove|delete|deploy|ship|change|create|set up|setup|test|check|move|rename|improve|launch|send|email|post|draft|research|find|clean up|refactor|optimi[sz]e|design|redesign|connect|install|migrate|document|review|audit|schedule)\b/i;
 
 /**
@@ -284,7 +289,7 @@ export function splitAsks(request: string): string[] {
       ? listed
       : request
           .split(/(?<=[.!?;])\s+|\s+(?:and also|also|and then|then)\s+(?=(?:fix|add|make|build|write|update|remove|deploy|ship|change|create|test|check|improve|launch|send|post|draft|research|refactor|design|connect)\b)/i)
-          .map((part) => part.trim().replace(/[.!?;]+$/, ""))
+          .map((part) => part.trim().replace(/[.!?;]+$/, "").replace(/[‘’]/g, "'").replace(LEAD_IN, ""))
           .filter((part) => ACTION.test(part) && part.split(/\s+/).length >= 2);
   if (asks.length < 2) return [];
   return asks.slice(0, 7).map((ask) => compress(ask.toLowerCase(), 14)).map((ask) => ask.charAt(0).toUpperCase() + ask.slice(1));
@@ -309,6 +314,45 @@ const FEEDBACK = /((?:that|this|it|you)\s+(?:was|is|are|were)?\s*(?:wrong|broken
 
 export function userFeedback(request: string): string[] {
   return [...request.matchAll(FEEDBACK)].map((match) => match[0].trim()).filter((text) => text.split(/\s+/).length >= 3).slice(0, 2);
+}
+
+/** Punctuation left behind when words are taken out: "this. , use" → "this. use". */
+function tidy(text: string): string {
+  return text
+    .replace(/\s+([,.;!?])/g, "$1")
+    .replace(/([,.;!?])(?:\s*[,;])+/g, "$1")
+    .replace(/^[,.;!?\s]+/, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+
+/** "Saturday", "tomorrow", "next friday": the dates they mean, counted from today. */
+export function datesIn(request: string, now: Date): { said: string; date: string }[] {
+  const text = request.toLowerCase();
+  const out: { said: string; date: string }[] = [];
+  const iso = (offset: number) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + offset)).toISOString().slice(0, 10);
+  if (/\btomorrow\b/.test(text)) out.push({ said: "tomorrow", date: iso(1) });
+  for (const match of text.matchAll(/\b(next |this )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/g)) {
+    const ahead = (DAYS.indexOf(match[2]) - now.getUTCDay() + 7) % 7 || 7;
+    out.push({ said: match[2], date: iso(ahead) });
+  }
+  return out.filter((entry, index) => out.findIndex((other) => other.said === entry.said) === index).slice(0, 3);
+}
+
+/** A plan said with a day ("move launch to Saturday"): kept as a fact so later runs know the date. */
+export function decisionsIn(request: string, dates: { said: string; date: string }[]): string[] {
+  if (dates.length === 0) return [];
+  const out: string[] = [];
+  for (const sentence of request.replace(/[‘’]/g, "'").split(/(?<=[.!?;])\s+|\n+/)) {
+    const ask = sentence.trim().replace(/[.!?;]+$/, "").replace(LEAD_IN, "");
+    if (!/\b(move|moving|schedule|reschedule|push|set|launch\w*|ship|release|due|deadline|meet\w*|call)\b/i.test(ask)) continue;
+    const date = dates.find((entry) => new RegExp(`\\b${entry.said}\\b`, "i").test(ask));
+    if (!date) continue;
+    out.push(`Decided: ${ask.charAt(0).toUpperCase() + ask.slice(1)} (${date.date})`);
+  }
+  return out.slice(0, 2);
 }
 
 /** Bare go-words: the request names no job, so the job is the project's next move. */
@@ -377,7 +421,7 @@ export function intake(request: string, context: IntakeContext): Contract {
     realGoal = project === "global" ? "Find the most valuable open work and do it" : `Keep ${project} moving: work its opportunity list from the top (last job: ${last?.goal ?? "none yet"})`;
     if (!modes.includes("loop")) modes.push("loop");
   } else {
-    const core = compress(text.replace(/\b(lock(ed)? in( and)?|cook|keep going|be quick( about it)?|asap)\b/g, " "), 30);
+    const core = tidy(compress(text.replace(/\b(lock(ed)? in( and)?|cook|keep going|be quick( about it)?|asap)\b|\b(?:just )?use tact\b(?=\s*(?:[.,!]|to\b))/g, " "), 30));
     if (context.kind) kind = context.kind;
     else if (SPEC_JOB.test(text)) kind = "docs";
     else if (modes.includes("design")) kind = page || /\b(app|site)\b/.test(text) ? "improve" : "redesign";
@@ -387,16 +431,24 @@ export function intake(request: string, context: IntakeContext): Contract {
     if (!context.kind && kind === "build" && (!page || project !== "global") && !/\b(landing|website|homepage|site)\b/.test(text)) kind = "feature";
     realGoal = kind === "docs" && SPEC_JOB.test(text) ? `Write it as a spec: ${core}` : core;
   }
+  const jobs = again || bare || tune || checkIn ? [] : splitAsks(request);
+  // Several asks: the goal is the list of them, not the sentences around them.
+  if (jobs.length >= 2 && !context.kind) realGoal = jobs.map((job) => job.charAt(0).toLowerCase() + job.slice(1)).join("; ");
+  const dates = datesIn(raw, context.now);
+  for (const date of dates) {
+    realGoal = realGoal.replace(new RegExp(`\\b${date.said}\\b(?! \\()`, "i"), `${date.said} (${date.date})`);
+    assumptions.push(`"${date.said}" read as ${date.date}.`);
+  }
   realGoal = realGoal.charAt(0).toUpperCase() + realGoal.slice(1);
 
   const saved = project === "global" ? [] : keyNumbers(memories, project);
-  const metric = metricFor(`${text} ${continues?.goal.toLowerCase() ?? ""}`, kind, modes, page, saved);
+  const metric = metricFor(`${text} ${continues?.goal.toLowerCase() ?? ""}`, kind, modes, page, saved, project === "global" ? undefined : project);
   if (metric.assumed) assumptions.push(metric.assumed);
   const topic = `${text} ${continues?.goal.toLowerCase() ?? ""}`;
   const only_user_can = ONLY_USER.filter((entry) => entry.when.test(topic)).map((entry) => entry.line).slice(0, 4);
 
   const shortened = countWords(request) > 40;
-  const jobs = again || bare || tune || checkIn ? [] : splitAsks(request);
+  const decisions = again || bare || tune || checkIn ? [] : decisionsIn(request, dates);
   const rules = standingRules(request);
   const feedback = userFeedback(request);
   // Guessing the job and the project is a low reading; one stated assumption is medium.
@@ -416,6 +468,7 @@ export function intake(request: string, context: IntakeContext): Contract {
     ...(jobs.length > 0 ? { jobs } : {}),
     ...(rules.length > 0 ? { rules } : {}),
     ...(feedback.length > 0 ? { feedback } : {}),
+    ...(decisions.length > 0 ? { decisions } : {}),
     sure,
     page,
   };

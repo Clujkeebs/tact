@@ -870,7 +870,7 @@ interface StartedRun {
   /** "Tune Tact for this place": what Tact learned there, every line editable. */
   profile?: Profile;
   /** Rules and lessons saved from the request itself. */
-  saved?: { kind: "rule" | "lesson"; text: string; id: string }[];
+  saved?: { kind: "rule" | "lesson" | "fact"; text: string; id: string }[];
   /** "work", "continue", "cook": the project's moves ranked by value over effort, worked from the top without stopping. */
   loop?: { project: string; opportunities: Opportunity[]; routine: string };
   /** Response size: tokens sent, and tokens saved by sending skill titles instead of full skills and trimming what does not apply. */
@@ -990,14 +990,14 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const kind: MissionKind = contract.kind;
   const guide = guideFor(kind);
   // What the job is about: the clean goal, plus the job a bare "continue" picks back up.
-  const topic = `${contract.original || contract.continues ? contract.real_goal : request}${contract.continues ? ` ${contract.continues.goal}` : ""}`;
+  const topic = `${contract.original || contract.continues || contract.modes.length > 0 ? contract.real_goal : request}${contract.continues ? ` ${contract.continues.goal}` : ""}`;
   // A bare "continue" is logged as the job it continues, so the board keeps one line per job.
   const goal = clip(contract.continues ? contract.continues.goal : contract.original ? contract.real_goal : request, 300);
   const looping = contract.modes.includes("loop") || contract.modes.includes("check_in");
   const measured = kind === "improve" && !contract.page && (contract.modes.includes("optimize") || contract.modes.includes("loop"));
 
   // Said in passing, kept for good: "from now on, never push to main" is a rule; "that was wrong" is a lesson.
-  const saved_from_request: { kind: "rule" | "lesson"; text: string; id: string }[] = [];
+  const saved_from_request: { kind: "rule" | "lesson" | "fact"; text: string; id: string }[] = [];
   for (const text of contract.rules ?? []) {
     const result = await safely(() => remember(store, userId, plan, { kind: "rule", text, scope }, { source: "user", now, appUrl: options.appUrl }), null);
     if (result?.saved && result.id) {
@@ -1010,6 +1010,11 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     const text = clip(`User said the last result${lastJob ? ` ("${clip(lastJob.goal, 60)}")` : ""} was wrong: ${said}`, 380);
     const result = await safely(() => remember(store, userId, plan, { kind: "lesson", text, scope }, { source: "run", now, appUrl: options.appUrl }), null);
     if (result?.saved && result.id) saved_from_request.push({ kind: "lesson", text, id: result.id });
+  }
+
+  for (const text of contract.decisions ?? []) {
+    const result = await safely(() => remember(store, userId, plan, { kind: "fact", text, scope }, { source: "user", now, appUrl: options.appUrl }), null);
+    if (result?.saved && result.id) saved_from_request.push({ kind: "fact", text, id: result.id });
   }
 
   const inScope = memoriesInScope(memories, scope);

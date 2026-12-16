@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { tokensSavedLine } from "../src/components/agent-view";
 import { OPEN_CAP } from "../src/lib/agent/checkin";
-import { fixVoice, intake, splitAsks, standingRules, userFeedback } from "../src/lib/agent/intake";
+import { datesIn, decisionsIn, fixVoice, intake, splitAsks, standingRules, userFeedback } from "../src/lib/agent/intake";
 import { LESSON_PRUNE_AFTER, conflicts, learnLesson, readMemories, remember } from "../src/lib/agent/memory";
 import { buildProfile } from "../src/lib/agent/profile";
 import { finishRun, listRuns, startRun } from "../src/lib/agent/run";
@@ -271,5 +271,33 @@ describe("no clutter (#13, #134, #139, #174)", () => {
   it("#174 the dashboard counts tokens saved from real runs only", () => {
     expect(tokensSavedLine([{ tokens: { sent: 900, saved: 400 } }, { tokens: { sent: 800, saved: 200 } }, {}])).toBe("600 tokens saved across 2 starts (300 a start on average)");
     expect(tokensSavedLine([{}])).toBe("");
+  });
+});
+
+describe("dogfood: a real voice prompt read right", () => {
+  const prompt = "Okay, let's try this. Lock in, use tact. To improve tact. We're going to move launch to Saturday.";
+  const now = new Date("2026-12-16T18:00:00Z");
+  const contract = intake(prompt, { project: "tact", memories: [], runs: [], now });
+
+  it("drops the filler and the mode words from the goal", () => {
+    expect(contract.real_goal).toBe("Improve tact; move launch to saturday (2026-12-19)");
+    expect(contract.real_goal).not.toMatch(/okay|let's try|lock|, /i);
+  });
+
+  it("splits asks that start with 'we're going to' or 'to'", () => {
+    expect(contract.jobs).toEqual(["Improve tact", "Move launch to saturday"]);
+    expect(splitAsks("Let's fix the login. We need to add dark mode.")).toEqual(["Fix the login", "Add dark mode"]);
+  });
+
+  it("reads weekdays as dates and keeps the plan as a fact", () => {
+    expect(datesIn("launch saturday", now)).toEqual([{ said: "saturday", date: "2026-12-19" }]);
+    expect(datesIn("ship it wednesday", now)[0].date).toBe("2026-12-23");
+    expect(datesIn("tomorrow", now)[0].date).toBe("2026-12-17");
+    expect(contract.decisions).toEqual(["Decided: Move launch to Saturday (2026-12-19)"]);
+    expect(decisionsIn("I like Saturday mornings.", datesIn("saturday", now))).toEqual([]);
+  });
+
+  it("gives improving a product a number it can count", () => {
+    expect(contract.success_metric).toMatch(/counted before and after/);
   });
 });

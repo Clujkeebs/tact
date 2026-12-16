@@ -28,6 +28,7 @@ Tact now manages the whole task. One call at the start hands your agent your rul
 - A Claude Code plugin. Run `/plugin marketplace add clujkeebs/tact`, then `/plugin install tact@tact`, then `/mcp` to sign in. There is no key to paste.
 - A `run` prompt (a slash command in clients that list MCP prompts): setup if this client has not done it, start with the task as written, follow what comes back, finish at the end.
 - Seeded layouts: the navigation (four arrangements), hero, FAQ, closing section and footer vary per template, and so does the order of the middle sections and which headline leads.
+- Weekdays and "tomorrow" become dates in the goal, and a plan said with a day ("move launch to Saturday") is saved as a fact for later runs.
 
 ### Improved
 
@@ -40,6 +41,9 @@ Tact now manages the whole task. One call at the start hands your agent your rul
 - Breaking change: templates no longer carry generated logos. Every template keeps its own name, set in type in one of six wordmark settings. The /logo-maker page moved to /logo-coach, and the old address redirects.
 - Feature and step sections are no longer tied to the page's art direction. A template keeps its direction's type, colour, hero and motion, and its feature and step sections are drawn by any of the eight directions.
 - Buying is one click shorter. Choosing a plan while signed out now returns you straight into checkout after sign-in, and the dashboard's upgrade button opens checkout directly.
+- Openers like "okay, let's try this" and mode words like "lock in" are taken out of the goal and out of the skill search, so "lock" no longer brings up a Redis lock skill.
+- Asks that begin "we're going to", "let's", "we need to" or "to" are split into separate jobs.
+- Improving a product with no page now has a number to count: the problems a repeatable check finds, before and after.
 
 ### Fixed
 

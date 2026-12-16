@@ -50,6 +50,10 @@ export const CHANGELOG: ChangelogEntry[] = [
       { kind: "improved", text: "Feature and step sections are no longer tied to the page's art direction. A template keeps its direction's type, colour, hero and motion, and its feature and step sections are drawn by any of the eight directions." },
       { kind: "improved", text: "Buying is one click shorter. Choosing a plan while signed out now returns you straight into checkout after sign-in, and the dashboard's upgrade button opens checkout directly." },
       { kind: "fixed", text: "Templates: the docs page no longer scrolls sideways on a phone, and a long brand name beside a long button no longer wraps the header." },
+      { kind: "improved", text: "Openers like \"okay, let's try this\" and mode words like \"lock in\" are taken out of the goal and out of the skill search, so \"lock\" no longer brings up a Redis lock skill." },
+      { kind: "improved", text: "Asks that begin \"we're going to\", \"let's\", \"we need to\" or \"to\" are split into separate jobs." },
+      { kind: "added", text: "Weekdays and \"tomorrow\" become dates in the goal, and a plan said with a day (\"move launch to Saturday\") is saved as a fact for later runs." },
+      { kind: "improved", text: "Improving a product with no page now has a number to count: the problems a repeatable check finds, before and after." },
     ],
   },
   {
