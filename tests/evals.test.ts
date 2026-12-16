@@ -119,6 +119,7 @@ describe("intake evals", () => {
     expect(run.contract.project).toBe("bean-coin");
     expect(run.contract.assumptions.join(" ")).toContain("No project named: working on bean-coin");
     expect(run.loop?.project).toBe("bean-coin");
+    expect(run.done_when[0]).toContain("loop.opportunities");
     expect(run.ask_first).toEqual([]);
   });
 

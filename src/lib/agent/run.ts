@@ -1119,7 +1119,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     ...(gathering ? { gather: { ask: gather.ask } } : {}),
     done_when: measured
       ? ["The key number was measured before and after, the same way.", "It moved, or it is reported as unchanged.", "Nothing that worked before is broken."]
-      : guide.done_when,
+      : opportunities.length > 0
+        ? ["Every agent move on loop.opportunities is done, or blocked only on the user.", "Each move was logged with finish.", "Everything only the user can do was asked for once."]
+        : guide.done_when,
     ...(watch_out ? { watch_out } : {}),
     ...(checkpoints.length > 0
       ? {
