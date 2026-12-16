@@ -145,6 +145,17 @@ describe("intake evals", () => {
   });
 });
 
+describe("the right playbook", () => {
+  it("a trading terminal that mentions memecoins is a product, not a coin launch", async () => {
+    const s = await seeded();
+    await startRun(s, "u", "pro", { request: "build a self-improving solana memecoin trading terminal", project: "terminal" }, { ...options, now: new Date("2026-12-09T00:00:00Z") });
+    const run = await startRun(s, "u", "pro", { request: "continue", project: "terminal" }, options);
+    const moves = run.loop!.opportunities.map((move) => move.move).join(" | ");
+    expect(moves).not.toMatch(/Pump\.fun|KOLs|launch wallet/);
+    expect(moves).toMatch(/test suite/);
+  });
+});
+
 describe("lessons stay in their project", () => {
   it("a poker lesson never shows in a shipping run, and stays in poker runs", async () => {
     const shipping = await startRun(store, "u", "pro", { request: "fix the deck shuffle in the label printer", project: "tcg-speed-shipper" }, options);

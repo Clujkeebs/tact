@@ -351,7 +351,8 @@ interface Move {
 /** Standing moves by what a project is about, before anything its runs say. */
 const PLAYBOOKS: { when: RegExp; moves: Move[] }[] = [
   {
-    when: /\b(memecoin|meme coin|coin|token)\b/,
+    // Launching a coin, not building a product that shows coins.
+    when: /\b(launch\w*|mint\w*|create|deploy)\b[^.]{0,30}\b(memecoin|meme coin|coin|token)s?\b|\b(memecoin|meme coin|coin|token) launch\b/,
     moves: [
       { move: "Open the coin's site and click every link (X, Telegram, chart, buy link, contract address); fix what is broken", who: "agent", value: 5, effort: 1, why: "A dead link on launch day loses buyers" },
       { move: "Research the launch venue: Pump.fun, Axiom and a custom launcher, compared on fees, audience and curve; recommend one with reasons", who: "agent", value: 5, effort: 2, why: "The venue decides who sees the coin first" },
