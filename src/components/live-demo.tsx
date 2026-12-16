@@ -209,7 +209,7 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
           {tool === "audit_page" ? (
             <label className="block">
               <span className="eyebrow">Page URL</span>
-              <input type="url" required value={url} onChange={(e) => setUrl(e.target.value)} className={FIELD} spellCheck={false} />
+              <input type="text" inputMode="url" autoComplete="url" autoCapitalize="off" required placeholder="example.com" value={url} onChange={(e) => setUrl(e.target.value)} className={FIELD} spellCheck={false} />
             </label>
           ) : (
             <>

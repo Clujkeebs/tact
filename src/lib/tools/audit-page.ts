@@ -3,7 +3,7 @@ import { safeFetchHtml, UnsafeUrlError } from "../fetch-safe";
 import { ApiError } from "../errors";
 import { words } from "../text";
 import type { z } from "zod";
-import type { AuditPageInput, AuditPageOutput } from "./schemas";
+import { toPageUrl, type AuditPageInput, type AuditPageOutput } from "./schemas";
 
 type Input = z.infer<typeof AuditPageInput>;
 type Output = z.infer<typeof AuditPageOutput>;
@@ -640,7 +640,7 @@ export async function auditPage(input: Input): Promise<Output> {
 
   if (input.url) {
     try {
-      const fetched = await safeFetchHtml(input.url);
+      const fetched = await safeFetchHtml(toPageUrl(input.url) ?? input.url);
       html = fetched.html;
       ttfbMs = fetched.ttfbMs;
       status = fetched.status;
