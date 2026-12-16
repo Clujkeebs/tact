@@ -301,3 +301,12 @@ describe("dogfood: a real voice prompt read right", () => {
     expect(contract.success_metric).toMatch(/counted before and after/);
   });
 });
+
+describe("dogfood: the run for a spoken improve request", () => {
+  it("briefs the clean goal and routes it as code work, not a page", async () => {
+    const started = await startRun(await fresh(), "u", "builder", { request: "Okay, let's try this. Lock in, use tact. To improve tact. We're going to move launch to Saturday.", project: "tact" }, at("2026-12-16T18:00:00Z"));
+    expect(started.brief).toContain("The job: Improve tact; move launch to saturday (2026-12-19).");
+    expect(JSON.stringify(started.use)).not.toMatch(/redis-lock|page design/);
+    expect(started.saved?.some((entry) => entry.kind === "fact" && /2026-12-19/.test(entry.text))).toBe(true);
+  });
+});

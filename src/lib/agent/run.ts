@@ -1037,7 +1037,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     steps: skill.steps,
     check: skill.check,
   }));
-  const route = routeForGoal(inventory, input.client, topic, kind, now);
+  // Improving a product with no page in sight is code work: route it like a feature, not a page.
+  const route = routeForGoal(inventory, input.client, topic, kind === "improve" && !contract.page ? "feature" : kind, now);
 
   const wantsJob = sizeOf(request, kind, input.depth) === "job" || (measured && input.depth !== "quick");
   const mission = wantsJob && !contract.continues ? openMission(goal, kind, { ...stats, ...accountStats }, scope, measured) : null;
@@ -1113,7 +1114,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
 
   const brief = clip(
     [
-      `The job: ${clip(contract.continues ? contract.real_goal : goal, 240).replace(/[.\s]+$/, "")}.`,
+      `The job: ${clip(contract.continues || contract.jobs || contract.modes.length > 0 ? contract.real_goal : goal, 240).replace(/[.\s]+$/, "")}.`,
       contract.jobs ? `${contract.jobs.length} asks in one message: do every one under contract.jobs, in order, and finish once at the end.` : "",
       profile ? `Tune: show the user profile (${profileSummary(profile)}) and fix every line they correct with remember or forget, as profile.edit says.` : "",
       saved_from_request.length > 0 ? `Saved from this request: ${saved_from_request.map((entry) => entry.kind).join(", ")} (see saved).` : "",

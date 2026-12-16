@@ -107,7 +107,7 @@
         "size": "quick",
         "goal": "make the pricing page look better"
       },
-      "brief": "The job: make the pricing page look better. Act on contract.assumptions; do not ask what the user meant. Optimize: measure audit_page grade, B or better before and after; finish needs metrics, and an unmoved number is reported as unchanged. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. First: run audit_page on the page and take its priorities in order.",
+      "brief": "The job: Make the pricing page look better. Act on contract.assumptions; do not ask what the user meant. Optimize: measure audit_page grade, B or better before and after; finish needs metrics, and an unmoved number is reported as unchanged. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. First: run audit_page on the page and take its priorities in order.",
       "know": {
         "rules": [
           "Never commit straight to main. Open a pull request.",
