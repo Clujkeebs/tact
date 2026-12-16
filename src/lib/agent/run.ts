@@ -1531,7 +1531,9 @@ async function recordFinish(
 
   // What worked on a verified run is a skill in the making, unless the run was already following one of the user's.
   const worked = (input.worked ?? []).filter((item) => item.length >= 3);
-  const title = skillTitle(state.g);
+  // Titled from the clean goal, not the words as spoken ("Okay, let's try this. Lock in…").
+  const read = intake(state.g, { project: state.p, memories: [], runs: [], now });
+  const title = skillTitle(read.modes.length > 0 || read.jobs ? read.real_goal : state.g);
   const proof = evidence.proof && evidence.proof.length >= 3 ? clip(evidence.proof, 240) : guideFor(state.k).done_when[0];
   const usedOwnSkill = reported.some((id) => id.toLowerCase().startsWith("my."));
   let skill_draft: { title: string; when: string; steps: string[]; check: string; scope?: string; tools?: string[] } | undefined;

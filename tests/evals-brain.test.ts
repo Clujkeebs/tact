@@ -312,4 +312,11 @@ describe("dogfood: the run for a spoken improve request", () => {
     const quick = await startRun(await fresh(), "u", "builder", { request: "lock in and improve tact", project: "tact", depth: "quick" }, at("2026-12-16T18:00:00Z"));
     expect(JSON.stringify(quick.plan) + quick.brief).not.toMatch(/audit_page|the page/);
   });
+
+  it("titles the skill draft from the clean goal", async () => {
+    const s = await fresh();
+    const started = await startRun(s, "u", "builder", { request: "Okay, let's try this. Lock in. Fix the flaky login test.", project: "tact" }, at("2026-12-16T18:00:00Z"));
+    const done = await finishRun(s, "u", "builder", { run: started.run, outcome: "done", summary: "Fixed it", evidence: { proof: "vitest login: 12/12 passed", tests: "passed" }, worked: ["Reproduce with a fixed seed", "Await the session write"] }, at("2026-12-16T19:00:00Z"));
+    expect("skill_draft" in done && done.skill_draft?.title).toBe("Fix the flaky login test");
+  });
 });
