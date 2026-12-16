@@ -1334,6 +1334,10 @@ export const FinishInput = z.object({
       grade: z.enum(GRADES).optional().describe("The grade from your latest audit_page call"),
       verdict: z.enum(["improved", "unchanged", "mixed", "regressed"]).optional().describe("The verdict from verify_fix"),
       proof: line(300).optional().describe("One line: the command or tool you ran and what it returned"),
+      metric: z
+        .object({ name: text(1, 80), before: z.number(), after: z.number() })
+        .optional()
+        .describe("Same as one entry of metrics, for clients whose tool list predates metrics"),
     })
     .optional()
     .describe("What proves the outcome. Without it a done run is recorded as unchecked and no skill or tool gets credit"),
@@ -1420,7 +1424,8 @@ async function recordFinish(
     };
   }
 
-  const metrics = input.metrics ?? [];
+  // The plan says evidence.metric; older clients only see evidence. Both count.
+  const metrics = [...(input.metrics ?? []), ...(input.evidence?.metric ? [input.evidence.metric] : [])];
   // Optimize means a number moved: "done" without a before and after is not accepted.
   // A page's audit grade or verify_fix verdict is its before and after.
   if (state.o && input.outcome === "done" && metrics.length === 0 && !input.evidence?.grade && !input.evidence?.verdict) {

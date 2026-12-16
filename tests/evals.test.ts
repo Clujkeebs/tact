@@ -211,6 +211,13 @@ describe("optimize means a number moved", () => {
     const passed = nextStep({ mission: token, outcome: "done", evidence: { metric: { name: "label time (s)", before: 4.2, after: 1.1 } } });
     expect(passed.step?.id).toBe("report");
   });
+
+  it("finish takes the same evidence.metric the mission gate asks for", async () => {
+    const s = await seeded();
+    const run = await startRun(s, "u", "pro", { request: "make tcg speed shipper 10x faster", project: "tcg-speed-shipper" }, options);
+    const done = await finishRun(s, "u", "pro", { run: run.run, outcome: "done", summary: "Batched the API calls", evidence: { proof: "timed 5 runs", metric: { name: "label time (s)", before: 4.2, after: 1.1 } } }, options);
+    expect(done).toMatchObject({ recorded: true, metrics: ["label time (s): 4.2 → 1.1 (-74%)"] });
+  });
 });
 
 describe("one clean board", () => {
