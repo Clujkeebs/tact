@@ -15,15 +15,15 @@ import type { Memory } from "./memory";
  */
 
 export const DRIVE =
-  "Keep going until done_when holds. Do not stop between steps to report, summarise or ask whether to continue: the request is the go-ahead. " +
-  "Ask the user only for what only they can give (a login, an account, a key, a payment, a yes on a public post or a spend), all of it in one message, " +
-  "then keep doing every part that does not need it and pick the blocked part back up the moment they answer. " +
-  "Use the tools you already have (use.yours, use.access) before asking. Report once, at the end.";
+  "Keep going until done_when holds; the request is the go-ahead, so never stop to report or ask whether to continue. " +
+  "Ask only for what only the user can give (a login, a key, a payment, a yes on a public post or a spend), all of it in one message, and keep working meanwhile. " +
+  "Use your own tools (use.yours, use.access) first. Never ask what a word means: state the assumption and go. " +
+  "Report once at the end: what changed (with the number), the proof, what needs the user. No recap, no next-steps list, no emoji.";
 
 interface Need {
   id: string;
   /** The request is about this when it matches. */
-  when: RegExp;
+  when: { test(text: string): boolean };
   /** Kinds of work that always need it. */
   kinds?: string[];
   /** What to ask the user for, in their words. */
@@ -95,10 +95,17 @@ const NEEDS: Need[] = [
   },
   {
     id: "trading",
-    when: /\b(trad(e|es|ing)|crypto|memecoins?|meme coins?|altcoins?|tokens?|stocks?|options|forex|portfolio|wallet|exchange|axiom|binance|coinbase|kraken|robinhood|phantom|solana|bitcoin|btc|eth)\b/i,
+    when: { test: (text: string) => placesTrades(text) },
     ask: "Where to trade (exchange or wallet app, e.g. Axiom, Coinbase, Phantom): you sign in yourself, never paste a seed phrase or private key; plus the budget, the most per trade and the most you accept losing in a day",
     why: "orders run from the user's own account, inside limits only the user can set",
     covered: /axiom|coinbase|binance|kraken|alpaca|robinhood|phantom|jupiter|crypto\.com|etoro|hyperliquid/i,
+  },
+  {
+    id: "launch_wallet",
+    when: /\b(launch|create|deploy|mint)\b[^.]{0,30}\b(coin|token|memecoin)s?\b|\b(memecoin|meme coin|coin|token) launch\b/i,
+    ask: "The wallet the coin launches from, connected in your own browser (you sign; never paste a seed phrase), and the most you want spent on launch fees",
+    why: "creating the coin is signed and paid from the user's own wallet",
+    covered: /phantom|solflare|backpack|metamask|wallet/i,
   },
   {
     id: "browser",
@@ -158,16 +165,26 @@ export function gatherFor(request: string, kind: string, inventory: Inventory, c
  * They protect the user and the people the agent acts on, and keep the work
  * inside the law and the platforms' terms. Shown with every matching run.
  */
-const GUARDS: { id: string; when: RegExp; rules: string[] }[] = [
+const GUARDS: { id: string; when: { test(text: string): boolean }; rules: string[] }[] = [
   {
     id: "money",
-    when: /\b(trad(e|es|ing)|crypto|memecoins?|meme coins?|altcoins?|tokens?|stocks?|options|forex|invest\w*|portfolio|wallet|exchange|bet(s|ting)?|gambl\w*)\b/i,
+    when: { test: (text: string) => placesTrades(text) },
     rules: [
       "Paper-trade or test first, then go live only with the user's own yes and inside the budget, per-trade and daily-loss limits they set; stop for the day when the loss limit is hit.",
       "The user signs in to their own wallet or exchange. Never ask for, store or type a seed phrase or private key, and never move funds to an address the user did not give.",
       "Log every order with the reason for it, and report profit and loss honestly, losses included.",
       "This is the user's own trading, not advice to others: do not promise returns, and do not promote tokens to other people.",
     ],
+  },
+  {
+    id: "keys",
+    when: { test: (text: string) => !placesTrades(text) && /\b(wallet|seed phrase|private key|crypto|memecoins?|meme coins?|coins?|tokens?|solana|phantom)\b/i.test(text) },
+    rules: ["Never ask for, store or type a seed phrase or private key: the user signs in to their own wallet, and only the user signs."],
+  },
+  {
+    id: "yes",
+    when: /\b(launch\w*|posts?|posting|tweet\w*|announce\w*|publish\w*|outreach|dms?|e-?mails?|messages?|ads?|spend\w*|pay(ing|ment)?|budget|transfer\w*|send money|marketing|promot\w*)\b/i,
+    rules: ["Draft anything public, any spend, any message to other people and any money movement; nothing goes out until the user says yes to that exact item."],
   },
   {
     id: "outreach",
@@ -191,6 +208,15 @@ const GUARDS: { id: string; when: RegExp; rules: string[] }[] = [
     rules: ["Give information with sources, not professional advice: say when a lawyer, accountant or doctor should decide, and never file anything official without the user's yes."],
   },
 ];
+
+/** Placing a trade, not talking about a coin: a buy, sell or swap of an asset, or trading as the job. */
+const TRADE_ACT = /\b(buy(ing|s)?|sell(ing|s)?|swap\w*|snip(e|es|ing)|ape (in|into)|place (an? )?(order|trade)|(limit|market) orders?|open (a )?positions?|leverage|short(ing)?|long(ing)?|dca)\b/i;
+const ASSET = /\b(crypto|coins?|tokens?|memecoins?|meme coins?|altcoins?|stocks?|shares|options|forex|sol|eth|btc|usdc|bitcoin|solana|ethereum|positions?)\b/i;
+const TRADING_JOB = /\b(trad(e|es|ing) (crypto|stocks?|memecoins?|meme coins?|coins?|tokens?|options|forex|for me)|(crypto|memecoin|meme coin|stock|options|forex|day|copy|auto)[- ]?trad(e|es|ing)|trading bot|trade it|start trading|invest (my|our|the) (money|savings|\$?\d)|bet(s|ting)? on|gambl\w*)\b/i;
+
+export function placesTrades(text: string): boolean {
+  return TRADING_JOB.test(text) || (TRADE_ACT.test(text) && ASSET.test(text));
+}
 
 /** The guardrails that apply to this request, as plain rules. Empty when nothing risky is touched. */
 export function guardsFor(request: string, kind: string): string[] {

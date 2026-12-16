@@ -78,12 +78,13 @@ const LOOP_INSTRUCTIONS = `Tact (tactmcp.com) is the agent manager connected to 
 Tact manages your agent: what it knows about this user, which skills to use, which of your own tools fit, the plan, the checks, and what was learned last time. You do the work. Tact makes it consistent.
 
 Every task, three steps:
-1. start: call it first, small task or large, before you read files or run anything. Pass the user's request exactly as written. Read brief, then follow what comes back: know (their rules, permissions, lessons and design system), use (skills and your own tools), plan, done_when.
+1. start: call it first, small task or large, before you read files or run anything. Pass the user's request exactly as written. Read brief and contract (the real goal, project, modes, the number that says it worked, what only the user can do, and the assumptions Tact made: act on them, never ask what a word meant), then follow know, use (one skill in full, the rest as titles: get_skill loads one when needed), plan and done_when. "work", "continue" or "cook" returns loop.opportunities: work them from the top without stopping.
 2. Do the work and keep going until done_when holds: do not stop between steps to report or ask whether to continue. If start returned gather.ask, ask for all of it in one message up front and keep working meanwhile. Do every follow-up fix you find along the way: never end with a list of next steps or things to fix next. If plan.mission came back, call next_step after each step and follow each reply until it says complete. Ask the user only what ask_first lists or when a reply says needs_user.
-3. finish: pass the run value from start and report the outcome, the evidence (the check you ran and what it returned), what worked, what went wrong and its fix, and anything the user corrected. This is how the next run gets better. Never skip it, including when the work failed or the user dropped it.
+3. finish: pass the run value from start and report the outcome, on optimize work the metrics before and after (done is refused without them), the evidence (the check you ran and what it returned), what worked, what went wrong and its fix, and anything the user corrected. This is how the next run gets better. Never skip it, including when the work failed or the user dropped it.
 
 Once per client, call setup with your MCP servers, skills, plugins and connectors. Call it again when they change.
 When the user states a rule, preference, permission or brand fact, call remember. When they like how something was done, call save_skill.
+Report to the user in at most three short parts: what changed (with the number), the proof, what needs them. No recap, no next-steps list, no emoji.
 Always-on agents (Claude Duet, scheduled tasks): a start request like "Tact, check in" returns check_in.priorities, what matters most now, ranked. Work them from the top and keep one scheduled task that says "Tact, check in" every few hours.`;
 
 /** The other tools by need, then what holds for every response. */
@@ -793,6 +794,7 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
             what,
             cause: `${args.outcome === "failed" ? "Failed" : "Blocked"} at the "${position.step}" step of ${/^[aeiou]/.test(position.kind) ? "an" : "a"} ${position.kind} job`,
             source: "mission",
+            ...(position.project ? { scope: position.project } : {}),
             now: context.now,
           }),
         );

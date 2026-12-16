@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { checkInFor, isCheckIn, type CheckIn } from "./checkin";
+import { checkInFor, isCheckIn, tidyBoard, type CheckIn } from "./checkin";
 import { ApiError, ValidationError } from "../errors";
 import { planLimits } from "../plans";
 import type { Store } from "../store/types";
@@ -16,6 +16,7 @@ import {
   afterWhen,
   cleanText,
   cutText,
+  forget,
   isTrap,
   learnLesson,
   memoriesInScope,
@@ -29,7 +30,8 @@ import {
   type MemoryKind,
 } from "./memory";
 import { DRIVE, gatherFor, goalSkillsFor, guardsFor, type Gather } from "./drive";
-import { GATE_MIN_GRADE, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, missionPlan, nextStep, startMission, type MissionKind } from "./mission";
+import { LOOP_ROUTINE, intake, opportunitiesFor, type Contract, type Opportunity } from "./intake";
+import { GATE_MIN_GRADE, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, metricLine, missionPlan, nextStep, startMission, type MissionKind } from "./mission";
 import type { SkillStats } from "./skills";
 import { getAnySkill, listUserSkills, recordUserSkillOutcome, saveSkill, searchAllSkills, type AnySkill, type RankedAnySkill } from "./user-skills";
 
@@ -70,6 +72,12 @@ export interface RunEntry {
   summary?: string;
   /** The skills start suggested; once finished, the ones the agent reported using. */
   skills: string[];
+  /** Optimize work: finish needs a before and after. */
+  optimize?: boolean;
+  /** The start response's size in tokens, and what was saved by not sending everything. */
+  tokens?: { sent: number; saved: number };
+  /** A long request as the user wrote it, when the contract shortened it. */
+  original?: string;
 }
 
 const clip = (text: string, max: number) => cutText(text, max).trim();
@@ -136,6 +144,8 @@ const TokenSchema = z.object({
   c: clientSchema.optional(),
   s: z.array(z.string().max(120)).max(8),
   t: z.iso.datetime(),
+  /** Optimize work: finish needs the number before and after. */
+  o: z.literal(1).optional(),
 });
 type RunState = z.infer<typeof TokenSchema>;
 
@@ -556,11 +566,11 @@ function quickPlan(guide: KindGuide): PlanStep[] {
 const PICKED_BY_START = "research";
 
 /** Open a mission for a job. A kind with no plan of its own runs on the general plan. Null when no mission can start. */
-function openMission(goal: string, kind: string, stats: Record<string, SkillStats>) {
+function openMission(goal: string, kind: string, stats: Record<string, SkillStats>, project?: string, measured = false) {
   for (const candidate of kind === "general" ? ["general"] : [kind, "general"]) {
     try {
-      const mission = startMission({ goal, kind: candidate as MissionKind }, stats);
-      const steps = missionPlan(candidate as MissionKind);
+      const mission = startMission({ goal, kind: candidate as MissionKind, project, measured }, stats);
+      const steps = missionPlan(candidate as MissionKind, measured);
       if (!steps || steps.length === 0) continue;
       const outline: PlanStep[] = steps.map((step, index) => ({ n: index + 1, do: firstSentence(step.do), check: step.check }));
       if (mission.step.id === PICKED_BY_START && steps.length > 1) {
@@ -817,11 +827,17 @@ interface RunSkill {
   check: string;
 }
 
+/** Skills sent in full. The rest go as titles: get_skill loads one when it is needed. */
+const SKILLS_SENT_IN_FULL = 1;
+const tokensOf = (chars: number) => Math.ceil(chars / 4);
+
 interface StartedRun {
   run: string;
   run_id: string;
   status: "ready";
   understood: { kind: string; size: RunSize; goal: string };
+  /** The request read into a contract: the real goal, project, modes, the number that says it worked, and what only the user can do. */
+  contract: Omit<Contract, "kind" | "page" | "continues" | "original"> & { shortened_from?: string };
   brief: string;
   know: Know;
   use: {
@@ -840,6 +856,10 @@ interface StartedRun {
   drive: string;
   /** A check-in ("Tact, check in", a scheduled task): what matters most now, ranked. */
   check_in?: CheckIn;
+  /** "work", "continue", "cook": the project's moves ranked by value over effort, worked from the top without stopping. */
+  loop?: { project: string; opportunities: Opportunity[]; routine: string };
+  /** Response size: tokens sent, and tokens saved by sending skill titles instead of full skills and trimming what does not apply. */
+  tokens?: { sent: number; saved: number };
   /** Lines this run never crosses, for what the request touches (money, outreach, websites, advice). */
   guard?: string[];
   /** What only the user can give for this job, asked for once, up front. */
@@ -938,10 +958,6 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const input = StartInput.parse(rawInput);
   const now = options.now ?? new Date();
   const request = input.request;
-  const scope = input.project;
-  const goal = clip(request, 300);
-  const kind: MissionKind = input.kind ?? classifyGoal(request);
-  const guide = guideFor(kind);
 
   const [memories, userSkills, stats, accountStats, inventory, checkpoints, runs] = await Promise.all([
     safely(() => readMemories(store, userId), []),
@@ -953,16 +969,30 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     safely(() => readRuns(store, userId), []),
   ]);
 
+  // Every request is read into a contract first: project, kind, modes and the number that says it worked.
+  const contract = intake(request, { project: input.project, kind: input.kind, memories, runs, now });
+  const scope = contract.project;
+  const kind: MissionKind = contract.kind;
+  const guide = guideFor(kind);
+  // What the job is about: the clean goal, plus the job a bare "continue" picks back up.
+  const topic = `${contract.original || contract.continues ? contract.real_goal : request}${contract.continues ? ` ${contract.continues.goal}` : ""}`;
+  // A bare "continue" is logged as the job it continues, so the board keeps one line per job.
+  const goal = clip(contract.continues ? contract.continues.goal : contract.original ? contract.real_goal : request, 300);
+  const looping = contract.modes.includes("loop") || contract.modes.includes("check_in");
+  const measured = kind === "improve" && !contract.page && (contract.modes.includes("optimize") || contract.modes.includes("loop"));
+
   const inScope = memoriesInScope(memories, scope);
   // Matched on what the request is about. "Fix" and "bug" are in every lesson, so they pick none out.
-  const know = buildKnow(inScope, `${subjectOf(request, kind)} ${input.context ?? ""}`.trim());
+  const know = buildKnow(inScope, `${subjectOf(topic, kind)} ${input.context ?? ""}`.trim());
 
-  const picked = pickSkills(request, input.context, kind, { userSkills, stats, accountStats, scope });
-  const leading = goalSkillsFor(request, kind)
+  const picked = pickSkills(topic, input.context, kind, { userSkills, stats, accountStats, scope });
+  const leading = goalSkillsFor(topic, kind)
     .map((id) => getAnySkill(id, userSkills))
     .filter((skill): skill is AnySkill => Boolean(skill));
   const found = [...leading, ...picked.filter((skill) => !leading.some((lead) => lead.id === skill.id))].slice(0, 7);
-  const skills: RunSkill[] = found.slice(0, 3).map((skill) => ({
+  // A loop does many moves: each loads its own skill when it starts, so none is sent in full here.
+  const inFullCount = looping && !isCheckIn(request) ? 0 : SKILLS_SENT_IN_FULL;
+  const skills: RunSkill[] = found.slice(0, inFullCount).map((skill) => ({
     id: skill.id,
     title: skill.title,
     source: skill.source,
@@ -970,26 +1000,40 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     steps: skill.steps,
     check: skill.check,
   }));
-  const route = routeForGoal(inventory, input.client, request, kind, now);
+  const route = routeForGoal(inventory, input.client, topic, kind, now);
 
-  const mission = sizeOf(request, kind, input.depth) === "job" ? openMission(goal, kind, { ...stats, ...accountStats }) : null;
+  const wantsJob = sizeOf(request, kind, input.depth) === "job" || (measured && input.depth !== "quick");
+  const mission = wantsJob && !contract.continues ? openMission(goal, kind, { ...stats, ...accountStats }, scope, measured) : null;
   const size: RunSize = mission ? "job" : "quick";
+  let firstFull: unknown[] = [];
   if (mission) {
     // A skill already given in full under use is named on the first step, not printed twice.
     const inFull = new Set(skills.map((skill) => skill.id));
-    mission.first = { ...mission.first, skills: mission.first.skills.map((skill) => (inFull.has(skill.id) ? { id: skill.id, title: skill.title } : skill)) };
+    void inFull;
+    firstFull = mission.first.skills;
+    // Every step skill goes as a title: get_skill loads it when the step is reached.
+    mission.first = { ...mission.first, skills: mission.first.skills.map((skill) => ({ id: skill.id, title: skill.title })) };
   }
   // A check-in is a full instruction on its own: it must never stop to ask what the user wants.
-  const ask_first = isCheckIn(request) ? [] : askFirst(request, kind, inScope, input.context);
-  const gather = gatherFor(request, kind, inventory, input.client, inScope);
-  const gathering = gather.ask.length > 0;
-  const guard = guardsFor(request, kind);
-  const checkIn = isCheckIn(request) ? checkInFor(runs, checkpoints, inScope, now) : null;
+  // A check-in or a loop is a full instruction: it never stops to ask what the user wants. Shorthand is stated as an assumption, never asked about.
+  const ask_first = looping ? [] : askFirst(request, kind, inScope, input.context);
+  const gather = gatherFor(topic, kind, inventory, input.client, inScope);
+  const guard = guardsFor(topic, kind);
+  const board = isCheckIn(request) ? tidyBoard(runs, now) : runs;
+  const checkIn = isCheckIn(request) ? checkInFor(board, checkpoints, inScope, now) : null;
+  const closed = board.filter((run, index) => run.finished_at && !runs[index].finished_at);
+  const opportunities = looping && scope !== "global" ? opportunitiesFor(scope, runs, memories, now) : [];
+  const userMoves = opportunities.filter((move) => move.who === "user").map((move) => move.move);
+  // On a loop, the accounts to gather are folded into one list of what only the user can do, asked once.
+  const only_user_can = [...(userMoves.length > 0 ? userMoves : contract.only_user_can), ...(opportunities.length > 0 ? gather.ask.map((entry) => entry.need) : [])].slice(0, 6);
+  const gathering = gather.ask.length > 0 && opportunities.length === 0;
 
   const id = randomUUID().replace(/-/g, "").slice(0, 8);
   const started_at = now.toISOString();
-  const suggested = skills.map((skill) => skill.id);
-  const token = encodeRun({ v: 1, id, k: kind, g: goal, p: scope, ...(input.client ? { c: input.client } : {}), s: suggested, t: started_at });
+  // The skills picked for the job, sent in full or as titles: the ones a finish without skills_used credits.
+  const suggested = found.slice(0, 3).map((skill) => skill.id);
+  const optimizing = contract.modes.includes("optimize");
+  const token = encodeRun({ v: 1, id, k: kind, g: goal, p: scope, ...(input.client ? { c: input.client } : {}), s: suggested, t: started_at, ...(optimizing ? { o: 1 as const } : {}) });
 
   const finished = runs.filter((run) => run.finished_at);
   const lastAlike = finished.find((run) => run.kind === kind && run.scope === scope);
@@ -1004,7 +1048,10 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
 
   const brief = clip(
     [
-      `The job: ${clip(goal, 240).replace(/[.\s]+$/, "")}.`,
+      `The job: ${clip(contract.continues ? contract.real_goal : goal, 240).replace(/[.\s]+$/, "")}.`,
+      contract.assumptions.length > 0 ? "Act on contract.assumptions; do not ask what the user meant." : "",
+      optimizing ? `Optimize: measure ${contract.success_metric} before and after; finish needs metrics, and an unmoved number is reported as unchanged.` : "",
+      opportunities.length > 0 ? `Loop on ${scope}: work loop.opportunities from the top and keep going (see loop.routine).` : "",
       checkIn
         ? checkIn.priorities.length > 0
           ? `This is a check-in: work check_in.priorities from the top, ${plural(checkIn.priorities.length, "item")} (see check_in.routine).`
@@ -1020,9 +1067,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       route.missing.length > 0 ? "Something this needs is not installed: see use.missing." : "",
       gathering ? "This job needs things only the user can give: ask for all of gather.ask in one message now and keep working meanwhile." : "",
       guard.length > 0 ? "This touches money, people or other sites: follow every line under guard." : "",
-      "Keep going until done_when holds; do not stop between steps (see drive).",
       mission ? "Start with plan.first and call next_step after each step." : `First: ${guide.first}.`,
-      "When the work is done, stopped or failed, call finish with this run.",
     ]
       .filter(Boolean)
       .join(" "),
@@ -1034,11 +1079,22 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     run_id: id,
     status: "ready",
     understood: { kind, size, goal },
+    contract: {
+      real_goal: contract.real_goal,
+      project: contract.project,
+      modes: contract.modes,
+      success_metric: contract.success_metric,
+      constraints: contract.constraints,
+      only_user_can,
+      assumptions: contract.assumptions,
+      // The long original is kept in the run log, not sent back: the agent already has it.
+      ...(contract.original ? { shortened_from: `${contract.original.split(/\s+/).length} words` } : {}),
+    },
     brief,
     know,
     use: {
       skills,
-      more_skills: found.slice(3, 7).map((skill) => ({ id: skill.id, title: skill.title })),
+      more_skills: found.slice(inFullCount, inFullCount + 4).map((skill) => ({ id: skill.id, title: skill.title })),
       your_skills: route.your_skills,
       yours: route.yours,
       tact: tactTools(kind),
@@ -1050,10 +1106,15 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       })),
       ...(gather.have.length > 0 ? { access: gather.have } : {}),
     },
-    plan: mission ? { steps: mission.steps, mission: mission.token, first: mission.first } : { steps: quickPlan(guide) },
+    plan: mission
+      ? { steps: mission.steps, mission: mission.token, first: mission.first }
+      : opportunities.length > 0
+        ? { steps: [{ n: 1, do: "Work loop.opportunities from the top: do a move, log it, re-rank, take the next.", check: "Every agent move done or blocked on the user." }] }
+        : { steps: quickPlan(guide) },
     ask_first,
     drive: DRIVE,
     ...(checkIn ? { check_in: checkIn } : {}),
+    ...(opportunities.length > 0 ? { loop: { project: scope, opportunities, routine: LOOP_ROUTINE } } : {}),
     ...(guard.length > 0 ? { guard } : {}),
     ...(gathering ? { gather: { ask: gather.ask } } : {}),
     done_when: guide.done_when,
@@ -1071,8 +1132,19 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       : { synced: false, next: "Call setup once with your MCP servers, skills, plugins and connectors." },
     ...(record.runs > 0 ? { record: { runs: record.runs, done: record.done, partial: record.partial, failed: record.failed } } : {}),
     ...(options.usage ? { usage: usageView(options.usage) } : {}),
-    next: `${checkIn ? "Work check_in.priorities from the top, as check_in.routine says. " : ""}${ask_first.length > 0 ? `${NEXT_ASK} ` : ""}${gathering ? `${NEXT_GATHER} ` : ""}${mission ? NEXT_JOB : NEXT_QUICK}${route.synced ? "" : ` ${NEXT_SETUP}`}${options.lean ? ` ${NEXT_LEAN}` : ""}`,
+    next: `${checkIn ? "Work check_in.priorities from the top, as check_in.routine says. " : ""}${opportunities.length > 0 ? "Work loop.opportunities from the top, as loop.routine says. " : ""}${ask_first.length > 0 ? `${NEXT_ASK} ` : ""}${gathering ? `${NEXT_GATHER} ` : ""}${mission ? NEXT_JOB : NEXT_QUICK}${route.synced ? "" : ` ${NEXT_SETUP}`}${options.lean ? ` ${NEXT_LEAN}` : ""}`,
   };
+
+  // The drive, the guardrails and the access list are instructions, not knowledge: they never push out a skill or a lesson.
+  const instructions = JSON.stringify({ drive: result.drive, guard: result.guard, gather: result.gather, check_in: result.check_in, loop: result.loop, contract: result.contract }).length;
+  // What sending everything would cost: every picked skill in full, and the first step's skills in full.
+  const everything =
+    JSON.stringify(result).length +
+    found.slice(inFullCount, 3).reduce((sum, skill) => sum + JSON.stringify({ when: skill.when, steps: skill.steps, check: skill.check }).length, 0) +
+    Math.max(0, JSON.stringify(firstFull).length - JSON.stringify(mission?.first.skills ?? []).length);
+  const fitted = fit(result, SIZE_BUDGET[size] + instructions);
+  const sent = tokensOf(JSON.stringify(fitted).length + 40);
+  fitted.tokens = { sent, saved: Math.max(0, tokensOf(everything) - sent) };
 
   const entry: RunEntry = {
     id,
@@ -1083,17 +1155,22 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     size,
     started_at,
     skills: suggested,
+    ...(optimizing ? { optimize: true } : {}),
+    tokens: fitted.tokens,
+    ...(contract.original ? { original: clip(contract.original, 2000) } : {}),
   };
   try {
     // Read again under the account's lock: a run that finished while this brief was being built keeps its finished mark.
-    await withAccountLock(userId, async () => writeRuns(store, userId, plan, [entry, ...(await readRuns(store, userId))]));
+    await withAccountLock(userId, async () => {
+      const current = await readRuns(store, userId);
+      // A check-in closes stale and duplicate runs for good, so the board stays one clean list.
+      const tidied = closed.length > 0 ? current.map((run) => closed.find((done) => done.id === run.id && !run.finished_at) ?? run) : current;
+      await writeRuns(store, userId, plan, [entry, ...tidied]);
+    });
   } catch (error) {
     console.warn("[tact] run not logged", error);
   }
-
-  // The drive, the guardrails and the access list are instructions, not knowledge: they never push out a skill or a lesson.
-  const instructions = JSON.stringify({ drive: result.drive, guard: result.guard, gather: result.gather, check_in: result.check_in }).length;
-  return fit(result, SIZE_BUDGET[size] + instructions);
+  return fitted;
 }
 
 /**
@@ -1165,6 +1242,17 @@ export const FinishInput = z.object({
     })
     .optional()
     .describe("What proves the outcome. Without it a done run is recorded as unchecked and no skill or tool gets credit"),
+  metrics: z
+    .array(
+      z.object({
+        name: text(1, 80).describe("The key number, e.g. 'checkout load time (s)'"),
+        before: z.number().describe("Measured before the change"),
+        after: z.number().describe("Measured after, the same way"),
+      }),
+    )
+    .max(5)
+    .optional()
+    .describe("Optimize work: each key number before and after, from the same measurement. Required to finish optimize work as done."),
   save_as_skill: z.boolean().default(false).describe("True to save what worked as a skill straight away (see skill_draft in the reply)"),
 });
 export type FinishInput = z.input<typeof FinishInput>;
@@ -1183,6 +1271,10 @@ function ruleFromProblem(what: string, fix: string | undefined, lesson: string):
 }
 
 type Learned = { type: "lesson" | "preference" | "skill"; text: string; id: string };
+
+/** How the agent reports to the user: short, with the number, and nothing they did not need. */
+export const REPORT_SHAPE =
+  "Report in at most three short parts: what changed (with the number before and after when there is one), the proof, and what needs the user. No recap of the request, no praise for the question, no list of next steps, no emoji.";
 
 /** What to tell the user once the run is recorded. A run that did not finish is never reported as done. */
 function finishNext(outcome: RunOutcome, verified: boolean, unchecked: boolean): string {
@@ -1233,13 +1325,31 @@ async function recordFinish(
     };
   }
 
+  const metrics = input.metrics ?? [];
+  // Optimize means a number moved: "done" without a before and after is not accepted.
+  // A page's audit grade or verify_fix verdict is its before and after.
+  if (state.o && input.outcome === "done" && metrics.length === 0 && !input.evidence?.grade && !input.evidence?.verdict) {
+    return {
+      recorded: false as const,
+      needs: "metrics" as const,
+      run_id: state.id,
+      next:
+        "This was optimize work, so done needs the number before and after. Measure the key number the same way as the baseline and call finish again with metrics: [{ name, before, after }]. If it was never measured, finish as partial and say so.",
+    };
+  }
+  const moved = metrics.filter((metric) => metric.after !== metric.before);
   const evidence = input.evidence ?? {};
   const contradicted =
     evidence.tests === "failed" ||
     (evidence.grade !== undefined && GRADES.indexOf(evidence.grade) < GRADES.indexOf(GATE_MIN_GRADE)) ||
     (evidence.verdict !== undefined && !PASSING_VERDICTS.has(evidence.verdict));
   const shown =
-    evidence.tests === "passed" || evidence.grade !== undefined || evidence.verdict !== undefined || (evidence.proof ?? "").length >= PROOF_MIN_LENGTH;
+    evidence.tests === "passed" ||
+    evidence.grade !== undefined ||
+    evidence.verdict !== undefined ||
+    (evidence.proof ?? "").length >= PROOF_MIN_LENGTH ||
+    // On optimize work the before and after is the proof, when the number moved.
+    (state.o === 1 && moved.length > 0);
   // A win needs a check that was run. "Done" with nothing to show for it is recorded, and credits no skill or tool.
   const verified = input.outcome === "done" && shown && !contradicted;
   const unchecked = input.outcome === "done" && !shown && !contradicted;
@@ -1350,6 +1460,18 @@ async function recordFinish(
     }
   }
 
+  // The project's key numbers are kept, so the next optimize run starts from the last reading.
+  if (scope !== "global") {
+    const saved = await safely(() => readMemories(store, userId), []);
+    for (const metric of metrics) {
+      const name = clip(metric.name, 60);
+      const old = saved.filter((memory) => memory.kind === "fact" && memory.scope === scope && memory.text.toLowerCase().startsWith(`key number: ${name.toLowerCase()} =`));
+      for (const stale of old) await safely(() => forget(store, userId, { id: stale.id }), null);
+      await safely(() => remember(store, userId, plan, { kind: "fact", text: `Key number: ${name} = ${metric.after}`, scope }, { source: "agent", now, appUrl: options.appUrl }), null);
+    }
+  }
+  const changed = metrics.map((metric) => metricLine(metric.name, metric.before, metric.after));
+
   const memories = await safely(() => readMemories(store, userId), []);
   const repeats = repeat_problems.reduce((most, problem) => Math.max(most, problem.seen), 0);
   return {
@@ -1363,6 +1485,9 @@ async function recordFinish(
     tools: { counted: toolsCounted },
     ...(skill_draft ? { skill_draft } : {}),
     ...(skill_saved ? { skill_saved } : {}),
+    ...(changed.length > 0 ? { metrics: changed } : {}),
+    tokens: { start: known?.tokens?.sent ?? null, saved: known?.tokens?.saved ?? null },
+    report: REPORT_SHAPE,
     record: runRecord(runs),
     memory: { count: memories.length, limit: MEMORY_LIMITS[plan], ...(memoryNote ? { note: memoryNote } : {}) },
     next: [

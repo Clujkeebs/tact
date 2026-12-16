@@ -133,3 +133,41 @@ export function checkInFor(runs: RunLike[], saved: Saved[], memories: Memory[], 
     });
   return { priorities, routine: CHECK_IN_ROUTINE };
 }
+
+const STALE_AFTER = 7 * DAY;
+const content = (text: string) => new Set(norm(text).replace(/[^a-z0-9 ]+/g, " ").split(" ").filter((word) => word.length > 2));
+
+/** Two goals are the same job when most of their words are shared. */
+export function sameJob(a: string, b: string): boolean {
+  const left = content(a);
+  const right = content(b);
+  if (left.size === 0 || right.size === 0) return false;
+  const shared = [...left].filter((word) => right.has(word)).length;
+  return shared / Math.min(left.size, right.size) >= 0.75;
+}
+
+/**
+ * One clean board: an open run nobody touched for a week is closed as stale,
+ * and an open run that repeats a newer one in the same project is merged
+ * into it. Runs come newest first; the newest of a job is kept.
+ */
+export function tidyBoard<T extends RunLike & { id?: string }>(runs: T[], now: Date): T[] {
+  const kept: T[] = [];
+  for (const run of runs) {
+    if (run.finished_at) {
+      kept.push(run);
+      continue;
+    }
+    if (now.getTime() - Date.parse(run.started_at) > STALE_AFTER) {
+      kept.push({ ...run, finished_at: now.toISOString(), outcome: "abandoned", summary: "Closed: stale, untouched for a week" });
+      continue;
+    }
+    const newer = kept.find((other) => other.scope === run.scope && !other.finished_at && sameJob(other.goal, run.goal));
+    if (newer) {
+      kept.push({ ...run, finished_at: now.toISOString(), outcome: "abandoned", summary: `Merged into the newer run of the same job${newer.id ? ` (${newer.id})` : ""}` });
+      continue;
+    }
+    kept.push(run);
+  }
+  return kept;
+}

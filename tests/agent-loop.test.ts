@@ -275,7 +275,8 @@ afterAll(async () => {
 });
 
 const startOf = (request: string) => starts[WEEK.findIndex((task) => task.request === request)].body;
-const ids = (run: Started) => run.use.skills.map((skill) => skill.id);
+/** The skills picked for a run, in order: the first in full, the rest as titles loaded on demand. */
+const ids = (run: Started) => [...run.use.skills, ...run.use.more_skills].slice(0, 3).map((skill) => skill.id);
 const names = (list: { name: string }[]) => list.map((item) => item.name);
 
 describe("a week with one agent", () => {
@@ -296,7 +297,7 @@ describe("a week with one agent", () => {
 
   it("keeps every response inside its size budget and free of dashes", () => {
     for (const { text, body } of [...starts, last]) {
-      const instructions = JSON.stringify({ drive: body.drive, guard: body.guard, gather: body.gather }).length;
+      const instructions = JSON.stringify({ drive: body.drive, guard: body.guard, gather: body.gather, contract: (body as { contract?: unknown }).contract, tokens: (body as { tokens?: unknown }).tokens }).length;
       expect(text.length, body.understood.goal).toBeLessThanOrEqual(SIZE_BUDGET[body.understood.size] + instructions);
       expect(text, body.understood.goal).not.toMatch(DASHES);
     }

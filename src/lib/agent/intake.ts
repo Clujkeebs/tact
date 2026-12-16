@@ -1,0 +1,417 @@
+/**
+ * Intake: every request is read into a contract before any work starts.
+ *
+ * People talk to agents in shorthand ("lock in and cook", "make it pop",
+ * "continue") and in long voice rants. The agent should not guess what they
+ * meant, and should never ask what a word means. Intake reads the request
+ * against what Tact already knows (the projects with recent runs, the
+ * project's key numbers, the user's own words for things) and returns:
+ *
+ * - real_goal: the job in one clean sentence
+ * - project: which project it is about, picked from memory when not named
+ * - kind and modes: the kind of work, and how to run it (loop, lock in, optimize, quick, design)
+ * - success_metric: the number or check that says it worked
+ * - constraints, only_user_can, assumptions: one line each
+ *
+ * Deterministic and pure: no model call. The keyword classifier is the
+ * fallback for whatever the contract does not settle.
+ */
+import { checkInFor, isCheckIn } from "./checkin";
+import type { Memory } from "./memory";
+import { classifyGoal, type MissionKind } from "./mission";
+
+export const MODES = ["loop", "lock_in", "optimize", "quick", "design", "check_in"] as const;
+export type Mode = (typeof MODES)[number];
+
+interface Word {
+  says: RegExp;
+  mode: Mode;
+  means: string;
+}
+
+/** What the user's shorthand means. A word here is never asked about: the assumption is stated in one line. */
+export const DEFAULT_VOCAB: Word[] = [
+  { says: /\b(continue|cook(ing)?|keep going|keep cooking|grind|carry on|go go go|send it)\b|^(\w+ ){0,3}work$|^work\b(?! on| with| for| in)/, mode: "loop", means: "autonomous loop, top move first, no stops" },
+  { says: /\block(ed)? in\b/, mode: "lock_in", means: "this project only, finish what is open" },
+  { says: /\b(optimi[sz]e|make (it|this|\w+(?: \w+){0,3}) (\d+x )?better|make it (actually )?(good|great)|\d+x|level (it )?up|improve|(more|higher) (people|users|signups|conversions?|sales|customers)( to)?( actually)? (subscribe|sign up|buy|convert)|(doesn't|does not|won't) convert|convert (better|more))\b/, mode: "optimize", means: "measured: a number moves, before and after" },
+  { says: /\b(be quick|quickly|asap|in a hurry|no time|real quick)\b/, mode: "quick", means: "time limit, same quality bar" },
+  { says: /\b(make (it|this) pop|look(s)? (sick|fire|clean|crisp|insane)|glow ?up|make it (sexy|beautiful|gorgeous))\b/, mode: "design", means: "design pass, done at audit grade B or better" },
+];
+
+/** A user's own word, saved with remember as `"phrase" means what`, e.g. "ship it" means deploy to production. */
+const OWN_WORD = /^["“']?([^"”']{2,40})["”']?\s+(?:means|=)\s+(.{3,200})$/i;
+
+export function userVocab(memories: Memory[]): { phrase: string; means: string }[] {
+  return memories
+    .filter((memory) => memory.kind === "preference" || memory.kind === "rule" || memory.kind === "fact")
+    .map((memory) => OWN_WORD.exec(memory.text.trim()))
+    .filter((match): match is RegExpExecArray => Boolean(match))
+    .map((match) => ({ phrase: match[1].trim().toLowerCase(), means: match[2].trim().replace(/\.$/, "") }));
+}
+
+/** A project's key number, saved as a fact: `Key number: <name> = <value>` (finish saves these). */
+const KEY_NUMBER = /^key number:\s*(.+?)(?:\s*=\s*(.+))?$/i;
+
+export function keyNumbers(memories: Memory[], project: string): { name: string; value?: string }[] {
+  return memories
+    .filter((memory) => memory.kind === "fact" && memory.scope === project)
+    .map((memory) => KEY_NUMBER.exec(memory.text.trim()))
+    .filter((match): match is RegExpExecArray => Boolean(match))
+    .map((match) => ({ name: match[1].trim(), ...(match[2] ? { value: match[2].trim() } : {}) }));
+}
+
+interface RunLike {
+  goal: string;
+  kind: string;
+  scope: string;
+  started_at: string;
+  finished_at?: string;
+  outcome?: string;
+  summary?: string;
+}
+
+const FILLER =
+  /\b(um+|uh+|erm|(?<!\b(?:look\w*|feel\w*|i|we|you|they|would|sounds?|seems?) )like|you know|i mean|basically|literally|honestly|actually|kind of|kinda|sort of|sorta|i guess|i think|or something|or whatever|whatever|yeah|so yeah|okay so|ok so|anyway|just|really|pretty much|you figure it out|that's basically it|what i mean)\b/g;
+
+const words = (text: string) => text.split(/\s+/).filter(Boolean);
+const countWords = (text: string) => words(text).length;
+const spaced = (project: string) => project.replace(/[-_./]+/g, " ").trim();
+
+/** The projects Tact knows, most active first: recent runs, then anything saved for a project. */
+export function knownProjects(runs: RunLike[], memories: Memory[], now: Date): { name: string; runs: number; open: number; last: string }[] {
+  const table = new Map<string, { name: string; runs: number; open: number; last: string }>();
+  for (const run of runs) {
+    if (!run.scope || run.scope === "global" || isCheckIn(run.goal)) continue;
+    const entry = table.get(run.scope) ?? { name: run.scope, runs: 0, open: 0, last: run.started_at };
+    entry.runs += 1;
+    if (!run.finished_at) entry.open += 1;
+    if (run.started_at > entry.last) entry.last = run.started_at;
+    table.set(run.scope, entry);
+  }
+  for (const memory of memories) {
+    if (memory.scope === "global" || table.has(memory.scope)) continue;
+    table.set(memory.scope, { name: memory.scope, runs: 0, open: 0, last: memory.created_at });
+  }
+  const fortnight = now.getTime() - 14 * 24 * 60 * 60 * 1000;
+  const score = (entry: { runs: number; open: number; last: string }) =>
+    (Date.parse(entry.last) >= fortnight ? 10 : 0) + entry.open * 2 + entry.runs + Date.parse(entry.last) / 1e13;
+  return [...table.values()].sort((a, b) => score(b) - score(a));
+}
+
+/** A project named in the request, by its words in order ("tcg speed shipper" is tcg-speed-shipper). */
+function namedProject(text: string, projects: string[]): string | undefined {
+  const flat = ` ${text.replace(/[^a-z0-9$]+/g, " ")} `;
+  return projects
+    .filter((name) => spaced(name).length >= 3)
+    .sort((a, b) => b.length - a.length)
+    .find((name) => flat.includes(` ${spaced(name)} `) || flat.includes(` ${name.replace(/[-_./]+/g, "")} `));
+}
+
+/** Words for a kind of job that the keyword classifier reads as something else. */
+const SPEC_JOB = /\b(master prompt|mega prompt|system prompt|meta prompt|a prompt (for|to|that)|prompt to (put|paste|use)|spec(ification)?|prd|requirements doc(ument)?|design doc|technical brief|project brief)\b/;
+const PAGE_HINT = /\b(page|landing|site|website|homepage|hero|url|https?:\/\/|ui|screen|dashboard)\b/;
+
+const ONLY_USER = [
+  { when: /\b(launch|create|deploy|mint)\b[^.]{0,30}\b(coin|token|memecoin)\b|\b(memecoin|meme coin|coin launch|token launch)\b/, line: "Connect the launch wallet in your own browser and approve the launch fee (never share a seed phrase)" },
+  { when: /\b(post|tweet|announce|publish|outreach|dm|email|marketing|promot\w*|launch)\b/, line: "Say yes to each public post or message before it goes out" },
+  { when: /\b(ads?|spend|budget|buy|pay|paid)\b/, line: "Set the most that may be spent" },
+  { when: /\b(trad(e|ing)|swap|buy|sell)\b[^.]{0,30}\b(crypto|coins?|tokens?|stocks?|sol|eth|btc)\b/, line: "Approve each trade and set the per-trade and daily loss limits" },
+  { when: /\b(domain|dns)\b/, line: "Change the DNS record at your registrar" },
+];
+
+function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean, saved: { name: string; value?: string }[]): { metric: string; assumed?: string } {
+  if (saved[0]) return { metric: `${saved[0].name}${saved[0].value ? ` (now ${saved[0].value})` : ""}` };
+  if (modes.includes("optimize") && /\b(convert\w*|conversion|subscribe\w*|signups?)\b/.test(text)) {
+    return { metric: "visit-to-signup conversion rate", assumed: "Metric: visit-to-signup conversion rate; measure it first, set up tracking if none." };
+  }
+  if (modes.includes("design") || (kind === "improve" && page) || kind === "redesign") return { metric: "audit_page grade, B or better" };
+  const guess: [RegExp, string][] = [
+    [/\b(convert\w*|conversion|subscribe\w*|signups?|sign ups?)\b/, "visit-to-signup conversion rate"],
+    [/\b(speed|fast(er)?|slow|latency|load\w*|ship(per|ping)?|quick(er)?)\b/, "time to finish the main task, median of 5 runs, in seconds"],
+    [/\b(memecoin|coin|token)\b/, "holders and 24h volume after launch"],
+    [/\b(users?|customers?|growth|followers|audience)\b/, "weekly active users"],
+    [/\b(revenue|money|sales|mrr|profit)\b/, "revenue per week"],
+    [/\b(bugs?|errors?|crash\w*)\b/, "errors per day in the logs"],
+  ];
+  const hit = guess.find(([pattern]) => pattern.test(text));
+  if (modes.includes("optimize") || kind === "improve") {
+    const metric = hit?.[1] ?? "the one number the user cares most about for this project";
+    return { metric, assumed: `Metric: ${metric}; none saved yet, so measure it first.` };
+  }
+  const byKind: Partial<Record<MissionKind, string>> = {
+    bugfix: "the failing case passes and stays fixed",
+    feature: "it works end to end and the tests pass",
+    test: "the suite passes and covers the new case",
+    docs: "every section is filled from the user's words and a reader can act on it without asking",
+    build: "audit_page grade, B or better",
+    launch: hit?.[1] ?? "launch-day visits and signups",
+    marketing: hit?.[1] ?? "signups from each channel",
+    goal: hit?.[1] ?? "the number the user set",
+  };
+  return { metric: byKind[kind] ?? "done_when holds" };
+}
+
+const NUMBER_WORDS: Record<string, string> = { one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", twenty: "20", fifty: "50" };
+/** A part that sets a limit rather than a goal. */
+const LIMIT_START = /^(please )?(don'?t|do not|never|without|keep|only|no more than|at most|i (don'?t|do not) want (you )?to)\b/;
+
+function plainText(request: string): string {
+  return request
+    .toLowerCase()
+    .replace(/[‘’]/g, "'")
+    .replace(FILLER, " ")
+    .replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|twenty|fifty) ?(percent|%)/g, (_, word: string) => `${NUMBER_WORDS[word]}%`)
+    .replace(/(\d+) percent\b/g, "$1%")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const partsOf = (plain: string) =>
+  plain
+    .split(/(?<=[.!?])\s+|\s+(?:and also|also|and then|and|but|because|so)\s+|,\s+/)
+    .map((part) => part.replace(/^[,.;\s]+|[,.;\s]+$/g, ""))
+    .filter(Boolean);
+
+/** The most useful parts of a long request, without filler or limits, in at most `max` words. */
+export function compress(request: string, max = 30): string {
+  const plain = plainText(request);
+  if (countWords(plain) <= max) return plain.replace(/^[,.\s]+|[,\s]+$/g, "");
+  const parts = partsOf(plain).filter((part) => countWords(part) >= 3 && !LIMIT_START.test(part));
+  const WANT = /\b(want|need|make|get|more|higher|increase|fix|build|add|convert|subscribe|goal|should|faster|better)\b/;
+  const VAGUE = /\b(maybe|at some point|probably|not right now|i don't know|or something|i guess|thinking about)\b/;
+  const scored = parts.map((part, index) => ({
+    part: part.replace(/^(the thing is|the problem is|i really want|i want|i'd like|i need)\s+/, ""),
+    index,
+    score: (WANT.test(part) ? 2 : 0) + (/\d/.test(part) ? 2 : 0) - (VAGUE.test(part) ? 3 : 0) - (countWords(part) > 16 ? 1 : 0),
+  }));
+  const picked: { part: string; index: number }[] = [];
+  let used = 0;
+  for (const entry of [...scored].sort((a, b) => b.score - a.score || a.index - b.index)) {
+    if (entry.score < 1) continue;
+    const size = countWords(entry.part);
+    if (used + size > max) continue;
+    picked.push(entry);
+    used += size;
+  }
+  const chosen = picked.length > 0 ? picked : scored.slice(0, 1);
+  return words(chosen.sort((a, b) => a.index - b.index).map((entry) => entry.part).join("; ")).slice(0, max).join(" ");
+}
+
+function constraintsOf(text: string, modes: Mode[], project: string): string[] {
+  const plain = plainText(text);
+  const out = partsOf(plain)
+    .filter((part) => LIMIT_START.test(part))
+    .map((part) => part.replace(/^(please )?i (don'?t|do not) want (you )?to /, "don't ").replace(/\s+(i|we|it took|which|that)\s.*$/, "").replace(/\s+(go|yeah|ok|okay)$/, ""))
+    .filter((part) => countWords(part) >= 2)
+    .map((part) => words(part).slice(0, 10).join(" "));
+  const without = /\bwithout (\w+ing( \w+)?)/.exec(plain);
+  if (without) out.push(`without ${without[1]}`);
+  if (modes.includes("lock_in") && project !== "global") out.unshift(`Only ${project} until what is open there is finished`);
+  if (modes.includes("quick")) out.push("Time-boxed: smallest change that meets the bar");
+  return [...new Set(out.map((line) => line.charAt(0).toUpperCase() + line.slice(1)))].slice(0, 4);
+}
+
+export interface Contract {
+  real_goal: string;
+  project: string;
+  kind: MissionKind;
+  modes: Mode[];
+  success_metric: string;
+  constraints: string[];
+  only_user_can: string[];
+  assumptions: string[];
+  /** The request as written, kept when the contract had to shorten it. */
+  original?: string;
+  /** The request carried no job of its own ("work", "continue"): run the project's opportunity list. */
+  continues?: { goal: string; kind: string };
+  /** Page work: optimize runs on audit_page; anything else on the project's key number. */
+  page: boolean;
+}
+
+export interface IntakeContext {
+  project?: string;
+  kind?: MissionKind;
+  memories: Memory[];
+  runs: RunLike[];
+  now: Date;
+}
+
+/** Bare go-words: the request names no job, so the job is the project's next move. */
+const BARE_LOOP = /^(?:(?:ok(?:ay)?|alright|yo|hey|tact|please|now|so|and|just|lets|let's|go|keep|on|it|this|that|the|project|again|more|then)\s+)*(work|continue|cook|keep going|keep cooking|grind|carry on|go|resume|next|keep at it)(?:\s+(?:on|it|this|that|please|now|again|then|tact|go))*$/;
+
+export function intake(request: string, context: IntakeContext): Contract {
+  const raw = request.toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
+  const memories = context.memories;
+  const own = userVocab(memories);
+  // A user's own words are read as what they mean before anything else.
+  let text = raw;
+  const assumptions: string[] = [];
+  for (const word of own) {
+    if (!text.includes(word.phrase)) continue;
+    text = text.split(word.phrase).join(word.means.toLowerCase());
+    assumptions.push(`"${word.phrase}" read as: ${word.means}.`);
+  }
+
+  const modes: Mode[] = [];
+  const checkIn = isCheckIn(request);
+  if (checkIn) modes.push("check_in");
+  for (const word of DEFAULT_VOCAB) {
+    if (!word.says.test(text) || modes.includes(word.mode)) continue;
+    // "work on the login bug" is a job, not the loop word.
+    if (word.mode === "loop" && /\bwork(s|ing|ed)? (on|with|for|in)\b/.test(text) && !/\b(cook|continue|keep going|grind)\b/.test(text)) continue;
+    if (word.mode === "quick" && /\bquick(ly)? (look|question|check)\b/.test(text)) continue;
+    modes.push(word.mode);
+    assumptions.push(`"${(word.says.exec(text) ?? [""])[0]}": ${word.means}.`);
+  }
+
+  const projects = knownProjects(context.runs, memories, context.now);
+  const bare = BARE_LOOP.test(text.replace(/[.!?,]+/g, " ").trim());
+  let project = context.project && context.project !== "global" ? context.project : namedProject(text, projects.map((entry) => entry.name)) ?? "global";
+  // A check-in looks across every project; a bare "work" picks the most active one.
+  if (project === "global" && bare && !checkIn && projects[0]) {
+    project = projects[0].name;
+    assumptions.push(`No project named: working on ${project}, the most active one.`);
+  }
+
+  const page = PAGE_HINT.test(text);
+  let continues: Contract["continues"];
+  let kind: MissionKind;
+  let realGoal: string;
+  if (bare && !checkIn) {
+    const last = context.runs.find((run) => run.scope === project && !isCheckIn(run.goal) && !BARE_LOOP.test(run.goal.toLowerCase()));
+    continues = { goal: last?.goal ?? "the project", kind: last?.kind ?? "general" };
+    kind = (context.kind ?? last?.kind ?? "general") as MissionKind;
+    realGoal = project === "global" ? "Find the most valuable open work and do it" : `Keep ${project} moving: work its opportunity list from the top (last job: ${last?.goal ?? "none yet"})`;
+    if (!modes.includes("loop")) modes.push("loop");
+  } else {
+    const core = compress(text.replace(/\b(lock(ed)? in( and)?|cook|keep going|be quick( about it)?|asap)\b/g, " "), 30);
+    if (context.kind) kind = context.kind;
+    else if (SPEC_JOB.test(text)) kind = "docs";
+    else if (modes.includes("design")) kind = page || /\b(app|site)\b/.test(text) ? "improve" : "redesign";
+    else if (modes.includes("optimize") && !/\b(bug|broken|crash\w*|error|fails?)\b/.test(text)) kind = "improve";
+    else kind = classifyGoal(core || text);
+    realGoal = kind === "docs" && SPEC_JOB.test(text) ? `Write it as a spec: ${core}` : core;
+  }
+  realGoal = realGoal.charAt(0).toUpperCase() + realGoal.slice(1);
+
+  const saved = project === "global" ? [] : keyNumbers(memories, project);
+  const metric = metricFor(`${text} ${continues?.goal.toLowerCase() ?? ""}`, kind, modes, page, saved);
+  if (metric.assumed) assumptions.push(metric.assumed);
+  const topic = `${text} ${continues?.goal.toLowerCase() ?? ""}`;
+  const only_user_can = ONLY_USER.filter((entry) => entry.when.test(topic)).map((entry) => entry.line).slice(0, 4);
+
+  const shortened = countWords(request) > 40;
+  return {
+    real_goal: realGoal,
+    project,
+    kind,
+    modes,
+    success_metric: metric.metric,
+    constraints: constraintsOf(request, modes, project),
+    only_user_can,
+    assumptions: assumptions.slice(0, 4),
+    ...(shortened ? { original: request } : {}),
+    ...(continues ? { continues } : {}),
+    page,
+  };
+}
+
+/** How long the contract is, in words, not counting the original kept beside it. */
+export function contractWords(contract: Contract): number {
+  const { original, continues, page, kind, modes, project, ...rest } = contract;
+  void original;
+  void continues;
+  void page;
+  void kind;
+  void modes;
+  void project;
+  return countWords(Object.values(rest).flat().join(" "));
+}
+
+// ---------------------------------------------------------------- opportunities
+
+export interface Opportunity {
+  rank: number;
+  move: string;
+  /** agent: do it now. user: only the user can, asked for all at once. */
+  who: "agent" | "user";
+  /** 1 to 5. Ranked by value divided by effort. */
+  value: number;
+  effort: number;
+}
+
+interface Move {
+  move: string;
+  who: "agent" | "user";
+  value: number;
+  effort: number;
+  why: string;
+}
+
+/** Standing moves by what a project is about, before anything its runs say. */
+const PLAYBOOKS: { when: RegExp; moves: Move[] }[] = [
+  {
+    when: /\b(memecoin|meme coin|coin|token)\b/,
+    moves: [
+      { move: "Open the coin's site and click every link (X, Telegram, chart, buy link, contract address); fix what is broken", who: "agent", value: 5, effort: 1, why: "A dead link on launch day loses buyers" },
+      { move: "Research the launch venue: Pump.fun, Axiom and a custom launcher, compared on fees, audience and curve; recommend one with reasons", who: "agent", value: 5, effort: 2, why: "The venue decides who sees the coin first" },
+      { move: "Find 10 communities and 10 KOLs that fit the coin, with size, price and how to reach each", who: "agent", value: 4, effort: 2, why: "Reach comes from people who already have the audience" },
+      { move: "Draft outreach for each community and KOL, and the launch-day posts (drafted, not sent)", who: "agent", value: 4, effort: 2, why: "Ready to go the moment the user says yes" },
+      { move: "Pick the venue and approve the launch fee", who: "user", value: 5, effort: 1, why: "Spending money needs the user's yes" },
+      { move: "Connect the launch wallet in your own browser (never share a seed phrase)", who: "user", value: 5, effort: 1, why: "Only the user can sign" },
+      { move: "Approve the outreach drafts before anything is sent", who: "user", value: 4, effort: 1, why: "Public messages need the user's yes" },
+    ],
+  },
+  {
+    when: /\b(launch|marketing|promot\w*|users|growth|audience|product hunt)\b/,
+    moves: [
+      { move: "Check the site and every link, signup and checkout path end to end; fix what is broken", who: "agent", value: 5, effort: 1, why: "Traffic to a broken path is wasted" },
+      { move: "List the 5 channels where the audience already is, with how each is reached", who: "agent", value: 4, effort: 2, why: "Effort goes where the people are" },
+      { move: "Draft the posts and messages for the top channel (drafted, not sent)", who: "agent", value: 4, effort: 2, why: "Ready the moment the user says yes" },
+      { move: "Set up tracking for signups by channel", who: "agent", value: 4, effort: 2, why: "Without a number there is no way to tell what worked" },
+      { move: "Approve the drafts before they go out", who: "user", value: 4, effort: 1, why: "Public posts need the user's yes" },
+    ],
+  },
+];
+
+const PRODUCT_MOVES: Move[] = [
+  { move: "Run the test suite and the build; fix whatever fails", who: "agent", value: 4, effort: 1, why: "Nothing else is safe on a red build" },
+  { move: "Use the main flow end to end like a user and fix the first thing that is slow, broken or confusing", who: "agent", value: 4, effort: 2, why: "The main flow is where users leave" },
+  { move: "Read the error logs from the last week and fix the most frequent error", who: "agent", value: 3, effort: 2, why: "Frequent errors cost the most users" },
+];
+
+/**
+ * A project's moves ranked by value ÷ effort: what its runs left open, its
+ * unsolved lessons, a key number to set up, then the standing moves for what
+ * it is about. Moves only the user can make are kept apart to ask for at once.
+ */
+export function opportunitiesFor(project: string, runs: RunLike[], memories: Memory[], now: Date): Opportunity[] {
+  const mine = runs.filter((run) => run.scope === project && !isCheckIn(run.goal) && !BARE_LOOP.test(run.goal.toLowerCase()));
+  const moves: Move[] = [];
+  const board = checkInFor(mine, [], memories.filter((memory) => memory.scope === project), now);
+  for (const item of board.priorities) {
+    if (item.state === "saved") continue;
+    moves.push({
+      move: item.state === "traps" ? item.what : `${item.state === "open" ? "Finish" : "Retry"}: ${item.what}`,
+      who: "agent",
+      value: item.state === "traps" ? 3 : 4,
+      effort: 2,
+      why: item.why,
+    });
+  }
+  const about = mine.map((run) => run.goal.toLowerCase()).join(" ") + ` ${spaced(project)}`;
+  if (keyNumbers(memories, project).length === 0) {
+    moves.push({ move: "Pick the project's key number and set up tracking for it, then take the first reading", who: "agent", value: 5, effort: 2, why: "Every later move is judged by this number" });
+  }
+  const playbook = PLAYBOOKS.find((entry) => entry.when.test(about));
+  moves.push(...(playbook ? playbook.moves : PRODUCT_MOVES));
+  const seen = new Set<string>();
+  return moves
+    .filter((move) => (seen.has(move.move) ? false : (seen.add(move.move), true)))
+    .sort((a, b) => b.value / b.effort - a.value / a.effort)
+    .slice(0, 10)
+    .map((move, index) => ({ rank: index + 1, move: move.move, who: move.who, value: move.value, effort: move.effort }));
+}
+
+export const LOOP_ROUTINE =
+  "Do the top agent move, log it, re-rank, take the next; never stop between moves. Ask for every user move in one message at the start. Public posts, spends and messages are drafted, never sent, until the user says yes.";

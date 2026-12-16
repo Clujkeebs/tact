@@ -37,7 +37,7 @@ interface StepTemplate {
    * verdict that is not regressed or mixed. "proof": only with one line naming
    * the command that was run and what it printed.
    */
-  gate?: "grade" | "no_regression" | "proof";
+  gate?: "grade" | "no_regression" | "proof" | "metric";
 }
 
 export const GATE_MIN_GRADE = "B";
@@ -902,8 +902,62 @@ export function classifyGoal(goal: string): MissionKind {
   return "general";
 }
 
-export function missionPlan(kind: MissionKind): readonly StepTemplate[] {
-  return PLANS[kind];
+/**
+ * "Make it better" on anything that is not a page: a number has to move.
+ * Measure it (or set up tracking first), make one change, measure again and
+ * report before and after. On a loop the agent takes the next move and goes again.
+ */
+const METRIC_PLAN: StepTemplate[] = [
+  {
+    id: "baseline",
+    do: "Measure the baseline of the key number (understood.success_metric). If nothing measures it yet, set up tracking first (a script, a log line, a timer), then take the first reading.",
+    tools: [],
+    check: "You have the number, its unit and exactly how you measured it, so the same command gives the after.",
+    skills: ["agent.verify"],
+    fallback: "Measure the closest number you can get today (a timed run of the main flow) and say it is a stand-in.",
+  },
+  {
+    id: "rank",
+    do: "List the changes that could move the number, rank them by value divided by effort, and take the top one.",
+    tools: [],
+    check: "One change chosen, with the reason it should move the number.",
+    skills: ["agent.small-steps"],
+    fallback: "Take the change that removes the slowest or most broken part of the main flow.",
+  },
+  {
+    id: "change",
+    do: "Make the change, smallest version that can move the number, and run the tests and build.",
+    tools: [],
+    check: "The change is in and nothing that worked before is broken.",
+    skills: ["agent.small-steps", "agent.scope"],
+    fallback: "Revert and take the next move on the list.",
+  },
+  {
+    id: "remeasure",
+    do: "Measure again exactly as for the baseline and report evidence.metric with name, before and after. A number that did not move is reported as unchanged, never as done.",
+    tools: [],
+    check: "Before and after come from the same measurement.",
+    skills: ["agent.verify"],
+    fallback: "Take three readings and use the median.",
+    gate: "metric",
+  },
+  {
+    id: "report",
+    do: "Report in three lines: what changed with the number (before to after), the proof, and what needs the user. If the user asked you to keep going, take the next move from rank instead of stopping.",
+    tools: [],
+    check: "The report names the number before and after.",
+    skills: ["agent.report"],
+    fallback: "Give the before and after and the command that measured them.",
+  },
+];
+
+/** The plan a mission runs: the kind's own, or the measured plan for improve work on something that is not a page. */
+function planOf(state: { k: MissionKind; o?: 1 }): StepTemplate[] {
+  return state.o ? METRIC_PLAN : PLANS[state.k];
+}
+
+export function missionPlan(kind: MissionKind, measured = false): readonly StepTemplate[] {
+  return measured ? METRIC_PLAN : PLANS[kind];
 }
 
 export const MISSION_RULES = [
@@ -936,6 +990,12 @@ const TokenSchema = z.object({
   x: z.array(z.string().max(20)).max(20).optional(),
   /** Fingerprint of the last failure on the current step, to spot an unchanged retry. */
   f: z.string().max(60).optional(),
+  /** The project the mission belongs to, so a lesson from one of its steps stays in that project. */
+  p: z.string().max(60).optional(),
+  /** Runs the measured plan: baseline, change, re-measure. */
+  o: z.literal(1).optional(),
+  /** The last measured number: name, before, after. */
+  m: z.tuple([z.string().max(80), z.number(), z.number()]).optional(),
 });
 type MissionState = z.infer<typeof TokenSchema>;
 
@@ -953,11 +1013,11 @@ function decode(token: string): MissionState {
 }
 
 /** Where a mission is, for callers that record what happened on a step. Null for a bad or finished token. */
-export function missionPosition(token: string): { kind: MissionKind; goal: string; step: string } | null {
+export function missionPosition(token: string): { kind: MissionKind; goal: string; step: string; project?: string } | null {
   try {
     const state = decode(token);
-    const step = PLANS[state.k][state.i];
-    return step ? { kind: state.k, goal: state.g, step: step.id } : null;
+    const step = planOf(state)[state.i];
+    return step ? { kind: state.k, goal: state.g, step: step.id, ...(state.p ? { project: state.p } : {}) } : null;
   } catch {
     return null;
   }
@@ -968,6 +1028,8 @@ export function missionPosition(token: string): { kind: MissionKind; goal: strin
 export const StartMissionInput = z.object({
   goal: z.string().trim().min(3).max(300).describe("The job in the user's words, e.g. 'build a waitlist page for my coffee app'"),
   kind: z.enum(MISSION_KINDS).optional().describe("Override the detected mission type"),
+  project: z.string().trim().max(60).optional().describe("The project or repo name, so lessons from this mission stay in it"),
+  measured: z.boolean().optional().describe("Improve something that is not a page: measure a number before and after"),
 });
 export type StartMissionInput = z.input<typeof StartMissionInput>;
 
@@ -981,6 +1043,14 @@ export const NextStepInput = z.object({
       grade: z.enum(GRADE_ORDER).optional().describe("The grade from your latest audit_page call"),
       score: z.number().min(0).max(100).optional().describe("The overall score from that audit_page call"),
       verdict: z.enum(["improved", "unchanged", "mixed", "regressed"]).optional().describe("The verdict from verify_fix"),
+      metric: z
+        .object({
+          name: z.string().trim().min(1).max(80),
+          before: z.number(),
+          after: z.number(),
+        })
+        .optional()
+        .describe("For a measured step: the key number's name and its value before and after, from the same measurement"),
       proof: z
         .string()
         .trim()
@@ -999,8 +1069,8 @@ export type NextStepInput = z.input<typeof NextStepInput>;
 
 export type MissionStatus = "in_progress" | "retry" | "needs_user" | "complete";
 
-function stepView(kind: MissionKind, index: number) {
-  const plan = PLANS[kind];
+function stepView(state: { k: MissionKind; o?: 1 }, index: number) {
+  const plan = planOf(state);
   const step = plan[index];
   return {
     number: index + 1,
@@ -1018,6 +1088,9 @@ function stepView(kind: MissionKind, index: number) {
 }
 
 function gateText(gate: NonNullable<StepTemplate["gate"]>): string {
+  if (gate === "metric") {
+    return "Measured gate: this step completes only with evidence.metric { name, before, after } from the same measurement. An unmoved number is reported as unchanged.";
+  }
   if (gate === "proof") {
     return `Proof gate: this step completes only when you call next_step with evidence.proof, one line (${PROOF_MIN_LENGTH} to ${PROOF_MAX_LENGTH} characters) naming the command you ran and what it printed. A claim without a command does not pass.`;
   }
@@ -1048,6 +1121,12 @@ function gateProblem(
       missing: true,
       hint: `${what} Run the check, then call next_step again with outcome "done" and evidence.proof: one line, ${PROOF_MIN_LENGTH} to ${PROOF_MAX_LENGTH} characters, with the command you ran and what it printed, for example evidence: { "proof": "<your test command>: exit code 0, 0 failed" }. Put the command you really ran in place of <your test command>.`,
     };
+  }
+  if (gate === "metric") {
+    if (evidence?.metric) return null;
+    // A page can be measured by its grade instead.
+    if (evidence?.grade && meetsGrade(evidence.grade)) return null;
+    return { missing: true, hint: "This step is a measured gate. Measure the number the same way as the baseline and call next_step again with evidence.metric: { name, before, after }." };
   }
   if (gate === "grade") {
     if (!evidence?.grade) {
@@ -1089,15 +1168,25 @@ function instruction(status: MissionStatus, token: string): string {
 export function startMission(rawInput: StartMissionInput, stats: Record<string, SkillStats> = {}) {
   const input = StartMissionInput.parse(rawInput);
   const kind = input.kind ?? classifyGoal(input.goal);
-  const state: MissionState = { v: 1, k: kind, g: input.goal, i: 0, a: 0, d: [], s: [] };
+  const state: MissionState = {
+    v: 1,
+    k: kind,
+    g: input.goal,
+    i: 0,
+    a: 0,
+    d: [],
+    s: [],
+    ...(input.project && input.project !== "global" ? { p: input.project } : {}),
+    ...(input.measured ? { o: 1 as const } : {}),
+  };
   const token = encode(state);
   return {
     mission: token,
     status: "in_progress" as MissionStatus,
     kind,
     goal: input.goal,
-    plan: PLANS[kind].map((step, index) => `${index + 1}. ${step.id}: ${step.check}`),
-    step: stepView(kind, 0),
+    plan: planOf(state).map((step, index) => `${index + 1}. ${step.id}: ${step.check}`),
+    step: stepView(state, 0),
     suggested_skills: searchSkills(input.goal, { limit: 6, stats }).map((entry) => ({
       id: entry.skill.id,
       title: entry.skill.title,
@@ -1132,7 +1221,7 @@ function failureFingerprint(note: string): string {
 export function nextStep(rawInput: NextStepInput): NextStepResult {
   const input = NextStepInput.parse(rawInput);
   const state = decode(input.mission);
-  const plan = PLANS[state.k];
+  const plan = planOf(state);
   if (state.i >= plan.length) {
     return { mission: input.mission, status: "complete" as MissionStatus, next: instruction("complete", input.mission), summary: summary(state) };
   }
@@ -1143,6 +1232,8 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
   const next: MissionState = { ...state, d: [...state.d], s: [...state.s] };
   const reported = input.evidence?.grade;
   if (reported && (!next.q || GRADE_ORDER.indexOf(reported) > GRADE_ORDER.indexOf(next.q))) next.q = reported;
+  const measured = input.evidence?.metric;
+  if (measured) next.m = [measured.name, measured.before, measured.after];
   const problem = current.gate && input.outcome === "done" ? gateProblem(current.gate, input.evidence) : null;
   const gatedSkip = current.gate && input.outcome === "skipped" && state.a < GATE_ATTEMPTS - 1;
 
@@ -1202,7 +1293,7 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
     mission: token,
     status,
     progress: `${next.d.length + next.s.length}/${plan.length}`,
-    ...(status === "complete" ? { summary: summary(next) } : { step: stepView(next.k, next.i) }),
+    ...(status === "complete" ? { summary: summary(next) } : { step: stepView(next, next.i) }),
     ...(retryHint ? { retry_hint: retryHint } : {}),
     ...(question ? { ask_user: question } : {}),
     rules: status === "complete" ? undefined : MISSION_RULES,
@@ -1213,11 +1304,18 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
 
 /** What the final report must admit when a gated step was skipped. */
 function skippedGateNote(state: MissionState): string {
-  const gates = new Map(PLANS[state.k].map((step) => [step.id, step.gate]));
+  const gates = new Map(planOf(state).map((step) => [step.id, step.gate]));
   const unproven = (state.x ?? []).some((id) => gates.get(id) === "proof");
   return unproven
     ? "A proof gate was skipped, so the work is not proven. Say so plainly in the final report: which check was not run and why."
     : "A quality gate was skipped below the bar. Say so plainly in the final report, with the grade and the findings left.";
+}
+
+/** "load time: 4.2 → 1.1 (-74%)", or "unchanged" when the number did not move. */
+export function metricLine(name: string, before: number, after: number): string {
+  if (before === after) return `${name}: ${before}, unchanged`;
+  const change = before !== 0 ? ` (${after > before ? "+" : ""}${Math.round(((after - before) / Math.abs(before)) * 100)}%)` : "";
+  return `${name}: ${before} → ${after}${change}`;
 }
 
 function summary(state: MissionState) {
@@ -1227,6 +1325,7 @@ function summary(state: MissionState) {
     done: state.d,
     skipped: state.s,
     ...(state.q ? { best_grade: state.q } : {}),
+    ...(state.m ? { metric: metricLine(state.m[0], state.m[1], state.m[2]) } : {}),
     ...(state.x?.length ? { gates_not_met: state.x } : {}),
     note: state.x?.length
       ? skippedGateNote(state)

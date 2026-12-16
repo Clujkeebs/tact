@@ -22,7 +22,8 @@ const NOW = new Date("2026-12-10T00:00:00.000Z");
 const PERIOD = "2026-12";
 const options = { appUrl: "https://tact.dev", now: NOW };
 /** The drive, guardrails and access list sit outside the size budget: they are instructions, not knowledge. */
-const extra = (run: { drive?: string; guard?: string[]; gather?: unknown }) => JSON.stringify({ drive: run.drive, guard: run.guard, gather: run.gather }).length;
+const extra = (run: { drive?: string; guard?: string[]; gather?: unknown; contract?: unknown; loop?: unknown; tokens?: unknown }) =>
+  JSON.stringify({ drive: run.drive, guard: run.guard, gather: run.gather, contract: run.contract, loop: run.loop, tokens: run.tokens }).length;
 
 const NEXT_QUICK = "Do the work, prove it with the check, then call finish with run, outcome and what you learned.";
 const NEXT_JOB = "Do plan.first. After each step call next_step with plan.mission. When the mission is complete, call finish with run.";
@@ -156,7 +157,8 @@ describe("start", () => {
     const s = await freshStore();
     const run = await startRun(s, "u1", "pro", { request: "Tact, trade memecoins on Axiom for me and make money" }, options);
     expect(run.understood.kind).toBe("goal");
-    expect(run.use.skills.map((skill) => skill.id)).toEqual(["trading.risk-limits", "trading.no-keys", "trading.token-safety"]);
+    // The first skill in full, the rest as titles loaded with get_skill when needed.
+    expect([...run.use.skills, ...run.use.more_skills].slice(0, 3).map((skill) => skill.id)).toEqual(["trading.risk-limits", "trading.no-keys", "trading.token-safety"]);
     expect(run.plan.first?.do).toContain("at least 20 independent, recent sources");
     expect(run.plan.steps.map((step) => step.do).join(" ")).toContain("Build the consensus");
     expect(run.plan.steps.map((step) => step.check).join(" ")).toContain("the next round is running with one changed rule");
@@ -359,7 +361,9 @@ describe("start", () => {
   it("suggests skills written for the kind of work", async () => {
     const s = await freshStore();
     const bug = await startRun(s, "u1", "pro", { request: BUG }, options);
-    expect(bug.use.skills).toHaveLength(3);
+    // One skill in full; the others as titles, so start stays small.
+    expect(bug.use.skills).toHaveLength(1);
+    expect(bug.use.more_skills.length).toBeGreaterThanOrEqual(2);
     expect(bug.use.skills[0].id.startsWith("debug.")).toBe(true);
     for (const skill of bug.use.skills) {
       expect(skill.source).toBe("tact");
@@ -407,7 +411,8 @@ describe("start", () => {
         client: "claude-code",
         size: "quick",
         started_at: NOW.toISOString(),
-        skills: run.use.skills.map((skill) => skill.id),
+        skills: [...run.use.skills, ...run.use.more_skills].slice(0, 3).map((skill) => skill.id),
+        tokens: run.tokens,
       },
     ]);
     expect(runRecord(await listRuns(s, "u1"))).toEqual({ runs: 0, done: 0, partial: 0, failed: 0, done_rate: 0 });

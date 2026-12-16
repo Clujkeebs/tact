@@ -177,7 +177,12 @@ function overlap(queryWords: string[], text: string): number {
   return queryWords.reduce((score, word) => score + (target.has(word) ? 1 : 0), 0);
 }
 
-const inScope = (memory: Memory, scope?: string) => !scope || memory.scope === "global" || memory.scope === scope;
+/**
+ * Rules, preferences and facts saved globally apply in every project. A lesson is about one project's code and tools,
+ * so it shows only in the project it came from: a poker bug must never warn a shipping app.
+ */
+const inScope = (memory: Memory, scope?: string) =>
+  !scope || memory.scope === scope || (memory.scope === "global" && memory.kind !== "lesson");
 
 /** A lesson that has come back at least once: put in front of the agent before the others. */
 export const isTrap = (memory: Memory) => memory.kind === "lesson" && (memory.seen ?? 1) >= TRAP_SEEN && !memory.resolved_at;

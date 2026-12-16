@@ -17,6 +17,9 @@ Tact now manages the whole task. One call at the start hands your agent your rul
 - Plans for coding work. start and mission mode now plan 17 kinds of work, with bug fixes, features, refactors, tests, reviews, docs and ops beside the page work, marketing and open goals. Each coding plan has one step that counts as done only with the command that was run and what it printed. The skills library adds 60 skills for coding work: debugging, code, tests, review, git, ops, docs and working as an agent.
 - /redesign: make an AI-built app look and convert like a real product. Tact audits the page, writes a spec for your product, your agent rebuilds it in your code, and Tact grades it again until it passes. Requests like "make my vibecoded app look professional" now plan as a redesign.
 - Check-ins for always-on agents. When start gets "Tact, check in", it returns check_in.priorities: open goals, failed or stuck work and saved jobs, most important first, and a routine to work them in order. In Claude Duet, give it one standing task: every few hours, run "Tact, check in".
+- Intake: start reads every request into a contract before planning: the real goal, the project, the number that says it worked, the limits, what only the user can do, and the assumptions it made. Shorthand is read, never asked about: "cook" and "continue" run the loop, "lock in" keeps to one project, "optimize" and "100x better" mean a number has to move, "be quick" is a time limit, "make it pop" is a design pass. Save your own words with remember as `"ship it" means deploy to production`. A long voice note is cut to a short contract and the original is kept in the run log.
+- The loop: "work", "continue" or "cook" returns loop.opportunities, the project's moves ranked by value over effort, with the moves only the user can make listed to ask for at once. With no project named, start picks the most active one and says so.
+- Optimize means a number moved. Improving anything that is not a page runs a measured plan: baseline, change, measure again. finish takes metrics with before and after, refuses done on optimize work without them, reports a number that did not move as unchanged, and keeps the project's key number for next time.
 - The Tact skill: download /tact-skill.zip and add it to Claude so every chat, Claude Duet included, knows that "Tact" means the connector and calls start. It also ships in the Claude Code plugin.
 - A lean endpoint for people who watch their context: /mcp?tools=lean exposes six tools instead of the full list. They are start, finish, setup, remember, save_skill and one `use` tool that reaches everything else.
 - A Claude Code plugin. Run `/plugin marketplace add clujkeebs/tact`, then `/plugin install tact@tact`, then `/mcp` to sign in. There is no key to paste.
@@ -25,6 +28,7 @@ Tact now manages the whole task. One call at the start hands your agent your rul
 
 ### Improved
 
+- Smaller start responses: one skill is sent in full and the rest as titles that get_skill loads when needed, and every start reports tokens.sent and tokens.saved. A check-in closes runs untouched for a week and merges repeated runs of the same job into one.
 - Learning is per account. Which skills worked on your runs ranks them in your next start. The shared ranking receives skill ids and counts only, never your text.
 - Breaking change: design_logo no longer returns `concepts`. It returns `brief`, `review`, `kit`, `install` and `next`, and it ignores `style` and `count`. Without a mark the response is the brief and no artwork; draw the mark yourself and send it as `mark_svg` to get the review and the files.
 - Breaking change: make_creatives draws no symbol and ignores `logo_symbol`. Pass your own mark as `mark_svg`, or leave it out and the creative carries the product name in type only.
@@ -34,6 +38,7 @@ Tact now manages the whole task. One call at the start hands your agent your rul
 
 ### Fixed
 
+- Lessons stay in the project they came from: a lesson from one project no longer shows in another project's run. Trading guardrails fire on placing a trade, not on a mention of a coin; anything public, any spend and any message is drafted until the user says yes, and no seed phrase or private key is ever handled.
 - Templates: the docs page no longer scrolls sideways on a phone, and a long brand name beside a long button no longer wraps the header.
 
 ## 2026-12-15: design_logo is now a coach: brief, review, then files
