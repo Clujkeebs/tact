@@ -74,7 +74,7 @@ Call Tact setup with the MCP servers, skills, plugins and connectors you have in
 | **Smithery** | Publishing closed on 31 Oct 2026; now a curated directory | None |
 | **Composio** | No public listing path; each Composio user adds a custom MCP URL themselves | Add a docs line telling Composio users the URL |
 | **OpenAI / ChatGPT plugin directory** | Needs your OpenAI organisation login, org verification, a domain token, test cases and a demo video | OAuth sign-in is now built, so the server qualifies; you submit |
-| **Cursor Marketplace, cursor.directory, Cline Marketplace, Gemini CLI gallery, awesome-mcp-servers** | Need a public GitHub repo with a licence. `LAUNCH_50.md` records the repo as public on 14 December 2026, with no LICENSE file | Choose a licence (owner), then submit. Check each list's own rules first; the names here are as they stood on 13 Dec 2026 |
+| **Cursor Marketplace, cursor.directory, Cline Marketplace, Gemini CLI gallery, awesome-mcp-servers** | Needed a public GitHub repo with a licence | Licence chosen 16 Dec 2026: FSL-1.1-ALv2 (`LICENSE.md`). Unblocked once it is pushed; then submit. Check each list's own rules first; the names here are as they stood on 13 Dec 2026 |
 | **Windsurf, OpenTools, MCP Market** | Submission path unverified | Check each site by hand |
 
 OAuth sign-in shipped on 13 Dec 2026, which opens OpenAI and removes the doubt on Claude and Docker.

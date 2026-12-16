@@ -1,0 +1,31 @@
+# Contributing
+
+Thanks for helping. Bug reports, fixes, new skills and docs are all welcome.
+
+## Before you start
+
+- Run it locally: see [SELF_HOSTING.md](SELF_HOSTING.md). It needs no database and no account.
+- For anything bigger than a small fix, open an issue first so we can agree on the approach.
+
+## Making a change
+
+```bash
+npm install
+npm run typecheck
+npm run lint
+npm test
+```
+
+All three must pass. Add a test for each behaviour you change: the suite in `tests/` uses Vitest and a temporary local store, so it needs no services.
+
+- Keep a pull request to one change, with a description of what it fixes and how you checked it.
+- New built-in skills go in `src/lib/agent/skills-*.ts`. Each needs a `when`, steps and a check a person can run.
+- Never commit secrets, API keys, `.env.local` or anything under `.data/`.
+
+## Licence of contributions
+
+Tact is under the [Functional Source License](LICENSE.md). By opening a pull request you agree that your contribution is offered under the same licence.
+
+## Security problems
+
+Don't open a public issue. See [SECURITY.md](SECURITY.md).

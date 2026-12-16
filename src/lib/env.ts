@@ -105,6 +105,15 @@ export function accessCode(): string | null {
   return code && code.length >= 16 ? code : null;
 }
 
+/**
+ * Self-hosted copies: TACT_UNMETERED=true lifts the monthly call quota for every account on this
+ * deployment, so people running their own server are never sent to the hosted pricing page.
+ * Off unless set; the hosted service never sets it.
+ */
+export function unmeteredDeployment(): boolean {
+  return process.env.TACT_UNMETERED === "true";
+}
+
 /** Dev login is only available outside production, or with an explicit opt-in. */
 export function devAuthAllowed(): boolean {
   return process.env.ALLOW_DEV_AUTH === "true" || !isProduction;

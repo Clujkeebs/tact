@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "One MCP server that manages your coding agent: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time.",
+  "license": "FSL-1.1-ALv2",
   "bin": {
     "tact": "bin/tact.mjs"
   },
