@@ -11,6 +11,7 @@ import { PACK_GOAL_SKILLS } from "./skills-pack-goals";
 import { PACK_MARKETING_SKILLS } from "./skills-pack-marketing";
 import { PACK_QUALITY_SKILLS } from "./skills-pack-quality";
 import { PACK_SECURITY_PAYMENTS_SKILLS } from "./skills-pack-security-payments";
+import IMPORTED from "@/data/imported-skills.json";
 
 /**
  * The skills library an agent gets when it connects Tact.
@@ -37,7 +38,34 @@ export interface Skill {
   steps: string[];
   check: string;
   tools: string[];
-  source: "playbook" | "layout_pattern" | "section";
+  source: "playbook" | "layout_pattern" | "section" | "imported";
+  /** Job kinds the skill fits, for imported skills. */
+  kinds?: string[];
+  /** Where an imported skill came from: repo, file, license and a link. See THIRD_PARTY.md. */
+  origin?: SkillOrigin;
+}
+
+export interface SkillOrigin {
+  repo: string;
+  path: string;
+  license: string;
+  url: string;
+}
+
+interface ImportedSkill {
+  id: string;
+  category: string;
+  title: string;
+  when: string;
+  steps: string[];
+  check: string;
+  kinds: string[];
+  origin: SkillOrigin;
+}
+
+/** Skills copied, with attribution, from permissively licensed repositories (scripts/import-skills.mjs). */
+function importedSkills(): Skill[] {
+  return (IMPORTED as ImportedSkill[]).map((skill) => ({ ...skill, tools: [], source: "imported" as const }));
 }
 
 function parseHandwritten(text: string): Skill[] {
@@ -132,7 +160,10 @@ export const SKILLS: readonly Skill[] = dedupe([
   ...parseHandwritten(PACK_QUALITY_SKILLS),
   ...parseHandwritten(PACK_SECURITY_PAYMENTS_SKILLS),
   ...patternSkills(),
+  ...importedSkills(),
 ]);
+
+export const IMPORTED_SKILL_COUNT = SKILLS.filter((skill) => skill.source === "imported").length;
 
 const BY_ID = new Map(SKILLS.map((skill) => [skill.id, skill]));
 
@@ -253,6 +284,25 @@ const VENDORS = new Set([
 
 const MIN_MATCH = 2.5;
 
+/** Imported skills rank a little below Tact's own on equal matches, until outcomes say otherwise. */
+const IMPORTED_WEIGHT = 0.7;
+
+/** Each skill's words, worked out once: search runs on every start over thousands of skills. */
+const INDEX = new Map<string, { title: Set<string>; titleList: string[]; body: Set<string> }>();
+function indexOf(skill: Skill) {
+  let entry = INDEX.get(skill.id);
+  if (!entry) {
+    const titleList = tokens(skill.title);
+    entry = {
+      title: new Set(titleList),
+      titleList,
+      body: new Set(tokens(`${skill.when} ${skill.steps.join(" ")} ${skill.tools.join(" ")} ${skill.id} ${skill.category} ${(skill.kinds ?? []).join(" ")}`)),
+    };
+    INDEX.set(skill.id, entry);
+  }
+  return entry;
+}
+
 const ORDER = new Map(SKILLS.map((skill, index) => [skill.id, index]));
 
 export function searchSkills(
@@ -264,18 +314,18 @@ export function searchSkills(
   const ranked: RankedSkill[] = [];
   for (const skill of SKILLS) {
     if (options.category && skill.category !== options.category) continue;
-    const title = tokens(skill.title);
-    const body = tokens(`${skill.when} ${skill.steps.join(" ")} ${skill.tools.join(" ")} ${skill.id} ${skill.category}`);
+    const { title, titleList, body } = indexOf(skill);
     let score = 0;
     for (const { term, weight } of terms) {
-      if (title.includes(term)) score += 3 * weight;
-      else if (title.some((word) => word.startsWith(term) || term.startsWith(word))) score += 2 * weight;
-      if (body.includes(term)) score += weight;
+      if (title.has(term)) score += 3 * weight;
+      else if (titleList.some((word) => word.startsWith(term) || term.startsWith(word))) score += 2 * weight;
+      if (body.has(term)) score += weight;
     }
     if (terms.length > 0 && score === 0) continue;
     // A skill for one vendor fits a request that names it. "Deploy to
     // production" wants the general deploy check, not the Vercel one.
-    if (title.some((word) => VENDORS.has(word) && !terms.some(({ term }) => term === word))) score *= 0.7;
+    if (titleList.some((word) => VENDORS.has(word) && !terms.some(({ term }) => term === word))) score *= 0.7;
+    if (skill.source === "imported") score *= IMPORTED_WEIGHT;
     // Playbooks are the most general; prefer them on ties over per-section notes.
     if (skill.source === "playbook") score += 0.5;
     const stats = options.stats?.[skill.id];

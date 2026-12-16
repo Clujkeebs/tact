@@ -112,6 +112,11 @@ export interface Memory {
   last_seen?: string;
   /** Set when a run reported the problem fixed for good. A resolved lesson is not a trap until it comes back. */
   resolved_at?: string;
+  /** Lessons: how many finished runs it was shown on, and how many of those were verified done. */
+  shown?: number;
+  helped?: number;
+  /** Set when a fuller wording replaced the text. */
+  updated_at?: string;
 }
 
 export const RememberInput = z.object({
@@ -213,6 +218,56 @@ export function sameMemory(a: Pick<Memory, "kind" | "text">, b: Pick<Memory, "ki
   return shared / smaller >= 0.8;
 }
 
+const POLARITY = /\b(never|not|no|don'?t|avoid|stop|without|always|must|do)\b/g;
+/** "X is Y", "X = Y", "X: Y", "X means Y", "X uses Y": the part before is what the memory is about. */
+const ABOUT = /^(.{3,80}?)\s+(?:is|are|=|means|uses|use|runs on|lives at|lives in|goes to|costs|:)\s+(.+)$/i;
+
+/**
+ * True when a newer memory changes an older one about the same thing, so only
+ * the newer should stand: "Always X" against "Never X", "Port is 3000" against
+ * "Port is 4000", "Hosting is Vercel" against "Hosting is Railway".
+ */
+export function conflicts(older: Pick<Memory, "kind" | "text">, newer: Pick<Memory, "kind" | "text">): boolean {
+  if (older.kind !== newer.kind && !(INSTRUCTION_KINDS.has(older.kind) && INSTRUCTION_KINDS.has(newer.kind))) return false;
+  if (older.kind === "lesson" || older.kind === "design") return false;
+  const a = normalise(older.text);
+  const b = normalise(newer.text);
+  if (a === b) return false;
+  // Same instruction, opposite sign.
+  if (NEGATION.test(a) !== NEGATION.test(b)) {
+    const left = new Set(words(a.replace(POLARITY, " ")));
+    const right = new Set(words(b.replace(POLARITY, " ")));
+    if (Math.min(left.size, right.size) >= 1) {
+      let shared = 0;
+      for (const word of left) if (right.has(word)) shared += 1;
+      if (shared / Math.max(left.size, right.size) >= 0.75) return true;
+    }
+  }
+  // Same subject, a different value.
+  const x = ABOUT.exec(cleanText(older.text));
+  const y = ABOUT.exec(cleanText(newer.text));
+  if (x && y && normalise(x[1]) === normalise(y[1]) && normalise(x[2]) !== normalise(y[2])) {
+    // "Tact is an MCP server" and "Tact is profitable" are two facts, not a change: a one-word
+    // subject only counts with "=", ":" or "means", or for the stack ("Hosting is Railway").
+    const strict = /\s(?:=|:|means)\s/i.test(` ${cleanText(newer.text).slice(x[1].length)}`) || /^[^:=]+[:=]/.test(cleanText(newer.text));
+    if (strict || older.kind === "stack" || words(x[1]).length >= 2) return true;
+  }
+  // One number changed in the same sentence: "deploy on port 3000" against "deploy on port 4000".
+  const numbersA = a.match(/\d+/g) ?? [];
+  const numbersB = b.match(/\d+/g) ?? [];
+  if (numbersA.length > 0 && numbersA.length === numbersB.length && a.replace(/\d+/g, "#") === b.replace(/\d+/g, "#") && words(a).length >= 2) {
+    // "Fact 1", "Rule 2", "step 3": numbered items in a list, not one value that changed.
+    return !/\b(rule|step|item|part|phase|fact|number|no|point|check|task|issue|pr|ticket|day|week|chapter|section|page|line|version|v)\s*\d/.test(a);
+  }
+  return false;
+}
+
+/** The fuller of two wordings of the same memory: more words wins, then more characters. */
+export function fuller(a: string, b: string): string {
+  const count = (text: string) => normalise(text).split(" ").filter(Boolean).length;
+  return count(b) > count(a) || (count(b) === count(a) && b.length > a.length) ? b : a;
+}
+
 /** Every memory for an account, newest first. */
 export async function readMemories(store: Store, userId: string): Promise<Memory[]> {
   return read(store, userId);
@@ -272,8 +327,19 @@ export async function remember(
       ? undefined
       : memories.find((memory) => (memory.scope === input.scope || memory.scope === "global") && sameMemory(memory, input)));
   if (same) {
+    // The same thing said again, more fully: keep the fuller wording, never two copies.
+    if (same.kind === input.kind && same.scope === input.scope && fuller(same.text, input.text) !== same.text) {
+      same.text = input.text;
+      same.updated_at = (options.now ?? new Date()).toISOString();
+      await write(store, userId, memories);
+      return { saved: true, duplicate: true, updated: true, id: same.id, count: memories.length, limit, next: "Already known: kept your fuller wording. Carry on." };
+    }
     return { saved: true, duplicate: true, id: same.id, count: memories.length, limit, next: "Already known. Carry on." };
   }
+
+  // Newer wins: an older memory in the same place that this one changes is replaced, not kept beside it.
+  const superseded = memories.filter((memory) => memory.scope === input.scope && conflicts(memory, input));
+  for (const old of superseded) memories.splice(memories.indexOf(old), 1);
 
   if (!makeRoom(memories, limit)) {
     return { saved: false, duplicate: false, count: memories.length, limit, next: memoryFullNote(plan, limit, options.appUrl) };
@@ -295,9 +361,55 @@ export async function remember(
     id: memory.id,
     count: memories.length,
     limit,
-    next: "Saved. It will be in every future briefing. Keep working.",
+    ...(superseded.length > 0 ? { superseded: superseded.map((old) => ({ id: old.id, text: old.text })) } : {}),
+    next:
+      superseded.length > 0
+        ? `Saved, and it replaces ${superseded.length === 1 ? "an older memory" : `${superseded.length} older memories`} that said otherwise. Keep working.`
+        : "Saved. It will be in every future briefing. Keep working.",
   };
 }
+
+/** A lesson Tact recorded that was shown this many times without one verified run is dropped. */
+export const LESSON_PRUNE_AFTER = 6;
+
+/**
+ * After a finished run: every lesson it was shown counts one more showing, and
+ * one more help when the run was verified done. Lessons Tact recorded itself
+ * that keep being shown and never once came before a verified run are pruned:
+ * they cost tokens on every start and changed nothing. Known traps and what the
+ * user or agent chose to save are never pruned. Never throws.
+ */
+export async function creditLessons(store: Store, userId: string, ids: string[], verified: boolean): Promise<{ pruned: string[] }> {
+  if (ids.length === 0) return { pruned: [] };
+  try {
+    const memories = await read(store, userId);
+    const wanted = new Set(ids);
+    const pruned: string[] = [];
+    for (const memory of memories) {
+      if (!wanted.has(memory.id) || memory.kind !== "lesson") continue;
+      memory.shown = (memory.shown ?? 0) + 1;
+      if (verified) memory.helped = (memory.helped ?? 0) + 1;
+    }
+    const kept = memories.filter((memory) => {
+      const dead =
+        memory.kind === "lesson" &&
+        (memory.source === "run" || memory.source === "mission") &&
+        !isTrap(memory) &&
+        (memory.shown ?? 0) >= LESSON_PRUNE_AFTER &&
+        (memory.helped ?? 0) === 0;
+      if (dead) pruned.push(memory.text);
+      return !dead;
+    });
+    await write(store, userId, kept);
+    return { pruned };
+  } catch (error) {
+    console.warn("[tact] lessons not credited", error);
+    return { pruned: [] };
+  }
+}
+
+/** Lessons that came before verified runs first: (helped + 1) / (shown + 2), like skills. */
+export const lessonRate = (memory: Memory) => ((memory.helped ?? 0) + 1) / ((memory.shown ?? 0) + 2);
 
 /** Record a lesson from a failed or blocked mission step. Never throws: learning must not break the job. */
 export async function recordLesson(store: Store, userId: string, plan: Plan, text: string): Promise<boolean> {

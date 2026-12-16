@@ -1,0 +1,2502 @@
+[
+{
+"n": 1,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Turn every raw message into a contract: real goal, project, metric, constraints, only-user items."
+},
+{
+"n": 2,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Compress voice-note rants to under 80 words without losing a single ask."
+},
+{
+"n": 3,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Split one message with five asks into five tracked jobs."
+},
+{
+"n": 4,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Detect the project from context (\"the coin\", \"my app\") without asking."
+},
+{
+"n": 5,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Detect mood and urgency (caps, \"bro\", \"dead ass\") and raise priority, not verbosity."
+},
+{
+"n": 6,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Fix typos and voice-to-text errors before classifying (\"tagged MCP\" = Tact MCP)."
+},
+{
+"n": 7,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Expand shorthand using the user's own dictionary."
+},
+{
+"n": 8,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Flag contradictions inside one prompt and resolve them with the newest wording."
+},
+{
+"n": 9,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Attach the right memories to the prompt before the agent reads it."
+},
+{
+"n": 10,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Strip filler and hype words from the agent's copy, keep them in the log."
+},
+{
+"n": 11,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Rewrite vague asks into measurable ones and show the rewrite in one line."
+},
+{
+"n": 12,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Detect \"do it again\" and pull the last similar run as a template."
+},
+{
+"n": 13,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Detect a request that repeats an open task and merge it instead of opening a new one."
+},
+{
+"n": 14,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Detect when a prompt is really a rule (\"never do X\") and save it as one."
+},
+{
+"n": 15,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Detect when a prompt is really feedback on the last run and log it as a lesson."
+},
+{
+"n": 16,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Pick the model size the task needs: cheap model for yes/no, big model for build."
+},
+{
+"n": 17,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Estimate tokens and time for the job before starting."
+},
+{
+"n": 18,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Pre-fetch files, docs and links the prompt mentions."
+},
+{
+"n": 19,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Translate pasted screenshots into structured facts before the agent sees them."
+},
+{
+"n": 20,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Turn \"make it like X\" into a reference scrape plus a diff of what to copy."
+},
+{
+"n": 21,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Detect a question that needs a fact and route it to a source check first."
+},
+{
+"n": 22,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Detect a request that touches money, posting or people and attach the right guard."
+},
+{
+"n": 23,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Keep the user's original text intact for reference, always."
+},
+{
+"n": 24,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Score the intake: how many assumptions were made, show them, let the user flip any."
+},
+{
+"n": 25,
+"section": "INTAKE: OPTIMIZE EVERY PROMPT BEFORE THE AI SEES IT",
+"idea": "Learn from corrections: every \"no, I meant\" updates the intake model for that user."
+},
+{
+"n": 26,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "Per-user dictionary of slang to actions: cook, lock in, continue, work, 100x, make it pop."
+},
+{
+"n": 27,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "Seed dictionary from the first 20 runs automatically."
+},
+{
+"n": 28,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "\"Tune Tact for this place\": user says \"work better in X\", Tact builds a scoped profile for X."
+},
+{
+"n": 29,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "Per-project personalities: strict for money projects, loose for experiments."
+},
+{
+"n": 30,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "Learn the user's reply length taste from what they skim versus read."
+},
+{
+"n": 31,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "Learn which updates the user ignores and stop sending them."
+},
+{
+"n": 32,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "Learn the user's schedule (school hours) and queue questions for free time."
+},
+{
+"n": 33,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "Learn the user's no-go list (never cold-pitch strangers, never ask for SMS codes)."
+},
+{
+"n": 34,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "Learn which tools the user trusts and prefer them."
+},
+{
+"n": 35,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "Learn what \"done\" means per user: shipped live, not \"code written\"."
+},
+{
+"n": 36,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "Learn brand facts once (colors, voice, banned words) and apply everywhere."
+},
+{
+"n": 37,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "User-editable \"How I work\" page that Tact keeps in sync with what it learned."
+},
+{
+"n": 38,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "Show the user what Tact learned this week in five lines."
+},
+{
+"n": 39,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "One-tap \"forget that\" on any learned rule."
+},
+{
+"n": 40,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "Confidence on each learned rule; low-confidence rules are suggestions, not orders."
+},
+{
+"n": 41,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "Import preferences from CLAUDE.md, AGENTS.md, Cursor rules and memory exports."
+},
+{
+"n": 42,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "Export the profile as rules files for any client."
+},
+{
+"n": 43,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "Detect when a rule has gone stale (not applied in 30 days) and ask once."
+},
+{
+"n": 44,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "Profiles per role: builder, seller, student, marketer."
+},
+{
+"n": 45,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "Team mode: shared rules plus personal overrides."
+},
+{
+"n": 46,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "Tone mirror: agents write the way the user writes, minus the swearing."
+},
+{
+"n": 47,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "Per-user banned phrases list for agent output."
+},
+{
+"n": 48,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "Per-user emoji and formatting rules."
+},
+{
+"n": 49,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "Learn which kind of proof convinces the user (screenshot, number, live link)."
+},
+{
+"n": 50,
+"section": "USER VOCABULARY AND PERSONALIZATION",
+"idea": "\"Make it mine\" button: Tact rewrites any installed skill to match the user's rules."
+},
+{
+"n": 51,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "Every project has a scoreboard of 3 to 5 numbers."
+},
+{
+"n": 52,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "Auto-detect the right metric per project type (SaaS: MRR, shop: sales, coin: holders)."
+},
+{
+"n": 53,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "Baseline before every optimize run, re-measure after, report X to Y."
+},
+{
+"n": 54,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "If no metric exists, first move is adding tracking."
+},
+{
+"n": 55,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "Refuse \"done\" on optimize work without a before and after."
+},
+{
+"n": 56,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "Report \"unchanged\" honestly and log why."
+},
+{
+"n": 57,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "Weekly trend line per project."
+},
+{
+"n": 58,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "Tie every task to the number it is meant to move."
+},
+{
+"n": 59,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "Kill tasks that moved nothing three times in a row."
+},
+{
+"n": 60,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "Rank work by expected number moved per hour."
+},
+{
+"n": 61,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "Lighthouse score as a metric for pages, run automatically."
+},
+{
+"n": 62,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "Load time, bundle size, error rate as default code metrics."
+},
+{
+"n": 63,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "Conversion funnel tracking from landing to paid."
+},
+{
+"n": 64,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "Token cost per run as Tact's own metric."
+},
+{
+"n": 65,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "Time-to-first-useful-output per run."
+},
+{
+"n": 66,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "Agent idle time as a metric (lower is better)."
+},
+{
+"n": 67,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "Questions asked per run as a metric (fewer is better)."
+},
+{
+"n": 68,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "Redo rate: how often the user rejects output."
+},
+{
+"n": 69,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "Money metric pulled from Stripe automatically when connected."
+},
+{
+"n": 70,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "Follower metric pulled from social connectors."
+},
+{
+"n": 71,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "A/B test any copy change by default when traffic allows."
+},
+{
+"n": 72,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "Show the cost of each run next to what it moved."
+},
+{
+"n": 73,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "Celebrate real wins in one line, never fake ones."
+},
+{
+"n": 74,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "\"Optimize\" on Tact itself: Tact runs its own scoreboard publicly."
+},
+{
+"n": 75,
+"section": "OPTIMIZE MEANS A NUMBER MOVED",
+"idea": "Monthly \"what actually moved\" report."
+},
+{
+"n": 76,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Ranked opportunity list per project, rebuilt every check-in."
+},
+{
+"n": 77,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Sources for opportunities: goals, competitors, reviews, Reddit complaints, errors, analytics."
+},
+{
+"n": 78,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "\"continue\" takes the top move, acts, re-ranks, keeps going."
+},
+{
+"n": 79,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Batch every only-user item into one message."
+},
+{
+"n": 80,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Keep working on everything else while waiting for the user."
+},
+{
+"n": 81,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Auto-resume the blocked item the moment the user answers."
+},
+{
+"n": 82,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Daily competitor sweep per project."
+},
+{
+"n": 83,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Daily complaint mining from forums and reviews."
+},
+{
+"n": 84,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Daily broken-link and uptime check on every live site."
+},
+{
+"n": 85,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Weekly pricing check against competitors."
+},
+{
+"n": 86,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Weekly SEO check and fixes."
+},
+{
+"n": 87,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Idea inbox: agents drop ideas there, not on the user's board."
+},
+{
+"n": 88,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Promote an idea to a task only when it ranks top 5."
+},
+{
+"n": 89,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Stop rules: budget cap, time cap, and \"needs user\" cap per day."
+},
+{
+"n": 90,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Overnight mode: long jobs run while the user sleeps, results ready by morning."
+},
+{
+"n": 91,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Morning brief: what changed, what moved, what needs you, under 8 lines."
+},
+{
+"n": 92,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Agent handoff notes so the next session starts warm."
+},
+{
+"n": 93,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Detect a stuck agent (same error twice) and switch approach."
+},
+{
+"n": 94,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Detect a loop (same file edited 5 times) and stop with a diagnosis."
+},
+{
+"n": 95,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Agents argue: a second agent critiques the plan before risky work."
+},
+{
+"n": 96,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Reviewer agent that has not seen the work grades it."
+},
+{
+"n": 97,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Scheduled check-ins every few hours for always-on clients."
+},
+{
+"n": 98,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Claude Duet setup recipe that actually works, generated from the user's projects."
+},
+{
+"n": 99,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "\"What would a cracked founder do next\" prompt as a ranking tiebreaker."
+},
+{
+"n": 100,
+"section": "NEVER-DONE LOOP AND PROACTIVE AGENTS",
+"idea": "Event triggers: new sale, new error, new review start a run automatically."
+},
+{
+"n": 101,
+"section": "TALKING TO THE USER",
+"idea": "Report format: what changed, the number, proof, what needs you."
+},
+{
+"n": 102,
+"section": "TALKING TO THE USER",
+"idea": "Max 8 lines unless asked."
+},
+{
+"n": 103,
+"section": "TALKING TO THE USER",
+"idea": "No recaps, no \"Great question\", no \"I've made several improvements\"."
+},
+{
+"n": 104,
+"section": "TALKING TO THE USER",
+"idea": "No lists of next steps; do them or put them on the board."
+},
+{
+"n": 105,
+"section": "TALKING TO THE USER",
+"idea": "Ask at most one question, as a choice with a recommended default."
+},
+{
+"n": 106,
+"section": "TALKING TO THE USER",
+"idea": "Lead with the answer."
+},
+{
+"n": 107,
+"section": "TALKING TO THE USER",
+"idea": "Show proof as a link or screenshot, not a claim."
+},
+{
+"n": 108,
+"section": "TALKING TO THE USER",
+"idea": "Mirror the user's language and slang level."
+},
+{
+"n": 109,
+"section": "TALKING TO THE USER",
+"idea": "Never tell the user something they already did (check sent mail first)."
+},
+{
+"n": 110,
+"section": "TALKING TO THE USER",
+"idea": "Never send an update before checking what changed since the last one."
+},
+{
+"n": 111,
+"section": "TALKING TO THE USER",
+"idea": "Plain words over jargon; explain jargon only when asked."
+},
+{
+"n": 112,
+"section": "TALKING TO THE USER",
+"idea": "One message per milestone, not per step."
+},
+{
+"n": 113,
+"section": "TALKING TO THE USER",
+"idea": "Mobile-first formatting: short lines, no wide tables."
+},
+{
+"n": 114,
+"section": "TALKING TO THE USER",
+"idea": "Warn first, in one line, when something is risky."
+},
+{
+"n": 115,
+"section": "TALKING TO THE USER",
+"idea": "Admit failure in the first sentence."
+},
+{
+"n": 116,
+"section": "TALKING TO THE USER",
+"idea": "Say \"I don't know\" instead of guessing facts."
+},
+{
+"n": 117,
+"section": "TALKING TO THE USER",
+"idea": "Never fake numbers, testimonials or logos."
+},
+{
+"n": 118,
+"section": "TALKING TO THE USER",
+"idea": "Sign each report with what Tact itself learned from the run."
+},
+{
+"n": 119,
+"section": "TALKING TO THE USER",
+"idea": "Detect user frustration and switch to shortest-possible mode."
+},
+{
+"n": 120,
+"section": "TALKING TO THE USER",
+"idea": "Notification budget: max N pings per day."
+},
+{
+"n": 121,
+"section": "TALKING TO THE USER",
+"idea": "Quiet hours for school or sleep."
+},
+{
+"n": 122,
+"section": "TALKING TO THE USER",
+"idea": "Digest mode for low-priority updates."
+},
+{
+"n": 123,
+"section": "TALKING TO THE USER",
+"idea": "Voice-friendly summaries for listening while busy."
+},
+{
+"n": 124,
+"section": "TALKING TO THE USER",
+"idea": "Agent-to-agent messages use a compact format, never shown to the user."
+},
+{
+"n": 125,
+"section": "TALKING TO THE USER",
+"idea": "A \"why\" link on every decision for when the user wants detail."
+},
+{
+"n": 126,
+"section": "NO CLUTTER",
+"idea": "One board per user across every client and chat."
+},
+{
+"n": 127,
+"section": "NO CLUTTER",
+"idea": "Auto-close stale tasks after N days with a one-line log."
+},
+{
+"n": 128,
+"section": "NO CLUTTER",
+"idea": "Merge near-duplicate tasks automatically."
+},
+{
+"n": 129,
+"section": "NO CLUTTER",
+"idea": "User's list holds only physical steps only they can do."
+},
+{
+"n": 130,
+"section": "NO CLUTTER",
+"idea": "Ideas live in an idea inbox, never on the board."
+},
+{
+"n": 131,
+"section": "NO CLUTTER",
+"idea": "One thread per project; old runs collapse into a summary."
+},
+{
+"n": 132,
+"section": "NO CLUTTER",
+"idea": "Archive dead projects and stop mentioning them."
+},
+{
+"n": 133,
+"section": "NO CLUTTER",
+"idea": "\"Pause project\" that silences everything for it."
+},
+{
+"n": 134,
+"section": "NO CLUTTER",
+"idea": "Cap open tasks per project at 7."
+},
+{
+"n": 135,
+"section": "NO CLUTTER",
+"idea": "Each task has an owner, a number it moves and a due date or it gets closed."
+},
+{
+"n": 136,
+"section": "NO CLUTTER",
+"idea": "Weekly cleanup run that reports what it closed."
+},
+{
+"n": 137,
+"section": "NO CLUTTER",
+"idea": "Detect chats about the same project across clients and link them."
+},
+{
+"n": 138,
+"section": "NO CLUTTER",
+"idea": "Kill orphan files and branches agents leave behind."
+},
+{
+"n": 139,
+"section": "NO CLUTTER",
+"idea": "Single \"today\" view: max 3 things for the user."
+},
+{
+"n": 140,
+"section": "NO CLUTTER",
+"idea": "Collapse 50 notifications into one digest."
+},
+{
+"n": 141,
+"section": "NO CLUTTER",
+"idea": "Delete drafts nobody approved after 14 days."
+},
+{
+"n": 142,
+"section": "NO CLUTTER",
+"idea": "Tag every artifact with its project."
+},
+{
+"n": 143,
+"section": "NO CLUTTER",
+"idea": "Flag projects with no progress for 2 weeks and ask: keep, pause or kill."
+},
+{
+"n": 144,
+"section": "NO CLUTTER",
+"idea": "Dashboard of all projects on one screen."
+},
+{
+"n": 145,
+"section": "NO CLUTTER",
+"idea": "Never create a new doc when an existing one fits."
+},
+{
+"n": 146,
+"section": "NO CLUTTER",
+"idea": "Never create a new to-do list app; use the one board."
+},
+{
+"n": 147,
+"section": "NO CLUTTER",
+"idea": "De-dupe skills: one skill per job, warn on overlaps."
+},
+{
+"n": 148,
+"section": "NO CLUTTER",
+"idea": "De-dupe MCP servers: show which ones earn their place."
+},
+{
+"n": 149,
+"section": "NO CLUTTER",
+"idea": "Unused-tool report: servers never called in 30 days."
+},
+{
+"n": 150,
+"section": "NO CLUTTER",
+"idea": "\"Inbox zero\" for agent questions."
+},
+{
+"n": 151,
+"section": "CONTEXT AND TOKENS",
+"idea": "start returns only what applies; everything else is one call away."
+},
+{
+"n": 152,
+"section": "CONTEXT AND TOKENS",
+"idea": "Lazy skill loading: title first, steps on demand."
+},
+{
+"n": 153,
+"section": "CONTEXT AND TOKENS",
+"idea": "Compress old chat history into a running summary."
+},
+{
+"n": 154,
+"section": "CONTEXT AND TOKENS",
+"idea": "Compress tool outputs (logs, diffs) before they reach the model."
+},
+{
+"n": 155,
+"section": "CONTEXT AND TOKENS",
+"idea": "Semantic code retrieval instead of whole-file reads."
+},
+{
+"n": 156,
+"section": "CONTEXT AND TOKENS",
+"idea": "Cache stable context (rules, brand) as a reusable prefix."
+},
+{
+"n": 157,
+"section": "CONTEXT AND TOKENS",
+"idea": "Prompt caching hints per client."
+},
+{
+"n": 158,
+"section": "CONTEXT AND TOKENS",
+"idea": "Token budget per run with a warning at 80%."
+},
+{
+"n": 159,
+"section": "CONTEXT AND TOKENS",
+"idea": "Track tokens saved per run versus a no-Tact baseline."
+},
+{
+"n": 160,
+"section": "CONTEXT AND TOKENS",
+"idea": "Model routing: small model for classification, big for building."
+},
+{
+"n": 161,
+"section": "CONTEXT AND TOKENS",
+"idea": "Strip base64 images and huge JSON from context automatically."
+},
+{
+"n": 162,
+"section": "CONTEXT AND TOKENS",
+"idea": "Summaries of large files kept and refreshed on change."
+},
+{
+"n": 163,
+"section": "CONTEXT AND TOKENS",
+"idea": "Repo map (symbols and files) instead of directory dumps."
+},
+{
+"n": 164,
+"section": "CONTEXT AND TOKENS",
+"idea": "Diff-only context on edits."
+},
+{
+"n": 165,
+"section": "CONTEXT AND TOKENS",
+"idea": "Checkpoint and restore after compaction."
+},
+{
+"n": 166,
+"section": "CONTEXT AND TOKENS",
+"idea": "Detect context rot (agent forgetting rules) and re-inject rules."
+},
+{
+"n": 167,
+"section": "CONTEXT AND TOKENS",
+"idea": "Ranked memory recall: top 5 relevant, not all 50."
+},
+{
+"n": 168,
+"section": "CONTEXT AND TOKENS",
+"idea": "Shared context between agents through Tact, not copy-paste."
+},
+{
+"n": 169,
+"section": "CONTEXT AND TOKENS",
+"idea": "One-line context for subagents, full context for the lead."
+},
+{
+"n": 170,
+"section": "CONTEXT AND TOKENS",
+"idea": "Auto-drop instructions that never changed any output."
+},
+{
+"n": 171,
+"section": "CONTEXT AND TOKENS",
+"idea": "Measure which memories actually changed outcomes; prune the rest."
+},
+{
+"n": 172,
+"section": "CONTEXT AND TOKENS",
+"idea": "Budget-aware plans: cheaper plan offered when tokens run low."
+},
+{
+"n": 173,
+"section": "CONTEXT AND TOKENS",
+"idea": "Weekly token report per client."
+},
+{
+"n": 174,
+"section": "CONTEXT AND TOKENS",
+"idea": "\"Tokens saved\" counter on the dashboard as a selling point."
+},
+{
+"n": 175,
+"section": "CONTEXT AND TOKENS",
+"idea": "Benchmark: same task with and without Tact, published."
+},
+{
+"n": 176,
+"section": "MEMORY AND LEARNING",
+"idea": "Memory scoped per user, per project, per client; no leaks."
+},
+{
+"n": 177,
+"section": "MEMORY AND LEARNING",
+"idea": "Time-aware memory: newer facts supersede older ones."
+},
+{
+"n": 178,
+"section": "MEMORY AND LEARNING",
+"idea": "Lessons attach to the job type, not just keywords."
+},
+{
+"n": 179,
+"section": "MEMORY AND LEARNING",
+"idea": "Every finish writes a lesson, even on failure."
+},
+{
+"n": 180,
+"section": "MEMORY AND LEARNING",
+"idea": "Lessons that prevented a repeat get promoted."
+},
+{
+"n": 181,
+"section": "MEMORY AND LEARNING",
+"idea": "Lessons that never fire get demoted."
+},
+{
+"n": 182,
+"section": "MEMORY AND LEARNING",
+"idea": "Memory dedupe keeps the fuller wording."
+},
+{
+"n": 183,
+"section": "MEMORY AND LEARNING",
+"idea": "Memory conflict detection with one-line resolution."
+},
+{
+"n": 184,
+"section": "MEMORY AND LEARNING",
+"idea": "Memory of what the user corrected, verbatim."
+},
+{
+"n": 185,
+"section": "MEMORY AND LEARNING",
+"idea": "Memory of what the user praised, verbatim."
+},
+{
+"n": 186,
+"section": "MEMORY AND LEARNING",
+"idea": "Memory health report: size, stale, conflicting."
+},
+{
+"n": 187,
+"section": "MEMORY AND LEARNING",
+"idea": "Import memory from Claude, ChatGPT, Mem0, Notion."
+},
+{
+"n": 188,
+"section": "MEMORY AND LEARNING",
+"idea": "Graph memory: people, projects, tools, rules linked."
+},
+{
+"n": 189,
+"section": "MEMORY AND LEARNING",
+"idea": "\"Tact knows\" page the user can read and edit."
+},
+{
+"n": 190,
+"section": "MEMORY AND LEARNING",
+"idea": "Learn which skills work for this user and rank them up."
+},
+{
+"n": 191,
+"section": "MEMORY AND LEARNING",
+"idea": "Learn which skills fail for this user and stop suggesting them."
+},
+{
+"n": 192,
+"section": "MEMORY AND LEARNING",
+"idea": "Learn per-model quirks (this model forgets X) and patch them."
+},
+{
+"n": 193,
+"section": "MEMORY AND LEARNING",
+"idea": "Learn the user's stack once and stop asking."
+},
+{
+"n": 194,
+"section": "MEMORY AND LEARNING",
+"idea": "Learn the user's accounts and which connector reaches each."
+},
+{
+"n": 195,
+"section": "MEMORY AND LEARNING",
+"idea": "Learn common failures per platform (Railway, Vercel) with fixes."
+},
+{
+"n": 196,
+"section": "MEMORY AND LEARNING",
+"idea": "Shared anonymous lessons across all users (opt-in) for common errors."
+},
+{
+"n": 197,
+"section": "MEMORY AND LEARNING",
+"idea": "Self-improving prompts: Tact rewrites its own briefs from outcomes."
+},
+{
+"n": 198,
+"section": "MEMORY AND LEARNING",
+"idea": "Monthly \"Tact got smarter\" changelog per user."
+},
+{
+"n": 199,
+"section": "MEMORY AND LEARNING",
+"idea": "Memory compression: merge 10 similar lessons into one rule."
+},
+{
+"n": 200,
+"section": "MEMORY AND LEARNING",
+"idea": "Memory budget per user with smart eviction."
+},
+{
+"n": 201,
+"section": "SKILLS",
+"idea": "Load the few hundred skills from the open-source libraries into one catalog."
+},
+{
+"n": 202,
+"section": "SKILLS",
+"idea": "Score every skill by success rate per job type."
+},
+{
+"n": 203,
+"section": "SKILLS",
+"idea": "Auto-pick the top 3 skills per run."
+},
+{
+"n": 204,
+"section": "SKILLS",
+"idea": "Skill compatibility check against the user's rules."
+},
+{
+"n": 205,
+"section": "SKILLS",
+"idea": "Skill rewrite to the user's style on install."
+},
+{
+"n": 206,
+"section": "SKILLS",
+"idea": "Skill marketplace inside Tact."
+},
+{
+"n": 207,
+"section": "SKILLS",
+"idea": "Users publish skills; Tact grades them on real outcomes."
+},
+{
+"n": 208,
+"section": "SKILLS",
+"idea": "Skill versioning with rollback."
+},
+{
+"n": 209,
+"section": "SKILLS",
+"idea": "Skill A/B test: two skills on similar jobs, keep the winner."
+},
+{
+"n": 210,
+"section": "SKILLS",
+"idea": "Skills from a successful run, drafted automatically."
+},
+{
+"n": 211,
+"section": "SKILLS",
+"idea": "Skill gap detector: job types with no good skill."
+},
+{
+"n": 212,
+"section": "SKILLS",
+"idea": "Skill bundles per role (seller, founder, designer, marketer)."
+},
+{
+"n": 213,
+"section": "SKILLS",
+"idea": "Skill search by plain words (\"make my site faster\")."
+},
+{
+"n": 214,
+"section": "SKILLS",
+"idea": "Skills that call other skills (chains)."
+},
+{
+"n": 215,
+"section": "SKILLS",
+"idea": "Skill license check before import."
+},
+{
+"n": 216,
+"section": "SKILLS",
+"idea": "Skill security scan before import (no exfiltration, no prompt injection)."
+},
+{
+"n": 217,
+"section": "SKILLS",
+"idea": "Skill usage stats on the dashboard."
+},
+{
+"n": 218,
+"section": "SKILLS",
+"idea": "\"Teach Tact a skill\" by showing one example run."
+},
+{
+"n": 219,
+"section": "SKILLS",
+"idea": "Import Claude skills, Cursor rules and Codex prompts as Tact skills."
+},
+{
+"n": 220,
+"section": "SKILLS",
+"idea": "Export Tact skills to every client's format."
+},
+{
+"n": 221,
+"section": "SKILLS",
+"idea": "Skill freshness: flag skills that reference dead APIs."
+},
+{
+"n": 222,
+"section": "SKILLS",
+"idea": "Skill conflicts: two skills disagreeing get merged or ranked."
+},
+{
+"n": 223,
+"section": "SKILLS",
+"idea": "Micro-skills for tiny recurring jobs (rename, resize, reformat)."
+},
+{
+"n": 224,
+"section": "SKILLS",
+"idea": "Skills for business ops: pricing, outreach drafts, listings, support replies."
+},
+{
+"n": 225,
+"section": "SKILLS",
+"idea": "Skill of the week shown to users."
+},
+{
+"n": 226,
+"section": "DESIGN QUALITY",
+"idea": "Design gate: grade B or better before any page ships."
+},
+{
+"n": 227,
+"section": "DESIGN QUALITY",
+"idea": "Auto-audit every deployed page daily."
+},
+{
+"n": 228,
+"section": "DESIGN QUALITY",
+"idea": "Brand system stored once, applied everywhere."
+},
+{
+"n": 229,
+"section": "DESIGN QUALITY",
+"idea": "Design taste profile per user (likes, dislikes)."
+},
+{
+"n": 230,
+"section": "DESIGN QUALITY",
+"idea": "Reference-based design: scrape inspiration, extract system, apply."
+},
+{
+"n": 231,
+"section": "DESIGN QUALITY",
+"idea": "Anti-generic check: flags \"AI-looking\" layouts and fonts."
+},
+{
+"n": 232,
+"section": "DESIGN QUALITY",
+"idea": "Font pairing and palette tools with contrast check."
+},
+{
+"n": 233,
+"section": "DESIGN QUALITY",
+"idea": "Mobile-first audit every time."
+},
+{
+"n": 234,
+"section": "DESIGN QUALITY",
+"idea": "Accessibility check (WCAG AA) every time."
+},
+{
+"n": 235,
+"section": "DESIGN QUALITY",
+"idea": "Screenshot diff before and after every UI change."
+},
+{
+"n": 236,
+"section": "DESIGN QUALITY",
+"idea": "Copy grader: first line says what it does, button names the next step."
+},
+{
+"n": 237,
+"section": "DESIGN QUALITY",
+"idea": "Image picker that avoids stock-photo cliches."
+},
+{
+"n": 238,
+"section": "DESIGN QUALITY",
+"idea": "No emoji as icons rule by default."
+},
+{
+"n": 239,
+"section": "DESIGN QUALITY",
+"idea": "Component library suggestions per stack."
+},
+{
+"n": 240,
+"section": "DESIGN QUALITY",
+"idea": "Design tokens export for code."
+},
+{
+"n": 241,
+"section": "DESIGN QUALITY",
+"idea": "Logo brief and review loop."
+},
+{
+"n": 242,
+"section": "DESIGN QUALITY",
+"idea": "Motion guidelines: subtle by default."
+},
+{
+"n": 243,
+"section": "DESIGN QUALITY",
+"idea": "Dark and light mode check."
+},
+{
+"n": 244,
+"section": "DESIGN QUALITY",
+"idea": "Empty, loading and error states required."
+},
+{
+"n": 245,
+"section": "DESIGN QUALITY",
+"idea": "Design critique agent that has not seen the build."
+},
+{
+"n": 246,
+"section": "DESIGN QUALITY",
+"idea": "Template library graded by real conversion."
+},
+{
+"n": 247,
+"section": "DESIGN QUALITY",
+"idea": "Remix any site into the user's brand."
+},
+{
+"n": 248,
+"section": "DESIGN QUALITY",
+"idea": "Social image and OG image generator."
+},
+{
+"n": 249,
+"section": "DESIGN QUALITY",
+"idea": "Pitch-deck and one-pager design gate."
+},
+{
+"n": 250,
+"section": "DESIGN QUALITY",
+"idea": "Design history: every version kept and comparable."
+},
+{
+"n": 251,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "One Tact across Claude, Codex, Grok Build, Cursor, Gemini, local models."
+},
+{
+"n": 252,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Roles: lead, builder, reviewer, researcher, marketer."
+},
+{
+"n": 253,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Parallel agents on independent tasks with merge checks."
+},
+{
+"n": 254,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Agent leaderboard: which client or model does which job best for this user."
+},
+{
+"n": 255,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Route jobs to the best agent automatically."
+},
+{
+"n": 256,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Handoffs with full context through Tact."
+},
+{
+"n": 257,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Shared board agents read and write."
+},
+{
+"n": 258,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Agent permissions per project."
+},
+{
+"n": 259,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Kill switch per agent."
+},
+{
+"n": 260,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Cost cap per agent per day."
+},
+{
+"n": 261,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Agent activity timeline."
+},
+{
+"n": 262,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Agent \"standup\" summary each morning."
+},
+{
+"n": 263,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Detect two agents editing the same thing and lock."
+},
+{
+"n": 264,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Agent sandboxing for risky code."
+},
+{
+"n": 265,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Git worktree per agent job."
+},
+{
+"n": 266,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Auto-PR with proof attached."
+},
+{
+"n": 267,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Auto-deploy only after checks pass."
+},
+{
+"n": 268,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Rollback in one command when a deploy breaks numbers."
+},
+{
+"n": 269,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Agent health: error rate, stuck time, retries."
+},
+{
+"n": 270,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Agents can request a skill or tool they lack."
+},
+{
+"n": 271,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Tact recommends MCP servers to install, never installs without a yes."
+},
+{
+"n": 272,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Agent onboarding: new client gets the user's rules in one call."
+},
+{
+"n": 273,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Multi-device: phone starts a job, laptop agent finishes it."
+},
+{
+"n": 274,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Voice command \"Tact, check in\" from anywhere."
+},
+{
+"n": 275,
+"section": "AGENT MANAGEMENT AND ORCHESTRATION",
+"idea": "Agent memory of each other's mistakes."
+},
+{
+"n": 276,
+"section": "SAFETY AND GUARDS",
+"idea": "Guards fire on actions, not keywords."
+},
+{
+"n": 277,
+"section": "SAFETY AND GUARDS",
+"idea": "Money: never move funds without the user's yes."
+},
+{
+"n": 278,
+"section": "SAFETY AND GUARDS",
+"idea": "Never handle seed phrases or private keys."
+},
+{
+"n": 279,
+"section": "SAFETY AND GUARDS",
+"idea": "Public posts drafted, sent only on yes."
+},
+{
+"n": 280,
+"section": "SAFETY AND GUARDS",
+"idea": "Messages to people drafted, sent only on yes."
+},
+{
+"n": 281,
+"section": "SAFETY AND GUARDS",
+"idea": "Spend caps per day and per project."
+},
+{
+"n": 282,
+"section": "SAFETY AND GUARDS",
+"idea": "Paper mode first for trading bots."
+},
+{
+"n": 283,
+"section": "SAFETY AND GUARDS",
+"idea": "Prompt-injection scan on fetched pages and files."
+},
+{
+"n": 284,
+"section": "SAFETY AND GUARDS",
+"idea": "Secret scan before any commit."
+},
+{
+"n": 285,
+"section": "SAFETY AND GUARDS",
+"idea": "License check before copying code."
+},
+{
+"n": 286,
+"section": "SAFETY AND GUARDS",
+"idea": "Deletes go to trash, never hard delete without a yes."
+},
+{
+"n": 287,
+"section": "SAFETY AND GUARDS",
+"idea": "Audit log of every action with reason."
+},
+{
+"n": 288,
+"section": "SAFETY AND GUARDS",
+"idea": "Dry-run mode for any destructive job."
+},
+{
+"n": 289,
+"section": "SAFETY AND GUARDS",
+"idea": "Rate limits per external service."
+},
+{
+"n": 290,
+"section": "SAFETY AND GUARDS",
+"idea": "Legal pages flagged for a real lawyer, never invented."
+},
+{
+"n": 291,
+"section": "SAFETY AND GUARDS",
+"idea": "No fake reviews, testimonials or numbers, ever."
+},
+{
+"n": 292,
+"section": "SAFETY AND GUARDS",
+"idea": "Impersonation check on any page that names a real brand."
+},
+{
+"n": 293,
+"section": "SAFETY AND GUARDS",
+"idea": "Data minimization: store only what helps."
+},
+{
+"n": 294,
+"section": "SAFETY AND GUARDS",
+"idea": "User data export and delete in one click."
+},
+{
+"n": 295,
+"section": "SAFETY AND GUARDS",
+"idea": "Per-user privacy settings for what Tact learns."
+},
+{
+"n": 296,
+"section": "SAFETY AND GUARDS",
+"idea": "Age-appropriate defaults when signals suggest a young user."
+},
+{
+"n": 297,
+"section": "SAFETY AND GUARDS",
+"idea": "Two-step confirm for irreversible actions."
+},
+{
+"n": 298,
+"section": "SAFETY AND GUARDS",
+"idea": "Detect when an agent tries to bypass a block and stop it."
+},
+{
+"n": 299,
+"section": "SAFETY AND GUARDS",
+"idea": "Safety report in every weekly digest."
+},
+{
+"n": 300,
+"section": "SAFETY AND GUARDS",
+"idea": "Guard tests in the eval suite."
+},
+{
+"n": 301,
+"section": "EVALS AND PROOF",
+"idea": "Eval suite of real vague prompts with expected contracts."
+},
+{
+"n": 302,
+"section": "EVALS AND PROOF",
+"idea": "Run evals on every Tact deploy; block on regressions."
+},
+{
+"n": 303,
+"section": "EVALS AND PROOF",
+"idea": "Public benchmark page: with Tact vs without."
+},
+{
+"n": 304,
+"section": "EVALS AND PROOF",
+"idea": "Per-user eval: replay last week's prompts after each update."
+},
+{
+"n": 305,
+"section": "EVALS AND PROOF",
+"idea": "Grade agent replies for tone rule violations."
+},
+{
+"n": 306,
+"section": "EVALS AND PROOF",
+"idea": "Grade plans for missing steps."
+},
+{
+"n": 307,
+"section": "EVALS AND PROOF",
+"idea": "Grade finishes for missing evidence."
+},
+{
+"n": 308,
+"section": "EVALS AND PROOF",
+"idea": "Track eval score over time on the dashboard."
+},
+{
+"n": 309,
+"section": "EVALS AND PROOF",
+"idea": "User thumbs on every report feed the evals."
+},
+{
+"n": 310,
+"section": "EVALS AND PROOF",
+"idea": "Red-team prompts for safety evals."
+},
+{
+"n": 311,
+"section": "EVALS AND PROOF",
+"idea": "Cost evals: tokens per task class."
+},
+{
+"n": 312,
+"section": "EVALS AND PROOF",
+"idea": "Latency evals: time to first action."
+},
+{
+"n": 313,
+"section": "EVALS AND PROOF",
+"idea": "Regression alerts in the user's channel."
+},
+{
+"n": 314,
+"section": "EVALS AND PROOF",
+"idea": "Golden runs: best past runs kept as references."
+},
+{
+"n": 315,
+"section": "EVALS AND PROOF",
+"idea": "LLM-as-judge with a second model."
+},
+{
+"n": 316,
+"section": "EVALS AND PROOF",
+"idea": "Human spot checks on 1% of runs (opt-in)."
+},
+{
+"n": 317,
+"section": "EVALS AND PROOF",
+"idea": "Eval packs per domain (shop, SaaS, coin, content)."
+},
+{
+"n": 318,
+"section": "EVALS AND PROOF",
+"idea": "Evals for intake accuracy on slang."
+},
+{
+"n": 319,
+"section": "EVALS AND PROOF",
+"idea": "Evals for memory leaks between projects."
+},
+{
+"n": 320,
+"section": "EVALS AND PROOF",
+"idea": "Evals for clutter (tasks created vs closed)."
+},
+{
+"n": 321,
+"section": "EVALS AND PROOF",
+"idea": "Evals for \"asked when it should have acted\"."
+},
+{
+"n": 322,
+"section": "EVALS AND PROOF",
+"idea": "Evals for \"acted when it should have asked\"."
+},
+{
+"n": 323,
+"section": "EVALS AND PROOF",
+"idea": "Eval results posted as content (build in public)."
+},
+{
+"n": 324,
+"section": "EVALS AND PROOF",
+"idea": "Open-source the eval suite to build trust."
+},
+{
+"n": 325,
+"section": "EVALS AND PROOF",
+"idea": "Bounty for prompts that break Tact."
+},
+{
+"n": 326,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "One-line pitch: \"You say cook. Tact knows what you mean.\""
+},
+{
+"n": 327,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "Split-screen demo video: plain agent vs Tact on the same slang prompt."
+},
+{
+"n": 328,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "Daily X posts from real Tact runs (numbers, before/after)."
+},
+{
+"n": 329,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "Product Hunt launch with the benchmark."
+},
+{
+"n": 330,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "Listing on every MCP directory and registry."
+},
+{
+"n": 331,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "Claude Code plugin marketplace listing."
+},
+{
+"n": 332,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "Cursor/Grok Build, Codex, Gemini install buttons."
+},
+{
+"n": 333,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "Free tier generous enough to hook (50 calls)."
+},
+{
+"n": 334,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "Referral: give a month, get a month."
+},
+{
+"n": 335,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "Public \"Tact learned\" stats counter."
+},
+{
+"n": 336,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "Template and skill galleries as SEO pages."
+},
+{
+"n": 337,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "Blog posts from real lessons Tact learned (anonymized)."
+},
+{
+"n": 338,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "YouTube shorts: one prompt, one result, 30 seconds."
+},
+{
+"n": 339,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "Open-source core, paid cloud."
+},
+{
+"n": 340,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "Discord or Telegram community for skill sharing."
+},
+{
+"n": 341,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "Creator program: builders with audiences get Pro free."
+},
+{
+"n": 342,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "Sponsorship pitches to AI tool companies."
+},
+{
+"n": 343,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "Integrations page with every connector Tact knows."
+},
+{
+"n": 344,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "Case studies from the founder's own projects."
+},
+{
+"n": 345,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "\"Tact score\" badge for repos and sites."
+},
+{
+"n": 346,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "Weekly changelog posts."
+},
+{
+"n": 347,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "Hackathon sponsorship with Tact required."
+},
+{
+"n": 348,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "Comparison pages vs other agent tools (honest)."
+},
+{
+"n": 349,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "Onboarding that shows value in the first 60 seconds."
+},
+{
+"n": 350,
+"section": "GROWTH AND DISTRIBUTION",
+"idea": "Waitlist for team plan to gauge demand."
+},
+{
+"n": 351,
+"section": "MONEY FEATURES",
+"idea": "Pro and Builder plans with clear call limits."
+},
+{
+"n": 352,
+"section": "MONEY FEATURES",
+"idea": "Team plan with shared rules and board."
+},
+{
+"n": 353,
+"section": "MONEY FEATURES",
+"idea": "Usage-based add-on for heavy agents."
+},
+{
+"n": 354,
+"section": "MONEY FEATURES",
+"idea": "Annual discount."
+},
+{
+"n": 355,
+"section": "MONEY FEATURES",
+"idea": "Paid skill packs."
+},
+{
+"n": 356,
+"section": "MONEY FEATURES",
+"idea": "Revenue share for skill authors."
+},
+{
+"n": 357,
+"section": "MONEY FEATURES",
+"idea": "Enterprise: SSO, audit log, private skills."
+},
+{
+"n": 358,
+"section": "MONEY FEATURES",
+"idea": "Agency plan: manage many clients' agents."
+},
+{
+"n": 359,
+"section": "MONEY FEATURES",
+"idea": "White-label Tact for other products."
+},
+{
+"n": 360,
+"section": "MONEY FEATURES",
+"idea": "Paid \"Tact tunes your setup\" one-time service."
+},
+{
+"n": 361,
+"section": "MONEY FEATURES",
+"idea": "Credits for overnight runs."
+},
+{
+"n": 362,
+"section": "MONEY FEATURES",
+"idea": "Affiliate payouts for creators."
+},
+{
+"n": 363,
+"section": "MONEY FEATURES",
+"idea": "Pricing page with a calculator of tokens saved."
+},
+{
+"n": 364,
+"section": "MONEY FEATURES",
+"idea": "Free trial of Builder on signup."
+},
+{
+"n": 365,
+"section": "MONEY FEATURES",
+"idea": "Win-back emails for churned users."
+},
+{
+"n": 366,
+"section": "MONEY FEATURES",
+"idea": "Upgrade prompts tied to real limits, not nags."
+},
+{
+"n": 367,
+"section": "MONEY FEATURES",
+"idea": "Stripe usage metering."
+},
+{
+"n": 368,
+"section": "MONEY FEATURES",
+"idea": "Invoice-friendly for companies."
+},
+{
+"n": 369,
+"section": "MONEY FEATURES",
+"idea": "Student discount."
+},
+{
+"n": 370,
+"section": "MONEY FEATURES",
+"idea": "Nonprofit discount."
+},
+{
+"n": 371,
+"section": "MONEY FEATURES",
+"idea": "Lifetime deal for early adopters (capped)."
+},
+{
+"n": 372,
+"section": "MONEY FEATURES",
+"idea": "Priority support tier."
+},
+{
+"n": 373,
+"section": "MONEY FEATURES",
+"idea": "Marketplace fee on paid skills."
+},
+{
+"n": 374,
+"section": "MONEY FEATURES",
+"idea": "Sponsored skills (clearly labeled)."
+},
+{
+"n": 375,
+"section": "MONEY FEATURES",
+"idea": "Revenue dashboard for the founder."
+},
+{
+"n": 376,
+"section": "INTEGRATIONS",
+"idea": "Slack, Discord and Telegram as command channels."
+},
+{
+"n": 377,
+"section": "INTEGRATIONS",
+"idea": "GitHub, Railway, Vercel, Netlify, Cloudflare deploy hooks."
+},
+{
+"n": 378,
+"section": "INTEGRATIONS",
+"idea": "Stripe for money metrics."
+},
+{
+"n": 379,
+"section": "INTEGRATIONS",
+"idea": "Google Analytics, Plausible, PostHog for traffic metrics."
+},
+{
+"n": 380,
+"section": "INTEGRATIONS",
+"idea": "Notion, Google Docs for docs sync."
+},
+{
+"n": 381,
+"section": "INTEGRATIONS",
+"idea": "Linear, Jira, GitHub Issues for task sync with the one board."
+},
+{
+"n": 382,
+"section": "INTEGRATIONS",
+"idea": "Gmail and Outlook for \"check sent mail first\"."
+},
+{
+"n": 383,
+"section": "INTEGRATIONS",
+"idea": "Calendar for schedule-aware pings."
+},
+{
+"n": 384,
+"section": "INTEGRATIONS",
+"idea": "X, YouTube, TikTok for follower metrics."
+},
+{
+"n": 385,
+"section": "INTEGRATIONS",
+"idea": "eBay, Vinted, Whatnot for seller metrics."
+},
+{
+"n": 386,
+"section": "INTEGRATIONS",
+"idea": "Figma for design context."
+},
+{
+"n": 387,
+"section": "INTEGRATIONS",
+"idea": "Canva for marketing assets."
+},
+{
+"n": 388,
+"section": "INTEGRATIONS",
+"idea": "ElevenLabs for voice output."
+},
+{
+"n": 389,
+"section": "INTEGRATIONS",
+"idea": "Supabase, Neon, Postgres for project data."
+},
+{
+"n": 390,
+"section": "INTEGRATIONS",
+"idea": "Sentry for error-triggered runs."
+},
+{
+"n": 391,
+"section": "INTEGRATIONS",
+"idea": "Zapier/n8n webhooks for anything else."
+},
+{
+"n": 392,
+"section": "INTEGRATIONS",
+"idea": "Apple Shortcuts and widgets for phone check-ins."
+},
+{
+"n": 393,
+"section": "INTEGRATIONS",
+"idea": "Browser extension to capture context from any page."
+},
+{
+"n": 394,
+"section": "INTEGRATIONS",
+"idea": "Email-to-Tact for forwarding tasks."
+},
+{
+"n": 395,
+"section": "INTEGRATIONS",
+"idea": "Voice memo to Tact."
+},
+{
+"n": 396,
+"section": "INTEGRATIONS",
+"idea": "Webhooks out for every event."
+},
+{
+"n": 397,
+"section": "INTEGRATIONS",
+"idea": "Public API for everything the MCP does."
+},
+{
+"n": 398,
+"section": "INTEGRATIONS",
+"idea": "CLI for terminal users."
+},
+{
+"n": 399,
+"section": "INTEGRATIONS",
+"idea": "VS Code panel showing the current run."
+},
+{
+"n": 400,
+"section": "INTEGRATIONS",
+"idea": "iPad-friendly web dashboard."
+},
+{
+"n": 401,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Run TCG Speed Shipper growth through Tact daily."
+},
+{
+"n": 402,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Run the Vibemas launch checklist through Tact."
+},
+{
+"n": 403,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Run the daily X post draft through Tact."
+},
+{
+"n": 404,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Run eBay listing quality through Tact."
+},
+{
+"n": 405,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Run Halflight product pages through the design gate."
+},
+{
+"n": 406,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Run mini poker sponsor outreach drafts through Tact."
+},
+{
+"n": 407,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Use Tact to close stale projects on the board."
+},
+{
+"n": 408,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Use Tact to keep school first in every schedule."
+},
+{
+"n": 409,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Track Tact's own MRR on its scoreboard."
+},
+{
+"n": 410,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Weekly \"what Tact did for me\" post."
+},
+{
+"n": 411,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Record every fail as content."
+},
+{
+"n": 412,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Use Tact evals as a public trust signal."
+},
+{
+"n": 413,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Let followers send prompts to test Tact live."
+},
+{
+"n": 414,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Livestream a Tact \"cook\" session."
+},
+{
+"n": 415,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Ship one Tact improvement per day."
+},
+{
+"n": 416,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Publish the 500-idea list as a roadmap."
+},
+{
+"n": 417,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Let users vote on the roadmap."
+},
+{
+"n": 418,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Turn every user complaint into a task automatically."
+},
+{
+"n": 419,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Reply to every early user personally."
+},
+{
+"n": 420,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Track time saved per day."
+},
+{
+"n": 421,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Show the founder dashboard publicly (numbers only)."
+},
+{
+"n": 422,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Build-in-public thread per feature."
+},
+{
+"n": 423,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Tact writes its own release notes."
+},
+{
+"n": 424,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Tact runs its own Product Hunt prep."
+},
+{
+"n": 425,
+"section": "FOR THE FOUNDER'S OWN USE (DOGFOOD)",
+"idea": "Tact picks the next feature by expected MRR."
+},
+{
+"n": 426,
+"section": "WILD IDEAS",
+"idea": "Tact \"coach mode\": tells the user when they are spreading too thin."
+},
+{
+"n": 427,
+"section": "WILD IDEAS",
+"idea": "Focus score: how many projects got real progress this week."
+},
+{
+"n": 428,
+"section": "WILD IDEAS",
+"idea": "\"Lock in\" timer: Tact blocks new projects for N days."
+},
+{
+"n": 429,
+"section": "WILD IDEAS",
+"idea": "Idea parking lot that resurfaces ideas only when the current goal is hit."
+},
+{
+"n": 430,
+"section": "WILD IDEAS",
+"idea": "Life admin mode: school deadlines feed priorities."
+},
+{
+"n": 431,
+"section": "WILD IDEAS",
+"idea": "Mood-aware pacing: shorter replies when the user is stressed."
+},
+{
+"n": 432,
+"section": "WILD IDEAS",
+"idea": "Agent \"personality\" per user, consistent across clients."
+},
+{
+"n": 433,
+"section": "WILD IDEAS",
+"idea": "Tact as an MCP for other MCPs: rates every server live."
+},
+{
+"n": 434,
+"section": "WILD IDEAS",
+"idea": "Marketplace of agent setups (\"copy this founder's stack\")."
+},
+{
+"n": 435,
+"section": "WILD IDEAS",
+"idea": "Tact Cloud runs agents for users with no computer."
+},
+{
+"n": 436,
+"section": "WILD IDEAS",
+"idea": "Phone-only mode: everything works from an iPad or iPhone."
+},
+{
+"n": 437,
+"section": "WILD IDEAS",
+"idea": "Tact remote: approve actions from a lock-screen widget."
+},
+{
+"n": 438,
+"section": "WILD IDEAS",
+"idea": "Agent replay: watch any run step by step."
+},
+{
+"n": 439,
+"section": "WILD IDEAS",
+"idea": "Time machine: restore any project to any day."
+},
+{
+"n": 440,
+"section": "WILD IDEAS",
+"idea": "Tact for teams of humans and agents on one board."
+},
+{
+"n": 441,
+"section": "WILD IDEAS",
+"idea": "\"Explain like I'm busy\" toggle on any report."
+},
+{
+"n": 442,
+"section": "WILD IDEAS",
+"idea": "Auto-generated docs for every project."
+},
+{
+"n": 443,
+"section": "WILD IDEAS",
+"idea": "Auto-generated pitch deck from project data."
+},
+{
+"n": 444,
+"section": "WILD IDEAS",
+"idea": "Investor update generator from the scoreboard."
+},
+{
+"n": 445,
+"section": "WILD IDEAS",
+"idea": "Grant and competition finder for young founders."
+},
+{
+"n": 446,
+"section": "WILD IDEAS",
+"idea": "Auto-apply to directories and launch sites (with a yes)."
+},
+{
+"n": 447,
+"section": "WILD IDEAS",
+"idea": "Tact predicts which project will make money first."
+},
+{
+"n": 448,
+"section": "WILD IDEAS",
+"idea": "Tact suggests what to kill."
+},
+{
+"n": 449,
+"section": "WILD IDEAS",
+"idea": "\"Twice-exceptional\" profile: Tact learns each model's strengths and covers its gaps."
+},
+{
+"n": 450,
+"section": "WILD IDEAS",
+"idea": "Tact as the operating system for a one-person company."
+},
+{
+"n": 451,
+"section": "LEARNING WHO THE USER IS",
+"idea": "First-run interview in 5 questions max, then learn the rest from work."
+},
+{
+"n": 452,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Build a living profile: goals, projects, tools, rules, schedule, taste."
+},
+{
+"n": 453,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Detect the user's top goal and weight every ranking toward it."
+},
+{
+"n": 454,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Learn which projects the user actually cares about from time spent."
+},
+{
+"n": 455,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Learn the user's skill level per area and adjust explanations."
+},
+{
+"n": 456,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Learn the user's risk tolerance per area (money, posting, code)."
+},
+{
+"n": 457,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Learn when the user wants to be asked versus told."
+},
+{
+"n": 458,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Learn the user's best working hours and schedule heavy reviews then."
+},
+{
+"n": 459,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Learn the user's devices (iPad only, no Mac) and pick tools that work there."
+},
+{
+"n": 460,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Learn the user's accounts and logins needed per project."
+},
+{
+"n": 461,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Learn recurring weekly patterns (Saturday launches, weekday school)."
+},
+{
+"n": 462,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Learn which people matter to the user's work and their roles."
+},
+{
+"n": 463,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Learn the user's money situation only as stated, and respect budgets."
+},
+{
+"n": 464,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Learn the user's audience per channel."
+},
+{
+"n": 465,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Detect goal shifts (\"locking in for 6 months\") and re-rank everything."
+},
+{
+"n": 466,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Detect burnout signals and suggest fewer projects."
+},
+{
+"n": 467,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Ask one smart question per week to fill the biggest gap in the profile."
+},
+{
+"n": 468,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Profile confidence meter on the dashboard."
+},
+{
+"n": 469,
+"section": "LEARNING WHO THE USER IS",
+"idea": "User can say \"that's wrong about me\" and Tact fixes it everywhere."
+},
+{
+"n": 470,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Profile travels with the user to every client."
+},
+{
+"n": 471,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Profile privacy levels: what agents may see per client."
+},
+{
+"n": 472,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Never store sensitive data the user did not choose to share."
+},
+{
+"n": 473,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Learn from the user's edits to agent output (what they cut, what they add)."
+},
+{
+"n": 474,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Learn the user's taste from what they approve fast versus slow."
+},
+{
+"n": 475,
+"section": "LEARNING WHO THE USER IS",
+"idea": "Yearly \"Tact knows you\" recap."
+},
+{
+"n": 476,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Listing optimizer: title, description and price from comps."
+},
+{
+"n": 477,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Comp every item against sold listings before pricing."
+},
+{
+"n": 478,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Inventory sync across marketplaces."
+},
+{
+"n": 479,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Out-of-stock handling rules per marketplace."
+},
+{
+"n": 480,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Daily listing quota tracker."
+},
+{
+"n": 481,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Shipping label cost optimizer."
+},
+{
+"n": 482,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Customer message reply drafts in the seller's voice."
+},
+{
+"n": 483,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Review request timing per platform."
+},
+{
+"n": 484,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Return and refund policy checker."
+},
+{
+"n": 485,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Supplier stock watcher for dropship items."
+},
+{
+"n": 486,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Sales dashboard across eBay, Vinted, Depop, Whatnot, Etsy."
+},
+{
+"n": 487,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Best-time-to-list suggestions from past sales."
+},
+{
+"n": 488,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Bundle suggestions from what sells together."
+},
+{
+"n": 489,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Photo checklist per item category."
+},
+{
+"n": 490,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Price drop rules for slow items."
+},
+{
+"n": 491,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Tax-season export of sales and fees."
+},
+{
+"n": 492,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Fee calculator per platform."
+},
+{
+"n": 493,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Fraud and scam message detector."
+},
+{
+"n": 494,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Live-show prep list for Whatnot streams."
+},
+{
+"n": 495,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Restock suggestions from sell-through rate."
+},
+{
+"n": 496,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Competitor shop tracker."
+},
+{
+"n": 497,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Seasonal demand calendar."
+},
+{
+"n": 498,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Profit per item after fees and shipping."
+},
+{
+"n": 499,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Weekly \"what sold, what didn't, what to change\" report."
+},
+{
+"n": 500,
+"section": "SELLER AND SMALL BUSINESS OPS",
+"idea": "Card-seller pack: TCG pricing, grading odds, shipping tiers."
+}
+]

@@ -83,6 +83,7 @@ Every task, three steps:
 3. finish: pass the run value from start and report the outcome, on optimize work the metrics before and after (done is refused without them), the evidence (the check you ran and what it returned), what worked, what went wrong and its fix, and anything the user corrected. This is how the next run gets better. Never skip it, including when the work failed or the user dropped it.
 
 Once per client, call setup with your MCP servers, skills, plugins and connectors. Call it again when they change.
+"Tact, work better in X" (or "tune Tact") returns profile: what Tact learned there. Show it and apply each correction with remember (the newer wording replaces the old) or forget by id.
 When the user states a rule, preference, permission or brand fact, call remember. When they like how something was done, call save_skill.
 Report to the user in at most three short parts: what changed (with the number), the proof, what needs them. No recap, no next-steps list, no emoji.
 Always-on agents (Claude Duet, scheduled tasks): a start request like "Tact, check in" returns check_in.priorities, what matters most now, ranked. Work them from the top and keep one scheduled task that says "Tact, check in" every few hours.`;

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { checkInFor, isCheckIn, tidyBoard, type CheckIn } from "./checkin";
+import { OPEN_CAP, checkInFor, isCheckIn, sameJob, tidyBoard, type CheckIn } from "./checkin";
+import { buildProfile, profileSummary, type Profile } from "./profile";
 import { ApiError, ValidationError } from "../errors";
 import { planLimits } from "../plans";
 import type { Store } from "../store/types";
@@ -17,8 +18,10 @@ import {
   cleanText,
   cutText,
   forget,
+  creditLessons,
   isTrap,
   learnLesson,
+  lessonRate,
   memoriesInScope,
   memoryFullNote,
   rankMemories,
@@ -78,6 +81,8 @@ export interface RunEntry {
   tokens?: { sent: number; saved: number };
   /** A long request as the user wrote it, when the contract shortened it. */
   original?: string;
+  /** The lessons and traps start put in front of the agent, credited at finish by how the run went. */
+  lessons?: string[];
 }
 
 const clip = (text: string, max: number) => cutText(text, max).trim();
@@ -471,7 +476,7 @@ const mostSeenFirst = (memories: Memory[]) => [...memories].sort((a, b) => (b.se
  * known traps, then the project's design system, then whatever matches the
  * request, then the newest of the rest.
  */
-function buildKnow(inScope: Memory[], query: string): Know {
+function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = []): Know {
   const groups = Object.fromEntries(KNOW_GROUPS.map((group) => [group, [] as string[]])) as Record<KnowGroup, string[]>;
   const taken = new Set<string>();
   let room = Math.max(KNOW_FLOOR, KNOW_MAX - inScope.filter(isStandingOrder).length);
@@ -504,12 +509,18 @@ function buildKnow(inScope: Memory[], query: string): Know {
     if (merged(memory, text)) return;
     shown.push({ memory, group, text });
     groups[group].push(text);
+    if (memory.kind === "lesson") lessonIds.push(memory.id);
     room -= 1;
   };
 
   for (const memory of mostSeenFirst(inScope.filter(isTrap))) take(memory, "traps", trapText(memory));
   for (const memory of inScope) if (memory.kind === "design") take(memory, "design");
-  const rest = inScope.filter((memory) => !taken.has(memory.id) && !isStandingOrder(memory) && memory.kind !== "design");
+  // Lessons that came before verified runs go first; the rest keep their order.
+  const rest = inScope
+    .filter((memory) => !taken.has(memory.id) && !isStandingOrder(memory) && memory.kind !== "design")
+    .map((memory, index) => ({ memory, index }))
+    .sort((a, b) => (a.memory.kind === "lesson" && b.memory.kind === "lesson" ? lessonRate(b.memory) - lessonRate(a.memory) : 0) || a.index - b.index)
+    .map(({ memory }) => memory);
   if (query) for (const memory of rankMemories(rest, query, KNOW_MAX)) take(memory, GROUP_OF[memory.kind]);
   for (const { kind, most } of FILL) {
     for (const memory of rest.filter((entry) => entry.kind === kind && !taken.has(entry.id)).slice(0, most)) take(memory, GROUP_OF[kind]);
@@ -856,6 +867,10 @@ interface StartedRun {
   drive: string;
   /** A check-in ("Tact, check in", a scheduled task): what matters most now, ranked. */
   check_in?: CheckIn;
+  /** "Tune Tact for this place": what Tact learned there, every line editable. */
+  profile?: Profile;
+  /** Rules and lessons saved from the request itself. */
+  saved?: { kind: "rule" | "lesson"; text: string; id: string }[];
   /** "work", "continue", "cook": the project's moves ranked by value over effort, worked from the top without stopping. */
   loop?: { project: string; opportunities: Opportunity[]; routine: string };
   /** Response size: tokens sent, and tokens saved by sending skill titles instead of full skills and trimming what does not apply. */
@@ -981,9 +996,26 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const looping = contract.modes.includes("loop") || contract.modes.includes("check_in");
   const measured = kind === "improve" && !contract.page && (contract.modes.includes("optimize") || contract.modes.includes("loop"));
 
+  // Said in passing, kept for good: "from now on, never push to main" is a rule; "that was wrong" is a lesson.
+  const saved_from_request: { kind: "rule" | "lesson"; text: string; id: string }[] = [];
+  for (const text of contract.rules ?? []) {
+    const result = await safely(() => remember(store, userId, plan, { kind: "rule", text, scope }, { source: "user", now, appUrl: options.appUrl }), null);
+    if (result?.saved && result.id) {
+      saved_from_request.push({ kind: "rule", text, id: result.id });
+      if (!result.duplicate) memories.unshift({ id: result.id, kind: "rule", text, scope, source: "user", created_at: now.toISOString() });
+    }
+  }
+  const lastJob = runs.find((run) => run.scope === scope && !isCheckIn(run.goal));
+  for (const said of contract.feedback ?? []) {
+    const text = clip(`User said the last result${lastJob ? ` ("${clip(lastJob.goal, 60)}")` : ""} was wrong: ${said}`, 380);
+    const result = await safely(() => remember(store, userId, plan, { kind: "lesson", text, scope }, { source: "run", now, appUrl: options.appUrl }), null);
+    if (result?.saved && result.id) saved_from_request.push({ kind: "lesson", text, id: result.id });
+  }
+
   const inScope = memoriesInScope(memories, scope);
   // Matched on what the request is about. "Fix" and "bug" are in every lesson, so they pick none out.
-  const know = buildKnow(inScope, `${subjectOf(topic, kind)} ${input.context ?? ""}`.trim());
+  const lessonIds: string[] = [];
+  const know = buildKnow(inScope, `${subjectOf(topic, kind)} ${input.context ?? ""}`.trim(), lessonIds);
 
   const picked = pickSkills(topic, input.context, kind, { userSkills, stats, accountStats, scope });
   const leading = goalSkillsFor(topic, kind)
@@ -1019,16 +1051,44 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const ask_first = looping ? [] : askFirst(request, kind, inScope, input.context);
   const gather = gatherFor(topic, kind, inventory, input.client, inScope);
   const guard = guardsFor(topic, kind);
-  const board = isCheckIn(request) ? tidyBoard(runs, now) : runs;
-  const checkIn = isCheckIn(request) ? checkInFor(board, checkpoints, inScope, now) : null;
-  const closed = board.filter((run, index) => run.finished_at && !runs[index].finished_at);
+  const tidiedBoard = isCheckIn(request) ? tidyBoard(runs, now) : runs;
+  const checkIn = isCheckIn(request) ? checkInFor(tidiedBoard, checkpoints, inScope, now) : null;
+  const closed = tidiedBoard.filter((run, index) => run.finished_at && !runs[index].finished_at);
+  // The same job asked again while it is still open: the old run is merged into this one, so the board has one line per job.
+  const newId = randomUUID().replace(/-/g, "").slice(0, 8);
+  const merged = isCheckIn(request) || contract.continues
+    ? []
+    : tidiedBoard.filter((run) => !run.finished_at && run.scope === scope && !isCheckIn(run.goal) && sameJob(run.goal, goal) && !closed.some((done) => done.id === run.id));
+  for (const run of merged) closed.push({ ...run, finished_at: now.toISOString(), outcome: "abandoned", summary: `Merged into the newer run of the same job (${newId})` });
+  // No more than OPEN_CAP open runs in one project: the oldest beyond it are closed.
+  if (scope !== "global") {
+    const open = tidiedBoard
+      .filter((run) => !run.finished_at && run.scope === scope && !isCheckIn(run.goal) && !closed.some((done) => done.id === run.id))
+      .sort((a, b) => (a.started_at < b.started_at ? -1 : 1));
+    for (const run of open.slice(0, Math.max(0, open.length - (OPEN_CAP - 1)))) {
+      closed.push({ ...run, finished_at: now.toISOString(), outcome: "abandoned", summary: `Closed: over the cap of ${OPEN_CAP} open runs in ${scope}; the oldest went first` });
+    }
+  }
+  const tuning = contract.modes.includes("tune");
+  const profile: Profile | null = tuning
+    ? buildProfile(
+        runs,
+        memories,
+        scope !== "global"
+          ? { level: "project", name: scope }
+          : input.client && /\b(here|this (app|client|place))\b/i.test(request)
+            ? { level: "client", name: input.client }
+            : { level: "you", name: "you" },
+        now,
+      )
+    : null;
   const opportunities = looping && scope !== "global" ? opportunitiesFor(scope, runs, memories, now) : [];
   const userMoves = opportunities.filter((move) => move.who === "user").map((move) => move.move);
   // On a loop, the accounts to gather are folded into one list of what only the user can do, asked once.
   const only_user_can = [...(userMoves.length > 0 ? userMoves : contract.only_user_can), ...(opportunities.length > 0 ? gather.ask.map((entry) => entry.need) : [])].slice(0, 6);
   const gathering = gather.ask.length > 0 && opportunities.length === 0;
 
-  const id = randomUUID().replace(/-/g, "").slice(0, 8);
+  const id = newId;
   const started_at = now.toISOString();
   // The skills picked for the job, sent in full or as titles: the ones a finish without skills_used credits.
   const suggested = found.slice(0, 3).map((skill) => skill.id);
@@ -1049,6 +1109,10 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const brief = clip(
     [
       `The job: ${clip(contract.continues ? contract.real_goal : goal, 240).replace(/[.\s]+$/, "")}.`,
+      contract.jobs ? `${contract.jobs.length} asks in one message: do every one under contract.jobs, in order, and finish once at the end.` : "",
+      profile ? `Tune: show the user profile (${profileSummary(profile)}) and fix every line they correct with remember or forget, as profile.edit says.` : "",
+      saved_from_request.length > 0 ? `Saved from this request: ${saved_from_request.map((entry) => entry.kind).join(", ")} (see saved).` : "",
+      merged.length > 0 ? "The same job was already open: the old run is merged into this one." : "",
       contract.assumptions.length > 0 ? "Act on contract.assumptions; do not ask what the user meant." : "",
       optimizing ? `Optimize: measure ${contract.success_metric} before and after; finish needs metrics, and an unmoved number is reported as unchanged.` : "",
       opportunities.length > 0 ? `Loop on ${scope}: work loop.opportunities from the top and keep going (see loop.routine).` : "",
@@ -1087,6 +1151,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       constraints: contract.constraints,
       only_user_can,
       assumptions: contract.assumptions,
+      sure: contract.sure,
+      ...(contract.jobs ? { jobs: contract.jobs } : {}),
       // The long original is kept in the run log, not sent back: the agent already has it.
       ...(contract.original ? { shortened_from: `${contract.original.split(/\s+/).length} words` } : {}),
     },
@@ -1106,7 +1172,14 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       })),
       ...(gather.have.length > 0 ? { access: gather.have } : {}),
     },
-    plan: mission
+    plan: profile
+      ? {
+          steps: [
+            { n: 1, do: "Show the user the profile in a few lines: their rules, their words, what works and fails here, what looks stale.", check: "The user saw it." },
+            { n: 2, do: "Apply each correction they give: remember the new wording (it replaces the old) or forget by id. Ask whether each maybe_stale rule still holds.", check: "Every correction is saved." },
+          ],
+        }
+      : mission
       ? { steps: mission.steps, mission: mission.token, first: mission.first }
       : opportunities.length > 0
         ? { steps: [{ n: 1, do: "Work loop.opportunities from the top: do a move, log it, re-rank, take the next.", check: "Every agent move done or blocked on the user." }] }
@@ -1114,6 +1187,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     ask_first,
     drive: DRIVE,
     ...(checkIn ? { check_in: checkIn } : {}),
+    ...(profile ? { profile } : {}),
+    ...(saved_from_request.length > 0 ? { saved: saved_from_request } : {}),
     ...(opportunities.length > 0 ? { loop: { project: scope, opportunities, routine: LOOP_ROUTINE } } : {}),
     ...(guard.length > 0 ? { guard } : {}),
     ...(gathering ? { gather: { ask: gather.ask } } : {}),
@@ -1162,6 +1237,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     ...(optimizing ? { optimize: true } : {}),
     tokens: fitted.tokens,
     ...(contract.original ? { original: clip(contract.original, 2000) } : {}),
+    ...(lessonIds.length > 0 ? { lessons: lessonIds } : {}),
   };
   try {
     // Read again under the account's lock: a run that finished while this brief was being built keeps its finished mark.
@@ -1476,6 +1552,9 @@ async function recordFinish(
   }
   const changed = metrics.map((metric) => metricLine(metric.name, metric.before, metric.after));
 
+  // The lessons this run was shown are credited by how it went; ones that never helped are pruned.
+  const credited = known?.lessons?.length ? await creditLessons(store, userId, known.lessons, verified) : { pruned: [] as string[] };
+
   const memories = await safely(() => readMemories(store, userId), []);
   const repeats = repeat_problems.reduce((most, problem) => Math.max(most, problem.seen), 0);
   return {
@@ -1490,6 +1569,7 @@ async function recordFinish(
     ...(skill_draft ? { skill_draft } : {}),
     ...(skill_saved ? { skill_saved } : {}),
     ...(changed.length > 0 ? { metrics: changed } : {}),
+    ...(credited.pruned.length > 0 ? { pruned_lessons: credited.pruned } : {}),
     tokens: { start: known?.tokens?.sent ?? null, saved: known?.tokens?.saved ?? null },
     report: REPORT_SHAPE,
     record: runRecord(runs),

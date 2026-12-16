@@ -199,6 +199,8 @@ export interface AnySkill {
   steps: string[];
   check: string;
   tools: string[];
+  /** For a skill imported from another repository: where it came from and its license. */
+  origin?: { repo: string; license: string; url: string };
 }
 
 export interface RankedAnySkill {
@@ -237,7 +239,17 @@ export function getAnySkill(id: string, userSkills: UserSkill[] = []): AnySkill 
   if (own) return asAnySkill(own);
   const builtIn = getSkill(id);
   if (!builtIn) return null;
-  return { id: builtIn.id, source: "tact", category: builtIn.category, title: builtIn.title, when: builtIn.when, steps: builtIn.steps, check: builtIn.check, tools: builtIn.tools };
+  return {
+    id: builtIn.id,
+    source: "tact",
+    category: builtIn.category,
+    title: builtIn.title,
+    when: builtIn.when,
+    steps: builtIn.steps,
+    check: builtIn.check,
+    tools: builtIn.tools,
+    ...(builtIn.origin ? { origin: { repo: builtIn.origin.repo, license: builtIn.origin.license, url: builtIn.origin.url } } : {}),
+  };
 }
 
 export interface SearchAllOptions {
@@ -275,6 +287,7 @@ export function searchAllSkills(query: string, options: SearchAllOptions = {}): 
             steps: entry.skill.steps,
             check: entry.skill.check,
             tools: entry.skill.tools,
+            ...(entry.skill.origin ? { origin: { repo: entry.skill.origin.repo, license: entry.skill.origin.license, url: entry.skill.origin.url } } : {}),
           },
           score: entry.score,
           success_rate: entry.success_rate,

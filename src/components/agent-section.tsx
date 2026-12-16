@@ -17,6 +17,7 @@ import {
   learnedLabel,
   runOutcome,
   runRecordLine,
+  tokensSavedLine,
   setupCounts,
   setupRows,
   skillsByUse,
@@ -154,7 +155,9 @@ export function AgentSection({
       <Part
         title="Recent runs"
         about={
-          runs.length === 0 ? "Newest first." : `${runRecordLine(runRecord(runs))}. Your plan keeps the last ${countOf(limits.agent.runHistory, "run")}.`
+          runs.length === 0
+            ? "Newest first."
+            : `${runRecordLine(runRecord(runs))}. ${tokensSavedLine(runs) ? `${tokensSavedLine(runs)}. ` : ""}Your plan keeps the last ${countOf(limits.agent.runHistory, "run")}.`
         }
       >
         {runs.length === 0 ? (

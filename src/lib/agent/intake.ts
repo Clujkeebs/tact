@@ -19,8 +19,9 @@
 import { checkInFor, isCheckIn } from "./checkin";
 import type { Memory } from "./memory";
 import { classifyGoal, type MissionKind } from "./mission";
+import { isTune } from "./profile";
 
-export const MODES = ["loop", "lock_in", "optimize", "quick", "design", "check_in"] as const;
+export const MODES = ["loop", "lock_in", "optimize", "quick", "design", "check_in", "tune"] as const;
 export type Mode = (typeof MODES)[number];
 
 interface Word {
@@ -222,6 +223,14 @@ export interface Contract {
   assumptions: string[];
   /** The request as written, kept when the contract had to shorten it. */
   original?: string;
+  /** Several asks in one message, as a job list. */
+  jobs?: string[];
+  /** Standing instructions said inside the request; start saves them as rules. */
+  rules?: string[];
+  /** The user saying the last result was wrong; start keeps it as a lesson. */
+  feedback?: string[];
+  /** How sure intake is of its reading: high with nothing assumed, low when it had to guess the job or the project. */
+  sure: "high" | "medium" | "low";
   /** The request carried no job of its own ("work", "continue"): run the project's opportunity list. */
   continues?: { goal: string; kind: string };
   /** Page work: optimize runs on audit_page; anything else on the project's key number. */
@@ -236,16 +245,84 @@ export interface IntakeContext {
   now: Date;
 }
 
+/**
+ * Voice typing hears "Tact" as "tac", "tack", "tagged" or "tax": read those as Tact
+ * where they stand for it (at the start, or before "mcp"), and say so once.
+ */
+const VOICE: { heard: RegExp; as: string }[] = [
+  { heard: /\b(?:tagged|tac|tack|tak|tax|tacked|tact's)\s*(?:m\.?\s?c\.?\s?p|mcp|empty|n c p)\b/g, as: "tact mcp" },
+  // "tack" and "tagged" are words too: only with the comma of an address ("tack, fix this").
+  { heard: /^(?:(?:hey|ok|okay|yo)\s+)?(?:tac\b(?=[,:]?\s)|(?:tack|tak|tagged)\b(?=[,:]\s))/, as: "tact" },
+  { heard: /\b(?:use|ask|with|in|run|open|tell)\s+(?:tac|tack|tagged)\b/g, as: "$USE tact" },
+];
+
+export function fixVoice(text: string): { text: string; fixed: boolean } {
+  let out = text;
+  for (const { heard, as } of VOICE) {
+    out = out.replace(heard, (match) => (as.startsWith("$USE") ? `${match.split(/\s+/)[0]} tact` : as));
+  }
+  return { text: out, fixed: out !== text };
+}
+
+/** "Do it again", "same again": the last job, run once more. */
+const AGAIN = /^(?:(?:ok(?:ay)?|now|please|tact|just|and)\s+)*(?:do (?:it|that|this|the last one) again|again|same again|one more time|repeat (?:it|that|the last one|the last job))(?:\s+(?:please|now|tact))*$/;
+
+const ACTION = /^(?:please\s+|also\s+|then\s+|and\s+)*(fix|add|make|build|write|update|remove|delete|deploy|ship|change|create|set up|setup|test|check|move|rename|improve|launch|send|email|post|draft|research|find|clean up|refactor|optimi[sz]e|design|redesign|connect|install|migrate|document|review|audit|schedule)\b/i;
+
+/**
+ * Several asks in one message become a job list: a numbered or bulleted list,
+ * or sentences that each start with a verb ("Fix the login. Add dark mode.").
+ * One ask comes back empty.
+ */
+export function splitAsks(request: string): string[] {
+  const listed = request
+    .split(/\r?\n/)
+    .map((line) => /^\s*(?:\d+[.)]|[-*•])\s+(.{4,})$/.exec(line)?.[1]?.trim())
+    .filter((line): line is string => Boolean(line));
+  const asks =
+    listed.length >= 2
+      ? listed
+      : request
+          .split(/(?<=[.!?;])\s+|\s+(?:and also|also|and then|then)\s+(?=(?:fix|add|make|build|write|update|remove|deploy|ship|change|create|test|check|improve|launch|send|post|draft|research|refactor|design|connect)\b)/i)
+          .map((part) => part.trim().replace(/[.!?;]+$/, ""))
+          .filter((part) => ACTION.test(part) && part.split(/\s+/).length >= 2);
+  if (asks.length < 2) return [];
+  return asks.slice(0, 7).map((ask) => compress(ask.toLowerCase(), 14)).map((ask) => ask.charAt(0).toUpperCase() + ask.slice(1));
+}
+
+/** A standing instruction said inside a request: "from now on, never push to main". */
+const STANDING = /(?:^|[.!?]\s+|,\s*)((?:from now on|going forward|always|never|don'?t ever|do not ever|stop)\b[^.!?\n]{6,180})/gi;
+
+export function standingRules(request: string): string[] {
+  const out: string[] = [];
+  for (const match of request.matchAll(STANDING)) {
+    const text = match[1].trim().replace(/^(from now on|going forward),?\s*/i, "");
+    // A question or a one-off ("never mind") is not a rule.
+    if (/^never mind\b/i.test(text) || /\?$/.test(match[0]) || text.split(/\s+/).length < 3) continue;
+    out.push(text.charAt(0).toUpperCase() + text.slice(1));
+  }
+  return [...new Set(out)].slice(0, 3);
+}
+
+/** The user saying the last result was wrong: kept as a lesson so the next run knows. */
+const FEEDBACK = /((?:that|this|it|you)\s+(?:was|is|are|were)?\s*(?:wrong|broken|not what i (?:asked|wanted|meant)|worse|still broken)|(?:you|it)\s+(?:broke|missed|ignored|forgot|didn'?t (?:work|fix|do))\b|still (?:doesn'?t|does not|isn'?t|not) work(?:ing)?)[^.!?\n]{0,160}/gi;
+
+export function userFeedback(request: string): string[] {
+  return [...request.matchAll(FEEDBACK)].map((match) => match[0].trim()).filter((text) => text.split(/\s+/).length >= 3).slice(0, 2);
+}
+
 /** Bare go-words: the request names no job, so the job is the project's next move. */
 const BARE_LOOP = /^(?:(?:ok(?:ay)?|alright|yo|hey|tact|please|now|so|and|just|lets|let's|go|keep|on|it|this|that|the|project|again|more|then)\s+)*(work|continue|cook|keep going|keep cooking|grind|carry on|go|resume|next|keep at it)(?:\s+(?:on|it|this|that|please|now|again|then|tact|go))*$/;
 
 export function intake(request: string, context: IntakeContext): Contract {
-  const raw = request.toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
+  const voice = fixVoice(request.toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim());
+  const raw = voice.text;
   const memories = context.memories;
   const own = userVocab(memories);
   // A user's own words are read as what they mean before anything else.
   let text = raw;
   const assumptions: string[] = [];
+  if (voice.fixed) assumptions.push(`Voice typing: read "tac" / "tagged" as Tact.`);
   for (const word of own) {
     if (!text.includes(word.phrase)) continue;
     text = text.split(word.phrase).join(word.means.toLowerCase());
@@ -255,7 +332,10 @@ export function intake(request: string, context: IntakeContext): Contract {
   const modes: Mode[] = [];
   const checkIn = isCheckIn(request);
   if (checkIn) modes.push("check_in");
+  const tune = isTune(raw);
+  if (tune) modes.push("tune");
   for (const word of DEFAULT_VOCAB) {
+    if (tune && word.mode !== "quick") continue;
     if (!word.says.test(text) || modes.includes(word.mode)) continue;
     // "work on the login bug" is a job, not the loop word.
     if (word.mode === "loop" && /\bwork(s|ing|ed)? (on|with|for|in)\b/.test(text) && !/\b(cook|continue|keep going|grind)\b/.test(text)) continue;
@@ -265,7 +345,9 @@ export function intake(request: string, context: IntakeContext): Contract {
   }
 
   const projects = knownProjects(context.runs, memories, context.now);
-  const bare = BARE_LOOP.test(text.replace(/[.!?,]+/g, " ").trim());
+  const plain = text.replace(/[.!?,]+/g, " ").replace(/\s+/g, " ").trim();
+  const again = AGAIN.test(plain);
+  const bare = BARE_LOOP.test(plain);
   let project = context.project && context.project !== "global" ? context.project : namedProject(text, projects.map((entry) => entry.name)) ?? "global";
   // A check-in looks across every project; a bare "work" picks the most active one.
   if (project === "global" && bare && !checkIn && projects[0]) {
@@ -277,7 +359,18 @@ export function intake(request: string, context: IntakeContext): Contract {
   let continues: Contract["continues"];
   let kind: MissionKind;
   let realGoal: string;
-  if (bare && !checkIn) {
+  if (again) {
+    // "Do it again": the last real job, here or anywhere, run once more.
+    const last = context.runs.find((run) => (project === "global" || run.scope === project) && !isCheckIn(run.goal) && !BARE_LOOP.test(run.goal.toLowerCase()) && !AGAIN.test(run.goal.toLowerCase()));
+    if (last && project === "global" && last.scope !== "global") project = last.scope;
+    continues = { goal: last?.goal ?? "the last job", kind: last?.kind ?? "general" };
+    kind = (context.kind ?? last?.kind ?? "general") as MissionKind;
+    realGoal = last ? `Again: ${last.goal}` : "Run the last job again";
+    assumptions.push(last ? `"again": the last job, "${last.goal}".` : `"again": no earlier job found.`);
+  } else if (tune) {
+    kind = "general";
+    realGoal = `Tune Tact for ${project === "global" ? "this user" : project}: show what it learned, correct it with the user, keep what is right`;
+  } else if (bare && !checkIn) {
     const last = context.runs.find((run) => run.scope === project && !isCheckIn(run.goal) && !BARE_LOOP.test(run.goal.toLowerCase()));
     continues = { goal: last?.goal ?? "the project", kind: last?.kind ?? "general" };
     kind = (context.kind ?? last?.kind ?? "general") as MissionKind;
@@ -290,6 +383,8 @@ export function intake(request: string, context: IntakeContext): Contract {
     else if (modes.includes("design")) kind = page || /\b(app|site)\b/.test(text) ? "improve" : "redesign";
     else if (modes.includes("optimize") && !/\b(bug|broken|crash\w*|error|fails?)\b/.test(text)) kind = "improve";
     else kind = classifyGoal(core || text);
+    // "Build" with no page in sight, or about a project Tact already knows, is a feature of that product, not a new landing page.
+    if (!context.kind && kind === "build" && (!page || project !== "global") && !/\b(landing|website|homepage|site)\b/.test(text)) kind = "feature";
     realGoal = kind === "docs" && SPEC_JOB.test(text) ? `Write it as a spec: ${core}` : core;
   }
   realGoal = realGoal.charAt(0).toUpperCase() + realGoal.slice(1);
@@ -301,6 +396,12 @@ export function intake(request: string, context: IntakeContext): Contract {
   const only_user_can = ONLY_USER.filter((entry) => entry.when.test(topic)).map((entry) => entry.line).slice(0, 4);
 
   const shortened = countWords(request) > 40;
+  const jobs = again || bare || tune || checkIn ? [] : splitAsks(request);
+  const rules = standingRules(request);
+  const feedback = userFeedback(request);
+  // Guessing the job and the project is a low reading; one stated assumption is medium.
+  const guessed = assumptions.filter((line) => !line.startsWith("Voice typing")).length;
+  const sure: Contract["sure"] = (bare && !checkIn) || guessed >= 3 ? "low" : guessed >= 1 ? "medium" : "high";
   return {
     real_goal: realGoal,
     project,
@@ -312,13 +413,18 @@ export function intake(request: string, context: IntakeContext): Contract {
     assumptions: assumptions.slice(0, 4),
     ...(shortened ? { original: request } : {}),
     ...(continues ? { continues } : {}),
+    ...(jobs.length > 0 ? { jobs } : {}),
+    ...(rules.length > 0 ? { rules } : {}),
+    ...(feedback.length > 0 ? { feedback } : {}),
+    sure,
     page,
   };
 }
 
 /** How long the contract is, in words, not counting the original kept beside it. */
 export function contractWords(contract: Contract): number {
-  const { original, continues, page, kind, modes, project, ...rest } = contract;
+  const { original, continues, page, kind, modes, project, sure, ...rest } = contract;
+  void sure;
   void original;
   void continues;
   void page;

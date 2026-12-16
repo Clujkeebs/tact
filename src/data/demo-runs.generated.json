@@ -8,7 +8,7 @@
         "size": "quick",
         "goal": "fix the login bug"
       },
-      "brief": "The job: fix the login bug. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. First: reproduce the bug before changing any code.",
+      "brief": "The job: fix the login bug. The same job was already open: the old run is merged into this one. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. First: reproduce the bug before changing any code.",
       "know": {
         "rules": [
           "Never commit straight to main. Open a pull request.",
@@ -188,7 +188,7 @@
         "age_days": 21
       },
       "record": {
-        "runs": 10,
+        "runs": 11,
         "done": 8,
         "partial": 1,
         "failed": 1
@@ -299,7 +299,7 @@
         "age_days": 21
       },
       "record": {
-        "runs": 10,
+        "runs": 11,
         "done": 8,
         "partial": 1,
         "failed": 1
@@ -393,7 +393,7 @@
         "age_days": 21
       },
       "record": {
-        "runs": 10,
+        "runs": 11,
         "done": 8,
         "partial": 1,
         "failed": 1

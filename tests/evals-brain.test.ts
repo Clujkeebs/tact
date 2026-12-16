@@ -1,0 +1,275 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { tokensSavedLine } from "../src/components/agent-view";
+import { OPEN_CAP } from "../src/lib/agent/checkin";
+import { fixVoice, intake, splitAsks, standingRules, userFeedback } from "../src/lib/agent/intake";
+import { LESSON_PRUNE_AFTER, conflicts, learnLesson, readMemories, remember } from "../src/lib/agent/memory";
+import { buildProfile } from "../src/lib/agent/profile";
+import { finishRun, listRuns, startRun } from "../src/lib/agent/run";
+import { IMPORTED_SKILL_COUNT, SKILLS, getSkill, searchSkills } from "../src/lib/agent/skills";
+import { getAnySkill } from "../src/lib/agent/user-skills";
+import { LocalStore } from "../src/lib/store/local";
+
+/**
+ * One eval per idea built from build prompt #2 (the number is the idea's number
+ * in ROADMAP.md). Each runs the real code on a real prompt or a real store.
+ */
+const NOW = new Date("2026-12-16T00:00:00.000Z");
+const options = { appUrl: "https://tact.dev", now: NOW };
+const dirs: string[] = [];
+
+async function fresh() {
+  const dir = await mkdtemp(path.join(tmpdir(), "tact-brain-"));
+  dirs.push(dir);
+  return new LocalStore(dir);
+}
+
+beforeAll(() => {
+  process.env.AUTH_SECRET = "evals-test-secret-0123456789";
+  process.env.API_KEY_PEPPER = "evals-test-pepper-0123456789";
+});
+afterAll(async () => {
+  await Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true })));
+});
+
+const at = (iso: string) => ({ ...options, now: new Date(iso) });
+const ctx = { memories: [], runs: [], now: NOW };
+
+describe("skills catalog (#201, #215, #202)", () => {
+  it("#201 imports thousands of skills, each with an id, category, job kinds and its source", () => {
+    expect(IMPORTED_SKILL_COUNT).toBeGreaterThan(2000);
+    const imported = SKILLS.filter((skill) => skill.source === "imported");
+    for (const skill of imported) {
+      expect(skill.id).toMatch(/^x\./);
+      expect(skill.category.length).toBeGreaterThan(1);
+      expect(skill.kinds!.length).toBeGreaterThan(0);
+      expect(skill.origin!.url).toMatch(/^https:\/\/github\.com\//);
+    }
+    expect(new Set(SKILLS.map((skill) => skill.id)).size).toBe(SKILLS.length);
+    // De-duplicated by title.
+    const titles = imported.map((skill) => skill.title.toLowerCase());
+    expect(new Set(titles).size).toBe(titles.length);
+  });
+
+  it("#215 copies only from permissive licenses and attributes every source in THIRD_PARTY.md", () => {
+    const third = readFileSync(path.join(__dirname, "..", "THIRD_PARTY.md"), "utf8");
+    const repos = new Set(SKILLS.filter((skill) => skill.origin).map((skill) => skill.origin!.repo));
+    for (const repo of repos) expect(third).toContain(`### ${repo}`);
+    for (const skill of SKILLS.filter((entry) => entry.origin)) expect(["MIT", "Apache-2.0", "BSD", "ISC", "MPL-2.0", "Unlicense"]).toContain(skill.origin!.license);
+    expect(repos.has("eyaltoledano/claude-task-master")).toBe(false);
+    expect(repos.has("Significant-Gravitas/AutoGPT")).toBe(false);
+    expect(third).toContain("Commons Clause");
+  });
+
+  it("#202 ranks by the user's own success rate: a skill that keeps winning for them moves up", () => {
+    const query = "write API documentation";
+    const base = searchSkills(query, { limit: 8 });
+    const last = base[base.length - 1].skill.id;
+    const ranked = searchSkills(query, { limit: 8, stats: { [last]: { wins: 12, losses: 0 } } });
+    expect(ranked.findIndex((entry) => entry.skill.id === last)).toBeLessThan(base.length - 1);
+    const sunk = searchSkills(query, { limit: 8, stats: { [base[0].skill.id]: { wins: 0, losses: 12 } } });
+    expect(sunk[0].skill.id).not.toBe(base[0].skill.id);
+  });
+
+  it("an imported skill shows where it came from when loaded", () => {
+    const one = SKILLS.find((skill) => skill.source === "imported")!;
+    expect(getSkill(one.id)!.origin!.repo).toBe(one.origin!.repo);
+    expect(getAnySkill(one.id)!.origin!.license).toBe(one.origin!.license);
+  });
+});
+
+describe("intake (#3, #6, #12, #14, #15, #24)", () => {
+  it("#3 five asks in one message become five jobs", () => {
+    const jobs = splitAsks("Fix the login redirect. Add dark mode to settings. Write the launch post. Update the pricing page copy. Deploy to production.");
+    expect(jobs).toHaveLength(5);
+    expect(jobs[0]).toMatch(/^Fix the login redirect/);
+    expect(splitAsks("fix the login redirect on the settings page")).toEqual([]);
+    const listed = splitAsks("today:\n1. fix the cart\n2. add a refund button\n3. email the supplier");
+    expect(listed).toHaveLength(3);
+  });
+
+  it("#6 voice typing: 'tagged MCP' and 'tac,' are Tact", () => {
+    expect(fixVoice("use tagged mcp to fix my app").text).toBe("use tact mcp to fix my app");
+    expect(fixVoice("tac, check in").text).toBe("tact, check in");
+    expect(fixVoice("tack on a footer link").fixed).toBe(false);
+    const contract = intake("tac, fix the checkout bug", { ...ctx, project: "shop" });
+    expect(contract.assumptions[0]).toMatch(/Voice typing/);
+  });
+
+  it("#12 'do it again' reruns the last job", async () => {
+    const s = await fresh();
+    const first = await startRun(s, "u", "pro", { request: "post the weekly X update for tcg speed shipper", project: "tcg-speed-shipper" }, at("2026-12-15T00:00:00Z"));
+    await finishRun(s, "u", "pro", { run: first.run, outcome: "done", summary: "posted" }, options);
+    const again = await startRun(s, "u", "pro", { request: "do it again" }, options);
+    expect(again.contract.project).toBe("tcg-speed-shipper");
+    expect(again.contract.real_goal).toMatch(/^Again: post the weekly X update/i);
+  });
+
+  it("#14 a rule said in passing is saved as a rule", async () => {
+    expect(standingRules("fix the header. from now on, never push straight to main")).toEqual(["Never push straight to main"]);
+    expect(standingRules("never mind, fix the header")).toEqual([]);
+    const s = await fresh();
+    const run = await startRun(s, "u", "pro", { request: "fix the header. Always run the tests before you push" }, options);
+    expect(run.saved?.[0]).toMatchObject({ kind: "rule", text: "Always run the tests before you push" });
+    expect((await readMemories(s, "u")).some((memory) => memory.kind === "rule" && memory.text === "Always run the tests before you push")).toBe(true);
+  });
+
+  it("#15 'that was wrong' becomes a lesson on the last job", async () => {
+    expect(userFeedback("that was wrong, the button is still grey")).toHaveLength(1);
+    const s = await fresh();
+    await startRun(s, "u", "pro", { request: "make the buy button green", project: "shop" }, at("2026-12-15T00:00:00Z"));
+    const run = await startRun(s, "u", "pro", { request: "you didn't fix the button, it is still grey", project: "shop" }, options);
+    expect(run.saved?.[0].kind).toBe("lesson");
+    const lesson = (await readMemories(s, "u")).find((memory) => memory.kind === "lesson")!;
+    expect(lesson.scope).toBe("shop");
+    expect(lesson.text).toMatch(/make the buy button green/);
+  });
+
+  it("#24 the contract says how sure it is", () => {
+    expect(intake("fix the checkout bug in the shop app", { ...ctx, project: "shop" }).sure).toBe("high");
+    expect(intake("work", { ...ctx, runs: [{ goal: "fix cart", kind: "bugfix", scope: "shop", started_at: NOW.toISOString() }] }).sure).toBe("low");
+  });
+
+  it("a build prompt about a known product is a feature, not a landing page", () => {
+    const contract = intake("build the next version of the tact brain: skills, profiles and memory", {
+      ...ctx,
+      runs: [{ goal: "fix tact intake", kind: "bugfix", scope: "tact", started_at: NOW.toISOString() }],
+    });
+    expect(contract.kind).toBe("feature");
+  });
+});
+
+describe("tune Tact for this place (#28, #38, #43)", () => {
+  it("#28 'work better in X' returns a scoped, editable profile", async () => {
+    const s = await fresh();
+    await remember(s, "u", "pro", { kind: "rule", text: "Never use em dashes in copy" }, { source: "user", now: NOW });
+    await remember(s, "u", "pro", { kind: "preference", text: '"cook" means run the loop until the list is empty', scope: "shop" }, { source: "user", now: NOW });
+    await remember(s, "u", "pro", { kind: "lesson", text: "Poker lesson that must not show in shop", scope: "poker" }, { source: "agent", now: NOW });
+    const first = await startRun(s, "u", "pro", { request: "fix the cart total", project: "shop" }, at("2026-12-14T00:00:00Z"));
+    await finishRun(s, "u", "pro", { run: first.run, outcome: "done", summary: "fixed", skills_used: ["debug.cause-first"], evidence: { tests: "passed" } }, options);
+    const run = await startRun(s, "u", "pro", { request: "Tact, work better in shop" }, options);
+    expect(run.contract.modes).toContain("tune");
+    expect(run.profile!.place).toEqual({ level: "project", name: "shop" });
+    expect(run.profile!.rules.map((line) => line.text)).toContain("Never use em dashes in copy");
+    expect(run.profile!.vocabulary[0].phrase).toBe("cook");
+    expect(run.profile!.skills.worked).toContain("debug.cause-first");
+    expect(JSON.stringify(run.profile)).not.toContain("Poker lesson");
+    expect(run.profile!.rules[0].id).toMatch(/^[0-9a-f]{8}$/);
+  });
+
+  it("#38 learned this week is at most five lines", () => {
+    const memories = Array.from({ length: 9 }, (_, index) => ({
+      id: `m${index}`,
+      kind: "fact" as const,
+      text: `Fact ${index}`,
+      scope: "global",
+      source: "agent" as const,
+      created_at: new Date(NOW.getTime() - index * 3600_000).toISOString(),
+    }));
+    const profile = buildProfile([], memories, { level: "you", name: "you" }, NOW);
+    expect(profile.learned_this_week).toHaveLength(5);
+  });
+
+  it("#43 a rule nothing has touched for 30 days is flagged to check", () => {
+    const old = { id: "r1", kind: "rule" as const, text: "Always ask before posting on Reddit", scope: "global", source: "user" as const, created_at: "2026-10-01T00:00:00Z" };
+    const used = { id: "r2", kind: "rule" as const, text: "Never touch the stripe webhook", scope: "global", source: "user" as const, created_at: "2026-10-01T00:00:00Z" };
+    const runs = [{ id: "a", goal: "update the stripe webhook retries", kind: "bugfix", scope: "shop", started_at: "2026-12-10T00:00:00Z", skills: [] }];
+    const profile = buildProfile(runs, [old, used], { level: "you", name: "you" }, NOW);
+    expect(profile.maybe_stale.map((line) => line.id)).toEqual(["r1"]);
+  });
+});
+
+describe("learning loop (#177, #182, #183, #180, #181, #171)", () => {
+  it("#177 and #183 newer wins, and says what it replaced", async () => {
+    const s = await fresh();
+    await remember(s, "u", "pro", { kind: "stack", text: "Hosting is Vercel" }, { now: at("2026-11-01T00:00:00Z").now });
+    const saved = await remember(s, "u", "pro", { kind: "stack", text: "Hosting is Railway" }, { now: NOW });
+    expect("superseded" in saved && saved.superseded).toEqual([expect.objectContaining({ text: "Hosting is Vercel" })]);
+    const stack = (await readMemories(s, "u")).filter((memory) => memory.kind === "stack").map((memory) => memory.text);
+    expect(stack).toEqual(["Hosting is Railway"]);
+    expect(conflicts({ kind: "rule", text: "Always use em dashes" }, { kind: "rule", text: "Never use em dashes" })).toBe(true);
+    expect(conflicts({ kind: "brand", text: "Tact is an MCP server" }, { kind: "brand", text: "Tact is profitable by January" })).toBe(false);
+  });
+
+  it("#182 the same memory said more fully keeps the fuller wording, once", async () => {
+    const s = await fresh();
+    await remember(s, "u", "pro", { kind: "preference", text: "Keep replies short" }, { now: NOW });
+    const again = await remember(s, "u", "pro", { kind: "preference", text: "Keep replies short and lead with the answer" }, { now: NOW });
+    expect(again).toMatchObject({ duplicate: true, updated: true });
+    const prefs = (await readMemories(s, "u")).filter((memory) => memory.kind === "preference");
+    expect(prefs.map((memory) => memory.text)).toEqual(["Keep replies short and lead with the answer"]);
+  });
+
+  it("#180 #181 #171 lessons are credited by outcome; ones that never helped are pruned", async () => {
+    const s = await fresh();
+    await learnLesson(s, "u", "pro", { what: "the deploy failed on missing env vars", cause: "env not set", fix: "set them in Railway", scope: "shop", now: NOW, source: "run" });
+    let id = "";
+    for (let index = 0; index < LESSON_PRUNE_AFTER; index += 1) {
+      const run = await startRun(s, "u", "pro", { request: `deploy the shop again ${index}`, project: "shop" }, options);
+      const lesson = (await readMemories(s, "u")).find((memory) => memory.kind === "lesson");
+      if (lesson) id = lesson.id;
+      const done = await finishRun(s, "u", "pro", { run: run.run, outcome: "failed", summary: "still failing" }, options);
+      if (index === LESSON_PRUNE_AFTER - 1) expect("pruned_lessons" in done ? done.pruned_lessons?.[0] : undefined).toMatch(/deploy failed/);
+    }
+    expect(id).not.toBe("");
+    expect((await readMemories(s, "u")).some((memory) => memory.id === id)).toBe(false);
+
+    // A lesson shown on a verified run is credited and kept.
+    const t = await fresh();
+    await learnLesson(t, "u", "pro", { what: "the deploy failed on missing env vars", cause: "env not set", fix: "set them in Railway", scope: "shop", now: NOW, source: "run" });
+    const run = await startRun(t, "u", "pro", { request: "deploy the shop", project: "shop" }, options);
+    await finishRun(t, "u", "pro", { run: run.run, outcome: "done", summary: "deployed", evidence: { proof: "railway deploy SUCCESS, /health returns 200" } }, options);
+    const kept = (await readMemories(t, "u")).find((memory) => memory.kind === "lesson")!;
+    expect(kept).toMatchObject({ shown: 1, helped: 1 });
+  });
+});
+
+describe("no clutter (#13, #134, #139, #174)", () => {
+  it("#13 the same job asked again while open is merged, not duplicated", async () => {
+    const s = await fresh();
+    await startRun(s, "u", "pro", { request: "fix the cart total rounding", project: "shop" }, at("2026-12-15T00:00:00Z"));
+    const again = await startRun(s, "u", "pro", { request: "fix the cart total rounding", project: "shop" }, options);
+    const open = (await listRuns(s, "u", 20)).filter((run) => !run.finished_at);
+    expect(open).toHaveLength(1);
+    expect(open[0].id).toBe(again.run_id);
+  });
+
+  it("#134 no more than seven open runs in a project", async () => {
+    const s = await fresh();
+    const jobs = [
+      "fix the cart rounding",
+      "redesign the header",
+      "write footer legal links",
+      "speed up product search",
+      "add size filters",
+      "handle refunds in stripe",
+      "send order emails",
+      "show customer reviews",
+      "build a wishlist",
+    ];
+    for (const [index, job] of jobs.entries()) {
+      await startRun(s, "u", "pro", { request: job, project: "shop" }, at(`2026-12-${String(index + 1).padStart(2, "0")}T00:00:00Z`));
+    }
+    const open = (await listRuns(s, "u", 50)).filter((run) => !run.finished_at && run.scope === "shop");
+    expect(open).toHaveLength(OPEN_CAP);
+    expect(open.some((run) => run.goal.includes("cart"))).toBe(false);
+  });
+
+  it("#139 a check-in gives today in three lines", async () => {
+    const s = await fresh();
+    for (const job of ["fix the cart", "write the launch post", "add refunds", "fix search"]) {
+      await startRun(s, "u", "pro", { request: job, project: "shop" }, at("2026-12-15T00:00:00Z"));
+    }
+    const run = await startRun(s, "u", "pro", { request: "Tact, check in" }, options);
+    expect(run.check_in!.today.length).toBeLessThanOrEqual(3);
+    expect(run.check_in!.today.length).toBeGreaterThan(0);
+  });
+
+  it("#174 the dashboard counts tokens saved from real runs only", () => {
+    expect(tokensSavedLine([{ tokens: { sent: 900, saved: 400 } }, { tokens: { sent: 800, saved: 200 } }, {}])).toBe("600 tokens saved across 2 starts (300 a start on average)");
+    expect(tokensSavedLine([{}])).toBe("");
+  });
+});

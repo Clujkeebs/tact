@@ -106,6 +106,19 @@ export function runOutcome(run: Pick<RunEntry, "finished_at" | "outcome">): Outc
  * The finished runs in a line: "10 finished runs: 8 done, 1 partly done, 1 failed".
  * Takes what `runRecord` returns; whatever is not done, partial or failed was dropped.
  */
+/**
+ * Tokens Tact kept out of the agent's context: for each start, what sending
+ * every matching skill and memory in full would have cost, minus what was sent.
+ * Counted only from runs that recorded it; nothing is estimated for older runs.
+ */
+export function tokensSavedLine(runs: { tokens?: { sent: number; saved: number } }[]): string {
+  const counted = runs.filter((run) => run.tokens);
+  if (counted.length === 0) return "";
+  const saved = counted.reduce((sum, run) => sum + (run.tokens?.saved ?? 0), 0);
+  const average = Math.round(saved / counted.length);
+  return `${saved.toLocaleString("en-US")} tokens saved across ${counted.length} ${counted.length === 1 ? "start" : "starts"} (${average.toLocaleString("en-US")} a start on average)`;
+}
+
 export function runRecordLine(record: { runs: number; done: number; partial: number; failed: number }): string {
   if (record.runs <= 0) return "No finished runs yet";
   const dropped = Math.max(0, record.runs - record.done - record.partial - record.failed);

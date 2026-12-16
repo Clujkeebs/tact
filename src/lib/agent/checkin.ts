@@ -42,6 +42,8 @@ export interface Priority {
 
 export interface CheckIn {
   priorities: Priority[];
+  /** Today, in three lines: the top three priorities, nothing else. */
+  today: string[];
   routine: string;
 }
 
@@ -131,13 +133,16 @@ export function checkInFor(runs: RunLike[], saved: Saved[], memories: Memory[], 
       void score;
       return { rank: index + 1, ...rest };
     });
-  return { priorities, routine: CHECK_IN_ROUTINE };
+  return { priorities, today: priorities.slice(0, 3).map((item) => `${item.rank}. ${item.what}${item.project ? ` (${item.project})` : ""}`), routine: CHECK_IN_ROUTINE };
 }
 
 const STALE_AFTER = 7 * DAY;
 const content = (text: string) => new Set(norm(text).replace(/[^a-z0-9 ]+/g, " ").split(" ").filter((word) => word.length > 2));
 
 /** Two goals are the same job when most of their words are shared. */
+/** At most this many open runs per project: past it, the oldest are closed so the board stays short. */
+export const OPEN_CAP = 7;
+
 export function sameJob(a: string, b: string): boolean {
   const left = content(a);
   const right = content(b);
