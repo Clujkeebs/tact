@@ -117,3 +117,18 @@ describe("everything stays current", () => {
     expect(run.today).toEqual({ date: "2026-12-16", rule: expect.stringMatching(/where a button or setting is/) });
   });
 });
+
+describe("permission modes", () => {
+  it("reads plan-only, ask-first and full-auto from the request and says what each allows", async () => {
+    const store = new LocalStore(mkdtempSync(join(tmpdir(), "modes-")));
+    const plan = await startRun(store, "u", "pro", { request: "plan only: how would we add teams, don't change anything", project: "app" }, options);
+    expect(plan.contract.modes).toContain("plan_only");
+    expect(plan.brief).toMatch(/Plan only: .*change no file/);
+    const ask = await startRun(store, "u", "pro", { request: "fix the footer but ask me before you push", project: "app" }, options);
+    expect(ask.contract.modes).toContain("ask_first");
+    const auto = await startRun(store, "u", "pro", { request: "full auto, rebuild the pricing page", project: "app" }, options);
+    expect(auto.contract.modes).toContain("full_auto");
+    const plain = await startRun(store, "u", "pro", { request: "rebuild the pricing page", project: "app" }, options);
+    expect(plain.contract.modes).not.toEqual(expect.arrayContaining(["plan_only", "ask_first", "full_auto"]));
+  });
+});

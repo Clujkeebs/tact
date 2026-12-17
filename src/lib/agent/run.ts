@@ -1148,6 +1148,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       contract.new_to
         ? `The user is new to ${contract.new_to}: give exactly one way to do it, as numbered steps with the exact command or click for each, one plain sentence on what each step does, and how to check it worked. No alternatives, no jargon left unexplained, no "it depends".`
         : "",
+      contract.modes.includes("plan_only") ? "Plan only: read what you need and propose the plan with its checks; change no file, run nothing that writes, deploys or sends. Finish with outcome partial and the plan as the summary." : "",
+      contract.modes.includes("ask_first") ? "Ask first: before each change that writes a file, deletes, pushes, deploys or sends, say what it will do in one line and wait for the user's yes." : "",
+      contract.modes.includes("full_auto") ? "Full auto: ask nothing except what only the user can give (logins, keys, payments, a yes on public posts or spends); decide everything else and say what you assumed." : "",
       contract.expert_at ? `The user knows ${contract.expert_at} well: skip the basics, give the command or the change, explain only what is unusual.` : "",
       contract.frustrated
         ? `The user is fed up with earlier answers (${contract.frustrated}): read the request again word by word, do exactly what it says and nothing it did not ask for, and in the report name anything you did not do.`

@@ -11,7 +11,7 @@ Tick an item with [x] when it is done. `finish` returns new lines here when a ru
 
 ## Agent work
 - [ ] Context management across apps and CLIs (one memory and task list shared by Claude Code, Codex, Grok Build, Duet)
-- [ ] Task, command and permission modes in start (plan-only, ask-before-write, full auto)
+- [x] Permission modes in start: plan only, ask first, full auto (said in the request)
 - [ ] Redesign the template library ("designs and templates are still bad")
 - [ ] Make the app feel original: rewrite home page copy and visuals away from generic AI-tool patterns
 - [ ] Ads: wire up the X ads plan in ADS_PLAYBOOK.md once you approve a budget
