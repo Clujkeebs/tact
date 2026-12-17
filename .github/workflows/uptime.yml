@@ -1,0 +1,30 @@
+name: Uptime
+
+# Every 15 minutes: the live site, its health endpoint and the MCP endpoint must answer.
+# A failed run makes GitHub email the repo owner, so a dead site is noticed within minutes.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Health endpoint says ok
+        run: |
+          for i in 1 2 3; do
+            body=$(curl -fsS --max-time 20 https://www.tactmcp.com/api/health) && echo "$body" | grep -q '"ok":true' && echo "$body" && exit 0
+            echo "try $i failed"; sleep 20
+          done
+          exit 1
+      - name: Home page loads
+        run: curl -fsS --max-time 20 -o /dev/null -w "%{http_code} %{time_total}s\n" https://www.tactmcp.com/
+      - name: MCP endpoint answers (401 without a key is the healthy answer)
+        run: |
+          code=$(curl -s --max-time 20 -o /dev/null -w "%{http_code}" https://www.tactmcp.com/mcp)
+          echo "mcp $code"; test "$code" = "401" -o "$code" = "200" -o "$code" = "405"
