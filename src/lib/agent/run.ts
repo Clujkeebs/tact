@@ -32,6 +32,7 @@ import {
   scopeSchema,
   type Memory,
   type MemoryKind,
+  conflicts,
 } from "./memory";
 import { DRIVE, gatherFor, goalSkillsFor, guardsFor, type Gather } from "./drive";
 import { LOOP_ROUTINE, intake, opportunitiesFor, type Contract, type Opportunity } from "./intake";
@@ -1024,8 +1025,17 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
 
   for (const text of contract.decisions ?? []) {
     const result = await safely(() => remember(store, userId, plan, { kind: "fact", text, scope }, { source: "user", now, appUrl: options.appUrl }), null);
-    if (result?.saved && result.id) saved_from_request.push({ kind: "fact", text, id: result.id });
+    if (result?.saved && result.id) {
+      saved_from_request.push({ kind: "fact", text, id: result.id });
+      if (!result.duplicate) memories.unshift({ id: result.id, kind: "fact", text, scope, source: "user", created_at: now.toISOString() });
+    }
   }
+  // What the saves above replaced is gone from this run's briefing too, not only from storage.
+  const replaced = new Set<string>();
+  for (const entry of saved_from_request) {
+    for (const old of memories) if (old.id !== entry.id && old.scope === scope && conflicts(old, { kind: entry.kind, text: entry.text })) replaced.add(old.id);
+  }
+  if (replaced.size > 0) memories.splice(0, memories.length, ...memories.filter((memory) => !replaced.has(memory.id)));
 
   const inScope = memoriesInScope(memories, scope);
   // Matched on what the request is about. "Fix" and "bug" are in every lesson, so they pick none out.

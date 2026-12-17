@@ -342,4 +342,13 @@ describe("dogfood 2: 'let's try again', a yes, and asks joined by commas", () =>
     const ids = [...started.use.skills.map((skill) => skill.id), ...started.use.more_skills.map((skill) => skill.id)];
     expect(ids.join(" ")).not.toMatch(/design\.|api\.async/);
   });
+
+  it("the briefing that saves a new date no longer shows the old one", async () => {
+    const s = await fresh();
+    await remember(s, "u", "builder", { kind: "fact", text: "Decided: Move launch to Saturday (2026-12-19)", scope: "tact" }, { source: "user", now: new Date("2026-12-16T00:00:00Z"), appUrl: "https://tact.dev" });
+    const started = await startRun(s, "u", "builder", { request: prompt, project: "tact" }, at("2026-12-17T14:00:00Z"));
+    const facts = JSON.stringify(started.know);
+    expect(facts).toContain("2026-12-20");
+    expect(facts).not.toContain("2026-12-19");
+  });
 });
