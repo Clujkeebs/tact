@@ -300,6 +300,14 @@ export function templateTitle(ref: TemplateRef): string {
 }
 
 /** The audit goal each page kind is judged against. */
+/** Which audit checks apply to a template: a blog is graded as an article, not as a landing page. */
+export function auditKind(kind: PageKind): "landing" | "article" | "docs" | "app" {
+  if (kind === "blog" || kind === "changelog") return "article";
+  if (kind === "docs") return "docs";
+  if (kind === "dashboard" || kind === "checkout") return "app";
+  return "landing";
+}
+
 export function auditGoal(kind: PageKind): "signup" | "purchase" | "waitlist" | "read" {
   if (kind === "waitlist") return "waitlist";
   if (kind === "pricing" || kind === "ecommerce_pdp" || kind === "checkout") return "purchase";

@@ -5,7 +5,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { allTemplateRefs, auditGoal, buildTemplate } from "../src/lib/templates/catalog";
+import { allTemplateRefs, auditGoal, auditKind, buildTemplate } from "../src/lib/templates/catalog";
 import { renderPage } from "../src/lib/templates/render";
 import { auditPage } from "../src/lib/tools/audit-page";
 
@@ -13,7 +13,7 @@ async function main() {
   const entries: { slug: string; grade: string; score: number }[] = [];
   let rejected = 0;
   for (const ref of allTemplateRefs()) {
-    const result = await auditPage({ html: renderPage(buildTemplate(ref)), goal: auditGoal(ref.kind) });
+    const result = await auditPage({ html: renderPage(buildTemplate(ref)), goal: auditGoal(ref.kind), kind: auditKind(ref.kind) });
     if (result.grade === "A" || result.grade === "B") {
       entries.push({ slug: ref.slug, grade: result.grade, score: Math.round(result.scores.overall) });
     } else {

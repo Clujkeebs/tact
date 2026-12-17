@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import index from "../src/data/templates.generated.json";
-import { allTemplateRefs, auditGoal, buildTemplate, parseTemplateSlug, templateSlug } from "../src/lib/templates/catalog";
+import { allTemplateRefs, auditGoal, auditKind, buildTemplate, parseTemplateSlug, templateSlug } from "../src/lib/templates/catalog";
 import { WORDMARK_STYLES } from "../src/lib/templates/identity";
 import { LIBRARY_SIZE, searchLibrary } from "../src/lib/templates/library";
 import { getPack } from "../src/lib/templates/packs";
@@ -29,7 +29,7 @@ describe("template catalogue", () => {
   it("re-runs the quality gate: the committed index matches a fresh audit", async () => {
     const fresh: { slug: string; grade: string; score: number }[] = [];
     for (const ref of allTemplateRefs()) {
-      const result = await auditPage({ html: renderPage(buildTemplate(ref)), goal: auditGoal(ref.kind) });
+      const result = await auditPage({ html: renderPage(buildTemplate(ref)), goal: auditGoal(ref.kind), kind: auditKind(ref.kind) });
       if (result.grade === "A" || result.grade === "B") fresh.push({ slug: ref.slug, grade: result.grade, score: Math.round(result.scores.overall) });
     }
     expect(fresh).toEqual(index.templates);
