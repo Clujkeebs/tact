@@ -195,3 +195,12 @@ describe("answer mode reads like an answer", () => {
     expect(run.done_when[0]).toMatch(/first sentence answers/);
   });
 });
+
+describe("approval", () => {
+  it("'i approve, continue' sends the waiting drafts and keeps going, not an infra change", async () => {
+    const store = new LocalStore(mkdtempSync(join(tmpdir(), "approve-")));
+    const run = await startRun(store, "u", "pro", { request: "done i aprove and pelae coutniue i will do the dns thing", project: "app" }, options);
+    expect(run.contract.modes).toContain("loop");
+    expect(run.contract.assumptions.join(" ")).toMatch(/approval: send or submit the drafted items/);
+  });
+});

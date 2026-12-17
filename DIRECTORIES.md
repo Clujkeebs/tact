@@ -63,6 +63,18 @@ Call Tact setup with the MCP servers, skills, plugins and connectors you have in
 | mcp.so, mcpservers.org, both punkpeye lists, Docker catalog | Not listed yet |
 | PulseMCP | Submissions paused since 3 Sep 2026; it imports the registry when it reopens |
 
+## Submitted 17 Dec 2026 (user approved)
+
+| Place | Link | State |
+| --- | --- | --- |
+| jaw9c/awesome-remote-mcp-servers | github.com/jaw9c/awesome-remote-mcp-servers/pull/4344 | Open |
+| punkpeye/awesome-remote-mcp-servers | github.com/punkpeye/awesome-remote-mcp-servers/pull/8830 | Open, submission check passed; backlink is the site footer |
+| MobinX/awesome-mcp-list | github.com/MobinX/awesome-mcp-list/pull/2109 | Open |
+| ai-for-developers/awesome-ai-coding-tools | github.com/ai-for-developers/awesome-ai-coding-tools/pull/1848 | Open |
+| TensorBlock/awesome-mcp-servers | github.com/TensorBlock/awesome-mcp-servers/issues/10290 | Open |
+| hesreallyhim/awesome-claude-code | Web form only, must be filled in by a person | Waiting on the user |
+| aaif-goose/goose servers.json | Skipped: most outside entries are closed | |
+
 ## 25 more places (checked on each site's own page, 16 Dec 2026)
 
 Same copy as above. GitHub rows are pull requests or issues from your account; form rows need a contact email you choose.
