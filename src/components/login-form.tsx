@@ -1,4 +1,5 @@
 "use client";
+import { getVia } from "@/lib/via";
 
 import { useRouter } from "next/navigation";
 import { trackXConversion } from "@/lib/x-pixel";
@@ -46,7 +47,7 @@ export function LoginForm({ mode, next, supportEmail }: { mode: Mode; next: stri
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
-          step === "code" ? { email, code } : step === "password" ? { email, password } : { email },
+          { ...(step === "code" ? { email, code } : step === "password" ? { email, password } : { email }), ...(getVia() ? { via: getVia() } : {}) },
         ),
       });
       const payload = (await response.json()) as {

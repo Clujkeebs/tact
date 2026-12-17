@@ -163,6 +163,12 @@ export default function PrivacyPage() {
                 you delete your account.
               </li>
               <li>
+                <strong className="text-ink">Signups by channel.</strong> Whether or not you allow analytics, the
+                sign-in form sends the source label from the link you arrived on (for example &quot;x / social&quot;),
+                held in the page&apos;s memory only, never in a cookie or local storage. When a new account is created
+                we add one to that month&apos;s count for that label. The label is not stored on your account.
+              </li>
+              <li>
                 <strong className="text-ink">API keys.</strong> Only an HMAC-SHA256 digest, a short prefix and the
                 last four characters. The plaintext key is shown once and never stored.
               </li>

@@ -22,6 +22,15 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 
 type Store = Awaited<ReturnType<typeof getStore>>;
 
+/** The source label the login form sent from page memory (see lib/via), per request. */
+const viaOf = new WeakMap<Request, string>();
+
+function cleanVia(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const parts = value.toLowerCase().split("/").map((part) => part.trim().replace(/[^a-z0-9._-]+/g, "-").slice(0, 40)).filter(Boolean).slice(0, 3);
+  return parts.length > 0 ? parts.join(" / ") : null;
+}
+
 /** Create or reuse the account, set its session and record the signup once. */
 async function finishSignIn(store: Store, request: Request, email: string, id?: string) {
   const existing = await store.getUserByEmail(email);
@@ -43,7 +52,8 @@ async function startSession(store: Store, request: Request, user: UserRecord, cr
     }
     const acquisition = readAcquisitionCookie(request.headers.get("cookie"));
     try {
-      await recordChannelSignup(store, channelOf(acquisition, referred));
+      const via = viaOf.get(request);
+      await recordChannelSignup(store, !referred && !acquisition && via ? via : channelOf(acquisition, referred));
     } catch (error) {
       console.warn("[tact] channel count failed", error);
     }
@@ -139,6 +149,8 @@ export async function POST(request: Request) {
     sessionSecret();
 
     const body = await readJsonObject(request);
+    const via = cleanVia(body.via);
+    if (via) viaOf.set(request, via);
     const email = String(body.email ?? "").trim().toLowerCase();
     if (!EMAIL_PATTERN.test(email)) throw new ValidationError("Enter a valid email address.", []);
 
