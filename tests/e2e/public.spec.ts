@@ -252,3 +252,12 @@ test("forms handled in JavaScript cannot submit before hydration or put an email
   await page.goto("/login");
   await expect(page.locator("main form button[type=submit]").first()).toBeEnabled();
 });
+
+test("the install tabs have a Freebuff tab with its config path and rules line", async ({ page }) => {
+  await page.goto("/docs");
+  await page.getByRole("tab", { name: "Freebuff" }).first().click();
+  const panel = page.getByRole("tabpanel").first();
+  await expect(panel).toContainText("~/.agents/mcp.json");
+  await expect(panel).toContainText('"type": "http"');
+  await expect(panel).toContainText("tact__start");
+});

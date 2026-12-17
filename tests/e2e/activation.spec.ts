@@ -37,7 +37,7 @@ test("a new account goes from connecting a client to its first run without a rel
   await expect(page.getByRole("button", { name: "Copy prompt" }).first()).toBeVisible();
 
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.locator("summary").filter({ hasText: "API key for Grok Build, Codex and raw requests" }).click();
+  await page.locator("summary").filter({ hasText: "API key for Grok Build, Freebuff, Codex and raw requests" }).click();
   await expect(page.getByText("No active key yet.")).toBeVisible();
   await page.getByRole("button", { name: "Create API key" }).click();
   // Wait for the key itself: reading the text of a node that is not there yet would return nothing.

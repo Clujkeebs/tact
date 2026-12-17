@@ -20,10 +20,12 @@ export interface InstallSnippets {
   claudeCode: string;
   mcpJson: string;
   codexToml: string;
+  freebuffJson: string;
+  freebuffRules: string;
   curl: string;
 }
 
-const TABS = ["Claude app", "Claude Code", "Grok Build", "Codex and others", "curl"] as const;
+const TABS = ["Claude app", "Claude Code", "Grok Build", "Freebuff", "Codex and others", "curl"] as const;
 type Tab = (typeof TABS)[number];
 
 interface Block {
@@ -134,6 +136,37 @@ export function InstallTabs({
           <>
             Save it as <Mono>.cursor/mcp.json</Mono> in the project, or <Mono>~/.cursor/mcp.json</Mono> for every
             project. Grok Build was Cursor until 30 November 2026 and still reads that path. {keyInFile}
+          </>
+        ),
+      },
+    ],
+    Freebuff: [
+      {
+        label: "Config file, with your API key",
+        code: snippets.freebuffJson,
+        note: (
+          <>
+            Save it as <Mono>~/.agents/mcp.json</Mono> for every project, or <Mono>.agents/mcp.json</Mono> in one
+            project, then restart <Mono>freebuff</Mono> from inside the project folder.{" "}
+            {snippets.includesKey ? (
+              "The key you just created is already in it, so keep the file private."
+            ) : (
+              <>
+                Export <Mono>{keyVariable}</Mono> with {keyLink} in the shell that starts Freebuff; it fills in the
+                header.
+              </>
+            )}
+          </>
+        ),
+      },
+      {
+        label: "One line for AGENTS.md",
+        code: snippets.freebuffRules,
+        note: (
+          <>
+            Freebuff reads <Mono>AGENTS.md</Mono> and <Mono>CLAUDE.md</Mono> in the project. With this line it calls
+            start on every task without being asked. The tools show up as <Mono>tact__start</Mono>,{" "}
+            <Mono>tact__finish</Mono> and so on.
           </>
         ),
       },

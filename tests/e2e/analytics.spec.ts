@@ -53,7 +53,7 @@ async function signIn(page: Page, email: string, consent: "grant" | "decline") {
 
 /** The key is for clients that cannot sign in, so a new account finds it behind a disclosure. */
 async function openKeyPanel(page: Page) {
-  await page.locator("summary").filter({ hasText: "API key for Grok Build, Codex and raw requests" }).click();
+  await page.locator("summary").filter({ hasText: "API key for Grok Build, Freebuff, Codex and raw requests" }).click();
   await expect(page.getByText("No active key yet.")).toBeVisible();
 }
 

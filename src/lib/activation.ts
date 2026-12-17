@@ -77,6 +77,10 @@ export interface ActivationSnippets {
   mcpJson: string;
   /** Codex: its `config.toml` table. */
   codexToml: string;
+  /** Freebuff (Codebuff): `~/.agents/mcp.json`, a remote server needs `type: "http"`. */
+  freebuffJson: string;
+  /** The line for AGENTS.md that makes Freebuff call start and finish on every task. */
+  freebuffRules: string;
   /** One `start` call over JSON-RPC, for a terminal with no MCP client. */
   curl: string;
   /** The body of that call, pretty-printed. */
@@ -120,6 +124,25 @@ export function buildActivationSnippets(input: ActivationSnippetInput): Activati
     2,
   );
 
+  // Freebuff reads ~/.agents/mcp.json (or .agents/mcp.json in a project) and
+  // expands $VARS in header values, so without a key to inject the file names
+  // the variable and the key stays out of it, as with Codex.
+  const freebuffJson = JSON.stringify(
+    {
+      mcpServers: {
+        tact: {
+          type: "http",
+          url: mcpUrl,
+          headers: { Authorization: `Bearer ${shellKey}` },
+        },
+      },
+    },
+    null,
+    2,
+  );
+  const freebuffRules =
+    "Use the Tact MCP server on every task: call tact__start first with my request exactly as written, follow what it returns, and call tact__finish when the task is done, stopped or failed.";
+
   // Codex reads the token from an environment variable by name. A key created
   // on this page is written as a static header instead, so the copy works as pasted.
   const codexToml = [
@@ -154,6 +177,8 @@ export function buildActivationSnippets(input: ActivationSnippetInput): Activati
     claudeCodeKey,
     mcpJson,
     codexToml,
+    freebuffJson,
+    freebuffRules,
     curl,
     jsonRpc: JSON.stringify(call, null, 2),
   };
