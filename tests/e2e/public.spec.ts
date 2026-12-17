@@ -243,3 +243,12 @@ test("key pages have no horizontal overflow at 375px and 1440px", async ({ page 
     }
   }
 });
+
+test("forms handled in JavaScript cannot submit before hydration or put an email in the URL", async ({ page, request }) => {
+  const html = await (await request.get("/login")).text();
+  // Server HTML: the form posts (never a GET with the email in the query) and its button waits for hydration.
+  expect(html).toMatch(/<form[^>]*method="post"/);
+  expect(html).toMatch(/<button type="submit" disabled=""/);
+  await page.goto("/login");
+  await expect(page.locator("main form button[type=submit]").first()).toBeEnabled();
+});
