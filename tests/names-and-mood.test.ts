@@ -185,3 +185,13 @@ describe("eyes and ears", () => {
     expect(plain.brief).not.toMatch(/Look at it yourself|ffmpeg|Captchas/);
   });
 });
+
+describe("answer mode reads like an answer", () => {
+  it("no job steps, no test-count metric", async () => {
+    const store = new LocalStore(mkdtempSync(join(tmpdir(), "answer2-")));
+    const run = await startRun(store, "u", "pro", { request: "what does git rebase do?", project: "app" }, options);
+    expect(run.brief).not.toMatch(/split the request/);
+    expect(run.contract.success_metric).toBe("the first sentence answers it");
+    expect(run.done_when[0]).toMatch(/first sentence answers/);
+  });
+});

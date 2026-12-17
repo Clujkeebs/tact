@@ -615,7 +615,7 @@ export function intake(request: string, context: IntakeContext): Contract {
     project,
     kind,
     modes,
-    success_metric: metric.metric,
+    success_metric: modes.includes("answer") ? "the first sentence answers it" : metric.metric,
     constraints: constraintsOf(request, modes, project),
     only_user_can,
     assumptions: assumptions.slice(0, 4),

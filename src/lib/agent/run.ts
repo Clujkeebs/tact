@@ -1201,7 +1201,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       route.missing.length > 0 ? "Something this needs is not installed: see use.missing." : "",
       gathering ? "This job needs things only the user can give: ask for all of gather.ask in one message now and keep working meanwhile." : "",
       guard.length > 0 ? "This touches money, people or other sites: follow every line under guard." : "",
-      mission ? "Start with plan.first and call next_step after each step." : `First: ${guide.first}.`,
+      mission ? "Start with plan.first and call next_step after each step." : contract.modes.includes("answer") ? "" : `First: ${guide.first}.`,
     ]
       .filter(Boolean)
       .join(" "),
@@ -1274,7 +1274,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       ? ["The key number was measured before and after, the same way.", "It moved, or it is reported as unchanged.", "Nothing that worked before is broken."]
       : opportunities.length > 0
         ? ["Every agent move on loop.opportunities is done, or blocked only on the user.", "Each move was logged with finish.", "Everything only the user can do was asked for once."]
-        : guide.done_when,
+        : contract.modes.includes("answer")
+          ? ["The first sentence answers the question.", "Anything that can go stale was checked and dated."]
+          : guide.done_when,
     ...(watch_out ? { watch_out } : {}),
     ...(checkpoints.length > 0
       ? {
