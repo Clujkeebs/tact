@@ -72,6 +72,9 @@ const TOOL_META = {
   make_creatives: {
     blurb: "Social and ad images at each placement's exact size, with safe zones and copy length checks.",
   },
+  design_cli: {
+    blurb: "A spec for a command-line tool or terminal app: commands, flags, colour, rendered help and error screens, and a grade for what it prints.",
+  },
 } satisfies Record<ToolName, { blurb: string }>;
 
 // The list follows the registry: a new tool cannot be in the API and missing
