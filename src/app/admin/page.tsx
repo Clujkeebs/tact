@@ -8,6 +8,7 @@ import { formatDateTime } from "@/lib/format";
 import { isAdmin } from "@/lib/leads";
 import { metadataFor, PAGE_SEO } from "@/lib/seo";
 import { getStore } from "@/lib/store";
+import { channelReport } from "@/lib/channels";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = metadataFor(PAGE_SEO.admin);
@@ -19,7 +20,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const requested = (await searchParams).kind;
   const kind = requested === "waitlist" || requested === "contact" ? requested : undefined;
   const store = getStore();
-  const [counts, leads] = await Promise.all([store.countLeads(), store.listLeads({ kind, limit: 200 })]);
+  const [counts, leads, channels] = await Promise.all([store.countLeads(), store.listLeads({ kind, limit: 200 }), channelReport(store).catch(() => [])]);
   const filters = [
     { label: `All · ${counts.waitlist + counts.contact}`, href: "/admin", active: !kind },
     { label: `Waitlist · ${counts.waitlist}`, href: "/admin?kind=waitlist", active: kind === "waitlist" },
@@ -81,6 +82,36 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             ))}
           </ul>
         )}
+        <section className="mt-10" aria-labelledby="channels-heading">
+          <h2 id="channels-heading" className="font-heading text-xl tracking-tight">
+            Signups by channel
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            Where each new account came from: the campaign in its first link (utm_source / medium / campaign), a
+            referral link, or direct. Counts only.
+          </p>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            {channels.map((month) => (
+              <div key={month.month} className="card p-4">
+                <h3 className="text-sm font-medium text-ink">{month.month}</h3>
+                {month.rows.length === 0 ? (
+                  <p className="mt-2 text-sm text-muted">No signups counted yet.</p>
+                ) : (
+                  <table className="mt-2 w-full text-sm">
+                    <tbody>
+                      {month.rows.map((row) => (
+                        <tr key={row.channel} className="border-t border-line/40">
+                          <td className="py-1.5 text-muted">{row.channel}</td>
+                          <td className="py-1.5 text-right tabular-nums text-ink">{row.signups}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
       </main>
       <SiteFooter />
     </>
