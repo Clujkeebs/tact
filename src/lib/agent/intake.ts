@@ -21,7 +21,7 @@ import type { Memory } from "./memory";
 import { classifyGoal, type MissionKind } from "./mission";
 import { isTune } from "./profile";
 
-export const MODES = ["loop", "lock_in", "optimize", "quick", "design", "check_in", "tune", "plan_only", "ask_first", "full_auto", "answer", "ideas"] as const;
+export const MODES = ["loop", "lock_in", "optimize", "quick", "design", "check_in", "tune", "plan_only", "ask_first", "full_auto", "answer", "ideas", "see", "watch"] as const;
 export type Mode = (typeof MODES)[number];
 
 interface Word {
@@ -33,6 +33,8 @@ interface Word {
 /** What the user's shorthand means. A word here is never asked about: the assumption is stated in one line. */
 export const DEFAULT_VOCAB: Word[] = [
   { says: /\b(continue|cook(ing)?|keep going|keep cooking|grind|carry on|go go go|send it)\b|^(\w+ ){0,3}work$|^work\b(?! on| with| for| in)/, mode: "loop", means: "autonomous loop, top move first, no stops" },
+  { says: /\b(look at (?:the |this |my )?(?:image|picture|photo|screenshot|screen|design|mockup)|screenshot|\.(?:png|jpe?g|webp|gif)\b|what(?:'s| is) (?:in|on) (?:the|this) (?:image|picture|screen))/, mode: "see", means: "look at the image yourself before answering" },
+  { says: /\b(watch (?:this|the|my) (?:video|clip|recording|loom)|(?:this|the|my) video|youtube\.com|youtu\.be|loom\.com|\.(?:mp4|mov|webm)\b|screen recording|tiktok\.com)/, mode: "watch", means: "watch the video: transcript plus frames" },
   { says: /\b(ideas?|brainstorm|what (?:else )?(?:could|should) (?:we|i) (?:add|build|do|try)|how (?:can|could) (?:we|i) (?:make|grow|get|stand out|be unique|win))\b/, mode: "ideas", means: "ideas: many concrete options, ranked, one bold" },
   { says: /\b(plan only|just (?:plan|a plan)|only plan|don'?t (?:change|touch|edit) anything|no changes|dry run|read[- ]only)\b/, mode: "plan_only", means: "plan only: read and propose, change nothing" },
   { says: /\b(ask (?:me )?(?:first|before (?:you )?(?:change|edit|writ|delet|push|deploy)\w*)|check with me (?:first|before)|confirm (?:with me )?before)\b/, mode: "ask_first", means: "ask before each change that writes, deletes, pushes or deploys" },

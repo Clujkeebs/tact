@@ -169,3 +169,19 @@ describe("every message goes through start", () => {
     expect(run.brief).toMatch(/8 to 12 concrete ideas.*bold/);
   });
 });
+
+describe("eyes and ears", () => {
+  it("images are looked at, videos watched with transcript and frames, captchas handed to the user", async () => {
+    const store = new LocalStore(mkdtempSync(join(tmpdir(), "see-")));
+    const see = await startRun(store, "u", "pro", { request: "look at this screenshot and tell me what's off: ~/Desktop/home.png", project: "app" }, options);
+    expect(see.contract.modes).toContain("see");
+    expect(see.brief).toMatch(/Look at it yourself/);
+    const watch = await startRun(store, "u", "pro", { request: "watch https://youtu.be/abc and copy the onboarding flow idea", project: "app" }, options);
+    expect(watch.contract.modes).toContain("watch");
+    expect(watch.brief).toMatch(/transcript.*ffmpeg/);
+    const captcha = await startRun(store, "u", "pro", { request: "sign me up on the directory, it has a captcha", project: "app" }, options);
+    expect(captcha.brief).toMatch(/never solve, bypass/);
+    const plain = await startRun(store, "u", "pro", { request: "fix the footer links", project: "app" }, options);
+    expect(plain.brief).not.toMatch(/Look at it yourself|ffmpeg|Captchas/);
+  });
+});
