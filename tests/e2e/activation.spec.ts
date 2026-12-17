@@ -55,6 +55,8 @@ test("a new account goes from connecting a client to its first run without a rel
 
   // The keyless command stays keyless. The snippets that take a key carry the
   // new one as soon as it exists, so nobody pastes a placeholder.
+  // The Claude app tab is selected first; the Claude Code command sits behind its own tab.
+  await page.getByRole("tab", { name: "Claude Code" }).click();
   const keyless = page.locator("pre").filter({ hasText: "claude mcp add" });
   await expect(keyless).toContainText("/mcp");
   await expect(keyless).not.toContainText("/api/mcp");

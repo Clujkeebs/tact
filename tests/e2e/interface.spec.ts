@@ -25,8 +25,8 @@ test("the skip link focuses the main landmark, then continues into content", asy
   await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("main-content");
 
   await page.keyboard.press("Tab");
-  // The header has its own Start free; the skip link must land past it, in main.
-  await expect(page.locator("#main-content").getByRole("link", { name: /Start free/i }).first()).toBeFocused();
+  // The skip link must land past the header, on the first link inside main.
+  await expect(page.locator("#main-content a[href], #main-content button").first()).toBeFocused();
 });
 
 test("the small-screen menu dismisses on an outside click, and Escape restores focus", async ({ page }) => {

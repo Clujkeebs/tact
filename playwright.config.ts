@@ -25,11 +25,12 @@ export default defineConfig({
   webServer: {
     // Production build, dedicated data dir, dev auth enabled: the analytics
     // funnel test needs the dev plan switch and a writable JSON store.
-    command: `npx next start -p ${PORT} -H 127.0.0.1`,
+    // Built here with the test URL: canonical links and the sitemap are baked in at build time.
+    command: `${process.env.E2E_SKIP_BUILD ? "" : "npx next build && "}npx next start -p ${PORT} -H 127.0.0.1`,
     // The E2E server intentionally enables dev auth, which /api/health now
     // reports as a production misconfiguration (503). Readiness is the page.
     url: `${baseURL}/`,
-    timeout: 120_000,
+    timeout: 300_000,
     reuseExistingServer: false,
     env: {
       ALLOW_LOCAL_STORE: "true",
