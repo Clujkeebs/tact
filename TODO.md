@@ -6,7 +6,9 @@ Tick an item with [x] when it is done. `finish` returns new lines here when a ru
 ## Waits on you
 - [ ] Porkbun: add an ALIAS (or CNAME) record for tactmcp.com pointing to nyow2dtw.up.railway.app, so the bare domain loads
 - [ ] Glama: claim glama.ai/mcp/servers/Clujkeebs/tact and add a test API key so it gets graded
-- [ ] Say yes (or no) to the directory submissions in DIRECTORIES.md, "25 more places": they post from your GitHub account or need a contact email
+- [x] Say yes to the directory submissions (approved 17 Dec; 5 sent, see DIRECTORIES.md)
+- [ ] Post the X and Reddit drafts in drafts/2026-12-17-posts.md (no X or Reddit connector, so paste them yourself)
+- [ ] On or after 24 Dec 2026, submit Tact to awesome-claude-code (60k stars). It needs the repo to be 14 days old (created 10 Dec) or have 100 stars (0 now), and only a person can use its web form: github.com/hesreallyhim/awesome-claude-code/issues/new?template=recommend-resource.yml. Display Name: Tact. Link: https://github.com/Clujkeebs/tact. Author: Clujkeebs, https://github.com/Clujkeebs. Description: "MCP server that manages Claude Code: hands it your rules, skills, past lessons and a checked plan on every task, and learns from each finished run." Tick every checklist box except the last one
 - [ ] Tell Tact what "grokbot" is (a link is enough): nothing verifiable was found, so it was not built from
 
 ## Agent work
@@ -16,5 +18,5 @@ Tick an item with [x] when it is done. `finish` returns new lines here when a ru
 - [ ] Make the app feel original: rewrite home page copy and visuals away from generic AI-tool patterns
 - [ ] Ads: wire up the X ads plan in ADS_PLAYBOOK.md once you approve a budget
 - [ ] B2B: a team plan with shared rules, skills and memory across seats
-- [ ] Growth on X: draft posts for your approval (nothing posts without your yes)
+- [x] Growth on X: posts drafted and approved (drafts/2026-12-17-posts.md)
 - [x] Start: stop matching the ui.pagination skill and a test-count metric for "list on ..." requests
