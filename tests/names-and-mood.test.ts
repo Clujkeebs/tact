@@ -256,3 +256,22 @@ describe("what is X", () => {
     expect(namesIn("what is the best way to deploy", [])).toEqual([]);
   });
 });
+
+describe("loop picks worthwhile moves", () => {
+  it("drops retries a later run finished and playbook moves done recently", async () => {
+    const { opportunitiesFor } = await import("../src/lib/agent/intake");
+    const now = new Date("2026-12-17T04:00:00Z");
+    const runs = [
+      { goal: "set up tracking for signups by channel and referral marketing", kind: "feature", scope: "app", started_at: "2026-12-16T10:00:00Z", finished_at: "2026-12-16T11:00:00Z", outcome: "done", summary: "Signups by channel on the admin page" },
+      { goal: "add second brain features and voice dictation features", kind: "feature", scope: "app", started_at: "2026-12-16T09:00:00Z", finished_at: "2026-12-16T12:00:00Z", outcome: "done", summary: "second brain notes and voice dictation shipped" },
+      { goal: "add second brain features and voice dictation features plus more", kind: "feature", scope: "app", started_at: "2026-12-15T09:00:00Z", finished_at: "2026-12-15T10:00:00Z", outcome: "partial" },
+      { goal: "check the site end to end before the launch marketing push", kind: "ops", scope: "app", started_at: "2026-12-17T01:00:00Z", finished_at: "2026-12-17T02:00:00Z", outcome: "done", summary: "e2e on production passed" },
+      { goal: "redesign the pricing page for launch", kind: "design", scope: "app", started_at: "2026-12-16T08:00:00Z", finished_at: "2026-12-16T09:00:00Z", outcome: "partial" },
+    ];
+    const moves = opportunitiesFor("app", runs, [], now).map((entry) => entry.move);
+    expect(moves.some((move) => /second brain/.test(move))).toBe(false);
+    expect(moves).not.toContain("Set up tracking for signups by channel");
+    expect(moves.some((move) => /^Check the site/.test(move))).toBe(false);
+    expect(moves).toContain("Retry: redesign the pricing page for launch");
+  });
+});

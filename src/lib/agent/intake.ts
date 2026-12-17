@@ -683,6 +683,9 @@ interface Move {
   value: number;
   effort: number;
   why: string;
+  /** A finished run whose goal or summary matches this, within `fresh` hours, means the move is already done. */
+  done?: RegExp;
+  fresh?: number;
 }
 
 /** Standing moves by what a project is about, before anything its runs say. */
@@ -703,10 +706,10 @@ const PLAYBOOKS: { when: RegExp; moves: Move[] }[] = [
   {
     when: /\b(launch|marketing|promot\w*|users|growth|audience|product hunt)\b/,
     moves: [
-      { move: "Check the site and every link, signup and checkout path end to end; fix what is broken", who: "agent", value: 5, effort: 1, why: "Traffic to a broken path is wasted" },
-      { move: "List the 5 channels where the audience already is, with how each is reached", who: "agent", value: 4, effort: 2, why: "Effort goes where the people are" },
-      { move: "Draft the posts and messages for the top channel (drafted, not sent)", who: "agent", value: 4, effort: 2, why: "Ready the moment the user says yes" },
-      { move: "Set up tracking for signups by channel", who: "agent", value: 4, effort: 2, why: "Without a number there is no way to tell what worked" },
+      { move: "Check the site and every link, signup and checkout path end to end; fix what is broken", who: "agent", value: 5, effort: 1, why: "Traffic to a broken path is wasted", done: /\b(e2e|end to end|every link|sitemap pages?|signup and checkout|checkout path)\b/, fresh: 24 },
+      { move: "List the 5 channels where the audience already is, with how each is reached", who: "agent", value: 4, effort: 2, why: "Effort goes where the people are", done: /\b(channels?|directories|directory submissions|registr(?:y|ies)|launch places)\b/, fresh: 24 * 14 },
+      { move: "Draft the posts and messages for the top channel (drafted, not sent)", who: "agent", value: 4, effort: 2, why: "Ready the moment the user says yes", done: /\b(drafted|drafts?)\b.{0,60}\b(posts?|messages?|x|reddit)\b|\b(posts?|x|reddit)\b.{0,40}\bdrafts?\b/, fresh: 24 * 7 },
+      { move: "Set up tracking for signups by channel", who: "agent", value: 4, effort: 2, why: "Without a number there is no way to tell what worked", done: /\b(signups? by channel|channel tracking|tracking (?:signups|by channel))\b/, fresh: 24 * 90 },
       { move: "Approve the drafts before they go out", who: "user", value: 4, effort: 1, why: "Public posts need the user's yes" },
     ],
   },
@@ -727,8 +730,11 @@ export function opportunitiesFor(project: string, runs: RunLike[], memories: Mem
   const mine = runs.filter((run) => run.scope === project && !isCheckIn(run.goal) && !BARE_LOOP.test(run.goal.toLowerCase()));
   const moves: Move[] = [];
   const board = checkInFor(mine, [], memories.filter((memory) => memory.scope === project), now);
+  const finished = mine.filter((run) => run.outcome === "done" && run.finished_at);
   for (const item of board.priorities) {
     if (item.state === "saved") continue;
+    // A stopped request that a later run finished is not work: retrying it repeats what is done.
+    if (item.state !== "traps" && coveredLater(item.what, item.since, finished)) continue;
     moves.push({
       move: item.state === "traps" ? item.what : `${item.state === "open" ? "Finish" : "Retry"}: ${item.what}`,
       who: "agent",
@@ -742,7 +748,9 @@ export function opportunitiesFor(project: string, runs: RunLike[], memories: Mem
     moves.push({ move: "Pick the project's key number and set up tracking for it, then take the first reading", who: "agent", value: 5, effort: 2, why: "Every later move is judged by this number" });
   }
   const playbook = PLAYBOOKS.find((entry) => entry.when.test(about));
-  moves.push(...(playbook ? playbook.moves : PRODUCT_MOVES));
+  const fresh = (move: Move) =>
+    move.done !== undefined && finished.some((run) => now.getTime() - Date.parse(run.finished_at ?? run.started_at) <= (move.fresh ?? 24) * 3600_000 && move.done!.test(`${run.goal} ${run.summary ?? ""}`.toLowerCase()));
+  moves.push(...(playbook ? playbook.moves : PRODUCT_MOVES).filter((move) => !fresh(move)));
   const seen = new Set<string>();
   return moves
     .filter((move) => (seen.has(move.move) ? false : (seen.add(move.move), true)))
@@ -751,5 +759,22 @@ export function opportunitiesFor(project: string, runs: RunLike[], memories: Mem
     .map((move, index) => ({ rank: index + 1, move: move.move, who: move.who, value: move.value, effort: move.effort }));
 }
 
+const LOOP_STOP = new Set("the and for with that this from into what when where which your their have will would should could about make more work also then just like them they need want keep going please really all things stuff".split(" "));
+const contentWords = (text: string) => new Set(text.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((word) => word.length >= 4 && !LOOP_STOP.has(word)));
+
+/** True when a run finished after `since` shares at least half of the item's content words. */
+function coveredLater(what: string, since: string | undefined, finished: RunLike[]): boolean {
+  const words = contentWords(what);
+  if (words.size === 0) return false;
+  const after = since ? Date.parse(since) : 0;
+  return finished.some((run) => {
+    if (Date.parse(run.finished_at ?? run.started_at) <= after) return false;
+    const theirs = contentWords(`${run.goal} ${run.summary ?? ""}`);
+    let shared = 0;
+    for (const word of words) if (theirs.has(word)) shared++;
+    return shared / words.size >= 0.5;
+  });
+}
+
 export const LOOP_ROUTINE =
-  "Do the top agent move, log it, re-rank, take the next; never stop between moves. Ask for every user move in one message at the start. Public posts, spends and messages are drafted, never sent, until the user says yes.";
+  "Do the top agent move, log it, take the next; never stop. Skip moves that move no number or that a recent run did. Ask for every user move once, at the start. Posts, spends and messages stay drafts until the user says yes.";
