@@ -29,6 +29,8 @@ import { loadAgentData, loadDashboardData, windowTotals } from "@/lib/dashboard"
 import { describePrompt, PROMPTS } from "@/lib/prompts/library";
 import { mcpNameForSaved, SAVED_PROMPT_LIMIT } from "@/lib/prompts/saved";
 import { getStore } from "@/lib/store";
+import { ensureReferralCode, MAX_REWARDED, REFERRAL_BONUS, referralStanding } from "@/lib/referrals";
+import { ReferralCard } from "@/components/referral-card";
 import { usageNotice } from "@/lib/usage";
 
 export const dynamic = "force-dynamic";
@@ -71,6 +73,8 @@ export default async function DashboardPage({
   // Shown from 80% of the month's calls, the same point at which a tool response starts to mention it.
   const nearLimit = usageNotice(quota) !== "";
   const nextPlan = upgradeOptions(account.plan)[0] ?? null;
+
+  const referral = await referralStanding(getStore(), user.id);
 
   return (
     <>
@@ -239,7 +243,8 @@ export default async function DashboardPage({
             <p className="mt-1 text-sm text-muted">
               {planLabel(account.plan)}:{" "}
               {limits.priceMonthly > 0 ? `${formatUsd(limits.priceMonthly)} a month, ` : ""}
-              {limits.callsPerMonth.toLocaleString("en-US")} calls a month.
+              {limits.callsPerMonth.toLocaleString("en-US")} calls a month
+              {referral.bonus_calls > 0 ? `, plus ${referral.bonus_calls.toLocaleString("en-US")} from referrals` : ""}.
             </p>
 
             <ul className="mt-4 flex-1 space-y-2 text-sm text-muted">
@@ -340,6 +345,14 @@ export default async function DashboardPage({
 
         <div className="mt-4 space-y-4">
           <ConnectedApps grants={await listGrants(getStore(), user.id).catch(() => [])} />
+
+          <ReferralCard
+            link={`${appUrl()}/r/${await ensureReferralCode(getStore(), user.id)}`}
+            active={referral.active_referrals}
+            bonus={referral.bonus_calls}
+            perReferral={REFERRAL_BONUS}
+            max={MAX_REWARDED}
+          />
 
           <SharingSetting initial={await sharingEnabled(getStore(), user.id)} />
 

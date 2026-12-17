@@ -1,3 +1,4 @@
+import { activateIfDue, referralStanding } from "./referrals";
 import { unmeteredDeployment } from "./env";
 import { planLabel, planLimits, upgradeOptions, upgradeMessage } from "./plans";
 import { isUnlimitedTool } from "./tool-plans";
@@ -89,8 +90,16 @@ export async function getQuota(
   options: { unmetered?: boolean } = {},
 ): Promise<QuotaState> {
   const period = currentPeriod(now);
-  const limit = planLimits(plan).callsPerMonth;
   const used = await store.countBillableUsage(userId, period);
+  let bonus = 0;
+  try {
+    await activateIfDue(store, userId, used);
+    bonus = (await referralStanding(store, userId)).bonus_calls;
+  } catch (error) {
+    // A referral read must never block a call; the account keeps its plan quota.
+    console.warn("[tact] referral bonus skipped", error);
+  }
+  const limit = planLimits(plan).callsPerMonth + bonus;
   const unlimited = options.unmetered === true || unmeteredDeployment() || isUnlimitedTool(plan, tool);
   return {
     plan,

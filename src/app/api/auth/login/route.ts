@@ -1,4 +1,5 @@
 import { readAcquisitionCookie } from "@/lib/acquisition";
+import { readReferralCookie, recordReferral } from "@/lib/referrals";
 import { clientIp, errorResponse, isSameOrigin, json, readJsonObject } from "@/lib/api/http";
 import { parseConsentCookie } from "@/lib/analytics";
 import { recordSignup } from "@/lib/analytics/server";
@@ -33,6 +34,11 @@ async function startSession(store: Store, request: Request, user: UserRecord, cr
   // sign-in. It is intentionally not gated on analytics consent — no identifier
   // is stored, only the campaign labels already in the URL (see /privacy).
   if (created) {
+    try {
+      await recordReferral(store, user.id, readReferralCookie(request.headers.get("cookie")));
+    } catch (error) {
+      console.warn("[tact] referral write failed", error);
+    }
     const acquisition = readAcquisitionCookie(request.headers.get("cookie"));
     if (acquisition) {
       try {

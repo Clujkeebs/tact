@@ -44,6 +44,13 @@ const COOKIES = [
     life: "30 days",
     kind: "Measurement",
   },
+  {
+    name: "tact_ref",
+    purpose:
+      "Set only when you open someone's referral link (/r/...): remembers their referral code so both of you get the bonus calls if you sign up. The code only, nothing about you.",
+    life: "30 days",
+    kind: "Functional",
+  },
   ...(X_PIXEL_ENABLED ? [X_PIXEL_COOKIE] : []),
 ];
 
@@ -275,9 +282,16 @@ export default function PrivacyPage() {
               share only between their own accounts.
             </p>
 
+            <h3 id="referrals">Referrals</h3>
+            <p>
+              If you sign up through someone&apos;s referral link, we record which account referred yours, and whether
+              your account has made its first call, so both accounts can get the bonus calls. The other account sees
+              only how many people joined with its link, never who. Deleting either account removes the record.
+            </p>
+
             <h2>Cookies</h2>
             <p>
-              We set up to three first-party cookies. The campaign cookie exists only after you allow analytics.
+              We set up to four first-party cookies, one of them only if you open a referral link. The campaign cookie exists only after you allow analytics.
               {X_PIXEL_ENABLED
                 ? " If you allow analytics, we also load the X (Twitter) ads pixel, which sets X's own advertising cookies (listed below) and tells X when you sign up or upgrade so we can measure our X ads. Declining loads nothing from X."
                 : " There are no third-party, cross-site or advertising cookies, and no cookie from another domain."}
