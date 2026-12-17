@@ -1031,8 +1031,10 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const lessonIds: string[] = [];
   const know = buildKnow(inScope, `${subjectOf(topic, kind)} ${input.context ?? ""}`.trim(), lessonIds);
 
-  const picked = pickSkills(topic, input.context, kind, { userSkills, stats, accountStats, scope });
-  const leading = goalSkillsFor(topic, kind)
+  // Improving a product with no page is code work: its skills come from there, not from page design.
+  const skillKind = kind === "improve" && !contract.page && scope !== "global" ? "feature" : kind;
+  const picked = pickSkills(topic, input.context, skillKind, { userSkills, stats, accountStats, scope });
+  const leading = goalSkillsFor(topic, skillKind)
     .map((id) => getAnySkill(id, userSkills))
     .filter((skill): skill is AnySkill => Boolean(skill));
   const found = [...leading, ...picked.filter((skill) => !leading.some((lead) => lead.id === skill.id))].slice(0, 7);
@@ -1047,7 +1049,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     check: skill.check,
   }));
   // Improving a product with no page in sight is code work: route it like a feature, not a page.
-  const route = routeForGoal(inventory, input.client, topic, kind === "improve" && !contract.page ? "feature" : kind, now);
+  const route = routeForGoal(inventory, input.client, topic, skillKind, now);
 
   const wantsJob = sizeOf(request, kind, input.depth) === "job" || (measured && input.depth !== "quick");
   const mission = wantsJob && !contract.continues ? openMission(goal, kind, { ...stats, ...accountStats }, scope, measured) : null;

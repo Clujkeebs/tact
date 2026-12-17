@@ -320,3 +320,26 @@ describe("dogfood: the run for a spoken improve request", () => {
     expect("skill_draft" in done && done.skill_draft?.title).toBe("Fix the flaky login test");
   });
 });
+
+describe("dogfood 2: 'let's try again', a yes, and asks joined by commas", () => {
+  const prompt = "Let's try again improve tact with tact. And yes submit it for Sunday, add my x @samuel_hustles";
+  const now = new Date("2026-12-17T14:00:00Z");
+  const contract = intake(prompt, { project: "tact", memories: [], runs: [], now });
+
+  it("reads three clean jobs and a dated decision", () => {
+    expect(contract.jobs).toEqual(["Improve tact", "Submit it for sunday", "Add my x @samuel_hustles"]);
+    expect(contract.real_goal).toBe("Improve tact; submit it for sunday (2026-12-20); add my x @samuel_hustles");
+    expect(contract.decisions).toEqual(["Decided: Submit it for Sunday (2026-12-20)"]);
+  });
+
+  it("a moved plan replaces the old date, other dated facts stay", () => {
+    expect(conflicts({ kind: "fact", text: "Decided: Move launch to Saturday (2026-12-19)" }, { kind: "fact", text: "Decided: Submit it for Sunday (2026-12-20)" })).toBe(true);
+    expect(conflicts({ kind: "fact", text: "Blog post goes out 2026-12-18" }, { kind: "fact", text: "Launch is 2026-12-20" })).toBe(false);
+  });
+
+  it("picks code skills, not page or API skills, for improving the product", async () => {
+    const started = await startRun(await fresh(), "u", "builder", { request: prompt, project: "tact" }, at("2026-12-17T14:00:00Z"));
+    const ids = [...started.use.skills.map((skill) => skill.id), ...started.use.more_skills.map((skill) => skill.id)];
+    expect(ids.join(" ")).not.toMatch(/design\.|api\.async/);
+  });
+});

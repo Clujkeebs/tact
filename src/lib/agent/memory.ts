@@ -227,6 +227,9 @@ const ABOUT = /^(.{3,80}?)\s+(?:is|are|=|means|uses|use|runs on|lives at|lives i
  * the newer should stand: "Always X" against "Never X", "Port is 3000" against
  * "Port is 4000", "Hosting is Vercel" against "Hosting is Railway".
  */
+/** What a dated plan is about; two dates for the same kind of plan cannot both hold. */
+const PLAN_GROUPS = [/\b(launch\w*|submit\w*|release\w*|go live|ship date)\b/, /\b(deadline|due)\b/, /\b(meeting|call|demo)\b/];
+
 export function conflicts(older: Pick<Memory, "kind" | "text">, newer: Pick<Memory, "kind" | "text">): boolean {
   if (older.kind !== newer.kind && !(INSTRUCTION_KINDS.has(older.kind) && INSTRUCTION_KINDS.has(newer.kind))) return false;
   if (older.kind === "lesson" || older.kind === "design") return false;
@@ -251,6 +254,14 @@ export function conflicts(older: Pick<Memory, "kind" | "text">, newer: Pick<Memo
     // subject only counts with "=", ":" or "means", or for the stack ("Hosting is Railway").
     const strict = /\s(?:=|:|means)\s/i.test(` ${cleanText(newer.text).slice(x[1].length)}`) || /^[^:=]+[:=]/.test(cleanText(newer.text));
     if (strict || older.kind === "stack" || words(x[1]).length >= 2) return true;
+  }
+  // A dated plan moved: "launch is 2026-12-19" against "launch is Sunday 2026-12-20".
+  if (older.kind === "fact" && newer.kind === "fact") {
+    const dateA = older.text.match(/\b\d{4}-\d{2}-\d{2}\b/g) ?? [];
+    const dateB = newer.text.match(/\b\d{4}-\d{2}-\d{2}\b/g) ?? [];
+    const plan = (text: string) => PLAN_GROUPS.findIndex((group) => group.test(text));
+    const group = plan(a);
+    if (dateA.length === 1 && dateB.length === 1 && dateA[0] !== dateB[0] && group >= 0 && group === plan(b)) return true;
   }
   // One number changed in the same sentence: "deploy on port 3000" against "deploy on port 4000".
   const numbersA = a.match(/\d+/g) ?? [];

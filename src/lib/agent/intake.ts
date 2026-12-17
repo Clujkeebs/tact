@@ -72,7 +72,7 @@ interface RunLike {
 }
 
 const FILLER =
-  /\b(um+|uh+|erm|(?<!\b(?:look\w*|feel\w*|i|we|you|they|would|sounds?|seems?) )like|you know|i mean|basically|literally|honestly|actually|kind of|kinda|sort of|sorta|i guess|i think|or something|or whatever|whatever|yeah|so yeah|okay so|ok so|okay|alright|let's try this|lets try this|let's do this|here we go|anyway|just|really|pretty much|you figure it out|that's basically it|what i mean)\b/g;
+  /\b(um+|uh+|erm|(?<!\b(?:look\w*|feel\w*|i|we|you|they|would|sounds?|seems?) )like|you know|i mean|basically|literally|honestly|actually|kind of|kinda|sort of|sorta|i guess|i think|or something|or whatever|whatever|yeah|so yeah|okay so|ok so|okay|alright|let's try this|lets try this|let's try again|lets try again|let's do this|here we go|anyway|just|really|pretty much|you figure it out|that's basically it|what i mean)\b/g;
 
 const words = (text: string) => text.split(/\s+/).filter(Boolean);
 const countWords = (text: string) => words(text).length;
@@ -270,9 +270,17 @@ export function fixVoice(text: string): { text: string; fixed: boolean } {
 const AGAIN = /^(?:(?:ok(?:ay)?|now|please|tact|just|and)\s+)*(?:do (?:it|that|this|the last one) again|again|same again|one more time|repeat (?:it|that|the last one|the last job))(?:\s+(?:please|now|tact))*$/;
 
 /** How people lead into an ask without starting on the verb: "we're going to move…", "let's fix…", "to improve…". */
-const LEAD_IN = /^(?:(?:please|also|then|and|so|now|ok(?:ay)?|to|we(?:'re| are) (?:going to|gonna)|we(?:'re)? gonna|we need to|we should|let'?s|i (?:want|need) (?:you )?to|you need to|can you|could you|go)[,\s]+)+/i;
+const LEAD_IN = /^(?:(?:please|also|then|and|so|now|ok(?:ay)?|yes|yeah|yep|sure|to|let'?s try again|try again|we(?:'re| are) (?:going to|gonna)|we(?:'re)? gonna|we need to|we should|let'?s|i (?:want|need) (?:you )?to|you need to|can you|could you|go)[,\s]+)+/i;
 
-const ACTION = /^(?:please\s+|also\s+|then\s+|and\s+)*(fix|add|make|build|write|update|remove|delete|deploy|ship|change|create|set up|setup|test|check|move|rename|improve|launch|send|email|post|draft|research|find|clean up|refactor|optimi[sz]e|design|redesign|connect|install|migrate|document|review|audit|schedule)\b/i;
+const ACTION = /^(?:please\s+|also\s+|then\s+|and\s+)*(fix|add|make|build|write|update|remove|delete|deploy|ship|change|create|set up|setup|test|check|move|rename|improve|launch|send|email|post|draft|research|find|clean up|refactor|optimi[sz]e|design|redesign|connect|install|migrate|document|review|audit|schedule|submit|publish|book)\b/i;
+
+/** A message cut into its asks, each without its lead-in ("we're going to", "yes", "let's") or a nod to Tact itself. */
+function pieces(request: string): string[] {
+  return request
+    .split(/(?<=[.!?;])\s+|(?:\s+(?:and also|also|and then|then)\s+|,\s+(?:and\s+)?)(?=(?:fix|add|make|build|write|update|remove|deploy|ship|change|create|test|check|improve|launch|send|post|draft|research|refactor|design|connect|submit|publish|schedule|move)\b)/i)
+    .map((part) => part.trim().replace(/[.!?;,]+$/, "").replace(/[‘’]/g, "'").replace(LEAD_IN, "").replace(/\s+(?:with|using) tact$/i, ""))
+    .filter(Boolean);
+}
 
 /**
  * Several asks in one message become a job list: a numbered or bulleted list,
@@ -284,13 +292,7 @@ export function splitAsks(request: string): string[] {
     .split(/\r?\n/)
     .map((line) => /^\s*(?:\d+[.)]|[-*•])\s+(.{4,})$/.exec(line)?.[1]?.trim())
     .filter((line): line is string => Boolean(line));
-  const asks =
-    listed.length >= 2
-      ? listed
-      : request
-          .split(/(?<=[.!?;])\s+|\s+(?:and also|also|and then|then)\s+(?=(?:fix|add|make|build|write|update|remove|deploy|ship|change|create|test|check|improve|launch|send|post|draft|research|refactor|design|connect)\b)/i)
-          .map((part) => part.trim().replace(/[.!?;]+$/, "").replace(/[‘’]/g, "'").replace(LEAD_IN, ""))
-          .filter((part) => ACTION.test(part) && part.split(/\s+/).length >= 2);
+  const asks = listed.length >= 2 ? listed : pieces(request).filter((part) => ACTION.test(part) && part.split(/\s+/).length >= 2);
   if (asks.length < 2) return [];
   return asks.slice(0, 7).map((ask) => compress(ask.toLowerCase(), 14)).map((ask) => ask.charAt(0).toUpperCase() + ask.slice(1));
 }
@@ -345,9 +347,8 @@ export function datesIn(request: string, now: Date): { said: string; date: strin
 export function decisionsIn(request: string, dates: { said: string; date: string }[]): string[] {
   if (dates.length === 0) return [];
   const out: string[] = [];
-  for (const sentence of request.replace(/[‘’]/g, "'").split(/(?<=[.!?;])\s+|\n+/)) {
-    const ask = sentence.trim().replace(/[.!?;]+$/, "").replace(LEAD_IN, "");
-    if (!/\b(move|moving|schedule|reschedule|push|set|launch\w*|ship|release|due|deadline|meet\w*|call)\b/i.test(ask)) continue;
+  for (const ask of pieces(request)) {
+    if (!/\b(move|moving|schedule|reschedule|push|set|submit\w*|publish|launch\w*|ship|release|due|deadline|meet\w*|call)\b/i.test(ask)) continue;
     const date = dates.find((entry) => new RegExp(`\\b${entry.said}\\b`, "i").test(ask));
     if (!date) continue;
     out.push(`Decided: ${ask.charAt(0).toUpperCase() + ask.slice(1)} (${date.date})`);
@@ -421,7 +422,7 @@ export function intake(request: string, context: IntakeContext): Contract {
     realGoal = project === "global" ? "Find the most valuable open work and do it" : `Keep ${project} moving: work its opportunity list from the top (last job: ${last?.goal ?? "none yet"})`;
     if (!modes.includes("loop")) modes.push("loop");
   } else {
-    const core = tidy(compress(text.replace(/\b(lock(ed)? in( and)?|cook|keep going|be quick( about it)?|asap)\b|\b(?:just )?use tact\b(?=\s*(?:[.,!]|to\b))/g, " "), 30));
+    const core = tidy(compress(text.replace(/\b(lock(ed)? in( and)?|cook|keep going|be quick( about it)?|asap)\b|\b(?:just )?use tact\b(?=\s*(?:[.,!]|to\b))|\b(?:with|using) tact\b(?=\s*(?:[.,!]|$))/g, " "), 30));
     if (context.kind) kind = context.kind;
     else if (SPEC_JOB.test(text)) kind = "docs";
     else if (modes.includes("design")) kind = page || /\b(app|site)\b/.test(text) ? "improve" : "redesign";
