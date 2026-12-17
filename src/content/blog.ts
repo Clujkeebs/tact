@@ -585,6 +585,67 @@ export const BLOG_POSTS: BlogPost[] = [
       ),
     ],
   },
+  {
+    slug: "rage-coding-ai-agents",
+    title: "Rage coding: what xQc's AI game streams show about managing agents",
+    description:
+      "A streamer with no coding background spent a week yelling at AI agents to build a Roblox game. What went wrong is the same list every beginner hits, and each item has a fix.",
+    date: "2026-12-17",
+    tag: "Agents",
+    readingMinutes: 5,
+    excerpt:
+      "Overspending on prompts, agents that ignore you, a prototype deleted in frustration. The streams were funny because the problems are real, and they are fixable before the first prompt.",
+    relatedPosts: ["agent-repeats-mistakes", "agent-done-means-evidence"],
+    relatedPages: ["landing-page-audit"],
+    blocks: [
+      p(
+        "Around 8 December 2026, xQc started building a Roblox game live on stream by telling AI agents what he wanted, using Claude and OpenAI's Codex, according to ",
+        link("CryptoSlate", "https://cryptoslate.com/openais-codex-chief-shows-xqc-how-to-put-up-to-128-ai-agents-to-work-on-his-game/"),
+        ". He gave the agents sketches and spoken instructions, threatened to fire them, and asked for swarms of sub-agents. ",
+        link("Decrypt", "https://decrypt.co/385215/xqc-rage-coding-ai-prompt-engineering-officially-dead"),
+        " called it rage coding.",
+      ),
+      p(
+        "It made good streams because the problems are ones every new builder hits. Here they are, with what fixes each one. Tact is not connected to xQc or his streams; this is about the pattern, not the person.",
+      ),
+      h2("1. Spend runs away"),
+      p(
+        "He wrote on 11 December that he was overspending on useless prompts and could not stop, and one report put the total above $8,200 in tokens, a figure he has not confirmed (",
+        link("Barbaros Ozturk's write-up", "https://barbarosozturk.com/blog/xqcs-vibe-coding-streams-show-ai-has-become-mainstream-entertainment-and-the-next-generation-is-watching/"),
+        " collects the sources). The usual cause is the same prompt retried in a loop, or a branch of work that never moves the result.",
+      ),
+      p(
+        "The fix: say the rough cost before a long run, and stop any branch that has not moved the result after two tries. Tact puts that rule in every brief when a request mentions agents, swarms or spend.",
+      ),
+      h2("2. Swarms without a plan"),
+      p(
+        "OpenAI's head of Codex shared how to run up to 128 agents at once, and, as reported, warned that doing it would burn through your usage. Many agents only help when each has its own piece of the work, its own files and its own check, and one agent puts the pieces together at the end.",
+      ),
+      p(
+        "Tact reads \"swarm\" or \"sub agents\" in a request and briefs the agent to split the job that way, capped at six agents unless you set a number.",
+      ),
+      h2("3. Agents that ignore you"),
+      p(
+        "Yelling feels like it should work. What works is the agent reading the request again word by word and naming anything it did not do. When a request reads as frustrated, Tact's brief tells the agent exactly that, and the rules you have stated come back on every task so you do not have to repeat them.",
+      ),
+      h2("4. Deleting the work"),
+      p(
+        "One report says he deleted a prototype. Starting over is sometimes right, but only with a saved copy. For game builds, swarms and anyone new to a tool, Tact briefs the agent to make a save point (a git commit) before each big change and to tell you in one line how to go back.",
+      ),
+      h2("5. Too much jargon"),
+      p(
+        "Someone with no coding background needs one way to do a thing, with the exact click or command and a way to check it worked, not five options. Tact notices when you are new to something and asks the agent for exactly that, and skips the basics once you say you know them.",
+      ),
+      h2("Try it"),
+      p(
+        "Tact is an MCP server, so it works inside Claude Code, Codex and other MCP clients. The ",
+        link("free plan", "/pricing"),
+        " has 50 calls a month. ",
+        link("Set it up from the docs", "/docs"),
+        ".",
+      ),
+    ],
+  },
 ];
 
 export function getPost(slug: string): BlogPost | undefined {

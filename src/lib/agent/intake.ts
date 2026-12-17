@@ -21,7 +21,7 @@ import type { Memory } from "./memory";
 import { classifyGoal, type MissionKind } from "./mission";
 import { isTune } from "./profile";
 
-export const MODES = ["loop", "lock_in", "optimize", "quick", "design", "check_in", "tune", "plan_only", "ask_first", "full_auto", "answer", "ideas", "see", "watch"] as const;
+export const MODES = ["loop", "lock_in", "optimize", "quick", "design", "check_in", "tune", "plan_only", "ask_first", "full_auto", "answer", "ideas", "see", "watch", "swarm", "budget"] as const;
 export type Mode = (typeof MODES)[number];
 
 interface Word {
@@ -35,6 +35,8 @@ export const DEFAULT_VOCAB: Word[] = [
   { says: /\b(continue|cook(ing)?|keep going|keep cooking|grind|carry on|go go go|send it)\b|^(\w+ ){0,3}work$|^work\b(?! on| with| for| in)/, mode: "loop", means: "autonomous loop, top move first, no stops" },
   { says: /\b(look at (?:the |this |my )?(?:image|picture|photo|screenshot|screen|design|mockup)|screenshot|\.(?:png|jpe?g|webp|gif)\b|what(?:'s| is) (?:in|on) (?:the|this) (?:image|picture|screen))/, mode: "see", means: "look at the image yourself before answering" },
   { says: /\b(watch (?:this|the|my) (?:video|clip|recording|loom)|(?:this|the|my) video|youtube\.com|youtu\.be|loom\.com|\.(?:mp4|mov|webm)\b|screen recording|tiktok\.com)/, mode: "watch", means: "watch the video: transcript plus frames" },
+  { says: /\b(swarm|sub ?agents|\d+ agents|many agents|agent (?:army|team)|clone army|in parallel)\b/, mode: "swarm", means: "split into parallel agents, capped, each with its own check" },
+  { says: /\b(overspend\w*|spending too much|burn(?:ing|ed)? (?:through )?(?:tokens|credits|usage|money)|usage limit|token(?:s)? (?:cost|bill)|too expensive|on a budget)\b/, mode: "budget", means: "watch spend: estimate first, stop branches that are not moving" },
   { says: /\b(ideas?|brainstorm|what (?:else )?(?:could|should) (?:we|i) (?:add|build|do|try)|how (?:can|could) (?:we|i) (?:make|grow|get|stand out|be unique|win))\b/, mode: "ideas", means: "ideas: many concrete options, ranked, one bold" },
   { says: /\b(i app?rove|app?roved|you have my (?:yes|ok|approval)|yes to (?:all|everything|the drafts?)|go ahead and (?:post|submit|send))\b/, mode: "loop", means: "approval: send or submit the drafted items that were waiting on the user's yes, then keep going" },
   { says: /\b(plan only|just (?:plan|a plan)|only plan|don'?t (?:change|touch|edit) anything|no changes|dry run|read[- ]only)\b/, mode: "plan_only", means: "plan only: read and propose, change nothing" },
@@ -436,7 +438,7 @@ export function newcomerTopic(request: string, memories: Memory[] = []): string 
 export function frustrationIn(request: string): string | undefined {
   const letters = request.replace(/[^A-Za-z]/g, "");
   const caps = letters.length >= 12 && (request.match(/\b[A-Z]{4,}\b/g) ?? []).length >= 2;
-  const said = /\b(i (?:already )?(?:said|told you|asked)|how many times|again\?|not what i (?:asked|want|wanted|meant)|you (?:keep|always|never|constantly)|stop (?:doing|making|saying)|yell\w*|messing up|wtf|tf\b|fuck\w*|shit|buns|mid\b)/i.exec(request);
+  const said = /\b(i (?:already )?(?:said|told you|asked)|how many times|again\?|not what i (?:asked|want|wanted|meant)|you (?:keep|always|never|constantly)|stop (?:doing|making|saying)|yell\w*|messing up|wtf|what the fuck|fuck (?:you|this|that|off)|(?:this|that|it|you|your \w+)(?:'s| is| are)? (?:still |just |so )?(?:shit|buns|mid|trash|garbage)\b|(?:is|are|looks?) (?:still |just |so )?(?:shit|buns|mid|trash|garbage)\b)/i.exec(request);
   if (!caps && !said && !/[!?]{3,}/.test(request)) return undefined;
   return said ? `"${said[0]}"` : caps ? "writing in capitals" : "repeated punctuation";
 }

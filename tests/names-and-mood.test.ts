@@ -204,3 +204,25 @@ describe("approval", () => {
     expect(run.contract.assumptions.join(" ")).toMatch(/approval: send or submit the drafted items/);
   });
 });
+
+describe("rage coding (xQc-style beginners)", () => {
+  it("a swarm ask is capped, checked and priced; spend talk stops runaway branches; builds get save points", async () => {
+    const store = new LocalStore(mkdtempSync(join(tmpdir(), "swarm-")));
+    const swarm = await startRun(store, "u", "pro", { request: "open a swarm of sub agents and build my roblox game", project: "game" }, options);
+    expect(swarm.contract.modes).toContain("swarm");
+    expect(swarm.brief).toMatch(/at most 6 agents/);
+    expect(swarm.brief).toMatch(/stop any branch that has not moved the result after 2 tries/);
+    expect(swarm.brief).toMatch(/Save points: before each big change/);
+    const spend = await startRun(store, "u", "pro", { request: "i am overspending on useless prompts, fix the jump in the level", project: "game" }, options);
+    expect(spend.contract.modes).toContain("budget");
+    const plain = await startRun(store, "u", "pro", { request: "rename the footer link", project: "site" }, options);
+    expect(plain.brief).not.toMatch(/Swarm:|Spend:/);
+  });
+
+  it("casual swearing about a topic is not frustration; swearing at the work is", async () => {
+    const { frustrationIn } = await import("../src/lib/agent/intake");
+    expect(frustrationIn("xqc is doing all this ai shit, look it up")).toBeUndefined();
+    expect(frustrationIn("the logo coach is just buns")).toBeDefined();
+    expect(frustrationIn("this is mid, redo it")).toBeDefined();
+  });
+});

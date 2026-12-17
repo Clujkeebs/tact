@@ -169,6 +169,8 @@ describe("content graph", () => {
       for (const href of postLinks(post)) {
         const path = href.split("#")[0];
         if (allowedStatic.has(href) || allowedStatic.has(path)) continue;
+        // Citations to outside sources are checked by hand, not as routes.
+        if (/^https:\/\//.test(href)) continue;
         if (path.startsWith("/blog/")) {
           expect(getPost(path.slice("/blog/".length)), `${post.slug} → ${href}`).toBeDefined();
           continue;
