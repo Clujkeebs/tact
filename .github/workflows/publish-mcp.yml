@@ -2,7 +2,7 @@ name: Publish to MCP Registry
 
 # Publishes server.json to the official MCP Registry (registry.modelcontextprotocol.io),
 # which Glama, PulseMCP and other directories read from. Authentication is GitHub OIDC:
-# the io.github.clujkeebs namespace is proven by this repository, so no secret is stored.
+# the io.github.Clujkeebs namespace is proven by this repository, so no secret is stored.
 #
 # Run it by hand (Actions, "Publish to MCP Registry", Run workflow) or by pushing a tag
 # such as v1.1.0. The registry rejects a version it already has, so bump "version" in

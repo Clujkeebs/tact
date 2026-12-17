@@ -63,7 +63,7 @@ const EXTRA_NOTES: Partial<Record<ToolName, string[]>> = {
     "The three-pair cap is intentional: agents pick better between two options than five.",
   ],
   design_logo: [
-    "Tact does not draw the logo. Without `mark_svg` the response is the brief alone: `review`, `kit` and `install` are null and nothing in it is artwork.",
+    "Without `mark_svg` the response is `starters` (three finished marks, each with a `horizontal` lockup and `favicon`) and the brief; `review`, `kit` and `install` are null. Send a starter's `mark_svg`, or your own drawing, to get the kit.",
     "With a `mark_svg` Tact can read, `review` lists each gate and `kit` is one file set built around your mark, with the name typeset beside it. A draft that fails gates still gets a `kit` so you can judge it; do not ship it until `review.passes` is true.",
     "If no mark can be read from the SVG (no shapes or paths are left after clean-up), `kit` and `install` stay null and `review.fixes` says what to send instead. There is no fallback design.",
     "The loop is: draw from the brief, send `mark_svg`, apply `review.fixes`, send again, then use the files. Until a mark passes, show the brand name in plain type.",

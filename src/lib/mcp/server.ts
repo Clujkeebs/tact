@@ -91,7 +91,7 @@ Always-on agents (Claude Duet, scheduled tasks): a start request like "Tact, che
 /** The other tools by need, then what holds for every response. */
 const REFERENCE_INSTRUCTIONS = `Other tools, by need:
 - Pages and UI: design_page (full spec), pick_fonts, pick_colors, get_layout_patterns, optimize_copy, choose_images; audit_page then verify_fix to grade the built page. Tact gives the spec and the grade. You write the page.
-- Brand: design_logo briefs you and reviews the mark you draw. It does not draw one.
+- Brand: design_logo returns three starter logos to show the user, a brief for drawing your own, a review of any mark you send, and the files built around the one chosen.
 - Studio (edit a page with the user watching): list_templates, create_project, remix_site, update_project, export_project.
 - Long jobs: save_checkpoint after each milestone; load_checkpoint first in a new session or after compaction; context_budget when context is nearly full.
 - Before a risky or long plan: review_plan. Outside facts: check_sources. A missing capability: find_mcp_servers, then recommend; never install without the user's yes.

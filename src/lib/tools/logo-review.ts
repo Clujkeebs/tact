@@ -131,9 +131,14 @@ function pathBox(d: string): { box: Box | null; commands: number } {
       y = relative ? y + args[0] : args[0];
     } else if (lower === "a") {
       const [endX, endY] = at(args[5], args[6]);
-      // An arc bulges away from its chord by at most its radius.
-      const bulge = Math.min(Math.max(Math.abs(args[0]), Math.abs(args[1])), Math.hypot(endX - x, endY - y) / 2);
-      box = grow(box, (x + endX) / 2, (y + endY) / 2, bulge);
+      const exact = arcExtremes(x, y, args[0], args[1], args[2], args[3] !== 0, args[4] !== 0, endX, endY);
+      if (exact) {
+        for (const [pointX, pointY] of exact) box = grow(box, pointX, pointY);
+      } else {
+        // A rotated ellipse: an arc bulges away from its chord by at most its radius.
+        const bulge = Math.min(Math.max(Math.abs(args[0]), Math.abs(args[1])), Math.hypot(endX - x, endY - y) / 2);
+        box = grow(box, (x + endX) / 2, (y + endY) / 2, bulge);
+      }
       x = endX;
       y = endY;
     } else {
@@ -152,6 +157,56 @@ function pathBox(d: string): { box: Box | null; commands: number } {
     }
   }
   return { box, commands };
+}
+
+/**
+ * The points that bound an unrotated elliptical arc: its ends and every axis extreme the sweep
+ * passes (SVG 1.1 F.6.5, endpoint to centre). Null for a rotated ellipse, which falls back to a
+ * looser estimate.
+ */
+export function arcExtremes(
+  x1: number,
+  y1: number,
+  rxIn: number,
+  ryIn: number,
+  rotation: number,
+  large: boolean,
+  sweep: boolean,
+  x2: number,
+  y2: number,
+): [number, number][] | null {
+  if (rotation % 180 !== 0) return null;
+  let rx = Math.abs(rxIn);
+  let ry = Math.abs(ryIn);
+  if (rx === 0 || ry === 0 || (x1 === x2 && y1 === y2)) return [[x2, y2]];
+  const dx = (x1 - x2) / 2;
+  const dy = (y1 - y2) / 2;
+  const lambda = (dx * dx) / (rx * rx) + (dy * dy) / (ry * ry);
+  if (lambda > 1) {
+    rx *= Math.sqrt(lambda);
+    ry *= Math.sqrt(lambda);
+  }
+  const numerator = rx * rx * ry * ry - rx * rx * dy * dy - ry * ry * dx * dx;
+  const denominator = rx * rx * dy * dy + ry * ry * dx * dx;
+  const factor = (large === sweep ? -1 : 1) * Math.sqrt(Math.max(0, numerator / denominator));
+  const cx = factor * ((rx * dy) / ry) + (x1 + x2) / 2;
+  const cy = factor * (-(ry * dx) / rx) + (y1 + y2) / 2;
+  const angle = (px: number, py: number) => Math.atan2((py - cy) / ry, (px - cx) / rx);
+  const start = angle(x1, y1);
+  let delta = angle(x2, y2) - start;
+  if (sweep && delta < 0) delta += Math.PI * 2;
+  if (!sweep && delta > 0) delta -= Math.PI * 2;
+  const points: [number, number][] = [
+    [x1, y1],
+    [x2, y2],
+  ];
+  for (let k = -4; k <= 4; k += 1) {
+    const theta = (k * Math.PI) / 2;
+    const offset = sweep ? theta - start : start - theta;
+    const turned = ((offset % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    if (turned > 1e-9 && turned < Math.abs(delta) - 1e-9) points.push([cx + rx * Math.cos(theta), cy + ry * Math.sin(theta)]);
+  }
+  return points;
 }
 
 function num(element: Element, name: string): number {

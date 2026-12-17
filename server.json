@@ -1,6 +1,6 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.clujkeebs/tact",
+  "name": "io.github.Clujkeebs/tact",
   "title": "Tact MCP",
   "description": "One MCP server that manages your coding agent: rules, skills, plugins and connectors on every task.",
   "version": "1.1.0",

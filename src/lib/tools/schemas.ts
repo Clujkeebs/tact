@@ -1,6 +1,36 @@
 import { z } from "zod";
 
 /**
+ * A page address as people type it: "tactmcp.com" or "www.site.io/pricing" mean https. Returns the
+ * full http(s) URL, or null when it is not one. Other schemes (ftp:, javascript:) are refused.
+ */
+export function toPageUrl(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed || /\s/.test(trimmed)) return null;
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !/^[^/]+:\d+(?:\/|$)/.test(trimmed) ? trimmed : `https://${trimmed.replace(/^\/\//, "")}`;
+  try {
+    const url = new URL(withScheme);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    // A bare word ("hello") is not a site: the host needs a dot, or is localhost or an IP.
+    if (!url.hostname.includes(".") && url.hostname !== "localhost" && !url.hostname.startsWith("[")) return null;
+    // An address typed with its scheme is fetched exactly as given; only a bare host gets one added.
+    return withScheme === trimmed ? trimmed : url.toString();
+  } catch {
+    return null;
+  }
+}
+
+/** A page URL field: the scheme may be left out. Read it through toPageUrl before fetching. */
+const pageUrl = (description: string) =>
+  z
+    .string()
+    .trim()
+    .max(2048)
+    .refine((value) => toPageUrl(value) !== null, { message: "Invalid URL: give a public address such as example.com or https://example.com" })
+    .optional()
+    .describe(description);
+
+/**
  * Tool contracts.
  *
  * These schemas are the single source of truth: they validate REST bodies, drive
@@ -307,7 +337,7 @@ export const AuditFinding = z.object({
 });
 
 export const AuditPageShape = {
-  url: z.string().url().max(2048).optional().describe("Public http(s) URL to audit"),
+  url: pageUrl("Public page to audit, such as example.com or https://example.com/pricing"),
   html: z.string().min(50).max(1_000_000).optional().describe("Raw HTML to audit instead of a URL"),
   goal: z.enum(AUDIT_GOALS).default("signup").describe("What the page is trying to make happen"),
 };
@@ -351,18 +381,13 @@ function withinInlineLimit(value: string | undefined): boolean {
 }
 
 export const VerifyFixShape = {
-  before_url: z
-    .string()
-    .url()
-    .max(2048)
-    .optional()
-    .describe("Previous deployment URL to audit as the baseline"),
+  before_url: pageUrl("Previous deployment URL to audit as the baseline"),
   before_html: z
     .string()
     .min(50)
     .optional()
     .describe("Saved baseline HTML instead of a URL (max 250KB of UTF-8)"),
-  after_url: z.string().url().max(2048).optional().describe("Current deployment URL to audit"),
+  after_url: pageUrl("Current deployment URL to audit"),
   after_html: z
     .string()
     .min(50)

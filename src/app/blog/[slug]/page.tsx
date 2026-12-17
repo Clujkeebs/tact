@@ -1,3 +1,4 @@
+import { relatedPostsFor } from "@/lib/seo-loop/related";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -46,9 +47,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
     { name: "Blog", path: "/blog" },
     { name: post.title, path: postPath(post.slug) },
   ]);
-  const related = post.relatedPosts
-    .map(getPost)
-    .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+  const related = relatedPostsFor(post);
   const tools = post.relatedPages
     .map(getSeoPage)
     .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));

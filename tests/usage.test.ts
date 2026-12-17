@@ -493,3 +493,28 @@ describe("SSRF protection", () => {
     }
   });
 });
+
+describe("self-hosted deployments (TACT_UNMETERED)", () => {
+  it("lifts the monthly quota for every account only when TACT_UNMETERED=true", async () => {
+    const { store, userId } = await freshStore();
+    for (let i = 0; i < 50; i += 1) await store.recordUsage(usage(userId));
+    const metered = await getQuota(store, userId, "free", "pick_fonts");
+    expect(metered.allowed).toBe(false);
+
+    vi.stubEnv("TACT_UNMETERED", "true");
+    try {
+      const own = await getQuota(store, userId, "free", "pick_fonts");
+      expect(own.unlimited).toBe(true);
+      expect(own.allowed).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+
+    vi.stubEnv("TACT_UNMETERED", "1");
+    try {
+      expect((await getQuota(store, userId, "free", "pick_fonts")).allowed).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});

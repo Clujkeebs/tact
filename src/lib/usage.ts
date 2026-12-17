@@ -1,3 +1,4 @@
+import { unmeteredDeployment } from "./env";
 import { planLabel, planLimits, upgradeOptions, upgradeMessage } from "./plans";
 import { isUnlimitedTool } from "./tool-plans";
 import type { Plan } from "./types";
@@ -90,7 +91,7 @@ export async function getQuota(
   const period = currentPeriod(now);
   const limit = planLimits(plan).callsPerMonth;
   const used = await store.countBillableUsage(userId, period);
-  const unlimited = options.unmetered === true || isUnlimitedTool(plan, tool);
+  const unlimited = options.unmetered === true || unmeteredDeployment() || isUnlimitedTool(plan, tool);
   return {
     plan,
     period,

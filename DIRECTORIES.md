@@ -57,7 +57,7 @@ Call Tact setup with the MCP servers, skills, plugins and connectors you have in
 
 | # | Directory | How | Needs your login? |
 |---|---|---|---|
-| 1 | **Official MCP Registry** (feeds Glama, PulseMCP, mcp.directory, GitHub/VS Code) | `server.json` is in this repo. On GitHub: Actions, Publish to MCP Registry, Run workflow (`.github/workflows/publish-mcp.yml`, namespace `io.github.clujkeebs/tact`) | GitHub login |
+| 1 | **Official MCP Registry** (feeds Glama, PulseMCP, mcp.directory, GitHub/VS Code) | `server.json` is in this repo. On GitHub: Actions, Publish to MCP Registry, Run workflow (`.github/workflows/publish-mcp.yml`, namespace `io.github.Clujkeebs/tact`) | GitHub login |
 | 2 | **Glama** | Auto-imports the registry within about an hour. Then claim the listing and add a test API key so its health check passes | Glama login to claim |
 | 3 | **Claude Connectors Directory** | `claude.ai/directory/manage` → Submit new → MCP connector. Needs docs URL, privacy policy, support contact, icon. Every Tact tool already has a title and read-only/destructive hints. The server supports OAuth sign-in, which this directory expects | Your paid Claude account |
 | 4 | **GitHub MCP Registry / VS Code** | After step 1, post an onboarding request in `github/github-mcp-server` discussion #1257 | GitHub login |
@@ -74,7 +74,7 @@ Call Tact setup with the MCP servers, skills, plugins and connectors you have in
 | **Smithery** | Publishing closed on 31 Oct 2026; now a curated directory | None |
 | **Composio** | No public listing path; each Composio user adds a custom MCP URL themselves | Add a docs line telling Composio users the URL |
 | **OpenAI / ChatGPT plugin directory** | Needs your OpenAI organisation login, org verification, a domain token, test cases and a demo video | OAuth sign-in is now built, so the server qualifies; you submit |
-| **Cursor Marketplace, cursor.directory, Cline Marketplace, Gemini CLI gallery, awesome-mcp-servers** | Need a public GitHub repo with a licence. `LAUNCH_50.md` records the repo as public on 14 December 2026, with no LICENSE file | Choose a licence (owner), then submit. Check each list's own rules first; the names here are as they stood on 13 Dec 2026 |
+| **Cursor Marketplace, cursor.directory, Cline Marketplace, Gemini CLI gallery, awesome-mcp-servers** | Needed a public GitHub repo with a licence | Licence chosen 16 Dec 2026: FSL-1.1-ALv2 (`LICENSE.md`). Unblocked once it is pushed; then submit. Check each list's own rules first; the names here are as they stood on 13 Dec 2026 |
 | **Windsurf, OpenTools, MCP Market** | Submission path unverified | Check each site by hand |
 
 OAuth sign-in shipped on 13 Dec 2026, which opens OpenAI and removes the doubt on Claude and Docker.

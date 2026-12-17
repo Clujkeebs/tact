@@ -1,3 +1,4 @@
+import { contributeLesson, sharedLessonsFor } from "./commons";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { OPEN_CAP, checkInFor, isCheckIn, sameJob, tidyBoard, type CheckIn } from "./checkin";
@@ -443,7 +444,7 @@ function askFirst(request: string, kind: string, inScope: Memory[], context?: st
 
 // ---------------------------------------------------------------- start: what Tact knows
 
-const KNOW_GROUPS = ["rules", "permissions", "traps", "lessons", "design", "preferences", "stack", "brand", "facts"] as const;
+const KNOW_GROUPS = ["rules", "permissions", "traps", "lessons", "from_others", "design", "preferences", "stack", "brand", "facts"] as const;
 type KnowGroup = (typeof KNOW_GROUPS)[number];
 type Know = Partial<Record<KnowGroup, string[]>> & { total?: number };
 
@@ -900,7 +901,7 @@ interface StartedRun {
 /** About how long a response may be, in characters of JSON. Rules and permissions are never cut to meet it. */
 const SIZE_BUDGET: Record<RunSize, number> = { quick: 6000, job: 10_000 };
 /** Cut first, in this order: the least specific knowledge goes before the most. */
-const TRIM_ORDER: KnowGroup[] = ["facts", "brand", "stack", "preferences", "lessons", "design", "traps"];
+const TRIM_ORDER: KnowGroup[] = ["from_others", "facts", "brand", "stack", "preferences", "lessons", "design", "traps"];
 
 /** Make the response one step smaller. False when nothing is left to cut. */
 function trimOnce(run: StartedRun): boolean {
@@ -1030,6 +1031,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   // Matched on what the request is about. "Fix" and "bug" are in every lesson, so they pick none out.
   const lessonIds: string[] = [];
   const know = buildKnow(inScope, `${subjectOf(topic, kind)} ${input.context ?? ""}`.trim(), lessonIds);
+  // What other accounts' agents learned on the same kind of problem, once at least two of them hit it.
+  const fromOthers = await sharedLessonsFor(store, userId, `${topic} ${input.context ?? ""}`, kind);
+  if (fromOthers.length > 0) know.from_others = fromOthers;
 
   // Improving a product with no page is code work: its skills come from there, not from page design.
   const skillKind = kind === "improve" && !contract.page && scope !== "global" ? "feature" : kind;
@@ -1510,6 +1514,8 @@ async function recordFinish(
       resolved: problem.resolved,
     });
     if (lesson.full) lessonsNotKept = true;
+    // A solved problem also goes, scrubbed and without the account, to the lessons every account shares.
+    if (problem.fix) await contributeLesson(store, userId, { text: lesson.text, kind: state.k, now });
     if (!lesson.id) continue;
     if (lesson.repeated && !lesson.resolved) {
       repeat_problems.push({ text: lesson.text, seen: lesson.seen, suggest_rule: ruleFromProblem(problem.what, problem.fix, lesson.text) });

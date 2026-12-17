@@ -323,7 +323,7 @@ export function logoBrief(input: LogoBriefInput): LogoBrief {
   const gridNote = `Snap every point to the ${4}-unit grid and keep strokes ${feel.stroke} units wide.`;
 
   return {
-    summary: `Draw the mark for "${input.brand}" yourself as SVG, using one of the directions below, then call design_logo again with it in \`mark_svg\`. Tact checks it against the gates and returns \`kit\`: the lockups, app icon and favicon built around your mark, with the name set in ${input.fontFamily}. Tact does not draw the mark, so this response holds no logo until you send one.`,
+    summary: `Draw the mark for "${input.brand}" yourself as SVG, using one of the directions below, then call design_logo again with it in \`mark_svg\`. Tact checks it against the gates and returns \`kit\`: the lockups, app icon and favicon built around your mark, with the name set in ${input.fontFamily}. Or start from one of the three marks in \`starters\` and send that instead.`,
     name_notes: nameNotes(input.brand, input.fontFamily),
     directions: [
       {

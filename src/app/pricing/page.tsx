@@ -36,6 +36,10 @@ const BILLING_FAQ = [
     a: "Yes. Upgrades are prorated and take effect immediately on your existing subscription. There is no second subscription and no Checkout screen. Downgrades and cancellation go through the customer portal on your dashboard and apply at the end of the billing period.",
   },
   {
+    q: "Can I self-host instead?",
+    a: "Yes, for free. Tact is source-available under the Functional Source License: run it for yourself, your company or your clients, with TACT_UNMETERED=true to lift the call limit. The one thing the licence rules out is offering it as a competing hosted service. The hosted plans add a skill ranking that learns from every account's outcomes, and there is nothing to run or update.",
+  },
+  {
     q: "Is there an annual option?",
     a: "Not yet. Monthly keeps the commitment low while the toolkit is growing. Annual billing with two months free is on the roadmap.",
   },
@@ -133,6 +137,25 @@ export default async function PricingPage({
             </div>
 
             <PricingCards currentPlan={currentPlan} billingEnabled={billingEnabled} />
+
+            <div
+              id="self-host"
+              className="mt-6 flex scroll-mt-24 flex-wrap items-center justify-between gap-4 rounded-card border border-line/40 px-5 py-4"
+            >
+              <div className="max-w-2xl">
+                <p className="font-heading text-lg tracking-tight text-ink">Self-host it for free.</p>
+                <p className="mt-1 text-sm leading-relaxed text-muted">
+                  Tact is source-available. Run your own copy with no call limit: same tools, rules, memory and lessons.
+                  The hosted plans add a skill ranking that learns from every account, and nothing to run.
+                </p>
+              </div>
+              <a
+                href="https://github.com/Clujkeebs/tact/blob/main/SELF_HOSTING.md"
+                className="text-sm text-ink link-underline"
+              >
+                Self-hosting guide
+              </a>
+            </div>
 
             <div className="mt-10 grid gap-x-10 gap-y-6 border-t border-line/30 pt-10 lg:grid-cols-3">
               <div>

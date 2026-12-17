@@ -58,9 +58,9 @@ export const PAGE_SEO = {
   },
   blog: {
     path: "/blog",
-    title: "Blog: notes on page work with coding agents",
+    title: "Blog: making coding agents consistent",
     description:
-      "Practical notes on page work with a coding agent: the order of MCP calls, landing page section order, hero copy and page audits.",
+      "Practical notes on coding agents: the order of MCP design calls, lessons that stop repeat mistakes, evidence that work is done, logos and self-hosting.",
   },
   answers: {
     path: "/answers",

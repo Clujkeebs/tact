@@ -412,8 +412,8 @@ export const PROMPTS: WorkflowPrompt[] = [
         section(
           "Steps",
           [
-            `Call design_logo with brand "${brandName}", vibe "${vibe}"${clean(args.industry) ? `, industry "${clean(args.industry)}"` : ""}${color ? `, base_color "${color}"` : ""}. The response is a brief and no artwork: Tact does not draw the logo. Read \`brief\`: the name notes, the three directions and the list to avoid.`,
-            "Draw one mark yourself as SVG on the 64 grid in `brief.construction`, following one direction. Call design_logo again with the same inputs plus mark_svg. Apply `review.fixes` and resend until `review.passes` is true.",
+            `Call design_logo with brand "${brandName}", vibe "${vibe}"${clean(args.industry) ? `, industry "${clean(args.industry)}"` : ""}${color ? `, base_color "${color}"` : ""}. Show me the three marks in \`starters\` (render each \`horizontal\`) and let me pick one; if none fits, draw one yourself from \`brief\`: the name notes, the three directions and the list to avoid.`,
+            "Call design_logo again with the same inputs plus the chosen mark as mark_svg (a starter's `mark_svg`, or one you drew on the 64 grid in `brief.construction`). Apply `review.fixes` and resend until `review.passes` is true.",
             "Show the user the mark that passed and the lockups in `kit.svg` (render the horizontal SVG) and ask whether to use it. If they want something else, draw another direction and take it through the review again. Until they approve a mark, keep the brand name in plain type.",
             "Write the files in `kit.svg` to the paths in `install.files` and add `install.head` to the document head. Rasterise icon-512.svg to PNG for apple-touch-icon.",
             `Call pick_colors with brand "${brandName}" and mood "${vibe}"${color ? `, base_color "${color}"` : ""}.`,
