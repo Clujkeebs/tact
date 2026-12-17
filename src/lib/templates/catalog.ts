@@ -40,7 +40,7 @@ export const KIND_SECTIONS: Record<PageKind, SectionId[]> = {
   waitlist: ["nav", "hero_form", "features", "faq", "footer"],
   features: ["nav", "hero", "features", "visual", "steps", "cta", "footer"],
   about: ["nav", "hero", "values", "steps", "cta", "footer"],
-  portfolio: ["nav", "hero", "cases", "quote", "cta", "footer"],
+  portfolio: ["nav", "hero", "cases", "steps", "quote", "cta", "footer"],
   ecommerce_pdp: ["nav", "product", "features", "faq", "cta", "footer"],
   blog: ["nav", "hero", "articles", "cta", "footer"],
   docs: ["nav", "docs", "footer"],

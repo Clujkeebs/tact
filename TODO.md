@@ -5,7 +5,7 @@ Tick an item with [x] when it is done. `finish` returns new lines here when a ru
 
 ## Waits on you
 - [ ] User: create a Tact API key on the dashboard and export TACT_API_KEY in ~/.zshrc so Freebuff connects (tact-mcp)
-- [ ] Onboarding email to the accounts that signed up but never connected (8 of 13 on 17 Dec): needs your yes, a Resend account and the domain DNS
+- [ ] Onboarding email to the accounts that signed up but never connected (14 of 16 on 17 Dec: they never added Tact to any client; both who connected kept using it): needs your yes, a Resend account and the domain DNS
 - [ ] Porkbun: add an ALIAS (or CNAME) record for tactmcp.com pointing to nyow2dtw.up.railway.app, so the bare domain loads
 - [ ] Glama: claim glama.ai/mcp/servers/Clujkeebs/tact and add a test API key so it gets graded
 - [x] Say yes to the directory submissions (approved 17 Dec; 5 sent, see DIRECTORIES.md)
