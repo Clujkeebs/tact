@@ -23,3 +23,21 @@ describe("a long request keeps every ask", () => {
     expect(goal).not.toMatch(/i see you have done|pleae|work harder/);
   });
 });
+
+describe("listing requests", () => {
+  it("are launch work: no pagination skill and no test-count metric", async () => {
+    const { searchSkills } = await import("../src/lib/agent/skills");
+    const request = "please list on more mcp registys plus more launch places, we are already on product hunt";
+    const ids = searchSkills(request).slice(0, 4).map((entry) => entry.skill.id);
+    expect(ids).not.toContain("ui.pagination");
+    expect(ids).toContain("growth.product-hunt");
+    const memories = [{ id: "k", kind: "fact", text: "Key number: passing tests = 1364", scope: "tact-mcp", source: "run", created_at: "" }] as never;
+    const contract = intake(request, { ...(ctx as object), memories } as never);
+    expect(contract.success_metric).not.toMatch(/passing tests/);
+  });
+
+  it("still uses the saved test number for code work", () => {
+    const memories = [{ id: "k", kind: "fact", text: "Key number: passing tests = 1364", scope: "tact-mcp", source: "run", created_at: "" }] as never;
+    expect(intake("fix the login bug", { ...(ctx as object), memories } as never).success_metric).toMatch(/passing tests/);
+  });
+});

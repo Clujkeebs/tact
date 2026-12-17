@@ -17,4 +17,4 @@ Tick an item with [x] when it is done. `finish` returns new lines here when a ru
 - [ ] Ads: wire up the X ads plan in ADS_PLAYBOOK.md once you approve a budget
 - [ ] B2B: a team plan with shared rules, skills and memory across seats
 - [ ] Growth on X: draft posts for your approval (nothing posts without your yes)
-- [ ] Start: stop matching the ui.pagination skill and a test-count metric for "list on ..." requests
+- [x] Start: stop matching the ui.pagination skill and a test-count metric for "list on ..." requests

@@ -121,7 +121,9 @@ const ONLY_USER = [
 ];
 
 function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean, saved: { name: string; value?: string }[], project?: string): { metric: string; assumed?: string } {
-  if (saved[0]) return { metric: `${saved[0].name}${saved[0].value ? ` (now ${saved[0].value})` : ""}` };
+  // A code number (tests, build, errors) does not measure a launch, research or marketing job.
+  const fits = saved.find((entry) => !(["research", "launch", "marketing", "docs", "goal"].includes(kind) && /\b(tests?|lint|build|errors?|types?)\b/i.test(entry.name)));
+  if (fits) return { metric: `${fits.name}${fits.value ? ` (now ${fits.value})` : ""}` };
   if (modes.includes("optimize") && /\b(convert\w*|conversion|subscribe\w*|signups?)\b/.test(text)) {
     return { metric: "visit-to-signup conversion rate", assumed: "Metric: visit-to-signup conversion rate; measure it first, set up tracking if none." };
   }
