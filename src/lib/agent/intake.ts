@@ -156,10 +156,15 @@ const NUMBER_WORDS: Record<string, string> = { one: "1", two: "2", three: "3", f
 /** A part that sets a limit rather than a goal. */
 const LIMIT_START = /^(please )?(don'?t|do not|never|without|keep|only|no more than|at most|i (don'?t|do not) want (you )?to)\b/;
 
+/** Spoken self-corrections, as in dictation: "blue, no wait, red" keeps "red". */
+export function applyCorrections(text: string): string {
+  return text.replace(/[^.,;!?]*[,.;]?\s*\b(?:scratch that|no wait|wait no|actually no|strike that)\b[,.;]?\s*/gi, "");
+}
+
 function plainText(request: string): string {
-  return request
+  return applyCorrections(request
     .toLowerCase()
-    .replace(/[‘’]/g, "'")
+    .replace(/[‘’]/g, "'"))
     .replace(FILLER, " ")
     .replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|twenty|fifty) ?(percent|%)/g, (_, word: string) => `${NUMBER_WORDS[word]}%`)
     .replace(/(\d+) percent\b/g, "$1%")
@@ -232,6 +237,8 @@ export function compress(request: string, max = 30): string {
   return picked.sort((x, y) => x.index - y.index).map((entry) => entry.text).join("; ");
 }
 
+const IMAGE_ASK = /\b(?:make|create|generate|add|draw|design|need|want|get|new|replace)\b(?:\s+\S+){0,4}?\s+(images?|pictures?|illustrations?|photos?|artwork|hero (?:image|shot)|product shots?|banners?|thumbnails?|mascot|drawings?)\b/;
+
 function constraintsOf(text: string, modes: Mode[], project: string): string[] {
   const plain = plainText(text);
   const out = partsOf(plain)
@@ -243,6 +250,8 @@ function constraintsOf(text: string, modes: Mode[], project: string): string[] {
   if (without) out.push(`without ${without[1]}`);
   if (modes.includes("lock_in") && project !== "global") out.unshift(`Only ${project} until what is open there is finished`);
   if (modes.includes("quick")) out.push("Time-boxed: smallest change that meets the bar");
+  // Pictures come from an image tool, never drawn by hand in SVG, canvas or CSS. Logos and icons are vector work and stay exempt.
+  if (IMAGE_ASK.test(plain)) out.unshift("Images only from an image-generation or stock tool, never hand-drawn as SVG, canvas or CSS art; if none is connected, say so and find one");
   return [...new Set(out.map((line) => line.charAt(0).toUpperCase() + line.slice(1)))].slice(0, 4);
 }
 
@@ -265,6 +274,15 @@ export interface Contract {
   feedback?: string[];
   /** Plans said with a day, kept as facts: "Decided: Move launch to saturday (2026-12-19)". */
   decisions?: string[];
+  /**
+   * Product, site or app names in the request, each with what a saved fact says it
+   * is, or, when nothing is saved, an order to look it up before describing it.
+   */
+  names?: { name: string; known?: string; check?: string }[];
+  /** Ideas and notes to keep ("idea: ..."); start saves them as facts. */
+  notes?: string[];
+  /** The user is fed up with earlier answers: shouting, swearing or "i said". */
+  frustrated?: string;
   /** How sure intake is of its reading: high with nothing assumed, low when it had to guess the job or the project. */
   sure: "high" | "medium" | "low";
   /** The request carried no job of its own ("work", "continue"): run the project's opportunity list. */
@@ -329,6 +347,61 @@ export function splitAsks(request: string): string[] {
   const asks = listed.length >= 2 ? listed : pieces(request).filter((part) => ACTION.test(part) && part.split(/\s+/).length >= 2);
   if (asks.length < 2) return [];
   return asks.slice(0, 7).map((ask) => compress(ask.toLowerCase(), 14)).map((ask) => ask.charAt(0).toUpperCase() + ask.slice(1));
+}
+
+/** Words that look like names but are ordinary requests. */
+const NOT_NAMES = new Set(["all", "new", "more", "the", "app", "design", "scaling", "security", "these", "those", "some", "any", "other", "my", "our", "your", "type", "cool", "good", "better", "best", "free", "paid", "pro", "team", "core", "basic", "brain", "second brain", "second", "app type"]);
+const NAME_PATTERNS: RegExp[] = [
+  // A domain: freefall.run, tactmcp.com
+  /\b([a-z0-9][a-z0-9-]{1,40}\.(?:run|com|ai|io|dev|app|so|co|sh|gg|xyz|net|org|tech|tools))\b/g,
+  // "<name> features", "<name>-style", "like <name>": one or two words
+  /\b([a-z][a-z0-9]{2,20}(?: [a-z][a-z0-9]{2,20})?)\s+(?:feat\w*|fatures?|style|type features)\b/g,
+];
+const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * Names the user points at ("add freefall.run features, grokbot features").
+ * A name with a saved fact comes back with that fact; any other comes back with
+ * an order to look it up and save what it is, so nobody describes it from memory.
+ */
+export function namesIn(request: string, memories: Memory[]): { name: string; known?: string; check?: string }[] {
+  const text = request.toLowerCase().replace(/[‘’]/g, "'");
+  const found = new Map<string, string>();
+  for (const pattern of NAME_PATTERNS) {
+    for (const match of text.matchAll(pattern)) {
+      let name = match[1].trim().replace(/^(?:add|adding|use|with|and|plus|also|of)\s+/, "");
+      const parts = name.split(" ").filter((part) => !NOT_NAMES.has(part));
+      name = parts.join(" ");
+      if (name.length < 3 || NOT_NAMES.has(name) || /^(tact|claude code|claude)$/.test(name)) continue;
+      // "freefall.run features" also matches "run": a piece of a name already found is not a new name.
+      if ([...found.values()].some((other) => other.includes(name))) continue;
+      if (!found.has(squash(name))) found.set(squash(name), name);
+    }
+  }
+  const facts = memories.filter((memory) => memory.kind === "fact" || memory.kind === "brand" || memory.kind === "stack");
+  return [...found.values()].slice(0, 6).map((name) => {
+    const key = squash(name.replace(/\.[a-z]+$/, ""));
+    const fact = facts.find((memory) => squash(memory.text).includes(key));
+    return fact
+      ? { name, known: fact.text }
+      : { name, check: `Unknown: look "${name}" up before saying what it is; save it as a fact with its source. Ideas are fine when labelled as ideas.` };
+  });
+}
+
+/** Things said to keep, second-brain style: "idea: ...", "note to self: ...". */
+export function notesIn(request: string): string[] {
+  return [...request.matchAll(/\b(?:idea|note to self|note|remember this|thought)\s*[:\-]\s*([^.!?\n]{6,200})/gi)]
+    .map((match) => `Idea: ${match[1].trim()}`)
+    .slice(0, 3);
+}
+
+/** Signs the user is fed up with earlier answers. */
+export function frustrationIn(request: string): string | undefined {
+  const letters = request.replace(/[^A-Za-z]/g, "");
+  const caps = letters.length >= 12 && (request.match(/\b[A-Z]{4,}\b/g) ?? []).length >= 2;
+  const said = /\b(i (?:already )?(?:said|told you|asked)|how many times|again\?|not what i (?:asked|want|wanted|meant)|you (?:keep|always|never|constantly)|stop (?:doing|making|saying)|yell\w*|messing up|wtf|tf\b|fuck\w*|shit|buns|mid\b)/i.exec(request);
+  if (!caps && !said && !/[!?]{3,}/.test(request)) return undefined;
+  return said ? `"${said[0]}"` : caps ? "writing in capitals" : "repeated punctuation";
 }
 
 /** A standing instruction said inside a request: "from now on, never push to main". */
@@ -486,6 +559,9 @@ export function intake(request: string, context: IntakeContext): Contract {
   const decisions = again || bare || tune || checkIn ? [] : decisionsIn(request, dates);
   const rules = standingRules(request);
   const feedback = userFeedback(request);
+  const names = namesIn(request, memories);
+  const notes = notesIn(request);
+  const frustrated = frustrationIn(request);
   // Guessing the job and the project is a low reading; one stated assumption is medium.
   const guessed = assumptions.filter((line) => !line.startsWith("Voice typing")).length;
   const sure: Contract["sure"] = (bare && !checkIn) || guessed >= 3 ? "low" : guessed >= 1 ? "medium" : "high";
@@ -504,6 +580,9 @@ export function intake(request: string, context: IntakeContext): Contract {
     ...(rules.length > 0 ? { rules } : {}),
     ...(feedback.length > 0 ? { feedback } : {}),
     ...(decisions.length > 0 ? { decisions } : {}),
+    ...(names.length > 0 ? { names } : {}),
+    ...(notes.length > 0 ? { notes } : {}),
+    ...(frustrated ? { frustrated } : {}),
     sure,
     page,
   };

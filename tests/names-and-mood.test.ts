@@ -1,0 +1,94 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { frustrationIn, namesIn } from "../src/lib/agent/intake";
+import { remember } from "../src/lib/agent/memory";
+import { finishRun, startRun } from "../src/lib/agent/run";
+import { LocalStore } from "../src/lib/store/local";
+
+const options = { appUrl: "https://tact.dev", now: new Date("2026-12-16T00:00:00Z") };
+const REQUEST = "work on adding second brain app type features as well as adding wisper flow fatures to, add freefall.run features, grokbot features and more";
+
+describe("names are checked against memory, never guessed", () => {
+  it("finds the product names in a request, not category words or name fragments", () => {
+    expect(namesIn(REQUEST, []).map((entry) => entry.name)).toEqual(["freefall.run", "wisper flow", "grokbot"]);
+  });
+
+  it("returns the saved fact for a known name and a look-it-up order for an unknown one", () => {
+    const memories = [{ id: "1", kind: "fact", text: "Freefall (freefall.run) is a free voice and screen agent for Mac. Source: https://freefall.run", scope: "global", source: "user", created_at: "" }] as never;
+    const names = namesIn(REQUEST, memories);
+    expect(names.find((entry) => entry.name === "freefall.run")?.known).toMatch(/voice and screen agent/);
+    const grok = names.find((entry) => entry.name === "grokbot")!;
+    expect(grok.known).toBeUndefined();
+    expect(grok.check).toMatch(/look "grokbot" up/);
+    expect(grok.check).toMatch(/Ideas are fine when labelled/);
+  });
+
+  it("start tells the agent which names to look up, and stops asking once a fact is saved", async () => {
+    const store = new LocalStore(mkdtempSync(join(tmpdir(), "names-")));
+    const first = await startRun(store, "u", "pro", { request: REQUEST, project: "tact-mcp" }, options);
+    expect(first.brief).toMatch(/Names you have no saved fact for: .*grokbot/);
+    await remember(store, "u", "pro", { kind: "fact", text: "Grokbot is X's chat assistant. Source: example", scope: "global" }, { source: "user", now: options.now, appUrl: options.appUrl });
+    const second = await startRun(store, "u", "pro", { request: "add grokbot features", project: "tact-mcp" }, options);
+    expect(second.brief).not.toMatch(/Names you have no saved fact for/);
+    expect(second.contract.names?.[0].known).toMatch(/chat assistant/);
+  });
+});
+
+describe("a fed-up user gets a stricter run", () => {
+  it("detects frustration and leaves ordinary requests alone", () => {
+    expect(frustrationIn("i am constiatly yellign at ais for not doing want i want")).toBeTruthy();
+    expect(frustrationIn("you keep messing up names")).toBeTruthy();
+    expect(frustrationIn("make THE APP SIVERLY UNIQUE NOW")).toBe("writing in capitals");
+    expect(frustrationIn("add a login page to the dashboard")).toBeUndefined();
+  });
+
+  it("start adds the do-exactly-what-was-asked line", async () => {
+    const store = new LocalStore(mkdtempSync(join(tmpdir(), "mood-")));
+    const run = await startRun(store, "u", "pro", { request: "i said fix the login page, not the footer", project: "app" }, options);
+    expect(run.contract.frustrated).toBeTruthy();
+    expect(run.brief).toMatch(/fed up with earlier answers.*do exactly what it says/);
+  });
+});
+
+describe("work left over goes to TODO.md", () => {
+  it("finish returns the unfinished items as TODO.md lines", async () => {
+    const store = new LocalStore(mkdtempSync(join(tmpdir(), "todo-")));
+    const run = await startRun(store, "u", "pro", { request: "add dark mode and a settings page", project: "app" }, options);
+    const done = await finishRun(store, "u", "pro", { run: run.run, outcome: "partial", summary: "dark mode shipped", left: ["Settings page"] }, options);
+    expect((done as { todo_file?: unknown }).todo_file).toEqual(expect.objectContaining({ path: "TODO.md", add: ["- [ ] Settings page (app)"] }));
+    const full = await finishRun(store, "u", "pro", { run: (await startRun(store, "u", "pro", { request: "fix the footer", project: "app" }, options)).run, outcome: "done", summary: "fixed", evidence: { tests: "passed" } }, options);
+    expect((full as { todo_file?: unknown }).todo_file).toBeUndefined();
+  });
+});
+
+describe("pictures and refusals", () => {
+  it("routes image asks to an image tool and leaves logo work alone", async () => {
+    const { intake } = await import("../src/lib/agent/intake");
+    const ctx = { memories: [], runs: [], now: new Date() } as never;
+    expect(intake("make a hero image and two product photos for the landing page", ctx).constraints[0]).toMatch(/image-generation or stock tool, never hand-drawn/);
+    expect(intake("design a logo for northwind", ctx).constraints.join(" ")).not.toMatch(/image-generation/);
+  });
+
+  it("every run is told not to say no before trying", async () => {
+    const store = new LocalStore(mkdtempSync(join(tmpdir(), "drive-")));
+    const run = await startRun(store, "u", "pro", { request: "add a settings page", project: "app" }, options);
+    expect(run.drive).toMatch(/Never tell the user something cannot be done until you have tried it/);
+  });
+});
+
+describe("dictation and second-brain capture", () => {
+  it("keeps the corrected version of a dictated request", async () => {
+    const { intake, applyCorrections } = await import("../src/lib/agent/intake");
+    expect(applyCorrections("make the button blue, no wait, red")).toBe("red");
+    const ctx = { memories: [], runs: [], now: new Date() } as never;
+    expect(intake("make the header green, scratch that, make it navy", ctx).real_goal.toLowerCase()).not.toMatch(/green/);
+  });
+
+  it("saves an idea said in a request to memory", async () => {
+    const store = new LocalStore(mkdtempSync(join(tmpdir(), "notes-")));
+    const run = await startRun(store, "u", "pro", { request: "fix the footer. idea: a weekly digest of what the agent learned", project: "app" }, options);
+    expect(run.saved?.some((entry: { kind: string; text: string }) => entry.kind === "fact" && /weekly digest/.test(entry.text))).toBe(true);
+  });
+});

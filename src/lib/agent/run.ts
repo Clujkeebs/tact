@@ -1023,7 +1023,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     if (result?.saved && result.id) saved_from_request.push({ kind: "lesson", text, id: result.id });
   }
 
-  for (const text of contract.decisions ?? []) {
+  for (const text of [...(contract.decisions ?? []), ...(contract.notes ?? [])]) {
     const result = await safely(() => remember(store, userId, plan, { kind: "fact", text, scope }, { source: "user", now, appUrl: options.appUrl }), null);
     if (result?.saved && result.id) {
       saved_from_request.push({ kind: "fact", text, id: result.id });
@@ -1141,6 +1141,12 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     [
       `The job: ${clip(contract.continues || contract.jobs || contract.modes.length > 0 ? contract.real_goal : goal, 240).replace(/[.\s]+$/, "")}.`,
       contract.jobs ? `${contract.jobs.length} asks in one message: do every one under contract.jobs, in order, and finish once at the end.` : "",
+      contract.frustrated
+        ? `The user is fed up with earlier answers (${contract.frustrated}): read the request again word by word, do exactly what it says and nothing it did not ask for, and in the report name anything you did not do.`
+        : "",
+      contract.names?.some((entry) => entry.check)
+        ? `Names you have no saved fact for: ${contract.names.filter((entry) => entry.check).map((entry) => entry.name).join(", ")}. Look each up (web search, its own site or check_sources) before saying what it is, save what you find with remember as a fact with its source, and say "unknown" if nothing is found. New ideas are welcome when labelled as ideas.`
+        : "",
       profile ? `Tune: show the user profile (${profileSummary(profile)}) and fix every line they correct with remember or forget, as profile.edit says.` : "",
       saved_from_request.length > 0 ? `Saved from this request: ${saved_from_request.map((entry) => entry.kind).join(", ")} (see saved).` : "",
       merged.length > 0 ? "The same job was already open: the old run is merged into this one." : "",
@@ -1184,6 +1190,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       assumptions: contract.assumptions,
       sure: contract.sure,
       ...(contract.jobs ? { jobs: contract.jobs } : {}),
+      ...(contract.names ? { names: contract.names } : {}),
+      ...(contract.frustrated ? { frustrated: contract.frustrated } : {}),
       // The long original is kept in the run log, not sent back: the agent already has it.
       ...(contract.original ? { shortened_from: `${contract.original.split(/\s+/).length} words` } : {}),
     },
@@ -1333,6 +1341,11 @@ export const FinishInput = z.object({
     .max(5)
     .optional()
     .describe("What went wrong during the run, each with its cause and fix when known"),
+  left: z
+    .array(text(3, 200))
+    .max(10)
+    .optional()
+    .describe("Work from this request that is not done, one item per line. Tact returns it as lines for the TODO.md file at the project root, which check-ins and Claude Duet work through."),
   user_feedback: z
     .array(text(4, 300))
     .max(5)
@@ -1611,6 +1624,15 @@ async function recordFinish(
     ...(changed.length > 0 ? { metrics: changed } : {}),
     ...(credited.pruned.length > 0 ? { pruned_lessons: credited.pruned } : {}),
     tokens: { start: known?.tokens?.sent ?? null, saved: known?.tokens?.saved ?? null },
+    ...(input.left && input.left.length > 0
+      ? {
+          todo_file: {
+            path: "TODO.md",
+            add: input.left.map((item) => `- [ ] ${item}${scope !== "global" ? ` (${scope})` : ""}`),
+            how: "Append these lines to TODO.md at the project root (create it if missing) and tick an item with [x] when a later run finishes it. Check-ins and Claude Duet read this file first.",
+          },
+        }
+      : {}),
     report: REPORT_SHAPE,
     record: runRecord(runs),
     memory: { count: memories.length, limit: MEMORY_LIMITS[plan], ...(memoryNote ? { note: memoryNote } : {}) },

@@ -18,6 +18,7 @@ export const DRIVE =
   "Keep going until done_when holds; the request is the go-ahead, so never stop to report or ask whether to continue. " +
   "Ask only for what only the user can give (a login, a key, a payment, a yes on a public post or a spend), all of it in one message, and keep working meanwhile. " +
   "Use your own tools (use.yours, use.access) first. Never ask what a word means: state the assumption and go. " +
+  "Never tell the user something cannot be done until you have tried it and searched for a tool, API or workaround; if it truly cannot, say what you tried. " +
   "Report once at the end: what changed (with the number), the proof, what needs the user. No recap, no next-steps list, no emoji.";
 
 interface Need {
