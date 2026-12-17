@@ -24,3 +24,17 @@ describe("Freebuff setup", () => {
     expect(RULE_CLIENTS).toContain("freebuff");
   });
 });
+
+describe("Claude Free plan connector limit", () => {
+  it("the Claude app tab and llms-full.txt say Free allows one custom connector and what to do instead", async () => {
+    const React = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { InstallTabs } = await import("../src/components/install-tabs");
+    const { buildLlmsFullTxt } = await import("../src/lib/llms");
+    const snippets = buildActivationSnippets({ baseUrl: "https://www.tactmcp.com" });
+    const html = renderToStaticMarkup(React.createElement(InstallTabs, { snippets }));
+    expect(html).toMatch(/Free plan allows one custom connector/);
+    expect(html).toMatch(/Claude Code tab/);
+    expect(buildLlmsFullTxt("https://www.tactmcp.com")).toMatch(/Free plan allows one custom connector/);
+  });
+});

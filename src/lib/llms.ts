@@ -233,7 +233,7 @@ export function buildLlmsFullTxt(baseUrl: string): string {
     '  --header "Authorization: Bearer tct_live_YOUR_KEY"',
     "```",
     "",
-    "Claude on the web, desktop and mobile: Customize, Connectors, Add custom connector, with the URL " + `${base}/mcp` + ". You sign in. No key.",
+    "Claude on the web, desktop and mobile: Customize, Connectors, Add custom connector, with the URL " + `${base}/mcp` + ". You sign in. No key. Claude's Free plan allows one custom connector, so remove another first or use Claude Code.",
     "",
     "Grok Build and other clients that read an `mcpServers` JSON block: add this to the MCP config file (`.cursor/mcp.json` in projects set up under Cursor).",
     "",

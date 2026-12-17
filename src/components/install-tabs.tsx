@@ -90,7 +90,7 @@ export function InstallTabs({
         label: "One click. No key.",
         code: snippets.mcpUrl,
         action: { href: snippets.claudeConnectorUrl, label: "Add to Claude" },
-        note: "For claude.ai, the Claude desktop app and the Claude phone app: a connector added once shows up in all three. Add to Claude opens Claude's connector window with the name and URL filled in. Check the URL is this one, click Add, then Connect, sign in to Tact and click Allow access. In a chat, turn Tact on from the tools menu. To do it by hand: Customize, Connectors, Add custom connector, name it Tact and paste the URL.",
+        note: "For claude.ai, the Claude desktop app and the Claude phone app: a connector added once shows up in all three. Add to Claude opens Claude's connector window with the name and URL filled in. Check the URL is this one, click Add, then Connect, sign in to Tact and click Allow access. In a chat, turn Tact on from the tools menu. To do it by hand: Customize, Connectors, Add custom connector, name it Tact and paste the URL. Claude's Free plan allows one custom connector: if Add is greyed out or refused, remove the one you have, or use the Claude Code tab, which has no such limit.",
       },
     ],
     "Claude Code": [
