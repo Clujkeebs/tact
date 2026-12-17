@@ -14,6 +14,10 @@ import type { Memory } from "./memory";
  * connected tool for is not asked for: it is listed under `have`.
  */
 
+/** Sent with today's date on every start: the model's own sense of "now" is older than the user's. */
+export const FRESH =
+  "Your training data is older than today.date. Check versions, release dates, prices and where a button or setting is against a current source and say how old it is; if you cannot check, say so.";
+
 export const DRIVE =
   "Keep going until done_when holds; the request is the go-ahead, so never stop to report or ask whether to continue. " +
   "Ask only for what only the user can give (a login, a key, a payment, a yes on a public post or a spend), all of it in one message, and keep working meanwhile. " +

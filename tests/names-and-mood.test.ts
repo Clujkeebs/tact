@@ -92,3 +92,28 @@ describe("dictation and second-brain capture", () => {
     expect(run.saved?.some((entry: { kind: string; text: string }) => entry.kind === "fact" && /weekly digest/.test(entry.text))).toBe(true);
   });
 });
+
+describe("skill level", () => {
+  it("spots a newcomer question and leaves expert requests alone", async () => {
+    const { newcomerTopic } = await import("../src/lib/agent/intake");
+    expect(newcomerTopic("how do i push code to github")).toBe("push code to github");
+    expect(newcomerTopic("i'm new to docker, set up the compose file")).toMatch(/^docker/);
+    expect(newcomerTopic("refactor the store to use a transaction")).toBeUndefined();
+  });
+
+  it("answers one way, step by step, and remembers the level for next time", async () => {
+    const store = new LocalStore(mkdtempSync(join(tmpdir(), "level-")));
+    const first = await startRun(store, "u", "pro", { request: "how do i push code to github", project: "app" }, options);
+    expect(first.brief).toMatch(/new to push code to github: give exactly one way/);
+    const later = await startRun(store, "u", "pro", { request: "push my changes to github", project: "app" }, options);
+    expect(later.brief).toMatch(/give exactly one way/);
+  });
+});
+
+describe("everything stays current", () => {
+  it("start gives today's date and says to check versions, dates and where things are", async () => {
+    const store = new LocalStore(mkdtempSync(join(tmpdir(), "today-")));
+    const run = await startRun(store, "u", "pro", { request: "where is the deploy button in railway", project: "app" }, options);
+    expect(run.today).toEqual({ date: "2026-12-16", rule: expect.stringMatching(/where a button or setting is/) });
+  });
+});

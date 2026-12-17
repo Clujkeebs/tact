@@ -45,6 +45,7 @@ const DEFAULT_ORDER = [
   "load_checkpoint",
   "context_budget",
   "remember",
+  "import_context",
   "recall",
   "forget",
   "review_plan",

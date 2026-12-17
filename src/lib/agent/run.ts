@@ -34,7 +34,7 @@ import {
   type MemoryKind,
   conflicts,
 } from "./memory";
-import { DRIVE, gatherFor, goalSkillsFor, guardsFor, type Gather } from "./drive";
+import { DRIVE, FRESH, gatherFor, goalSkillsFor, guardsFor, type Gather } from "./drive";
 import { LOOP_ROUTINE, intake, opportunitiesFor, type Contract, type Opportunity } from "./intake";
 import { GATE_MIN_GRADE, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, metricLine, missionPlan, nextStep, startMission, type MissionKind } from "./mission";
 import type { SkillStats } from "./skills";
@@ -876,6 +876,8 @@ interface StartedRun {
   ask_first: string[];
   /** Keep going until done_when holds. */
   drive: string;
+  /** Today's date and the rule to check anything time-sensitive against a current source. */
+  today: { date: string; rule: string };
   /** A check-in ("Tact, check in", a scheduled task): what matters most now, ranked. */
   check_in?: CheckIn;
   /** "Tune Tact for this place": what Tact learned there, every line editable. */
@@ -1023,7 +1025,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     if (result?.saved && result.id) saved_from_request.push({ kind: "lesson", text, id: result.id });
   }
 
-  for (const text of [...(contract.decisions ?? []), ...(contract.notes ?? [])]) {
+  const levelText = contract.expert_at ? `Skill level: expert at ${contract.expert_at}` : contract.new_to ? `Skill level: new to ${contract.new_to}` : "";
+  const level = levelText && !memories.some((memory) => memory.text.toLowerCase() === levelText.toLowerCase()) ? [levelText] : [];
+  for (const text of [...(contract.decisions ?? []), ...(contract.notes ?? []), ...level]) {
     const result = await safely(() => remember(store, userId, plan, { kind: "fact", text, scope }, { source: "user", now, appUrl: options.appUrl }), null);
     if (result?.saved && result.id) {
       saved_from_request.push({ kind: "fact", text, id: result.id });
@@ -1141,6 +1145,10 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     [
       `The job: ${clip(contract.continues || contract.jobs || contract.modes.length > 0 ? contract.real_goal : goal, 240).replace(/[.\s]+$/, "")}.`,
       contract.jobs ? `${contract.jobs.length} asks in one message: do every one under contract.jobs, in order, and finish once at the end.` : "",
+      contract.new_to
+        ? `The user is new to ${contract.new_to}: give exactly one way to do it, as numbered steps with the exact command or click for each, one plain sentence on what each step does, and how to check it worked. No alternatives, no jargon left unexplained, no "it depends".`
+        : "",
+      contract.expert_at ? `The user knows ${contract.expert_at} well: skip the basics, give the command or the change, explain only what is unusual.` : "",
       contract.frustrated
         ? `The user is fed up with earlier answers (${contract.frustrated}): read the request again word by word, do exactly what it says and nothing it did not ask for, and in the report name anything you did not do.`
         : "",
@@ -1192,6 +1200,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       ...(contract.jobs ? { jobs: contract.jobs } : {}),
       ...(contract.names ? { names: contract.names } : {}),
       ...(contract.frustrated ? { frustrated: contract.frustrated } : {}),
+      ...(contract.new_to ? { new_to: contract.new_to } : {}),
       // The long original is kept in the run log, not sent back: the agent already has it.
       ...(contract.original ? { shortened_from: `${contract.original.split(/\s+/).length} words` } : {}),
     },
@@ -1225,6 +1234,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
         : { steps: quickPlan(guide) },
     ask_first,
     drive: DRIVE,
+    // The agent's training data is older than today: dates, versions and where things are get checked, not remembered.
+    today: { date: now.toISOString().slice(0, 10), rule: FRESH },
     ...(checkIn ? { check_in: checkIn } : {}),
     ...(profile ? { profile } : {}),
     ...(saved_from_request.length > 0 ? { saved: saved_from_request } : {}),

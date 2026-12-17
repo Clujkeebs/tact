@@ -279,6 +279,10 @@ export interface Contract {
    * is, or, when nothing is saved, an order to look it up before describing it.
    */
   names?: { name: string; known?: string; check?: string }[];
+  /** The topic the user is new to; the answer is one way, step by step. */
+  new_to?: string;
+  /** The topic the user says they know well; the answer skips the basics. */
+  expert_at?: string;
   /** Ideas and notes to keep ("idea: ..."); start saves them as facts. */
   notes?: string[];
   /** The user is fed up with earlier answers: shouting, swearing or "i said". */
@@ -393,6 +397,30 @@ export function notesIn(request: string): string[] {
   return [...request.matchAll(/\b(?:idea|note to self|note|remember this|thought)\s*[:\-]\s*([^.!?\n]{6,200})/gi)]
     .map((match) => `Idea: ${match[1].trim()}`)
     .slice(0, 3);
+}
+
+/**
+ * The user is new to what they ask about: "how do i push code to github",
+ * "i'm new to this", "first time". Returns the topic in a few words.
+ */
+export function expertTopic(request: string): string | undefined {
+  const text = request.toLowerCase().replace(/[‘’]/g, "'");
+  const said = /\b(?:i'?m (?:a )?(?:pro|expert|senior|experienced)(?: (?:at|in|with))?|i know (?:how to )?|skip the basics(?: of| on)?|just (?:give me|show me) the (?:command|code) (?:for|to)|i'?ve (?:been using|done) )\s*([^.?!,\n]{3,40})/.exec(text);
+  return said?.[1]?.replace(/^(?:a|an|the|to|my|this|it)\s+/, "").split(/\s+/).slice(0, 4).join(" ");
+}
+
+export function newcomerTopic(request: string, memories: Memory[] = []): string | undefined {
+  const text = request.toLowerCase().replace(/[‘’]/g, "'");
+  if (expertTopic(request)) return undefined;
+  // Someone who said they are past the basics of a topic gets the short answer there.
+  const expert = memories.some((memory) => /^skill level: expert at /i.test(memory.text) && text.includes(memory.text.toLowerCase().replace(/^skill level: expert at /, "").split(/\s+/)[0]));
+  const said = /\b(?:how (?:do|can|would) i|how to|what (?:is|are|does)|i'?m new to|new to|first time (?:using|with|doing)?|never (?:used|done)|i don'?t know how to|explain like|beginner)\s+([^.?!,\n]{3,60})/.exec(text);
+  const topic = said?.[1]?.replace(/^(?:a|an|the|to|my|this|it)\s+/, "").split(/\s+/).slice(0, 6).join(" ");
+  if (expert) return undefined;
+  if (topic) return topic;
+  // A level saved earlier: "Skill level: new to github" applies whenever the topic comes up again.
+  const saved = memories.find((memory) => /^skill level: new to /i.test(memory.text) && text.includes(memory.text.slice(memory.text.toLowerCase().indexOf("new to ") + 7).split(/\s+/)[0].toLowerCase()));
+  return saved ? saved.text.slice(saved.text.toLowerCase().indexOf("new to ") + 7) : undefined;
 }
 
 /** Signs the user is fed up with earlier answers. */
@@ -561,6 +589,8 @@ export function intake(request: string, context: IntakeContext): Contract {
   const feedback = userFeedback(request);
   const names = namesIn(request, memories);
   const notes = notesIn(request);
+  const newTo = newcomerTopic(request, memories);
+  const expertAt = expertTopic(request);
   const frustrated = frustrationIn(request);
   // Guessing the job and the project is a low reading; one stated assumption is medium.
   const guessed = assumptions.filter((line) => !line.startsWith("Voice typing")).length;
@@ -582,6 +612,8 @@ export function intake(request: string, context: IntakeContext): Contract {
     ...(decisions.length > 0 ? { decisions } : {}),
     ...(names.length > 0 ? { names } : {}),
     ...(notes.length > 0 ? { notes } : {}),
+    ...(newTo ? { new_to: newTo } : {}),
+    ...(expertAt ? { expert_at: expertAt } : {}),
     ...(frustrated ? { frustrated } : {}),
     sure,
     page,

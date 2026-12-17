@@ -1,3 +1,4 @@
+import { ImportContextInput, importContext } from "../agent/import-context";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -287,7 +288,7 @@ export function createTactMcpServer(context: McpContext): McpServer {
 const USE_GROUPS: readonly { need: string; tools: readonly string[] }[] = [
   { need: "Skills", tools: ["find_skills", "get_skill"] },
   { need: "Servers, plugins and connectors", tools: ["find_mcp_servers"] },
-  { need: "Rules and memory", tools: ["recall", "forget", "export_rules"] },
+  { need: "Rules and memory", tools: ["recall", "import_context", "forget", "export_rules"] },
   { need: "Pages and UI", tools: ["design_page", "pick_fonts", "pick_colors", "get_layout_patterns", "optimize_copy", "choose_images", "audit_page", "verify_fix"] },
   { need: "Brand", tools: ["design_logo", "make_creatives"] },
   { need: "Studio", tools: ["list_templates", "create_project", "remix_site", "list_projects", "get_project", "update_project", "export_project"] },
@@ -851,6 +852,15 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
       limitedPerHour(context, "memories", 120);
       // An agent often saves several memories in one turn: queued per account, none of them overwrites another.
       return withAccountLock(context.userId, () => remember(context.store, context.userId, context.plan, args, { appUrl: context.appUrl, now: context.now }));
+    }),
+  );
+
+  tools.registerTool(
+    "import_context",
+    { ...workspaceToolMeta("import_context"), inputSchema: ImportContextInput.shape, annotations: writes },
+    wrap("import_context", async (args: ImportContextInput) => {
+      limitedPerHour(context, "imports", 10);
+      return withAccountLock(context.userId, () => importContext(context.store, context.userId, context.plan, args, { appUrl: context.appUrl, now: context.now }));
     }),
   );
 

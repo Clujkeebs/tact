@@ -31,6 +31,7 @@ import { mcpNameForSaved, SAVED_PROMPT_LIMIT } from "@/lib/prompts/saved";
 import { getStore } from "@/lib/store";
 import { ensureReferralCode, MAX_REWARDED, REFERRAL_BONUS, referralStanding } from "@/lib/referrals";
 import { ReferralCard } from "@/components/referral-card";
+import { ImportContext } from "@/components/import-context";
 import { usageNotice } from "@/lib/usage";
 
 export const dynamic = "force-dynamic";
@@ -345,6 +346,8 @@ export default async function DashboardPage({
 
         <div className="mt-4 space-y-4">
           <ConnectedApps grants={await listGrants(getStore(), user.id).catch(() => [])} />
+
+          <ImportContext />
 
           <ReferralCard
             link={`${appUrl()}/r/${await ensureReferralCode(getStore(), user.id)}`}
