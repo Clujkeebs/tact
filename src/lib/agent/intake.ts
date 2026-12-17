@@ -18,7 +18,7 @@
  */
 import { checkInFor, isCheckIn } from "./checkin";
 import type { Memory } from "./memory";
-import { classifyGoal, type MissionKind } from "./mission";
+import { classifyGoal, withoutApology, type MissionKind } from "./mission";
 import { isTune } from "./profile";
 
 export const MODES = ["loop", "lock_in", "optimize", "quick", "design", "check_in", "tune", "plan_only", "ask_first", "full_auto", "answer", "ideas", "see", "watch", "swarm", "budget"] as const;
@@ -439,7 +439,8 @@ export function newcomerTopic(request: string, memories: Memory[] = []): string 
 }
 
 /** Signs the user is fed up with earlier answers. */
-export function frustrationIn(request: string): string | undefined {
+export function frustrationIn(raw: string): string | undefined {
+  const request = withoutApology(raw);
   const letters = request.replace(/[^A-Za-z]/g, "");
   const caps = letters.length >= 12 && (request.match(/\b[A-Z]{4,}\b/g) ?? []).length >= 2;
   const said = /\b(i (?:already )?(?:said|told you|asked)|how many times|again\?|not what i (?:asked|want|wanted|meant)|you (?:keep|always|never|constantly)|stop (?:doing|making|saying)|yell\w*|messing up|wtf|what the fuck|fuck (?:you|this|that|off)|(?:this|that|it|you|your \w+)(?:'s| is| are)? (?:still |just |so )?(?:shit|buns|mid|trash|garbage)\b|(?:is|are|looks?) (?:still |just |so )?(?:shit|buns|mid|trash|garbage)\b)/i.exec(request);
