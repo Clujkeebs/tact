@@ -173,29 +173,63 @@ const partsOf = (plain: string) =>
     .map((part) => part.replace(/^[,.;\s]+|[,.;\s]+$/g, ""))
     .filter(Boolean);
 
-/** The most useful parts of a long request, without filler or limits, in at most `max` words. */
+/** Remarks about the conversation itself, not asks: "i see you have done some work". */
+const NOISE = /\block (?:the )?(?:tf |fuck )?in\b|\bwork harder\b/g;
+const META = /^(?:i see|i saw|i noticed|nice|great|thanks|thank you|good job|looks good|you have done|you did)\b/;
+/** A short fragment that only names a thing: "blogs", "referal things", "ads". */
+const FRAGMENT_MAX = 2;
+
+/**
+ * The asks of a long request, without filler, remarks or limits, in at most
+ * `max` words. Every ask keeps at least its first words, so a request with five
+ * asks never comes back as one of them; short list items ("blogs, ads") are
+ * kept together as one list.
+ */
 export function compress(request: string, max = 30): string {
   const plain = plainText(request);
   if (countWords(plain) <= max) return plain.replace(/^[,.\s]+|[,\s]+$/g, "");
-  const parts = partsOf(plain).filter((part) => countWords(part) >= 3 && !LIMIT_START.test(part));
-  const WANT = /\b(want|need|make|get|more|higher|increase|fix|build|add|convert|subscribe|goal|should|faster|better)\b/;
   const VAGUE = /\b(maybe|at some point|probably|not right now|i don't know|or something|i guess|thinking about)\b/;
-  const scored = parts.map((part, index) => ({
-    part: part.replace(/^(the thing is|the problem is|i really want|i want|i'd like|i need)\s+/, ""),
+  const raw = partsOf(plain.replace(NOISE, " ")).map((part) => part.replace(LEAD_IN, "").replace(/^(the thing is|the problem is|i really want|i want|i'd like|i need)\s+/, "").trim());
+  // Join runs of one- and two-word fragments into a single list item.
+  const parts: string[] = [];
+  let list: string[] = [];
+  const flush = () => {
+    if (list.length === 1 && parts.length > 0) parts[parts.length - 1] += `, ${list[0]}`;
+    else if (list.length > 0) parts.push(list.join(", "));
+    list = [];
+  };
+  for (const part of raw) {
+    if (!part || /^(?:pl\w{0,3}e|pl[sz]|ok)$/.test(part) || META.test(part) || LIMIT_START.test(part) || VAGUE.test(part)) continue;
+    if (countWords(part) <= FRAGMENT_MAX) list.push(part);
+    else {
+      flush();
+      parts.push(part);
+    }
+  }
+  flush();
+  if (parts.length === 0) return words(plain).slice(0, max).join(" ");
+  // A request with many asks gets a larger budget, up to 60 words; every ask keeps
+  // its first six words and a list of short items is never cut.
+  const budget = Math.min(45, Math.max(max, parts.length * 7));
+  const total = parts.reduce((sum, part) => sum + countWords(part), 0);
+  const ASK = /\b(want|need|make|more|higher|increase|fix|build|add|convert|subscribe|goal|should|faster|better|work on|list|look at|figure out|use|see|market|scale|improve|launch|research|find|write|ship|grow)\b/;
+  const isList = (part: string) => part.includes(", ") && part.split(", ").every((item) => countWords(item) <= FRAGMENT_MAX);
+  const trimmed = parts.map((part, index) => ({
     index,
-    score: (WANT.test(part) ? 2 : 0) + (/\d/.test(part) ? 2 : 0) - (VAGUE.test(part) ? 3 : 0) - (countWords(part) > 16 ? 1 : 0),
+    text: isList(part) ? part : words(part).slice(0, Math.max(6, Math.floor((countWords(part) / total) * budget))).join(" "),
+    ask: isList(part) || ASK.test(part) || /\d/.test(part),
   }));
-  const picked: { part: string; index: number }[] = [];
+  // Asks first, then the rest in order, until the budget is spent; order is restored after.
+  const picked: typeof trimmed = [];
   let used = 0;
-  for (const entry of [...scored].sort((a, b) => b.score - a.score || a.index - b.index)) {
-    if (entry.score < 1) continue;
-    const size = countWords(entry.part);
-    if (used + size > max) continue;
+  for (const entry of [...trimmed.filter((e) => e.ask), ...trimmed.filter((e) => !e.ask)]) {
+    const size = countWords(entry.text);
+    // Context that is not an ask only fills what is left of the normal budget.
+    if ((used + size > (entry.ask ? budget : max)) && picked.length > 0) continue;
     picked.push(entry);
     used += size;
   }
-  const chosen = picked.length > 0 ? picked : scored.slice(0, 1);
-  return words(chosen.sort((a, b) => a.index - b.index).map((entry) => entry.part).join("; ")).slice(0, max).join(" ");
+  return picked.sort((x, y) => x.index - y.index).map((entry) => entry.text).join("; ");
 }
 
 function constraintsOf(text: string, modes: Mode[], project: string): string[] {

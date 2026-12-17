@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest";
+import { intake } from "../src/lib/agent/intake";
+
+const ctx = { memories: [], runs: [], now: new Date("2026-12-16T00:00:00Z"), project: "tact-mcp" } as never;
+
+describe("a long request keeps every ask", () => {
+  it("does not shrink a growth request to its money clause", () => {
+    const goal = intake(
+      "work on all scaling features, referal things, marketing, blogs, ads, ways we can be unique and sucseed. market it to many people in ways throught blogs and toher stuff, work on the funnel and how we can make money and properly scale, as well imrpve all things and lock the tf in",
+      ctx,
+    ).real_goal.toLowerCase();
+    for (const ask of ["scaling", "referal", "blogs", "ads", "funnel", "money"]) expect(goal).toContain(ask);
+    expect(goal).not.toMatch(/lock the tf/);
+  });
+
+  it("keeps 'use tact on tact' next to the listing ask and drops remarks", () => {
+    const goal = intake(
+      "i see you have done some work, pleae work harder, use tact on tact and see how it works and how it does not, please list on more mcp registys plus more launch places, we are already on product hunt.",
+      ctx,
+    ).real_goal.toLowerCase();
+    expect(goal).toContain("use tact on tact");
+    expect(goal).toContain("mcp registys");
+    expect(goal).not.toMatch(/i see you have done|pleae|work harder/);
+  });
+});
