@@ -247,3 +247,12 @@ describe("agent management", () => {
     expect(later.saved?.some((entry) => entry.text.startsWith("Budget:")) ?? false).toBe(false);
   });
 });
+
+describe("what is X", () => {
+  it("an unknown thing asked about is looked up before it is described", async () => {
+    const { namesIn } = await import("../src/lib/agent/intake");
+    expect(namesIn("i will do the dns, what is glama", []).map((entry) => entry.name)).toEqual(["glama"]);
+    expect(namesIn("what is going on", [])).toEqual([]);
+    expect(namesIn("what is the best way to deploy", [])).toEqual([]);
+  });
+});

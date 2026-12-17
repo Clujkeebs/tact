@@ -373,6 +373,8 @@ const NAME_PATTERNS: RegExp[] = [
   /\b([a-z0-9][a-z0-9-]{1,40}\.(?:run|com|ai|io|dev|app|so|co|sh|gg|xyz|net|org|tech|tools))\b/g,
   // "<name> features", "<name>-style", "like <name>": one or two words
   /\b([a-z][a-z0-9]{2,20}(?: [a-z][a-z0-9]{2,20})?)\s+(?:feat\w*|fatures?|style|type features)\b/g,
+  // "what is glama", "who is xqc": the thing asked about, up to two words, at the end of a clause
+  /\b(?:what(?:'s| is| are)|whats|who(?:'s| is))\s+(?!going|up\b|the\b|a\b|an\b|this\b|that\b|it\b|your\b|my\b)([a-z][a-z0-9.-]{2,20}(?: [a-z][a-z0-9]{2,20})?)\s*(?:[?.,!]|$)/g,
 ];
 const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 
