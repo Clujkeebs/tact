@@ -230,7 +230,7 @@ const SYNONYMS: Record<string, string[]> = {
 // Verbs that show up in almost every request and almost every title. They
 // still count, but a skill should win on the subject of the request, not on
 // sharing the word "fix".
-const GENERIC = new Set(["fix", "make", "add", "build", "improve", "update", "change", "create", "set", "get", "use", "new", "page", "app", "write", "file", "module", "run", "running", "try", "trying", "work", "working", "thing", "now", "ok", "okay", "say", "said", "tell", "told", "part", "allowed", "allow", "never", "always", "more", "see", "harder", "already", "please", "place", "places", "stuff", "things", "all"]);
+const GENERIC = new Set(["fix", "make", "add", "build", "improve", "update", "change", "create", "set", "get", "use", "new", "page", "app", "write", "file", "module", "run", "running", "try", "trying", "work", "working", "thing", "now", "ok", "okay", "say", "said", "tell", "told", "part", "allowed", "allow", "never", "always", "more", "open", "swarm", "see", "harder", "already", "please", "place", "places", "stuff", "things", "all"]);
 
 interface QueryTerm {
   term: string;

@@ -41,3 +41,11 @@ describe("listing requests", () => {
     expect(intake("fix the login bug", { ...(ctx as object), memories } as never).success_metric).toMatch(/passing tests/);
   });
 });
+
+describe("swarm requests", () => {
+  it("'open a swarm' does not pull in the open-redirect security skill", async () => {
+    const { searchSkills } = await import("../src/lib/agent/skills");
+    const ids = searchSkills("open a swarm of sub agents and build my roblox game").slice(0, 3).map((entry) => entry.skill.id);
+    expect(ids).not.toContain("sec.open-redirect");
+  });
+});
