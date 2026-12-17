@@ -4,6 +4,7 @@ Open work for Tact. Check-ins and Claude Duet read this file first and work it f
 Tick an item with [x] when it is done. `finish` returns new lines here when a run is left partial.
 
 ## Waits on you
+- [ ] User: say yes to the cloud scheduled task 'Tact: keep cooking (every 3h)' on Clujkeebs/tact so Tact keeps working when no chat is open (tact-mcp)
 - [ ] User: create a Tact API key on the dashboard and export TACT_API_KEY in ~/.zshrc so Freebuff connects (tact-mcp)
 - [ ] Onboarding email to the accounts that signed up but never connected (14 of 16 on 17 Dec: they never added Tact to any client; both who connected kept using it): needs your yes, a Resend account and the domain DNS
 - [ ] Porkbun: add an ALIAS (or CNAME) record for tactmcp.com pointing to nyow2dtw.up.railway.app, so the bare domain loads
