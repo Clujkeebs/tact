@@ -740,7 +740,10 @@ export function opportunitiesFor(project: string, runs: RunLike[], memories: Mem
     // An open run under 2 hours old is still being worked, most likely by the agent asking.
     if (item.state === "open" && age < 2 * 3600_000) continue;
     // A stopped request from a day or more ago that newer work has moved past is history, not a task.
-    if (item.state !== "traps" && age > 24 * 3600_000 && finished.some((run) => Date.parse(run.finished_at ?? "") > Date.parse(item.since ?? ""))) continue;
+    const doneSince = finished.filter((run) => Date.parse(run.finished_at ?? "") > Date.parse(item.since ?? "")).length;
+    if (item.state !== "traps" && age > 24 * 3600_000 && doneSince > 0) continue;
+    // Five finished runs since it stopped, whatever the hour: the user has moved on, so it is history too.
+    if (item.state !== "traps" && item.state !== "open" && doneSince >= 5) continue;
     moves.push({
       move: item.state === "traps" ? item.what : `${item.state === "open" ? "Finish" : "Retry"}: ${item.what}`,
       who: "agent",

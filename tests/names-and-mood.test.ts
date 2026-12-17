@@ -277,4 +277,15 @@ describe("loop picks worthwhile moves", () => {
     expect(moves).toContain("Retry: redesign the pricing page for launch");
     expect(moves.some((move) => /make money|onboarding emails/.test(move))).toBe(false);
   });
+
+  it("drops a stopped request once five runs have finished since, even the same day", async () => {
+    const { opportunitiesFor } = await import("../src/lib/agent/intake");
+    const now = new Date("2026-12-17T22:00:00Z");
+    const later = (h: number) => ({ goal: `ship change number ${h}`, kind: "feature", scope: "app", started_at: `2026-12-17T${String(h).padStart(2, "0")}:00:00Z`, finished_at: `2026-12-17T${String(h).padStart(2, "0")}:30:00Z`, outcome: "done", summary: `change ${h}` });
+    const stopped = { goal: "work on adding second brain features and grokbot features and more", kind: "feature", scope: "app", started_at: "2026-12-17T08:00:00Z", finished_at: "2026-12-17T09:00:00Z", outcome: "partial" };
+    const four = opportunitiesFor("app", [stopped, ...[10, 12, 14, 16].map(later)], [], now).map((e) => e.move);
+    expect(four.some((m) => /grokbot/.test(m))).toBe(true);
+    const five = opportunitiesFor("app", [stopped, ...[10, 12, 14, 16, 18].map(later)], [], now).map((e) => e.move);
+    expect(five.some((m) => /grokbot/.test(m))).toBe(false);
+  });
 });
