@@ -147,3 +147,25 @@ describe("context across apps", () => {
     expect(other.handoff).toBeUndefined();
   });
 });
+
+describe("every message goes through start", () => {
+  it("a question comes back as answer mode: one pass, no plan, no asks", async () => {
+    const store = new LocalStore(mkdtempSync(join(tmpdir(), "answer-")));
+    for (const request of ["what does git rebase do?", "is postgres or sqlite better for a small app?"]) {
+      const run = await startRun(store, "u", "pro", { request, project: "app" }, options);
+      expect(run.contract.modes).toContain("answer");
+      expect(run.brief).toMatch(/answer it in this reply/);
+      expect(run.plan.steps).toHaveLength(1);
+      expect(JSON.stringify(run)).not.toMatch(/gather\.ask/);
+    }
+    const work = await startRun(store, "u", "pro", { request: "add dark mode to the settings page", project: "app" }, options);
+    expect(work.contract.modes).not.toContain("answer");
+  });
+
+  it("an ask for ideas gets many concrete, ranked ideas with bold ones, saved when not built", async () => {
+    const store = new LocalStore(mkdtempSync(join(tmpdir(), "ideas-")));
+    const run = await startRun(store, "u", "pro", { request: "give me ideas to make the app stand out", project: "app" }, options);
+    expect(run.contract.modes).toContain("ideas");
+    expect(run.brief).toMatch(/8 to 12 concrete ideas.*bold/);
+  });
+});

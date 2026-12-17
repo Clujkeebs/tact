@@ -1137,7 +1137,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const userMoves = opportunities.filter((move) => move.who === "user").map((move) => move.move);
   // On a loop, the accounts to gather are folded into one list of what only the user can do, asked once.
   const only_user_can = [...(userMoves.length > 0 ? userMoves : contract.only_user_can), ...(opportunities.length > 0 ? gather.ask.map((entry) => entry.need) : [])].slice(0, 6);
-  const gathering = gather.ask.length > 0 && opportunities.length === 0;
+  const gathering = gather.ask.length > 0 && opportunities.length === 0 && !contract.modes.includes("answer");
 
   const id = newId;
   const started_at = now.toISOString();
@@ -1165,6 +1165,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
         ? `The user is new to ${contract.new_to}: give exactly one way to do it, as numbered steps with the exact command or click for each, one plain sentence on what each step does, and how to check it worked. No alternatives, no jargon left unexplained, no "it depends".`
         : "",
       handoff ? `Picks up from ${handoff.from}: "${clip(handoff.goal, 80)}" was ${handoff.state} there; read handoff before you start, and do not redo what it says is done.` : "",
+      contract.modes.includes("answer") ? "A question: answer it in this reply, in one pass. Lead with the direct answer in a sentence or two, then only the detail that changes what they do (one command, one number, one example). Check anything time-sensitive against a current source first. No plan, no file changes, no list of alternatives unless asked." : "",
+      contract.modes.includes("ideas") ? "Ideas: give 8 to 12 concrete ideas, not categories, each one line with who it is for and why it would work; rank by value for effort; make at least two bold or non-obvious; label them ideas, mark any fact you are unsure of, then build the top one if the request asked for work. Save the ones not built with remember as 'Idea: ...'." : "",
       contract.modes.includes("plan_only") ? "Plan only: read what you need and propose the plan with its checks; change no file, run nothing that writes, deploys or sends. Finish with outcome partial and the plan as the summary." : "",
       contract.modes.includes("ask_first") ? "Ask first: before each change that writes a file, deletes, pushes, deploys or sends, say what it will do in one line and wait for the user's yes." : "",
       contract.modes.includes("full_auto") ? "Full auto: ask nothing except what only the user can give (logins, keys, payments, a yes on public posts or spends); decide everything else and say what you assumed." : "",
@@ -1251,7 +1253,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       ? { steps: mission.steps, mission: mission.token, first: mission.first }
       : opportunities.length > 0
         ? { steps: [{ n: 1, do: "Work loop.opportunities from the top: do a move, log it, re-rank, take the next.", check: "Every agent move done or blocked on the user." }] }
-        : { steps: quickPlan(guide) },
+        : contract.modes.includes("answer")
+          ? { steps: [{ n: 1, do: "Answer the question directly, checked where it can go stale.", check: "The first sentence answers it." }] }
+          : { steps: quickPlan(guide) },
     ask_first,
     ...(handoff ? { handoff } : {}),
     drive: DRIVE,
