@@ -226,3 +226,24 @@ describe("rage coding (xQc-style beginners)", () => {
     expect(frustrationIn("this is mid, redo it")).toBeDefined();
   });
 });
+
+describe("agent management", () => {
+  it("a question after a remark is still answered; a to-do edit is a quick TODO.md change", async () => {
+    const store = new LocalStore(mkdtempSync(join(tmpdir(), "mgmt-")));
+    const q = await startRun(store, "u", "pro", { request: "i am going todo the posts what is awesome claude code", project: "app" }, options);
+    expect(q.contract.modes).toContain("answer");
+    const todo = await startRun(store, "u", "pro", { request: "add that to the todo list", project: "app" }, options);
+    expect(todo.understood.kind).toBe("general");
+    expect(todo.contract.assumptions.join(" ")).toMatch(/TODO\.md/);
+  });
+
+  it("a stated budget is saved once and applied to later swarms", async () => {
+    const store = new LocalStore(mkdtempSync(join(tmpdir(), "budget-")));
+    const first = await startRun(store, "u", "pro", { request: "my budget is $50 a day, build the inventory screen", project: "game" }, options);
+    expect(first.contract.budget).toBe("$50 a day");
+    expect(first.saved?.some((entry) => entry.text === "Budget: $50 a day")).toBe(true);
+    const later = await startRun(store, "u", "pro", { request: "open a swarm of sub agents and finish the levels", project: "game" }, options);
+    expect(later.brief).toMatch(/Budget: \$50 a day\. Keep this job inside it/);
+    expect(later.saved?.some((entry) => entry.text.startsWith("Budget:")) ?? false).toBe(false);
+  });
+});

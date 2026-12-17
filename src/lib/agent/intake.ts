@@ -294,6 +294,8 @@ export interface Contract {
   new_to?: string;
   /** The topic the user says they know well; the answer skips the basics. */
   expert_at?: string;
+  /** A spending limit the user stated ("my budget is $50 a day"); saved and applied to long jobs. */
+  budget?: string;
   /** Ideas and notes to keep ("idea: ..."); start saves them as facts. */
   notes?: string[];
   /** The user is fed up with earlier answers: shouting, swearing or "i said". */
@@ -536,7 +538,8 @@ export function intake(request: string, context: IntakeContext): Contract {
   }
 
   // A plain question ("what does git rebase do?", "is postgres or sqlite better?") is answered, not planned.
-  const asked = /\?\s*$/.test(text.trim()) || /^(?:what|why|which|who|when|where|is|are|does|do|can|should|would|could|how (?:does|do|is|much|many|long))\b/.test(text.trim());
+  // A question can also come after a remark: "i will do the posts, what is awesome claude code".
+  const asked = /\?\s*$/.test(text.trim()) || /^(?:what|why|which|who|when|where|is|are|does|do|can|should|would|could|how (?:does|do|is|much|many|long))\b/.test(text.trim()) || /\b(?:what(?:'s| is| are| does)|who is|how much is|whats)\s+(?!going on|up\b)\w+/.test(text.trim());
   if (asked && !checkIn && text.split(/\s+/).length <= 25 && !/\b(fix|build|add|make|create|write|deploy|push|ship|redesign|change|update|remove|delete|set up|install)\b(?! (?:it|this|that) (?:mean|do))/.test(text.replace(/^(?:how do i|can you|could you)\b/, "")) && !modes.includes("ideas")) {
     modes.push("answer");
     assumptions.push("A question: answer it in this reply.");
@@ -577,6 +580,11 @@ export function intake(request: string, context: IntakeContext): Contract {
   } else {
     const core = tidy(compress(text.replace(/\b(lock(ed)? in( and)?|cook|keep going|be quick( about it)?|asap)\b|\b(?:just )?use tact\b(?=\s*(?:[.,!]|to\b))|\b(?:with|using) tact\b(?=\s*(?:[.,!]|$))/g, " "), 30));
     if (context.kind) kind = context.kind;
+    else if (/\b(?:add|put|write|move|tick|check off|cross off|remove)\b.{0,40}\b(?:to[- ]?do|todos?)(?: list| file)?\b/.test(text)) {
+      kind = "general";
+      modes.push("quick");
+      assumptions.push("A to-do edit: change TODO.md at the project root (Waits on you / Agent work), keep each item one line with what done looks like, and commit it.");
+    }
     else if (SPEC_JOB.test(text)) kind = "docs";
     else if (modes.includes("design")) kind = page || /\b(app|site)\b/.test(text) ? "improve" : "redesign";
     else if (modes.includes("optimize") && !/\b(bug|broken|crash\w*|error|fails?)\b/.test(text)) kind = "improve";
@@ -608,6 +616,9 @@ export function intake(request: string, context: IntakeContext): Contract {
   const names = namesIn(request, memories);
   const notes = notesIn(request);
   const newTo = newcomerTopic(request, memories);
+  const budgetSaid = /\b(?:my |a |the )?(?:budget|limit|cap)\b(?: is| of|:)?\s*(\$\s?\d[\d,.]*\s*(?:k\b)?(?:\s*(?:a|per|\/)\s*(?:day|week|month|run|job|session))?)/i.exec(request) ?? /\b(?:don'?t|do not|never) spend (?:more than|over) (\$\s?\d[\d,.]*\s*(?:(?:a|per|\/)\s*(?:day|week|month|run|job|session))?)/i.exec(request);
+  const savedBudget = memories.find((memory) => /^Budget: /.test(memory.text))?.text.replace(/^Budget: /, "");
+  const budget = budgetSaid ? budgetSaid[1].replace(/\s+/g, " ").trim() : savedBudget;
   const expertAt = expertTopic(request);
   const frustrated = frustrationIn(request);
   // Guessing the job and the project is a low reading; one stated assumption is medium.
@@ -631,6 +642,7 @@ export function intake(request: string, context: IntakeContext): Contract {
     ...(names.length > 0 ? { names } : {}),
     ...(notes.length > 0 ? { notes } : {}),
     ...(newTo ? { new_to: newTo } : {}),
+    ...(budget ? { budget } : {}),
     ...(expertAt ? { expert_at: expertAt } : {}),
     ...(frustrated ? { frustrated } : {}),
     sure,

@@ -1042,6 +1042,12 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   }
 
   const levelText = contract.expert_at ? `Skill level: expert at ${contract.expert_at}` : contract.new_to ? `Skill level: new to ${contract.new_to}` : "";
+  const budgetText = contract.budget ? `Budget: ${contract.budget}` : "";
+  const budgetRule = budgetText && !memories.some((memory) => memory.text === budgetText) ? [budgetText] : [];
+  for (const text of budgetRule) {
+    const result = await safely(() => remember(store, userId, plan, { kind: "rule", text, scope: "global" }, { source: "user", now, appUrl: options.appUrl }), null);
+    if (result?.saved && result.id) saved_from_request.push({ kind: "rule", text, id: result.id });
+  }
   const level = levelText && !memories.some((memory) => memory.text.toLowerCase() === levelText.toLowerCase()) ? [levelText] : [];
   for (const text of [...(contract.decisions ?? []), ...(contract.notes ?? []), ...level]) {
     const result = await safely(() => remember(store, userId, plan, { kind: "fact", text, scope }, { source: "user", now, appUrl: options.appUrl }), null);
@@ -1165,7 +1171,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
         ? `The user is new to ${contract.new_to}: give exactly one way to do it, as numbered steps with the exact command or click for each, one plain sentence on what each step does, and how to check it worked. No alternatives, no jargon left unexplained, no "it depends".`
         : "",
       handoff ? `Picks up from ${handoff.from}: "${clip(handoff.goal, 80)}" was ${handoff.state} there; read handoff before you start, and do not redo what it says is done.` : "",
-      contract.modes.includes("swarm") ? "Swarm: split the job into independent pieces that touch different files, at most 6 agents unless the user set a number; give each its own goal and check; one agent merges and runs the whole thing at the end. Before starting, say in one line how many agents and roughly how much usage it will take." : "",
+      contract.modes.includes("swarm") ? "Swarm: split the job into independent pieces that touch different files, at most 6 agents unless the user set a number; give each its own goal and check; one agent merges and runs the whole thing at the end; post a one-line status as each agent finishes. Before starting, say in one line how many agents and roughly how much usage it will take." : "",
+      contract.budget && (contract.modes.includes("swarm") || contract.modes.includes("budget") || size === "job") ? `Budget: ${contract.budget}. Keep this job inside it; before anything that could go over, stop and say what it would cost.` : "",
       contract.modes.includes("swarm") || contract.modes.includes("budget") ? "Spend: say the rough usage before any long run or extra agents; stop any branch that has not moved the result after 2 tries and say why; never retry the same failing prompt in a loop." : "",
       contract.new_to || contract.modes.includes("swarm") || /\b(game|roblox)\b/i.test(input.request) ? "Save points: before each big change make one (git init if there is no repo, then git add -A and git commit); never delete the project or start over without a saved copy, and tell the user in one line how to go back (git log, then git checkout <id>)." : "",
       contract.modes.includes("see") ? "Look at it yourself before saying anything about it: open the image file with your file reader, or take a screenshot of the page or app (browser or computer-use tools). Describe only what is visible; say what you could not make out." : "",
@@ -1229,6 +1236,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       ...(contract.names ? { names: contract.names } : {}),
       ...(contract.frustrated ? { frustrated: contract.frustrated } : {}),
       ...(contract.new_to ? { new_to: contract.new_to } : {}),
+      ...(contract.budget ? { budget: contract.budget } : {}),
       // The long original is kept in the run log, not sent back: the agent already has it.
       ...(contract.original ? { shortened_from: `${contract.original.split(/\s+/).length} words` } : {}),
     },
