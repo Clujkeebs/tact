@@ -4,6 +4,7 @@ Open work for Tact. Check-ins and Claude Duet read this file first and work it f
 Tick an item with [x] when it is done. `finish` returns new lines here when a run is left partial.
 
 ## Waits on you
+- [ ] Onboarding email to the accounts that signed up but never connected (8 of 13 on 17 Dec): needs your yes, a Resend account and the domain DNS
 - [ ] Porkbun: add an ALIAS (or CNAME) record for tactmcp.com pointing to nyow2dtw.up.railway.app, so the bare domain loads
 - [ ] Glama: claim glama.ai/mcp/servers/Clujkeebs/tact and add a test API key so it gets graded
 - [x] Say yes to the directory submissions (approved 17 Dec; 5 sent, see DIRECTORIES.md)
