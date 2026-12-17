@@ -267,11 +267,14 @@ describe("loop picks worthwhile moves", () => {
       { goal: "add second brain features and voice dictation features plus more", kind: "feature", scope: "app", started_at: "2026-12-15T09:00:00Z", finished_at: "2026-12-15T10:00:00Z", outcome: "partial" },
       { goal: "check the site end to end before the launch marketing push", kind: "ops", scope: "app", started_at: "2026-12-17T01:00:00Z", finished_at: "2026-12-17T02:00:00Z", outcome: "done", summary: "e2e on production passed" },
       { goal: "redesign the pricing page for launch", kind: "design", scope: "app", started_at: "2026-12-16T08:00:00Z", finished_at: "2026-12-16T09:00:00Z", outcome: "partial" },
+      { goal: "how we can make money", kind: "goal", scope: "app", started_at: "2026-12-12T08:00:00Z", finished_at: "2026-12-12T09:00:00Z", outcome: "partial" },
+      { goal: "keep improving the onboarding emails", kind: "feature", scope: "app", started_at: "2026-12-17T03:30:00Z" },
     ];
     const moves = opportunitiesFor("app", runs, [], now).map((entry) => entry.move);
     expect(moves.some((move) => /second brain/.test(move))).toBe(false);
     expect(moves).not.toContain("Set up tracking for signups by channel");
     expect(moves.some((move) => /^Check the site/.test(move))).toBe(false);
     expect(moves).toContain("Retry: redesign the pricing page for launch");
+    expect(moves.some((move) => /make money|onboarding emails/.test(move))).toBe(false);
   });
 });

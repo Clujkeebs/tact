@@ -735,6 +735,11 @@ export function opportunitiesFor(project: string, runs: RunLike[], memories: Mem
     if (item.state === "saved") continue;
     // A stopped request that a later run finished is not work: retrying it repeats what is done.
     if (item.state !== "traps" && coveredLater(item.what, item.since, finished)) continue;
+    const age = now.getTime() - Date.parse(item.since ?? "");
+    // An open run under 2 hours old is still being worked, most likely by the agent asking.
+    if (item.state === "open" && age < 2 * 3600_000) continue;
+    // A stopped request from days ago that newer work has moved past is history, not a task.
+    if (item.state !== "traps" && age > 72 * 3600_000 && finished.some((run) => Date.parse(run.finished_at ?? "") > Date.parse(item.since ?? ""))) continue;
     moves.push({
       move: item.state === "traps" ? item.what : `${item.state === "open" ? "Finish" : "Retry"}: ${item.what}`,
       who: "agent",
@@ -749,7 +754,11 @@ export function opportunitiesFor(project: string, runs: RunLike[], memories: Mem
   }
   const playbook = PLAYBOOKS.find((entry) => entry.when.test(about));
   const fresh = (move: Move) =>
-    move.done !== undefined && finished.some((run) => now.getTime() - Date.parse(run.finished_at ?? run.started_at) <= (move.fresh ?? 24) * 3600_000 && move.done!.test(`${run.goal} ${run.summary ?? ""}`.toLowerCase()));
+    move.done !== undefined &&
+    [
+      ...finished.map((run) => ({ at: run.finished_at ?? run.started_at, text: `${run.goal} ${run.summary ?? ""}` })),
+      ...memories.filter((memory) => memory.scope === project).map((memory) => ({ at: memory.created_at, text: memory.text })),
+    ].some((entry) => now.getTime() - Date.parse(entry.at) <= (move.fresh ?? 24) * 3600_000 && move.done!.test(entry.text.toLowerCase()));
   moves.push(...(playbook ? playbook.moves : PRODUCT_MOVES).filter((move) => !fresh(move)));
   const seen = new Set<string>();
   return moves
