@@ -878,6 +878,8 @@ interface StartedRun {
   drive: string;
   /** Today's date and the rule to check anything time-sensitive against a current source. */
   today: { date: string; rule: string };
+  /** Work left open on this project in another app or CLI, picked up here. */
+  handoff?: { from: string; goal: string; state: string; where_it_stopped?: string; when: string };
   /** A check-in ("Tact, check in", a scheduled task): what matters most now, ranked. */
   check_in?: CheckIn;
   /** "Tune Tact for this place": what Tact learned there, every line editable. */
@@ -1019,6 +1021,20 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     }
   }
   const lastJob = runs.find((run) => run.scope === scope && !isCheckIn(run.goal));
+  // Work left open in another app or CLI on this project in the last week: this run picks it up.
+  const handoffRun = input.client
+    ? runs.find(
+        (run) =>
+          run.scope === scope &&
+          run.client &&
+          run.client !== input.client &&
+          (!run.outcome || run.outcome === "partial") &&
+          now.getTime() - Date.parse(run.finished_at ?? run.started_at) < 7 * 24 * 3600 * 1000,
+      )
+    : undefined;
+  const handoff = handoffRun
+    ? { from: handoffRun.client!, goal: handoffRun.goal, state: handoffRun.outcome === "partial" ? "left partial" : "not finished", ...(handoffRun.summary ? { where_it_stopped: handoffRun.summary } : {}), when: handoffRun.finished_at ?? handoffRun.started_at }
+    : undefined;
   for (const said of contract.feedback ?? []) {
     const text = clip(`User said the last result${lastJob ? ` ("${clip(lastJob.goal, 60)}")` : ""} was wrong: ${said}`, 380);
     const result = await safely(() => remember(store, userId, plan, { kind: "lesson", text, scope }, { source: "run", now, appUrl: options.appUrl }), null);
@@ -1148,6 +1164,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       contract.new_to
         ? `The user is new to ${contract.new_to}: give exactly one way to do it, as numbered steps with the exact command or click for each, one plain sentence on what each step does, and how to check it worked. No alternatives, no jargon left unexplained, no "it depends".`
         : "",
+      handoff ? `Picks up from ${handoff.from}: "${clip(handoff.goal, 80)}" was ${handoff.state} there; read handoff before you start, and do not redo what it says is done.` : "",
       contract.modes.includes("plan_only") ? "Plan only: read what you need and propose the plan with its checks; change no file, run nothing that writes, deploys or sends. Finish with outcome partial and the plan as the summary." : "",
       contract.modes.includes("ask_first") ? "Ask first: before each change that writes a file, deletes, pushes, deploys or sends, say what it will do in one line and wait for the user's yes." : "",
       contract.modes.includes("full_auto") ? "Full auto: ask nothing except what only the user can give (logins, keys, payments, a yes on public posts or spends); decide everything else and say what you assumed." : "",
@@ -1236,6 +1253,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
         ? { steps: [{ n: 1, do: "Work loop.opportunities from the top: do a move, log it, re-rank, take the next.", check: "Every agent move done or blocked on the user." }] }
         : { steps: quickPlan(guide) },
     ask_first,
+    ...(handoff ? { handoff } : {}),
     drive: DRIVE,
     // The agent's training data is older than today: dates, versions and where things are get checked, not remembered.
     today: { date: now.toISOString().slice(0, 10), rule: FRESH },

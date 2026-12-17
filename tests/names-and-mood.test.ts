@@ -132,3 +132,18 @@ describe("permission modes", () => {
     expect(plain.contract.modes).not.toEqual(expect.arrayContaining(["plan_only", "ask_first", "full_auto"]));
   });
 });
+
+describe("context across apps", () => {
+  it("a run in Claude Code picks up work Codex left partial on the same project", async () => {
+    const store = new LocalStore(mkdtempSync(join(tmpdir(), "handoff-")));
+    const codex = await startRun(store, "u", "pro", { request: "add a team plan with shared rules", project: "app", client: "codex" }, options);
+    await finishRun(store, "u", "pro", { run: codex.run, outcome: "partial", summary: "schema and API done; dashboard screen not started" }, options);
+    const claude = await startRun(store, "u", "pro", { request: "continue the team plan", project: "app", client: "claude-code" }, options);
+    expect(claude.handoff).toMatchObject({ from: "codex", state: "left partial", where_it_stopped: expect.stringMatching(/dashboard screen not started/) });
+    expect(claude.brief).toMatch(/Picks up from codex/);
+    const same = await startRun(store, "u", "pro", { request: "fix the footer", project: "app", client: "codex" }, options);
+    expect(same.handoff?.from).not.toBe("codex");
+    const other = await startRun(store, "u", "pro", { request: "fix the footer", project: "other", client: "claude-code" }, options);
+    expect(other.handoff).toBeUndefined();
+  });
+});

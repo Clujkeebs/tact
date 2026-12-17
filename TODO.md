@@ -10,7 +10,7 @@ Tick an item with [x] when it is done. `finish` returns new lines here when a ru
 - [ ] Tell Tact what "grokbot" is (a link is enough): nothing verifiable was found, so it was not built from
 
 ## Agent work
-- [ ] Context management across apps and CLIs (one memory and task list shared by Claude Code, Codex, Grok Build, Duet)
+- [x] Context across apps and CLIs: start returns a handoff when another client left work open on the project (memory, rules and checkpoints were already shared per account)
 - [x] Permission modes in start: plan only, ask first, full auto (said in the request)
 - [ ] Redesign the template library ("designs and templates are still bad")
 - [ ] Make the app feel original: rewrite home page copy and visuals away from generic AI-tool patterns
