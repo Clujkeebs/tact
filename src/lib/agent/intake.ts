@@ -602,7 +602,7 @@ export function intake(request: string, context: IntakeContext): Contract {
     // The loop works the project's list: a last writing or design job must not brief this run as one ("read the copy first").
     const carried = last && !["copy", "brand", "design", "redesign"].includes(last.kind) ? last.kind : undefined;
     kind = (context.kind ?? carried ?? "general") as MissionKind;
-    realGoal = project === "global" ? "Find the most valuable open work and do it" : `Keep ${project} moving: work its opportunity list from the top${carried && last ? ` (last job: ${last.goal})` : ""}`;
+    realGoal = project === "global" ? "Find the most valuable open work and do it" : `Keep ${project} moving: work its opportunity list from the top${carried && carried !== "general" && last ? ` (last job: ${last.goal})` : ""}`;
     if (!modes.includes("loop")) modes.push("loop");
   } else {
     const core = tidy(compress(text.replace(/\b(lock(ed)? in( and)?|cook(?: it)? up|cook|keep going|be quick( about it)?|asap)\b|\b(?:just )?use tact\b(?=\s*(?:[.,!]|to\b|$))|\b(?:with|using) tact\b(?=\s*(?:[.,!]|$))/g, " "), 30));
