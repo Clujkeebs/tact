@@ -48,4 +48,10 @@ describe("swarm requests", () => {
     const ids = searchSkills("open a swarm of sub agents and build my roblox game").slice(0, 3).map((entry) => entry.skill.id);
     expect(ids).not.toContain("sec.open-redirect");
   });
+
+  it("drops 'cook up' and a closing 'use tact' whole, leaving the ask", () => {
+    const goal = intake("ADD MORE CLIE THINGS AND COOK UP USE TACT", ctx).real_goal;
+    expect(goal).toMatch(/^Add more cli/i);
+    expect(goal).not.toMatch(/\bup\b|use tact/i);
+  });
 });

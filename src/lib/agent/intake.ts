@@ -581,7 +581,7 @@ export function intake(request: string, context: IntakeContext): Contract {
     realGoal = project === "global" ? "Find the most valuable open work and do it" : `Keep ${project} moving: work its opportunity list from the top (last job: ${last?.goal ?? "none yet"})`;
     if (!modes.includes("loop")) modes.push("loop");
   } else {
-    const core = tidy(compress(text.replace(/\b(lock(ed)? in( and)?|cook|keep going|be quick( about it)?|asap)\b|\b(?:just )?use tact\b(?=\s*(?:[.,!]|to\b))|\b(?:with|using) tact\b(?=\s*(?:[.,!]|$))/g, " "), 30));
+    const core = tidy(compress(text.replace(/\b(lock(ed)? in( and)?|cook(?: it)? up|cook|keep going|be quick( about it)?|asap)\b|\b(?:just )?use tact\b(?=\s*(?:[.,!]|to\b|$))|\b(?:with|using) tact\b(?=\s*(?:[.,!]|$))/g, " "), 30));
     if (context.kind) kind = context.kind;
     else if (/\b(?:add|put|write|move|tick|check off|cross off|remove)\b.{0,40}\b(?:to[- ]?do|todos?)(?: list| file)?\b/.test(text)) {
       kind = "general";
