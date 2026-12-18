@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import index from "../src/data/templates.generated.json";
-import { allTemplateRefs, auditGoal, buildTemplate, parseTemplateSlug, templateSlug } from "../src/lib/templates/catalog";
+import { allTemplateRefs, auditGoal, auditKind, buildTemplate, parseTemplateSlug, templateSlug } from "../src/lib/templates/catalog";
 import { WORDMARK_STYLES } from "../src/lib/templates/identity";
 import { LIBRARY_SIZE, searchLibrary } from "../src/lib/templates/library";
 import { getPack } from "../src/lib/templates/packs";
@@ -29,12 +29,19 @@ describe("template catalogue", () => {
   it("re-runs the quality gate: the committed index matches a fresh audit", async () => {
     const fresh: { slug: string; grade: string; score: number }[] = [];
     for (const ref of allTemplateRefs()) {
-      const result = await auditPage({ html: renderPage(buildTemplate(ref)), goal: auditGoal(ref.kind) });
+      const result = await auditPage({ html: renderPage(buildTemplate(ref)), goal: auditGoal(ref.kind), kind: auditKind(ref.kind) });
       if (result.grade === "A" || result.grade === "B") fresh.push({ slug: ref.slug, grade: result.grade, score: Math.round(result.scores.overall) });
     }
     expect(fresh).toEqual(index.templates);
     expect(readFileSync(join(process.cwd(), "src/data/templates.generated.json"), "utf8")).toContain(`"published":${fresh.length}`);
   }, 120_000);
+
+  it("grades thank-you pages as the post-signup pages they are: every one is an A", () => {
+    const thanks = index.templates.filter((t: { slug: string }) => t.slug.startsWith("thank-you--"));
+    expect(thanks.length).toBeGreaterThan(0);
+    expect(thanks.filter((t: { grade: string }) => t.grade !== "A").map((t: { slug: string }) => t.slug)).toEqual([]);
+    expect(auditKind("thank_you")).toBe("article");
+  });
 
   it("keeps readable text in every template's palette", () => {
     for (const ref of allTemplateRefs()) {
@@ -51,7 +58,18 @@ describe("template catalogue", () => {
     expect(html).not.toContain("<img src=x");
     expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;&quot;");
     expect(html).not.toMatch(/<script/i);
-    expect(html).toContain("Add a real customer quote here");
+    expect(html).not.toMatch(/customer quote here|Name, role, company/);
+    expect(html).not.toContain('aria-label="Customer quote"');
+  });
+
+  it("shows the quote section only with a real quote, escaped", () => {
+    const doc = buildTemplate(parseTemplateSlug("saas-landing--devtools--product")!);
+    expect(doc.sections).toContain("quote");
+    doc.content.quote = { text: "Cut our review time <b>in half</b>.", name: "Ana Ruiz, CTO, Field" };
+    const html = renderPage(doc);
+    expect(html).toContain('aria-label="Customer quote"');
+    expect(html).toContain("Cut our review time &lt;b&gt;in half&lt;/b&gt;.");
+    expect(html).toContain("Ana Ruiz, CTO, Field");
   });
 
   it("gives each art direction its own composition, graphics and motion", () => {
@@ -141,5 +159,23 @@ describe("template catalogue", () => {
     expect(plain).not.toContain('<svg class="logo');
     expect(plain).not.toContain('class="logo');
     expect(plain).toContain("<body>");
+  });
+});
+
+describe("template menus", () => {
+  it("every in-page link in every page type goes to a section that exists", async () => {
+    const { buildTemplate, parseTemplateSlug } = await import("../src/lib/templates/catalog");
+    const { renderPage } = await import("../src/lib/templates/render");
+    const index = (await import("../src/data/templates.generated.json")).default as { templates: { slug: string }[] };
+    const kinds = new Map<string, string>();
+    for (const { slug } of index.templates) kinds.set(slug.split("--")[0], kinds.get(slug.split("--")[0]) ?? slug);
+    for (const slug of kinds.values()) {
+      const html = renderPage(buildTemplate(parseTemplateSlug(slug)!));
+      const ids = new Set([...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]));
+      const dead = [...html.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]).filter((id) => id !== "top" && !ids.has(id));
+      expect(dead, slug).toEqual([]);
+      expect(html).not.toContain("\u0000");
+      expect(html).not.toMatch(/<nav[^>]*><\/nav>/);
+    }
   });
 });

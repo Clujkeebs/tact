@@ -9,6 +9,7 @@ import {
   acquisitionFromUrl,
   readAcquisitionCookie,
 } from "@/lib/acquisition";
+import { setVia, viaLabel } from "@/lib/via";
 
 const CONSENT_EVENT = "tact:consent-changed";
 
@@ -31,6 +32,8 @@ export function AcquisitionCapture() {
     const capture = () => {
       if (!active) return;
       try {
+        // Kept in page memory for the aggregate channel count, with or without consent.
+        setVia(viaLabel(acquisitionFromUrl(window.location.href, document.referrer)));
         if (!acquisitionAllowed(document.cookie)) {
           if (readAcquisitionCookie(document.cookie)) {
             document.cookie = `${ACQUISITION_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;

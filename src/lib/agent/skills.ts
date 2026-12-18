@@ -230,7 +230,7 @@ const SYNONYMS: Record<string, string[]> = {
 // Verbs that show up in almost every request and almost every title. They
 // still count, but a skill should win on the subject of the request, not on
 // sharing the word "fix".
-const GENERIC = new Set(["fix", "make", "add", "build", "improve", "update", "change", "create", "set", "get", "use", "new", "page", "app", "write", "file", "module", "run", "running", "try", "trying", "work", "working", "thing", "now", "ok", "okay", "say", "said", "tell", "told", "part", "allowed", "allow", "never", "always"]);
+const GENERIC = new Set(["fix", "make", "add", "build", "improve", "update", "change", "create", "set", "get", "use", "new", "page", "app", "write", "file", "module", "run", "running", "try", "trying", "work", "working", "thing", "now", "ok", "okay", "say", "said", "tell", "told", "part", "allowed", "allow", "never", "always", "more", "open", "swarm", "see", "harder", "already", "please", "place", "places", "stuff", "things", "all"]);
 
 interface QueryTerm {
   term: string;
@@ -245,7 +245,9 @@ const NEXT_FRAMEWORK = /\bnext\s*\.?\s*js\b|\bnextjs\b|\bnext\s+(app|apps|config
 
 function queryTerms(query: string): QueryTerm[] {
   const framework = NEXT_FRAMEWORK.test(query);
-  const base = tokens(query.replace(/\bnextjs\b/gi, "next js")).filter((term) => !IGNORED.has(term) && (framework || term !== "next"));
+  // "list it on product hunt" is a launch, not a list on screen.
+  const listed = query.replace(/\b(?:get |be )?list(?:ed|ing)?\s+(?:it\s+|tact\s+|us\s+|this\s+)?(?:on|in)\b/gi, "launch directory submit");
+  const base = tokens(listed.replace(/\bnextjs\b/gi, "next js")).filter((term) => !IGNORED.has(term) && (framework || term !== "next"));
   const weights = new Map<string, number>();
   for (const term of base) weights.set(term, GENERIC.has(term) ? 0.3 : 1);
   // Synonyms widen the net at half weight, so a word the user actually typed

@@ -112,6 +112,9 @@ export function SiteFooter() {
             <Link href="/status" className="inline-flex min-h-10 min-w-10 items-center transition hover:text-ink">
               Status
             </Link>
+            <a href="https://glama.ai/mcp/connectors/io.github.Clujkeebs/tact" className="inline-flex min-h-10 items-center transition hover:text-ink">
+              Tact on Glama
+            </a>
             <a href="https://modelcontextprotocol.io" className="inline-flex min-h-10 items-center transition hover:text-ink">
               Model Context Protocol
             </a>

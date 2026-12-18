@@ -208,4 +208,6 @@ export const CACHE_TTL_SECONDS = {
   design_page: 60 * 60 * 24 * 30,
   design_logo: 60 * 60 * 24 * 30,
   make_creatives: 60 * 60 * 24 * 30,
+  design_cli: 60 * 60 * 24 * 30,
+  map_code: 60 * 60 * 24 * 30,
 } as const;

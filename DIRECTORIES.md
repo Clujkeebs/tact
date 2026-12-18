@@ -53,6 +53,62 @@ First prompt:
 Call Tact setup with the MCP servers, skills, plugins and connectors you have installed. From now on, start every task with Tact start and end it with Tact finish. First task: <what you want done>.
 ```
 
+## Where Tact is listed (checked 16 Dec 2026)
+
+| Place | State |
+|---|---|
+| Official MCP Registry | Live, `io.github.Clujkeebs/tact` 1.1.0 |
+| Glama | Live at glama.ai/mcp/servers/Clujkeebs/tact, **not claimed**: claim it and add a test key so it gets graded |
+| Product Hunt | Live |
+| mcp.so, mcpservers.org, both punkpeye lists, Docker catalog | Not listed yet |
+| PulseMCP | Submissions paused since 3 Sep 2026; it imports the registry when it reopens |
+
+## Submitted 17 Dec 2026 (user approved)
+
+| Place | Link | State |
+| --- | --- | --- |
+| jaw9c/awesome-remote-mcp-servers | github.com/jaw9c/awesome-remote-mcp-servers/pull/4344 | Open |
+| punkpeye/awesome-remote-mcp-servers | github.com/punkpeye/awesome-remote-mcp-servers/pull/8830 | Open, submission check passed; backlink is the site footer |
+| MobinX/awesome-mcp-list | github.com/MobinX/awesome-mcp-list/pull/2109 | Open |
+| ai-for-developers/awesome-ai-coding-tools | github.com/ai-for-developers/awesome-ai-coding-tools/pull/1848 | Open |
+| TensorBlock/awesome-mcp-servers | github.com/TensorBlock/awesome-mcp-servers/issues/10290 | Open |
+| hesreallyhim/awesome-claude-code | Web form only, must be filled in by a person | Waiting on the user |
+| aaif-goose/goose servers.json | Skipped: most outside entries are closed | |
+
+## 25 more places (checked on each site's own page, 16 Dec 2026)
+
+Same copy as above. GitHub rows are pull requests or issues from your account; form rows need a contact email you choose.
+
+| # | Place | How | Cost | Note |
+|---|---|---|---|---|
+| 1 | hesreallyhim/awesome-claude-code (60k stars) | Issue form `recommend-resource.yml`, no PRs | Free | Repo must be 14+ days old or 100+ stars; one open submission at a time; signup-gated tools are reviewed on adoption |
+| 2 | Kiro MCP registry | kiro.dev/registry/submit/?type=mcp | Free | Needs privacy and support links in the README, an "Add to Kiro" link, and GA (not beta) |
+| 3 | jaw9c/awesome-remote-mcp-servers | PR, one README table row | Free | Remote servers only, fits Tact |
+| 4 | Raycast MCP Registry | PR to raycast/extensions `extensions/model-context-protocol-registry/src/registries/builtin/entries.ts` | Free | |
+| 5 | Kilo Marketplace | PR adding a folder under `mcps/` in Kilo-Org/kilo-marketplace | Free | Has a remote-server example |
+| 6 | Goose extensions | PR to aaif-goose/goose `documentation/static/servers.json` | Free | Accepts streamable-http |
+| 7 | mcp.directory | Imports the registry; claim by email or mcp.directory/submit | Free | |
+| 8 | TensorBlock/awesome-mcp-servers | Issue form `add-mcp-server.yml` | Free | |
+| 9 | e2b-dev/awesome-ai-agents (31k) | Google form or PR, alphabetical | Free | |
+| 10 | ai-for-developers/awesome-ai-coding-tools | PR at the end of a section | Free | Needs a free tier: Tact has one |
+| 11 | Launch MCP | launchmcp.co/submit | Free; $39 instant | Login |
+| 12 | MCP Server Hub | mcpserverhub.com/submit | Free | |
+| 13 | MCP Atlas | mcpatlas.dev/submit | Unverified | |
+| 14 | AIBase MCP | mcp.aibase.com/submit | Free | Login |
+| 15 | LobeHub MCP | lobehub.com/publish-mcp | Unverified | Login |
+| 16 | MCP Pub | mcp.pub/submit | Unverified | Manual review |
+| 17 | toolsdk-ai/toolsdk-mcp-registry | PR, one JSON under `packages/<category>/`; star the repo first | Free | |
+| 18 | MobinX/awesome-mcp-list | PR, one bullet, exact template | Free | |
+| 19 | tolkonepiu/best-of-mcp-servers | PR to `projects.yaml` | Free | Ranked by GitHub stars |
+| 20 | mseep.ai | Contact form (FSL is not OSI, so no auto-discovery) | Unverified | |
+| 21 | kyrolabs/awesome-agents | Skip: open source only, FSL does not qualify | | |
+| 22 | Fazier | fazier.com/submit | Free; $29+ | |
+| 23 | AI Agents Directory | aiagentsdirectory.com/submit-agent | Free | |
+| 24 | AI Agent Store | aiagentstore.ai/submit-agent | Unverified | Login |
+| 25 | Console.dev | Email, editorial pick | Free | |
+
+Ruled out: MCP Server Spot (site paused), Continue Hub (domain gone), LM Studio (no directory), appcypher list (archived), Changelog News (no commercial products).
+
 ## Do these first
 
 | # | Directory | How | Needs your login? |

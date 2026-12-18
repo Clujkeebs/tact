@@ -3,7 +3,7 @@ import { safeFetchHtml, UnsafeUrlError } from "../fetch-safe";
 import { ApiError } from "../errors";
 import { words } from "../text";
 import type { z } from "zod";
-import { toPageUrl, type AuditPageInput, type AuditPageOutput } from "./schemas";
+import { AUDIT_PAGE_KINDS, toPageUrl, type AuditPageInput, type AuditPageOutput } from "./schemas";
 
 type Input = z.infer<typeof AuditPageInput>;
 type Output = z.infer<typeof AuditPageOutput>;
@@ -69,8 +69,14 @@ const SOCIAL_PROOF_PATTERN =
 
 const TESTIMONIAL_PATTERN = /\b(testimonial|review|customers? say|case study|trusted by|rating|stars|what .* say)\b/i;
 
+type PageKind = (typeof AUDIT_PAGE_KINDS)[number];
+
 interface Facts {
   goal: string;
+  path: string;
+  articleMarkup: boolean;
+  codeBlocks: number;
+  passwordInput: boolean;
   title: string;
   metaDescription: string;
   lang: string;
@@ -113,6 +119,8 @@ export const URL_ONLY_FINDING_IDS: ReadonlySet<string> = new Set([SLOW_TTFB_RULE
 interface Rule {
   id: string;
   category: Category;
+  /** Page kinds this check does not apply to, and why; the reason is returned in page.skipped. */
+  notFor?: { kinds: PageKind[]; why: string };
   title: string;
   fix: string;
   impact: number;
@@ -131,7 +139,7 @@ function textOf($: cheerio.CheerioAPI): string {
     .trim();
 }
 
-function extractFacts(html: string, meta: { goal: string; ttfbMs: number | null; status: number | null; bytes: number }): Facts {
+function extractFacts(html: string, meta: { goal: string; path: string; ttfbMs: number | null; status: number | null; bytes: number }): Facts {
   const $ = cheerio.load(html);
 
   const title = ($("title").first().text() || $('meta[property="og:title"]').attr("content") || "").trim();
@@ -222,6 +230,13 @@ function extractFacts(html: string, meta: { goal: string; ttfbMs: number | null;
 
   return {
     goal: meta.goal,
+    path: meta.path,
+    articleMarkup:
+      $("article").length > 0 ||
+      $('meta[property="og:type"]').attr("content") === "article" ||
+      /"@type"\s*:\s*"(BlogPosting|Article|NewsArticle|TechArticle)"/.test($('script[type="application/ld+json"]').text()),
+    codeBlocks: $("pre").length,
+    passwordInput: $('input[type="password"]').length > 0,
     title,
     metaDescription,
     lang: $("html").attr("lang") ?? "",
@@ -309,6 +324,7 @@ const RULES: Rule[] = [
   },
   {
     id: "cta-missing",
+    notFor: { kinds: ["docs", "app"], why: "A docs page or app screen is not selling anything." },
     category: "cta",
     title: "No identifiable call to action",
     fix: "Add one primary CTA with an outcome-led label, repeated in the hero and at the end.",
@@ -318,6 +334,7 @@ const RULES: Rule[] = [
   },
   {
     id: "cta-below-fold",
+    notFor: { kinds: ["article", "docs", "app"], why: "Readers come for the content; the next step belongs after it, not beside the H1." },
     category: "cta",
     title: "First CTA is buried",
     fix: "Move the primary CTA into the first screen of copy, next to the H1.",
@@ -344,6 +361,7 @@ const RULES: Rule[] = [
   },
   {
     id: "cta-too-many",
+    notFor: { kinds: ["docs", "app"], why: "Docs and app screens are made of actions and links by design." },
     category: "cta",
     title: "Too many competing actions",
     fix: "Reduce to one primary action per screen; make secondary actions text links.",
@@ -353,6 +371,7 @@ const RULES: Rule[] = [
   },
   {
     id: "form-missing",
+    notFor: { kinds: ["article", "docs", "app"], why: "Only a landing page needs a signup form." },
     category: "cta",
     title: "No conversion form",
     fix: "Add an inline email capture or signup form above the fold; one field is enough to start.",
@@ -371,6 +390,7 @@ const RULES: Rule[] = [
   },
   {
     id: "risk-reducer-missing",
+    notFor: { kinds: ["article", "docs", "app"], why: "No purchase decision is being made on this page." },
     category: "cta",
     title: "No risk reducer near the action",
     fix: "Add 'no card', 'free forever', 'cancel anytime' or a refund line directly under the CTA.",
@@ -380,6 +400,7 @@ const RULES: Rule[] = [
   },
   {
     id: "trust-none",
+    notFor: { kinds: ["article", "docs", "app"], why: "Customer proof belongs on landing and pricing pages, not here." },
     category: "trust",
     title: "No trust signals",
     fix: "Add one concrete proof element: customer logos, a number, a named testimonial, or a security badge.",
@@ -392,6 +413,7 @@ const RULES: Rule[] = [
   },
   {
     id: "social-proof-missing",
+    notFor: { kinds: ["article", "docs", "app"], why: "Customer counts belong on landing and pricing pages, not here." },
     category: "trust",
     title: "No quantifiable proof",
     fix: "State one real number with units and a date: '12,400 pages audited in November'.",
@@ -401,6 +423,7 @@ const RULES: Rule[] = [
   },
   {
     id: "testimonials-missing",
+    notFor: { kinds: ["article", "docs", "app"], why: "Testimonials belong on landing and pricing pages, not here." },
     category: "trust",
     title: "No customer voice",
     fix: "Add one testimonial with a full name, role, company and a specific result.",
@@ -419,6 +442,7 @@ const RULES: Rule[] = [
   },
   {
     id: "contact-missing",
+    notFor: { kinds: ["app"], why: "The app's own help menu covers this." },
     category: "trust",
     title: "No way to reach a human",
     fix: "Add a contact link (mailto or /contact) in the header or footer.",
@@ -461,6 +485,7 @@ const RULES: Rule[] = [
   },
   {
     id: "thin-content",
+    notFor: { kinds: ["app"], why: "App screens are short by design." },
     category: "clarity",
     title: "Not enough content to evaluate",
     fix: "Explain the offer in at least 150 words: who it is for, what changes, and what it costs.",
@@ -479,6 +504,7 @@ const RULES: Rule[] = [
   },
   {
     id: "social-meta-missing",
+    notFor: { kinds: ["app"], why: "App screens behind a sign-in are not shared as links." },
     category: "clarity",
     title: "No canonical or social metadata",
     fix: "Add rel=canonical and OG/Twitter tags so shares and duplicates resolve correctly.",
@@ -624,6 +650,24 @@ function categoryScore(findings: Finding[], category: Category): number {
   return Math.max(0, Math.round(100 - penalty));
 }
 
+/**
+ * What the page is for, from what it says about itself. A caller's `kind`
+ * wins; otherwise path, article markup, code blocks and sign-in forms decide,
+ * and goal "read" means an article. Everything else is graded as a landing page.
+ */
+export function detectPageKind(facts: Facts, explicit?: PageKind): { kind: PageKind; from: string } {
+  if (explicit) return { kind: explicit, from: "the kind you passed" };
+  const path = facts.path.toLowerCase();
+  if (/(^|\/)(docs?|reference|api-reference|guides?\/api)(\/|$)/.test(path)) return { kind: "docs", from: `the path ${facts.path}` };
+  if (/(^|\/)(dashboard|app|settings|account|admin)(\/|$)/.test(path) || (facts.passwordInput && facts.wordCount < 250))
+    return { kind: "app", from: facts.passwordInput ? "a sign-in form on a short page" : `the path ${facts.path}` };
+  if (/(^|\/)(blog|posts?|articles?|news|journal)\/./.test(path)) return { kind: "article", from: `the path ${facts.path}` };
+  if (facts.articleMarkup && facts.wordCount >= 300) return { kind: "article", from: "article markup" };
+  if (facts.codeBlocks >= 3 && facts.ctas.length <= 2) return { kind: "docs", from: `${facts.codeBlocks} code blocks` };
+  if (facts.goal === "read") return { kind: "article", from: 'goal "read"' };
+  return { kind: "landing", from: "no article, docs or app signals" };
+}
+
 function gradeFor(score: number): Output["grade"] {
   if (score >= 90) return "A";
   if (score >= 80) return "B";
@@ -675,8 +719,15 @@ export async function auditPage(input: Input): Promise<Output> {
     };
   }
 
+  let path = "/";
+  try {
+    path = input.url ? new URL(source.value.startsWith("http") ? source.value : `https://${source.value}`).pathname : "/";
+  } catch {
+    path = "/";
+  }
   const facts = extractFacts(html, {
     goal: input.goal,
+    path,
     ttfbMs,
     status,
     bytes: source.bytes,
@@ -689,7 +740,14 @@ export async function auditPage(input: Input): Promise<Output> {
   const findings: Finding[] = [];
   const passed: string[] = [];
 
+  const page = detectPageKind(facts, input.kind);
+  const skipped: { id: string; title: string; why: string }[] = [];
+
   for (const rule of RULES) {
+    if (rule.notFor?.kinds.includes(page.kind)) {
+      skipped.push({ id: rule.id, title: rule.title, why: rule.notFor.why });
+      continue;
+    }
     const evidence = rule.test(facts);
     if (evidence) {
       findings.push({
@@ -762,6 +820,7 @@ export async function auditPage(input: Input): Promise<Output> {
     quick_wins: quickWins,
     passed: passed.slice(0, 12),
     stats,
+    page: { kind: page.kind, detected_from: page.from, skipped },
     next: [
       "Fix the top three priorities, then verify_fix with the old and new page to prove the score moved",
       "optimize_copy for the hero headline and primary CTA labels",

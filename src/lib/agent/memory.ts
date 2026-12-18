@@ -1,3 +1,4 @@
+import { TACT_IS } from "../tact-identity";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { formatUsd } from "../format";
@@ -835,7 +836,7 @@ export async function reviewPlanFor(store: Store, userId: string, rawInput: Revi
 
 // ---------------------------------------------------------------- export_rules
 
-export const RULE_CLIENTS = ["claude-code", "cursor", "codex", "windsurf", "copilot", "other"] as const;
+export const RULE_CLIENTS = ["claude-code", "cursor", "codex", "windsurf", "copilot", "freebuff", "other"] as const;
 
 export const ExportRulesInput = z.object({
   client: z.enum(RULE_CLIENTS).default("other").describe("The coding agent the rules are for"),
@@ -849,6 +850,8 @@ const RULE_FILES: Record<(typeof RULE_CLIENTS)[number], string> = {
   codex: "AGENTS.md",
   windsurf: ".windsurf/rules/tact.md",
   copilot: ".github/copilot-instructions.md",
+  // Freebuff (Codebuff) reads AGENTS.md and CLAUDE.md from the project.
+  freebuff: "AGENTS.md",
   other: "AGENTS.md",
 };
 
@@ -882,6 +885,7 @@ export function exportRules(rawInput: ExportRulesInput, memories: Memory[]) {
   const body = [
     "# Working agreement\n",
     "Managed by Tact MCP from what it has learned about this user. Regenerate with the export_rules tool; edit freely.\n",
+    `${TACT_IS}\n`,
     `## How to work\n\n${WORKING_AGREEMENT.map((line) => `- ${line}`).join("\n")}\n`,
     ruleSection("Rules", of("rule")),
     ruleSection("Permissions", of("permission")),
@@ -969,7 +973,7 @@ export const CLAUDE_CODE_HOOKS = {
           {
             type: "command",
             command:
-              'echo "Tact: this project uses the Tact MCP server. Every task starts with its start tool and ends with its finish tool. After a compaction, call start again to get the rules back."',
+              'echo "Tact: this project uses the Tact MCP server (tactmcp.com), an agent manager, not the word tact. Every task starts with its start tool and ends with its finish tool. After a compaction, call start again to get the rules back."',
           },
         ],
       },

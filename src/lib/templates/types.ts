@@ -91,6 +91,8 @@ export interface PageContent {
   /** Short items reused by list-style sections (articles, roles, integrations…). */
   items: Feature[];
   closing: string;
+  /** A real customer's words. The quote section shows only when one is given: a library page never shows a made-up or placeholder quote. */
+  quote?: { text: string; name: string };
 }
 
 export interface PageStyle {

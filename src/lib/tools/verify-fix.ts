@@ -53,13 +53,14 @@ function buildNotes(input: Input): string[] {
   return notes;
 }
 
-async function auditSide(label: "Before" | "After", input: Input): Promise<Audit> {
+async function auditSide(label: "Before" | "After", input: Input, kind = input.kind): Promise<Audit> {
   const url = label === "Before" ? input.before_url : input.after_url;
   const html = label === "Before" ? input.before_html : input.after_html;
   try {
     return await auditPage({
       ...(url ? { url } : { html: html ?? "" }),
       goal: input.goal,
+      kind,
     });
   } catch (error) {
     if (error instanceof ApiError) {
@@ -202,6 +203,10 @@ export function compareAudits(before: Audit, after: Audit, notes: string[]): Out
 export async function verifyFix(input: Input): Promise<Output> {
   // Both audits are independent network/parse jobs. Running them together keeps
   // the worst case near one fetch timeout instead of two.
-  const [before, after] = await Promise.all([auditSide("Before", input), auditSide("After", input)]);
+  const [before, firstAfter] = await Promise.all([auditSide("Before", input), auditSide("After", input)]);
+  // Both sides are graded as the same kind of page, or a score could move only
+  // because a different set of checks applied.
+  const after =
+    firstAfter.page.kind === before.page.kind ? firstAfter : await auditSide("After", input, before.page.kind);
   return compareAudits(before, after, buildNotes(input));
 }

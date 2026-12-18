@@ -309,6 +309,8 @@ export const ChooseImagesOutput = z.object({
 /* -------------------------------------------------------------------------- */
 
 export const AUDIT_GOALS = ["signup", "purchase", "waitlist", "demo", "read"] as const;
+/** What a page is for decides which checks apply: an article is not marked down for having no testimonials. */
+export const AUDIT_PAGE_KINDS = ["landing", "article", "docs", "app"] as const;
 export const AUDIT_CATEGORIES = ["hierarchy", "cta", "trust", "clarity", "mobile", "speed"] as const;
 export const AUDIT_GRADES = ["A", "B", "C", "D", "F"] as const;
 
@@ -340,6 +342,10 @@ export const AuditPageShape = {
   url: pageUrl("Public page to audit, such as example.com or https://example.com/pricing"),
   html: z.string().min(50).max(1_000_000).optional().describe("Raw HTML to audit instead of a URL"),
   goal: z.enum(AUDIT_GOALS).default("signup").describe("What the page is trying to make happen"),
+  kind: z
+    .enum(AUDIT_PAGE_KINDS)
+    .optional()
+    .describe("landing, article, docs or app. Leave out to detect it; landing-only checks (testimonials, risk reducers, CTA above the fold) are skipped for the others"),
 };
 
 export const AuditPageInput = z
@@ -366,6 +372,11 @@ export const AuditPageOutput = z.object({
   quick_wins: z.array(z.string()),
   passed: z.array(z.string()),
   stats: z.record(z.string(), z.number()),
+  page: z.object({
+    kind: z.enum(AUDIT_PAGE_KINDS),
+    detected_from: z.string(),
+    skipped: z.array(z.object({ id: z.string(), title: z.string(), why: z.string() })),
+  }),
   next: z.array(z.string()),
 });
 
@@ -394,6 +405,10 @@ export const VerifyFixShape = {
     .optional()
     .describe("Current HTML instead of a URL (max 250KB of UTF-8)"),
   goal: z.enum(AUDIT_GOALS).default("signup").describe("What the page is trying to make happen"),
+  kind: z
+    .enum(AUDIT_PAGE_KINDS)
+    .optional()
+    .describe("landing, article, docs or app. Leave out to detect it; landing-only checks (testimonials, risk reducers, CTA above the fold) are skipped for the others"),
 };
 
 export const VerifyFixInput = z

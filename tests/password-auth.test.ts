@@ -183,4 +183,14 @@ describe("password sign-in", () => {
     expect(statuses.slice(0, 9).every((status) => status === 400)).toBe(true);
     expect(statuses[9]).toBe(429);
   });
+
+  it("counts a new account under the source the form carried, without storing it on the account", async () => {
+    const { channelReport } = await import("../src/lib/channels");
+    await post({ email: "via@tact.test" });
+    await post({ email: "via@tact.test", password: "a long passphrase here", via: "X / Social / Launch Week" });
+    const [month] = await channelReport(store, new Date());
+    expect(month.rows.find((entry) => entry.channel === "x / social / launch-week")?.signups).toBe(1);
+    const user = await store.getUserByEmail("via@tact.test");
+    expect(user?.acquisition ?? null).toBeNull();
+  });
 });

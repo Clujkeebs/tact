@@ -37,7 +37,7 @@ test("a new account goes from connecting a client to its first run without a rel
   await expect(page.getByRole("button", { name: "Copy prompt" }).first()).toBeVisible();
 
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.locator("summary").filter({ hasText: "API key for Grok Build, Codex and raw requests" }).click();
+  await page.locator("summary").filter({ hasText: "API key for Grok Build, Freebuff, Codex and raw requests" }).click();
   await expect(page.getByText("No active key yet.")).toBeVisible();
   await page.getByRole("button", { name: "Create API key" }).click();
   // Wait for the key itself: reading the text of a node that is not there yet would return nothing.
@@ -55,6 +55,8 @@ test("a new account goes from connecting a client to its first run without a rel
 
   // The keyless command stays keyless. The snippets that take a key carry the
   // new one as soon as it exists, so nobody pastes a placeholder.
+  // The Claude app tab is selected first; the Claude Code command sits behind its own tab.
+  await page.getByRole("tab", { name: "Claude Code" }).click();
   const keyless = page.locator("pre").filter({ hasText: "claude mcp add" });
   await expect(keyless).toContainText("/mcp");
   await expect(keyless).not.toContainText("/api/mcp");

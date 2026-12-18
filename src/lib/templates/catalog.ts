@@ -40,7 +40,7 @@ export const KIND_SECTIONS: Record<PageKind, SectionId[]> = {
   waitlist: ["nav", "hero_form", "features", "faq", "footer"],
   features: ["nav", "hero", "features", "visual", "steps", "cta", "footer"],
   about: ["nav", "hero", "values", "steps", "cta", "footer"],
-  portfolio: ["nav", "hero", "cases", "quote", "cta", "footer"],
+  portfolio: ["nav", "hero", "cases", "steps", "quote", "cta", "footer"],
   ecommerce_pdp: ["nav", "product", "features", "faq", "cta", "footer"],
   blog: ["nav", "hero", "articles", "cta", "footer"],
   docs: ["nav", "docs", "footer"],
@@ -300,6 +300,15 @@ export function templateTitle(ref: TemplateRef): string {
 }
 
 /** The audit goal each page kind is judged against. */
+/** Which audit checks apply to a template: a blog is graded as an article, not as a landing page. */
+export function auditKind(kind: PageKind): "landing" | "article" | "docs" | "app" {
+  // A thank-you page follows the signup: nothing is being sold, so proof and a hero CTA do not apply.
+  if (kind === "blog" || kind === "changelog" || kind === "thank_you") return "article";
+  if (kind === "docs") return "docs";
+  if (kind === "dashboard" || kind === "checkout") return "app";
+  return "landing";
+}
+
 export function auditGoal(kind: PageKind): "signup" | "purchase" | "waitlist" | "read" {
   if (kind === "waitlist") return "waitlist";
   if (kind === "pricing" || kind === "ecommerce_pdp" || kind === "checkout") return "purchase";

@@ -3,6 +3,8 @@ import { CACHE_TTL_SECONDS } from "../env";
 import type { Plan } from "../types";
 import { auditPage } from "./audit-page";
 import { chooseImages } from "./choose-images";
+import { designCli } from "./design-cli";
+import { mapCode, MapCodeInput, MapCodeOutput, MapCodeShape } from "./map-code";
 import { designLogo } from "./design-logo";
 import { designPage } from "./design-page";
 import { makeCreatives } from "./make-creatives";
@@ -43,6 +45,7 @@ import {
   MakeCreativesOutput,
   MakeCreativesShape,
 } from "./schemas-brand";
+import { DesignCliInput, DesignCliOutput, DesignCliShape } from "./schemas-cli";
 
 /**
  * Tool registry — the single source of truth for the REST API, the MCP server and
@@ -61,6 +64,8 @@ export const TOOL_NAMES = [
   "design_page",
   "design_logo",
   "make_creatives",
+  "design_cli",
+  "map_code",
 ] as const;
 
 export type ToolName = (typeof TOOL_NAMES)[number];
@@ -414,6 +419,46 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
     rateCost: 1,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     run: async (input) => ({ output: makeCreatives(MakeCreativesInput.parse(input)), tokensIn: 0, tokensOut: 0, model: null }),
+  },
+  design_cli: {
+    name: "design_cli",
+    title: "Design a command-line tool or terminal app",
+    description:
+      "The terminal counterpart of design_page: a spec for a CLI (subcommands that print and exit), a TUI (full-screen app) or a prompt wizard. Returns `grammar` (the command shape, one usage line per command you list, global flags, exit codes), `color` (ANSI roles with NO_COLOR, pipe and --no-color rules), `glyphs` with ASCII fallbacks, a spinner, `voice` and `layout` rules, `previews` (rendered help, success, error, progress and table screens to match, plus prompt or full-screen ones), `libraries` for your language with source links, and `gates`, the checks to run on the built tool. Send what your CLI printed in `output_sample` to get `review`: each gate pass or fail with the fix (width, usage and examples in help, errors that say how to fix, stack traces, tabs, trailing spaces, capitals). `extras` (all by default) adds `starter`, one runnable file with no dependencies for node or python where help, --version, --json, NO_COLOR, exit codes and did-you-mean already work and each command is a stub to fill in; `completions` for bash, zsh and fish; and `readme`, a Usage section. Pass extras: [] for the spec alone. Use for any CLI, terminal UI or install wizard instead of design_page. Deterministic and cached.",
+    inputSchema: DesignCliInput,
+    inputShape: DesignCliShape,
+    outputSchema: DesignCliOutput,
+    cacheTtlSeconds: CACHE_TTL_SECONDS.design_cli,
+    engine: "deterministic",
+    examples: [
+      {
+        name: "shipit",
+        purpose: "Deploy apps to your own servers",
+        kind: "cli",
+        commands: ["init a project", "deploy the app", "list deploys", "show logs", "roll back a deploy"],
+        language: "node",
+      },
+    ],
+    planGate: { unlimitedFor: [] },
+    rateCost: 1,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (input) => ({ output: designCli(DesignCliInput.parse(input)), tokensIn: 0, tokensOut: 0, model: null }),
+  },
+  map_code: {
+    name: "map_code",
+    title: "Map a codebase so the agent stops rereading it",
+    description:
+      "A map of the user's codebase that you read instead of opening files one by one, like Graphify, built on the user's own machine: Tact never sees the code. Returns `code`, one script with no dependencies (Node 18+) to save at .tact/codemap.mjs. Running it writes .tact/CODEMAP.md (the files everything depends on, folders, outside packages, and what each file defines) and .tact/codemap.json (every file's imports and names), and prints how many tokens the map costs against reading every file. Then ask it instead of searching: `find <word>` (files and names), `uses <file or name>` (who imports it, every line that mentions it), `deps <file>`, `impact <file>` (everything that depends on it and the tests to run). Rebuilds only reread changed files. Reads JS/TS (with tsconfig path aliases), Python, Go, Rust, SQL and Markdown, and names in most other languages. Pass `question` to get the commands that answer it. Call it once per project, then follow `rules`.",
+    inputSchema: MapCodeInput,
+    inputShape: MapCodeShape,
+    outputSchema: MapCodeOutput,
+    cacheTtlSeconds: CACHE_TTL_SECONDS.map_code,
+    engine: "deterministic",
+    examples: [{ question: "where is login handled" }],
+    planGate: { unlimitedFor: [] },
+    rateCost: 1,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (input) => ({ output: mapCode(MapCodeInput.parse(input)), tokensIn: 0, tokensOut: 0, model: null }),
   },
 };
 

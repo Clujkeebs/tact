@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useHydrated } from "@/lib/use-hydrated";
 import { formatUsd } from "@/lib/format";
 import { PLANS } from "@/lib/plans";
 import { FIELD_CLASS } from "./prompt-composer";
@@ -32,6 +33,7 @@ export function LeadForm({
 }) {
   const id = useId();
   const [email, setEmail] = useState("");
+  const hydrated = useHydrated();
   const [plan, setPlan] = useState<string>(defaultPlan ?? "pro");
   const [name, setName] = useState("");
   const [topic, setTopic] = useState("support");
@@ -80,7 +82,7 @@ export function LeadForm({
   }
 
   return (
-    <form onSubmit={submit} className={mode === "waitlist" && compact ? "flex flex-wrap items-end gap-2" : "grid gap-3 sm:grid-cols-2"}>
+    <form method="post" onSubmit={submit} className={mode === "waitlist" && compact ? "flex flex-wrap items-end gap-2" : "grid gap-3 sm:grid-cols-2"}>
       {/* Honeypot: hidden from people and assistive tech; bots fill it. */}
       <input
         tabIndex={-1}
@@ -138,7 +140,7 @@ export function LeadForm({
         </>
       )}
       <div className={mode === "waitlist" && compact ? "" : "sm:col-span-2"}>
-        <button type="submit" disabled={state === "sending"} className="btn-primary disabled:opacity-60">
+        <button type="submit" disabled={state === "sending" || !hydrated} className="btn-primary disabled:opacity-60">
           {state === "sending" ? "Sending…" : mode === "waitlist" ? "Join the waitlist" : "Send message"}
         </button>
       </div>

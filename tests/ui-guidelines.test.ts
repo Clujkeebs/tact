@@ -75,9 +75,9 @@ describe("install tabs", () => {
     const tabs = Array.from(html.matchAll(/<button[^>]*role="tab"[^>]*>/g)).map((match) => match[0]);
     const panel = html.match(/<div role="tabpanel"[^>]*>/)?.[0] ?? "";
 
-    expect(tabs).toHaveLength(5);
+    expect(tabs).toHaveLength(6);
     expect(tabs.filter((tab) => tab.includes('aria-selected="true"'))).toHaveLength(1);
-    expect(tabs.filter((tab) => tab.includes('tabindex="-1"'))).toHaveLength(4);
+    expect(tabs.filter((tab) => tab.includes('tabindex="-1"'))).toHaveLength(5);
 
     const panelId = panel.match(/id="([^"]+)"/)?.[1];
     expect(panelId).toBeTruthy();
@@ -95,7 +95,7 @@ describe("install tabs", () => {
   it("opens on the Claude app with a one-click Add to Claude link and no key", () => {
     const html = renderToStaticMarkup(React.createElement(InstallTabs, { snippets: SNIPPETS }));
     const names = Array.from(html.matchAll(/<button[^>]*role="tab"[^>]*>([^<]+)</g)).map((match) => match[1]);
-    expect(names).toEqual(["Claude app", "Claude Code", "Grok Build", "Codex and others", "curl"]);
+    expect(names).toEqual(["Claude app", "Claude Code", "Grok Build", "Freebuff", "Codex and others", "curl"]);
 
     const panel = html.slice(html.indexOf('role="tabpanel"'), html.indexOf("Watching your context?"));
     expect(panel).toContain(">Add to Claude<");

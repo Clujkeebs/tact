@@ -44,6 +44,13 @@ const COOKIES = [
     life: "30 days",
     kind: "Measurement",
   },
+  {
+    name: "tact_ref",
+    purpose:
+      "Set only when you open someone's referral link (/r/...): remembers their referral code so both of you get the bonus calls if you sign up. The code only, nothing about you.",
+    life: "30 days",
+    kind: "Functional",
+  },
   ...(X_PIXEL_ENABLED ? [X_PIXEL_COOKIE] : []),
 ];
 
@@ -154,6 +161,12 @@ export default function PrivacyPage() {
                 campaign labels, the referring site&apos;s host and the landing path. There is no identifier, it is not
                 used for cross-site tracking, it is never shared with an advertising network, and it is cleared when
                 you delete your account.
+              </li>
+              <li>
+                <strong className="text-ink">Signups by channel.</strong> Whether or not you allow analytics, the
+                sign-in form sends the source label from the link you arrived on (for example &quot;x / social&quot;),
+                held in the page&apos;s memory only, never in a cookie or local storage. When a new account is created
+                we add one to that month&apos;s count for that label. The label is not stored on your account.
               </li>
               <li>
                 <strong className="text-ink">API keys.</strong> Only an HMAC-SHA256 digest, a short prefix and the
@@ -275,9 +288,16 @@ export default function PrivacyPage() {
               share only between their own accounts.
             </p>
 
+            <h3 id="referrals">Referrals</h3>
+            <p>
+              If you sign up through someone&apos;s referral link, we record which account referred yours, and whether
+              your account has made its first call, so both accounts can get the bonus calls. The other account sees
+              only how many people joined with its link, never who. Deleting either account removes the record.
+            </p>
+
             <h2>Cookies</h2>
             <p>
-              We set up to three first-party cookies. The campaign cookie exists only after you allow analytics.
+              We set up to four first-party cookies, one of them only if you open a referral link. The campaign cookie exists only after you allow analytics.
               {X_PIXEL_ENABLED
                 ? " If you allow analytics, we also load the X (Twitter) ads pixel, which sets X's own advertising cookies (listed below) and tells X when you sign up or upgrade so we can measure our X ads. Declining loads nothing from X."
                 : " There are no third-party, cross-site or advertising cookies, and no cookie from another domain."}

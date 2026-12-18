@@ -18,10 +18,10 @@
  */
 import { checkInFor, isCheckIn } from "./checkin";
 import type { Memory } from "./memory";
-import { classifyGoal, type MissionKind } from "./mission";
+import { classifyGoal, withoutApology, type MissionKind } from "./mission";
 import { isTune } from "./profile";
 
-export const MODES = ["loop", "lock_in", "optimize", "quick", "design", "check_in", "tune"] as const;
+export const MODES = ["loop", "lock_in", "optimize", "quick", "design", "check_in", "tune", "plan_only", "ask_first", "full_auto", "answer", "ideas", "see", "watch", "swarm", "budget"] as const;
 export type Mode = (typeof MODES)[number];
 
 interface Word {
@@ -33,6 +33,15 @@ interface Word {
 /** What the user's shorthand means. A word here is never asked about: the assumption is stated in one line. */
 export const DEFAULT_VOCAB: Word[] = [
   { says: /\b(continue|cook(ing)?|keep going|keep cooking|grind|carry on|go go go|send it)\b|^(\w+ ){0,3}work$|^work\b(?! on| with| for| in)/, mode: "loop", means: "autonomous loop, top move first, no stops" },
+  { says: /\b(look at (?:the |this |my )?(?:image|picture|photo|screenshot|screen|design|mockup)|screenshot|\.(?:png|jpe?g|webp|gif)\b|what(?:'s| is) (?:in|on) (?:the|this) (?:image|picture|screen))/, mode: "see", means: "look at the image yourself before answering" },
+  { says: /\b(watch (?:this|the|my) (?:video|clip|recording|loom)|(?:this|the|my) video|youtube\.com|youtu\.be|loom\.com|\.(?:mp4|mov|webm)\b|screen recording|tiktok\.com)/, mode: "watch", means: "watch the video: transcript plus frames" },
+  { says: /\b(swarm|sub ?agents|\d+ agents|many agents|agent (?:army|team)|clone army|in parallel)\b/, mode: "swarm", means: "split into parallel agents, capped, each with its own check" },
+  { says: /\b(overspend\w*|spending too much|burn(?:ing|ed)? (?:through )?(?:tokens|credits|usage|money)|usage limit|token(?:s)? (?:cost|bill)|too expensive|on a budget)\b/, mode: "budget", means: "watch spend: estimate first, stop branches that are not moving" },
+  { says: /\b(ideas?|brainstorm|what (?:else )?(?:could|should) (?:we|i) (?:add|build|do|try)|how (?:can|could) (?:we|i) (?:make|grow|get|stand out|be unique|win))\b/, mode: "ideas", means: "ideas: many concrete options, ranked, one bold" },
+  { says: /\b(i app?rove|app?roved|you have my (?:yes|ok|approval)|yes to (?:all|everything|the drafts?)|go ahead and (?:post|submit|send))\b/, mode: "loop", means: "approval: send or submit the drafted items that were waiting on the user's yes, then keep going" },
+  { says: /\b(plan only|just (?:plan|a plan)|only plan|don'?t (?:change|touch|edit) anything|no changes|dry run|read[- ]only)\b/, mode: "plan_only", means: "plan only: read and propose, change nothing" },
+  { says: /\b(ask (?:me )?(?:first|before (?:you )?(?:change|edit|writ|delet|push|deploy)\w*)|check with me (?:first|before)|confirm (?:with me )?before)\b/, mode: "ask_first", means: "ask before each change that writes, deletes, pushes or deploys" },
+  { says: /\b(full auto|yolo|don'?t ask(?: me)?(?: anything)?|no questions|fully autonomous|just do (?:it|everything))\b/, mode: "full_auto", means: "full auto: no questions except what only the user can give" },
   { says: /\block(ed)? in\b/, mode: "lock_in", means: "this project only, finish what is open" },
   { says: /\b(optimi[sz]e|make (it|this|\w+(?: \w+){0,3}) (\d+x )?better|make it (actually )?(good|great)|\d+x|level (it )?up|improve|(more|higher) (people|users|signups|conversions?|sales|customers)( to)?( actually)? (subscribe|sign up|buy|convert)|(doesn't|does not|won't) convert|convert (better|more))\b/, mode: "optimize", means: "measured: a number moves, before and after" },
   { says: /\b(be quick|quickly|asap|in a hurry|no time|real quick)\b/, mode: "quick", means: "time limit, same quality bar" },
@@ -121,8 +130,15 @@ const ONLY_USER = [
 ];
 
 function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean, saved: { name: string; value?: string }[], project?: string): { metric: string; assumed?: string } {
-  // A project's key number is the bar for making it better, not for every job there ("write a post").
-  if (saved[0] && (kind === "improve" || kind === "goal" || modes.includes("optimize") || modes.includes("loop"))) return { metric: `${saved[0].name}${saved[0].value ? ` (now ${saved[0].value})` : ""}` };
+  // A project's key number fits the work it measures: a writing job ("write a post") is held to a
+  // reach number (signups, visits) only, and a code number (tests, build, errors) never bars a goal.
+  const writing = ["research", "launch", "marketing", "docs", "copy", "brand"].includes(kind);
+  const fits = saved.find((entry) =>
+    writing
+      ? /\b(signups?|sign ups?|visits?|visitors|followers|users|customers|revenue|mrr|sales|conversion|clicks|upvotes|subscribers)\b/i.test(entry.name)
+      : !(kind === "goal" && /\b(tests?|lint|build|errors?|types?)\b/i.test(entry.name)),
+  );
+  if (fits) return { metric: `${fits.name}${fits.value ? ` (now ${fits.value})` : ""}` };
   if (modes.includes("optimize") && /\b(convert\w*|conversion|subscribe\w*|signups?)\b/.test(text)) {
     return { metric: "visit-to-signup conversion rate", assumed: "Metric: visit-to-signup conversion rate; measure it first, set up tracking if none." };
   }
@@ -157,10 +173,15 @@ const NUMBER_WORDS: Record<string, string> = { one: "1", two: "2", three: "3", f
 /** A part that sets a limit rather than a goal. */
 const LIMIT_START = /^(please )?(don'?t|do not|never|without|keep|only|no more than|at most|i (don'?t|do not) want (you )?to)\b/;
 
+/** Spoken self-corrections, as in dictation: "blue, no wait, red" keeps "red". */
+export function applyCorrections(text: string): string {
+  return text.replace(/[^.,;!?]*[,.;]?\s*\b(?:scratch that|no wait|wait no|actually no|strike that)\b[,.;]?\s*/gi, "");
+}
+
 function plainText(request: string): string {
-  return request
+  return applyCorrections(request
     .toLowerCase()
-    .replace(/[‘’]/g, "'")
+    .replace(/[‘’]/g, "'"))
     .replace(FILLER, " ")
     .replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|twenty|fifty) ?(percent|%)/g, (_, word: string) => `${NUMBER_WORDS[word]}%`)
     .replace(/(\d+) percent\b/g, "$1%")
@@ -174,30 +195,66 @@ const partsOf = (plain: string) =>
     .map((part) => part.replace(/^[,.;\s]+|[,.;\s]+$/g, ""))
     .filter(Boolean);
 
-/** The most useful parts of a long request, without filler or limits, in at most `max` words. */
+/** Remarks about the conversation itself, not asks: "i see you have done some work". */
+const NOISE = /\block (?:the )?(?:tf |fuck )?in\b|\bwork harder\b/g;
+const META = /^(?:i see|i saw|i noticed|nice|great|thanks|thank you|good job|looks good|you have done|you did)\b/;
+/** A short fragment that only names a thing: "blogs", "referal things", "ads". */
+const FRAGMENT_MAX = 2;
+
+/**
+ * The asks of a long request, without filler, remarks or limits, in at most
+ * `max` words. Every ask keeps at least its first words, so a request with five
+ * asks never comes back as one of them; short list items ("blogs, ads") are
+ * kept together as one list.
+ */
 export function compress(request: string, max = 30): string {
   const plain = plainText(request);
   if (countWords(plain) <= max) return plain.replace(/^[,.\s]+|[,\s]+$/g, "");
-  const parts = partsOf(plain).filter((part) => countWords(part) >= 3 && !LIMIT_START.test(part));
-  const WANT = /\b(want|need|make|get|more|higher|increase|fix|build|add|convert|subscribe|goal|should|faster|better)\b/;
   const VAGUE = /\b(maybe|at some point|probably|not right now|i don't know|or something|i guess|thinking about)\b/;
-  const scored = parts.map((part, index) => ({
-    part: part.replace(/^(the thing is|the problem is|i really want|i want|i'd like|i need)\s+/, ""),
+  const raw = partsOf(plain.replace(NOISE, " ")).map((part) => part.replace(LEAD_IN, "").replace(/^(the thing is|the problem is|i really want|i want|i'd like|i need)\s+/, "").trim());
+  // Join runs of one- and two-word fragments into a single list item.
+  const parts: string[] = [];
+  let list: string[] = [];
+  const flush = () => {
+    if (list.length === 1 && parts.length > 0) parts[parts.length - 1] += `, ${list[0]}`;
+    else if (list.length > 0) parts.push(list.join(", "));
+    list = [];
+  };
+  for (const part of raw) {
+    if (!part || /^(?:pl\w{0,3}e|pl[sz]|ok)$/.test(part) || META.test(part) || LIMIT_START.test(part) || VAGUE.test(part)) continue;
+    if (countWords(part) <= FRAGMENT_MAX) list.push(part);
+    else {
+      flush();
+      parts.push(part);
+    }
+  }
+  flush();
+  if (parts.length === 0) return words(plain).slice(0, max).join(" ");
+  // A request with many asks gets a larger budget, up to 60 words; every ask keeps
+  // its first six words and a list of short items is never cut.
+  const budget = Math.min(45, Math.max(max, parts.length * 7));
+  const total = parts.reduce((sum, part) => sum + countWords(part), 0);
+  const ASK = /\b(want|need|make|more|higher|increase|fix|build|add|convert|subscribe|goal|should|faster|better|work on|list|look at|figure out|use|see|market|scale|improve|launch|research|find|write|ship|grow)\b/;
+  const isList = (part: string) => part.includes(", ") && part.split(", ").every((item) => countWords(item) <= FRAGMENT_MAX);
+  const trimmed = parts.map((part, index) => ({
     index,
-    score: (WANT.test(part) ? 2 : 0) + (/\d/.test(part) ? 2 : 0) - (VAGUE.test(part) ? 3 : 0) - (countWords(part) > 16 ? 1 : 0),
+    text: isList(part) ? part : words(part).slice(0, Math.max(6, Math.floor((countWords(part) / total) * budget))).join(" "),
+    ask: isList(part) || ASK.test(part) || /\d/.test(part),
   }));
-  const picked: { part: string; index: number }[] = [];
+  // Asks first, then the rest in order, until the budget is spent; order is restored after.
+  const picked: typeof trimmed = [];
   let used = 0;
-  for (const entry of [...scored].sort((a, b) => b.score - a.score || a.index - b.index)) {
-    if (entry.score < 1) continue;
-    const size = countWords(entry.part);
-    if (used + size > max) continue;
+  for (const entry of [...trimmed.filter((e) => e.ask), ...trimmed.filter((e) => !e.ask)]) {
+    const size = countWords(entry.text);
+    // Context that is not an ask only fills what is left of the normal budget.
+    if ((used + size > (entry.ask ? budget : max)) && picked.length > 0) continue;
     picked.push(entry);
     used += size;
   }
-  const chosen = picked.length > 0 ? picked : scored.slice(0, 1);
-  return words(chosen.sort((a, b) => a.index - b.index).map((entry) => entry.part).join("; ")).slice(0, max).join(" ");
+  return picked.sort((x, y) => x.index - y.index).map((entry) => entry.text).join("; ");
 }
+
+const IMAGE_ASK = /\b(?:make|create|generate|add|draw|design|need|want|get|new|replace)\b(?:\s+\S+){0,4}?\s+(images?|pictures?|illustrations?|photos?|artwork|hero (?:image|shot)|product shots?|banners?|thumbnails?|mascot|drawings?)\b/;
 
 function constraintsOf(text: string, modes: Mode[], project: string): string[] {
   const plain = plainText(text);
@@ -210,6 +267,8 @@ function constraintsOf(text: string, modes: Mode[], project: string): string[] {
   if (without) out.push(`without ${without[1]}`);
   if (modes.includes("lock_in") && project !== "global") out.unshift(`Only ${project} until what is open there is finished`);
   if (modes.includes("quick")) out.push("Time-boxed: smallest change that meets the bar");
+  // Pictures come from an image tool, never drawn by hand in SVG, canvas or CSS. Logos and icons are vector work and stay exempt.
+  if (IMAGE_ASK.test(plain)) out.unshift("Images only from an image-generation or stock tool, never hand-drawn as SVG, canvas or CSS art; if none is connected, say so and find one");
   return [...new Set(out.map((line) => line.charAt(0).toUpperCase() + line.slice(1)))].slice(0, 4);
 }
 
@@ -232,6 +291,21 @@ export interface Contract {
   feedback?: string[];
   /** Plans said with a day, kept as facts: "Decided: Move launch to saturday (2026-12-19)". */
   decisions?: string[];
+  /**
+   * Product, site or app names in the request, each with what a saved fact says it
+   * is, or, when nothing is saved, an order to look it up before describing it.
+   */
+  names?: { name: string; known?: string; check?: string }[];
+  /** The topic the user is new to; the answer is one way, step by step. */
+  new_to?: string;
+  /** The topic the user says they know well; the answer skips the basics. */
+  expert_at?: string;
+  /** A spending limit the user stated ("my budget is $50 a day"); saved and applied to long jobs. */
+  budget?: string;
+  /** Ideas and notes to keep ("idea: ..."); start saves them as facts. */
+  notes?: string[];
+  /** The user is fed up with earlier answers: shouting, swearing or "i said". */
+  frustrated?: string;
   /** How sure intake is of its reading: high with nothing assumed, low when it had to guess the job or the project. */
   sure: "high" | "medium" | "low";
   /** The request carried no job of its own ("work", "continue"): run the project's opportunity list. */
@@ -268,6 +342,9 @@ export function fixVoice(text: string): { text: string; fixed: boolean } {
 }
 
 /** "Do it again", "same again": the last job, run once more. */
+/** A one-word go-ahead or git verb: it continues the conversation, so it is read from the last job, never asked about. */
+export const SHORT_REPLY = /^(?:(?:ok(?:ay)?|yes|yeah|yep|sure|tact|now|please|and|so|then)[\s,.!]*)*(yes|yeah|yep|yup|ok(?:ay)?|sure|do it|go ahead|approved?|sounds good|push(?: it)?|ship it|deploy(?: it)?|merge(?: it)?|commit(?: it)?)[\s.!]*$/;
+
 const AGAIN = /^(?:(?:ok(?:ay)?|now|please|tact|just|and)\s+)*(?:do (?:it|that|this|the last one) again|again|same again|one more time|repeat (?:it|that|the last one|the last job))(?:\s+(?:please|now|tact))*$/;
 
 /** How people lead into an ask without starting on the verb: "we're going to move…", "let's fix…", "to improve…". */
@@ -296,6 +373,88 @@ export function splitAsks(request: string): string[] {
   const asks = listed.length >= 2 ? listed : pieces(request).filter((part) => ACTION.test(part) && part.split(/\s+/).length >= 2);
   if (asks.length < 2) return [];
   return asks.slice(0, 7).map((ask) => compress(ask.toLowerCase(), 14)).map((ask) => ask.charAt(0).toUpperCase() + ask.slice(1));
+}
+
+/** Words that look like names but are ordinary requests. */
+const NOT_NAMES = new Set(["all", "new", "more", "the", "app", "design", "scaling", "security", "these", "those", "some", "any", "other", "my", "our", "your", "type", "cool", "good", "better", "best", "free", "paid", "pro", "team", "core", "basic", "brain", "second brain", "second", "app type"]);
+const NAME_PATTERNS: RegExp[] = [
+  // A domain: freefall.run, tactmcp.com
+  /\b([a-z0-9][a-z0-9-]{1,40}\.(?:run|com|ai|io|dev|app|so|co|sh|gg|xyz|net|org|tech|tools))\b/g,
+  // "<name> features", "<name>-style", "like <name>": one or two words
+  /\b([a-z][a-z0-9]{2,20}(?: [a-z][a-z0-9]{2,20})?)\s+(?:feat\w*|fatures?|style|type features)\b/g,
+  // "what is glama", "who is xqc": the thing asked about, up to two words, at the end of a clause
+  /\b(?:what(?:'s| is| are)|whats|who(?:'s| is))\s+(?!going|up\b|the\b|a\b|an\b|this\b|that\b|it\b|your\b|my\b)([a-z][a-z0-9.-]{2,20}(?: [a-z][a-z0-9]{2,20})?)\s*(?:[?.,!]|$)/g,
+];
+const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * Names the user points at ("add freefall.run features, grokbot features").
+ * A name with a saved fact comes back with that fact; any other comes back with
+ * an order to look it up and save what it is, so nobody describes it from memory.
+ */
+export function namesIn(request: string, memories: Memory[]): { name: string; known?: string; check?: string }[] {
+  const text = request.toLowerCase().replace(/[‘’]/g, "'");
+  const found = new Map<string, string>();
+  for (const pattern of NAME_PATTERNS) {
+    for (const match of text.matchAll(pattern)) {
+      let name = match[1].trim().replace(/^(?:add|adding|use|with|and|plus|also|of)\s+/, "");
+      const parts = name.split(" ").filter((part) => !NOT_NAMES.has(part));
+      name = parts.join(" ");
+      if (name.length < 3 || NOT_NAMES.has(name) || /^(tact|claude code|claude)$/.test(name)) continue;
+      // "freefall.run features" also matches "run": a piece of a name already found is not a new name.
+      if ([...found.values()].some((other) => other.includes(name))) continue;
+      if (!found.has(squash(name))) found.set(squash(name), name);
+    }
+  }
+  const facts = memories.filter((memory) => memory.kind === "fact" || memory.kind === "brand" || memory.kind === "stack");
+  return [...found.values()].slice(0, 6).map((name) => {
+    const key = squash(name.replace(/\.[a-z]+$/, ""));
+    const fact = facts.find((memory) => squash(memory.text).includes(key));
+    return fact
+      ? { name, known: fact.text }
+      : { name, check: `Unknown: look "${name}" up before saying what it is; save it as a fact with its source. Ideas are fine when labelled as ideas.` };
+  });
+}
+
+/** Things said to keep, second-brain style: "idea: ...", "note to self: ...". */
+export function notesIn(request: string): string[] {
+  return [...request.matchAll(/\b(?:idea|note to self|note|remember this|thought)\s*[:\-]\s*([^.!?\n]{6,200})/gi)]
+    .map((match) => `Idea: ${match[1].trim()}`)
+    .slice(0, 3);
+}
+
+/**
+ * The user is new to what they ask about: "how do i push code to github",
+ * "i'm new to this", "first time". Returns the topic in a few words.
+ */
+export function expertTopic(request: string): string | undefined {
+  const text = request.toLowerCase().replace(/[‘’]/g, "'");
+  const said = /\b(?:i'?m (?:a )?(?:pro|expert|senior|experienced)(?: (?:at|in|with))?|i know (?:how to )?|skip the basics(?: of| on)?|just (?:give me|show me) the (?:command|code) (?:for|to)|i'?ve (?:been using|done) )\s*([^.?!,\n]{3,40})/.exec(text);
+  return said?.[1]?.replace(/^(?:a|an|the|to|my|this|it)\s+/, "").split(/\s+/).slice(0, 4).join(" ");
+}
+
+export function newcomerTopic(request: string, memories: Memory[] = []): string | undefined {
+  const text = request.toLowerCase().replace(/[‘’]/g, "'");
+  if (expertTopic(request)) return undefined;
+  // Someone who said they are past the basics of a topic gets the short answer there.
+  const expert = memories.some((memory) => /^skill level: expert at /i.test(memory.text) && text.includes(memory.text.toLowerCase().replace(/^skill level: expert at /, "").split(/\s+/)[0]));
+  const said = /\b(?:how (?:do|can|would) i|how to|i'?m new to|new to|first time (?:using|with|doing)?|never (?:used|done)|i don'?t know how to|explain like|beginner)\s+([^.?!,\n]{3,60})/.exec(text);
+  const topic = said?.[1]?.replace(/^(?:a|an|the|to|my|this|it)\s+/, "").split(/\s+/).slice(0, 6).join(" ");
+  if (expert) return undefined;
+  if (topic) return topic;
+  // A level saved earlier: "Skill level: new to github" applies whenever the topic comes up again.
+  const saved = memories.find((memory) => /^skill level: new to /i.test(memory.text) && text.includes(memory.text.slice(memory.text.toLowerCase().indexOf("new to ") + 7).split(/\s+/)[0].toLowerCase()));
+  return saved ? saved.text.slice(saved.text.toLowerCase().indexOf("new to ") + 7) : undefined;
+}
+
+/** Signs the user is fed up with earlier answers. */
+export function frustrationIn(raw: string): string | undefined {
+  const request = withoutApology(raw);
+  const letters = request.replace(/[^A-Za-z]/g, "");
+  const caps = letters.length >= 12 && (request.match(/\b[A-Z]{4,}\b/g) ?? []).length >= 2;
+  const said = /\b(i (?:already )?(?:said|told you|asked)|how many times|again\?|not what i (?:asked|want|wanted|meant)|you (?:keep|always|never|constantly)|stop (?:doing|making|saying)|yell\w*|messing up|wtf|what the fuck|fuck (?:you|this|that|off)|(?:this|that|it|you|your \w+)(?:'s| is| are)? (?:still |just |so )?(?:shit|buns|mid|trash|garbage)\b|(?:is|are|looks?) (?:still |just |so )?(?:shit|buns|mid|trash|garbage)\b)/i.exec(request);
+  if (!caps && !said && !/[!?]{3,}/.test(request)) return undefined;
+  return said ? `"${said[0]}"` : caps ? "writing in capitals" : "repeated punctuation";
 }
 
 /** A standing instruction said inside a request: "from now on, never push to main". */
@@ -390,6 +549,14 @@ export function intake(request: string, context: IntakeContext): Contract {
     assumptions.push(`"${(word.says.exec(text) ?? [""])[0]}": ${word.means}.`);
   }
 
+  // A plain question ("what does git rebase do?", "is postgres or sqlite better?") is answered, not planned.
+  // A question can also come after a remark: "i will do the posts, what is awesome claude code".
+  const asked = /\?\s*$/.test(text.trim()) || /^(?:what|why|which|who|when|where|is|are|does|do|can|should|would|could|how (?:does|do|is|much|many|long))\b/.test(text.trim()) || /\b(?:what(?:'s| is| are| does)|who is|how much is|whats)\s+(?!going on|up\b)\w+/.test(text.trim());
+  if (asked && !checkIn && text.split(/\s+/).length <= 25 && !/\b(fix|build|add|make|create|write|deploy|push|ship|redesign|change|update|remove|delete|set up|install)\b(?! (?:it|this|that) (?:mean|do))/.test(text.replace(/^(?:how do i|can you|could you)\b/, "")) && !modes.includes("ideas")) {
+    modes.push("answer");
+    assumptions.push("A question: answer it in this reply.");
+  }
+
   const projects = knownProjects(context.runs, memories, context.now);
   const plain = text.replace(/[.!?,]+/g, " ").replace(/\s+/g, " ").trim();
   const again = AGAIN.test(plain);
@@ -413,6 +580,19 @@ export function intake(request: string, context: IntakeContext): Contract {
     kind = (context.kind ?? last?.kind ?? "general") as MissionKind;
     realGoal = last ? `Again: ${last.goal}` : "Run the last job again";
     assumptions.push(last ? `"again": the last job, "${last.goal}".` : `"again": no earlier job found.`);
+  } else if (SHORT_REPLY.test(plain) && !BARE_LOOP.test(plain)) {
+    const last = context.runs.find((run) => (project === "global" || run.scope === project) && !isCheckIn(run.goal) && !SHORT_REPLY.test(run.goal.toLowerCase()) && !BARE_LOOP.test(run.goal.toLowerCase()));
+    if (last && project === "global" && last.scope !== "global") project = last.scope;
+    const word = (SHORT_REPLY.exec(plain) ?? ["", "yes"])[1];
+    const git = /^(push|ship|deploy|merge|commit)/.test(word);
+    continues = { goal: last?.goal ?? "the last job", kind: last?.kind ?? "general" };
+    kind = (context.kind ?? "general") as MissionKind;
+    realGoal = git ? `${word[0].toUpperCase()}${word.slice(1)} the current work on ${project}` : last ? `Go ahead: ${last.goal}` : "Go ahead with what was last offered";
+    assumptions.push(
+      git
+        ? `"${word}": ${word.startsWith("push") ? "git push" : word} the current branch of ${project} after the checks pass; if nothing is waiting, say so.`
+        : `"${word}": a yes to what your last reply offered or left open; with nothing open, carry on the last job${last ? ` ("${last.goal}")` : ""}. Never ask what it meant.`,
+    );
   } else if (tune) {
     kind = "general";
     realGoal = `Tune Tact for ${project === "global" ? "this user" : project}: show what it learned, correct it with the user, keep what is right`;
@@ -423,8 +603,13 @@ export function intake(request: string, context: IntakeContext): Contract {
     realGoal = project === "global" ? "Find the most valuable open work and do it" : `Keep ${project} moving: work its opportunity list from the top (last job: ${last?.goal ?? "none yet"})`;
     if (!modes.includes("loop")) modes.push("loop");
   } else {
-    const core = tidy(compress(text.replace(/\b(lock(ed)? in( and)?|cook|keep going|be quick( about it)?|asap)\b|\b(?:just )?use tact\b(?=\s*(?:[.,!]|to\b))|\b(?:with|using) tact\b(?=\s*(?:[.,!]|$))/g, " "), 30));
+    const core = tidy(compress(text.replace(/\b(lock(ed)? in( and)?|cook(?: it)? up|cook|keep going|be quick( about it)?|asap)\b|\b(?:just )?use tact\b(?=\s*(?:[.,!]|to\b|$))|\b(?:with|using) tact\b(?=\s*(?:[.,!]|$))/g, " "), 30));
     if (context.kind) kind = context.kind;
+    else if (/\b(?:add|put|write|move|tick|check off|cross off|remove)\b.{0,40}\b(?:to[- ]?do|todos?)(?: list| file)?\b/.test(text)) {
+      kind = "general";
+      modes.push("quick");
+      assumptions.push("A to-do edit: change TODO.md at the project root (Waits on you / Agent work), keep each item one line with what done looks like, and commit it.");
+    }
     else if (SPEC_JOB.test(text)) kind = "docs";
     else if (modes.includes("design")) kind = page || /\b(app|site)\b/.test(text) ? "improve" : "redesign";
     else if (modes.includes("optimize") && !/\b(bug|broken|crash\w*|error|fails?)\b/.test(text)) kind = "improve";
@@ -453,6 +638,14 @@ export function intake(request: string, context: IntakeContext): Contract {
   const decisions = again || bare || tune || checkIn ? [] : decisionsIn(request, dates);
   const rules = standingRules(request);
   const feedback = userFeedback(request);
+  const names = namesIn(request, memories);
+  const notes = notesIn(request);
+  const newTo = newcomerTopic(request, memories);
+  const budgetSaid = /\b(?:my |a |the )?(?:budget|limit|cap)\b(?: is| of|:)?\s*(\$\s?\d[\d,.]*\s*(?:k\b)?(?:\s*(?:a|per|\/)\s*(?:day|week|month|run|job|session))?)/i.exec(request) ?? /\b(?:don'?t|do not|never) spend (?:more than|over) (\$\s?\d[\d,.]*\s*(?:(?:a|per|\/)\s*(?:day|week|month|run|job|session))?)/i.exec(request);
+  const savedBudget = memories.find((memory) => /^Budget: /.test(memory.text))?.text.replace(/^Budget: /, "");
+  const budget = budgetSaid ? budgetSaid[1].replace(/\s+/g, " ").trim() : savedBudget;
+  const expertAt = expertTopic(request);
+  const frustrated = frustrationIn(request);
   // Guessing the job and the project is a low reading; one stated assumption is medium.
   const guessed = assumptions.filter((line) => !line.startsWith("Voice typing")).length;
   const sure: Contract["sure"] = (bare && !checkIn) || guessed >= 3 ? "low" : guessed >= 1 ? "medium" : "high";
@@ -461,7 +654,7 @@ export function intake(request: string, context: IntakeContext): Contract {
     project,
     kind,
     modes,
-    success_metric: metric.metric,
+    success_metric: modes.includes("answer") ? "the first sentence answers it" : metric.metric,
     constraints: constraintsOf(request, modes, project),
     only_user_can,
     assumptions: assumptions.slice(0, 4),
@@ -471,6 +664,12 @@ export function intake(request: string, context: IntakeContext): Contract {
     ...(rules.length > 0 ? { rules } : {}),
     ...(feedback.length > 0 ? { feedback } : {}),
     ...(decisions.length > 0 ? { decisions } : {}),
+    ...(names.length > 0 ? { names } : {}),
+    ...(notes.length > 0 ? { notes } : {}),
+    ...(newTo ? { new_to: newTo } : {}),
+    ...(budget ? { budget } : {}),
+    ...(expertAt ? { expert_at: expertAt } : {}),
+    ...(frustrated ? { frustrated } : {}),
     sure,
     page,
   };
@@ -507,6 +706,9 @@ interface Move {
   value: number;
   effort: number;
   why: string;
+  /** A finished run whose goal or summary matches this, within `fresh` hours, means the move is already done. */
+  done?: RegExp;
+  fresh?: number;
 }
 
 /** Standing moves by what a project is about, before anything its runs say. */
@@ -527,11 +729,11 @@ const PLAYBOOKS: { when: RegExp; moves: Move[] }[] = [
   {
     when: /\b(launch|marketing|promot\w*|users|growth|audience|product hunt)\b/,
     moves: [
-      { move: "Check the site and every link, signup and checkout path end to end; fix what is broken", who: "agent", value: 5, effort: 1, why: "Traffic to a broken path is wasted" },
-      { move: "List the 5 channels where the audience already is, with how each is reached", who: "agent", value: 4, effort: 2, why: "Effort goes where the people are" },
-      { move: "Draft the posts and messages for the top channel (drafted, not sent)", who: "agent", value: 4, effort: 2, why: "Ready the moment the user says yes" },
-      { move: "Set up tracking for signups by channel", who: "agent", value: 4, effort: 2, why: "Without a number there is no way to tell what worked" },
-      { move: "Approve the drafts before they go out", who: "user", value: 4, effort: 1, why: "Public posts need the user's yes" },
+      { move: "Check the site and every link, signup and checkout path end to end; fix what is broken", who: "agent", value: 5, effort: 1, why: "Traffic to a broken path is wasted", done: /\b(e2e|end to end|every link|sitemap pages?|signup and checkout|checkout path)\b/, fresh: 24 },
+      { move: "List the 5 channels where the audience already is, with how each is reached", who: "agent", value: 4, effort: 2, why: "Effort goes where the people are", done: /\b(channels?|directories|directory submissions|registr(?:y|ies)|launch places)\b/, fresh: 24 * 14 },
+      { move: "Draft the posts and messages for the top channel (drafted, not sent)", who: "agent", value: 4, effort: 2, why: "Ready the moment the user says yes", done: /\b(drafted|drafts?)\b.{0,60}\b(posts?|messages?|x|reddit)\b|\b(posts?|x|reddit)\b.{0,40}\bdrafts?\b/, fresh: 24 * 7 },
+      { move: "Set up tracking for signups by channel", who: "agent", value: 4, effort: 2, why: "Without a number there is no way to tell what worked", done: /\b(signups? by channel|channel tracking|tracking (?:signups|by channel))\b/, fresh: 24 * 90 },
+      { move: "Approve the drafts before they go out", who: "user", value: 4, effort: 1, why: "Public posts need the user's yes", done: /\bdrafts?\b.{0,20}\bapproved\b|\bapproved\b.{0,20}\bdrafts?\b/, fresh: 24 * 7 },
     ],
   },
 ];
@@ -551,8 +753,19 @@ export function opportunitiesFor(project: string, runs: RunLike[], memories: Mem
   const mine = runs.filter((run) => run.scope === project && !isCheckIn(run.goal) && !BARE_LOOP.test(run.goal.toLowerCase()));
   const moves: Move[] = [];
   const board = checkInFor(mine, [], memories.filter((memory) => memory.scope === project), now);
+  const finished = mine.filter((run) => run.outcome === "done" && run.finished_at);
   for (const item of board.priorities) {
     if (item.state === "saved") continue;
+    // A stopped request that a later run finished is not work: retrying it repeats what is done.
+    if (item.state !== "traps" && coveredLater(item.what, item.since, finished)) continue;
+    const age = now.getTime() - Date.parse(item.since ?? "");
+    // An open run under 2 hours old is still being worked, most likely by the agent asking.
+    if (item.state === "open" && age < 2 * 3600_000) continue;
+    // A stopped request from a day or more ago that newer work has moved past is history, not a task.
+    const doneSince = finished.filter((run) => Date.parse(run.finished_at ?? "") > Date.parse(item.since ?? "")).length;
+    if (item.state !== "traps" && age > 24 * 3600_000 && doneSince > 0) continue;
+    // Five finished runs since it stopped, whatever the hour: the user has moved on, so it is history too.
+    if (item.state !== "traps" && item.state !== "open" && doneSince >= 5) continue;
     moves.push({
       move: item.state === "traps" ? item.what : `${item.state === "open" ? "Finish" : "Retry"}: ${item.what}`,
       who: "agent",
@@ -566,7 +779,13 @@ export function opportunitiesFor(project: string, runs: RunLike[], memories: Mem
     moves.push({ move: "Pick the project's key number and set up tracking for it, then take the first reading", who: "agent", value: 5, effort: 2, why: "Every later move is judged by this number" });
   }
   const playbook = PLAYBOOKS.find((entry) => entry.when.test(about));
-  moves.push(...(playbook ? playbook.moves : PRODUCT_MOVES));
+  const fresh = (move: Move) =>
+    move.done !== undefined &&
+    [
+      ...finished.map((run) => ({ at: run.finished_at ?? run.started_at, text: `${run.goal} ${run.summary ?? ""}` })),
+      ...memories.filter((memory) => memory.scope === project).map((memory) => ({ at: memory.created_at, text: memory.text })),
+    ].some((entry) => now.getTime() - Date.parse(entry.at) <= (move.fresh ?? 24) * 3600_000 && move.done!.test(entry.text.toLowerCase()));
+  moves.push(...(playbook ? playbook.moves : PRODUCT_MOVES).filter((move) => !fresh(move)));
   const seen = new Set<string>();
   return moves
     .filter((move) => (seen.has(move.move) ? false : (seen.add(move.move), true)))
@@ -575,5 +794,24 @@ export function opportunitiesFor(project: string, runs: RunLike[], memories: Mem
     .map((move, index) => ({ rank: index + 1, move: move.move, who: move.who, value: move.value, effort: move.effort }));
 }
 
+const LOOP_STOP = new Set("the and for with that this from into what when where which your their have will would should could about make more work also then just like them they need want keep going please really all things stuff".split(" "));
+const contentWords = (text: string) => new Set(text.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((word) => word.length >= 4 && !LOOP_STOP.has(word)));
+
+/** True when a run finished after `since` shares at least half of the item's content words. */
+function coveredLater(what: string, since: string | undefined, finished: RunLike[]): boolean {
+  const words = contentWords(what);
+  if (words.size === 0) return false;
+  const after = since ? Date.parse(since) : 0;
+  return finished.some((run) => {
+    if (Date.parse(run.finished_at ?? run.started_at) <= after) return false;
+    const theirs = contentWords(`${run.goal} ${run.summary ?? ""}`);
+    let shared = 0;
+    // A typo glued to a word ("etact" for "tact") still counts: one word inside the other, at most two letters apart.
+    const near = (word: string) => theirs.has(word) || [...theirs].some((other) => Math.abs(word.length - other.length) <= 2 && (word.includes(other) || other.includes(word)));
+    for (const word of words) if (near(word)) shared++;
+    return shared / words.size >= 0.5;
+  });
+}
+
 export const LOOP_ROUTINE =
-  "Do the top agent move, log it, re-rank, take the next; never stop between moves. Ask for every user move in one message at the start. Public posts, spends and messages are drafted, never sent, until the user says yes.";
+  "Do the top agent move, log it, take the next; never stop. Skip moves that move no number or that a recent run did. Ask for every user move once, at the start. Posts, spends and messages stay drafts until the user says yes.";

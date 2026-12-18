@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { intake } from "../src/lib/agent/intake";
+
+const ctx = { memories: [], runs: [], now: new Date("2026-12-16T00:00:00Z"), project: "tact-mcp" } as never;
+
+describe("a long request keeps every ask", () => {
+  it("does not shrink a growth request to its money clause", () => {
+    const goal = intake(
+      "work on all scaling features, referal things, marketing, blogs, ads, ways we can be unique and sucseed. market it to many people in ways throught blogs and toher stuff, work on the funnel and how we can make money and properly scale, as well imrpve all things and lock the tf in",
+      ctx,
+    ).real_goal.toLowerCase();
+    for (const ask of ["scaling", "referal", "blogs", "ads", "funnel", "money"]) expect(goal).toContain(ask);
+    expect(goal).not.toMatch(/lock the tf/);
+  });
+
+  it("keeps 'use tact on tact' next to the listing ask and drops remarks", () => {
+    const goal = intake(
+      "i see you have done some work, pleae work harder, use tact on tact and see how it works and how it does not, please list on more mcp registys plus more launch places, we are already on product hunt.",
+      ctx,
+    ).real_goal.toLowerCase();
+    expect(goal).toContain("use tact on tact");
+    expect(goal).toContain("mcp registys");
+    expect(goal).not.toMatch(/i see you have done|pleae|work harder/);
+  });
+});
+
+describe("listing requests", () => {
+  it("are launch work: no pagination skill and no test-count metric", async () => {
+    const { searchSkills } = await import("../src/lib/agent/skills");
+    const request = "please list on more mcp registys plus more launch places, we are already on product hunt";
+    const ids = searchSkills(request).slice(0, 4).map((entry) => entry.skill.id);
+    expect(ids).not.toContain("ui.pagination");
+    expect(ids).toContain("growth.product-hunt");
+    const memories = [{ id: "k", kind: "fact", text: "Key number: passing tests = 1364", scope: "tact-mcp", source: "run", created_at: "" }] as never;
+    const contract = intake(request, { ...(ctx as object), memories } as never);
+    expect(contract.success_metric).not.toMatch(/passing tests/);
+  });
+
+  it("still uses the saved test number for code work", () => {
+    const memories = [{ id: "k", kind: "fact", text: "Key number: passing tests = 1364", scope: "tact-mcp", source: "run", created_at: "" }] as never;
+    expect(intake("fix the login bug", { ...(ctx as object), memories } as never).success_metric).toMatch(/passing tests/);
+  });
+});
+
+describe("swarm requests", () => {
+  it("'open a swarm' does not pull in the open-redirect security skill", async () => {
+    const { searchSkills } = await import("../src/lib/agent/skills");
+    const ids = searchSkills("open a swarm of sub agents and build my roblox game").slice(0, 3).map((entry) => entry.skill.id);
+    expect(ids).not.toContain("sec.open-redirect");
+  });
+
+  it("drops 'cook up' and a closing 'use tact' whole, leaving the ask", () => {
+    const goal = intake("ADD MORE CLIE THINGS AND COOK UP USE TACT", ctx).real_goal;
+    expect(goal).toMatch(/^Add more cli/i);
+    expect(goal).not.toMatch(/\bup\b|use tact/i);
+  });
+});

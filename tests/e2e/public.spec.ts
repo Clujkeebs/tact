@@ -243,3 +243,21 @@ test("key pages have no horizontal overflow at 375px and 1440px", async ({ page 
     }
   }
 });
+
+test("forms handled in JavaScript cannot submit before hydration or put an email in the URL", async ({ page, request }) => {
+  const html = await (await request.get("/login")).text();
+  // Server HTML: the form posts (never a GET with the email in the query) and its button waits for hydration.
+  expect(html).toMatch(/<form[^>]*method="post"/);
+  expect(html).toMatch(/<button type="submit" disabled=""/);
+  await page.goto("/login");
+  await expect(page.locator("main form button[type=submit]").first()).toBeEnabled();
+});
+
+test("the install tabs have a Freebuff tab with its config path and rules line", async ({ page }) => {
+  await page.goto("/docs");
+  await page.getByRole("tab", { name: "Freebuff" }).first().click();
+  const panel = page.getByRole("tabpanel").first();
+  await expect(panel).toContainText("~/.agents/mcp.json");
+  await expect(panel).toContainText('"type": "http"');
+  await expect(panel).toContainText("tact__start");
+});

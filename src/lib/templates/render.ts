@@ -249,7 +249,7 @@ function emailForm(doc: PageDoc, label = doc.content.cta): string {
 
 const SECTIONS: Record<SectionId, (doc: PageDoc) => string> = {
   nav: (doc) =>
-    `<header class="nav"><div class="wrap"><a class="${brandClass(doc)}" href="#top">${esc(doc.brand.name)}</a><nav class="links" aria-label="Main"><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav>${navCta(doc)}</div></header>`,
+    `<header class="nav"><div class="wrap"><a class="${brandClass(doc)}" href="#top">${esc(doc.brand.name)}</a><nav class="links" aria-label="Main">${NAV_SLOT}</nav>${navCta(doc)}</div></header>`,
   hero: (doc) => dir(doc).hero(doc, heroBody(doc, "actions")),
   hero_split: (doc) => dir(doc).hero(doc, heroBody(doc, "actions")),
   hero_form: (doc) => dir(doc).hero(doc, heroBody(doc, "form")),
@@ -297,8 +297,10 @@ const SECTIONS: Record<SectionId, (doc: PageDoc) => string> = {
       .map((row) => `<tr><th scope="row">${esc(row)}</th>${tiers.map((t) => `<td>${t.features.includes(row) ? "✓" : "—"}</td>`).join("")}</tr>`)
       .join("")}</tbody></table></div></div></section>`;
   },
-  quote: () =>
-    `<section class="section rv quote center" aria-label="Customer quote"><div class="wrap"><figure><blockquote>“Add a real customer quote here: one specific result, in their words.”</blockquote><figcaption><span class="placeholder">Name, role, company</span></figcaption></figure></div></section>`,
+  quote: (doc) =>
+    doc.content.quote?.text.trim()
+      ? `<section class="section rv quote center" aria-label="Customer quote"><div class="wrap"><figure><blockquote>“${esc(doc.content.quote.text.trim())}”</blockquote><figcaption>${esc(doc.content.quote.name)}</figcaption></figure></div></section>`
+      : "",
   faq: (doc) =>
     `<section class="section rv" id="faq"><div class="wrap narrow"><p class="eyebrow">FAQ</p>${heading(2, "Questions, answered")}<div style="margin-top:2rem">${doc.content.faqs
       .map((x) => `<details><summary>${esc(x.q)}</summary><p>${esc(x.a)}</p></details>`)
@@ -369,15 +371,57 @@ const SECTIONS: Record<SectionId, (doc: PageDoc) => string> = {
       .map((x, i) => `<div class="card"><p class="step-n">0${i + 1}</p>${heading(2, x.title).replace("<h2>", '<h2 style="font-size:1.2rem;margin-top:.6rem">')}<p class="muted" style="margin-top:.4rem">${esc(x.body)}</p></div>`)
       .join("")}</div><div class="actions"><a class="btn btn-primary" href="#start">Get started now</a></div></div></section>`,
   footer: (doc) =>
-    `<footer class="footer" data-name="${esc(doc.brand.name)}"><div class="wrap"><div><a class="${brandClass(doc)}" href="#top">${esc(doc.brand.name)}</a><p style="margin-top:.8rem;max-width:30ch">${esc(doc.brand.tagline)}</p></div><nav aria-label="Company"><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav><nav aria-label="Legal"><a href="#start">Contact us</a><a href="#top">Privacy policy</a><a href="#top">Terms of service</a></nav></div><div class="wrap legal">© ${esc(doc.brand.name)}. Template by Tact.</div></footer>`,
+    `<footer class="footer" data-name="${esc(doc.brand.name)}"><div class="wrap"><div><a class="${brandClass(doc)}" href="#top">${esc(doc.brand.name)}</a><p style="margin-top:.8rem;max-width:30ch">${esc(doc.brand.tagline)}</p></div><nav aria-label="Company">${NAV_SLOT}</nav><nav aria-label="Legal"><a href="#start">Contact us</a><a href="#top">Privacy policy</a><a href="#top">Terms of service</a></nav></div><div class="wrap legal">© ${esc(doc.brand.name)}. Template by Tact.</div></footer>`,
 };
+
+/**
+ * Menu and footer links go only to sections the page has: a portfolio page has
+ * no pricing or FAQ, so a fixed "Features, Pricing, FAQ" menu led nowhere.
+ */
+const NAV_SLOT = "\u0000nav\u0000";
+const NAV_TARGETS: [id: string, label: string][] = [
+  ["features", "Features"],
+  ["setup", "Setup"],
+  ["work", "Work"],
+  ["how", "How it works"],
+  ["values", "About"],
+  ["integrations", "Integrations"],
+  ["articles", "Articles"],
+  ["roles", "Open roles"],
+  ["updates", "Updates"],
+  ["pricing", "Pricing"],
+  ["compare", "Compare"],
+  ["faq", "FAQ"],
+];
+
+function navLinks(body: string): string {
+  const has = (id: string) => body.includes(` id="${id}"`);
+  const picked = NAV_TARGETS.filter(([id]) => has(id));
+  // Pricing and FAQ are what visitors look for, so they keep their place when present.
+  const keep = picked.filter(([id]) => id === "pricing" || id === "faq");
+  const rest = picked.filter(([id]) => id !== "pricing" && id !== "faq").slice(0, 3 - keep.length);
+  const order = new Map(NAV_TARGETS.map(([id], i) => [id, i]));
+  return [...rest, ...keep]
+    .sort((a, b) => order.get(a[0])! - order.get(b[0])!)
+    .map(([id, label]) => `<a href="#${id}">${label}</a>`)
+    .join("");
+}
 
 /** Where root-relative pictures (the library's own photography) are served from. */
 const ASSET_BASE = process.env.NEXT_PUBLIC_APP_URL || "https://www.tactmcp.com";
 
 export function renderSections(input: PageDoc, assetBase = ASSET_BASE): string {
   const doc = withAssetBase(input, assetBase);
-  return doc.sections.map((id) => SECTIONS[id](doc)).join("\n");
+  const body = doc.sections.map((id) => SECTIONS[id](doc)).join("\n");
+  const links = navLinks(body);
+  // A page with no named sections (docs) gets no menu rather than an empty one.
+  const linked = links ? body.split(NAV_SLOT).join(links) : body.replace(/<nav [^>]*>\u0000nav\u0000<\/nav>/g, "");
+  // "Get started" links go to #start, the closing sign-up section. A page without one (a waitlist) signs up in its first form.
+  const anchored = linked.includes(' id="start"') ? linked : linked.replace('<form class="form"', '<form id="start" class="form"');
+  // Any other in-page link to a section this page type lacks (a blog's "See how it works") goes to its first content section instead.
+  const ids = new Set([...anchored.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]));
+  const fallback = NAV_TARGETS.find(([id]) => ids.has(id))?.[0] ?? (ids.has("start") ? "start" : "top");
+  return anchored.replace(/href="#([a-z-]+)"/g, (link, id: string) => (id === "top" || ids.has(id) ? link : `href="#${fallback}"`));
 }
 
 /** A full, self-contained HTML document for the page. */

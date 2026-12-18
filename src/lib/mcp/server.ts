@@ -1,3 +1,4 @@
+import { ImportContextInput, importContext } from "../agent/import-context";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -91,6 +92,8 @@ Always-on agents (Claude Duet, scheduled tasks): a start request like "Tact, che
 /** The other tools by need, then what holds for every response. */
 const REFERENCE_INSTRUCTIONS = `Other tools, by need:
 - Pages and UI: design_page (full spec), pick_fonts, pick_colors, get_layout_patterns, optimize_copy, choose_images; audit_page then verify_fix to grade the built page. Tact gives the spec and the grade. You write the page.
+- Code map: map_code hands over a script that maps the codebase on the user's machine (CODEMAP.md plus find, uses, deps, impact), so you read the map instead of rereading files.
+- Terminal: design_cli specs a CLI, full-screen terminal app or prompt wizard (commands, flags, colour, previews, gates), hands over a runnable starter, shell completions and a README section, and grades what it printed.
 - Brand: design_logo returns three starter logos to show the user, a brief for drawing your own, a review of any mark you send, and the files built around the one chosen.
 - Studio (edit a page with the user watching): list_templates, create_project, remix_site, update_project, export_project.
 - Long jobs: save_checkpoint after each milestone; load_checkpoint first in a new session or after compaction; context_budget when context is nearly full.
@@ -287,8 +290,9 @@ export function createTactMcpServer(context: McpContext): McpServer {
 const USE_GROUPS: readonly { need: string; tools: readonly string[] }[] = [
   { need: "Skills", tools: ["find_skills", "get_skill"] },
   { need: "Servers, plugins and connectors", tools: ["find_mcp_servers"] },
-  { need: "Rules and memory", tools: ["recall", "forget", "export_rules"] },
-  { need: "Pages and UI", tools: ["design_page", "pick_fonts", "pick_colors", "get_layout_patterns", "optimize_copy", "choose_images", "audit_page", "verify_fix"] },
+  { need: "Rules and memory", tools: ["recall", "import_context", "forget", "export_rules"] },
+  { need: "Pages and UI", tools: ["design_page", "pick_fonts", "pick_colors", "get_layout_patterns", "optimize_copy", "choose_images", "audit_page", "verify_fix", "design_cli"] },
+  { need: "Code", tools: ["map_code"] },
   { need: "Brand", tools: ["design_logo", "make_creatives"] },
   { need: "Studio", tools: ["list_templates", "create_project", "remix_site", "list_projects", "get_project", "update_project", "export_project"] },
   { need: "Plans and checks", tools: ["review_plan", "start_mission", "next_step", "check_sources"] },
@@ -851,6 +855,15 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
       limitedPerHour(context, "memories", 120);
       // An agent often saves several memories in one turn: queued per account, none of them overwrites another.
       return withAccountLock(context.userId, () => remember(context.store, context.userId, context.plan, args, { appUrl: context.appUrl, now: context.now }));
+    }),
+  );
+
+  tools.registerTool(
+    "import_context",
+    { ...workspaceToolMeta("import_context"), inputSchema: ImportContextInput.shape, annotations: writes },
+    wrap("import_context", async (args: ImportContextInput) => {
+      limitedPerHour(context, "imports", 10);
+      return withAccountLock(context.userId, () => importContext(context.store, context.userId, context.plan, args, { appUrl: context.appUrl, now: context.now }));
     }),
   );
 

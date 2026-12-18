@@ -34,8 +34,8 @@ import {
   type MemoryKind,
   conflicts,
 } from "./memory";
-import { DRIVE, gatherFor, goalSkillsFor, guardsFor, type Gather } from "./drive";
-import { LOOP_ROUTINE, intake, opportunitiesFor, type Contract, type Opportunity } from "./intake";
+import { DRIVE, FRESH, gatherFor, goalSkillsFor, guardsFor, type Gather } from "./drive";
+import { LOOP_ROUTINE, SHORT_REPLY, intake, opportunitiesFor, type Contract, type Opportunity } from "./intake";
 import { GATE_MIN_GRADE, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, metricLine, missionPlan, nextStep, startMission, type MissionKind } from "./mission";
 import type { SkillStats } from "./skills";
 import { getAnySkill, listUserSkills, recordUserSkillOutcome, saveSkill, searchAllSkills, type AnySkill, type RankedAnySkill } from "./user-skills";
@@ -434,7 +434,7 @@ const TOO_SHORT_UNDER_WORDS = 4;
  */
 function askFirst(request: string, kind: string, inScope: Memory[], context?: string): string[] {
   const questions: string[] = [];
-  if (kind === "general" && !context && wordCount(request) < TOO_SHORT_UNDER_WORDS) {
+  if (kind === "general" && !context && wordCount(request) < TOO_SHORT_UNDER_WORDS && !SHORT_REPLY.test(request.trim().toLowerCase())) {
     questions.push("What result do you want? The request is too short to act on safely.");
   }
   if (NEEDS_BRAND_FACTS.has(kind) && !inScope.some((memory) => memory.kind === "brand")) {
@@ -876,6 +876,10 @@ interface StartedRun {
   ask_first: string[];
   /** Keep going until done_when holds. */
   drive: string;
+  /** Today's date and the rule to check anything time-sensitive against a current source. */
+  today: { date: string; rule: string };
+  /** Work left open on this project in another app or CLI, picked up here. */
+  handoff?: { from: string; goal: string; state: string; where_it_stopped?: string; when: string };
   /** A check-in ("Tact, check in", a scheduled task): what matters most now, ranked. */
   check_in?: CheckIn;
   /** "Tune Tact for this place": what Tact learned there, every line editable. */
@@ -1017,13 +1021,35 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     }
   }
   const lastJob = runs.find((run) => run.scope === scope && !isCheckIn(run.goal));
+  // Work left open in another app or CLI on this project in the last week: this run picks it up.
+  const handoffRun = input.client
+    ? runs.find(
+        (run) =>
+          run.scope === scope &&
+          run.client &&
+          run.client !== input.client &&
+          (!run.outcome || run.outcome === "partial") &&
+          now.getTime() - Date.parse(run.finished_at ?? run.started_at) < 7 * 24 * 3600 * 1000,
+      )
+    : undefined;
+  const handoff = handoffRun
+    ? { from: handoffRun.client!, goal: handoffRun.goal, state: handoffRun.outcome === "partial" ? "left partial" : "not finished", ...(handoffRun.summary ? { where_it_stopped: handoffRun.summary } : {}), when: handoffRun.finished_at ?? handoffRun.started_at }
+    : undefined;
   for (const said of contract.feedback ?? []) {
     const text = clip(`User said the last result${lastJob ? ` ("${clip(lastJob.goal, 60)}")` : ""} was wrong: ${said}`, 380);
     const result = await safely(() => remember(store, userId, plan, { kind: "lesson", text, scope }, { source: "run", now, appUrl: options.appUrl }), null);
     if (result?.saved && result.id) saved_from_request.push({ kind: "lesson", text, id: result.id });
   }
 
-  for (const text of contract.decisions ?? []) {
+  const levelText = contract.expert_at ? `Skill level: expert at ${contract.expert_at}` : contract.new_to ? `Skill level: new to ${contract.new_to}` : "";
+  const budgetText = contract.budget ? `Budget: ${contract.budget}` : "";
+  const budgetRule = budgetText && !memories.some((memory) => memory.text === budgetText) ? [budgetText] : [];
+  for (const text of budgetRule) {
+    const result = await safely(() => remember(store, userId, plan, { kind: "rule", text, scope: "global" }, { source: "user", now, appUrl: options.appUrl }), null);
+    if (result?.saved && result.id) saved_from_request.push({ kind: "rule", text, id: result.id });
+  }
+  const level = levelText && !memories.some((memory) => memory.text.toLowerCase() === levelText.toLowerCase()) ? [levelText] : [];
+  for (const text of [...(contract.decisions ?? []), ...(contract.notes ?? []), ...level]) {
     const result = await safely(() => remember(store, userId, plan, { kind: "fact", text, scope }, { source: "user", now, appUrl: options.appUrl }), null);
     if (result?.saved && result.id) {
       saved_from_request.push({ kind: "fact", text, id: result.id });
@@ -1117,7 +1143,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const userMoves = opportunities.filter((move) => move.who === "user").map((move) => move.move);
   // On a loop, the accounts to gather are folded into one list of what only the user can do, asked once.
   const only_user_can = [...(userMoves.length > 0 ? userMoves : contract.only_user_can), ...(opportunities.length > 0 ? gather.ask.map((entry) => entry.need) : [])].slice(0, 6);
-  const gathering = gather.ask.length > 0 && opportunities.length === 0;
+  const gathering = gather.ask.length > 0 && opportunities.length === 0 && !contract.modes.includes("answer");
 
   const id = newId;
   const started_at = now.toISOString();
@@ -1141,6 +1167,29 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     [
       `The job: ${clip(contract.continues || contract.jobs || contract.modes.length > 0 ? contract.real_goal : goal, 240).replace(/[.\s]+$/, "")}.`,
       contract.jobs ? `${contract.jobs.length} asks in one message: do every one under contract.jobs, in order, and finish once at the end.` : "",
+      contract.new_to
+        ? `The user is new to ${contract.new_to}: give exactly one way to do it, as numbered steps with the exact command or click for each, one plain sentence on what each step does, and how to check it worked. No alternatives, no jargon left unexplained, no "it depends".`
+        : "",
+      handoff ? `Picks up from ${handoff.from}: "${clip(handoff.goal, 80)}" was ${handoff.state} there; read handoff before you start, and do not redo what it says is done.` : "",
+      contract.modes.includes("swarm") ? "Swarm: split the job into independent pieces that touch different files, at most 6 agents unless the user set a number; give each its own goal and check; one agent merges and runs the whole thing at the end; post a one-line status as each agent finishes. Before starting, say in one line how many agents and roughly how much usage it will take." : "",
+      contract.budget && (contract.modes.includes("swarm") || contract.modes.includes("budget") || size === "job") ? `Budget: ${contract.budget}. Keep this job inside it; before anything that could go over, stop and say what it would cost.` : "",
+      contract.modes.includes("swarm") || contract.modes.includes("budget") ? "Spend: say the rough usage before any long run or extra agents; stop any branch that has not moved the result after 2 tries and say why; never retry the same failing prompt in a loop." : "",
+      contract.new_to || contract.modes.includes("swarm") || /\b(game|roblox)\b/i.test(input.request) ? "Save points: before each big change make one (git init if there is no repo, then git add -A and git commit); never delete the project or start over without a saved copy, and tell the user in one line how to go back (git log, then git checkout <id>)." : "",
+      contract.modes.includes("see") ? "Look at it yourself before saying anything about it: open the image file with your file reader, or take a screenshot of the page or app (browser or computer-use tools). Describe only what is visible; say what you could not make out." : "",
+      contract.modes.includes("watch") ? "Watch it, do not guess from the title: get the transcript (a transcript or video tool, or yt-dlp --write-auto-sub --skip-download), then pull frames with ffmpeg -i video -vf fps=1/5 frames/%03d.png and look at the ones that matter. Cite timestamps." : "",
+      /\bcaptcha|recaptcha|hcaptcha|turnstile\b/i.test(input.request) ? "Captchas: never solve, bypass or farm one out; they exist to stop automated agents. Stop at the captcha, tell the user exactly which page and step, and carry on with everything else while they do it." : "",
+      contract.modes.includes("answer") ? "A question: answer it in this reply, in one pass. Lead with the direct answer in a sentence or two, then only the detail that changes what they do (one command, one number, one example). Check anything time-sensitive against a current source first. No plan, no file changes, no list of alternatives unless asked." : "",
+      contract.modes.includes("ideas") ? "Ideas: give 8 to 12 concrete ideas, not categories, each one line with who it is for and why it would work; rank by value for effort; make at least two bold or non-obvious; label them ideas, mark any fact you are unsure of, then build the top one if the request asked for work. Save the ones not built with remember as 'Idea: ...'." : "",
+      contract.modes.includes("plan_only") ? "Plan only: read what you need and propose the plan with its checks; change no file, run nothing that writes, deploys or sends. Finish with outcome partial and the plan as the summary." : "",
+      contract.modes.includes("ask_first") ? "Ask first: before each change that writes a file, deletes, pushes, deploys or sends, say what it will do in one line and wait for the user's yes." : "",
+      contract.modes.includes("full_auto") ? "Full auto: ask nothing except what only the user can give (logins, keys, payments, a yes on public posts or spends); decide everything else and say what you assumed." : "",
+      contract.expert_at ? `The user knows ${contract.expert_at} well: skip the basics, give the command or the change, explain only what is unusual.` : "",
+      contract.frustrated
+        ? `The user is fed up with earlier answers (${contract.frustrated}): read the request again word by word, do exactly what it says and nothing it did not ask for, and in the report name anything you did not do.`
+        : "",
+      contract.names?.some((entry) => entry.check)
+        ? `Names you have no saved fact for: ${contract.names.filter((entry) => entry.check).map((entry) => entry.name).join(", ")}. Look each up (web search, its own site or check_sources) before saying what it is, save what you find with remember as a fact with its source, and say "unknown" if nothing is found. New ideas are welcome when labelled as ideas.`
+        : "",
       profile ? `Tune: show the user profile (${profileSummary(profile)}) and fix every line they correct with remember or forget, as profile.edit says.` : "",
       saved_from_request.length > 0 ? `Saved from this request: ${saved_from_request.map((entry) => entry.kind).join(", ")} (see saved).` : "",
       merged.length > 0 ? "The same job was already open: the old run is merged into this one." : "",
@@ -1162,7 +1211,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       route.missing.length > 0 ? "Something this needs is not installed: see use.missing." : "",
       gathering ? "This job needs things only the user can give: ask for all of gather.ask in one message now and keep working meanwhile." : "",
       guard.length > 0 ? "This touches money, people or other sites: follow every line under guard." : "",
-      mission ? "Start with plan.first and call next_step after each step." : `First: ${guide.first}.`,
+      mission ? "Start with plan.first and call next_step after each step." : contract.modes.includes("answer") ? "" : `First: ${guide.first}.`,
     ]
       .filter(Boolean)
       .join(" "),
@@ -1184,6 +1233,10 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       assumptions: contract.assumptions,
       sure: contract.sure,
       ...(contract.jobs ? { jobs: contract.jobs } : {}),
+      ...(contract.names ? { names: contract.names } : {}),
+      ...(contract.frustrated ? { frustrated: contract.frustrated } : {}),
+      ...(contract.new_to ? { new_to: contract.new_to } : {}),
+      ...(contract.budget ? { budget: contract.budget } : {}),
       // The long original is kept in the run log, not sent back: the agent already has it.
       ...(contract.original ? { shortened_from: `${contract.original.split(/\s+/).length} words` } : {}),
     },
@@ -1214,9 +1267,14 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       ? { steps: mission.steps, mission: mission.token, first: mission.first }
       : opportunities.length > 0
         ? { steps: [{ n: 1, do: "Work loop.opportunities from the top: do a move, log it, re-rank, take the next.", check: "Every agent move done or blocked on the user." }] }
-        : { steps: quickPlan(guide) },
+        : contract.modes.includes("answer")
+          ? { steps: [{ n: 1, do: "Answer the question directly, checked where it can go stale.", check: "The first sentence answers it." }] }
+          : { steps: quickPlan(guide) },
     ask_first,
+    ...(handoff ? { handoff } : {}),
     drive: DRIVE,
+    // The agent's training data is older than today: dates, versions and where things are get checked, not remembered.
+    today: { date: now.toISOString().slice(0, 10), rule: FRESH },
     ...(checkIn ? { check_in: checkIn } : {}),
     ...(profile ? { profile } : {}),
     ...(saved_from_request.length > 0 ? { saved: saved_from_request } : {}),
@@ -1227,7 +1285,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       ? ["The key number was measured before and after, the same way.", "It moved, or it is reported as unchanged.", "Nothing that worked before is broken."]
       : opportunities.length > 0
         ? ["Every agent move on loop.opportunities is done, or blocked only on the user.", "Each move was logged with finish.", "Everything only the user can do was asked for once."]
-        : guide.done_when,
+        : contract.modes.includes("answer")
+          ? ["The first sentence answers the question.", "Anything that can go stale was checked and dated."]
+          : guide.done_when,
     ...(watch_out ? { watch_out } : {}),
     ...(checkpoints.length > 0
       ? {
@@ -1333,6 +1393,11 @@ export const FinishInput = z.object({
     .max(5)
     .optional()
     .describe("What went wrong during the run, each with its cause and fix when known"),
+  left: z
+    .array(text(3, 200))
+    .max(10)
+    .optional()
+    .describe("Work from this request that is not done, one item per line. Tact returns it as lines for the TODO.md file at the project root, which check-ins and Claude Duet work through."),
   user_feedback: z
     .array(text(4, 300))
     .max(5)
@@ -1611,6 +1676,15 @@ async function recordFinish(
     ...(changed.length > 0 ? { metrics: changed } : {}),
     ...(credited.pruned.length > 0 ? { pruned_lessons: credited.pruned } : {}),
     tokens: { start: known?.tokens?.sent ?? null, saved: known?.tokens?.saved ?? null },
+    ...(input.left && input.left.length > 0
+      ? {
+          todo_file: {
+            path: "TODO.md",
+            add: input.left.map((item) => `- [ ] ${item}${scope !== "global" ? ` (${scope})` : ""}`),
+            how: "Append these lines to TODO.md at the project root (create it if missing) and tick an item with [x] when a later run finishes it. Check-ins and Claude Duet read this file first.",
+          },
+        }
+      : {}),
     report: REPORT_SHAPE,
     record: runRecord(runs),
     memory: { count: memories.length, limit: MEMORY_LIMITS[plan], ...(memoryNote ? { note: memoryNote } : {}) },

@@ -86,6 +86,7 @@ export const PageDocSchema = z.object({
     product: z.object({ name: text(80), price: text(30), detail: text(300) }),
     items: z.array(item).max(12),
     closing: text(160),
+    quote: z.object({ text: text(300).min(1), name: text(120) }).optional(),
   }),
   images: z.object({ hero: PageImageSchema.optional(), detail: PageImageSchema.optional() }).optional(),
 });
@@ -115,7 +116,7 @@ const SCALAR_PATHS = [
   "style.roles.accentText",
   "style.roles.secondary",
 ] as const;
-const ARRAY_PATHS = ["content.features", "content.steps", "content.faqs", "content.tiers", "content.items", "sections", "images.hero", "images.detail"] as const;
+const ARRAY_PATHS = ["content.features", "content.steps", "content.faqs", "content.tiers", "content.items", "content.quote", "sections", "images.hero", "images.detail"] as const;
 export const PATCH_PATHS = [...SCALAR_PATHS, ...ARRAY_PATHS] as const;
 
 export const ProjectPatch = z

@@ -1,3 +1,4 @@
+import { clearReferrals } from "@/lib/referrals";
 import { clearAccountFromCommons } from "@/lib/agent/commons";
 import { clearCheckpoints } from "@/lib/agent/context";
 import { clearInventory } from "@/lib/agent/inventory";
@@ -147,6 +148,11 @@ export async function POST(request: Request) {
         await clearAccountFromCommons(store, user.id);
       } catch (error) {
         logSuppressed("Shared lessons cleanup", error);
+      }
+      try {
+        await clearReferrals(store, user.id);
+      } catch (error) {
+        logSuppressed("Referral cleanup", error);
       }
     });
     try {

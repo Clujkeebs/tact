@@ -55,7 +55,7 @@ const WEIGHT: Record<string, number> = { goal: 5, marketing: 4, launch: 4, ops: 
 const norm = (text: string) => text.toLowerCase().replace(/\s+/g, " ").trim();
 
 export const CHECK_IN_ROUTINE =
-  "This is a check-in. Work check_in.priorities from the top: take item 1 and run it to done (call start with its goal, follow the plan, call finish), then item 2, and so on. " +
+  "This is a check-in. First read TODO.md at the project root if it exists: its unticked lines are work the user is waiting on, and they come before anything else. Then work check_in.priorities from the top: take item 1 and run it to done (call start with its goal, follow the plan, call finish), then item 2, and so on. " +
   "Before you start, collect everything only the user can give across all items (sign-ins, keys, a yes on a spend or a public post) and ask for it in one message, then keep working on the rest. " +
   "If nothing is listed, look through the tools you have for what is broken or waiting (failed deploys, errors, unanswered messages, overdue tasks) and fix the most important one. " +
   "End with one short brief: what got done, what is still running, and what waits on the user. " +

@@ -1,0 +1,116 @@
+/**
+ * Referrals: give 50 calls, get 50 calls.
+ *
+ * Every account has a short code derived from its id with the server pepper,
+ * so codes need no table and cannot be guessed from an id. A visitor who opens
+ * /r/<code> gets a first-party cookie naming the code; when that visitor
+ * creates an account, the referrer is recorded once. Nothing is paid out at
+ * sign-up: the bonus starts when the new account makes its first billable call,
+ * so throwaway sign-ups earn nothing. From then on both accounts get
+ * REFERRAL_BONUS extra calls every month, up to MAX_REWARDED referrals.
+ */
+import { createHmac } from "node:crypto";
+import { keyPepper } from "./env";
+import type { Store } from "./store/types";
+
+export const REFERRAL_COOKIE = "tact_ref";
+export const REFERRAL_COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
+/** Extra calls a month, per side, per referral that became active. */
+export const REFERRAL_BONUS = 50;
+export const MAX_REWARDED = 20;
+
+const KEEP = 60 * 60 * 24 * 365 * 10;
+const codeKey = (code: string) => `ref:code:${code}`;
+const byKey = (userId: string) => `ref:by:${userId}`;
+const activeKey = (userId: string) => `ref:active:${userId}`;
+const CODE = /^[a-z2-7]{10}$/;
+
+const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
+function base32(bytes: Buffer, length: number): string {
+  let out = "";
+  for (let i = 0; out.length < length; i++) out += BASE32[bytes[i % bytes.length] % 32];
+  return out;
+}
+
+export function referralCodeFor(userId: string): string {
+  return base32(createHmac("sha256", keyPepper()).update(`referral:${userId}`).digest(), 10);
+}
+
+export function isReferralCode(value: string | null | undefined): value is string {
+  return typeof value === "string" && CODE.test(value);
+}
+
+/** The code for an account, registered so a link can be resolved back to it. */
+export async function ensureReferralCode(store: Store, userId: string): Promise<string> {
+  const code = referralCodeFor(userId);
+  const known = await store.cacheGet(codeKey(code));
+  if (!known) await store.cacheSet({ key: codeKey(code), tool: "referral", output: { user_id: userId }, ttlSeconds: KEEP });
+  return code;
+}
+
+export function readReferralCookie(cookieHeader: string | null | undefined): string | null {
+  const match = (cookieHeader ?? "").match(new RegExp(`(?:^|;\\s*)${REFERRAL_COOKIE}=([^;]+)`));
+  const value = match ? decodeURIComponent(match[1]) : null;
+  return isReferralCode(value) ? value : null;
+}
+
+/** Record who referred a brand-new account. Self-referral and unknown codes are ignored. */
+export async function recordReferral(store: Store, newUserId: string, code: string | null): Promise<string | null> {
+  if (!isReferralCode(code)) return null;
+  const owner = ((await store.cacheGet(codeKey(code)))?.output as { user_id?: string } | undefined)?.user_id;
+  if (!owner || owner === newUserId) return null;
+  if ((await store.cacheGet(byKey(newUserId)))?.output) return null;
+  await store.cacheSet({ key: byKey(newUserId), tool: "referral", output: { referrer: owner, active: false }, ttlSeconds: KEEP });
+  return owner;
+}
+
+interface ByRecord {
+  referrer: string;
+  active: boolean;
+}
+
+/**
+ * Called with the account's billable usage this period. The first time a
+ * referred account has used a call, the referral becomes active for both sides.
+ */
+export async function activateIfDue(store: Store, userId: string, used: number): Promise<void> {
+  if (used < 1 || used > 3) return;
+  const record = (await store.cacheGet(byKey(userId)))?.output as ByRecord | undefined;
+  if (!record || record.active) return;
+  await store.cacheSet({ key: byKey(userId), tool: "referral", output: { ...record, active: true }, ttlSeconds: KEEP });
+  const list = ((await store.cacheGet(activeKey(record.referrer)))?.output as { ids?: string[] } | undefined)?.ids ?? [];
+  if (!list.includes(userId)) {
+    await store.cacheSet({ key: activeKey(record.referrer), tool: "referral", output: { ids: [...list, userId] }, ttlSeconds: KEEP });
+  }
+}
+
+export interface ReferralStanding {
+  code: string;
+  active_referrals: number;
+  referred: boolean;
+  bonus_calls: number;
+}
+
+/** Extra monthly calls this account has earned, and why. */
+export async function referralStanding(store: Store, userId: string): Promise<ReferralStanding> {
+  const code = referralCodeFor(userId);
+  const ids = ((await store.cacheGet(activeKey(userId)))?.output as { ids?: string[] } | undefined)?.ids ?? [];
+  const record = (await store.cacheGet(byKey(userId)))?.output as ByRecord | undefined;
+  const referred = Boolean(record?.active);
+  const rewarded = Math.min(ids.length, MAX_REWARDED);
+  return { code, active_referrals: ids.length, referred, bonus_calls: (rewarded + (referred ? 1 : 0)) * REFERRAL_BONUS };
+}
+
+/** Account deletion: drop who referred this account, its place in the referrer's count, and its own code. */
+export async function clearReferrals(store: Store, userId: string): Promise<void> {
+  const record = (await store.cacheGet(byKey(userId)))?.output as ByRecord | undefined;
+  if (record?.referrer) {
+    const ids = ((await store.cacheGet(activeKey(record.referrer)))?.output as { ids?: string[] } | undefined)?.ids ?? [];
+    if (ids.includes(userId)) {
+      await store.cacheSet({ key: activeKey(record.referrer), tool: "referral", output: { ids: ids.filter((id) => id !== userId) }, ttlSeconds: KEEP });
+    }
+  }
+  for (const key of [byKey(userId), activeKey(userId), codeKey(referralCodeFor(userId))]) {
+    await store.cacheSet({ key, tool: "referral", output: null, ttlSeconds: 1 });
+  }
+}

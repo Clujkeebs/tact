@@ -1,4 +1,6 @@
 "use client";
+import { getVia } from "@/lib/via";
+import { useHydrated } from "@/lib/use-hydrated";
 
 import { useRouter } from "next/navigation";
 import { trackXConversion } from "@/lib/x-pixel";
@@ -10,6 +12,7 @@ export function LoginForm({ mode, next, supportEmail }: { mode: Mode; next: stri
   const isAccess = mode === "access";
   const router = useRouter();
   const [email, setEmail] = useState("");
+  const hydrated = useHydrated();
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [existing, setExisting] = useState(false);
@@ -46,7 +49,7 @@ export function LoginForm({ mode, next, supportEmail }: { mode: Mode; next: stri
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
-          step === "code" ? { email, code } : step === "password" ? { email, password } : { email },
+          { ...(step === "code" ? { email, code } : step === "password" ? { email, password } : { email }), ...(getVia() ? { via: getVia() } : {}) },
         ),
       });
       const payload = (await response.json()) as {
@@ -102,7 +105,7 @@ export function LoginForm({ mode, next, supportEmail }: { mode: Mode; next: stri
   const errorProps = error ? { "aria-invalid": true as const, "aria-describedby": "login-error" } : {};
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form method="post" onSubmit={submit} className="space-y-4">
       <label className="block">
         <span className="eyebrow">Email</span>
         <input
@@ -168,7 +171,7 @@ export function LoginForm({ mode, next, supportEmail }: { mode: Mode; next: stri
         </label>
       ) : null}
 
-      <button type="submit" disabled={loading} className="btn-primary w-full disabled:opacity-60">
+      <button type="submit" disabled={loading || !hydrated} className="btn-primary w-full disabled:opacity-60">
         {loading
           ? "Working…"
           : step === "code"

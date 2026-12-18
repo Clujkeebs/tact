@@ -237,7 +237,7 @@ export function ActivationPanel({
           <div className="mt-4 sm:pl-9">
             <p className="mb-3 max-w-2xl text-sm leading-relaxed text-muted">
               Claude Code and Claude sign in with this account and need no key. Grok Build (the app that was Cursor
-              until 30 November 2026), Codex and raw requests send an API key.
+              until 30 November 2026), Freebuff, Codex and raw requests send an API key.
             </p>
             <InstallTabs snippets={snippets} onNeedKey={showKey} />
             <details
@@ -247,7 +247,7 @@ export function ActivationPanel({
               className="mt-3 rounded-card border border-line/40"
             >
               <summary className="cursor-pointer px-4 py-3 text-sm text-ink">
-                API key for Grok Build, Codex and raw requests
+                API key for Grok Build, Freebuff, Codex and raw requests
               </summary>
               <div className="px-4 pb-4">
                 <KeyPanel variant="step" initial={keyInfo} initialPlain={plainKey} onChange={handleKey} />

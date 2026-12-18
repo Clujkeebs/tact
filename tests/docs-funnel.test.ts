@@ -215,7 +215,7 @@ describe("the activation panel", () => {
   });
 
   it("keeps the key behind a closed disclosure until the account has one", () => {
-    const summary = "API key for Grok Build, Codex and raw requests";
+    const summary = "API key for Grok Build, Freebuff, Codex and raw requests";
     const closed = render({});
     expect(closed).toContain(summary);
     expect(closed).not.toMatch(/<details[^>]*\sopen/);
