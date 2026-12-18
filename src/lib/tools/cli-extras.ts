@@ -32,7 +32,7 @@ export interface CliSpec {
   exitCodes: { code: number; means: string }[];
 }
 
-export const STARTER_LANGUAGES = ["node", "python", "go"] as const;
+export const STARTER_LANGUAGES = ["node", "python", "go", "rust"] as const;
 export type StarterLanguage = (typeof STARTER_LANGUAGES)[number];
 
 /** Long and short names from "-q, --quiet". */
@@ -43,6 +43,16 @@ function flagNames(flag: string): { long: string; short: string | null } {
 }
 
 const js = (value: unknown) => JSON.stringify(value);
+
+/** A Rust string literal: control characters become \u{..}, so user text can never end the literal. */
+const rs = (value: string) =>
+  `"${[...value].map((ch) => {
+    if (ch === "\\") return "\\\\";
+    if (ch === '"') return '\\"';
+    if (ch === "\n") return "\\n";
+    const n = ch.codePointAt(0)!;
+    return n < 32 || n === 127 ? `\\u{${n.toString(16)}}` : ch;
+  }).join("")}"`;
 
 function nodeStarter(spec: CliSpec): string {
   const commands = Object.fromEntries(spec.commands.map((c) => [c.path.join(" "), c.summary]));
@@ -475,10 +485,176 @@ func main() {
 `;
 }
 
+function rustStarter(spec: CliSpec): string {
+  const commands = spec.commands.map((c) => `    (${rs(c.path.join(" "))}, ${rs(c.summary)}),`).join("\n");
+  const flags = spec.flags.map((f) => flagNames(f.flag)).map((f) => `    (${rs(f.long)}, ${rs(f.short ?? "")}),`).join("\n");
+  return `// Starter from Tact design_cli. Standard library only: Rust 1.60 or newer, no Cargo project needed.
+// Build and run: rustc -O ${spec.name}.rs && ./${spec.name} --help
+// Fill in each handler; everything around them (help, flags, colour, exit codes) already follows the spec.
+use std::io::IsTerminal;
+use std::process::exit;
+
+const NAME: &str = ${rs(spec.name)};
+const VERSION: &str = "0.1.0";
+const HELP: &str = ${rs(spec.help)};
+
+const COMMANDS: &[(&str, &str)] = &[
+${commands}
+];
+
+const FLAGS: &[(&str, &str)] = &[
+${flags}
+];
+
+struct Failure {
+    message: String,
+    fix: String,
+    code: i32,
+}
+
+// One handler per command. Return Ok(text) to print it (as JSON with --json); return Err(Failure) for an expected error.
+fn handle(command: &str, _args: &[String], _options: &[String]) -> Result<String, Failure> {
+    match command {
+        _ => Err(Failure {
+            message: format!("'{} {}' is not built yet.", NAME, command),
+            fix: format!("Write it in handle() in {}.rs.", NAME),
+            code: 1,
+        }),
+    }
+}
+
+fn paint(on: bool, code: &str, text: &str) -> String {
+    if on { format!("\\x1b[{}m{}\\x1b[0m", code, text) } else { text.to_string() }
+}
+
+fn quote(text: &str) -> String {
+    let mut out = String::from("\\"");
+    for ch in text.chars() {
+        match ch {
+            '"' => out.push_str("\\\\\\""),
+            '\\\\' => out.push_str("\\\\\\\\"),
+            '\\n' => out.push_str("\\\\n"),
+            c if (c as u32) < 32 => out.push_str(&format!("\\\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+fn distance(a: &str, b: &str) -> usize {
+    let (x, y): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let mut row: Vec<usize> = (0..=y.len()).collect();
+    for i in 1..=x.len() {
+        let mut prev = row[0];
+        row[0] = i;
+        for j in 1..=y.len() {
+            let cost = if x[i - 1] == y[j - 1] { 0 } else { 1 };
+            let next = (row[j] + 1).min(row[j - 1] + 1).min(prev + cost);
+            prev = row[j];
+            row[j] = next;
+        }
+    }
+    row[y.len()]
+}
+
+fn closest(word: &str) -> Option<&'static str> {
+    let best = COMMANDS.iter().map(|(c, _)| (distance(word, c), *c)).min_by_key(|(d, _)| *d)?;
+    if best.0 <= (word.chars().count() / 3).max(2) { Some(best.1) } else { None }
+}
+
+fn main() {
+    let mut options: Vec<String> = Vec::new();
+    let mut words: Vec<String> = Vec::new();
+    let mut unknown: Option<String> = None;
+    for arg in std::env::args().skip(1) {
+        if arg == "--" {
+            continue;
+        }
+        if !arg.starts_with('-') || arg == "-" {
+            words.push(arg);
+            continue;
+        }
+        let found = FLAGS.iter().find(|(long, short)| {
+            if let Some(rest) = arg.strip_prefix("--") { rest == *long } else { !short.is_empty() && &arg[1..] == *short }
+        });
+        match found {
+            Some((long, _)) => options.push(long.to_string()),
+            None => {
+                if unknown.is_none() {
+                    unknown = Some(arg);
+                }
+            }
+        }
+    }
+    let has = |o: &str| options.iter().any(|x| x == o);
+    let mut color = !has("no-color") && std::env::var_os("NO_COLOR").map_or(true, |v| v.is_empty());
+    if color && std::env::var_os("FORCE_COLOR").map_or(true, |v| v.is_empty()) {
+        color = std::io::stdout().is_terminal();
+    }
+
+    let fail = |f: Failure| -> ! {
+        if has("json") {
+            println!("{{\\"ok\\":false,\\"error\\":{},\\"fix\\":{}}}", quote(&f.message), quote(&f.fix));
+        } else {
+            eprintln!("{} {}", paint(color, "31", "✗"), f.message);
+            if !f.fix.is_empty() {
+                eprintln!("  {}", f.fix);
+            }
+        }
+        exit(f.code)
+    };
+
+    if let Some(flag) = unknown {
+        fail(Failure { message: format!("Unknown flag '{}'.", flag), fix: format!("Run '{} --help' to see the flags.", NAME), code: 2 });
+    }
+    if has("version") {
+        println!("{}", VERSION);
+        return;
+    }
+    if has("help") || words.is_empty() || (words[0] == "help" && !COMMANDS.iter().any(|(c, _)| *c == "help")) {
+        println!("{}", HELP);
+        return;
+    }
+    let known = |c: &str| COMMANDS.iter().find(|(p, _)| *p == c).map(|(_, s)| *s);
+    let command = [2usize, 1]
+        .iter()
+        .filter(|n| words.len() >= **n)
+        .map(|n| words[..*n].join(" "))
+        .find(|c| known(c).is_some());
+    let command = match command {
+        Some(c) => c,
+        None => {
+            let two = words[..words.len().min(2)].join(" ");
+            let guess = closest(&two).or_else(|| closest(&words[0]));
+            let fix = match guess {
+                Some(g) => format!("Did you mean '{} {}'?", NAME, g),
+                None => format!("Run '{} --help' to see the commands.", NAME),
+            };
+            fail(Failure { message: format!("Unknown command '{}'.", words.join(" ")), fix, code: 2 })
+        }
+    };
+    let rest = &words[command.split(' ').count()..];
+    match handle(&command, rest, &options) {
+        Err(f) => fail(f),
+        Ok(result) => {
+            if has("json") {
+                println!("{{\\"ok\\":true,\\"command\\":{},\\"result\\":{}}}", quote(&command), quote(&result));
+            } else if !has("quiet") {
+                let text = if result.is_empty() { known(&command).unwrap_or("").to_string() } else { result };
+                println!("{} {}", paint(color, "32", "✓"), text);
+            }
+        }
+    }
+}
+`;
+}
+
 export function starterFor(spec: CliSpec, language: string): { language: StarterLanguage; file: string; run: string; code: string } | null {
   if (language === "node") return { language, file: `${spec.name}.mjs`, run: `node ${spec.name}.mjs --help`, code: nodeStarter(spec) };
   if (language === "python") return { language, file: `${spec.name}.py`, run: `python3 ${spec.name}.py --help`, code: pythonStarter(spec) };
   if (language === "go") return { language, file: `${spec.name}.go`, run: `go run ${spec.name}.go --help`, code: goStarter(spec) };
+  if (language === "rust") return { language, file: `${spec.name}.rs`, run: `rustc -O ${spec.name}.rs && ./${spec.name} --help`, code: rustStarter(spec) };
   return null;
 }
 

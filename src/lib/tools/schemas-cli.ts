@@ -42,7 +42,7 @@ export const DesignCliShape = {
   extras: z
     .array(z.enum(["starter", "completions", "readme"]))
     .default(["starter", "completions", "readme"])
-    .describe("Files to build from the spec: starter (a runnable file with no dependencies: node, python or go), completions (bash, zsh, fish) and readme (a Usage section). Pass [] for the spec alone"),
+    .describe("Files to build from the spec: starter (a runnable file with no dependencies: node, python, go or rust), completions (bash, zsh, fish) and readme (a Usage section). Pass [] for the spec alone"),
 };
 export const DesignCliInput = z.object(DesignCliShape);
 export type DesignCliInput = z.input<typeof DesignCliInput>;

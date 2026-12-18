@@ -4,7 +4,7 @@ import { DesignCliInput, type DesignCliOutput } from "./schemas-cli";
 /**
  * design_cli: a spec for a command-line tool, terminal app or prompt wizard,
  * the terminal counterpart of design_page. Deterministic: the same input gives
- * the same spec. With `extras` it also hands over a runnable starter file (node, go,
+ * the same spec. With `extras` it also hands over a runnable starter file (node, go, rust,
  * python), shell completions and a README Usage section, all built from the
  * same grammar; the agent fills in the commands and can send what its CLI
  * printed back in `output_sample` to be graded.
