@@ -15,4 +15,14 @@ describe("a bare go-word keeps the project moving, whatever the last job was", (
     const contract = intake("keep cooking on tact", { project: "tact-mcp", kind: "bugfix", memories: [], runs: runs("copy") as never, now });
     expect(contract.kind).toBe("bugfix");
   });
+
+  it.each(["copy", "brand", "redesign"])("a last %s job is not quoted in the loop's goal", (kind) => {
+    const contract = intake("keep cooking on tact", { project: "tact-mcp", memories: [], runs: runs(kind) as never, now });
+    expect(contract.real_goal ?? (contract as never as { realGoal: string }).realGoal).not.toMatch(/Mega prompt/);
+  });
+
+  it("a last build job is still named as context", () => {
+    const contract = intake("keep cooking on tact", { project: "tact-mcp", memories: [], runs: runs("build") as never, now });
+    expect(JSON.stringify(contract)).toMatch(/Mega prompt/);
+  });
 });
