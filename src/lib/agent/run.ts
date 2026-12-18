@@ -35,7 +35,7 @@ import {
   conflicts,
 } from "./memory";
 import { DRIVE, FRESH, gatherFor, goalSkillsFor, guardsFor, type Gather } from "./drive";
-import { LOOP_ROUTINE, intake, opportunitiesFor, type Contract, type Opportunity } from "./intake";
+import { LOOP_ROUTINE, SHORT_REPLY, intake, opportunitiesFor, type Contract, type Opportunity } from "./intake";
 import { GATE_MIN_GRADE, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, metricLine, missionPlan, nextStep, startMission, type MissionKind } from "./mission";
 import type { SkillStats } from "./skills";
 import { getAnySkill, listUserSkills, recordUserSkillOutcome, saveSkill, searchAllSkills, type AnySkill, type RankedAnySkill } from "./user-skills";
@@ -434,7 +434,7 @@ const TOO_SHORT_UNDER_WORDS = 4;
  */
 function askFirst(request: string, kind: string, inScope: Memory[], context?: string): string[] {
   const questions: string[] = [];
-  if (kind === "general" && !context && wordCount(request) < TOO_SHORT_UNDER_WORDS) {
+  if (kind === "general" && !context && wordCount(request) < TOO_SHORT_UNDER_WORDS && !SHORT_REPLY.test(request.trim().toLowerCase())) {
     questions.push("What result do you want? The request is too short to act on safely.");
   }
   if (NEEDS_BRAND_FACTS.has(kind) && !inScope.some((memory) => memory.kind === "brand")) {

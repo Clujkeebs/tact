@@ -336,6 +336,9 @@ export function fixVoice(text: string): { text: string; fixed: boolean } {
 }
 
 /** "Do it again", "same again": the last job, run once more. */
+/** A one-word go-ahead or git verb: it continues the conversation, so it is read from the last job, never asked about. */
+export const SHORT_REPLY = /^(?:(?:ok(?:ay)?|yes|yeah|yep|sure|tact|now|please|and|so|then)[\s,.!]*)*(yes|yeah|yep|yup|ok(?:ay)?|sure|do it|go ahead|approved?|sounds good|push(?: it)?|ship it|deploy(?: it)?|merge(?: it)?|commit(?: it)?)[\s.!]*$/;
+
 const AGAIN = /^(?:(?:ok(?:ay)?|now|please|tact|just|and)\s+)*(?:do (?:it|that|this|the last one) again|again|same again|one more time|repeat (?:it|that|the last one|the last job))(?:\s+(?:please|now|tact))*$/;
 
 /** How people lead into an ask without starting on the verb: "we're going to move…", "let's fix…", "to improve…". */
@@ -571,6 +574,19 @@ export function intake(request: string, context: IntakeContext): Contract {
     kind = (context.kind ?? last?.kind ?? "general") as MissionKind;
     realGoal = last ? `Again: ${last.goal}` : "Run the last job again";
     assumptions.push(last ? `"again": the last job, "${last.goal}".` : `"again": no earlier job found.`);
+  } else if (SHORT_REPLY.test(plain) && !BARE_LOOP.test(plain)) {
+    const last = context.runs.find((run) => (project === "global" || run.scope === project) && !isCheckIn(run.goal) && !SHORT_REPLY.test(run.goal.toLowerCase()) && !BARE_LOOP.test(run.goal.toLowerCase()));
+    if (last && project === "global" && last.scope !== "global") project = last.scope;
+    const word = (SHORT_REPLY.exec(plain) ?? ["", "yes"])[1];
+    const git = /^(push|ship|deploy|merge|commit)/.test(word);
+    continues = { goal: last?.goal ?? "the last job", kind: last?.kind ?? "general" };
+    kind = (context.kind ?? "general") as MissionKind;
+    realGoal = git ? `${word[0].toUpperCase()}${word.slice(1)} the current work on ${project}` : last ? `Go ahead: ${last.goal}` : "Go ahead with what was last offered";
+    assumptions.push(
+      git
+        ? `"${word}": ${word.startsWith("push") ? "git push" : word} the current branch of ${project} after the checks pass; if nothing is waiting, say so.`
+        : `"${word}": a yes to what your last reply offered or left open; with nothing open, carry on the last job${last ? ` ("${last.goal}")` : ""}. Never ask what it meant.`,
+    );
   } else if (tune) {
     kind = "general";
     realGoal = `Tune Tact for ${project === "global" ? "this user" : project}: show what it learned, correct it with the user, keep what is right`;

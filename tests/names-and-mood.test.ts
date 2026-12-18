@@ -304,3 +304,21 @@ describe("loop picks worthwhile moves", () => {
     expect(before).toContain("Approve the drafts before they go out");
   });
 });
+
+describe("one-word replies", () => {
+  it("'yes' and 'push' are read from the last job, never asked about", async () => {
+    const store = new LocalStore(mkdtempSync(join(tmpdir(), "short-")));
+    const options = { now: new Date("2026-12-18T01:00:00Z"), appUrl: "https://tact.test" } as never;
+    const job = await startRun(store, "u", "pro", { request: "add a code map tool like graphify", project: "tact-mcp" }, options);
+    await finishRun(store, "u", "pro", { run: job.run, outcome: "done", summary: "map_code shipped", evidence: { tests: "passed" } }, options);
+    const yes = await startRun(store, "u", "pro", { request: "yes", project: "tact-mcp" }, options);
+    expect(yes.ask_first).toEqual([]);
+    expect(yes.contract.real_goal).toBe("Go ahead: add a code map tool like graphify");
+    expect(yes.contract.assumptions.join(" ")).toMatch(/Never ask what it meant/);
+    const push = await startRun(store, "u", "pro", { request: "push", project: "tact-mcp" }, options);
+    expect(push.ask_first).toEqual([]);
+    expect(push.contract.assumptions.join(" ")).toMatch(/git push the current branch of tact-mcp/);
+    const vague = await startRun(store, "u", "pro", { request: "the thing", project: "tact-mcp" }, options);
+    expect(vague.ask_first.length).toBe(1);
+  });
+});
