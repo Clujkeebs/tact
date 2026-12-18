@@ -43,6 +43,14 @@ describe("template catalogue", () => {
     expect(auditKind("thank_you")).toBe("article");
   });
 
+  it("reserves space for our own photographs: every img carries width and height", () => {
+    const ref = allTemplateRefs().find((r) => r.slug === "portfolio--restaurant--poster")!;
+    const html = renderPage(buildTemplate(ref));
+    const imgs = html.match(/<img [^>]*>/g) ?? [];
+    expect(imgs.length).toBeGreaterThan(0);
+    expect(imgs.filter((tag) => !/ width="\d+" height="\d+"/.test(tag))).toEqual([]);
+  });
+
   it("keeps readable text in every template's palette", () => {
     for (const ref of allTemplateRefs()) {
       const roles = buildTemplate(ref).style.roles;
