@@ -711,7 +711,7 @@ const PLAYBOOKS: { when: RegExp; moves: Move[] }[] = [
       { move: "List the 5 channels where the audience already is, with how each is reached", who: "agent", value: 4, effort: 2, why: "Effort goes where the people are", done: /\b(channels?|directories|directory submissions|registr(?:y|ies)|launch places)\b/, fresh: 24 * 14 },
       { move: "Draft the posts and messages for the top channel (drafted, not sent)", who: "agent", value: 4, effort: 2, why: "Ready the moment the user says yes", done: /\b(drafted|drafts?)\b.{0,60}\b(posts?|messages?|x|reddit)\b|\b(posts?|x|reddit)\b.{0,40}\bdrafts?\b/, fresh: 24 * 7 },
       { move: "Set up tracking for signups by channel", who: "agent", value: 4, effort: 2, why: "Without a number there is no way to tell what worked", done: /\b(signups? by channel|channel tracking|tracking (?:signups|by channel))\b/, fresh: 24 * 90 },
-      { move: "Approve the drafts before they go out", who: "user", value: 4, effort: 1, why: "Public posts need the user's yes" },
+      { move: "Approve the drafts before they go out", who: "user", value: 4, effort: 1, why: "Public posts need the user's yes", done: /\bdrafts?\b.{0,20}\bapproved\b|\bapproved\b.{0,20}\bdrafts?\b/, fresh: 24 * 7 },
     ],
   },
 ];
@@ -784,7 +784,9 @@ function coveredLater(what: string, since: string | undefined, finished: RunLike
     if (Date.parse(run.finished_at ?? run.started_at) <= after) return false;
     const theirs = contentWords(`${run.goal} ${run.summary ?? ""}`);
     let shared = 0;
-    for (const word of words) if (theirs.has(word)) shared++;
+    // A typo glued to a word ("etact" for "tact") still counts: one word inside the other, at most two letters apart.
+    const near = (word: string) => theirs.has(word) || [...theirs].some((other) => Math.abs(word.length - other.length) <= 2 && (word.includes(other) || other.includes(word)));
+    for (const word of words) if (near(word)) shared++;
     return shared / words.size >= 0.5;
   });
 }

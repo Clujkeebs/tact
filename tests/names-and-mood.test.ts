@@ -288,4 +288,19 @@ describe("loop picks worthwhile moves", () => {
     const five = opportunitiesFor("app", [stopped, ...[10, 12, 14, 16, 18].map(later)], [], now).map((e) => e.move);
     expect(five.some((m) => /grokbot/.test(m))).toBe(false);
   });
+
+  it("a typo in the stopped request still matches the run that did it, and approved drafts are not asked for again", async () => {
+    const { opportunitiesFor } = await import("../src/lib/agent/intake");
+    const now = new Date("2026-12-18T01:00:00Z");
+    const runs = [
+      { goal: "make sur etact is always running and cooking", kind: "ops", scope: "app", started_at: "2026-12-17T20:00:00Z", finished_at: "2026-12-17T21:00:00Z", outcome: "partial" },
+      { goal: "yes push", kind: "ops", scope: "app", started_at: "2026-12-18T00:15:00Z", finished_at: "2026-12-18T00:30:00Z", outcome: "done", summary: "Cloud task 'Tact: keep cooking (every 3h)' created; first run pushed a Go starter" },
+      { goal: "launch marketing push", kind: "ops", scope: "app", started_at: "2026-12-18T00:35:00Z", finished_at: "2026-12-18T00:40:00Z", outcome: "done", summary: "TODO updated: drafts marked approved but must be pasted by the user" },
+    ];
+    const moves = opportunitiesFor("app", runs, [], now).map((entry) => entry.move);
+    expect(moves.some((move) => /etact/.test(move))).toBe(false);
+    expect(moves).not.toContain("Approve the drafts before they go out");
+    const before = opportunitiesFor("app", runs.slice(0, 1).concat({ ...runs[2], summary: "posts drafted" }), [], now).map((entry) => entry.move);
+    expect(before).toContain("Approve the drafts before they go out");
+  });
 });
