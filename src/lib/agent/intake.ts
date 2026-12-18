@@ -599,7 +599,9 @@ export function intake(request: string, context: IntakeContext): Contract {
   } else if (bare && !checkIn) {
     const last = context.runs.find((run) => run.scope === project && !isCheckIn(run.goal) && !BARE_LOOP.test(run.goal.toLowerCase()));
     continues = { goal: last?.goal ?? "the project", kind: last?.kind ?? "general" };
-    kind = (context.kind ?? last?.kind ?? "general") as MissionKind;
+    // The loop works the project's list: a last writing or design job must not brief this run as one ("read the copy first").
+    const carried = last && !["copy", "brand", "design", "redesign"].includes(last.kind) ? last.kind : undefined;
+    kind = (context.kind ?? carried ?? "general") as MissionKind;
     realGoal = project === "global" ? "Find the most valuable open work and do it" : `Keep ${project} moving: work its opportunity list from the top (last job: ${last?.goal ?? "none yet"})`;
     if (!modes.includes("loop")) modes.push("loop");
   } else {
