@@ -345,6 +345,28 @@ export function fixVoice(text: string): { text: string; fixed: boolean } {
 /** A one-word go-ahead or git verb: it continues the conversation, so it is read from the last job, never asked about. */
 export const SHORT_REPLY = /^(?:(?:ok(?:ay)?|yes|yeah|yep|sure|tact|now|please|and|so|then)[\s,.!]*)*(yes|yeah|yep|yup|ok(?:ay)?|sure|do it|go ahead|approved?|sounds good|push(?: it)?|ship it|deploy(?: it)?|merge(?: it)?|commit(?: it)?)[\s.!]*$/;
 
+const SHORT_WORDS = ["push", "yes", "yeah", "sure", "okay", "ship", "deploy", "merge", "commit", "approve", "approved"];
+
+/** One typed word with its letters swapped or one letter off ("puhs", "psuh", "yse") read as the word meant. */
+function fixShortTypo(text: string): string {
+  const word = text.trim().replace(/[.!]+$/, "");
+  if (!/^[a-z]{3,8}$/.test(word) || SHORT_REPLY.test(word)) return text;
+  const sorted = (w: string) => [...w].sort().join("");
+  const oneOff = (a: string, b: string) => {
+    if (Math.abs(a.length - b.length) > 1 || a.length < 4) return false;
+    let i = 0;
+    while (i < a.length && a[i] === b[i]) i++;
+    return a.slice(i + 1) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i) || a.slice(i) === b.slice(i + 1);
+  };
+  return SHORT_WORDS.find((known) => sorted(known) === sorted(word) || oneOff(word, known)) ?? text;
+}
+
+/** The go-ahead or git word a short reply means, typos included, or null. */
+export function shortReplyOf(text: string): string | null {
+  const match = SHORT_REPLY.exec(fixShortTypo(text.trim().toLowerCase()));
+  return match ? match[1] : null;
+}
+
 const AGAIN = /^(?:(?:ok(?:ay)?|now|please|tact|just|and)\s+)*(?:do (?:it|that|this|the last one) again|again|same again|one more time|repeat (?:it|that|the last one|the last job))(?:\s+(?:please|now|tact))*$/;
 
 /** How people lead into an ask without starting on the verb: "we're going to move…", "let's fix…", "to improve…". */
@@ -580,10 +602,10 @@ export function intake(request: string, context: IntakeContext): Contract {
     kind = (context.kind ?? last?.kind ?? "general") as MissionKind;
     realGoal = last ? `Again: ${last.goal}` : "Run the last job again";
     assumptions.push(last ? `"again": the last job, "${last.goal}".` : `"again": no earlier job found.`);
-  } else if (SHORT_REPLY.test(plain) && !BARE_LOOP.test(plain)) {
+  } else if (shortReplyOf(plain) && !BARE_LOOP.test(plain)) {
     const last = context.runs.find((run) => (project === "global" || run.scope === project) && !isCheckIn(run.goal) && !SHORT_REPLY.test(run.goal.toLowerCase()) && !BARE_LOOP.test(run.goal.toLowerCase()));
     if (last && project === "global" && last.scope !== "global") project = last.scope;
-    const word = (SHORT_REPLY.exec(plain) ?? ["", "yes"])[1];
+    const word = shortReplyOf(plain) ?? "yes";
     const git = /^(push|ship|deploy|merge|commit)/.test(word);
     continues = { goal: last?.goal ?? "the last job", kind: last?.kind ?? "general" };
     kind = (context.kind ?? "general") as MissionKind;
