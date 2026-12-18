@@ -302,7 +302,8 @@ export function templateTitle(ref: TemplateRef): string {
 /** The audit goal each page kind is judged against. */
 /** Which audit checks apply to a template: a blog is graded as an article, not as a landing page. */
 export function auditKind(kind: PageKind): "landing" | "article" | "docs" | "app" {
-  if (kind === "blog" || kind === "changelog") return "article";
+  // A thank-you page follows the signup: nothing is being sold, so proof and a hero CTA do not apply.
+  if (kind === "blog" || kind === "changelog" || kind === "thank_you") return "article";
   if (kind === "docs") return "docs";
   if (kind === "dashboard" || kind === "checkout") return "app";
   return "landing";

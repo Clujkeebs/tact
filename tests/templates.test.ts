@@ -36,6 +36,13 @@ describe("template catalogue", () => {
     expect(readFileSync(join(process.cwd(), "src/data/templates.generated.json"), "utf8")).toContain(`"published":${fresh.length}`);
   }, 120_000);
 
+  it("grades thank-you pages as the post-signup pages they are: every one is an A", () => {
+    const thanks = index.templates.filter((t: { slug: string }) => t.slug.startsWith("thank-you--"));
+    expect(thanks.length).toBeGreaterThan(0);
+    expect(thanks.filter((t: { grade: string }) => t.grade !== "A").map((t: { slug: string }) => t.slug)).toEqual([]);
+    expect(auditKind("thank_you")).toBe("article");
+  });
+
   it("keeps readable text in every template's palette", () => {
     for (const ref of allTemplateRefs()) {
       const roles = buildTemplate(ref).style.roles;
