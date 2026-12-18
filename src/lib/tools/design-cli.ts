@@ -1,10 +1,13 @@
+import { completionsFor, readmeFor, starterFor, type CliSpec } from "./cli-extras";
 import { DesignCliInput, type DesignCliOutput } from "./schemas-cli";
 
 /**
  * design_cli: a spec for a command-line tool, terminal app or prompt wizard,
  * the terminal counterpart of design_page. Deterministic: the same input gives
- * the same spec. Tact writes no code here; the agent builds from the spec and
- * can send what its CLI printed back in `output_sample` to be graded.
+ * the same spec. With `extras` it also hands over a runnable starter file (node,
+ * python), shell completions and a README Usage section, all built from the
+ * same grammar; the agent fills in the commands and can send what its CLI
+ * printed back in `output_sample` to be graded.
  */
 
 const WIDTH = 80;
@@ -394,6 +397,16 @@ export function designCli(raw: DesignCliInput): DesignCliOutput {
     ...(input.kind === "tui" ? [{ need: "Full-screen app", ...lib.tui }] : []),
   ];
 
+  const spec: CliSpec = {
+    name: input.name,
+    purpose: input.purpose,
+    help: helpScreen(input, grammar),
+    commands: grammar.commands.map((c) => ({ path: c.usage.split(" ").slice(1), summary: c.summary })),
+    flags: global_flags,
+    exitCodes: grammar.exit_codes,
+  };
+  const extras = new Set(input.extras);
+
   return {
     name: input.name,
     kind: input.kind,
@@ -407,8 +420,13 @@ export function designCli(raw: DesignCliInput): DesignCliOutput {
     libraries,
     gates: GATES.map((g) => ({ ...g, check: g.check.replace(/<name>/g, input.name) })),
     review: input.output_sample ? review(input.output_sample) : null,
+    ...(extras.has("starter") ? { starter: starterFor(spec, input.language) } : {}),
+    ...(extras.has("completions") ? { completions: completionsFor(spec) } : {}),
+    ...(extras.has("readme") ? { readme: readmeFor(spec) } : {}),
     next: input.output_sample
       ? "Apply each failing review fix, run the command again and send its output back in output_sample until review.passes is true."
-      : "Build the commands in grammar with the libraries listed, match the previews, then run each gate's check and send real output back in output_sample to be graded.",
+      : extras.has("starter") && starterFor(spec, input.language)
+        ? "Save starter.code as starter.file and run it: help, flags, colour and exit codes already work. Fill in each handler, add the completions, then run each gate's check and send real output back in output_sample to be graded."
+        : "Build the commands in grammar with the libraries listed, match the previews, then run each gate's check and send real output back in output_sample to be graded.",
   };
 }

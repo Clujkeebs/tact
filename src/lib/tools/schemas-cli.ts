@@ -39,6 +39,10 @@ export const DesignCliShape = {
     .max(20_000)
     .optional()
     .describe("Text your CLI printed (help, an error, a run). Tact reviews it against the gates and returns `review`"),
+  extras: z
+    .array(z.enum(["starter", "completions", "readme"]))
+    .default(["starter", "completions", "readme"])
+    .describe("Files to build from the spec: starter (a runnable file with no dependencies, node or python), completions (bash, zsh, fish) and readme (a Usage section). Pass [] for the spec alone"),
 };
 export const DesignCliInput = z.object(DesignCliShape);
 export type DesignCliInput = z.input<typeof DesignCliInput>;
@@ -73,6 +77,13 @@ export const DesignCliOutput = z.object({
       results: z.array(z.object({ id: z.string(), pass: z.boolean(), detail: z.string(), fix: z.string().nullable() })),
     })
     .nullable(),
+  starter: z
+    .object({ language: z.string(), file: z.string(), run: z.string(), code: z.string() })
+    .nullable()
+    .optional()
+    .describe("A runnable starter file. null when the language has no starter yet (go, rust)"),
+  completions: z.object({ bash: z.string(), zsh: z.string(), fish: z.string(), install: z.array(z.string()) }).optional(),
+  readme: z.string().optional(),
   next: z.string(),
 });
 export type DesignCliOutput = z.infer<typeof DesignCliOutput>;

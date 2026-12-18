@@ -73,7 +73,7 @@ const TOOL_META = {
     blurb: "Social and ad images at each placement's exact size, with safe zones and copy length checks.",
   },
   design_cli: {
-    blurb: "A spec for a command-line tool or terminal app: commands, flags, colour, rendered help and error screens, and a grade for what it prints.",
+    blurb: "A spec for a command-line tool or terminal app, a runnable starter file, tab completion for bash, zsh and fish, a README Usage section, and a grade for what it prints.",
   },
 } satisfies Record<ToolName, { blurb: string }>;
 
