@@ -17,7 +17,7 @@ Tick an item with [x] when it is done. `finish` returns new lines here when a ru
 ## Agent work
 - [x] Go starter in design_cli (stdlib only, compiled in a test)
 - [x] Rust starter in design_cli (cargo is available; same shape as the go starter)
-- [ ] Run the fish completion in a test (fish is not installed here)
+- [x] Run the fish completion in a test (parses with fish --no-execute and completes the right words; skips where fish is absent)
 - [x] Context across apps and CLIs: start returns a handoff when another client left work open on the project (memory, rules and checkpoints were already shared per account)
 - [x] Permission modes in start: plan only, ask first, full auto (said in the request)
 - [ ] Redesign the template library ("designs and templates are still bad")
