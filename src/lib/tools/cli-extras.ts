@@ -32,7 +32,7 @@ export interface CliSpec {
   exitCodes: { code: number; means: string }[];
 }
 
-export const STARTER_LANGUAGES = ["node", "python"] as const;
+export const STARTER_LANGUAGES = ["node", "python", "go"] as const;
 export type StarterLanguage = (typeof STARTER_LANGUAGES)[number];
 
 /** Long and short names from "-q, --quiet". */
@@ -266,9 +266,219 @@ if __name__ == "__main__":
 `;
 }
 
+function goStarter(spec: CliSpec): string {
+  const commands = spec.commands.map((c) => `\t{${js(c.path.join(" "))}, ${js(c.summary)}},`).join("\n");
+  const flags = spec.flags.map((f) => flagNames(f.flag)).map((f) => `\t{${js(f.long)}, ${js(f.short ?? "")}},`).join("\n");
+  return `// Starter from Tact design_cli. Standard library only: Go 1.18 or newer.
+// Fill in each handler; everything around them (help, flags, colour, exit codes) already follows the spec.
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/signal"
+	"sort"
+	"strings"
+)
+
+const name = ${js(spec.name)}
+const version = "0.1.0"
+const help = ${js(spec.help)}
+
+type command struct{ path, summary string }
+type flag struct{ long, short string }
+
+var commands = []command{
+${commands}
+}
+
+var flags = []flag{
+${flags}
+}
+
+type failure struct {
+	message, fix string
+	code         int
+}
+
+func (f *failure) Error() string { return f.message }
+
+func notBuilt(cmd string) func([]string, map[string]bool) (string, error) {
+	return func([]string, map[string]bool) (string, error) {
+		return "", &failure{fmt.Sprintf("'%s %s' is not built yet.", name, cmd), "Write it in handlers in " + os.Args[0] + ".", 1}
+	}
+}
+
+// One handler per command. Return a string to print it (as JSON with --json); return a *failure for an expected error.
+var handlers = map[string]func([]string, map[string]bool) (string, error){}
+
+func paint(on bool, code, text string) string {
+	if !on {
+		return text
+	}
+	return "\x1b[" + code + "m" + text + "\x1b[0m"
+}
+
+func distance(a, b string) int {
+	x, y := []rune(a), []rune(b)
+	row := make([]int, len(y)+1)
+	for j := range row {
+		row[j] = j
+	}
+	for i := 1; i <= len(x); i++ {
+		prev := row[0]
+		row[0] = i
+		for j := 1; j <= len(y); j++ {
+			cost := 1
+			if x[i-1] == y[j-1] {
+				cost = 0
+			}
+			next := min(row[j]+1, min(row[j-1]+1, prev+cost))
+			prev, row[j] = row[j], next
+		}
+	}
+	return row[len(y)]
+}
+
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
+
+func closest(word string) string {
+	type ranked struct {
+		d int
+		c string
+	}
+	var all []ranked
+	for _, c := range commands {
+		all = append(all, ranked{distance(word, c.path), c.path})
+	}
+	sort.Slice(all, func(i, j int) bool { return all[i].d < all[j].d })
+	limit := len(word) / 3
+	if limit < 2 {
+		limit = 2
+	}
+	if len(all) > 0 && all[0].d <= limit {
+		return all[0].c
+	}
+	return ""
+}
+
+func main() {
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt)
+	go func() { <-sig; os.Exit(130) }()
+
+	for _, c := range commands {
+		handlers[c.path] = notBuilt(c.path)
+	}
+	options := map[string]bool{}
+	var words []string
+	unknown := ""
+	for _, arg := range os.Args[1:] {
+		if arg == "--" {
+			continue
+		}
+		if !strings.HasPrefix(arg, "-") || arg == "-" {
+			words = append(words, arg)
+			continue
+		}
+		found := ""
+		for _, f := range flags {
+			if (strings.HasPrefix(arg, "--") && f.long == arg[2:]) || (!strings.HasPrefix(arg, "--") && f.short != "" && f.short == arg[1:]) {
+				found = f.long
+			}
+		}
+		if found != "" {
+			options[found] = true
+		} else if unknown == "" {
+			unknown = arg
+		}
+	}
+	color := !options["no-color"] && os.Getenv("NO_COLOR") == ""
+	if color && os.Getenv("FORCE_COLOR") == "" {
+		info, err := os.Stdout.Stat()
+		color = err == nil && info.Mode()&os.ModeCharDevice != 0
+	}
+
+	fail := func(err error) {
+		f, ok := err.(*failure)
+		if !ok {
+			f = &failure{err.Error(), "Run again with --debug to see where it failed.", 1}
+		}
+		if options["json"] {
+			out, _ := json.Marshal(map[string]any{"ok": false, "error": f.message, "fix": f.fix})
+			fmt.Println(string(out))
+		} else {
+			fmt.Fprintln(os.Stderr, paint(color, "31", "✗")+" "+f.message)
+			if f.fix != "" {
+				fmt.Fprintln(os.Stderr, "  "+f.fix)
+			}
+		}
+		os.Exit(f.code)
+	}
+
+	if unknown != "" {
+		fail(&failure{fmt.Sprintf("Unknown flag '%s'.", unknown), fmt.Sprintf("Run '%s --help' to see the flags.", name), 2})
+	}
+	if options["version"] {
+		fmt.Println(version)
+		return
+	}
+	known := map[string]string{}
+	for _, c := range commands {
+		known[c.path] = c.summary
+	}
+	if options["help"] || len(words) == 0 || (words[0] == "help" && known["help"] == "") {
+		fmt.Println(help)
+		return
+	}
+	cmd := ""
+	for _, n := range []int{2, 1} {
+		if len(words) >= n {
+			if _, ok := known[strings.Join(words[:n], " ")]; ok {
+				cmd = strings.Join(words[:n], " ")
+				break
+			}
+		}
+	}
+	if cmd == "" {
+		two := strings.Join(words[:min(2, len(words))], " ")
+		guess := closest(two)
+		if guess == "" {
+			guess = closest(words[0])
+		}
+		fix := fmt.Sprintf("Run '%s --help' to see the commands.", name)
+		if guess != "" {
+			fix = fmt.Sprintf("Did you mean '%s %s'?", name, guess)
+		}
+		fail(&failure{fmt.Sprintf("Unknown command '%s'.", strings.Join(words, " ")), fix, 2})
+	}
+	result, err := handlers[cmd](words[len(strings.Fields(cmd)):], options)
+	if err != nil {
+		fail(err)
+	}
+	if options["json"] {
+		out, _ := json.Marshal(map[string]any{"ok": true, "command": cmd, "result": result})
+		fmt.Println(string(out))
+	} else if !options["quiet"] {
+		if result == "" {
+			result = known[cmd]
+		}
+		fmt.Println(paint(color, "32", "✓") + " " + result)
+	}
+}
+`;
+}
+
 export function starterFor(spec: CliSpec, language: string): { language: StarterLanguage; file: string; run: string; code: string } | null {
   if (language === "node") return { language, file: `${spec.name}.mjs`, run: `node ${spec.name}.mjs --help`, code: nodeStarter(spec) };
   if (language === "python") return { language, file: `${spec.name}.py`, run: `python3 ${spec.name}.py --help`, code: pythonStarter(spec) };
+  if (language === "go") return { language, file: `${spec.name}.go`, run: `go run ${spec.name}.go --help`, code: goStarter(spec) };
   return null;
 }
 

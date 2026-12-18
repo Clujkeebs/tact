@@ -15,7 +15,8 @@ Tick an item with [x] when it is done. `finish` returns new lines here when a ru
 - [ ] Tell Tact what "grokbot" is (a link is enough): nothing verifiable was found, so it was not built from
 
 ## Agent work
-- [ ] Starters for go and rust in design_cli (needs a go and rust toolchain in CI so the generated files can be run)
+- [x] Go starter in design_cli (stdlib only, compiled in a test)
+- [ ] Rust starter in design_cli (cargo is available; same shape as the go starter)
 - [ ] Run the fish completion in a test (fish is not installed here)
 - [x] Context across apps and CLIs: start returns a handoff when another client left work open on the project (memory, rules and checkpoints were already shared per account)
 - [x] Permission modes in start: plan only, ask first, full auto (said in the request)

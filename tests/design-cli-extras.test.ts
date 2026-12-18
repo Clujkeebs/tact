@@ -117,18 +117,57 @@ describe("design_cli completions", () => {
   });
 });
 
+describe.skipIf(spawnSync("go", ["version"]).status !== 0)("design_cli starter (go)", () => {
+  const spec = designCli({ name: "shipit", purpose: 'Ship apps; "quotes", `ticks` and ${not code}', kind: "cli", language: "go", commands: ["deploy the app", "roll back a release", "list releases"] });
+  const starter = spec.starter!;
+  const gdir = mkdtempSync(join(tmpdir(), "tact-go-"));
+  const file = join(gdir, starter.file);
+  writeFileSync(file, starter.code);
+  const bin = join(gdir, "shipit");
+  const build = spawnSync("go", ["build", "-o", bin, file], { encoding: "utf8", cwd: gdir, env: { ...process.env, GO111MODULE: "off", GOFLAGS: "" } });
+  const go = (args: string[], env: Record<string, string> = {}) => {
+    const r = spawnSync(bin, args, { encoding: "utf8", env: { ...process.env, NO_COLOR: "", FORCE_COLOR: "", ...env } });
+    return { code: r.status, out: r.stdout, err: r.stderr };
+  };
+
+  it("compiles with the standard library alone", () => {
+    expect(build.stderr).toBe("");
+    expect(build.status).toBe(0);
+    expect(starter.run).toBe("go run shipit.go --help");
+  });
+
+  it("prints the designed help and version, a typo exits 2 with a did-you-mean", () => {
+    expect(go(["--help"]).out.trim()).toBe(spec.previews[0]!.text.trim());
+    expect(go(["--version"]).out.trim()).toBe("0.1.0");
+    const typo = go(["deploi"]);
+    expect(typo.code).toBe(2);
+    expect(typo.err).toContain("Did you mean 'shipit deploy'?");
+    expect(go(["deploy", "--nope"]).code).toBe(2);
+  });
+
+  it("an unbuilt command fails with a fix line; --json and colour rules hold", () => {
+    const stub = go(["deploy"]);
+    expect(stub.code).toBe(1);
+    expect(stub.err).toContain("✗ 'shipit deploy' is not built yet.\n  Write it in handlers");
+    expect(JSON.parse(go(["rollback", "--json"]).out)).toMatchObject({ ok: false, error: "'shipit rollback' is not built yet." });
+    expect(stub.err).not.toContain("\x1b[");
+    expect(go(["deploy"], { FORCE_COLOR: "1" }).err).toContain("\x1b[31m");
+    expect(go(["deploy", "--no-color"], { FORCE_COLOR: "1" }).err).not.toContain("\x1b[");
+  });
+});
+
 describe("design_cli extras switches", () => {
   it("readme lists every command and exit code", () => {
     expect(verbFirst.readme).toContain("| `shipit rollback` | Roll back a release |");
     expect(verbFirst.readme).toContain("| 2 | Bad usage: unknown command, flag or argument |");
   });
 
-  it("extras [] gives the spec alone; go and rust get no starter yet", () => {
+  it("extras [] gives the spec alone; rust gets no starter yet", () => {
     const bare = designCli({ name: "shipit", purpose: "Ship apps", kind: "cli", commands: ["deploy the app"], extras: [] });
     expect(bare.starter).toBeUndefined();
     expect(bare.completions).toBeUndefined();
     expect(bare.readme).toBeUndefined();
-    const go = designCli({ name: "shipit", purpose: "Ship apps", kind: "cli", language: "go", commands: ["deploy the app"] });
+    const go = designCli({ name: "shipit", purpose: "Ship apps", kind: "cli", language: "rust", commands: ["deploy the app"] });
     expect(go.starter).toBeNull();
     expect(go.completions?.bash).toContain("complete -F _shipit shipit");
   });
