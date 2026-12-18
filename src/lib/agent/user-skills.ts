@@ -295,18 +295,21 @@ export function searchAllSkills(query: string, options: SearchAllOptions = {}): 
         }));
 
   const own: RankedAnySkill[] = [];
+  // Inside a project its own name says nothing: "a post for tact" must not match every skill titled "tact".
+  const scopeWords = new Set(options.scope && options.scope !== "global" ? tokens(options.scope.replace(/[-_./]+/g, " ")) : []);
+  const ownTerms = terms.filter((term) => !scopeWords.has(term));
   if (!options.category || options.category === "yours") {
     for (const skill of options.userSkills ?? []) {
       if (options.scope && skill.scope !== "global" && skill.scope !== options.scope) continue;
       const title = tokens(skill.title);
       const body = tokens(`${skill.when} ${skill.steps.join(" ")} ${skill.tools.join(" ")} ${skill.id}`);
       let score = 0;
-      for (const term of terms) {
+      for (const term of ownTerms) {
         if (title.includes(term)) score += 3;
         else if (title.some((word) => word.startsWith(term) || term.startsWith(word))) score += 2;
         if (body.includes(term)) score += 1;
       }
-      if (terms.length > 0 && score === 0) continue;
+      if (ownTerms.length > 0 && score === 0) continue;
       // With nothing to match, the user's own skills still lead the list.
       if (terms.length === 0) score = 1;
       const rate = successRate(ownStats(skill));

@@ -369,3 +369,15 @@ describe("dogfood 3: 'give me a post about the launch'", () => {
     expect(intake("improve tact", { project: "tact", memories, runs: [], now: NOW }).success_metric).toMatch(/defects/);
   });
 });
+
+describe("dogfood 4: the project's name does not pick a skill", () => {
+  it("'a post for tact' does not lead with a skill titled for improving Tact", async () => {
+    const s = await fresh();
+    const { saveSkill } = await import("../src/lib/agent/user-skills");
+    await saveSkill(s, "u", "builder", { title: "Dogfood Tact on the user's own prompt", when: "The user asks to use Tact to improve Tact", steps: ["Run start on the prompt"], check: "0 defects", scope: "tact" }, options);
+    const started = await startRun(s, "u", "builder", { request: "Give me a post for tact talking about the launch and whatnot", project: "tact" }, options);
+    expect(started.use.skills.map((skill) => skill.id)).not.toContain("my.dogfood-tact-on-the-user-s-own-prompt");
+    const again = await startRun(s, "u", "builder", { request: "dogfood tact on my prompt", project: "tact" }, options);
+    expect(again.use.skills[0]?.id).toBe("my.dogfood-tact-on-the-user-s-own-prompt");
+  });
+});
