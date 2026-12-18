@@ -1,3 +1,4 @@
+import { TACT_IS } from "./tact-identity";
 /**
  * Post-signup activation.
  *
@@ -140,8 +141,7 @@ export function buildActivationSnippets(input: ActivationSnippetInput): Activati
     null,
     2,
   );
-  const freebuffRules =
-    "Use the Tact MCP server on every task: call tact__start first with my request exactly as written, follow what it returns, and call tact__finish when the task is done, stopped or failed.";
+  const freebuffRules = `${TACT_IS} Use it on every task: call tact__start first with my request exactly as written, follow what it returns, and call tact__finish when the task is done, stopped or failed.`;
 
   // Codex reads the token from an environment variable by name. A key created
   // on this page is written as a static header instead, so the copy works as pasted.

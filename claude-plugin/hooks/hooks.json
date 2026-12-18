@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo \"Tact manages this agent. Every task starts with mcp__plugin_tact_tact__start and ends with mcp__plugin_tact_tact__finish. After a compaction, call start again for the current task to get the rules back. If Tact has no setup for this client yet, run the tact:setup skill once.\""
+            "command": "echo \"Tact (the tact MCP server, tactmcp.com, not the word tact) manages this agent: it hands you the rules, skills and past lessons of this user. Every task starts with mcp__plugin_tact_tact__start and ends with mcp__plugin_tact_tact__finish. After a compaction, call start again for the current task to get the rules back. If Tact has no setup for this client yet, run the tact:setup skill once.\""
           }
         ]
       }

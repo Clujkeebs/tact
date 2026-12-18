@@ -1,3 +1,4 @@
+import { TACT_IS } from "../tact-identity";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { formatUsd } from "../format";
@@ -884,6 +885,7 @@ export function exportRules(rawInput: ExportRulesInput, memories: Memory[]) {
   const body = [
     "# Working agreement\n",
     "Managed by Tact MCP from what it has learned about this user. Regenerate with the export_rules tool; edit freely.\n",
+    `${TACT_IS}\n`,
     `## How to work\n\n${WORKING_AGREEMENT.map((line) => `- ${line}`).join("\n")}\n`,
     ruleSection("Rules", of("rule")),
     ruleSection("Permissions", of("permission")),
@@ -971,7 +973,7 @@ export const CLAUDE_CODE_HOOKS = {
           {
             type: "command",
             command:
-              'echo "Tact: this project uses the Tact MCP server. Every task starts with its start tool and ends with its finish tool. After a compaction, call start again to get the rules back."',
+              'echo "Tact: this project uses the Tact MCP server (tactmcp.com), an agent manager, not the word tact. Every task starts with its start tool and ends with its finish tool. After a compaction, call start again to get the rules back."',
           },
         ],
       },

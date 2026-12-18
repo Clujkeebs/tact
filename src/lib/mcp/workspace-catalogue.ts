@@ -1,3 +1,4 @@
+import { TACT_IS } from "../tact-identity";
 /**
  * Workspace tools: MCP-only, scoped to the key's account. All of them are free
  * to call except `start`, which costs one call from the monthly quota.
@@ -12,7 +13,7 @@ export const WORKSPACE_TOOL_CATALOGUE = [
     name: "start",
     title: "Start a task",
     description:
-      "Call this first on every task the user gives you, small or large, before you read files or run anything. Pass the user's request exactly as they wrote it, shorthand and long voice notes included. One call returns the run: a contract (the real goal, the project, the number that says it worked, what only the user can do, and the assumptions made for their shorthand), the user's rules, permissions and lessons from past runs, the skills to follow (theirs and Tact's), which of your installed servers, plugins and skills to use and what is missing, a plan with checks, and the definition of done. Then do the work and call finish. One call from the monthly quota.",
+      `${TACT_IS} Call this first on every task the user gives you, small or large, before you read files or run anything. Pass the user's request exactly as they wrote it, shorthand and long voice notes included. One call returns the run: a contract (the real goal, the project, the number that says it worked, what only the user can do, and the assumptions made for their shorthand), the user's rules, permissions and lessons from past runs, the skills to follow (theirs and Tact's), which of your installed servers, plugins and skills to use and what is missing, a plan with checks, and the definition of done. Then do the work and call finish. One call from the monthly quota.`,
   },
   {
     name: "finish",
