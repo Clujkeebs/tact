@@ -4,6 +4,7 @@ import type { Plan } from "../types";
 import { auditPage } from "./audit-page";
 import { chooseImages } from "./choose-images";
 import { designCli } from "./design-cli";
+import { mapCode, MapCodeInput, MapCodeOutput, MapCodeShape } from "./map-code";
 import { designLogo } from "./design-logo";
 import { designPage } from "./design-page";
 import { makeCreatives } from "./make-creatives";
@@ -64,6 +65,7 @@ export const TOOL_NAMES = [
   "design_logo",
   "make_creatives",
   "design_cli",
+  "map_code",
 ] as const;
 
 export type ToolName = (typeof TOOL_NAMES)[number];
@@ -441,6 +443,22 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
     rateCost: 1,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     run: async (input) => ({ output: designCli(DesignCliInput.parse(input)), tokensIn: 0, tokensOut: 0, model: null }),
+  },
+  map_code: {
+    name: "map_code",
+    title: "Map a codebase so the agent stops rereading it",
+    description:
+      "A map of the user's codebase that you read instead of opening files one by one, like Graphify, built on the user's own machine: Tact never sees the code. Returns `code`, one script with no dependencies (Node 18+) to save at .tact/codemap.mjs. Running it writes .tact/CODEMAP.md (the files everything depends on, folders, outside packages, and what each file defines) and .tact/codemap.json (every file's imports and names), and prints how many tokens the map costs against reading every file. Then ask it instead of searching: `find <word>` (files and names), `uses <file or name>` (who imports it, every line that mentions it), `deps <file>`, `impact <file>` (everything that depends on it and the tests to run). Rebuilds only reread changed files. Reads JS/TS (with tsconfig path aliases), Python, Go, Rust, SQL and Markdown, and names in most other languages. Pass `question` to get the commands that answer it. Call it once per project, then follow `rules`.",
+    inputSchema: MapCodeInput,
+    inputShape: MapCodeShape,
+    outputSchema: MapCodeOutput,
+    cacheTtlSeconds: CACHE_TTL_SECONDS.map_code,
+    engine: "deterministic",
+    examples: [{ question: "where is login handled" }],
+    planGate: { unlimitedFor: [] },
+    rateCost: 1,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (input) => ({ output: mapCode(MapCodeInput.parse(input)), tokensIn: 0, tokensOut: 0, model: null }),
   },
 };
 

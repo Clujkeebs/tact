@@ -72,6 +72,9 @@ const TOOL_META = {
   make_creatives: {
     blurb: "Social and ad images at each placement's exact size, with safe zones and copy length checks.",
   },
+  map_code: {
+    blurb: "A map of your codebase, built on your machine, that your agent reads instead of rereading every file: who uses what, and what a change can break.",
+  },
   design_cli: {
     blurb: "A spec for a command-line tool or terminal app, a runnable starter file, tab completion for bash, zsh and fish, a README Usage section, and a grade for what it prints.",
   },
