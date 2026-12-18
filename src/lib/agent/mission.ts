@@ -853,6 +853,8 @@ const KIND_KEYWORDS: KindRule[] = [
   // An outcome to reach, not a thing to build: research, consensus, rules, access, run small, review and loop.
   { kind: "goal", when: /\b(trad(e|ing) (crypto|stocks?|memecoins?|meme coins?|options|forex|for me)|(crypto|memecoin|meme coin|stock|options|forex) trading|make (me )?money|earn (me )?(money|\$?\d)|(get|reach|hit) (\d[\d,k]*|my first \d*) ?(\w+ )?(users|customers|followers|subscribers|sales|signups|dollars|\$)|grow (it|my \w+|the \w+) to \d|passive income|side income)\b/, unless: PAGE_WORDS },
   // "I need marketing done", "promote it", "get users": the marketing plan (access, positioning, content, one-yes publish, measure), unless a page is being built.
+  // "Give me a post about the launch" asks for words to post, not for the launch itself.
+  { kind: "marketing", when: /\b(write|give me|draft|make|need)\b[^.]{0,30}\b(post|tweet|thread|announcement|caption|newsletter)s?\b|\b(tweet|x post|linkedin post|social post)s?\b/ },
   { kind: "marketing", when: /\b(marketing|market (it|this)|promot(e|es|ing|ion)|get (users|customers|signups|the word out)|grow (the )?(audience|user base)|go viral)\b/, unless: PAGE_WORDS },
   { kind: "launch", when: /\b(launch|go live|ship it)\b/ },
   { kind: "bugfix", when: BUG_SOFT, unless: DESIGN_WORDS },

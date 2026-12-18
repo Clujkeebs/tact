@@ -352,3 +352,20 @@ describe("dogfood 2: 'let's try again', a yes, and asks joined by commas", () =>
     expect(facts).not.toContain("2026-12-19");
   });
 });
+
+describe("dogfood 3: 'give me a post about the launch'", () => {
+  it("is a writing job: marketing kind, no launch checklist, no project key number", async () => {
+    const s = await fresh();
+    await remember(s, "u", "builder", { kind: "fact", text: "Key number: Tact defects on the user's prompt, live = 0", scope: "tact" }, { source: "agent", now: NOW, appUrl: "https://tact.dev" });
+    const started = await startRun(s, "u", "builder", { request: "Give me a post for tact talking about the launch and whatnot", project: "tact" }, options);
+    expect(started.understood.kind).toBe("marketing");
+    expect(started.contract.success_metric).not.toMatch(/defects/);
+    expect(JSON.stringify(started.plan)).not.toMatch(/launch checklist|audit_page/);
+    expect(started.use.missing.map((need) => need.capability)).not.toContain("browser");
+  });
+
+  it("still keeps the key number for making the project better", () => {
+    const memories = [{ id: "k", kind: "fact" as const, text: "Key number: Tact defects on the user's prompt, live = 0", scope: "tact", source: "agent" as const, created_at: NOW.toISOString() }];
+    expect(intake("improve tact", { project: "tact", memories, runs: [], now: NOW }).success_metric).toMatch(/defects/);
+  });
+});

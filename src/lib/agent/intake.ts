@@ -121,7 +121,8 @@ const ONLY_USER = [
 ];
 
 function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean, saved: { name: string; value?: string }[], project?: string): { metric: string; assumed?: string } {
-  if (saved[0]) return { metric: `${saved[0].name}${saved[0].value ? ` (now ${saved[0].value})` : ""}` };
+  // A project's key number is the bar for making it better, not for every job there ("write a post").
+  if (saved[0] && (kind === "improve" || kind === "goal" || modes.includes("optimize") || modes.includes("loop"))) return { metric: `${saved[0].name}${saved[0].value ? ` (now ${saved[0].value})` : ""}` };
   if (modes.includes("optimize") && /\b(convert\w*|conversion|subscribe\w*|signups?)\b/.test(text)) {
     return { metric: "visit-to-signup conversion rate", assumed: "Metric: visit-to-signup conversion rate; measure it first, set up tracking if none." };
   }
