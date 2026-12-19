@@ -246,7 +246,9 @@ const NEXT_FRAMEWORK = /\bnext\s*\.?\s*js\b|\bnextjs\b|\bnext\s+(app|apps|config
 function queryTerms(query: string): QueryTerm[] {
   const framework = NEXT_FRAMEWORK.test(query);
   // "list it on product hunt" is a launch, not a list on screen.
-  const listed = query.replace(/\b(?:get |be )?list(?:ed|ing)?\s+(?:it\s+|tact\s+|us\s+|this\s+)?(?:on|in)\b/gi, "launch directory submit");
+  // "not saving context" is about keeping things, not daylight saving time.
+  const saved = /\bdaylight\b/i.test(query) ? query : query.replace(/\bsaving\b/gi, "save");
+  const listed = saved.replace(/\b(?:get |be )?list(?:ed|ing)?\s+(?:it\s+|tact\s+|us\s+|this\s+)?(?:on|in)\b/gi, "launch directory submit");
   const base = tokens(listed.replace(/\bnextjs\b/gi, "next js")).filter((term) => !IGNORED.has(term) && (framework || term !== "next"));
   const weights = new Map<string, number>();
   for (const term of base) weights.set(term, GENERIC.has(term) ? 0.3 : 1);

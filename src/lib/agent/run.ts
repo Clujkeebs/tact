@@ -528,11 +528,19 @@ function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = [], p
   for (const memory of inScope) if (memory.kind === "design") take(memory, "design");
   // Lessons that came before verified runs go first; the rest keep their order.
   const rest = inScope
-    .filter((memory) => !taken.has(memory.id) && !isStandingOrder(memory) && memory.kind !== "design")
+    // A lesson fixed for good in the code is history, not a warning: recall still finds it.
+    .filter((memory) => !taken.has(memory.id) && !isStandingOrder(memory) && memory.kind !== "design" && !(memory.kind === "lesson" && memory.resolved_at))
     .map((memory, index) => ({ memory, index }))
     .sort((a, b) => (a.memory.kind === "lesson" && b.memory.kind === "lesson" ? lessonRate(b.memory) - lessonRate(a.memory) : 0) || a.index - b.index)
     .map(({ memory }) => memory);
-  if (query) for (const memory of rankMemories(rest, query, KNOW_MAX)) take(memory, GROUP_OF[memory.kind]);
+  // Old lessons must not crowd out what the user said: at most a few, the best matches.
+  let lessonsLeft = 3;
+  if (query) {
+    for (const memory of rankMemories(rest, query, KNOW_MAX)) {
+      if (memory.kind === "lesson" && lessonsLeft-- <= 0) continue;
+      take(memory, GROUP_OF[memory.kind]);
+    }
+  }
   for (const { kind, most } of FILL) {
     // A fact that matched nothing comes in only from this project: a global fact about another app is noise here.
     const fits = (entry: Memory) => entry.kind === kind && !taken.has(entry.id) && (kind !== "fact" || project === "global" || entry.scope === project);
@@ -1091,7 +1099,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     check: skill.check,
   }));
   // Improving a product with no page in sight is code work: route it like a feature, not a page.
-  const route = routeForGoal(inventory, input.client, topic, skillKind, now);
+  const route = routeForGoal(inventory, input.client, topic, skillKind, now, scope);
 
   const wantsJob = sizeOf(request, kind, input.depth) === "job" || (measured && input.depth !== "quick");
   const mission = wantsJob && !contract.continues ? openMission(goal, kind, { ...stats, ...accountStats }, scope, measured) : null;
@@ -1165,8 +1173,11 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       ? `The last ${kind} run here ${lastAlike.outcome === "failed" ? "failed" : "was left partial"}: ${lastAlike.summary}`
       : "";
 
+  // A saved job the request names by name ("wingman is doing terrible") is loaded first, not guessed at.
+  const namedJobs = checkpoints.filter((entry) => entry.name.length >= 3 && new RegExp(`\\b${entry.name.replace(/[^a-z0-9]+/gi, "[\\s_-]?")}\\b`, "i").test(input.request));
   const brief = clip(
     [
+      namedJobs.length > 0 ? `First: call load_checkpoint with ${namedJobs.map((entry) => `"${entry.name}"`).join(" and ")}: the request names that saved job, so read where it stopped before you touch it.` : "",
       `The job: ${clip(contract.continues || contract.jobs || contract.modes.length > 0 ? contract.real_goal : goal, 240).replace(/[.\s]+$/, "")}.`,
       contract.jobs ? `${contract.jobs.length} asks in one message: do every one under contract.jobs, in order, and finish once at the end.` : "",
       contract.new_to
@@ -1186,6 +1197,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       contract.modes.includes("ask_first") ? "Ask first: before each change that writes a file, deletes, pushes, deploys or sends, say what it will do in one line and wait for the user's yes." : "",
       contract.modes.includes("full_auto") ? "Full auto: ask nothing except what only the user can give (logins, keys, payments, a yes on public posts or spends); decide everything else and say what you assumed." : "",
       contract.expert_at ? `The user knows ${contract.expert_at} well: skip the basics, give the command or the change, explain only what is unusual.` : "",
+      /\b(hallucinat\w*|making (?:stuff|things|it) up|made (?:that|it|stuff) up|lying|lies|fake|wrong answers?)\b/i.test(input.request) || contract.frustrated
+        ? "No guessing: every claim in the report comes from a command, a file or a tool result you got in this run; anything not checked is marked not checked. Never invent a number, a file, a feature or a result."
+        : "",
       contract.frustrated
         ? `The user is fed up with earlier answers (${contract.frustrated}): read the request again word by word, do exactly what it says and nothing it did not ask for, and in the report name anything you did not do.`
         : "",
@@ -1295,7 +1309,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       ? {
           resume: {
             checkpoints: checkpoints.slice(0, 3).map((entry) => ({ name: entry.name, goal: clip(cleanText(entry.goal), 160), saved_at: entry.saved_at })),
-            note: "A saved job exists. If this request continues it, call load_checkpoint with its name before anything else.",
+            note: namedJobs.length > 0 ? `The request names ${namedJobs.map((entry) => entry.name).join(" and ")}: call load_checkpoint with that name before anything else.` : "A saved job exists. If this request continues it, call load_checkpoint with its name before anything else.",
           },
         }
       : {}),
@@ -1575,7 +1589,7 @@ async function recordFinish(
 
   const toolsUsed = (input.tools_used ?? []).filter(Boolean);
   // Counted against this kind of work and what the request needed, so the next start like it routes to what held up.
-  const toolsCounted = toolsUsed.length > 0 ? await recordToolUse(store, userId, state.c, toolsUsed, verified, now, { goal: state.g, kind: state.k }) : [];
+  const toolsCounted = toolsUsed.length > 0 ? await recordToolUse(store, userId, state.c, toolsUsed, verified, now, { goal: state.g, kind: state.k, scope: state.p }) : [];
 
   const learned: Learned[] = [];
   let lessonsNotKept = false;

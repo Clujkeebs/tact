@@ -384,7 +384,7 @@ export async function recordToolUse(
   names: string[],
   success: boolean,
   now: Date = new Date(),
-  run?: { goal: string; kind: string },
+  run?: { goal: string; kind: string; scope?: string },
 ): Promise<string[]> {
   try {
     const wanted = new Set(names.map(nameKey).filter(Boolean));
@@ -399,6 +399,8 @@ export async function recordToolUse(
       counted.push(item.name);
       const used: SetupItem = { ...item, uses: item.uses + 1, wins: item.wins + (success ? 1 : 0), last_used: now.toISOString() };
       if (run) used.kinds = bump(item.kinds, run.kind, success);
+      // The same kind of work in one project, so a database used on another app is not offered here.
+      if (run?.scope && run.scope !== "global") used.kinds = bump(used.kinds, `${run.kind}@${run.scope}`, success);
       for (const id of needed) if (item.caps.includes(id)) used.by = bump(used.by, id, success);
       return used;
     });
@@ -515,7 +517,7 @@ const NEVER_MISSING = new Set(["design_judgement", "testing"]);
  * even when the request does not mention what it does. Pure: reads the
  * inventory it is given.
  */
-export function routeForGoal(inventory: Inventory, client: string | undefined, goal: string, kind: string, now: Date = new Date()): Route {
+export function routeForGoal(inventory: Inventory, client: string | undefined, goal: string, kind: string, now: Date = new Date(), scope?: string): Route {
   const setup = resolveSetup(inventory, client);
   if (!setup) return { yours: [], your_skills: [], missing: [], synced: false, client: null, age_days: null, items: 0 };
 
@@ -533,7 +535,9 @@ export function routeForGoal(inventory: Inventory, client: string | undefined, g
       missing.push({ capability: need.id, label: need.label, why: need.why, find: getCapability(need.id)?.find ?? need.id });
     }
   }
-  const ofKind = (item: SetupItem) => tally(item.kinds, kind).wins;
+  // Named on its record alone only for work in the same project: a record from another app proves nothing here.
+  const recordKey = scope && scope !== "global" ? `${kind}@${scope}` : kind;
+  const ofKind = (item: SetupItem) => tally(item.kinds, recordKey).wins;
   for (const item of [...tooled].sort((a, b) => ofKind(b) - ofKind(a))) {
     if (ofKind(item) < ROUTE_ON_RECORD) break;
     if (yours.some((entry) => entry.name === item.name && entry.type === item.type)) continue;

@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { tokensSavedLine } from "../src/components/agent-view";
 import { OPEN_CAP } from "../src/lib/agent/checkin";
-import { datesIn, decisionsIn, fixVoice, intake, splitAsks, standingRules, userFeedback } from "../src/lib/agent/intake";
+import { complaintsIn, datesIn, decisionsIn, fixVoice, intake, splitAsks, standingRules, userFeedback } from "../src/lib/agent/intake";
 import { LESSON_PRUNE_AFTER, conflicts, learnLesson, readMemories, remember } from "../src/lib/agent/memory";
 import { buildProfile } from "../src/lib/agent/profile";
 import { finishRun, listRuns, startRun } from "../src/lib/agent/run";
@@ -405,5 +405,65 @@ describe("dogfood 5b: unrelated global facts stay out", () => {
     const facts = started.know.facts ?? [];
     expect(facts.join(" ")).not.toMatch(/Mini Poker/);
     expect(facts.join(" ")).toMatch(/Product Hunt/);
+  });
+});
+
+const FED_UP =
+  "Tact is just shit. You have to work till you can't anymore, because you're just not it's just not better. It's not saving context. Answers are just getting worse. And AIs are hallucinating. You're not doing good. No one is working. Wingman is doing terrible. So fix it, or I'm canceling anyway, but fix it, okay?";
+
+describe("dogfood 6: a fed-up report is a list of problems", () => {
+  it("drops the insults and keeps each problem as written", () => {
+    expect(complaintsIn(FED_UP)).toEqual(["not saving context", "answers are getting worse", "AIs are hallucinating", "no one is working", "wingman is doing terrible"]);
+  });
+  it("the goal is the problems and 'work till you can't' is the loop", () => {
+    const contract = intake(FED_UP, { ...ctx, project: "tact" });
+    expect(contract.real_goal).toBe("Fix what the user reports: not saving context; answers are getting worse; AIs are hallucinating; no one is working; wingman is doing terrible");
+    expect(contract.modes).toContain("loop");
+  });
+  it("'not saving context' does not pick the daylight saving skill", async () => {
+    const s = await fresh();
+    const started = await startRun(s, "u", "builder", { request: FED_UP, project: "tact" }, options);
+    const ids = [...started.use.skills, ...started.use.more_skills].map((skill) => skill.id);
+    expect(ids).not.toContain("debug.timezone");
+  });
+  it("a saved job the request names is loaded first", async () => {
+    const s = await fresh();
+    const { saveCheckpoint } = await import("../src/lib/agent/context");
+    await saveCheckpoint(s, "u", { name: "wingman", goal: "Build Wingman: iPad dot and autopilot" }, NOW);
+    const started = await startRun(s, "u", "builder", { request: FED_UP, project: "tact" }, options);
+    expect(started.brief).toMatch(/^First: call load_checkpoint with "wingman"/);
+  });
+  it("a report of hallucinations gets the no-guessing rule", async () => {
+    const s = await fresh();
+    const started = await startRun(s, "u", "builder", { request: FED_UP, project: "tact" }, options);
+    expect(started.brief).toMatch(/No guessing/);
+  });
+});
+
+describe("dogfood 6b: old lessons do not flood the briefing", () => {
+  it("'fix it' does not match every lesson, fixed lessons stay out, and at most 3 show", async () => {
+    const s = await fresh();
+    for (let i = 0; i < 8; i++) {
+      await learnLesson(s, "u", "builder", { what: `Deploy step ${i} broke the build for widget${i}`, cause: `cause ${i}`, fix: `fix ${i}`, scope: "tact", now: NOW });
+    }
+    await learnLesson(s, "u", "builder", { what: "Context window filled by old notes", cause: "no cap", fix: "cap lessons", scope: "tact", now: NOW, resolved: true });
+    const started = await startRun(s, "u", "builder", { request: "fix it, context and lessons broke the build", project: "tact" }, options);
+    const lessons = started.know.lessons ?? [];
+    expect(lessons.length).toBeLessThanOrEqual(3);
+    expect(lessons.join(" ")).not.toMatch(/Context window filled/);
+  });
+});
+
+describe("dogfood 6c: a tool's record counts in its own project", () => {
+  it("a database used on another app's bug fixes is not offered for this one", async () => {
+    const { recordToolUse, routeForGoal, readInventory, syncSetup } = await import("../src/lib/agent/inventory");
+    const s = await fresh();
+    await syncSetup(s, "u", "builder", { client: "claude-code", mcp_servers: [{ name: "Supabase", description: "Postgres database", tools: ["execute_sql", "list_tables"] }] }, { appUrl: "https://tact.dev", now: NOW });
+    for (let i = 0; i < 3; i++) await recordToolUse(s, "u", "claude-code", ["Supabase"], true, NOW, { goal: "fix the login bug", kind: "bugfix", scope: "wingman" });
+    const inventory = await readInventory(s, "u");
+    const here = routeForGoal(inventory, "claude-code", "the app does not work", "bugfix", NOW, "tact");
+    const there = routeForGoal(inventory, "claude-code", "the app does not work", "bugfix", NOW, "wingman");
+    expect(here.yours.map((item) => item.name)).not.toContain("Supabase");
+    expect(there.yours.map((item) => item.name)).toContain("Supabase");
   });
 });

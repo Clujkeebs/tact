@@ -32,7 +32,7 @@ interface Word {
 
 /** What the user's shorthand means. A word here is never asked about: the assumption is stated in one line. */
 export const DEFAULT_VOCAB: Word[] = [
-  { says: /\b(continue|cook(ing)?|keep going|keep cooking|grind|carry on|go go go|send it)\b|^(\w+ ){0,3}work$|^work\b(?! on| with| for| in)/, mode: "loop", means: "autonomous loop, top move first, no stops" },
+  { says: /\b(continue|cook(ing)?|keep going|keep cooking|grind|carry on|go go go|send it|work (?:till|until) you can'?t(?: anymore)?|don'?t stop|never stop)\b|^(\w+ ){0,3}work$|^work\b(?! on| with| for| in)/, mode: "loop", means: "autonomous loop, top move first, no stops" },
   { says: /\b(look at (?:the |this |my )?(?:image|picture|photo|screenshot|screen|design|mockup)|screenshot|\.(?:png|jpe?g|webp|gif)\b|what(?:'s| is) (?:in|on) (?:the|this) (?:image|picture|screen))/, mode: "see", means: "look at the image yourself before answering" },
   { says: /\b(watch (?:this|the|my) (?:video|clip|recording|loom)|(?:this|the|my) video|youtube\.com|youtu\.be|loom\.com|\.(?:mp4|mov|webm)\b|screen recording|tiktok\.com)/, mode: "watch", means: "watch the video: transcript plus frames" },
   { says: /\b(swarm|sub ?agents|\d+ agents|many agents|agent (?:army|team)|clone army|in parallel)\b/, mode: "swarm", means: "split into parallel agents, capped, each with its own check" },
@@ -449,6 +449,26 @@ export function notesIn(request: string): string[] {
  * The user is new to what they ask about: "how do i push code to github",
  * "i'm new to this", "first time". Returns the topic in a few words.
  */
+/**
+ * The problems a fed-up user reports, without the insults around them:
+ * "It's not saving context. Answers are getting worse. Tact is shit." gives
+ * ["not saving context", "answers are getting worse"]. Each one is a defect to fix.
+ */
+export function complaintsIn(request: string): string[] {
+  const text = request.replace(/[‘’]/g, "'");
+  const SYMPTOM = /\b(?:not|n't|no one|nobody|nothing|worse|hallucinat\w*|terrible|awful|broken|slow|crash\w*|wrong|fail\w*|forgets?|forgetting|lost|loses?|stuck|down)\b/i;
+  const VENT = /^(?:(?:\w+ )?(?:is|are) (?:just )?(?:shit|crap|garbage|trash|bad|useless|the worst)|(?:it|this|the app|app) sucks|you'?re (?:just )?not (?:doing )?(?:good|great|well|it)|you have to\b|because you'?re\b|so fix\b|fix it\b|or i'?m\b|but fix\b|okay|ok)\b/i;
+  const out: string[] = [];
+  for (let piece of text.split(/[.!?;\n]+|,\s*(?=(?:or|but|because|so)\b)/i)) {
+    piece = piece.trim().replace(/^(?:and|so|but|also|plus|then)\s+/i, "").replace(/\b(?:just|really|literally|anymore)\s+/gi, "").replace(/\s+/g, " ").trim();
+    if (piece.length < 6 || VENT.test(piece) || !SYMPTOM.test(piece)) continue;
+    piece = piece.replace(/^(?:it'?s|it is)\s+/i, "").replace(/,?\s*(?:so )?fix it\b.*$/i, "").trim();
+    piece = piece.charAt(0).toLowerCase() === piece.charAt(0) || /^[A-Z][a-z]/.test(piece.split(" ")[0]) && !/^[A-Z]{2}/.test(piece) ? piece.charAt(0).toLowerCase() + piece.slice(1) : piece;
+    if (piece && !out.some((seen) => seen.toLowerCase() === piece.toLowerCase())) out.push(piece);
+  }
+  return out.slice(0, 6);
+}
+
 export function expertTopic(request: string): string | undefined {
   const text = request.toLowerCase().replace(/[‘’]/g, "'");
   const said = /\b(?:i'?m (?:a )?(?:pro|expert|senior|experienced)(?: (?:at|in|with))?|i know (?:how to )?|skip the basics(?: of| on)?|just (?:give me|show me) the (?:command|code) (?:for|to)|i'?ve (?:been using|done) )\s*([^.?!,\n]{3,40})/.exec(text);
@@ -647,6 +667,9 @@ export function intake(request: string, context: IntakeContext): Contract {
   const jobs = again || bare || tune || checkIn ? [] : splitAsks(request);
   // Several asks: the goal is the list of them, not the sentences around them.
   if (jobs.length >= 2 && !context.kind) realGoal = jobs.map((job) => job.charAt(0).toLowerCase() + job.slice(1)).join("; ");
+  // A fed-up report is a list of problems to fix, not the sentences around them.
+  const reported = !context.kind && frustrationIn(request) ? complaintsIn(request) : [];
+  if (reported.length >= 2) realGoal = `Fix what the user reports: ${reported.join("; ")}`;
   const dates = datesIn(raw, context.now);
   for (const date of dates) {
     realGoal = realGoal.replace(new RegExp(`\\b${date.said}\\b(?! \\()`, "i"), `${date.said} (${date.date})`);

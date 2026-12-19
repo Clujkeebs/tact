@@ -16,6 +16,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-19",
+    title: "Briefings keep what matters",
+    summary:
+      "start spends its room on what you said, not on old notes. Fixed problems and generic words no longer flood the briefing, a frustrated message is read as the list of problems it reports, and a saved job you name is loaded first.",
+    changes: [
+      { kind: "fixed", text: "Old lessons no longer crowd the briefing: lessons a run fixed for good are left out (recall still finds them), common words such as fix, work and when no longer count as a match, and at most three lessons are shown." },
+      { kind: "improved", text: "A fed-up message is read as the problems it reports (\"not saving context; answers are getting worse\"), not the insults around them, and \"work till you can't\" turns on the loop." },
+      { kind: "improved", text: "When the request names a saved job (save_checkpoint), the brief opens with load_checkpoint for it." },
+      { kind: "fixed", text: "An installed tool is recommended on its track record only from work in the same project, so a database used on another app is not offered for this one." },
+      { kind: "fixed", text: "\"Not saving\" no longer picks the daylight saving time skill, and a report of made-up answers adds a no-guessing rule to the brief." },
+    ],
+  },
+  {
     date: "2026-12-16",
     title: "Tact is the manager for your coding agent",
     summary:

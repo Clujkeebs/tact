@@ -4,6 +4,21 @@
 
 Product changes to Tact, newest first. Also at /changelog and /changelog.xml.
 
+## 2026-12-19: Briefings keep what matters
+
+start spends its room on what you said, not on old notes. Fixed problems and generic words no longer flood the briefing, a frustrated message is read as the list of problems it reports, and a saved job you name is loaded first.
+
+### Improved
+
+- A fed-up message is read as the problems it reports ("not saving context; answers are getting worse"), not the insults around them, and "work till you can't" turns on the loop.
+- When the request names a saved job (save_checkpoint), the brief opens with load_checkpoint for it.
+
+### Fixed
+
+- Old lessons no longer crowd the briefing: lessons a run fixed for good are left out (recall still finds them), common words such as fix, work and when no longer count as a match, and at most three lessons are shown.
+- An installed tool is recommended on its track record only from work in the same project, so a database used on another app is not offered for this one.
+- "Not saving" no longer picks the daylight saving time skill, and a report of made-up answers adds a no-guessing rule to the brief.
+
 ## 2026-12-16: Tact is the manager for your coding agent
 
 Tact now manages the whole task. One call at the start hands your agent your rules, skills and installed tools with a plan and checks, and one call at the end keeps the lesson for next time. Templates no longer carry generated logos and design_logo no longer returns starter concepts: Tact briefs and reviews, your agent draws.
