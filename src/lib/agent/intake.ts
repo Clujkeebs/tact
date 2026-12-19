@@ -653,7 +653,7 @@ export function intake(request: string, context: IntakeContext): Contract {
     kind = "general";
     realGoal = `Tune Tact for ${project === "global" ? "this user" : project}: show what it learned, correct it with the user, keep what is right`;
   } else if (bare && !checkIn) {
-    const last = context.runs.find((run) => run.scope === project && !isCheckIn(run.goal) && !BARE_LOOP.test(run.goal.toLowerCase()));
+    const last = context.runs.find((run) => run.scope === project && !isCheckIn(run.goal) && !BARE_LOOP.test(run.goal.toLowerCase()) && !shortReplyOf(run.goal.trim().toLowerCase()));
     continues = { goal: last?.goal ?? "the project", kind: last?.kind ?? "general" };
     // The loop works the project's list: a last writing or design job must not brief this run as one ("read the copy first").
     const carried = last && !["copy", "brand", "design", "redesign"].includes(last.kind) ? last.kind : undefined;

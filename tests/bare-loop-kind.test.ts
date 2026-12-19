@@ -26,3 +26,14 @@ describe("a bare go-word keeps the project moving, whatever the last job was", (
     expect(JSON.stringify(contract)).toMatch(/Mega prompt/);
   });
 });
+
+describe("a one-word reply is never the loop's 'last job'", () => {
+  it.each(["puhs", "yse", "push", "yes"])("last run '%s' is skipped when 'keep cooking' looks for context", (goal) => {
+    const earlier = [
+      { goal, kind: "general", scope: "tact-mcp", started_at: now.toISOString() },
+      { goal: "Fix the signup redirect", kind: "bugfix", scope: "tact-mcp", started_at: now.toISOString() },
+    ];
+    const contract = intake("keep cooking on tact", { project: "tact-mcp", memories: [], runs: earlier as never, now });
+    expect(contract.continues?.goal).toBe("Fix the signup redirect");
+  });
+});
