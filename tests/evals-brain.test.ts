@@ -395,3 +395,15 @@ describe("dogfood 5: a complaint is a bug report, not a question", () => {
     expect(started.contract.modes).toContain("answer");
   });
 });
+
+describe("dogfood 5b: unrelated global facts stay out", () => {
+  it("a global fact about another app is not briefed on unrelated Tact work", async () => {
+    const s = await fresh();
+    await remember(s, "u", "builder", { kind: "fact", text: "Mini Poker player names: Mathis = KingMCW", scope: "global" }, { source: "user", now: NOW });
+    await remember(s, "u", "builder", { kind: "fact", text: "Launch is booked on Product Hunt", scope: "tact" }, { source: "user", now: NOW });
+    const started = await startRun(s, "u", "builder", { request: "Does not work, app sucks", project: "tact" }, options);
+    const facts = started.know.facts ?? [];
+    expect(facts.join(" ")).not.toMatch(/Mini Poker/);
+    expect(facts.join(" ")).toMatch(/Product Hunt/);
+  });
+});

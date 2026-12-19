@@ -487,7 +487,7 @@ const mostSeenFirst = (memories: Memory[]) => [...memories].sort((a, b) => (b.se
  * known traps, then the project's design system, then whatever matches the
  * request, then the newest of the rest.
  */
-function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = []): Know {
+function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = [], project = "global"): Know {
   const groups = Object.fromEntries(KNOW_GROUPS.map((group) => [group, [] as string[]])) as Record<KnowGroup, string[]>;
   const taken = new Set<string>();
   let room = Math.max(KNOW_FLOOR, KNOW_MAX - inScope.filter(isStandingOrder).length);
@@ -534,7 +534,9 @@ function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = []): 
     .map(({ memory }) => memory);
   if (query) for (const memory of rankMemories(rest, query, KNOW_MAX)) take(memory, GROUP_OF[memory.kind]);
   for (const { kind, most } of FILL) {
-    for (const memory of rest.filter((entry) => entry.kind === kind && !taken.has(entry.id)).slice(0, most)) take(memory, GROUP_OF[kind]);
+    // A fact that matched nothing comes in only from this project: a global fact about another app is noise here.
+    const fits = (entry: Memory) => entry.kind === kind && !taken.has(entry.id) && (kind !== "fact" || project === "global" || entry.scope === project);
+    for (const memory of rest.filter(fits).slice(0, most)) take(memory, GROUP_OF[kind]);
   }
 
   const know: Know = {};
@@ -1066,7 +1068,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const inScope = memoriesInScope(memories, scope);
   // Matched on what the request is about. "Fix" and "bug" are in every lesson, so they pick none out.
   const lessonIds: string[] = [];
-  const know = buildKnow(inScope, `${subjectOf(topic, kind)} ${input.context ?? ""}`.trim(), lessonIds);
+  const know = buildKnow(inScope, `${subjectOf(topic, kind)} ${input.context ?? ""}`.trim(), lessonIds, scope);
   // What other accounts' agents learned on the same kind of problem, once at least two of them hit it.
   const fromOthers = await sharedLessonsFor(store, userId, `${topic} ${input.context ?? ""}`, kind);
   if (fromOthers.length > 0) know.from_others = fromOthers;
