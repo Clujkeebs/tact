@@ -51,6 +51,15 @@ test("every public page is 200 with unique title, description and canonical", as
   expect(descriptions.size).toBe(ROUTES.length);
 });
 
+test("a prebuilt launch guide is readable without hydration", async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  await page.goto(ORIGIN + "/blog/seo-aeo-geo-launch-checks");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator('main [rel="author"]')).toBeVisible();
+  await expect(page.locator('main a[href*="developers.google.com"]')).toBeVisible();
+  await page.close();
+});
+
 test("blog posts and SEO pages expose a visible breadcrumb and a matching BreadcrumbList", async ({ page }) => {
   const cases = [
     {

@@ -64,7 +64,16 @@ export function auditDiscovery($: CheerioAPI): z.infer<typeof DiscoveryAudit> {
       }
     } catch { malformed++; }
   });
-  const main = ($("main").first().length ? $("main").first() : $("body")).clone();
+  // React can send a busy placeholder followed by the complete main in a
+  // streamed segment. Prefer visible content, then that specific replacement.
+  const mains = $("main").not('[aria-busy="true"]');
+  const visible = mains.filter((_, el) => !$(el).closest('[hidden],[aria-hidden="true"],template').length);
+  const streamed = mains.filter((_, el) => {
+    const parent = $(el).closest('[hidden],[aria-hidden="true"],template');
+    return parent.is('div[hidden][id^="S:"]') && !parent.parents('[hidden],[aria-hidden="true"],template').length;
+  });
+  const content = visible.length ? visible : $('main[aria-busy="true"]').length && streamed.length ? streamed : $("body");
+  const main = content.first().clone();
   main.find('script,style,template,noscript,nav,footer,[hidden],[aria-hidden="true"]').remove();
   const questions = main.find("h1,h2,h3,summary").filter((_, el) => /\?\s*$/.test($(el).text()) && !!$(el).next("p,ul,ol").text().trim()).length;
   const lead = !!main.find("h1").first().next("p").text().trim();
