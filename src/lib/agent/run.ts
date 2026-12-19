@@ -36,8 +36,8 @@ import {
   conflicts,
 } from "./memory";
 import { DRIVE, FRESH, gatherFor, goalSkillsFor, guardsFor, type Gather } from "./drive";
-import { LOOP_ROUTINE, intake, namedProject, normalizeContinuation, isLastingPreference, shortReplyOf, opportunitiesFor, type Contract, type Opportunity } from "./intake";
-import { GATE_MIN_GRADE, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, metricLine, missionPlan, nextStep, startMission, type MissionKind } from "./mission";
+import { LOOP_ROUTINE, answerPrompt, intake, namedProject, normalizeContinuation, isLastingPreference, shortReplyOf, opportunitiesFor, type Contract, type Opportunity } from "./intake";
+import { GATE_MIN_GRADE, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, metricLine, missionPlan, needsReview, reviewOption, nextStep, startMission, type MissionKind } from "./mission";
 import type { SkillStats } from "./skills";
 import { getAnySkill, listUserSkills, recordUserSkillOutcome, saveSkill, searchAllSkills, type AnySkill, type RankedAnySkill } from "./user-skills";
 
@@ -176,6 +176,7 @@ function decodeRun(token: string): RunState {
 
 export const StartInput = z.object({
   request: z.string().overwrite(cleanText).min(3).max(2000).describe("The user's request, exactly as they wrote it."),
+  review: reviewOption,
   project: scopeSchema.describe("The project or repo name. Scopes memory, skills and lessons."),
   client: clientSchema.optional().describe("Your client's name, e.g. 'claude-code' or 'cursor', as you gave it to setup"),
   model: z.string().overwrite(cleanText).max(60).optional().describe("The model you are running as, if you know it"),
@@ -603,11 +604,11 @@ function quickPlan(guide: KindGuide): PlanStep[] {
 const PICKED_BY_START = "research";
 
 /** Open a mission for a job. A kind with no plan of its own runs on the general plan. Null when no mission can start. */
-function openMission(goal: string, kind: string, stats: Record<string, SkillStats>, project?: string, measured = false) {
+function openMission(goal: string, kind: string, stats: Record<string, SkillStats>, project?: string, measured = false, review = false) {
   for (const candidate of kind === "general" ? ["general"] : [kind, "general"]) {
     try {
-      const mission = startMission({ goal, kind: candidate as MissionKind, project, measured }, stats);
-      const steps = missionPlan(candidate as MissionKind, measured);
+      const mission = startMission({ goal, kind: candidate as MissionKind, project, measured, review }, stats);
+      const steps = missionPlan(candidate as MissionKind, measured, review);
       if (!steps || steps.length === 0) continue;
       const outline: PlanStep[] = steps.map((step, index) => ({ n: index + 1, do: firstSentence(step.do), check: step.check }));
       if (mission.step.id === PICKED_BY_START && steps.length > 1) {
@@ -1132,8 +1133,10 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   // Improving a product with no page in sight is code work: route it like a feature, not a page.
   const route = routeForGoal(inventory, input.client, topic, skillKind, now, scope);
 
-  const wantsJob = sizeOf(request, kind, input.depth) === "job" || (measured && input.depth !== "quick");
-  const mission = wantsJob && !contract.continues ? openMission(goal, kind, { ...stats, ...accountStats }, scope, measured) : null;
+  const answering = contract.modes.includes("answer");
+  const review = !contract.modes.includes("plan_only") && (input.review ?? (contract.modes.includes("swarm") || needsReview(request, kind, measured)));
+  const wantsJob = !answering && (sizeOf(request, kind, input.depth) === "job" || ((measured || review) && input.depth !== "quick"));
+  const mission = wantsJob && !contract.continues ? openMission(goal, kind, { ...stats, ...accountStats }, scope, measured, review) : null;
   const size: RunSize = mission ? "job" : "quick";
   let firstFull: unknown[] = [];
   if (mission) {
@@ -1146,7 +1149,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   }
   // A check-in is a full instruction on its own: it must never stop to ask what the user wants.
   // A check-in or a loop is a full instruction: it never stops to ask what the user wants. Shorthand is stated as an assumption, never asked about.
-  const ask_first = looping ? [] : askFirst(request, kind, inScope, input.context);
+  const ask_first = looping || answering ? [] : askFirst(request, kind, inScope, input.context);
   const gather = gatherFor(topic, kind, inventory, input.client, inScope);
   const guard = guardsFor(topic, kind);
   // A project check-in must neither list nor close another project's runs.
@@ -1223,14 +1226,15 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       namedJobs.length > 0 ? `First: call load_checkpoint with ${namedJobs.map((entry) => `"${entry.name}"`).join(" and ")}: the request names that saved job, so read where it stopped before you touch it.` : "",
       `The job: ${clip(contract.continues || contract.jobs || contract.modes.length > 0 ? contract.real_goal : goal, 240).replace(/[.\s]+$/, "")}.`,
       contract.jobs ? `${contract.jobs.length} asks in one message: do every one under contract.jobs, in order, and finish once at the end.` : "",
+      mission && review ? "Follow step.prompt through execution, two read-only reviews and any repairs." : "",
       contract.new_to
         ? `The user is new to ${contract.new_to}: give exactly one way to do it, as numbered steps with the exact command or click for each, one plain sentence on what each step does, and how to check it worked. No alternatives, no jargon left unexplained, no "it depends".`
         : "",
       handoff ? `Picks up from ${handoff.from}: "${clip(handoff.goal, 80)}" was ${handoff.state} there; read handoff before you start, check what remains and do not repeat completed work.` : "",
-      contract.modes.includes("swarm") ? "Swarm: split the job into independent pieces that touch different files, at most 6 agents unless the user set a number; give each its own goal and check; one agent merges and runs the whole thing at the end; post a one-line status as each agent finishes. Before starting, say in one line how many agents and roughly how much usage it will take." : "",
+      contract.modes.includes("swarm") ? "Swarm: if authorized and supported, use at most 6 agents within the user's limit. Assign separate files and checks. One coordinator integrates and retests. Otherwise perform each role here." : "",
       contract.budget && (contract.modes.includes("swarm") || contract.modes.includes("budget") || size === "job") ? `Budget: ${contract.budget}. Keep this job inside it; before anything that could go over, stop and say what it would cost.` : "",
       contract.modes.includes("swarm") || contract.modes.includes("budget") ? "Spend: say the rough usage before any long run or extra agents; stop any branch that has not moved the result after 2 tries and say why; never retry the same failing prompt in a loop." : "",
-      contract.new_to || contract.modes.includes("swarm") || /\b(game|roblox)\b/i.test(input.request) ? "Save points: before each big change make one (git init if there is no repo, then git add -A and git commit); never delete the project or start over without a saved copy, and tell the user in one line how to go back (git log, then git checkout <id>)." : "",
+      contract.new_to || contract.modes.includes("swarm") || /\b(game|roblox)\b/i.test(input.request) ? "Save points: before each big change preserve the current work. Avoid overwriting unrelated edits." : "",
       contract.modes.includes("see") ? "Look at it yourself before saying anything about it: open the image file with your file reader, or take a screenshot of the page or app (browser or computer-use tools). Describe only what is visible; say what you could not make out." : "",
       contract.modes.includes("watch") ? "Watch it, do not guess from the title: get the transcript (a transcript or video tool, or yt-dlp --write-auto-sub --skip-download), then pull frames with ffmpeg -i video -vf fps=1/5 frames/%03d.png and look at the ones that matter. Cite timestamps." : "",
       /\bcaptcha|recaptcha|hcaptcha|turnstile\b/i.test(input.request) ? "Captchas: never solve, bypass or farm one out; they exist to stop automated agents. Stop at the captcha, tell the user exactly which page and step, and carry on with everything else while they do it." : "",
@@ -1327,7 +1331,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       : opportunities.length > 0
         ? { steps: [{ n: 1, do: "Work loop.opportunities from the top: do a move, log it, re-rank, take the next.", check: "Every agent move done or blocked on the user." }] }
         : contract.modes.includes("answer")
-          ? { steps: [{ n: 1, do: "Answer the question directly, checked where it can go stale.", check: "The first sentence answers it." }] }
+          ? { steps: [{ n: 1, do: answerPrompt(contract.real_goal), check: "The first sentence answers it." }] }
           : { steps: quickPlan(guide) },
     ask_first,
     ...(handoff ? { handoff } : {}),
@@ -1363,6 +1367,10 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     ...(options.usage ? { usage: usageView(options.usage) } : {}),
     next: `${checkIn ? "Work check_in.priorities from the top, as check_in.routine says. " : ""}${opportunities.length > 0 ? "Work loop.opportunities from the top, as loop.routine says. " : ""}${ask_first.length > 0 ? `${NEXT_ASK} ` : ""}${gathering ? `${NEXT_GATHER} ` : ""}${mission ? NEXT_JOB : NEXT_QUICK}${route.synced ? "" : ` ${NEXT_SETUP}`}${options.lean ? ` ${NEXT_LEAN}` : ""}`,
   };
+
+  if (mission && review) {
+    result.done_when = [...result.done_when, "Both reviews passed on the final revision. Report unresolved findings as partial."];
+  }
 
   // The drive, the guardrails and the access list are instructions, not knowledge: they never push out a skill or a lesson.
   const instructions = JSON.stringify({ drive: result.drive, guard: result.guard, gather: result.gather, check_in: result.check_in, loop: result.loop, contract: result.contract }).length;

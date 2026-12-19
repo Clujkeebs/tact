@@ -111,6 +111,37 @@ Checkpoint names are account-wide. Saving the same name again replaces the previ
 
 When a job stops partway through, call `finish` with `outcome` set to `partial`, a summary of completed work, and an ordered `left` list. For example, after building the billing API, save `["Render invoices", "Check currency formatting"]`. A request to “continue the billing dashboard” can then surface the summary and up to three unfinished items in `handoff` for seven days, including on the same client. A project check-in shows the first unfinished item. Omit the project for an account-wide check-in.
 
+**Quick questions and reviewed missions**
+
+A short question gets a one-step answer prompt. For “Should I use SQLite or Postgres for a small local app and why?”, Tact asks for the deciding tradeoff and when the choice would change. A long dictated request can produce a shorter goal. Keep the original request available to check constraints and exact names.
+
+For a complex implementation, `start` can add two reviews before the report. Set `review` to `true` on `start` or `start_mission` to request these checks explicitly, or to `false` for the standard plan. For example, call `start` with the following input.
+
+```json
+{"request":"Implement CSV import for invoices","project":"atlas","kind":"feature","review":true}
+```
+
+1. Follow `plan.first.prompt`, then call `next_step` after each step. Use the newest returned mission token every time. The executor makes changes and runs the checks.
+2. At `review_scope`, the requirements reviewer checks the original request. The regression reviewer checks a boundary case and existing behavior. Each works read-only against the same revision.
+3. In a single chat, report each pass separately with `outcome` set to `done` and a concrete observation in `note`. Use `failed` with a reproducible finding for a problem. If the client supports parallel agents and the user permits them, the coordinator can dispatch the two prompts under `step.reviewers` and submit both results together. Tact supplies the prompts and tracks the steps. The client runs the agents.
+
+A paired call to `next_step` can look like this. Replace the token and observations with the actual results.
+
+```json
+{
+  "mission": "<current mission token>",
+  "outcome": "done",
+  "evidence": {
+    "reviews": {
+      "requirements": {"verdict": "pass", "note": "A valid upload produced one invoice."},
+      "regressions": {"verdict": "changes", "note": "An empty file produced a blank invoice."}
+    }
+  }
+}
+```
+
+Here `done` means both reviews finished. The second finding triggers a repair. Follow the returned prompt, rerun verification, and review the changed result again. A repeated finding or a third repair request stops the loop with `needs_user`. Save the latest token with `save_checkpoint` to resume mid-repair. After verification and both checks pass, `verified_repair` pairs the finding with the executor’s fix and Tact updates the project lesson. Tact relies on the client’s reported results, so include what you actually ran and observed.
+
 **The design tools** are served over MCP and REST from one registry, `src/lib/tools/index.ts`.
 
 | Tool | What it returns | Engine |

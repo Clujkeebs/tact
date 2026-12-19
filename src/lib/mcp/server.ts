@@ -792,12 +792,17 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
       // The same failure a second time is counted on that lesson, which makes it a known trap in every later start.
       // Waiting on the user (a sign-in, an account, a key, a yes, a budget) is the plan working, not a mistake to learn from.
       const waitingOnUser = args.outcome === "blocked" && WAITING_ON_USER.test(args.note ?? "");
-      if ((args.outcome === "failed" || args.outcome === "blocked") && !waitingOnUser && args.note && args.note.length >= 8 && position) {
-        const what = args.note;
+      // A paired review can report changes even when the coordinator
+      // completed the review successfully. Learn the finding, not its wrapper.
+      const outcome = result.learning?.outcome ?? args.outcome;
+      const finding = Object.values(args.evidence?.reviews ?? {}).find(item => item.verdict === "changes");
+      const detail = finding?.note ?? (outcome === "failed" && args.outcome === "done" ? args.evidence?.proof : args.note);
+      if ((outcome === "failed" || outcome === "blocked") && !waitingOnUser && detail && detail.length >= 8 && position) {
+        const what = detail;
         const lesson = await withAccountLock(context.userId, () =>
           learnLesson(context.store, context.userId, context.plan, {
             what,
-            cause: `${args.outcome === "failed" ? "Failed" : "Blocked"} at the "${position.step}" step of ${/^[aeiou]/.test(position.kind) ? "an" : "a"} ${position.kind} job`,
+            cause: `${outcome === "failed" ? "Failed" : "Blocked"} at the "${position.step}" step of ${/^[aeiou]/.test(position.kind) ? "an" : "a"} ${position.kind} job`,
             source: "mission",
             ...(position.project ? { scope: position.project } : {}),
             now: context.now,
@@ -811,6 +816,19 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
           });
         }
       }
+      const repair = result.verified_repair;
+      if (repair && position) {
+        await withAccountLock(context.userId, () =>
+          learnLesson(context.store, context.userId, context.plan, {
+            what: repair.finding,
+            fix: repair.fix,
+            source: "mission",
+            resolved: true,
+            scope: position.project,
+            now: context.now,
+          }),
+        );
+      }
       if (args.skills_used?.length) {
         // A win only when the step really advanced. "done" that a quality gate sent back says nothing about the skill, so nothing is counted.
         const advanced = position !== null && (result.status === "in_progress" || result.status === "complete");
@@ -819,7 +837,7 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
         const recorded =
           won || args.outcome === "failed" ? await withAccountLock(context.userId, () => recordSkillOutcome(context.store, skillsUsed, won, context.userId)) : [];
         // `recorded` is empty when nothing was counted, so the reply never reads as a win that was not one.
-        return { ...result, learning: { outcome: args.outcome, recorded } };
+        return { ...result, learning: { outcome, recorded } };
       }
       return result;
     }),

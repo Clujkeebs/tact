@@ -1334,3 +1334,46 @@ describe("continuing a project across sessions", () => {
     expect(run.handoff?.goal).toBe(billing);
   });
 });
+
+it("carries review feedback through the MCP client and a saved checkpoint", async () => {
+  const store = await freshStore();
+  const mine = await connect(store, { plan: "pro" });
+  try {
+    const project = "invoices";
+    const goal = "Implement CSV import";
+    const start = await mine.call("start", { request: goal, project, kind: "feature", review: true });
+    let mission = (start.body.plan as { mission: string }).mission;
+    const advance = async (extra: Record<string, unknown> = {}) => {
+      const response = await mine.call("next_step", { mission, outcome: "done", ...extra });
+      expect(response.isError).toBe(false);
+      mission = response.body.mission;
+      return response.body;
+    };
+    for (let i = 0; i < 4; i++) await advance();
+    const proof = { proof: "npm test: 19 passed" };
+    const check = await advance({ evidence: proof });
+    expect(check.step).toMatchObject({ id: "review_scope", reviewers: { requirements: expect.any(String), regressions: expect.any(String) } });
+    const requirements = { verdict: "pass", note: "Uploaded invoice is visible on the dashboard" };
+    const regressions = { verdict: "changes", note: "Empty CSV creates a blank invoice" };
+    const failed = await advance({ evidence: { reviews: { requirements, regressions } } });
+    expect(failed).toMatchObject({ status: "retry", step: { id: "repair" }, learning: { outcome: "failed" } });
+    expect((await readMemories(store, mine.userId)).some(m => m.scope === project && m.text.includes(regressions.note))).toBe(true);
+    const saved = await mine.call("save_checkpoint", { name: "csv", project, goal, mission });
+    expect(saved.isError).toBe(false);
+    const restored = await mine.call("load_checkpoint", { name: "csv" });
+    mission = (restored.body.checkpoint as { mission: string }).mission;
+    expect((await advance({ note: "Reject empty uploads before enqueueing" })).step).toMatchObject({ id: "prove" });
+    expect((await advance()).status).toBe("retry");
+    expect((await advance({ evidence: proof })).step).toMatchObject({ id: "review_scope" });
+    const passed = await advance({ evidence: { reviews: { requirements, regressions: { verdict: "pass", note: "Empty CSV creates zero invoices" } } } });
+    expect(passed.step).toMatchObject({ id: "report" });
+    expect(passed.verified_repair).toMatchObject({ finding: regressions.note, fix: "Reject empty uploads before enqueueing" });
+    const lessons = (await readMemories(store, mine.userId)).filter(m => m.kind === "lesson" && m.scope === project);
+    expect(lessons).toHaveLength(1);
+    expect(lessons[0].resolved_at).toBeDefined();
+    expect(lessons[0].text).toContain("Reject empty uploads");
+    expect(await advance()).toMatchObject({ status: "complete", summary: { repair_rounds: 1 } });
+  } finally {
+    await mine.close();
+  }
+});

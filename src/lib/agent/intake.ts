@@ -35,7 +35,7 @@ export const DEFAULT_VOCAB: Word[] = [
   { says: /\b(continue|cook(ing)?|keep going|keep cooking|grind|carry on|go go go|send it|work (?:till|until) you can'?t(?: anymore)?|don'?t stop|never stop)\b|^(\w+ ){0,3}work$|^work\b(?! on| with| for| in)/, mode: "loop", means: "autonomous loop, top move first, no stops" },
   { says: /\b(look at (?:the |this |my )?(?:image|picture|photo|screenshot|screen|design|mockup)|screenshot|\.(?:png|jpe?g|webp|gif)\b|what(?:'s| is) (?:in|on) (?:the|this) (?:image|picture|screen))/, mode: "see", means: "look at the image yourself before answering" },
   { says: /\b(watch (?:this|the|my) (?:video|clip|recording|loom)|(?:this|the|my) video|youtube\.com|youtu\.be|loom\.com|\.(?:mp4|mov|webm)\b|screen recording|tiktok\.com)/, mode: "watch", means: "watch the video: transcript plus frames" },
-  { says: /\b(swarm|sub ?agents|\d+ agents|many agents|agent (?:army|team)|clone army|in parallel)\b/, mode: "swarm", means: "split into parallel agents, capped, each with its own check" },
+  { says: /\b(swarm|sub[ -]?agents|(?:\d+|two|three|four|five|six|multiple|several|many) agents|agent (?:army|team)|clone army|in parallel)\b/, mode: "swarm", means: "split into parallel agents, capped, each with its own check" },
   { says: /\b(overspend\w*|spending too much|burn(?:ing|ed)? (?:through )?(?:tokens|credits|usage|money)|usage limit|token(?:s)? (?:cost|bill)|too expensive|on a budget)\b/, mode: "budget", means: "watch spend: estimate first, stop branches that are not moving" },
   { says: /\b(ideas?|brainstorm|what (?:else )?(?:could|should) (?:we|i) (?:add|build|do|try)|how (?:can|could) (?:we|i) (?:make|grow|get|stand out|be unique|win))\b/, mode: "ideas", means: "ideas: many concrete options, ranked, one bold" },
   { says: /\b(i app?rove|app?roved|you have my (?:yes|ok|approval)|yes to (?:all|everything|the drafts?)|go ahead and (?:post|submit|send))\b/, mode: "loop", means: "approval: send or submit the drafted items that were waiting on the user's yes, then keep going" },
@@ -168,7 +168,7 @@ function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean
   if (modes.includes("design") || (kind === "improve" && page) || kind === "redesign") return { metric: "audit_page grade, B or better" };
   const guess: [RegExp, string][] = [
     [/\b(convert\w*|conversion|subscribe\w*|signups?|sign ups?)\b/, "visit-to-signup conversion rate"],
-    [/\b(speed|fast(er)?|slow|latency|load\w*|ship(per|ping)?|quick(er)?)\b/, "time to finish the main task, median of 5 runs, in seconds"],
+    [/\b(speed|fast(er)?|slow|latency|load\w*|ship(per|ping)?|quick(er)?(?! questions?\b))\b/, "time to finish the main task, median of 5 runs, in seconds"],
     [/\b(memecoin|coin|token)\b/, "holders and 24h volume after launch"],
     [/\b(users?|customers?|growth|followers|audience)\b/, "weekly active users"],
     [/\b(revenue|money|sales|mrr|profit)\b/, "revenue per week"],
@@ -275,6 +275,35 @@ export function compress(request: string, max = 30): string {
     used += size;
   }
   return picked.sort((x, y) => x.index - y.index).map((entry) => entry.text).join("; ");
+}
+
+// A speaker can name several features in one breath. In a list like
+// "all this stuff about ... and ...", cutting each clause at word six
+// drops the nouns. Recover short topic phrases from across the recording.
+function spokenTopics(text: string): string[] {
+  if (countWords(text) < 40 || !/\b(stuff|you know|i feel like|um+|uh+)\b/.test(text)) return [];
+  const phrases = plainText(text)
+    .replace(/\bre[ -]?(?:p )?prompt(ing)?\b/g, "re-prompt$1")
+    .replace(/\bbuilt-in\/(?=[a-z])/g, "built-in ")
+    .replace(/\b(?:i feel like|i feel|it seems|feel like|do you know|what it is|is all right|it should|it can|where it|all this|we want|we need|i want|should be|almost|the same|running in|different ways|good for everything|let's see|using)\b/g, ",")
+    .split(/[,;!?:]|\.\s+|\s+(?:and|or|while|also|about|into|the|stuff|like|where|so)\s+/)
+    .map(part => part.trim().replace(/^(?:(?:the|and|a|an|like|also|about|other|just|keeps|really|better|what|right|improve|help on|on|it|is|we|do|optimizing)\s+)+/, "")
+      .replace(/\s+(?:now|it|is|where|can|to|and|or|just|a|the)[. ]*$/, "").replace(/[. ]+$/, ""))
+    .filter(part => part && !/^(going|how you can do)$|\b(?:in|for|to|of|with) (?:one|two|three|a|the)$|\bexecute$/.test(part) && !LIMIT_START.test(part) && !/\b(?:never|not|without|don't|maybe|eventually|later|instead)\b/.test(part))
+    .filter(part => countWords(part) <= 5 && (topicWords(part).length >= 2 || /\b\w+ing$/.test(part)));
+  const topics = [...new Set(phrases)].filter(p => !phrases.some(q => q !== p && ` ${q} `.includes(` ${p} `)));
+  return topics.length >= 5 ? topics.slice(0, 10) : [];
+}
+
+export function answerPrompt(question: string): string {
+  const focus = /\b(vs\.?|versus|or|compare|better|difference)\b/i.test(question)
+    ? "Give the deciding tradeoff for this situation and when the choice would change."
+    : /\bwhy\b/i.test(question)
+      ? "Explain the cause and one way to check it."
+      : /\bhow (do|can|would|should) i\b/i.test(question)
+        ? "Give the shortest working example and its expected result."
+        : "Use one concrete example if it clarifies the answer.";
+  return `Answer directly in the first sentence. ${focus} Verify time-sensitive claims before answering.`;
 }
 
 const IMAGE_ASK = /\b(?:make|create|generate|add|draw|design|need|want|get|new|replace)\b(?:\s+\S+){0,4}?\s+(images?|pictures?|illustrations?|photos?|artwork|hero (?:image|shot)|product shots?|banners?|thumbnails?|mascot|drawings?)\b/;
@@ -421,7 +450,7 @@ export function splitAsks(request: string): string[] {
 }
 
 /** Words that look like names but are ordinary requests. */
-const NOT_NAMES = new Set(["all", "new", "more", "the", "app", "design", "scaling", "security", "these", "those", "some", "any", "other", "my", "our", "your", "type", "cool", "good", "better", "best", "free", "paid", "pro", "team", "core", "basic", "brain", "second brain", "second", "app type"]);
+const NOT_NAMES = new Set(["all", "new", "more", "the", "app", "design", "scaling", "security", "these", "those", "some", "any", "other", "my", "our", "your", "type", "cool", "good", "better", "best", "free", "paid", "pro", "team", "core", "basic", "brain", "second brain", "second", "app type", "mission", "built-in"]);
 const NAME_PATTERNS: RegExp[] = [
   // A domain: freefall.run, tactmcp.com
   /\b([a-z0-9][a-z0-9-]{1,40}\.(?:run|com|ai|io|dev|app|so|co|sh|gg|xyz|net|org|tech|tools))\b/g,
@@ -454,7 +483,10 @@ export function namesIn(request: string, memories: Memory[]): { name: string; kn
   const facts = memories.filter((memory) => memory.kind === "fact" || memory.kind === "brand" || memory.kind === "stack");
   return [...found.values()].slice(0, 6).map((name) => {
     const key = squash(name.replace(/\.[a-z]+$/, ""));
-    const fact = facts.find((memory) => squash(memory.text).includes(key));
+    const fact = facts.find((memory) => {
+      const tokens = memory.text.toLowerCase().split(/[^a-z0-9]+/);
+      return tokens.some((word, i) => word === key || (word && word + tokens[i + 1] === key));
+    });
     return fact
       ? { name, known: fact.text }
       : { name, check: `Unknown: look "${name}" up before saying what it is; save it as a fact with its source. Ideas are fine when labelled as ideas.` };
@@ -613,7 +645,8 @@ export function normalizeContinuation(request: string): string {
 
 export function intake(request: string, context: IntakeContext): Contract {
   const voice = fixVoice(request.toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim());
-  const raw = voice.text;
+  const opener = /^(?:(?:um+|uh+|hey|okay|quick question|one quick question)[,.:!\s]+)+(?=(?:who|what|which|why|where|when|how|should|can|does|do|is|are|would|could)\b)/i;
+  const raw = voice.text.replace(opener, "");
   const memories = context.memories;
   const own = userVocab(memories);
   // A user's own words are read as what they mean before anything else.
@@ -632,9 +665,20 @@ export function intake(request: string, context: IntakeContext): Contract {
   if (checkIn) modes.push("check_in");
   const tune = isTune(raw);
   if (tune) modes.push("tune");
+  // A plain question ("what does git rebase do?", "is postgres or sqlite better?") is answered, not planned.
+  // A question can also come after a remark: "i will do the posts, what is awesome claude code".
+  const asked = /\?\s*$/.test(text.trim()) || /^(?:what|why|which|who|when|where|is|are|does|do|can|should|would|could|how (?:does|do|is|much|many|long))\b/.test(text.trim()) || /\b(?:what(?:'s| is| are| does)|who is|how much is|whats)\s+(?!going on|up\b)\w+/.test(text.trim());
+  // "does not work, app sucks" opens like a question but is a bug report: check and fix, do not explain.
+  const complaint = /\b(?:does ?n[o']?t work|doesn'?t work|not working|stopped working|is broken|broken|sucks|is down|keeps? (?:crashing|failing))\b/.test(text) && !/^(?:why|how)\b/.test(text.trim());
+  const howTo = /^how (?:do|can|would|should) i\b/.test(text);
+  const directive = /\b(fix|build|add|make|create|write|deploy|push|ship|redesign|change|update|remove|delete|set up|install|implement|refactor|execute|run|send|publish)\b(?! (?:it|this|that) (?:mean|do))/.test(text);
+  const question = (asked || howTo) && !complaint && !checkIn && !tune && countWords(text) <= 25 &&
+    !/^(?:do (?:it|that|this|not)\b|don'?t\b)/.test(text) && (howTo || !directive);
   for (const word of DEFAULT_VOCAB) {
+    if (question && ["swarm", "optimize", "loop", "full_auto"].includes(word.mode)) continue;
     if (tune && word.mode !== "quick") continue;
     if (!word.says.test(text) || modes.includes(word.mode)) continue;
+    if (word.mode === "swarm" && /\b(?:without|no|don'?t|do not|never)\s+(?:(?:use|spawn|run|start|any|multiple|other|extra)\s+){0,3}(?:agents?|sub[ -]?agents?|swarms?|parallel)\b/.test(text)) continue;
     // "work on the login bug" is a job, not the loop word.
     if (word.mode === "loop" && /\bwork(s|ing|ed)? (on|with|for|in)\b/.test(text) && !/\b(cook|continue|keep going|grind)\b/.test(text)) continue;
     if (word.mode === "quick" && /\bquick(ly)? (look|question|check)\b/.test(text)) continue;
@@ -642,12 +686,7 @@ export function intake(request: string, context: IntakeContext): Contract {
     assumptions.push(`"${(word.says.exec(text) ?? [""])[0]}": ${word.means}.`);
   }
 
-  // A plain question ("what does git rebase do?", "is postgres or sqlite better?") is answered, not planned.
-  // A question can also come after a remark: "i will do the posts, what is awesome claude code".
-  const asked = /\?\s*$/.test(text.trim()) || /^(?:what|why|which|who|when|where|is|are|does|do|can|should|would|could|how (?:does|do|is|much|many|long))\b/.test(text.trim()) || /\b(?:what(?:'s| is| are| does)|who is|how much is|whats)\s+(?!going on|up\b)\w+/.test(text.trim());
-  // "does not work, app sucks" opens like a question but is a bug report: check and fix, do not explain.
-  const complaint = /\b(?:does ?n[o']?t work|doesn'?t work|not working|stopped working|is broken|broken|sucks|is down|keeps? (?:crashing|failing))\b/.test(text) && !/^(?:why|how)\b/.test(text.trim());
-  if (asked && !complaint && !checkIn && text.split(/\s+/).length <= 25 && !/\b(fix|build|add|make|create|write|deploy|push|ship|redesign|change|update|remove|delete|set up|install)\b(?! (?:it|this|that) (?:mean|do))/.test(text.replace(/^(?:how do i|can you|could you)\b/, "")) && !modes.includes("ideas")) {
+  if (question && !modes.includes("ideas")) {
     modes.push("answer");
     assumptions.push("A question: answer it in this reply.");
   }
@@ -721,6 +760,14 @@ export function intake(request: string, context: IntakeContext): Contract {
   // A fed-up report is a list of problems to fix, not the sentences around them.
   const reported = !context.kind && frustrationIn(request) ? complaintsIn(request) : [];
   if (reported.length >= 2) realGoal = `Fix what the user reports: ${reported.join("; ")}`;
+  if (modes.includes("answer") && !continues) {
+    // Keep case-sensitive identifiers such as env vars and API names intact.
+    realGoal = request.trim().replace(opener, "");
+    if (!context.kind) kind = "general";
+  } else if (!jobs.length && !reported.length && kind === "improve") {
+    const topics = spokenTopics(text);
+    if (topics.length) realGoal = `Improve ${project === "global" ? "the product" : project}: ${topics.join(", ")}`;
+  }
   const dates = datesIn(raw, context.now);
   for (const date of dates) {
     realGoal = realGoal.replace(new RegExp(`\\b${date.said}\\b(?! \\()`, "i"), `${date.said} (${date.date})`);
@@ -732,13 +779,13 @@ export function intake(request: string, context: IntakeContext): Contract {
   const metric = metricFor(`${text} ${continues?.goal.toLowerCase() ?? ""}`, kind, modes, page, saved, project === "global" ? undefined : project);
   if (metric.assumed) assumptions.push(metric.assumed);
   const topic = `${text} ${continues?.goal.toLowerCase() ?? ""}`;
-  const only_user_can = ONLY_USER.filter((entry) => entry.when.test(topic)).map((entry) => entry.line).slice(0, 4);
+  const only_user_can = modes.includes("answer") ? [] : ONLY_USER.filter((entry) => entry.when.test(topic)).map((entry) => entry.line).slice(0, 4);
 
   const shortened = countWords(request) > 40;
   const decisions = again || bare || tune || checkIn ? [] : decisionsIn(request, dates);
   const rules = standingRules(request);
   const feedback = userFeedback(request);
-  const names = namesIn(request, memories);
+  const names = namesIn(request, memoriesInScope(memories, project));
   const notes = notesIn(request);
   const newTo = newcomerTopic(request, memoriesInScope(memories, project));
   const budgetSaid = /\b(?:my |a |the )?(?:budget|limit|cap)\b(?: is| of|:)?\s*(\$\s?\d[\d,.]*\s*(?:k\b)?(?:\s*(?:a|per|\/)\s*(?:day|week|month|run|job|session))?)/i.exec(request) ?? /\b(?:don'?t|do not|never) spend (?:more than|over) (\$\s?\d[\d,.]*\s*(?:(?:a|per|\/)\s*(?:day|week|month|run|job|session))?)/i.exec(request);

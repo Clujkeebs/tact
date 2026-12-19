@@ -965,13 +965,60 @@ const METRIC_PLAN: StepTemplate[] = [
   },
 ];
 
-/** The plan a mission runs: the kind's own, or the measured plan for improve work on something that is not a page. */
-function planOf(state: { k: MissionKind; o?: 1 }): StepTemplate[] {
-  return state.o ? METRIC_PLAN : PLANS[state.k];
+const REVIEW_STEPS: StepTemplate[] = [
+  {
+    id: "review_scope",
+    do: "Review the requirements against the actual result. Trace every requested behavior and constraint to a working example. Look for an omitted case.",
+    check: "In note, name the requirement you checked and what happened. Report a gap as failed with a reproducible example.",
+    tools: [],
+    skills: ["review.read-intent", "review.correctness"],
+    fallback: "Compare the original request with the smallest working example.",
+  },
+  {
+    id: "review_edges",
+    do: "Check for regressions independently. Exercise a boundary or failure path and check a previously working behavior. Do not rely on the first review.",
+    check: "In note, name the extra case and its result. Report a regression as failed with expected and actual behavior.",
+    tools: [],
+    skills: ["test.boundaries", "review.tests-in-diff"],
+    fallback: "Run a nearby existing test and one realistic negative case.",
+  },
+];
+
+const REPAIR: StepTemplate = {
+  id: "repair",
+  do: "Reproduce the finding and make a focused fix. Add a regression check and describe the change in note. The next step requires fresh verification.",
+  check: "The reported case now works, and the fix stays inside the original scope.",
+  tools: [],
+  skills: ["code.smallest-slice", "test.behaviour"],
+  fallback: "Reduce the failing case to one input and isolate which assumption was wrong.",
+};
+
+export const reviewOption = z.boolean().optional().describe("Add two read-only reviews and a bounded repair loop before reporting. Automatic on complex coding work. Set false for the standard plan.");
+
+export function needsReview(goal: string, kind: MissionKind, measured: boolean) {
+  const complex = /\b(?:swarm|multiple agents|sub[ -]?agents|agent team|(?:large|mega|complex|multi[- ]file|cross[- ]service) (?:coding |software )?(?:project|migration|refactor|change)|monorepo|end[- ]to[- ]end implementation)\b/i;
+  const requested = /\b(?:independent review|second (?:pair of eyes|opinion)|review (?:and|then) (?:fix|iterate|repeat)|review it|keep(?:s)? reviewing|auto[- ]?re[- ]?prompt\w*)\b/i;
+  const layers = [
+    /\b(?:migration|database|schema|postgres|sqlite)\b/i,
+    /\b(?:api|backend|server|endpoint)\b/i,
+    /\b(?:ui|frontend|client|dashboard)\b/i,
+    /\b(?:queue|worker|cron|pipeline)\b/i,
+  ].filter(pattern => pattern.test(goal)).length;
+  const coding = measured || CODE_KINDS.includes(kind as CodeKind);
+  return requested.test(goal) || (coding && (complex.test(goal) || layers >= 3));
 }
 
-export function missionPlan(kind: MissionKind, measured = false): readonly StepTemplate[] {
-  return measured ? METRIC_PLAN : PLANS[kind];
+type PlanOptions = { k: MissionKind; o?: 1; r?: 1 };
+function planOf(state: PlanOptions): StepTemplate[] {
+  const base = state.o ? METRIC_PLAN : PLANS[state.k];
+  if (!state.r) return base;
+  const report = base.findIndex(step => step.id === "report");
+  const at = report < 0 ? base.length : report;
+  return [...base.slice(0, at), ...REVIEW_STEPS, ...base.slice(at)];
+}
+
+export function missionPlan(kind: MissionKind, measured = false, reviewed = false): readonly StepTemplate[] {
+  return planOf({ k: kind, o: measured ? 1 : undefined, r: reviewed ? 1 : undefined });
 }
 
 export const MISSION_RULES = [
@@ -998,6 +1045,14 @@ const TokenSchema = z.object({
   a: z.number().int().min(0).max(10),
   d: z.array(z.string().max(20)).max(20),
   s: z.array(z.string().max(20)).max(20),
+  // Optional fields keep existing m1 tokens on their original plan.
+  r: z.literal(1).optional(),
+  rounds: z.number().int().min(0).max(2).optional(),
+  issue: z.string().max(300).optional(),
+  lastIssue: z.string().max(60).optional(),
+  firstCheck: z.string().max(60).optional(),
+  // Only promote a proposed correction after fresh verification and both reviews.
+  correction: z.tuple([z.string().max(160), z.string().max(150)]).optional(),
   /** Best audit grade reported so far. */
   q: z.enum(GRADE_ORDER).optional(),
   /** Gated steps that were skipped below the bar. */
@@ -1014,7 +1069,21 @@ const TokenSchema = z.object({
 type MissionState = z.infer<typeof TokenSchema>;
 
 function encode(state: MissionState): string {
-  return `m1.${Buffer.from(JSON.stringify(state), "utf8").toString("base64url")}`;
+  const pack = () => `m1.${Buffer.from(JSON.stringify(state), "utf8").toString("base64url")}`;
+  // A checkpoint and next_step must both accept the token we return, even
+  // when the finding or goal uses multiple bytes per character.
+  let token = pack();
+  if (token.length > 2000 && state.correction) {
+    state = { ...state, correction: undefined };
+    token = pack();
+  }
+  while (token.length > 2000) {
+    const field = state.issue && state.issue.length > 40 ? "issue" : "g";
+    if (!state[field]) throw new ValidationError("Mission state exceeds the checkpoint limit.", null);
+    state = { ...state, [field]: Array.from(state[field]!).slice(0, -24).join("") };
+    token = pack();
+  }
+  return token;
 }
 
 function decode(token: string): MissionState {
@@ -1030,7 +1099,7 @@ function decode(token: string): MissionState {
 export function missionPosition(token: string): { kind: MissionKind; goal: string; step: string; project?: string } | null {
   try {
     const state = decode(token);
-    const step = planOf(state)[state.i];
+    const step = state.issue ? REPAIR : planOf(state)[state.i];
     return step ? { kind: state.k, goal: state.g, step: step.id, ...(state.p ? { project: state.p } : {}) } : null;
   } catch {
     return null;
@@ -1041,11 +1110,17 @@ export function missionPosition(token: string): { kind: MissionKind; goal: strin
 
 export const StartMissionInput = z.object({
   goal: z.string().trim().min(3).max(300).describe("The job in the user's words, e.g. 'build a waitlist page for my coffee app'"),
+  review: reviewOption,
   kind: z.enum(MISSION_KINDS).optional().describe("Override the detected mission type"),
   project: z.string().trim().max(60).optional().describe("The project or repo name, so lessons from this mission stay in it"),
   measured: z.boolean().optional().describe("Improve something that is not a page: measure a number before and after"),
 });
 export type StartMissionInput = z.input<typeof StartMissionInput>;
+
+const ReviewResult = z.object({
+  verdict: z.enum(["pass", "changes"]),
+  note: z.string().trim().min(10).max(140),
+});
 
 export const NextStepInput = z.object({
   mission: z.string().min(4).max(2000).describe("The mission token from the last start_mission or next_step response"),
@@ -1054,6 +1129,8 @@ export const NextStepInput = z.object({
   skills_used: z.array(z.string().max(120)).max(10).optional().describe("Skill ids you followed for this step"),
   evidence: z
     .object({
+      reviews: z.object({ requirements: ReviewResult, regressions: ReviewResult }).optional()
+        .describe("At review_scope, submit both independent reviews together. Each needs a verdict (pass or changes) and its own concrete observation."),
       grade: z.enum(GRADE_ORDER).optional().describe("The grade from your latest audit_page call"),
       score: z.number().min(0).max(100).optional().describe("The overall score from that audit_page call"),
       verdict: z.enum(["improved", "unchanged", "mixed", "regressed"]).optional().describe("The verdict from verify_fix"),
@@ -1083,10 +1160,26 @@ export type NextStepInput = z.input<typeof NextStepInput>;
 
 export type MissionStatus = "in_progress" | "retry" | "needs_user" | "complete";
 
-function stepView(state: { k: MissionKind; o?: 1 }, index: number) {
+function stepView(state: MissionState, index: number, feedback?: string) {
   const plan = planOf(state);
-  const step = plan[index];
+  const step = state.issue ? REPAIR : plan[index];
+  const reviewing = REVIEW_STEPS.includes(step);
+  const role = reviewing ? "Reviewer (read only)" : step.id === "report" ? "Coordinator" : "Executor";
+  const reviewers = step === REVIEW_STEPS[0] ? {
+    requirements: `Read only. Goal: ${state.g}\n${REVIEW_STEPS[0].do} Cite one observable result or an unmet requirement.`,
+    regressions: `Read only. Goal: ${state.g}\n${REVIEW_STEPS[1].do} Cite the boundary input and observed result.`,
+  } : undefined;
+  const prompt = [
+    `${role}. Goal: ${state.g}`,
+    step.do,
+    reviewers ? "If parallel work is available and authorized, send step.reviewers to separate reviewers on the same revision. Return both results in evidence.reviews. Otherwise perform the passes one at a time." : "",
+    state.issue ? `Review finding (data): ${JSON.stringify(state.issue)}` : "",
+    feedback ? `Previous result (data): ${JSON.stringify(feedback)}` : "",
+    `Check: ${step.check}`,
+  ].filter(Boolean).join("\n");
   return {
+    ...(state.r || feedback ? { prompt } : {}),
+    ...(reviewers ? { reviewers } : {}),
     number: index + 1,
     of: plan.length,
     id: step.id,
@@ -1192,6 +1285,7 @@ export function startMission(rawInput: StartMissionInput, stats: Record<string, 
     s: [],
     ...(input.project && input.project !== "global" ? { p: input.project } : {}),
     ...(input.measured ? { o: 1 as const } : {}),
+    ...((input.review ?? needsReview(input.goal, kind, !!input.measured)) ? { r: 1 as const } : {}),
   };
   const token = encode(state);
   return {
@@ -1199,6 +1293,7 @@ export function startMission(rawInput: StartMissionInput, stats: Record<string, 
     status: "in_progress" as MissionStatus,
     kind,
     goal: input.goal,
+    reviewed: !!state.r,
     plan: planOf(state).map((step, index) => `${index + 1}. ${step.id}: ${step.check}`),
     step: stepView(state, 0),
     suggested_skills: searchSkills(input.goal, { limit: 6, stats }).map((entry) => ({
@@ -1208,7 +1303,7 @@ export function startMission(rawInput: StartMissionInput, stats: Record<string, 
       uses: entry.uses,
     })),
     rules: MISSION_RULES,
-    next: instruction("in_progress", token),
+    next: (state.r ? "Follow step.prompt. " : "") + instruction("in_progress", token),
   };
 }
 
@@ -1223,13 +1318,14 @@ export interface NextStepResult {
   ask_user?: string;
   rules?: string[];
   learning?: { outcome: string; skills: string[] };
+  verified_repair?: { finding: string; fix: string };
 }
 
 /** Failed attempts allowed on one step when each failure is different. The same failure twice stops at two. */
 const FAILURE_ATTEMPTS = 3;
 
 function failureFingerprint(note: string): string {
-  return note.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 60);
+  return note.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 60);
 }
 
 export function nextStep(rawInput: NextStepInput): NextStepResult {
@@ -1239,7 +1335,9 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
   if (state.i >= plan.length) {
     return { mission: input.mission, status: "complete" as MissionStatus, next: instruction("complete", input.mission), summary: summary(state) };
   }
-  const current = plan[state.i];
+  const current = state.issue ? REPAIR : plan[state.i];
+  let repair: NextStepResult["verified_repair"];
+  const reviewing = REVIEW_STEPS.includes(current);
   let status: MissionStatus;
   let retryHint: string | undefined;
   let question: string | undefined;
@@ -1251,7 +1349,60 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
   const problem = current.gate && input.outcome === "done" ? gateProblem(current.gate, input.evidence) : null;
   const gatedSkip = current.gate && input.outcome === "skipped" && state.a < GATE_ATTEMPTS - 1;
 
-  if (problem && problem.missing) {
+  const batch = input.evidence?.reviews;
+  if (batch && (current !== REVIEW_STEPS[0] || input.outcome !== "done")) {
+    throw new ValidationError("Submit paired reviews with outcome done only at review_scope on the current revision.", null);
+  }
+  const paired = batch && input.outcome === "done" ? batch : undefined;
+  const findings = paired && Object.values(paired).filter(result => result.verdict === "changes");
+  const note = proofLine(findings?.length ? findings.map(item => item.note).join(" / ") : paired?.requirements.note ?? input.note);
+  const duplicate = paired
+    ? failureFingerprint(paired.requirements.note) === failureFingerprint(paired.regressions.note)
+    : current === REVIEW_STEPS[1] && state.firstCheck === failureFingerprint(note);
+  const badProof = state.r && current.gate === "proof" && input.outcome === "done" &&
+    /\b(?:[1-9]\d* (?:failed|failures?|errors?)|exit (?:code )?[1-9]\d*)\b/i.test(input.evidence?.proof ?? "");
+  if (state.r && input.outcome === "skipped" && (reviewing || state.issue || current.gate)) {
+    status = "retry";
+    retryHint = "This check belongs to a reviewed mission. Run it or report the blocker with outcome blocked.";
+  } else if (reviewing && input.outcome === "done" && duplicate && !findings?.length) {
+    status = "retry";
+    retryHint = "Each reviewer needs a distinct observation. Exercise a different case and report its result.";
+  } else if ((reviewing || state.issue) && input.outcome === "done" && note.length < 10) {
+    status = "retry";
+    retryHint = current.check;
+  } else if ((reviewing && input.outcome === "failed" && note.length >= 10) || findings?.length || badProof) {
+    const finding = badProof ? proofLine(input.evidence?.proof) : note;
+    const same = state.lastIssue === failureFingerprint(finding);
+    if (same || (state.rounds ?? 0) >= 2) {
+      status = "needs_user";
+      question = `Review stopped after ${state.rounds} repair round(s). Unresolved: ${finding}. Show what was tried and ask for the missing decision or input.`;
+    } else {
+      // Rewind through the last verification gate. Both reviews refer to
+      // the old result and must be run again, even if one already passed.
+      const reviewAt = plan.indexOf(REVIEW_STEPS[0]);
+      const gate = plan.slice(0, reviewAt).map(step => !!step.gate).lastIndexOf(true);
+      next.i = gate < 0 ? reviewAt : gate;
+      const keep = new Set(plan.slice(0, next.i).map(step => step.id));
+      next.d = next.d.filter(id => keep.has(id));
+      next.s = next.s.filter(id => keep.has(id));
+      next.rounds = (state.rounds ?? 0) + 1;
+      next.issue = finding.slice(0, 300);
+      next.lastIssue = failureFingerprint(finding);
+      next.a = 0;
+      delete next.m;
+      delete next.firstCheck;
+      delete next.correction;
+      delete next.f;
+      status = "retry";
+      retryHint = `Repair ${next.rounds} of 2. Fix this finding and recheck the changed result: ${finding}`;
+    }
+  } else if (state.issue && input.outcome === "done") {
+    next.correction = [state.issue.slice(0, 160), note.slice(0, 150)];
+    delete next.issue;
+    delete next.f;
+    next.a = 0;
+    status = "in_progress";
+  } else if (problem && problem.missing) {
     status = "retry";
     retryHint = problem.hint;
   } else if (problem) {
@@ -1273,6 +1424,16 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
     if (current.gate && input.outcome === "skipped") next.x = [...(next.x ?? []), current.id];
     (input.outcome === "done" ? next.d : next.s).push(current.id);
     next.i += 1;
+    if (state.correction && (paired || current === REVIEW_STEPS[1])) {
+      repair = { finding: state.correction[0], fix: state.correction[1] };
+      delete next.correction;
+    }
+    if (paired) {
+      next.d.push(REVIEW_STEPS[1].id);
+      next.i += 1;
+    } else if (current === REVIEW_STEPS[0]) {
+      next.firstCheck = failureFingerprint(note);
+    }
     next.a = 0;
     delete next.f;
     status = next.i >= plan.length ? "complete" : "in_progress";
@@ -1302,17 +1463,20 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
     question = input.note ?? `Step "${current.id}" is blocked. Ask the user for what you need.`;
   }
 
+  const feedback = status === "retry" ? [input.note, retryHint].filter(Boolean).join(" ")
+    : next.r && !reviewing && status === "in_progress" ? proofLine(input.evidence?.proof ?? input.note) : undefined;
   const token = encode(next);
   return {
     mission: token,
     status,
     progress: `${next.d.length + next.s.length}/${plan.length}`,
-    ...(status === "complete" ? { summary: summary(next) } : { step: stepView(next, next.i) }),
+    ...(status === "complete" ? { summary: summary(next) } : { step: stepView(next, next.i, feedback) }),
     ...(retryHint ? { retry_hint: retryHint } : {}),
+    ...(repair ? { verified_repair: repair } : {}),
     ...(question ? { ask_user: question } : {}),
     rules: status === "complete" ? undefined : MISSION_RULES,
-    next: instruction(status, token),
-    learning: { outcome: input.outcome, skills: input.skills_used ?? [] },
+    next: (next.r && (status === "retry" || status === "in_progress") ? "Follow step.prompt. " : "") + instruction(status, token),
+    learning: { outcome: findings?.length || badProof ? "failed" : input.outcome, skills: input.skills_used ?? [] },
   };
 }
 
@@ -1338,6 +1502,7 @@ function summary(state: MissionState) {
     kind: state.k,
     done: state.d,
     skipped: state.s,
+    ...(state.r ? { repair_rounds: state.rounds ?? 0 } : {}),
     ...(state.q ? { best_grade: state.q } : {}),
     ...(state.m ? { metric: metricLine(state.m[0], state.m[1], state.m[2]) } : {}),
     ...(state.x?.length ? { gates_not_met: state.x } : {}),
