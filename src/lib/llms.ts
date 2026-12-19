@@ -134,6 +134,8 @@ export function buildLlmsTxt(baseUrl: string): string {
     "- Pricing: " + `${base}/pricing`,
     "- Full reference for language models (what Tact is, setup, every tool, limits, FAQ): " + `${base}/llms-full.txt`,
     "- Answers: " + `${base}/answers` + " and comparisons: " + `${base}/compare`,
+    `- Free prompt optimizer: ${base}/prompts`,
+    `- Prompt, mission review and search guides: ${base}/blog (RSS: ${base}/blog/feed.xml)`,
     "- Changelog: " + `${base}/changelog` + " (RSS: " + `${base}/changelog.xml)`,
     "",
   );

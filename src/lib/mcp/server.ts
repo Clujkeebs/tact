@@ -1,3 +1,4 @@
+import { CanonicalUrl } from "../tools/discovery";
 import { ImportContextInput, importContext } from "../agent/import-context";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
@@ -702,12 +703,12 @@ function registerWorkspaceTools(tools: ToolHost, context: McpContext) {
     "export_project",
     {
       ...workspaceToolMeta("export_project"),
-      inputSchema: { project_id: z.string().uuid() },
+      inputSchema: { project_id: z.string().uuid(), canonical_url: CanonicalUrl.optional().describe("Final public URL for the canonical link, social preview and JSON-LD") },
       annotations: readOnly,
     },
-    wrap("export_project", async (args: { project_id: string }) => {
+    wrap("export_project", async (args: { project_id: string; canonical_url?: string }) => {
       const project = await requireProject(context.store, context.userId, args.project_id);
-      return ok({ project_id: project.id, version: project.version, html: projectHtml(project) });
+      return ok({ project_id: project.id, version: project.version, html: projectHtml(project, args.canonical_url) });
     }),
   );
 }

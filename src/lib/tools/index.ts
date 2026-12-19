@@ -70,7 +70,7 @@ export const TOOL_NAMES = [
 
 export type ToolName = (typeof TOOL_NAMES)[number];
 
-export const TOOL_VERSION = "2026-12-16";
+export const TOOL_VERSION = "2026-12-19";
 
 export interface ToolContext {
   appUrl: string;
@@ -249,7 +249,7 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
     name: "audit_page",
     title: "Audit a page for conversion and design",
     description:
-      "Score a live URL or raw HTML from 0-100 across hierarchy, CTA, trust, clarity, mobile and speed, then return prioritized fixes with evidence. Runs 34 deterministic checks on the parsed document (headings, CTA placement and wording, trust signals, forms, viewport, fixed widths, image dimensions, script and stylesheet counts, TTFB). Does not render the page, so colour contrast and real layout shift are out of scope.",
+      "Score a live URL or raw HTML from 0-100 across hierarchy, CTA, trust, clarity, mobile and speed, then return prioritized fixes with evidence. The discovery report checks canonical URLs, indexing restrictions, visible answers, reference links and JSON-LD separately. Runs 34 deterministic checks on the parsed document (headings, CTA placement and wording, trust signals, forms, viewport, fixed widths, image dimensions, script and stylesheet counts, TTFB). Does not render the page, so colour contrast and real layout shift are out of scope.",
     inputSchema: AuditPageInput,
     inputShape: AuditPageShape,
     outputSchema: AuditPageOutput,
@@ -347,7 +347,7 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
     name: "design_page",
     title: "Design a complete page from one brief",
     description:
-      "Compose a complete page design from one brief: the curated layout pattern and section order, a Google Fonts pairing with a full type scale, a WCAG-checked palette, a 4px spacing scale, CSS variables, a Tailwind theme, per-section layout recipes with Tailwind classes, a page-level grid with regions and form classes where the pattern needs an input, and hero art direction. Deterministic: the same brief returns the same spec, and the font and palette match pick_fonts and pick_colors for that brief. It returns a specification, not rendered HTML; use audit_page on the built page and verify_fix to prove a fix.",
+      "Return a discovery plan for search, direct answers and evidence with every design. Compose a complete page design from one brief: the curated layout pattern and section order, a Google Fonts pairing with a full type scale, a WCAG-checked palette, a 4px spacing scale, CSS variables, a Tailwind theme, per-section layout recipes with Tailwind classes, a page-level grid with regions and form classes where the pattern needs an input, and hero art direction. Deterministic: the same brief returns the same spec, and the font and palette match pick_fonts and pick_colors for that brief. It returns a specification, not rendered HTML; use audit_page on the built page and verify_fix to prove a fix.",
     inputSchema: DesignPageInput,
     inputShape: DesignPageShape,
     outputSchema: DesignPageOutput,

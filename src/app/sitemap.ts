@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { CHANGELOG } from "@/data/changelog";
 import { ANSWERS } from "@/content/answers";
 import { BLOG_POSTS, postPath } from "@/content/blog";
 import { COMPARISONS } from "@/content/comparisons";
@@ -23,9 +24,13 @@ const PRIORITY: Record<string, number> = {
 };
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  const newestArticle = BLOG_POSTS.map(post => post.updated ?? post.date).sort().at(-1);
+  const modified: Record<string, string | undefined> = {
+    "/changelog": CHANGELOG[0].date, "/blog": newestArticle, "/prompts": "2026-12-19",
+  };
   const pages = SITEMAP_PAGE_KEYS.map((key) => PAGE_SEO[key]).map((page) => ({
     url: absoluteUrl(page.path),
-    lastModified: UPDATED,
+    lastModified: modified[page.path] ? new Date(`${modified[page.path]}T00:00:00Z`) : UPDATED,
     changeFrequency: "monthly" as const,
     priority: PRIORITY[page.path] ?? 0.6,
   }));

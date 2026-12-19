@@ -6,7 +6,9 @@ const ROUTES = [
   { path: "/", h1: /Bring any model\.\s*Tact makes it your agent\./i },
   { path: "/pricing", h1: /Pay for calls/i },
   { path: "/docs", h1: /The loop, then every tool/i },
-  { path: "/blog", h1: /Design notes for agents that ship/i },
+  { path: "/blog", h1: /How to get better work from your coding agent/i },
+  { path: "/prompts", h1: /Turn a rough request into a testable prompt/i },
+  { path: "/blog/seo-aeo-geo-launch-checks", h1: /SEO, AEO and GEO checks/i },
   { path: "/blog/mcp-design-sequence", h1: /MCP call sequence/i },
   { path: "/blog/landing-page-section-order", h1: /Landing page section order/i },
   { path: "/blog/hero-copy-brief", h1: /hero copy brief/i },
@@ -260,4 +262,25 @@ test("the install tabs have a Freebuff tab with its config path and rules line",
   await expect(panel).toContainText("~/.agents/mcp.json");
   await expect(panel).toContainText('"type": "http"');
   await expect(panel).toContainText("tact__start");
+});
+
+test("turns a rough request into a checked prompt locally on mobile", async ({ page, context }) => {
+  await context.addCookies([{ name: "tact_analytics_consent", value: "denied", url: ORIGIN }]);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/prompts");
+  const sent: string[] = [];
+  page.on("request", r => { if ((r.url() + r.postData()).includes("LOCAL_ONLY")) sent.push(r.url()); });
+  const optimizer = page.locator("#optimizer");
+  await optimizer.getByLabel("Your request").fill("Checkout fails if I tap twice. Keep LOCAL_ONLY unchanged.");
+  await expect(optimizer).toContainText("one order per cart");
+  await optimizer.getByText("Constraints kept").click();
+  await expect(optimizer.locator("li")).toHaveText("Keep LOCAL_ONLY unchanged.");
+  await optimizer.getByLabel("Prompt detail").selectOption("review");
+  await expect(optimizer).toContainText("counterexample");
+  await optimizer.getByRole("button", { name: "Draft for X" }).click();
+  await expect(optimizer).toContainText("unpublished and unscheduled");
+  await optimizer.getByRole("button", { name: "Clear" }).click();
+  await expect(optimizer.getByRole("button", { name: "Copy prompt" })).toBeDisabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(sent).toEqual([]);
 });

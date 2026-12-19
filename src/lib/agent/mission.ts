@@ -1,3 +1,4 @@
+import { wantsDraft } from "../prompts/optimize";
 import { z } from "zod";
 import { ValidationError } from "../errors";
 import { getSkill, searchSkills, type SkillStats } from "./skills";
@@ -396,7 +397,7 @@ const PLANS: Record<MissionKind, StepTemplate[]> = {
     },
     {
       id: "build",
-      do: "Build the page with the returned tokens and markup (or create_project + update_project to build it in Tact Studio while the user watches). Mobile first, semantic HTML.",
+      do: "Build the page with the returned tokens and markup (or create_project + update_project to build it in Tact Studio while the user watches). Mobile first, semantic HTML. Apply design_page.discovery for indexing, direct answers and evidence. Verify audit_page.discovery and check private pages stay private.",
       tools: ["create_project", "update_project", "export_project"],
       check: "The page renders at 375px and 1440px with no horizontal scroll and one h1.",
       skills: ["mobile.first", "a11y.semantics", "motion.entrance"],
@@ -1008,17 +1009,35 @@ export function needsReview(goal: string, kind: MissionKind, measured: boolean) 
   return requested.test(goal) || (coding && (complex.test(goal) || layers >= 3));
 }
 
-type PlanOptions = { k: MissionKind; o?: 1; r?: 1 };
+const DRAFT_PLAN: StepTemplate[] = [
+  {
+    id: "audience", do: "Identify the requested channel, audience, dates and a verified product example from context.",
+    tools: ["recall"], check: "Each claim has support or has been removed.", skills: ["marketing.positioning", "copy.no-fake-proof"],
+    fallback: "Use the demonstrated product behaviour as the example.",
+  },
+  {
+    id: "draft", do: "Write distinct, ready-to-copy drafts only for the requested channels. Leave them unpublished and unscheduled.",
+    tools: ["optimize_copy", "make_creatives"], check: "Each draft fits its channel and has a clear purpose.", skills: ["marketing.social-posts"],
+    fallback: "Start with a concrete example and one invitation to try it.",
+  },
+  {
+    id: "report", do: "Verify links, dates and length, then return the drafts with any suggested timing. Stop there.",
+    tools: [], check: "The user has the exact copy and nothing was posted or scheduled.", skills: ["copy.no-fake-proof"],
+    fallback: "Remove unconfirmed claims and flag any missing link.",
+  },
+];
+
+type PlanOptions = { k: MissionKind; draft?: 1; o?: 1; r?: 1 };
 function planOf(state: PlanOptions): StepTemplate[] {
-  const base = state.o ? METRIC_PLAN : PLANS[state.k];
+  const base = state.draft ? DRAFT_PLAN : state.o ? METRIC_PLAN : PLANS[state.k];
   if (!state.r) return base;
   const report = base.findIndex(step => step.id === "report");
   const at = report < 0 ? base.length : report;
   return [...base.slice(0, at), ...REVIEW_STEPS, ...base.slice(at)];
 }
 
-export function missionPlan(kind: MissionKind, measured = false, reviewed = false): readonly StepTemplate[] {
-  return planOf({ k: kind, o: measured ? 1 : undefined, r: reviewed ? 1 : undefined });
+export function missionPlan(kind: MissionKind, measured = false, reviewed = false, draft = false): readonly StepTemplate[] {
+  return planOf({ k: kind, draft: draft ? 1 : undefined, o: measured ? 1 : undefined, r: reviewed ? 1 : undefined });
 }
 
 export const MISSION_RULES = [
@@ -1046,6 +1065,7 @@ const TokenSchema = z.object({
   d: z.array(z.string().max(20)).max(20),
   s: z.array(z.string().max(20)).max(20),
   // Optional fields keep existing m1 tokens on their original plan.
+  draft: z.literal(1).optional(),
   r: z.literal(1).optional(),
   rounds: z.number().int().min(0).max(2).optional(),
   issue: z.string().max(300).optional(),
@@ -1272,13 +1292,14 @@ function instruction(status: MissionStatus, token: string): string {
   }
 }
 
-export function startMission(rawInput: StartMissionInput, stats: Record<string, SkillStats> = {}) {
+export function startMission(rawInput: StartMissionInput, stats: Record<string, SkillStats> = {}, drafting = false) {
   const input = StartMissionInput.parse(rawInput);
   const kind = input.kind ?? classifyGoal(input.goal);
   const state: MissionState = {
     v: 1,
     k: kind,
     g: input.goal,
+    ...(kind === "marketing" && (drafting || wantsDraft(input.goal)) ? { draft: 1 as const } : {}),
     i: 0,
     a: 0,
     d: [],
@@ -1294,6 +1315,7 @@ export function startMission(rawInput: StartMissionInput, stats: Record<string, 
     kind,
     goal: input.goal,
     reviewed: !!state.r,
+    ...(state.draft ? { drafts_only: true } : {}),
     plan: planOf(state).map((step, index) => `${index + 1}. ${step.id}: ${step.check}`),
     step: stepView(state, 0),
     suggested_skills: searchSkills(input.goal, { limit: 6, stats }).map((entry) => ({

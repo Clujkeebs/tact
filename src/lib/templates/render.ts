@@ -428,7 +428,11 @@ export function renderSections(input: PageDoc, assetBase = ASSET_BASE): string {
 export function renderPage(doc: PageDoc, options: { canonical?: string; assetBase?: string } = {}): string {
   const title = `${doc.brand.name} | ${doc.brand.tagline}`;
   const description = doc.content.subhead;
-  const canonical = options.canonical ? `<link rel="canonical" href="${esc(options.canonical)}">` : "";
+  const canonical = options.canonical ? `<link rel="canonical" href="${esc(options.canonical)}">
+<meta property="og:url" content="${esc(options.canonical)}">
+<script type="application/ld+json">${JSON.stringify({
+    "@context": "https://schema.org", "@type": "WebPage", name: title, description, url: options.canonical,
+  }).replace(/</g, "\\u003c")}</script>` : "";
   // A page with a photograph shares with it, and fetches it before the stylesheet is parsed.
   const lead = imageFor(withAssetBase(doc, options.assetBase ?? ASSET_BASE), "hero");
   const social = lead

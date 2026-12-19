@@ -1,3 +1,4 @@
+import { PromptOptimizer } from "@/components/prompt-optimizer";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/breadcrumbs";
@@ -66,16 +67,20 @@ curl ${base}/api/v1/reprompt \\
           <div className="grid-bg absolute inset-0 opacity-20" aria-hidden="true" />
           <div className="container-page relative py-12 lg:py-16">
             <Breadcrumbs items={crumbs} />
-            <div className="mt-8 max-w-3xl">
-              <p className="eyebrow">Prompts</p>
+            <div className="mt-5 max-w-3xl">
+              <p className="eyebrow">Free prompt optimizer</p>
               <h1 className="mt-3 font-heading text-4xl tracking-tight sm:text-5xl">
-                Tell your agent what good looks like.
+                Turn a rough request into a testable prompt.
               </h1>
               <p className="mt-4 text-lg leading-relaxed text-muted">
-                Each prompt is a complete brief: which Tact tool to call at each step, a definition of done the agent can
-                check itself, and rules that stop it inventing proof. After every audit, a reprompt says exactly what to
-                fix next, and when to stop.
+                Paste a task or try an example. Tact keeps your wording, highlights constraints and adds a way to check the result. No sign-in required.
               </p>
+            </div>
+            <PromptOptimizer />
+            <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3 text-sm text-accent">
+              <a href="/prompt-optimizer.mp4" className="link-underline">Watch the demo</a>
+              <Link href="/blog/rough-prompt-to-regression-test" className="link-underline">See a worked example</Link>
+              <Link href="/docs" className="link-underline">Connect Tact to your agent</Link>
             </div>
             <ol className="mt-10 grid max-w-4xl gap-4 sm:grid-cols-3">
               {[

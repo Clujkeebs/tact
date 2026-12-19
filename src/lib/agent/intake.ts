@@ -16,6 +16,7 @@
  * Deterministic and pure: no model call. The keyword classifier is the
  * fallback for whatever the contract does not settle.
  */
+import { cleanRequest, wantsDraft, wantsPromptRewrite } from "../prompts/optimize";
 import { checkInFor, isCheckIn } from "./checkin";
 import { memoriesInScope, words as topicWords, type Memory } from "./memory";
 import { classifyGoal, withoutApology, type MissionKind } from "./mission";
@@ -450,7 +451,7 @@ export function splitAsks(request: string): string[] {
 }
 
 /** Words that look like names but are ordinary requests. */
-const NOT_NAMES = new Set(["all", "new", "more", "the", "app", "design", "scaling", "security", "these", "those", "some", "any", "other", "my", "our", "your", "type", "cool", "good", "better", "best", "free", "paid", "pro", "team", "core", "basic", "brain", "second brain", "second", "app type", "mission", "built-in"]);
+const NOT_NAMES = new Set(["seo", "aeo", "geo", "all", "new", "more", "the", "app", "design", "scaling", "security", "these", "those", "some", "any", "other", "my", "our", "your", "type", "cool", "good", "better", "best", "free", "paid", "pro", "team", "core", "basic", "brain", "second brain", "second", "app type", "mission", "built-in"]);
 const NAME_PATTERNS: RegExp[] = [
   // A domain: freefall.run, tactmcp.com
   /\b([a-z0-9][a-z0-9-]{1,40}\.(?:run|com|ai|io|dev|app|so|co|sh|gg|xyz|net|org|tech|tools))\b/g,
@@ -644,8 +645,17 @@ export function normalizeContinuation(request: string): string {
 }
 
 export function intake(request: string, context: IntakeContext): Contract {
-  const voice = fixVoice(request.toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim());
+  const voice = fixVoice(cleanRequest(request).toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim());
   const opener = /^(?:(?:um+|uh+|hey|okay|quick question|one quick question)[,.:!\s]+)+(?=(?:who|what|which|why|where|when|how|should|can|does|do|is|are|would|could)\b)/i;
+  // A prompt being edited may itself contain instructions to remember,
+  // deploy or loop. Never turn that quoted work into standing preferences.
+  if (wantsPromptRewrite(request) && (!context.kind || context.kind === "copy")) {
+    return {
+      real_goal: request.trim(), project: context.project || "global", kind: "copy", modes: [],
+      constraints: ["Edit the supplied prompt only"], only_user_can: [], assumptions: [],
+      success_metric: "one faithful, ready-to-paste prompt", sure: "high", page: false,
+    };
+  }
   const raw = voice.text.replace(opener, "");
   const memories = context.memories;
   const own = userVocab(memories);
@@ -768,6 +778,8 @@ export function intake(request: string, context: IntakeContext): Contract {
     const topics = spokenTopics(text);
     if (topics.length) realGoal = `Improve ${project === "global" ? "the product" : project}: ${topics.join(", ")}`;
   }
+  const drafting = kind === "marketing" && wantsDraft(request);
+  if (drafting) realGoal = cleanRequest(request);
   const dates = datesIn(raw, context.now);
   for (const date of dates) {
     realGoal = realGoal.replace(new RegExp(`\\b${date.said}\\b(?! \\()`, "i"), `${date.said} (${date.date})`);
@@ -779,7 +791,7 @@ export function intake(request: string, context: IntakeContext): Contract {
   const metric = metricFor(`${text} ${continues?.goal.toLowerCase() ?? ""}`, kind, modes, page, saved, project === "global" ? undefined : project);
   if (metric.assumed) assumptions.push(metric.assumed);
   const topic = `${text} ${continues?.goal.toLowerCase() ?? ""}`;
-  const only_user_can = modes.includes("answer") ? [] : ONLY_USER.filter((entry) => entry.when.test(topic)).map((entry) => entry.line).slice(0, 4);
+  const only_user_can = drafting || modes.includes("answer") ? [] : ONLY_USER.filter((entry) => entry.when.test(topic)).map((entry) => entry.line).slice(0, 4);
 
   const shortened = countWords(request) > 40;
   const decisions = again || bare || tune || checkIn ? [] : decisionsIn(request, dates);
@@ -801,7 +813,7 @@ export function intake(request: string, context: IntakeContext): Contract {
     project,
     kind,
     modes,
-    success_metric: modes.includes("answer") ? "the first sentence answers it" : metric.metric,
+    success_metric: drafting ? "checked drafts ready for the user" : modes.includes("answer") ? "the first sentence answers it" : metric.metric,
     constraints: constraintsOf(request, modes, project),
     only_user_can,
     assumptions: assumptions.slice(0, 4),

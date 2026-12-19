@@ -1,3 +1,4 @@
+import { discoveryPlan } from "./discovery";
 import { LAYOUT_PATTERNS } from "../../data/layout-patterns";
 import { chooseImages } from "./choose-images";
 import {
@@ -212,6 +213,7 @@ export function designPage(input: Input): Output {
   ].filter((item, index, all) => all.indexOf(item) === index);
 
   return {
+    discovery: discoveryPlan(layout.pattern.page_type, input.canonical_url),
     brief: {
       text: input.brief,
       page_type: input.page_type,

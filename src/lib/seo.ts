@@ -58,9 +58,9 @@ export const PAGE_SEO = {
   },
   blog: {
     path: "/blog",
-    title: "Blog: making coding agents consistent",
+    title: "Tact blog on prompts, coding agents and search",
     description:
-      "Practical notes on coding agents: the order of MCP design calls, lessons that stop repeat mistakes, evidence that work is done, logos and self-hosting.",
+      "Practical guides to prompt optimization, agent review, website design and search. Work through examples with Tact MCP and check the results yourself.",
   },
   answers: {
     path: "/answers",
@@ -88,9 +88,9 @@ export const PAGE_SEO = {
   },
   prompts: {
     path: "/prompts",
-    title: "Prompts and reprompting for coding agents",
+    title: "Free prompt optimizer and coding agent prompts",
     description:
-      "Guided prompts that tell your coding agent which Tact tool to call, in what order, and when it is done, and reprompts that turn an audit into the next fix.",
+      "Turn a rough request into a prompt with constraints and checks. Try the free in-browser optimizer, then use Tact MCP for guided tasks and automatic retries.",
   },
   changelog: {
     path: "/changelog",
@@ -253,7 +253,9 @@ export function metadataFor(page: PageSeo, options: MetadataOptions = {}): Metad
   const path = options.path ?? page.path;
   const noindex = options.noindex ?? page.noindex ?? false;
   const ogTitle = title.includes(SITE_NAME) ? title : `${title} · ${SITE_NAME}`;
-  const image = { url: "/opengraph-image.png", width: 1200, height: 630, alt: `${SITE_NAME}. ${SITE_TAGLINE}.` };
+  const image = path === "/prompts"
+    ? { url: "/prompt-optimizer.png", width: 1600, height: 900, alt: "Tact. Start with a messy prompt. Give your coding agent a task it can check." }
+    : { url: "/opengraph-image.png", width: 1200, height: 630, alt: `${SITE_NAME}. ${SITE_TAGLINE}.` };
 
   const openGraph: NonNullable<Metadata["openGraph"]> = {
     title: ogTitle,

@@ -1,3 +1,4 @@
+import { DiscoveryAudit } from "./discovery";
 import { z } from "zod";
 
 /**
@@ -356,6 +357,7 @@ export const AuditPageInput = z
   });
 
 export const AuditPageOutput = z.object({
+  discovery: DiscoveryAudit,
   source: z.object({
     type: z.enum(["url", "html"]),
     value: z.string(),

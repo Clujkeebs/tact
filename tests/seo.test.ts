@@ -164,7 +164,7 @@ describe("content graph", () => {
   });
 
   it("only links to routes that exist", () => {
-    const allowedStatic = new Set(["/", "/docs", "/pricing", "/login", "/privacy", "/blog", "/#tools"]);
+    const allowedStatic = new Set(["/", "/docs", "/pricing", "/login", "/privacy", "/blog", "/#tools", "/prompts", "/changelog"]);
     for (const post of BLOG_POSTS) {
       for (const href of postLinks(post)) {
         const path = href.split("#")[0];

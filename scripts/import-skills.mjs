@@ -320,12 +320,10 @@ for (const source of REPOS) {
     }
     // A license file in the skill's own folder (or between it and the repo root) decides.
     let license = source.strict ? null : repoLicense;
-    let licensePath = rootLicense ? relative(repoDir, rootLicense.path) : null;
     for (let dir = dirname(path); dir.startsWith(repoDir) && dir !== repoDir; dir = dirname(dir)) {
       const own = licenseFileIn(dir);
       if (own) {
         license = licenseOf(own.text);
-        licensePath = relative(repoDir, own.path);
         break;
       }
     }

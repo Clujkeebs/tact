@@ -1,3 +1,4 @@
+import { CanonicalUrl, DiscoveryPlan } from "./discovery";
 import { z } from "zod";
 import { AUDIT_GOALS, FontFamilySchema, PaletteRolesSchema, TypeStepSchema } from "./schemas";
 
@@ -10,6 +11,7 @@ import { AUDIT_GOALS, FontFamilySchema, PaletteRolesSchema, TypeStepSchema } fro
  */
 
 export const DesignPageShape = {
+  canonical_url: CanonicalUrl.optional().describe("Final public URL, when known. Omit for private pages."),
   brief: z
     .string()
     .min(2)
@@ -92,6 +94,7 @@ const DesignImagery = z.object({
 });
 
 export const DesignPageOutput = z.object({
+  discovery: DiscoveryPlan,
   brief: z.object({
     text: z.string(),
     page_type: z.string(),

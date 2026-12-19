@@ -1,3 +1,4 @@
+import { auditDiscovery } from "./discovery";
 import * as cheerio from "cheerio";
 import { safeFetchHtml, UnsafeUrlError } from "../fetch-safe";
 import { ApiError } from "../errors";
@@ -72,6 +73,7 @@ const TESTIMONIAL_PATTERN = /\b(testimonial|review|customers? say|case study|tru
 type PageKind = (typeof AUDIT_PAGE_KINDS)[number];
 
 interface Facts {
+  discovery: ReturnType<typeof auditDiscovery>;
   goal: string;
   path: string;
   articleMarkup: boolean;
@@ -229,6 +231,7 @@ function extractFacts(html: string, meta: { goal: string; path: string; ttfbMs: 
     .length;
 
   return {
+    discovery: auditDiscovery($),
     goal: meta.goal,
     path: meta.path,
     articleMarkup:
@@ -658,10 +661,10 @@ function categoryScore(findings: Finding[], category: Category): number {
 export function detectPageKind(facts: Facts, explicit?: PageKind): { kind: PageKind; from: string } {
   if (explicit) return { kind: explicit, from: "the kind you passed" };
   const path = facts.path.toLowerCase();
-  if (/(^|\/)(docs?|reference|api-reference|guides?\/api)(\/|$)/.test(path)) return { kind: "docs", from: `the path ${facts.path}` };
+  if (/(^|\/)(docs?|changelog|release-notes|reference|api-reference|guides?\/api)(\/|$)/.test(path)) return { kind: "docs", from: `the path ${facts.path}` };
   if (/(^|\/)(dashboard|app|settings|account|admin)(\/|$)/.test(path) || (facts.passwordInput && facts.wordCount < 250))
     return { kind: "app", from: facts.passwordInput ? "a sign-in form on a short page" : `the path ${facts.path}` };
-  if (/(^|\/)(blog|posts?|articles?|news|journal)\/./.test(path)) return { kind: "article", from: `the path ${facts.path}` };
+  if (/(^|\/)(blog|posts?|articles?|news|journal)(\/|$)/.test(path)) return { kind: "article", from: `the path ${facts.path}` };
   if (facts.articleMarkup && facts.wordCount >= 300) return { kind: "article", from: "article markup" };
   if (facts.codeBlocks >= 3 && facts.ctas.length <= 2) return { kind: "docs", from: `${facts.codeBlocks} code blocks` };
   if (facts.goal === "read") return { kind: "article", from: 'goal "read"' };
@@ -813,6 +816,7 @@ export async function auditPage(input: Input): Promise<Output> {
 
   return {
     source,
+    discovery: facts.discovery,
     scores,
     grade: gradeFor(scores.overall),
     findings,

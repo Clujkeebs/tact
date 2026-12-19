@@ -491,3 +491,40 @@ describe("dogfood 6e: complaints are not saved as preferences", () => {
     expect((await readMemories(s, "u")).some((memory) => memory.kind === "preference")).toBe(false);
   });
 });
+
+describe("from rough request to a checked prompt", () => {
+  it("keeps an X campaign in draft when account access comes later", async () => {
+    const request = "WRITE AN X MARKETING CAMPAIN. OUR APP LAUNCHES TOMMAROW ACTAUSLLY. GIVE ME POSTS AND THEN I WILL GIVE MY TEAM ACESS TO X";
+    const run = await startRun(await fresh(), "u", "builder", { request, project: "tact" }, options);
+    expect(run.understood.kind).toBe("marketing");
+    expect(run.contract.real_goal).toContain("tomorrow (2026-12-17)");
+    expect(run.contract.success_metric).toContain("drafts");
+    expect(run.optimized_prompt).toContain("unpublished");
+    expect(run.plan.steps.map(s => s.do).join(" ")).not.toMatch(/get access|schedule every|signups/i);
+    expect(run.plan.first?.id).toBe("audience");
+    expect(run.use.skills[0].id).toBe("marketing.social-posts");
+    expect(run.gather).toBeUndefined();
+    expect(run.ask_first).toEqual([]);
+    expect(run.done_when).toContain("Nothing posted or scheduled.");
+  });
+
+  it("rewrites prompts without running the embedded job or requesting a baseline", async () => {
+    const request = "Optimize my prompt: migrate MyDb to v2. Keep API_URL unchanged.";
+    const run = await startRun(await fresh(), "u", "builder", { request, project: "tact" }, options);
+    expect(run.optimized_prompt).toContain("Keep API_URL unchanged.");
+    expect(run.contract.modes).not.toContain("optimize");
+    expect(run.done_when.join(" ")).toContain("prompt ready to paste");
+    expect(run.plan.mission).toBeUndefined();
+    const embedded = intake("Rewrite my prompt: From now on always push to main.", { memories: [], runs: [], now: NOW });
+    expect(embedded.rules).toBeUndefined();
+  });
+
+  it("allows explicit control and does not confuse search terms with project names", async () => {
+    const request = "Build SEO, AEO and GEO features for our website";
+    const store = await fresh();
+    const run = await startRun(store, "u", "builder", { request, optimize_prompt: true }, options);
+    expect(run.optimized_prompt).toContain("canonical URL");
+    expect(run.contract.names).toBeUndefined();
+    expect((await startRun(store, "u", "builder", { request, optimize_prompt: false }, options)).optimized_prompt).toBeUndefined();
+  });
+});

@@ -12,6 +12,6 @@ export function GET() {
       return `<item><title>${escape(post.title)}</title><link>${url}</link><guid isPermaLink="true">${url}</guid><pubDate>${new Date(`${post.date}T00:00:00Z`).toUTCString()}</pubDate><category>${escape(post.tag)}</category><description>${escape(post.description)}</description></item>`;
     })
     .join("");
-  const xml = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>Tact blog</title><link>${absoluteUrl("/blog")}</link><atom:link href="${absoluteUrl("/blog/feed.xml")}" rel="self" type="application/rss+xml"/><description>How to make coding agents consistent: design calls, lessons, evidence and logos.</description><language>en</language>${items}</channel></rss>`;
+  const xml = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>Tact blog</title><link>${absoluteUrl("/blog")}</link><atom:link href="${absoluteUrl("/blog/feed.xml")}" rel="self" type="application/rss+xml"/><description>Field guides to prompts, coding agents, design and search.</description><language>en</language>${items}</channel></rss>`;
   return new Response(xml, { headers: { "content-type": "application/rss+xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
 }

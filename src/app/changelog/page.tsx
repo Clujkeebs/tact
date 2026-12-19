@@ -5,7 +5,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
 import { CHANGE_LABELS, CHANGELOG, type ChangeKind } from "@/data/changelog";
 import { formatLongDate } from "@/lib/format";
-import { breadcrumbSchema, breadcrumbs, metadataFor, PAGE_SEO } from "@/lib/seo";
+import { absoluteUrl, breadcrumbSchema, breadcrumbs, metadataFor, PAGE_SEO } from "@/lib/seo";
 
 export const metadata: Metadata = {
   ...metadataFor(PAGE_SEO.changelog),
@@ -78,6 +78,14 @@ export default function ChangelogPage() {
         </div>
       </main>
       <SiteFooter />
+      <JsonLd data={{
+        "@context": "https://schema.org", "@type": "CollectionPage", name: "Tact changelog",
+        url: absoluteUrl("/changelog"), dateModified: CHANGELOG[0].date,
+        hasPart: CHANGELOG.map(entry => ({
+          "@type": "CreativeWork", name: entry.title, datePublished: entry.date,
+          description: entry.summary, url: absoluteUrl(`/changelog#${entry.date}`),
+        })),
+      }} />
       <JsonLd data={breadcrumbSchema([{ name: "Changelog", path: "/changelog" }])} />
     </>
   );

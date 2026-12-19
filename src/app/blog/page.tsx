@@ -8,7 +8,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
 import { BLOG_POSTS } from "@/content/blog";
 import { SEO_PAGES, seoPath } from "@/content/seo-pages";
-import { breadcrumbSchema, breadcrumbs, metadataFor, PAGE_SEO } from "@/lib/seo";
+import { absoluteUrl, breadcrumbSchema, breadcrumbs, metadataFor, PAGE_SEO } from "@/lib/seo";
 
 const base = metadataFor(PAGE_SEO.blog);
 export const metadata: Metadata = {
@@ -33,12 +33,16 @@ export default function BlogIndexPage() {
             <div className="mt-8 max-w-3xl">
               <p className="eyebrow">Writing</p>
               <h1 className="mt-3 font-heading text-4xl tracking-tight sm:text-5xl">
-                Design notes for agents that ship.
+                How to get better work from your coding agent.
               </h1>
               <p className="mt-4 text-lg leading-relaxed text-muted">
-                Practical pieces on making coding agents consistent: the design call order, lessons that stop
-                repeat mistakes, evidence that a task is done, logos, and running Tact yourself.
+                Try a rough prompt, test the result and see how to make a site easier to find. Each guide starts with a real task.
               </p>
+              <div className="mt-5 flex flex-wrap gap-5 text-sm text-accent">
+                <Link className="link-underline" href="/prompts">Try the optimizer</Link>
+                <Link className="link-underline" href="/changelog">See what changed</Link>
+                <a className="link-underline" href="/blog/feed.xml">RSS feed</a>
+              </div>
             </div>
           </div>
         </section>
@@ -115,6 +119,13 @@ export default function BlogIndexPage() {
         </section>
       </main>
       <SiteFooter />
+      <JsonLd data={{
+        "@context": "https://schema.org", "@type": "Blog", name: "Tact blog", url: absoluteUrl("/blog"),
+        blogPost: byDate.map(post => ({
+          "@type": "BlogPosting", headline: post.title, datePublished: post.date,
+          url: absoluteUrl(`/blog/${post.slug}`), author: { "@type": "Organization", name: "Tact" },
+        })),
+      }} />
       <JsonLd data={breadcrumbSchema([{ name: "Blog", path: "/blog" }])} />
     </>
   );

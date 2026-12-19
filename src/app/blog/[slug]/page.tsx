@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     type: "article",
     publishedTime: post.date,
     modifiedTime: post.updated,
-    keywords: [post.tag, "AI design system", "MCP server for coding agents"],
+    keywords: [post.tag, "Tact", "MCP server for coding agents"],
   });
 }
 
@@ -64,6 +64,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
               <div className="mt-8 max-w-3xl">
                 <div className="flex flex-wrap items-center gap-3 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
                   <span className="rounded-full border border-accent/40 px-2.5 py-1 text-accent">{post.tag}</span>
+                  <Link href="/about" rel="author" className="text-accent link-underline">By Tact</Link>
                   <time dateTime={post.date}>{formatLongDate(post.date)}</time>
                   <span aria-hidden="true" className="text-line">
                     /

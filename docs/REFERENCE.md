@@ -111,6 +111,16 @@ Checkpoint names are account-wide. Saving the same name again replaces the previ
 
 When a job stops partway through, call `finish` with `outcome` set to `partial`, a summary of completed work, and an ordered `left` list. For example, after building the billing API, save `["Render invoices", "Check currency formatting"]`. A request to “continue the billing dashboard” can then surface the summary and up to three unfinished items in `handoff` for seven days, including on the same client. A project check-in shows the first unfinished item. Omit the project for an account-wide check-in.
 
+**Automatic prompt optimization**
+
+Try [the browser optimizer](https://www.tactmcp.com/prompts) without an account. Enter a request, inspect the detected constraints and copy the prompt. The optimizer uses local rules. It only sees the text you enter.
+
+In MCP, `start` can return `optimized_prompt` alongside the original contract. Automatic mode covers requests of three words or more up to 600 characters, skipping check-ins, tuning, loops and continuations. Use `optimize_prompt: true` for a longer request or `false` to omit it. The model calling the tool already has the original request. Treat the optimized version as guidance and honor the original instructions if they differ. A request to edit a prompt leaves the embedded job untouched. A request for social drafts ends at copy review without requesting publishing access.
+
+**Search and answer discovery**
+
+`design_page` returns `discovery` with a suggested indexing policy, schema type and a page-specific question to answer. Supply `canonical_url` when you know the final URL. `export_project` takes that same optional field and writes the canonical link, social URL and WebPage JSON-LD into its HTML. Give the HTML to `audit_page` to inspect the canonical, robots meta restrictions, adjacent question and answer pairs, dated bylines, absolute reference links and JSON-LD parsing errors in `discovery`. These are HTML observations. Check HTTP headers, robots.txt, actual indexing and source quality separately. No result promises ranking or citation.
+
 **Quick questions and reviewed missions**
 
 A short question gets a one-step answer prompt. For “Should I use SQLite or Postgres for a small local app and why?”, Tact asks for the deciding tradeoff and when the choice would change. A long dictated request can produce a shorter goal. Keep the original request available to check constraints and exact names.

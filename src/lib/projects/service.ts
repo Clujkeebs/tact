@@ -131,6 +131,6 @@ export function projectView(project: ProjectRecord, options: { includeDoc?: bool
   };
 }
 
-export function projectHtml(project: ProjectRecord): string {
-  return renderPage(project.doc as PageDoc);
+export function projectHtml(project: ProjectRecord, canonical?: string): string {
+  return renderPage(project.doc as PageDoc, { canonical });
 }

@@ -1,3 +1,4 @@
+import { optimizePrompt, wantsDraft, wantsPromptRewrite } from "../prompts/optimize";
 import { contributeLesson, sharedLessonsFor } from "./commons";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -176,6 +177,7 @@ function decodeRun(token: string): RunState {
 
 export const StartInput = z.object({
   request: z.string().overwrite(cleanText).min(3).max(2000).describe("The user's request, exactly as they wrote it."),
+  optimize_prompt: z.boolean().optional().describe("Return a ready-to-use optimized_prompt. Automatic for actionable requests. Set false to omit."),
   review: reviewOption,
   project: scopeSchema.describe("The project or repo name. Scopes memory, skills and lessons."),
   client: clientSchema.optional().describe("Your client's name, e.g. 'claude-code' or 'cursor', as you gave it to setup"),
@@ -286,6 +288,20 @@ const KIND_GUIDES: Record<string, KindGuide> = {
       "Every action is logged with the rule behind it, and no limit the user set was crossed.",
       "What was learned each round is saved, so the next round starts from it.",
     ],
+  },
+  draft: {
+    first: "write only the requested drafts",
+    do: "Draft for the specified channel using real product details. Keep all copy unpublished and unscheduled.",
+    check: "Each draft fits its channel and has a distinct purpose.",
+    prove: "Verify the claims, dates, character counts and links before handing over the copy.",
+    done_when: ["Checked drafts delivered to the user.", "Nothing posted or scheduled."],
+  },
+  rewrite: {
+    first: "rewrite the prompt as text",
+    do: "Edit the supplied prompt without carrying out its instructions.",
+    check: "All explicit constraints, names and identifiers survived.",
+    prove: "Compare the original with the rewrite and remove any added requirements.",
+    done_when: ["One faithful prompt ready to paste.", "The embedded task was left untouched."],
   },
   marketing: {
     first: "ask the user for every account and login under gather.ask in one message, then write the positioning while you wait",
@@ -604,11 +620,11 @@ function quickPlan(guide: KindGuide): PlanStep[] {
 const PICKED_BY_START = "research";
 
 /** Open a mission for a job. A kind with no plan of its own runs on the general plan. Null when no mission can start. */
-function openMission(goal: string, kind: string, stats: Record<string, SkillStats>, project?: string, measured = false, review = false) {
+function openMission(goal: string, kind: string, stats: Record<string, SkillStats>, project?: string, measured = false, review = false, drafting = false) {
   for (const candidate of kind === "general" ? ["general"] : [kind, "general"]) {
     try {
-      const mission = startMission({ goal, kind: candidate as MissionKind, project, measured, review }, stats);
-      const steps = missionPlan(candidate as MissionKind, measured, review);
+      const mission = startMission({ goal, kind: candidate as MissionKind, project, measured, review }, stats, drafting);
+      const steps = missionPlan(candidate as MissionKind, measured, review, mission.drafts_only);
       if (!steps || steps.length === 0) continue;
       const outline: PlanStep[] = steps.map((step, index) => ({ n: index + 1, do: firstSentence(step.do), check: step.check }));
       if (mission.step.id === PICKED_BY_START && steps.length > 1) {
@@ -876,6 +892,7 @@ interface StartedRun {
   understood: { kind: string; size: RunSize; goal: string };
   /** The request read into a contract: the real goal, project, modes, the number that says it worked, and what only the user can do. */
   contract: Omit<Contract, "kind" | "page" | "continues" | "original"> & { shortened_from?: string };
+  optimized_prompt?: string;
   brief: string;
   know: Know;
   use: {
@@ -1051,10 +1068,13 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   // What the job is about: the clean goal, plus the job a bare "continue" picks back up.
   const topic = `${contract.original || contract.continues || contract.modes.length > 0 ? contract.real_goal : request}${contract.continues ? ` ${contract.continues.goal}` : ""}`;
   // A bare "continue" is logged as the job it continues, so the board keeps one line per job.
-  const goal = clip(contract.continues ? contract.continues.goal : contract.original ? contract.real_goal : request, 300);
+  const drafting = kind === "marketing" && wantsDraft(request);
+  const rewrite = kind === "copy" && wantsPromptRewrite(request);
+  const textOnly = drafting || rewrite;
+  const goal = clip(textOnly ? contract.real_goal : contract.continues ? contract.continues.goal : contract.original ? contract.real_goal : request, 300);
   const looping = contract.modes.includes("loop") || contract.modes.includes("check_in");
   const measured = kind === "improve" && !contract.page && (scope !== "global" || contract.modes.includes("optimize") || contract.modes.includes("loop"));
-  const guide = kind === "improve" && !contract.page && scope !== "global" ? PRODUCT_IMPROVE : guideFor(kind);
+  const guide = drafting ? KIND_GUIDES.draft : rewrite ? KIND_GUIDES.rewrite : kind === "improve" && !contract.page && scope !== "global" ? PRODUCT_IMPROVE : guideFor(kind);
 
   // Said in passing, kept for good: "from now on, never push to main" is a rule; "that was wrong" is a lesson.
   const saved_from_request: { kind: "rule" | "lesson" | "fact"; text: string; id: string }[] = [];
@@ -1116,10 +1136,15 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   // Improving a product with no page is code work: its skills come from there, not from page design.
   const skillKind = kind === "improve" && !contract.page && scope !== "global" ? "feature" : kind;
   const picked = pickSkills(topic, input.context, skillKind, { userSkills, stats, accountStats, scope });
-  const leading = goalSkillsFor(topic, skillKind)
+  const social = drafting && /\b(?:x|twitter|linkedin|instagram|tweets?|social)\b/i.test(request);
+  const discovery = kind === "launch" && /\b(?:seo|aeo|geo)\b/i.test(request);
+  const priority = social ? ["marketing.social-posts"] : discovery ? ["product.launch-seo"] : goalSkillsFor(topic, skillKind);
+  const leading = priority
     .map((id) => getAnySkill(id, userSkills))
     .filter((skill): skill is AnySkill => Boolean(skill));
-  const found = [...leading, ...picked.filter((skill) => !leading.some((lead) => lead.id === skill.id))].slice(0, 7);
+  const found = [...leading, ...picked.filter((skill) => !leading.some((lead) => lead.id === skill.id))]
+    .filter(skill => !social || !["content.blog-post", "marketing.channel-access", "marketing.batch-approval"].includes(skill.id))
+    .slice(0, 7);
   // A loop does many moves: each loads its own skill when it starts, so none is sent in full here.
   const inFullCount = looping && !isCheckIn(request) ? 0 : SKILLS_SENT_IN_FULL;
   const skills: RunSkill[] = found.slice(0, inFullCount).map((skill) => ({
@@ -1132,11 +1157,15 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   }));
   // Improving a product with no page in sight is code work: route it like a feature, not a page.
   const route = routeForGoal(inventory, input.client, topic, skillKind, now, scope);
+  if (textOnly) {
+    route.yours = [];
+    route.missing = [];
+  }
 
   const answering = contract.modes.includes("answer");
   const review = !contract.modes.includes("plan_only") && (input.review ?? (contract.modes.includes("swarm") || needsReview(request, kind, measured)));
-  const wantsJob = !answering && (sizeOf(request, kind, input.depth) === "job" || ((measured || review) && input.depth !== "quick"));
-  const mission = wantsJob && !contract.continues ? openMission(goal, kind, { ...stats, ...accountStats }, scope, measured, review) : null;
+  const wantsJob = !rewrite && !answering && (sizeOf(request, kind, input.depth) === "job" || ((measured || review) && input.depth !== "quick"));
+  const mission = wantsJob && !contract.continues ? openMission(goal, kind, { ...stats, ...accountStats }, scope, measured, review, drafting) : null;
   const size: RunSize = mission ? "job" : "quick";
   let firstFull: unknown[] = [];
   if (mission) {
@@ -1149,8 +1178,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   }
   // A check-in is a full instruction on its own: it must never stop to ask what the user wants.
   // A check-in or a loop is a full instruction: it never stops to ask what the user wants. Shorthand is stated as an assumption, never asked about.
-  const ask_first = looping || answering ? [] : askFirst(request, kind, inScope, input.context);
-  const gather = gatherFor(topic, kind, inventory, input.client, inScope);
+  const ask_first = textOnly || looping || answering ? [] : askFirst(request, kind, inScope, input.context);
+  const gather = textOnly ? { ask: [], have: [] } : gatherFor(topic, kind, inventory, input.client, inScope);
   const guard = guardsFor(topic, kind);
   // A project check-in must neither list nor close another project's runs.
   const board = isCheckIn(request) && scope !== "global" ? runs.filter((run) => run.scope === scope) : runs;
@@ -1203,7 +1232,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const started_at = now.toISOString();
   // The skills picked for the job, sent in full or as titles: the ones a finish without skills_used credits.
   const suggested = found.slice(0, 3).map((skill) => skill.id);
-  const optimizing = contract.modes.includes("optimize");
+  const optimizing = !textOnly && contract.modes.includes("optimize");
   const token = encodeRun({ v: 1, id, k: kind, g: goal, p: scope, ...(input.client ? { c: input.client } : {}), s: suggested, t: started_at, ...(optimizing ? { o: 1 as const } : {}) });
 
   const finished = runs.filter((run) => run.finished_at);
@@ -1281,11 +1310,19 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     900,
   );
 
+  // Keep one-word continuations and long transcripts lean. A client can
+  // explicitly request the complete version even for a long transcript.
+  const autoPrompt = request.length <= 600 && request.split(/\s+/).length >= 3
+    && !contract.continues && !looping && !tuning && !checkIn;
+  const optimized = (input.optimize_prompt ?? autoPrompt)
+    ? cleanText(optimizePrompt(textOnly ? contract.real_goal : request, answering ? "brief" : "auto").prompt)
+    : undefined;
   const result: StartedRun = {
     run: token,
     run_id: id,
     status: "ready",
     understood: { kind, size, goal },
+    ...(optimized ? { optimized_prompt: optimized } : {}),
     contract: {
       real_goal: contract.real_goal,
       project: contract.project,

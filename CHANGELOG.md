@@ -4,17 +4,26 @@
 
 Product changes to Tact, newest first. Also at /changelog and /changelog.xml.
 
-## 2026-12-19: Briefings keep what matters
+## 2026-12-19: Prompt optimization, two reviews and search checks
 
-start spends its room on what you said, not on old notes. Fixed problems and generic words no longer flood the briefing, a frustrated message is read as the list of problems it reports, and a saved job you name is loaded first.
+Try a rough request in the free prompt optimizer, ask your coding agent for a second review and check how easy it is to find and verify answers on a site.
+
+### Added
+
+- Try /prompts without signing in. Compare a brief prompt with one that asks for two reviews, inspect detected constraints and copy the result. The text you enter stays in the browser.
+- start returns optimized_prompt automatically for eligible tasks. Use optimize_prompt to request it explicitly or turn it off. Asking for a prompt rewrite leaves the underlying work untouched.
+- Set review to true for a requirements pass and a regression pass. A failed check opens a bounded repair cycle with fresh verification.
+- design_page and audit_page now include discovery guidance for SEO, direct answers and supporting evidence. Give export_project a canonical_url to include the canonical link, social URL and WebPage JSON-LD.
 
 ### Improved
 
+- Quick questions get a direct answer. Longer voice notes keep their constraints, and project check-ins and handoffs focus on relevant unfinished work.
 - A fed-up message is read as the problems it reports ("not saving context; answers are getting worse"), not the insults around them, and "work till you can't" turns on the loop.
 - When the request names a saved job (save_checkpoint), the brief opens with load_checkpoint for it.
 
 ### Fixed
 
+- Asking for social post drafts now ends with checked copy. Tact skips the publishing plan and account access request.
 - Old lessons no longer crowd the briefing: lessons a run fixed for good are left out (recall still finds them), common words such as fix, work and when no longer count as a match, and at most three lessons are shown.
 - An installed tool is recommended on its track record only from work in the same project, so a database used on another app is not offered for this one.
 - finish no longer saves a complaint or a question from user_feedback as a standing preference, so one bad moment is not briefed on every later run.
