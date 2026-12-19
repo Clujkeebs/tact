@@ -381,3 +381,17 @@ describe("dogfood 4: the project's name does not pick a skill", () => {
     expect(again.use.skills[0]?.id).toBe("my.dogfood-tact-on-the-user-s-own-prompt");
   });
 });
+
+describe("dogfood 5: a complaint is a bug report, not a question", () => {
+  it("'Does not work, app sucks' is checked and fixed, not answered", async () => {
+    const s = await fresh();
+    const started = await startRun(s, "u", "builder", { request: "Does not work, app sucks", project: "tact" }, options);
+    expect(started.contract.modes).not.toContain("answer");
+    expect((await listRuns(s, "u")).at(-1)?.kind ?? (await listRuns(s, "u"))[0]?.kind).toBe("bugfix");
+  });
+  it("a real question still gets answered", async () => {
+    const s = await fresh();
+    const started = await startRun(s, "u", "builder", { request: "does sqlite work on railway?", project: "tact" }, options);
+    expect(started.contract.modes).toContain("answer");
+  });
+});

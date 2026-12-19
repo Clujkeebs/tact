@@ -552,7 +552,9 @@ export function intake(request: string, context: IntakeContext): Contract {
   // A plain question ("what does git rebase do?", "is postgres or sqlite better?") is answered, not planned.
   // A question can also come after a remark: "i will do the posts, what is awesome claude code".
   const asked = /\?\s*$/.test(text.trim()) || /^(?:what|why|which|who|when|where|is|are|does|do|can|should|would|could|how (?:does|do|is|much|many|long))\b/.test(text.trim()) || /\b(?:what(?:'s| is| are| does)|who is|how much is|whats)\s+(?!going on|up\b)\w+/.test(text.trim());
-  if (asked && !checkIn && text.split(/\s+/).length <= 25 && !/\b(fix|build|add|make|create|write|deploy|push|ship|redesign|change|update|remove|delete|set up|install)\b(?! (?:it|this|that) (?:mean|do))/.test(text.replace(/^(?:how do i|can you|could you)\b/, "")) && !modes.includes("ideas")) {
+  // "does not work, app sucks" opens like a question but is a bug report: check and fix, do not explain.
+  const complaint = /\b(?:does ?n[o']?t work|doesn'?t work|not working|stopped working|is broken|broken|sucks|is down|keeps? (?:crashing|failing))\b/.test(text) && !/^(?:why|how)\b/.test(text.trim());
+  if (asked && !complaint && !checkIn && text.split(/\s+/).length <= 25 && !/\b(fix|build|add|make|create|write|deploy|push|ship|redesign|change|update|remove|delete|set up|install)\b(?! (?:it|this|that) (?:mean|do))/.test(text.replace(/^(?:how do i|can you|could you)\b/, "")) && !modes.includes("ideas")) {
     modes.push("answer");
     assumptions.push("A question: answer it in this reply.");
   }

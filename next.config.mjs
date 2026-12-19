@@ -60,6 +60,9 @@ const nextConfig = {
       { source: "/opengraph-image", destination: "/opengraph-image.png", permanent: true },
       // The page was renamed: Tact coaches a logo, it does not make one.
       { source: "/logo-maker", destination: "/logo-coach", permanent: true },
+      // Sign-up and sign-in are one page.
+      { source: "/signup", destination: "/login", permanent: true },
+      { source: "/register", destination: "/login", permanent: true },
     ];
   },
   async headers() {
