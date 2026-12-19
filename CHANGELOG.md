@@ -17,6 +17,7 @@ start spends its room on what you said, not on old notes. Fixed problems and gen
 
 - Old lessons no longer crowd the briefing: lessons a run fixed for good are left out (recall still finds them), common words such as fix, work and when no longer count as a match, and at most three lessons are shown.
 - An installed tool is recommended on its track record only from work in the same project, so a database used on another app is not offered for this one.
+- finish no longer saves a complaint or a question from user_feedback as a standing preference, so one bad moment is not briefed on every later run.
 - "Not saving" no longer picks the daylight saving time skill, and a report of made-up answers adds a no-guessing rule to the brief.
 
 ## 2026-12-16: Tact is the manager for your coding agent

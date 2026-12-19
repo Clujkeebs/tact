@@ -35,7 +35,7 @@ import {
   conflicts,
 } from "./memory";
 import { DRIVE, FRESH, gatherFor, goalSkillsFor, guardsFor, type Gather } from "./drive";
-import { LOOP_ROUTINE, intake, shortReplyOf, opportunitiesFor, type Contract, type Opportunity } from "./intake";
+import { LOOP_ROUTINE, intake, isLastingPreference, shortReplyOf, opportunitiesFor, type Contract, type Opportunity } from "./intake";
 import { GATE_MIN_GRADE, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, metricLine, missionPlan, nextStep, startMission, type MissionKind } from "./mission";
 import type { SkillStats } from "./skills";
 import { getAnySkill, listUserSkills, recordUserSkillOutcome, saveSkill, searchAllSkills, type AnySkill, type RankedAnySkill } from "./user-skills";
@@ -1617,6 +1617,8 @@ async function recordFinish(
 
   let memoryNote = "";
   for (const feedback of input.user_feedback ?? []) {
+    // A complaint about this run is not a standing preference: kept, it would be briefed on every later run.
+    if (!isLastingPreference(feedback)) continue;
     try {
       const saved = await remember(store, userId, plan, { kind: "preference", text: feedback, scope }, { source: "user", now, appUrl: options.appUrl });
       if (saved.saved && !saved.duplicate && saved.id) learned.push({ type: "preference", text: feedback, id: saved.id });

@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { tokensSavedLine } from "../src/components/agent-view";
 import { OPEN_CAP } from "../src/lib/agent/checkin";
-import { complaintsIn, datesIn, decisionsIn, fixVoice, intake, splitAsks, standingRules, userFeedback } from "../src/lib/agent/intake";
+import { complaintsIn, datesIn, isLastingPreference, decisionsIn, fixVoice, intake, splitAsks, standingRules, userFeedback } from "../src/lib/agent/intake";
 import { LESSON_PRUNE_AFTER, conflicts, learnLesson, readMemories, remember } from "../src/lib/agent/memory";
 import { buildProfile } from "../src/lib/agent/profile";
 import { finishRun, listRuns, startRun } from "../src/lib/agent/run";
@@ -474,5 +474,20 @@ describe("dogfood 6d: 'the user' is not a topic", () => {
     await remember(s, "u", "builder", { kind: "fact", text: "Mini Poker player names: the owner (user) = Samuel", scope: "global" }, { source: "user", now: NOW });
     const started = await startRun(s, "u", "builder", { request: FED_UP, project: "tact" }, options);
     expect((started.know.facts ?? []).join(" ")).not.toMatch(/Mini Poker/);
+  });
+});
+
+describe("dogfood 6e: complaints are not saved as preferences", () => {
+  it("keeps instructions and tastes, drops complaints and questions", () => {
+    expect(isLastingPreference("It's not saving context. Answers are just getting worse. And AIs are hallucinating.")).toBe(false);
+    expect(isLastingPreference("Yeah, but I just said 3 companies. So why are you only thinking about 2?")).toBe(false);
+    expect(isLastingPreference("Always run the tests before you push")).toBe(true);
+    expect(isLastingPreference("I like short replies with the number first")).toBe(true);
+  });
+  it("finish does not store a complaint as a preference", async () => {
+    const s = await fresh();
+    const started = await startRun(s, "u", "builder", { request: "fix the login page", project: "tact" }, options);
+    await finishRun(s, "u", "builder", { run: started.run, outcome: "done", summary: "fixed it", user_feedback: ["It's not saving context. Answers are just getting worse."] }, options);
+    expect((await readMemories(s, "u")).some((memory) => memory.kind === "preference")).toBe(false);
   });
 });

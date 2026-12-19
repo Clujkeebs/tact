@@ -25,6 +25,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       { kind: "improved", text: "A fed-up message is read as the problems it reports (\"not saving context; answers are getting worse\"), not the insults around them, and \"work till you can't\" turns on the loop." },
       { kind: "improved", text: "When the request names a saved job (save_checkpoint), the brief opens with load_checkpoint for it." },
       { kind: "fixed", text: "An installed tool is recommended on its track record only from work in the same project, so a database used on another app is not offered for this one." },
+      { kind: "fixed", text: "finish no longer saves a complaint or a question from user_feedback as a standing preference, so one bad moment is not briefed on every later run." },
       { kind: "fixed", text: "\"Not saving\" no longer picks the daylight saving time skill, and a report of made-up answers adds a no-guessing rule to the brief." },
     ],
   },

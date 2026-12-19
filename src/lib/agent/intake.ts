@@ -469,6 +469,18 @@ export function complaintsIn(request: string): string[] {
   return out.slice(0, 6);
 }
 
+/**
+ * Whether something the user said is worth keeping for every later run: an
+ * instruction or a taste ("always run the tests", "I like short replies"), not
+ * a complaint about this moment ("answers are getting worse") or a question.
+ */
+export function isLastingPreference(text: string): boolean {
+  const said = text.replace(/[‘’]/g, "'").trim();
+  if (/\?\s*$/.test(said)) return false;
+  const complaint = /\b(?:is|are|was|were|keeps?|it'?s|you'?re)\b[^.!?]{0,30}\b(?:not|n't|worse|terrible|awful|broken|hallucinat\w*|useless|bad|wrong|shit)\b|\bnot (?:saving|working|doing|listening)\b|\bgetting worse\b|\bsucks\b/i;
+  return !complaint.test(said) || /\b(always|never|from now on|prefer)\b/i.test(said);
+}
+
 export function expertTopic(request: string): string | undefined {
   const text = request.toLowerCase().replace(/[‘’]/g, "'");
   const said = /\b(?:i'?m (?:a )?(?:pro|expert|senior|experienced)(?: (?:at|in|with))?|i know (?:how to )?|skip the basics(?: of| on)?|just (?:give me|show me) the (?:command|code) (?:for|to)|i'?ve (?:been using|done) )\s*([^.?!,\n]{3,40})/.exec(text);
