@@ -115,6 +115,20 @@ describe("design_cli completions", () => {
     expect(fish).toContain("complete -c crew -l json -d");
     expect(verbFirst.completions!.fish).toContain("-a rollback -d 'Roll back a release'");
   });
+
+  it.skipIf(!has("fish"))("fish script parses and completes the right words", () => {
+    const file = join(dir, "crew.fish");
+    writeFileSync(file, nounFirst.completions!.fish);
+    expect(spawnSync("fish", ["--no-execute", file]).status).toBe(0);
+    const ask = (line: string) =>
+      spawnSync("fish", ["-c", `source ${file}; complete -C '${line}'`], { encoding: "utf8" })
+        .stdout.split("\n").map((l) => l.split("\t")[0]!).filter(Boolean);
+    expect(ask("crew ")).toEqual(expect.arrayContaining(["project", "user"]));
+    expect(ask("crew user ")).toEqual(expect.arrayContaining(["add", "remove", "list"]));
+    expect(ask("crew user ")).not.toContain("project");
+    expect(ask("crew user remove ")).not.toContain("add");
+    expect(ask("crew --js")).toContain("--json");
+  });
 });
 
 describe.skipIf(spawnSync("go", ["version"]).status !== 0)("design_cli starter (go)", () => {

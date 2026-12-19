@@ -222,7 +222,9 @@ export function imageFor(doc: PageDoc, slot: ImageSlot): PageImage | undefined {
 export function photo(doc: PageDoc, slot: ImageSlot, fallback: string, options: { eager?: boolean } = {}): string {
   const image = imageFor(doc, slot);
   if (!image) return fallback;
-  return `<img class="ph" src="${esc(image.src!)}" alt="${esc(image.alt)}" ${options.eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+  // Our own photographs have known sizes: stating them reserves the space so the page does not shift as they load.
+  const size = /\/photos\/[a-z-]+(-detail)?\.webp$/.test(image.src!) ? (/-detail\.webp$/.test(image.src!) ? ' width="880" height="1100"' : ' width="1536" height="864"') : "";
+  return `<img class="ph" src="${esc(image.src!)}"${size} alt="${esc(image.alt)}" ${options.eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
 }
 
 export const PHOTO_CSS = `.ph{display:block;width:100%;height:100%;object-fit:cover}`;

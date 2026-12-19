@@ -318,6 +318,12 @@ describe("one-word replies", () => {
     const push = await startRun(store, "u", "pro", { request: "push", project: "tact-mcp" }, options);
     expect(push.ask_first).toEqual([]);
     expect(push.contract.assumptions.join(" ")).toMatch(/git push the current branch of tact-mcp/);
+    for (const typo of ["puhs", "psuh", "pussh", "yse"]) {
+      const read = await startRun(store, "u", "pro", { request: typo, project: "tact-mcp" }, options);
+      expect(read.ask_first, typo).toEqual([]);
+    }
+    const word = await startRun(store, "u", "pro", { request: "plus", project: "tact-mcp" }, options);
+    expect(word.contract.assumptions.join(" ")).not.toMatch(/git push/);
     const vague = await startRun(store, "u", "pro", { request: "the thing", project: "tact-mcp" }, options);
     expect(vague.ask_first.length).toBe(1);
   });
