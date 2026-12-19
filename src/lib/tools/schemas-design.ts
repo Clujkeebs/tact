@@ -20,7 +20,7 @@ export const DesignPageShape = {
     .min(2)
     .max(80)
     .default("saas_landing")
-    .describe("Page archetype or alias: saas_landing, pricing, ecommerce_pdp, docs, blog_post, portfolio, dashboard, waitlist, about, features, integrations, changelog, careers, checkout, thank_you"),
+    .describe("Page archetype or alias: saas_landing, pricing, ecommerce_pdp, docs, blog_post, portfolio, dashboard, agent_console, waitlist, about, features, integrations, changelog, careers, checkout, thank_you"),
   industry: z.string().min(2).max(80).optional().describe("e.g. 'developer tools', 'fintech'"),
   audience: z.string().min(2).max(160).optional().describe("Who the page is written for"),
   vibe: z.string().min(2).max(160).describe("Brand mood, e.g. 'technical, editorial, confident'"),
@@ -157,7 +157,7 @@ export const DesignPageOutput = z.object({
     }),
   }),
   page: z.object({
-    layout: z.enum(["single_column", "docs", "dashboard", "checkout", "pdp"]),
+    layout: z.enum(["single_column", "docs", "dashboard", "console", "checkout", "pdp"]),
     wrapper: z.string(),
     grid: z.string(),
     regions: z.array(
@@ -175,7 +175,7 @@ export const DesignPageOutput = z.object({
     summary: z.string(),
     goal: z.string(),
     requested_page_type: z.string(),
-    confidence: z.enum(["exact", "alias", "fuzzy", "none"]),
+    confidence: z.enum(["exact", "alias", "fuzzy", "brief", "none"]),
     truncated: z.boolean(),
   }),
   sections: z.array(

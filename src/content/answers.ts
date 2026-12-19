@@ -373,7 +373,7 @@ export const ANSWERS: GuidePage[] = [
         ["Placeholder logos", "No logo strip until you have permission to show real ones"],
       ],
     },
-    tact: "Tact turns those decisions into tool calls. pick_fonts and pick_colors return pairings and palettes matched to a mood and an industry, get_layout_patterns returns the section order for sixteen page types, optimize_copy rewrites a headline with a named framework and never invents proof, and choose_images returns art direction with stock search queries. The public template library shows the result across eight art directions.",
+    tact: "Tact turns those decisions into tool calls. pick_fonts and pick_colors return pairings and palettes matched to a mood and an industry, get_layout_patterns returns the section order for seventeen page types, optimize_copy rewrites a headline with a named framework and never invents proof, and choose_images returns art direction with stock search queries. The public template library shows the result across eight art directions.",
     faqs: [
       {
         q: "Is it the model's fault?",
@@ -741,7 +741,7 @@ export const ANSWERS: GuidePage[] = [
         ["Documentation home", "Quickstart", "Concepts, reference, examples"],
       ],
     },
-    tact: "Tact's get_layout_patterns returns the section order for sixteen page types, with the job of each section, copy notes, example Tailwind markup and a pre-launch checklist. design_page goes further and composes the layout with type, colour and spacing tokens into one page specification.",
+    tact: "Tact's get_layout_patterns returns the section order for seventeen page types, with the job of each section, copy notes, example Tailwind markup and a pre-launch checklist. design_page goes further and composes the layout with type, colour and spacing tokens into one page specification.",
     faqs: [
       {
         q: "Where should pricing go on a landing page?",

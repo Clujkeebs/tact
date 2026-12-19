@@ -686,6 +686,8 @@ const PAGE_TYPE_WORDS: Record<string, string[]> = {
   blog: ["blog", "article", "post"],
   portfolio: ["portfolio"],
   dashboard: ["dashboard"],
+  // Not "agent" or "assistant": Tact's own requests are full of coding agents.
+  agent: ["console", "copilot", "cockpit"],
   about: ["about"],
   features: ["features"],
   integrations: ["integrations"],

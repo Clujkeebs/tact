@@ -7,7 +7,7 @@ type Input = z.infer<typeof PickFontsInput>;
 type Output = z.infer<typeof PickFontsOutput>;
 
 /**
- * pick_fonts — deterministic ranking over 49 curated Google Fonts pairings.
+ * pick_fonts — deterministic ranking over 50 curated Google Fonts pairings.
  *
  * No LLM: the value is a curated dataset plus a consistent, explainable score, so
  * the same brief always returns the same pairings (and the cache actually hits).

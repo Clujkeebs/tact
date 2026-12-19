@@ -320,7 +320,7 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
     name: "get_layout_patterns",
     title: "Get a page layout pattern",
     description:
-      "Return the curated section order for a page type (saas_landing, ai_landing, pricing, ecommerce_pdp, waitlist, docs, blog_post, portfolio, dashboard, about, features, integrations, changelog, careers, checkout, thank_you), with the job of each section, components, copy notes, conversion tips, Tailwind example markup and a pre-launch checklist. Use before building or restructuring a page.",
+      "Return the curated section order for a page type (saas_landing, ai_landing, pricing, ecommerce_pdp, waitlist, docs, blog_post, portfolio, dashboard, agent_console, about, features, integrations, changelog, careers, checkout, thank_you), with the job of each section, components, copy notes, conversion tips, Tailwind example markup and a pre-launch checklist. Use before building or restructuring a page.",
     inputSchema: GetLayoutPatternsInput,
     inputShape: GetLayoutPatternsShape,
     outputSchema: GetLayoutPatternsOutput,

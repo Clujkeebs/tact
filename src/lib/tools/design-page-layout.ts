@@ -6,15 +6,17 @@ import { normalize } from "../text";
  * Section recipes style a band; this module decides where that band sits in the
  * page. Four page types need a real shell (docs, dashboard, checkout, PDP); the
  * rest are a single column. Keeping it separate stops the engine growing and
- * gives the placement rules one owner.
+ * gives the placement rules one owner. The agent console is its own shell: a work
+ * column, a products column and a command surface pinned to the bottom edge.
  */
 
-export type PageLayout = "single_column" | "docs" | "dashboard" | "checkout" | "pdp";
+export type PageLayout = "single_column" | "docs" | "dashboard" | "console" | "checkout" | "pdp";
 export type Region = "header" | "nav" | "main" | "aside" | "footer";
 
 const PAGE_LAYOUT_BY_TYPE: Partial<Record<string, PageLayout>> = {
   docs: "docs",
   dashboard: "dashboard",
+  agent_console: "console",
   checkout: "checkout",
   ecommerce_pdp: "pdp",
 };
@@ -38,6 +40,7 @@ const PAGE_GRID: Record<PageLayout, string> = {
   single_column: "grid grid-cols-1",
   docs: "grid grid-cols-1 lg:grid-cols-[16rem_minmax(0,1fr)_14rem] lg:items-start",
   dashboard: "grid grid-cols-1 lg:grid-cols-[16rem_minmax(0,1fr)]",
+  console: "grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start",
   checkout: "grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start",
   pdp: "grid grid-cols-1 lg:grid-cols-2 lg:items-start",
 };
@@ -65,6 +68,25 @@ export function placementFor(
       if (n.includes("sidebar")) return { region: "nav", placement: "lg:col-start-1 lg:row-span-2" };
       if (n.includes("top bar")) return { region: "header", placement: "lg:col-start-2" };
       return { region: "main", placement: "lg:col-start-2" };
+    case "console":
+      // First in the DOM (and in tab order), last on screen: the command surface
+      // stays pinned to the bottom edge across both columns.
+      if (n.includes("command")) {
+        return {
+          region: "footer",
+          placement: "sticky bottom-[var(--space-4)] z-10 order-last mx-[var(--space-4)] lg:col-span-2",
+        };
+      }
+      if (/(products|entities|projects)/.test(n)) {
+        return {
+          region: "aside",
+          placement: "lg:col-start-2 lg:row-start-1 lg:row-span-3 lg:sticky lg:top-[var(--space-5)]",
+        };
+      }
+      if (/(settings|sheet|drawer)/.test(n)) {
+        return { region: "aside", placement: "fixed inset-y-0 right-0 z-20 w-full max-w-md" };
+      }
+      return { region: "main", placement: "lg:col-start-1" };
     case "checkout":
       if (n.includes("header")) return { region: "header", placement: "lg:col-span-2" };
       if (/(order summary|summary)/.test(n)) {

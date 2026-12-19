@@ -1,7 +1,7 @@
 /**
  * Curated Google Fonts pairings.
  *
- * 49 hand-picked heading/body combinations. The `pick_fonts` tool scores these
+ * 50 hand-picked heading/body combinations. The `pick_fonts` tool scores these
  * deterministically against a brand brief, so results are stable enough to cache
  * and explain. Every family below is available on Google Fonts.
  */
@@ -782,6 +782,24 @@ export const FONT_PAIRS: FontPairSeed[] = [
     rationale:
       "Cabin's humanist skeleton is based on Edward Johnston's lettering — warm and legible. Karla adds a touch of quirk to body copy.",
     pairing: "warm",
+  },
+  {
+    id: "instrument-sans-atkinson-next",
+    heading: "Instrument Sans",
+    headingWeights: [400, 500, 600],
+    headingCategory: "sans",
+    body: "Atkinson Hyperlegible Next",
+    bodyWeights: [400, 500, 700],
+    bodyCategory: "sans",
+    // Distinct tags on purpose, so the pair is chosen for agent and voice interfaces
+    // rather than for every brief that says "calm" or "premium".
+    vibes: ["alive", "voice", "agent", "glanceable", "ambient"],
+    industries: ["agent tools", "voice assistants", "automation", "personal software"],
+    useCases: ["mobile", "dashboard"],
+    rationale:
+      "Atkinson Hyperlegible Next was drawn for recognition at a distance, so live step lines and approvals read at a glance on an iPad held at arm's length. Instrument Sans at 500 gives commands and results a calm, precise voice without a display face's noise.",
+    pairing: "harmony",
+    avoid: ["long editorial reading", "loud marketing headlines"],
   },
 ];
 

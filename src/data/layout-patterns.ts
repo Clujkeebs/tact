@@ -16,6 +16,7 @@ export type PageType =
   | "blog_post"
   | "portfolio"
   | "dashboard"
+  | "agent_console"
   | "about"
   | "features"
   | "integrations"
@@ -750,6 +751,125 @@ export const LAYOUT_PATTERNS: LayoutPatternSeed[] = [
     ],
   },
   {
+    id: "agent-console",
+    page_type: "agent_console",
+    name: "Agent console: command, live work, approvals",
+    summary:
+      "One voice-and-text command surface, the agent's live work streaming beneath it, approvals only when the owner is needed, and finished work with proof. No sidebar, no KPI row, no charts: the agent is the interface.",
+    goal: "activation",
+    vibes: ["calm", "alive", "voice", "agent", "premium", "confident"],
+    sections: [
+      {
+        order: 1,
+        name: "Command surface",
+        purpose: "Take the owner's command by voice or text; the single primary action, reachable from every state",
+        components: [
+          "mic button (the hero: 64px or larger, the accent's only large use)",
+          "one text field that submits the same command",
+          "live transcript while listening",
+          "one-word agent state: listening, thinking, working",
+        ],
+        copy_notes:
+          "Placeholder is at most four words ('Say or type it'). No example prompts, no suggestion chips, no helper paragraph, no greeting.",
+        conversion_tip:
+          "Pin it (bottom on iPad and phone, still pinned on desktop) and keep it usable while a sheet is open. Tap the mic to talk, tap again to send; Return sends typed text.",
+      },
+      {
+        order: 2,
+        name: "Live work",
+        purpose: "Show what the agent is doing right now, so the owner never has to ask",
+        components: [
+          "one card per running job",
+          "streaming step line (the latest step; earlier steps collapsed)",
+          "elapsed time",
+          "the product it touches",
+          "Stop",
+        ],
+        copy_notes:
+          "Step lines are present-tense verb plus object: 'Deploying Lumen to production'. No percentages the agent cannot measure, no 'Working on it…'.",
+        conversion_tip:
+          "The agent decides foreground or background; never show a mode toggle. The job the owner just asked for expands in place; background jobs collapse to one line.",
+      },
+      {
+        order: 3,
+        name: "Approvals",
+        purpose: "Ask the owner only what needs the owner: money, public posts and destructive actions",
+        components: [
+          "approval card: the exact amount, the exact post text or the exact thing deleted",
+          "where it goes (account, channel, product)",
+          "Approve",
+          "Not now",
+        ],
+        copy_notes:
+          "Lead with the consequence: '$240/month to Vercel for Pro'. Show the public post verbatim, never a summary. Two buttons, both verbs.",
+        conversion_tip:
+          "When nothing waits, the section is not rendered at all. Approve is the accent; Not now is quiet and never red.",
+      },
+      {
+        order: 4,
+        name: "Results",
+        purpose: "Prove finished work in one line each",
+        components: ["outcome one-liner", "proof link (URL, pull request, screenshot or before → after number)", "product", "time", "Undo where possible"],
+        copy_notes:
+          "Outcome first, past tense, with the number: 'Fixed checkout on Lumen; conversion 1.8% → 2.6%'. Never 'I have successfully…'.",
+        conversion_tip: "Newest first. A result without proof is labelled unverified rather than hidden.",
+      },
+      {
+        order: 5,
+        name: "Products",
+        purpose: "The owner's products and projects with live health, as scope for the next command",
+        components: ["one compact row per product", "health as a word and a dot (up, slow, down)", "last change", "running-job indicator"],
+        copy_notes: "Product names exactly as the owner says them. Health is a word plus colour, never colour alone.",
+        conversion_tip:
+          "Tapping a product scopes the next command to it ('On Lumen: …') instead of opening a dashboard page. Sort problems to the top.",
+      },
+      {
+        order: 6,
+        name: "Settings sheet",
+        purpose: "Rare configuration without navigation chrome",
+        components: ["one icon button that opens a sheet", "connections", "voice", "approval rules", "sign out"],
+        copy_notes: "Labels are nouns; no onboarding copy, no tips.",
+        conversion_tip: "No sidebar and no settings page in the layout. The sheet closes back to the command surface with focus restored.",
+      },
+    ],
+    markup: `<div class="grid min-h-dvh grid-cols-1 gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+  <form class="sticky bottom-4 z-10 order-last flex items-center gap-3 rounded-full border border-white/10 bg-neutral-900/90 p-2 backdrop-blur lg:col-span-2" aria-label="Command">
+    <label for="cmd" class="sr-only">Command</label>
+    <input id="cmd" class="min-h-11 flex-1 bg-transparent px-4 text-base text-white placeholder:text-white/40 focus:outline-none" placeholder="Say or type it" />
+    <button type="button" aria-label="Talk" class="flex size-16 items-center justify-center rounded-full bg-amber-400 text-black">●</button>
+  </form>
+  <section aria-label="Live work" class="space-y-3 lg:col-start-1">
+    <article class="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+      <div class="flex items-center justify-between text-sm text-white/50"><span>Lumen</span><span class="tabular-nums">1:42</span></div>
+      <p class="mt-2 text-lg text-white">Deploying the checkout fix to production</p>
+    </article>
+  </section>
+  <section aria-label="Approvals" class="lg:col-start-1">
+    <article class="rounded-2xl border border-amber-400/40 p-5">
+      <p class="text-lg text-white">$240/month to Vercel for Pro</p>
+      <div class="mt-4 flex gap-3">
+        <button class="min-h-11 rounded-full bg-amber-400 px-5 font-medium text-black">Approve</button>
+        <button class="min-h-11 rounded-full px-5 text-white/70">Not now</button>
+      </div>
+    </article>
+  </section>
+  <aside aria-label="Products" class="space-y-1 text-sm lg:col-start-2 lg:row-start-1 lg:row-span-3">
+    <p class="flex justify-between rounded-lg px-3 py-2"><span>Lumen</span><span class="text-emerald-400">up</span></p>
+  </aside>
+</div>`,
+    checklist: [
+      "The command surface (mic plus text) is the only primary action and stays reachable in every state",
+      "No KPI cards or charts unless the owner asked for one",
+      "No suggestion chips, example prompts or helper copy",
+      "Empty states are one short line; an empty Approvals section is not rendered",
+      "Nothing on screen the owner did not ask for: no sidebar nav, no mode toggle, no greeting",
+      "Approvals cover only money, public posts and destructive actions, each with Approve / Not now",
+      "Every result carries proof: a link, a diff or a before → after number",
+      "Motion is reserved for work in progress; idle screens are still",
+      "Touch targets are at least 44px and the layout works one-handed on iPad in both orientations",
+    ],
+  },
+  {
     id: "about-credibility",
     page_type: "about",
     name: "About with proof-first narrative",
@@ -1173,6 +1293,7 @@ export const PAGE_TYPE_LABELS: Record<PageType, string> = {
   blog_post: "Blog article",
   portfolio: "Portfolio / case study",
   dashboard: "Dashboard / app shell",
+  agent_console: "Agent console / assistant",
   about: "About page",
   features: "Features page",
   integrations: "Integrations directory",

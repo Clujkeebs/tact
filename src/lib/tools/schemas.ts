@@ -481,7 +481,7 @@ export const GetLayoutPatternsShape = {
     .min(2)
     .max(80)
     .describe(
-      "Page archetype: saas_landing, ai_landing, pricing, ecommerce_pdp, waitlist, docs, blog_post, portfolio, dashboard, about, features, integrations, changelog, careers, checkout, thank_you",
+      "Page archetype: saas_landing, ai_landing, pricing, ecommerce_pdp, waitlist, docs, blog_post, portfolio, dashboard, agent_console, about, features, integrations, changelog, careers, checkout, thank_you",
     ),
   goal: z.enum(["signup", "purchase", "waitlist", "demo", "activation", "read"]).optional(),
   industry: z.string().max(80).optional(),

@@ -42,6 +42,22 @@ const ALIASES: Record<string, PageType> = {
   app: "dashboard",
   "app shell": "dashboard",
   admin: "dashboard",
+  agent: "agent_console",
+  agents: "agent_console",
+  "ai agent": "agent_console",
+  "agent console": "agent_console",
+  "agent dashboard": "agent_console",
+  "agent app": "agent_console",
+  assistant: "agent_console",
+  "ai assistant": "agent_console",
+  "voice assistant": "agent_console",
+  "personal assistant": "agent_console",
+  copilot: "agent_console",
+  console: "agent_console",
+  cockpit: "agent_console",
+  "command center": "agent_console",
+  "command centre": "agent_console",
+  "command console": "agent_console",
   team: "about",
   company: "about",
   feature: "features",
@@ -78,6 +94,46 @@ function resolvePageType(raw: string): { type: PageType | null; confidence: "exa
   }
   if (best) return { type: best.type, confidence: "fuzzy" };
   return { type: null, confidence: "none" };
+}
+
+/**
+ * Briefs that describe an agent the owner commands, as opposed to a screen of numbers.
+ * Each pattern is one independent signal; a brief needs at least one, and more agent
+ * signals than analytics signals, before a dashboard request becomes an agent console.
+ */
+const AGENT_SIGNALS: RegExp[] = [
+  /\b(agent|assistant|copilot|command|voice)\s+(console|cockpit|center|centre|hub|workspace|interface|ui|app|dashboard)\b/,
+  /\b(personal|ai|voice|autonomous)\s+(ai\s+)?(assistant|copilot)s?\b/,
+  /\b(personal|autonomous)\s+(ai\s+)?agents?\b/,
+  /\bcopilot\b/,
+  /\bvoice[\s-]first\b/,
+  /\b(speaks?|talks?|says)\s+or\s+types?\b/,
+  /\bthe\s+agent\s+(works|runs|does|handles|acts|ships|asks|takes|decides)\b/,
+];
+const ANALYTICS_SIGNALS: RegExp[] = [
+  /\banalytics\b/,
+  /\bmetrics?\b/,
+  /\bkpis?\b/,
+  /\brevenue\b/,
+  /\breport(s|ing)?\b/,
+  /\bcharts?\b/,
+  /\busage\b/,
+  /\bfunnels?\b/,
+];
+
+/**
+ * design_page has the brief, get_layout_patterns does not. A request for a "dashboard"
+ * (or an unmatched type) whose brief describes an agent console gets the agent console:
+ * the dashboard shell's KPI row, chart and table are the wrong archetype for it. An
+ * exact non-dashboard type is never overridden. Deterministic: plain pattern counts.
+ */
+export function routeByBrief(requestedPageType: string, brief: string): PageType | null {
+  const resolved = resolvePageType(requestedPageType);
+  if (resolved.type !== "dashboard" && resolved.confidence !== "none") return null;
+  const text = normalize(brief).replace(/[\u2010-\u2015]/g, "-");
+  const agent = AGENT_SIGNALS.filter((pattern) => pattern.test(text)).length;
+  const analytics = ANALYTICS_SIGNALS.filter((pattern) => pattern.test(text)).length;
+  return agent > 0 && agent > analytics ? "agent_console" : null;
 }
 
 function toPatternOut(

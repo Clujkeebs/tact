@@ -7,8 +7,9 @@ import {
   SURFACE_CLASSES,
   type SectionSurface,
 } from "./design-recipes";
-import { getLayoutPatterns } from "./layout-patterns";
+import { getLayoutPatterns, routeByBrief } from "./layout-patterns";
 import { shellRecipe } from "./design-shells";
+import { consoleShell } from "./design-shells-console";
 import { contentShell } from "./design-shells-content";
 import { composePage, placementFor } from "./design-page-layout";
 import { pickColors } from "./pick-colors";
@@ -18,7 +19,7 @@ import type { DesignPageInput, DesignPageOutput } from "./schemas-design";
 
 type Input = z.infer<typeof DesignPageInput>;
 type Output = z.infer<typeof DesignPageOutput>;
-type UseCase = "landing" | "dashboard" | "ecommerce" | "blog" | "docs" | "pricing" | "portfolio";
+type UseCase = "landing" | "dashboard" | "ecommerce" | "blog" | "docs" | "pricing" | "portfolio" | "mobile";
 
 /**
  * design_page — deterministic composition.
@@ -40,6 +41,8 @@ const USE_CASE_BY_PAGE_TYPE: Record<string, UseCase> = {
   blog_post: "blog",
   portfolio: "portfolio",
   dashboard: "dashboard",
+  // Touch-first and read at arm's length: the product scale, not the compact one.
+  agent_console: "mobile",
   about: "landing",
   features: "landing",
   integrations: "landing",
@@ -48,6 +51,8 @@ const USE_CASE_BY_PAGE_TYPE: Record<string, UseCase> = {
   checkout: "pricing",
   thank_you: "landing",
 };
+
+const CONSOLE_INDUSTRY = "agent tools";
 
 function buildImagery(input: Input): NonNullable<Output["sections"][number]["imagery"]> {
   const images = chooseImages({
@@ -68,8 +73,9 @@ function buildImagery(input: Input): NonNullable<Output["sections"][number]["ima
 }
 
 export function designPage(input: Input): Output {
+  const routed = routeByBrief(input.page_type, input.brief);
   const layout = getLayoutPatterns({
-    page_type: input.page_type,
+    page_type: routed ?? input.page_type,
     goal: input.goal,
     industry: input.industry,
     style: input.vibe,
@@ -77,19 +83,24 @@ export function designPage(input: Input): Output {
     max_sections: input.max_sections,
   });
 
+  // An agent console with no industry is ranked for agent tools, so a vibe such as
+  // "calm, premium" cannot fall through to a beauty or editorial palette.
+  const isConsole = layout.pattern.page_type === "agent_console";
+  const rankingIndustry = input.industry ?? (isConsole ? CONSOLE_INDUSTRY : undefined);
+
   // Variation n takes the (n+1)th ranked pairing and palette. Both rankings are
   // deterministic, so a variation is repeatable, and the default (0) is unchanged.
   const variation = input.variation ?? 0;
   const fonts = pickFonts({
     vibe: input.vibe,
-    industry: input.industry,
+    industry: rankingIndustry,
     use_case: USE_CASE_BY_PAGE_TYPE[layout.pattern.page_type] ?? "landing",
     tone: input.scheme,
     count: variation + 1,
   });
   const colors = pickColors({
     brand: input.brand,
-    industry: input.industry,
+    industry: rankingIndustry,
     mood: input.vibe,
     base_color: input.base_color,
     scheme: input.scheme,
@@ -132,6 +143,7 @@ export function designPage(input: Input): Output {
 
   const recipes = layout.pattern.sections.map(
     (section) =>
+      consoleShell(layout.pattern.page_type, section.name) ??
       shellRecipe(layout.pattern.page_type, section.name) ??
       contentShell(layout.pattern.page_type, section.name) ??
       recipeFor(section.name),
@@ -174,6 +186,7 @@ export function designPage(input: Input): Output {
     };
   });
 
+  const confidence = routed ? "brief" : layout.resolution.confidence;
   const seed = LAYOUT_PATTERNS.find((pattern) => pattern.id === layout.pattern.id);
   const truncated = Boolean(seed && seed.sections.length > layout.pattern.sections.length);
 
@@ -184,9 +197,18 @@ export function designPage(input: Input): Output {
     "Imagery is art direction plus search queries; Tact does not supply or license the asset.",
     "The layout pattern is curated for the page type; `audit_page` measures the built page, not this spec.",
   ];
-  if (layout.resolution.confidence !== "exact") {
+  if (routed) {
+    notes.push(
+      `The brief describes an agent the owner commands, so page type "${input.page_type}" was routed to ${routed}: a KPI row, chart and table are the wrong archetype for it. A brief about analytics, metrics or usage keeps the dashboard shell.`,
+    );
+  } else if (confidence !== "exact") {
     notes.push(
       `Requested page type "${input.page_type}" matched ${layout.pattern.page_type} with confidence "${layout.resolution.confidence}"; check that the section order fits.`,
+    );
+  }
+  if (rankingIndustry !== input.industry) {
+    notes.push(
+      `No industry was given, so type and colour were ranked for "${CONSOLE_INDUSTRY}"; pass \`industry\` to rank for another.`,
     );
   }
   if (truncated) {
@@ -197,7 +219,8 @@ export function designPage(input: Input): Output {
   if (palette.wcag.adjusted) {
     notes.push("Some palette roles were nudged to reach WCAG AA; `tokens.contrast.adjusted` is true.");
   }
-  if (layout.pattern.goal !== input.goal) {
+  // A console has no conversion goal to tune, so the goal mismatch note would be noise.
+  if (layout.pattern.goal !== input.goal && !isConsole) {
     notes.push(
       `The pattern is tuned for "${layout.pattern.goal}" while the brief goal is "${input.goal}"; \`goal\` does not reorder the curated sections.`,
     );
@@ -225,6 +248,12 @@ export function designPage(input: Input): Output {
     direction: {
       summary: `${layout.pattern.name} for ${input.brief}, in ${pair.heading.family} / ${pair.body.family} on the ${palette.name} palette.`,
       principles: [
+        ...(isConsole
+          ? [
+              "The command surface is the interface: the mic is the one large accent element, and nothing competes with it.",
+              "Motion means work is happening: stream step lines and elapsed time on live jobs; idle screens are still.",
+            ]
+          : []),
         "One accent colour owns every primary action; surfaces stay neutral.",
         `Type contrast comes from the ${pair.scale.length}-step scale and weight, not extra families.`,
         "Repeating content sections alternate background and surface; fixed bands such as the hero, proof and app shell keep their own.",
@@ -276,15 +305,21 @@ export function designPage(input: Input): Output {
       summary: layout.pattern.summary,
       goal: layout.pattern.goal,
       requested_page_type: input.page_type,
-      confidence: layout.resolution.confidence,
+      confidence,
       truncated,
     },
     sections,
     checklist,
     notes,
     next: [
-      `optimize_copy for the hero headline and primary CTA${input.audience ? `, written for ${input.audience}` : ""}`,
-      "choose_images for the remaining sections that need photography",
+      ...(isConsole
+        ? [
+            "Wire the command surface to the agent first: voice and text submit the same command, and live work streams from the agent's real events",
+          ]
+        : [
+            `optimize_copy for the hero headline and primary CTA${input.audience ? `, written for ${input.audience}` : ""}`,
+            "choose_images for the remaining sections that need photography",
+          ]),
       "audit_page on the built page to score hierarchy, CTA and trust",
       "verify_fix after applying the fixes, with the old page as `before`",
     ],
