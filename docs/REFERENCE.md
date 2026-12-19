@@ -103,6 +103,12 @@ Humans only use the website to sign up, pay, create a key, and watch usage.
 | `save_checkpoint`, `load_checkpoint`, `context_budget` | Carry a long job across compactions and sessions |
 | `list_templates`, `create_project`, `remix_site`, `list_projects`, `get_project`, `update_project`, `export_project` | Studio: a page you and your agent edit together |
 
+**Keeping a long job in the right project**
+
+Pass the same `project` to `start` and `save_checkpoint`. For example, save a billing task with `{"project":"atlas","name":"atlas-billing","goal":"Fix invoice rounding"}`. The next `start` for Atlas can suggest that job even though the goal omits the project name. An older checkpoint without a project can still match by name or goal. Mentioning the checkpoint name in a request brings it to the front.
+
+Checkpoint names are account-wide. Saving the same name again replaces the previous save, so use distinct names across projects. You can always call `load_checkpoint` with the name directly.
+
 **The design tools** are served over MCP and REST from one registry, `src/lib/tools/index.ts`.
 
 | Tool | What it returns | Engine |

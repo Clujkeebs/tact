@@ -1201,3 +1201,61 @@ describe("next_step learning over MCP", () => {
     }
   });
 });
+
+describe("start keeps context relevant to the job", () => {
+  const project = "atlas-mcp";
+  async function start(request: string, facts: string[]) {
+    const store = await freshStore();
+    for (const text of facts) await remember(store, "u", "pro", { kind: "fact", scope: project, text }, { ...options, source: "agent" });
+    return startRun(store, "u", "pro", { request, project }, options);
+  }
+
+  it("starts a broad product improvement with a baseline, even without a kind override", async () => {
+    const run = await start("Work on Atlas MCP and make it the greatest app of all time", []);
+    expect(run.plan.first?.id).toBe("baseline");
+    expect(run.plan.first?.do).toContain("contract.success_metric");
+  });
+
+  it("does not promote a past experiment into the product goal", async () => {
+    const run = await start("improve Atlas MCP", ["Key number: one-word replies taken as the last job = 0"]);
+    expect(run.contract.success_metric).toMatch(/counted before and after/);
+    expect(run.know.facts ?? []).not.toContain("Key number: one-word replies taken as the last job = 0");
+  });
+
+  it("finds an older matching measurement ahead of the latest unrelated one", async () => {
+    const run = await start("improve checkout speed", ["Key number: checkout latency (ms) = 480", "Key number: newsletter signups = 17"]);
+    expect(run.contract.success_metric).toBe("checkout latency (ms) (now 480)");
+  });
+
+  it("keeps the requested unit even when two metrics share the same feature", async () => {
+    const run = await start("improve checkout speed", ["Key number: checkout conversion = 17"]);
+    expect(run.contract.success_metric).toContain("seconds");
+  });
+
+  it("keeps a page audit for page work", async () => {
+    const run = await start("improve the pricing page", ["Key number: passing tests = 28"]);
+    expect(run.plan.steps[0].do).toMatch(/audit the page/i);
+    expect(run.contract.success_metric).toContain("audit_page");
+  });
+
+  it("does not infer a skill level from a shared verb or substring", async () => {
+    const run = await start("make the catalog faster", ["Skill level: new to make a podcast", "Skill level: new to cat"]);
+    expect(run.contract.new_to).toBeUndefined();
+  });
+
+  it("keeps scoped and legacy saves, putting a named job above newer ones", async () => {
+    const s = await freshStore();
+    async function save(name: string, goal: string, project?: string) {
+      await saveCheckpoint(s, "u", { name, goal, project, done: [], decisions: [], next: [], files: [] }, NOW);
+    }
+    await save("old-job", "Restore billing");
+    await save("legacy", "Test Atlas MCP");
+    await save("labels", "Fix labels", project);
+    await save("unrelated", "Launch another product");
+    await save("foreign", "Compare against Atlas MCP", "other");
+    const run = await startRun(s, "u", "pro", { request: "resume old job", project }, options);
+    expect(run.resume?.checkpoints.map((c) => c.name)).toEqual(["old-job", "labels", "legacy"]);
+    const fresh = await startRun(s, "u", "pro", { request: "fix login", project }, options);
+    expect(fresh.resume?.checkpoints.map((c) => c.name)).toEqual(["labels", "legacy"]);
+  });
+});

@@ -14,6 +14,7 @@ describe("checkpoints", () => {
     const { mission } = startMission({ goal: "build a pricing page" });
     const saved = await saveCheckpoint(s, "user-1", {
       name: "Pricing-Page",
+      project: "Invoice-App",
       goal: "Build a pricing page for the invoicing app",
       done: ["Brief written", "design_page called: Newsreader + Inter Tight"],
       decisions: ["Three tiers, annual toggle off for launch"],
@@ -26,6 +27,7 @@ describe("checkpoints", () => {
     expect(loaded.found).toBe(true);
     expect(loaded.resume_prompt).toContain("Already done (do not redo)");
     expect(loaded.resume_prompt).toContain("Three tiers");
+    expect(loaded.resume_prompt).toContain("Project: invoice-app");
     expect(loaded.resume_prompt).toContain(`mission="${mission}"`);
   });
 

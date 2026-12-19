@@ -41,6 +41,8 @@ describe("a fed-up user gets a stricter run", () => {
     expect(frustrationIn("i am constiatly yellign at ais for not doing want i want")).toBeTruthy();
     expect(frustrationIn("you keep messing up names")).toBeTruthy();
     expect(frustrationIn("make THE APP SIVERLY UNIQUE NOW")).toBe("writing in capitals");
+    expect(frustrationIn("PLEASE USE TACT MCP ON EVERYTHING.\n\nTake your time and make the onboarding experience amazing.")).toBeUndefined();
+    expect(frustrationIn("Update the HTML and JSON examples in the documentation")).toBeUndefined();
     expect(frustrationIn("add a login page to the dashboard")).toBeUndefined();
   });
 

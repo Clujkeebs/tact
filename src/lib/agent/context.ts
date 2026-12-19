@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Store } from "../store/types";
-import { cleanText } from "./memory";
+import { cleanText, scopeSchema } from "./memory";
 
 /**
  * Context management for long agent sessions.
@@ -36,6 +36,7 @@ const cleanBlock = (value: string) =>
 const list = (max: number, what: string) => z.array(line).max(max).default([]).describe(what);
 
 export const SaveCheckpointInput = z.object({
+  project: scopeSchema.removeDefault().optional().describe("Use the same project as start so this job appears when work resumes there."),
   name: z
     .string()
     .trim()
@@ -62,6 +63,7 @@ export const LoadCheckpointInput = z.object({
 export type LoadCheckpointInput = z.input<typeof LoadCheckpointInput>;
 
 interface IndexEntry {
+  project?: string;
   name: string;
   goal: string;
   saved_at: string;
@@ -87,6 +89,7 @@ function section(title: string, items: string[]): string {
 export function resumePrompt(checkpoint: Checkpoint): string {
   return [
     `You are resuming a job. Goal: ${checkpoint.goal}`,
+    checkpoint.project ? `Project: ${checkpoint.project}` : "",
     section("Already done (do not redo)", checkpoint.done),
     section("Decisions already made (do not reopen)", checkpoint.decisions),
     section("Do next, in order", checkpoint.next),
@@ -108,7 +111,7 @@ export async function saveCheckpoint(store: Store, userId: string, rawInput: Sav
   await store.cacheSet({ key: key(userId, input.name), tool: "context", output: checkpoint, ttlSeconds: TTL_SECONDS });
 
   const index = (await readIndex(store, userId)).filter((entry) => entry.name !== input.name);
-  index.unshift({ name: input.name, goal: input.goal, saved_at: checkpoint.saved_at });
+  index.unshift({ ...(input.project ? { project: input.project } : {}), name: input.name, goal: input.goal, saved_at: checkpoint.saved_at });
   const dropped = index.splice(MAX_CHECKPOINTS);
   for (const entry of dropped) {
     await store.cacheSet({ key: key(userId, entry.name), tool: "context", output: null, ttlSeconds: 1 });

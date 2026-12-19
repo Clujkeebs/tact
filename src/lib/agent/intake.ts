@@ -17,7 +17,7 @@
  * fallback for whatever the contract does not settle.
  */
 import { checkInFor, isCheckIn } from "./checkin";
-import type { Memory } from "./memory";
+import { memoriesInScope, words as topicWords, type Memory } from "./memory";
 import { classifyGoal, withoutApology, type MissionKind } from "./mission";
 import { isTune } from "./profile";
 
@@ -43,7 +43,7 @@ export const DEFAULT_VOCAB: Word[] = [
   { says: /\b(ask (?:me )?(?:first|before (?:you )?(?:change|edit|writ|delet|push|deploy)\w*)|check with me (?:first|before)|confirm (?:with me )?before)\b/, mode: "ask_first", means: "ask before each change that writes, deletes, pushes or deploys" },
   { says: /\b(full auto|yolo|don'?t ask(?: me)?(?: anything)?|no questions|fully autonomous|just do (?:it|everything))\b/, mode: "full_auto", means: "full auto: no questions except what only the user can give" },
   { says: /\block(ed)? in\b/, mode: "lock_in", means: "this project only, finish what is open" },
-  { says: /\b(optimi[sz]e|make (it|this|\w+(?: \w+){0,3}) (\d+x )?better|make it (actually )?(good|great)|\d+x|level (it )?up|improve|(more|higher) (people|users|signups|conversions?|sales|customers)( to)?( actually)? (subscribe|sign up|buy|convert)|(doesn't|does not|won't) convert|convert (better|more))\b/, mode: "optimize", means: "measured: a number moves, before and after" },
+  { says: /\b(optimi[sz]e|make (it|this|\w+(?: \w+){0,3}) (\d+x )?better|make (it|this) (actually )?(good|great|amazing|the (best|greatest))|\d+x|level (it )?up|improve|(more|higher) (people|users|signups|conversions?|sales|customers)( to)?( actually)? (subscribe|sign up|buy|convert)|(doesn't|does not|won't) convert|convert (better|more))\b/, mode: "optimize", means: "measured: a number moves, before and after" },
   { says: /\b(be quick|quickly|asap|in a hurry|no time|real quick)\b/, mode: "quick", means: "time limit, same quality bar" },
   { says: /\b(make (it|this) pop|look(s)? (sick|fire|clean|crisp|insane)|glow ?up|make it (sexy|beautiful|gorgeous))\b/, mode: "design", means: "design pass, done at audit grade B or better" },
 ];
@@ -109,7 +109,7 @@ export function knownProjects(runs: RunLike[], memories: Memory[], now: Date): {
 }
 
 /** A project named in the request, by its words in order ("tcg speed shipper" is tcg-speed-shipper). */
-function namedProject(text: string, projects: string[]): string | undefined {
+export function namedProject(text: string, projects: string[]): string | undefined {
   const flat = ` ${text.replace(/[^a-z0-9$]+/g, " ")} `;
   return projects
     .filter((name) => spaced(name).length >= 3)
@@ -133,11 +133,34 @@ function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean
   // A project's key number fits the work it measures: a writing job ("write a post") is held to a
   // reach number (signups, visits) only, and a code number (tests, build, errors) never bars a goal.
   const writing = ["research", "launch", "marketing", "docs", "copy", "brand"].includes(kind);
-  const fits = saved.find((entry) =>
-    writing
-      ? /\b(signups?|sign ups?|visits?|visitors|followers|users|customers|revenue|mrr|sales|conversion|clicks|upvotes|subscribers)\b/i.test(entry.name)
-      : !(kind === "goal" && /\b(tests?|lint|build|errors?|types?)\b/i.test(entry.name)),
-  );
+  // A run can save a measurement for a single experiment. Prefer a match
+  // to this task, breaking ties in the existing newest-first order.
+  const projectWords = new Set(topicWords(project ?? ""));
+  const terms = new Set(topicWords(text).filter((word) => !projectWords.has(word) && !/^(improve|optimize|app|project|please|time|last)$/.test(word)));
+  // A shared surface ("checkout") cannot turn a conversion rate into a timing.
+  const dimensions = [
+    { request: /\b(speed|faster|slow|latency|load time)\b/i, metric: /\b(time|seconds|ms|latency|speed|duration|p95|p99)\b/i },
+    { request: /\b(convert\w*|conversion|subscribe\w*|signups?)\b/i, metric: /\b(conversions?|signups?|sign ups?|subscribers?)\b/i },
+    { request: /\b(revenue|sales|mrr|profit)\b/i, metric: /\b(revenue|sales|mrr|profit)\b/i },
+  ];
+  const dimension = dimensions.find(({ request }) => request.test(text))?.metric;
+  const growth = /\b(signups?|sign ups?|visits?|visitors|followers|users|customers|revenue|mrr|sales|conversion|clicks|upvotes|subscribers)\b/i;
+  const continuing = /^(?:optimi[sz]e|improve|keep improving) (?:it|this)(?: more)?[.! ]*$/i.test(text);
+  let fits: (typeof saved)[number] | undefined;
+  let best = 0;
+  for (const entry of saved) {
+    if (writing && !growth.test(entry.name)) continue;
+    if (kind === "goal" && /\b(tests?|lint|build|errors?|types?)\b/i.test(entry.name)) continue;
+    if (dimension && !dimension.test(entry.name)) continue;
+    const matches = [...new Set(topicWords(entry.name))].filter((word) => terms.has(word)).length;
+    const general = /^(?:(?:passing|failing|failed|total|open) )?(?:tests?|defects?|bugs?|errors?)$/i.test(entry.name);
+    if (!matches && !dimension && !writing && !continuing && !(general && !page)) continue;
+    const score = matches + 1;
+    if (score > best) {
+      fits = entry;
+      best = score;
+    }
+  }
   if (fits) return { metric: `${fits.name}${fits.value ? ` (now ${fits.value})` : ""}` };
   if (modes.includes("optimize") && /\b(convert\w*|conversion|subscribe\w*|signups?)\b/.test(text)) {
     return { metric: "visit-to-signup conversion rate", assumed: "Metric: visit-to-signup conversion rate; measure it first, set up tracking if none." };
@@ -154,7 +177,7 @@ function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean
   const hit = guess.find(([pattern]) => pattern.test(text));
   if (modes.includes("optimize") || kind === "improve") {
     const metric = hit?.[1] ?? (!page && project ? "problems a repeatable check finds (failing tests, evals or defects), counted before and after" : "the one number the user cares most about for this project");
-    return { metric, assumed: `Metric: ${metric}; none saved yet, so measure it first.` };
+    return { metric, assumed: `Metric: ${metric}; no matching number saved, so measure it first.` };
   }
   const byKind: Partial<Record<MissionKind, string>> = {
     bugfix: "the failing case passes and stays fixed",
@@ -490,22 +513,31 @@ export function expertTopic(request: string): string | undefined {
 export function newcomerTopic(request: string, memories: Memory[] = []): string | undefined {
   const text = request.toLowerCase().replace(/[‘’]/g, "'");
   if (expertTopic(request)) return undefined;
-  // Someone who said they are past the basics of a topic gets the short answer there.
-  const expert = memories.some((memory) => /^skill level: expert at /i.test(memory.text) && text.includes(memory.text.toLowerCase().replace(/^skill level: expert at /, "").split(/\s+/)[0]));
+  // A shared verb ("make", "push") or a substring ("git" in "digital")
+  // does not establish familiarity with the subject.
+  const terms = new Set(topicWords(text));
+  const level = (prefix: string) => memories.find((memory) => {
+    if (!memory.text.toLowerCase().startsWith(prefix)) return false;
+    const subject = topicWords(memory.text.slice(prefix.length)).filter((word) => !/^(push|build|create|write|set|deploy|install|code|actually)$/.test(word));
+    return subject.some((word) => terms.has(word));
+  });
+  const expert = level("skill level: expert at ");
   const said = /\b(?:how (?:do|can|would) i|how to|i'?m new to|new to|first time (?:using|with|doing)?|never (?:used|done)|i don'?t know how to|explain like|beginner)\s+([^.?!,\n]{3,60})/.exec(text);
   const topic = said?.[1]?.replace(/^(?:a|an|the|to|my|this|it)\s+/, "").split(/\s+/).slice(0, 6).join(" ");
   if (expert) return undefined;
   if (topic) return topic;
   // A level saved earlier: "Skill level: new to github" applies whenever the topic comes up again.
-  const saved = memories.find((memory) => /^skill level: new to /i.test(memory.text) && text.includes(memory.text.slice(memory.text.toLowerCase().indexOf("new to ") + 7).split(/\s+/)[0].toLowerCase()));
-  return saved ? saved.text.slice(saved.text.toLowerCase().indexOf("new to ") + 7) : undefined;
+  const prefix = "skill level: new to ";
+  return level(prefix)?.text.slice(prefix.length);
 }
 
 /** Signs the user is fed up with earlier answers. */
 export function frustrationIn(raw: string): string | undefined {
   const request = withoutApology(raw);
   const letters = request.replace(/[^A-Za-z]/g, "");
-  const caps = letters.length >= 12 && (request.match(/\b[A-Z]{4,}\b/g) ?? []).length >= 2;
+  // A capitalized heading or a couple of acronyms can introduce an ordinary request.
+  const mostlyCaps = letters.replace(/[a-z]/g, "").length > letters.length / 2;
+  const caps = mostlyCaps && letters.length >= 12 && (request.match(/\b[A-Z]{4,}\b/g) ?? []).length >= 2;
   const said = /\b(i (?:already )?(?:said|told you|asked)|how many times|again\?|not what i (?:asked|want|wanted|meant)|you (?:keep|always|never|constantly)|stop (?:doing|making|saying)|yell\w*|messing up|wtf|what the fuck|fuck (?:you|this|that|off)|(?:this|that|it|you|your \w+)(?:'s| is| are)? (?:still |just |so )?(?:shit|buns|mid|trash|garbage)\b|(?:is|are|looks?) (?:still |just |so )?(?:shit|buns|mid|trash|garbage)\b)/i.exec(request);
   if (!caps && !said && !/[!?]{3,}/.test(request)) return undefined;
   return said ? `"${said[0]}"` : caps ? "writing in capitals" : "repeated punctuation";
@@ -701,7 +733,7 @@ export function intake(request: string, context: IntakeContext): Contract {
   const feedback = userFeedback(request);
   const names = namesIn(request, memories);
   const notes = notesIn(request);
-  const newTo = newcomerTopic(request, memories);
+  const newTo = newcomerTopic(request, memoriesInScope(memories, project));
   const budgetSaid = /\b(?:my |a |the )?(?:budget|limit|cap)\b(?: is| of|:)?\s*(\$\s?\d[\d,.]*\s*(?:k\b)?(?:\s*(?:a|per|\/)\s*(?:day|week|month|run|job|session))?)/i.exec(request) ?? /\b(?:don'?t|do not|never) spend (?:more than|over) (\$\s?\d[\d,.]*\s*(?:(?:a|per|\/)\s*(?:day|week|month|run|job|session))?)/i.exec(request);
   const savedBudget = memories.find((memory) => /^Budget: /.test(memory.text))?.text.replace(/^Budget: /, "");
   const budget = budgetSaid ? budgetSaid[1].replace(/\s+/g, " ").trim() : savedBudget;

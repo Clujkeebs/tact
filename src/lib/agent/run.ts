@@ -35,7 +35,7 @@ import {
   conflicts,
 } from "./memory";
 import { DRIVE, FRESH, gatherFor, goalSkillsFor, guardsFor, type Gather } from "./drive";
-import { LOOP_ROUTINE, intake, isLastingPreference, shortReplyOf, opportunitiesFor, type Contract, type Opportunity } from "./intake";
+import { LOOP_ROUTINE, intake, namedProject, isLastingPreference, shortReplyOf, opportunitiesFor, type Contract, type Opportunity } from "./intake";
 import { GATE_MIN_GRADE, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, metricLine, missionPlan, nextStep, startMission, type MissionKind } from "./mission";
 import type { SkillStats } from "./skills";
 import { getAnySkill, listUserSkills, recordUserSkillOutcome, saveSkill, searchAllSkills, type AnySkill, type RankedAnySkill } from "./user-skills";
@@ -528,6 +528,9 @@ function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = [], p
   for (const memory of inScope) if (memory.kind === "design") take(memory, "design");
   // Lessons that came before verified runs go first; the rest keep their order.
   const rest = inScope
+    // Intake already chose the relevant metric and skill level for the contract.
+    // Backfilling others here would give the agent conflicting instructions.
+    .filter((memory) => memory.kind !== "fact" || !/^(key number|skill level):/i.test(memory.text))
     // A lesson fixed for good in the code is history, not a warning: recall still finds it.
     .filter((memory) => !taken.has(memory.id) && !isStandingOrder(memory) && memory.kind !== "design" && !(memory.kind === "lesson" && memory.resolved_at))
     .map((memory, index) => ({ memory, index }))
@@ -999,7 +1002,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const now = options.now ?? new Date();
   const request = input.request;
 
-  const [memories, userSkills, stats, accountStats, inventory, checkpoints, runs] = await Promise.all([
+  const [memories, userSkills, stats, accountStats, inventory, savedJobs, runs] = await Promise.all([
     safely(() => readMemories(store, userId), []),
     listUserSkills(store, userId),
     readSkillStats(store),
@@ -1018,7 +1021,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   // A bare "continue" is logged as the job it continues, so the board keeps one line per job.
   const goal = clip(contract.continues ? contract.continues.goal : contract.original ? contract.real_goal : request, 300);
   const looping = contract.modes.includes("loop") || contract.modes.includes("check_in");
-  const measured = kind === "improve" && !contract.page && (contract.modes.includes("optimize") || contract.modes.includes("loop"));
+  const measured = kind === "improve" && !contract.page && (scope !== "global" || contract.modes.includes("optimize") || contract.modes.includes("loop"));
   const guide = kind === "improve" && !contract.page && scope !== "global" ? PRODUCT_IMPROVE : guideFor(kind);
 
   // Said in passing, kept for good: "from now on, never push to main" is a rule; "that was wrong" is a lesson.
@@ -1058,7 +1061,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     const result = await safely(() => remember(store, userId, plan, { kind: "rule", text, scope: "global" }, { source: "user", now, appUrl: options.appUrl }), null);
     if (result?.saved && result.id) saved_from_request.push({ kind: "rule", text, id: result.id });
   }
-  const level = levelText && !memories.some((memory) => memory.text.toLowerCase() === levelText.toLowerCase()) ? [levelText] : [];
+  const level = levelText && !memoriesInScope(memories, scope).some((memory) => memory.text.toLowerCase() === levelText.toLowerCase()) ? [levelText] : [];
   for (const text of [...(contract.decisions ?? []), ...(contract.notes ?? []), ...level]) {
     const result = await safely(() => remember(store, userId, plan, { kind: "fact", text, scope }, { source: "user", now, appUrl: options.appUrl }), null);
     if (result?.saved && result.id) {
@@ -1119,6 +1122,14 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const gather = gatherFor(topic, kind, inventory, input.client, inScope);
   const guard = guardsFor(topic, kind);
   const tidiedBoard = isCheckIn(request) ? tidyBoard(runs, now) : runs;
+  const namedJobs = savedJobs.filter((entry) => entry.name.length >= 3 && new RegExp(`\\b${entry.name.replace(/[^a-z0-9]+/gi, "[\\s_-]?")}\\b`, "i").test(input.request));
+  // An explicit name wins even outside the current project. Old saves
+  // predate project tags, so match their name or goal at word boundaries.
+  const checkpoints = [...namedJobs, ...savedJobs.filter((entry) => {
+    if (namedJobs.includes(entry)) return false;
+    if (scope === "global") return true;
+    return entry.project ? entry.project === scope : namedProject(`${entry.name} ${entry.goal}`.toLowerCase(), [scope]);
+  })];
   const checkIn = isCheckIn(request) ? checkInFor(tidiedBoard, checkpoints, inScope, now) : null;
   const closed = tidiedBoard.filter((run, index) => run.finished_at && !runs[index].finished_at);
   // The same job asked again while it is still open: the old run is merged into this one, so the board has one line per job.
@@ -1173,8 +1184,6 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       ? `The last ${kind} run here ${lastAlike.outcome === "failed" ? "failed" : "was left partial"}: ${lastAlike.summary}`
       : "";
 
-  // A saved job the request names by name ("wingman is doing terrible") is loaded first, not guessed at.
-  const namedJobs = checkpoints.filter((entry) => entry.name.length >= 3 && new RegExp(`\\b${entry.name.replace(/[^a-z0-9]+/gi, "[\\s_-]?")}\\b`, "i").test(input.request));
   const brief = clip(
     [
       namedJobs.length > 0 ? `First: call load_checkpoint with ${namedJobs.map((entry) => `"${entry.name}"`).join(" and ")}: the request names that saved job, so read where it stopped before you touch it.` : "",

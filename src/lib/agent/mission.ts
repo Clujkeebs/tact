@@ -924,7 +924,7 @@ export function classifyGoal(goal: string): MissionKind {
 const METRIC_PLAN: StepTemplate[] = [
   {
     id: "baseline",
-    do: "Measure the baseline of the key number (understood.success_metric). If nothing measures it yet, set up tracking first (a script, a log line, a timer), then take the first reading.",
+    do: "Measure the baseline of the key number (contract.success_metric). If nothing measures it yet, set up tracking first (a script, a log line, a timer), then take the first reading.",
     tools: [],
     check: "You have the number, its unit and exactly how you measured it, so the same command gives the after.",
     skills: ["agent.verify"],
