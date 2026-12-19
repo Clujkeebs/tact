@@ -37,3 +37,11 @@ describe("a one-word reply is never the loop's 'last job'", () => {
     expect(contract.continues?.goal).toBe("Fix the signup redirect");
   });
 });
+
+describe("the loop's goal never quotes the last job", () => {
+  it.each(["improve", "bugfix", "feature", "build"])("a last %s job stays in continues, not in the goal", (kind) => {
+    const contract = intake("keep cooking on tact", { project: "tact-mcp", memories: [], runs: runs(kind) as never, now });
+    expect(contract.real_goal ?? (contract as never as { realGoal: string }).realGoal).not.toMatch(/Mega prompt/);
+    expect(contract.continues?.goal).toBe("Mega prompt for wingman");
+  });
+});
