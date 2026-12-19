@@ -467,3 +467,12 @@ describe("dogfood 6c: a tool's record counts in its own project", () => {
     expect(there.yours.map((item) => item.name)).toContain("Supabase");
   });
 });
+
+describe("dogfood 6d: 'the user' is not a topic", () => {
+  it("a global fact that only shares the word user is not briefed", async () => {
+    const s = await fresh();
+    await remember(s, "u", "builder", { kind: "fact", text: "Mini Poker player names: the owner (user) = Samuel", scope: "global" }, { source: "user", now: NOW });
+    const started = await startRun(s, "u", "builder", { request: FED_UP, project: "tact" }, options);
+    expect((started.know.facts ?? []).join(" ")).not.toMatch(/Mini Poker/);
+  });
+});
