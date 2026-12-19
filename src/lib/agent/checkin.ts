@@ -21,9 +21,11 @@ interface RunLike {
   finished_at?: string;
   outcome?: string;
   summary?: string;
+  remaining?: string[];
 }
 
 interface Saved {
+  project?: string;
   name: string;
   goal: string;
   saved_at: string;
@@ -68,7 +70,7 @@ export function checkInFor(runs: RunLike[], saved: Saved[], memories: Memory[], 
 
   // Runs come newest first: the latest run of a goal decides its state.
   for (const run of recent) {
-    const key = norm(run.goal);
+    const key = `${run.scope}:${norm(run.goal)}`;
     if (seen.has(key)) continue;
     seen.add(key);
     const weight = WEIGHT[run.kind] ?? 1;
@@ -93,19 +95,22 @@ export function checkInFor(runs: RunLike[], saved: Saved[], memories: Memory[], 
         since: run.finished_at,
         score: weight + 2,
         why: run.summary ? `Last run ${run.outcome === "failed" ? "failed" : "stopped part way"}: ${run.summary}` : `Last run ${run.outcome === "failed" ? "failed" : "stopped part way"}`,
-        do: "Try again with a different approach: call start with this goal and read watch_out first.",
+        do: run.outcome === "partial"
+          ? `Resume this job and check what is already done.${run.remaining?.length ? ` First unfinished item: ${run.remaining[0]}` : ""}`
+          : "Try again with a different approach: call start with this goal and read watch_out first.",
       });
     }
   }
 
   for (const entry of saved) {
     if (now.getTime() - Date.parse(entry.saved_at) > WINDOW) continue;
-    const key = norm(entry.goal);
+    const key = `${entry.project ?? "global"}:${norm(entry.goal)}`;
     if (seen.has(key)) continue;
     seen.add(key);
     items.push({
       what: entry.goal,
       state: "saved",
+      ...(entry.project ? { project: entry.project } : {}),
       since: entry.saved_at,
       score: 2,
       why: "A saved job with work left",

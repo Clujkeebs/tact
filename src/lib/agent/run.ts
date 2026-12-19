@@ -30,12 +30,13 @@ import {
   remember,
   sameMemory,
   scopeSchema,
+  words,
   type Memory,
   type MemoryKind,
   conflicts,
 } from "./memory";
 import { DRIVE, FRESH, gatherFor, goalSkillsFor, guardsFor, type Gather } from "./drive";
-import { LOOP_ROUTINE, intake, namedProject, isLastingPreference, shortReplyOf, opportunitiesFor, type Contract, type Opportunity } from "./intake";
+import { LOOP_ROUTINE, intake, namedProject, normalizeContinuation, isLastingPreference, shortReplyOf, opportunitiesFor, type Contract, type Opportunity } from "./intake";
 import { GATE_MIN_GRADE, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, metricLine, missionPlan, nextStep, startMission, type MissionKind } from "./mission";
 import type { SkillStats } from "./skills";
 import { getAnySkill, listUserSkills, recordUserSkillOutcome, saveSkill, searchAllSkills, type AnySkill, type RankedAnySkill } from "./user-skills";
@@ -75,6 +76,7 @@ export interface RunEntry {
   finished_at?: string;
   outcome?: RunOutcome;
   summary?: string;
+  remaining?: string[];
   /** The skills start suggested; once finished, the ones the agent reported using. */
   skills: string[];
   /** Optimize work: finish needs a before and after. */
@@ -892,7 +894,7 @@ interface StartedRun {
   /** Today's date and the rule to check anything time-sensitive against a current source. */
   today: { date: string; rule: string };
   /** Work left open on this project in another app or CLI, picked up here. */
-  handoff?: { from: string; goal: string; state: string; where_it_stopped?: string; when: string };
+  handoff?: { from: string; goal: string; state: string; where_it_stopped?: string; remaining?: string[]; when: string };
   /** A check-in ("Tact, check in", a scheduled task): what matters most now, ranked. */
   check_in?: CheckIn;
   /** "Tune Tact for this place": what Tact learned there, every line editable. */
@@ -993,6 +995,35 @@ export interface StartOptions {
   lean?: boolean;
 }
 
+// Runs are newest first. An explicit continuation can cross sessions in
+// the same client. A fresh request should never pick up a random open job.
+function selectHandoff(runs: RunEntry[], contract: Contract, request: string, client: string | undefined, now: Date) {
+  if (isCheckIn(request) || contract.modes.includes("answer")) return;
+  const normalized = normalizeContinuation(request);
+  const resume = /^\s*(?:(?:please|tact|ok|now)[,\s]+)*(?:continue|resume|keep going|carry on|pick up)\b/i.test(normalized);
+  const generic = /^(build|add|create|change|continue|resume|please|keep|going|carry|pick|now|where|left|off|last|session|making|best|greatest|ever|tool|app|stop|more|improving|project)$/;
+  const projectWords = new Set(words(contract.project));
+  const topic = (text: string) => words(text).filter((word) => !generic.test(word) && !projectWords.has(word));
+  const terms = topic(normalized).join(" ");
+  const recent = runs.filter((run) =>
+    run.scope === contract.project && !isCheckIn(run.goal) &&
+    now.getTime() - Date.parse(run.finished_at ?? run.started_at) < 7 * 24 * 3600_000,
+  );
+  const completed: string[] = [];
+  for (const run of recent) {
+    if (run.outcome === "done") completed.push(run.goal);
+    if (run.outcome && run.outcome !== "partial") continue;
+    // An open run has no progress report yet. Within the same session its
+    // goal is already in the plan, so only a different client adds context.
+    const crossClient = client && run.client && run.client !== client;
+    if (!crossClient && !(resume && run.outcome === "partial")) continue;
+    if (completed.some((goal) => goal === run.goal || sameJob(goal, run.goal))) continue;
+    if (resume && !terms.length) return run;
+    const targets = [run.goal, ...(run.remaining ?? [])];
+    if (targets.some((target) => sameJob(terms, topic(target).join(" ")))) return run;
+  }
+}
+
 /**
  * Begin a run: read what Tact knows about this user and what the agent has
  * installed, and return the whole brief for the request in one response.
@@ -1034,19 +1065,16 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     }
   }
   const lastJob = runs.find((run) => run.scope === scope && !isCheckIn(run.goal));
-  // Work left open in another app or CLI on this project in the last week: this run picks it up.
-  const handoffRun = input.client
-    ? runs.find(
-        (run) =>
-          run.scope === scope &&
-          run.client &&
-          run.client !== input.client &&
-          (!run.outcome || run.outcome === "partial") &&
-          now.getTime() - Date.parse(run.finished_at ?? run.started_at) < 7 * 24 * 3600 * 1000,
-      )
-    : undefined;
+  const handoffRun = selectHandoff(runs, contract, request, input.client, now);
   const handoff = handoffRun
-    ? { from: handoffRun.client!, goal: handoffRun.goal, state: handoffRun.outcome === "partial" ? "left partial" : "not finished", ...(handoffRun.summary ? { where_it_stopped: handoffRun.summary } : {}), when: handoffRun.finished_at ?? handoffRun.started_at }
+    ? {
+        from: handoffRun.client ?? "previous session",
+        goal: handoffRun.goal,
+        state: handoffRun.outcome === "partial" ? "left partial" : "not finished",
+        ...(handoffRun.summary ? { where_it_stopped: handoffRun.summary } : {}),
+        ...(handoffRun.remaining?.length ? { remaining: handoffRun.remaining.slice(0, 3) } : {}),
+        when: handoffRun.finished_at ?? handoffRun.started_at,
+      }
     : undefined;
   for (const said of contract.feedback ?? []) {
     const text = clip(`User said the last result${lastJob ? ` ("${clip(lastJob.goal, 60)}")` : ""} was wrong: ${said}`, 380);
@@ -1121,7 +1149,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const ask_first = looping ? [] : askFirst(request, kind, inScope, input.context);
   const gather = gatherFor(topic, kind, inventory, input.client, inScope);
   const guard = guardsFor(topic, kind);
-  const tidiedBoard = isCheckIn(request) ? tidyBoard(runs, now) : runs;
+  // A project check-in must neither list nor close another project's runs.
+  const board = isCheckIn(request) && scope !== "global" ? runs.filter((run) => run.scope === scope) : runs;
+  const tidiedBoard = isCheckIn(request) ? tidyBoard(board, now) : board;
   const namedJobs = savedJobs.filter((entry) => entry.name.length >= 3 && new RegExp(`\\b${entry.name.replace(/[^a-z0-9]+/gi, "[\\s_-]?")}\\b`, "i").test(input.request));
   // An explicit name wins even outside the current project. Old saves
   // predate project tags, so match their name or goal at word boundaries.
@@ -1131,7 +1161,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     return entry.project ? entry.project === scope : namedProject(`${entry.name} ${entry.goal}`.toLowerCase(), [scope]);
   })];
   const checkIn = isCheckIn(request) ? checkInFor(tidiedBoard, checkpoints, inScope, now) : null;
-  const closed = tidiedBoard.filter((run, index) => run.finished_at && !runs[index].finished_at);
+  const closed = tidiedBoard.filter((run, index) => run.finished_at && !board[index].finished_at);
   // The same job asked again while it is still open: the old run is merged into this one, so the board has one line per job.
   const newId = randomUUID().replace(/-/g, "").slice(0, 8);
   const merged = isCheckIn(request) || contract.continues
@@ -1179,8 +1209,12 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const rules = know.rules?.length ?? 0;
   const permissions = know.permissions?.length ?? 0;
   const traps = know.traps?.length ?? 0;
+  // A failed run can expose a shared blocker. An unfinished feature is
+  // relevant only to the matching task, even if both runs have the same kind.
+  const relatedPartial = lastAlike?.outcome === "partial" &&
+    (lastAlike === handoffRun || sameJob(words(lastAlike.goal).join(" "), words(goal).join(" ")));
   const watch_out =
-    lastAlike && (lastAlike.outcome === "failed" || lastAlike.outcome === "partial") && lastAlike.summary
+    lastAlike && (lastAlike.outcome === "failed" || relatedPartial) && lastAlike.summary
       ? `The last ${kind} run here ${lastAlike.outcome === "failed" ? "failed" : "was left partial"}: ${lastAlike.summary}`
       : "";
 
@@ -1192,7 +1226,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       contract.new_to
         ? `The user is new to ${contract.new_to}: give exactly one way to do it, as numbered steps with the exact command or click for each, one plain sentence on what each step does, and how to check it worked. No alternatives, no jargon left unexplained, no "it depends".`
         : "",
-      handoff ? `Picks up from ${handoff.from}: "${clip(handoff.goal, 80)}" was ${handoff.state} there; read handoff before you start, and do not redo what it says is done.` : "",
+      handoff ? `Picks up from ${handoff.from}: "${clip(handoff.goal, 80)}" was ${handoff.state} there; read handoff before you start, check what remains and do not repeat completed work.` : "",
       contract.modes.includes("swarm") ? "Swarm: split the job into independent pieces that touch different files, at most 6 agents unless the user set a number; give each its own goal and check; one agent merges and runs the whole thing at the end; post a one-line status as each agent finishes. Before starting, say in one line how many agents and roughly how much usage it will take." : "",
       contract.budget && (contract.modes.includes("swarm") || contract.modes.includes("budget") || size === "job") ? `Budget: ${contract.budget}. Keep this job inside it; before anything that could go over, stop and say what it would cost.` : "",
       contract.modes.includes("swarm") || contract.modes.includes("budget") ? "Spend: say the rough usage before any long run or extra agents; stop any branch that has not moved the result after 2 tries and say why; never retry the same failing prompt in a loop." : "",
@@ -1576,6 +1610,7 @@ async function recordFinish(
     finished_at: now.toISOString(),
     outcome: input.outcome,
     summary: clip(input.summary, 200),
+    ...(input.outcome === "partial" && input.left?.length ? { remaining: input.left } : {}),
     skills: reported,
   };
   if (known) runs[index] = entry;

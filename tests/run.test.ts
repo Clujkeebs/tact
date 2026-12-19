@@ -1259,3 +1259,78 @@ describe("start keeps context relevant to the job", () => {
     expect(fresh.resume?.checkpoints.map((c) => c.name)).toEqual(["labels", "legacy"]);
   });
 });
+
+describe("continuing a project across sessions", () => {
+  const project = "atlas";
+  const billing = "Build the billing dashboard";
+  async function history() {
+    const store = await freshStore();
+    async function record(request: string, outcome: "partial" | "done" = "partial") {
+      const run = await startRun(store, "u", "pro", { request, project, client: "codex" }, options);
+      await finishRun(store, "u", "pro", {
+        run: run.run, outcome, summary: outcome === "done" ? "Shipped" : "API complete",
+        ...(outcome === "partial" ? { left: ["Render invoices", "Check currency formatting"] } : {}),
+      }, options);
+    }
+    function resume(request: string, client = "desktop") {
+      return startRun(store, "u", "pro", { request, project, client }, options);
+    }
+    await record(billing);
+    return { store, record, resume };
+  }
+
+  it("does not duplicate an open goal when there is no progress to restore", async () => {
+    const store = await freshStore();
+    await startRun(store, "u", "pro", { request: billing, project }, options);
+    const run = await startRun(store, "u", "pro", { request: "continue", project }, options);
+    expect(run.handoff).toBeUndefined();
+  });
+
+  it("restores the unfinished list on the same client", async () => {
+    const { resume } = await history();
+    const run = await resume("continue", "codex");
+    expect(run.handoff).toMatchObject({ goal: billing, where_it_stopped: "API complete", remaining: ["Render invoices", "Check currency formatting"] });
+  });
+
+  it("picks the named job even if a different one is newer", async () => {
+    const { record, resume } = await history();
+    await record("Add a dark theme");
+    expect((await resume("continue the billing dashboard")).handoff?.goal).toBe(billing);
+  });
+
+  it("can resume by a specific unfinished item", async () => {
+    const { resume } = await history();
+    expect((await resume("resume currency formatting")).handoff?.goal).toBe(billing);
+  });
+
+  it("keeps duplicate job names across projects separate and scopes a project check-in", async () => {
+    const { store, resume } = await history();
+    await startRun(store, "u", "pro", { request: billing, project: "other" }, options);
+    const all = await startRun(store, "u", "pro", { request: "check in" }, options);
+    expect(all.check_in?.priorities.map((item) => item.project).sort()).toEqual(["atlas", "other"]);
+    const scoped = await resume("check in");
+    expect(scoped.check_in?.priorities).toHaveLength(1);
+    expect(scoped.check_in?.priorities[0]).toMatchObject({ project, do: expect.stringContaining("Render invoices") });
+  });
+
+  it("keeps an unrelated partial out of a fresh request", async () => {
+    const { resume } = await history();
+    const fresh = await resume("Build the export center");
+    expect(fresh.handoff).toBeUndefined();
+    expect(fresh.watch_out).toBeUndefined();
+  });
+
+  it("does not revive an older partial after completion", async () => {
+    const { record, resume } = await history();
+    await record(billing, "done");
+    expect((await resume("continue the billing dashboard")).handoff).toBeUndefined();
+  });
+
+  it("recognizes a misspelled continuation with an explicit improvement goal", async () => {
+    const { resume } = await history();
+    const run = await resume("Please coutniue working on making it the best AI tool ever, do not stop");
+    expect(run.contract.modes).toEqual(expect.arrayContaining(["loop", "optimize"]));
+    expect(run.plan.first?.id).toBe("baseline");
+    expect(run.handoff?.goal).toBe(billing);
+  });
+});

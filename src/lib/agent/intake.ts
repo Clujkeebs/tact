@@ -43,7 +43,7 @@ export const DEFAULT_VOCAB: Word[] = [
   { says: /\b(ask (?:me )?(?:first|before (?:you )?(?:change|edit|writ|delet|push|deploy)\w*)|check with me (?:first|before)|confirm (?:with me )?before)\b/, mode: "ask_first", means: "ask before each change that writes, deletes, pushes or deploys" },
   { says: /\b(full auto|yolo|don'?t ask(?: me)?(?: anything)?|no questions|fully autonomous|just do (?:it|everything))\b/, mode: "full_auto", means: "full auto: no questions except what only the user can give" },
   { says: /\block(ed)? in\b/, mode: "lock_in", means: "this project only, finish what is open" },
-  { says: /\b(optimi[sz]e|make (it|this|\w+(?: \w+){0,3}) (\d+x )?better|make (it|this) (actually )?(good|great|amazing|the (best|greatest))|\d+x|level (it )?up|improve|(more|higher) (people|users|signups|conversions?|sales|customers)( to)?( actually)? (subscribe|sign up|buy|convert)|(doesn't|does not|won't) convert|convert (better|more))\b/, mode: "optimize", means: "measured: a number moves, before and after" },
+  { says: /\b(optimi[sz]e|make (it|this|\w+(?: \w+){0,3}) (\d+x )?better|(make|making) (it|this) (actually )?(good|great|amazing|the (best|greatest))|\d+x|level (it )?up|improve|(more|higher) (people|users|signups|conversions?|sales|customers)( to)?( actually)? (subscribe|sign up|buy|convert)|(doesn't|does not|won't) convert|convert (better|more))\b/, mode: "optimize", means: "measured: a number moves, before and after" },
   { says: /\b(be quick|quickly|asap|in a hurry|no time|real quick)\b/, mode: "quick", means: "time limit, same quality bar" },
   { says: /\b(make (it|this) pop|look(s)? (sick|fire|clean|crisp|insane)|glow ?up|make it (sexy|beautiful|gorgeous))\b/, mode: "design", means: "design pass, done at audit grade B or better" },
 ];
@@ -605,14 +605,21 @@ export function decisionsIn(request: string, dates: { said: string; date: string
 /** Bare go-words: the request names no job, so the job is the project's next move. */
 const BARE_LOOP = /^(?:(?:ok(?:ay)?|alright|yo|hey|tact|please|now|so|and|just|lets|let's|go|keep|on|it|this|that|the|project|again|more|then)\s+)*(work|continue|cook|keep going|keep cooking|grind|carry on|go|resume|next|keep at it)(?:\s+(?:on|it|this|that|please|now|again|then|tact|go))*$/;
 
+// Repair only a leading instruction. Leave quoted material, filenames and
+// technical terms inside the request alone.
+export function normalizeContinuation(request: string): string {
+  return request.replace(/^(\s*(?:(?:please|tact|ok|now)[,\s]+)*)(?:coutniue|contiune|contineu|conitnue|contnue|contiue)\b/i, "$1continue");
+}
+
 export function intake(request: string, context: IntakeContext): Contract {
   const voice = fixVoice(request.toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim());
   const raw = voice.text;
   const memories = context.memories;
   const own = userVocab(memories);
   // A user's own words are read as what they mean before anything else.
-  let text = raw;
+  let text = normalizeContinuation(raw);
   const assumptions: string[] = [];
+  if (text !== raw) assumptions.push('Read the opening instruction as "continue".');
   if (voice.fixed) assumptions.push(`Voice typing: read "tac" / "tagged" as Tact.`);
   for (const word of own) {
     if (!text.includes(word.phrase)) continue;

@@ -109,6 +109,8 @@ Pass the same `project` to `start` and `save_checkpoint`. For example, save a bi
 
 Checkpoint names are account-wide. Saving the same name again replaces the previous save, so use distinct names across projects. You can always call `load_checkpoint` with the name directly.
 
+When a job stops partway through, call `finish` with `outcome` set to `partial`, a summary of completed work, and an ordered `left` list. For example, after building the billing API, save `["Render invoices", "Check currency formatting"]`. A request to “continue the billing dashboard” can then surface the summary and up to three unfinished items in `handoff` for seven days, including on the same client. A project check-in shows the first unfinished item. Omit the project for an account-wide check-in.
+
 **The design tools** are served over MCP and REST from one registry, `src/lib/tools/index.ts`.
 
 | Tool | What it returns | Engine |
