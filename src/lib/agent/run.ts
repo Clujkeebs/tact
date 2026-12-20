@@ -78,6 +78,8 @@ export interface RunEntry {
   started_at: string;
   finished_at?: string;
   outcome?: RunOutcome;
+  /** Set only when a known start is successfully recorded as done with qualifying client evidence. */
+  evidence_reported?: true;
   summary?: string;
   remaining?: string[];
   /** Only request constraints and retry state. Draft text is never stored. */
@@ -125,6 +127,16 @@ async function writeRuns(store: Store, userId: string, plan: Plan, runs: RunEntr
 export async function listRuns(store: Store, userId: string, limit = 20): Promise<RunEntry[]> {
   const runs = await safely(() => readRuns(store, userId), []);
   return runs.slice(0, Math.max(0, limit));
+}
+
+/** A recorded, successful finish whose supplied evidence met Tact's checks. */
+export function hasRecordedEvidence(run: RunEntry): boolean {
+  return run.evidence_reported === true && run.outcome === "done" && Number.isFinite(Date.parse(run.finished_at ?? ""));
+}
+
+/** Distinct evidence-backed finishes in the retained log; not a lifetime metric. */
+export function evidenceBackedRunCount(runs: RunEntry[]): number {
+  return new Set(runs.filter(hasRecordedEvidence).map((run) => run.id)).size;
 }
 
 /** How the finished runs went. */
@@ -1736,6 +1748,7 @@ async function recordFinish(
     }),
     finished_at: now.toISOString(),
     outcome: input.outcome,
+    ...(known && verified ? { evidence_reported: true as const } : {}),
     summary: clip(input.summary, 200),
     ...(input.outcome === "partial" && input.left?.length ? { remaining: input.left } : {}),
     skills: reported,

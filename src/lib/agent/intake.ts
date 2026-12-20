@@ -310,6 +310,16 @@ export function answerPrompt(question: string): string {
 
 const IMAGE_ASK = /\b(?:make|create|generate|add|draw|design|need|want|get|new|replace)\b(?:\s+\S+){0,4}?\s+(images?|pictures?|illustrations?|photos?|artwork|hero (?:image|shot)|product shots?|banners?|thumbnails?|mascot|drawings?)\b/;
 
+// Keep explicit external-action limits in their original wording. Splitting on
+// "and"/"or" can turn the second prohibited action into a positive job.
+function externalActionLimits(request: string): string[] {
+  const action = /\b(?:ads?|campaigns?|send|publish|post|schedule|submit|spend|pay|buy|deploy|merge|push|delete|launch|activate|enable|email)\b/i;
+  const limit = /\b(?:do not|don['’]t|never|must not|should not|without|only after|until|unless|before (?:i|we) (?:approve|confirm|review)|approval required|drafts? only|not yet)\b/i;
+  return request.split(/(?<=[.!?])\s+|[;\r\n]+/)
+    .map((clause) => clause.trim())
+    .filter((clause) => action.test(clause) && limit.test(clause));
+}
+
 function constraintsOf(text: string, modes: Mode[], project: string): string[] {
   const plain = plainText(text);
   const out = partsOf(plain)
@@ -647,6 +657,7 @@ export function normalizeContinuation(request: string): string {
 }
 
 export function intake(request: string, context: IntakeContext): Contract {
+  const actionLimits = externalActionLimits(request);
   const voice = fixVoice(cleanRequest(request).toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim());
   const opener = /^(?:(?:um+|uh+|hey|okay|quick question|one quick question)[,.:!\s]+)+(?=(?:who|what|which|why|where|when|how|should|can|does|do|is|are|would|could)\b)/i;
   // A prompt being edited may itself contain instructions to remember,
@@ -671,7 +682,7 @@ export function intake(request: string, context: IntakeContext): Contract {
         ? `Evaluate the supplied design references and recommend additions to ${target}.`
         : `Compare three distinct visual directions for ${target} and wait for a choice before building.`,
       success_metric: research ? "prioritized additions with a test for each" : "three distinct designs, each with its tradeoff and mobile treatment",
-      constraints: [research ? "The quoted prompt is reference material." : "No implementation until the user chooses a direction."],
+      constraints: [...new Set([...actionLimits, research ? "The quoted prompt is reference material." : "No implementation until the user chooses a direction."])],
       only_user_can: [], assumptions: [], page: false, sure: "high",
     };
   }
@@ -707,6 +718,7 @@ export function intake(request: string, context: IntakeContext): Contract {
     if (question && ["swarm", "optimize", "loop", "full_auto"].includes(word.mode)) continue;
     if (tune && word.mode !== "quick") continue;
     if (!word.says.test(text) || modes.includes(word.mode)) continue;
+    if (actionLimits.length && word.means.startsWith("approval:")) continue;
     if (word.mode === "swarm" && /\b(?:without|no|don'?t|do not|never)\s+(?:(?:use|spawn|run|start|any|multiple|other|extra)\s+){0,3}(?:agents?|sub[ -]?agents?|swarms?|parallel)\b/.test(text)) continue;
     // "work on the login bug" is a job, not the loop word.
     if (word.mode === "loop" && /\bwork(s|ing|ed)? (on|with|for|in)\b/.test(text) && !/\b(cook|continue|keep going|grind)\b/.test(text)) continue;
@@ -762,8 +774,12 @@ export function intake(request: string, context: IntakeContext): Contract {
     kind = "general";
     realGoal = `Tune Tact for ${project === "global" ? "this user" : project}: show what it learned, correct it with the user, keep what is right`;
   } else if (bare && !checkIn) {
-    const last = context.runs.find((run) => run.scope === project && !isCheckIn(run.goal) && !BARE_LOOP.test(run.goal.toLowerCase()) && !shortReplyOf(run.goal.trim().toLowerCase()));
-    continues = { goal: last?.goal ?? "the project", kind: last?.kind ?? "general" };
+    const last = context.runs.find((run) => run.scope === project && (!run.outcome || run.outcome === "partial") &&
+      context.now.getTime() - Date.parse(run.finished_at ?? run.started_at) < 7 * 24 * 3600_000 &&
+      !context.runs.some((newer) => newer.scope === run.scope && newer.goal === run.goal &&
+        newer.outcome === "done" && (newer.finished_at ?? newer.started_at) >= (run.finished_at ?? run.started_at)) &&
+      !isCheckIn(run.goal) && !BARE_LOOP.test(run.goal.toLowerCase()) && !shortReplyOf(run.goal.trim().toLowerCase()));
+    if (last) continues = { goal: last.goal, kind: last.kind };
     // The loop works the project's list: a last writing or design job must not brief this run as one ("read the copy first").
     const carried = last && !["copy", "brand", "design", "redesign"].includes(last.kind) ? last.kind : undefined;
     kind = (context.kind ?? carried ?? "general") as MissionKind;
@@ -785,7 +801,7 @@ export function intake(request: string, context: IntakeContext): Contract {
     if (!context.kind && kind === "build" && (!page || project !== "global") && !/\b(landing|website|homepage|site)\b/.test(text)) kind = "feature";
     realGoal = kind === "docs" && SPEC_JOB.test(text) ? `Write it as a spec: ${core}` : core;
   }
-  const jobs = again || bare || tune || checkIn ? [] : splitAsks(request);
+  const jobs = again || bare || tune || checkIn || actionLimits.length ? [] : splitAsks(request);
   // Several asks: the goal is the list of them, not the sentences around them.
   if (jobs.length >= 2 && !context.kind) realGoal = jobs.map((job) => job.charAt(0).toLowerCase() + job.slice(1)).join("; ");
   // A fed-up report is a list of problems to fix, not the sentences around them.
@@ -807,7 +823,7 @@ export function intake(request: string, context: IntakeContext): Contract {
     realGoal = realGoal.replace(new RegExp(`\\b${date.said}\\b(?! \\()`, "i"), `${date.said} (${date.date})`);
     assumptions.push(`"${date.said}" read as ${date.date}.`);
   }
-  realGoal = realGoal.charAt(0).toUpperCase() + realGoal.slice(1);
+  realGoal = actionLimits.length ? request.trim() : realGoal.charAt(0).toUpperCase() + realGoal.slice(1);
 
   const saved = project === "global" ? [] : keyNumbers(memories, project);
   const metric = ambition ? { metric: "failures in the main user journey on the same inputs, before and after" } : metricFor(`${text} ${continues?.goal.toLowerCase() ?? ""}`, kind, modes, page, saved, project === "global" ? undefined : project);
@@ -836,7 +852,7 @@ export function intake(request: string, context: IntakeContext): Contract {
     kind,
     modes,
     success_metric: drafting ? "checked drafts ready for the user" : modes.includes("answer") ? "the first sentence answers it" : metric.metric,
-    constraints: constraintsOf(request, modes, project),
+    constraints: [...new Set([...actionLimits, ...constraintsOf(request, modes, project)])],
     only_user_can,
     assumptions: assumptions.slice(0, 4),
     ...(shortened ? { original: request } : {}),

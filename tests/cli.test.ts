@@ -12,7 +12,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 let server: Server | undefined;
 let baseUrl = "";
-const seen: { authorization?: string; body?: string } = {};
+const seen: { authorization?: string; body?: string; workReads?: number } = {};
 
 beforeAll(async () => {
   server = createServer((request, response) => {
@@ -28,6 +28,28 @@ beforeAll(async () => {
           { name: "pick_fonts", title: "Google Fonts pairings" },
           { name: "pick_colors", title: "Accessible colour palettes" },
         ],
+      });
+      return;
+    }
+
+    if (request.method === "GET" && request.url === "/api/v1/work") {
+      seen.workReads = (seen.workReads ?? 0) + 1;
+      seen.authorization = request.headers.authorization;
+      const supplied = request.headers.authorization;
+      if (supplied === "Bearer tsk_invalid") return json(401, { error: { message: supplied } });
+      if (supplied === "Bearer tsk_bad") return json(200, { ok: true });
+      json(200, {
+        ok: true,
+        basis: "retained_history",
+        checked_at: "2026-12-20T12:00:00Z",
+        raw_secret: "must-not-print",
+        work: supplied === "Bearer tsk_empty" ? [] : [{
+          title: "Fix labels tct_live_abcdefghijklmnop",
+          project: "shipping",
+          state: "partial",
+          since: "2026-12-19T12:00:00Z",
+          token: "must-not-print",
+        }],
       });
       return;
     }
@@ -78,6 +100,7 @@ afterAll(async () => {
 beforeEach(() => {
   seen.authorization = undefined;
   seen.body = undefined;
+  seen.workReads = undefined;
 });
 
 interface CliResult {
@@ -138,6 +161,40 @@ describe("tact CLI", () => {
     const body = jsonBody(result);
     expect(Array.isArray(body.tools)).toBe(true);
     expect((body.tools as unknown[]).length).toBe(2);
+  });
+
+  it("reads ranked work and allowlists safe JSON fields", async () => {
+    const result = await runCli(["work", "--json"], { TACT_API_KEY: "tsk_test_key" });
+    expect(result.status).toBe(0);
+    expect(seen.authorization).toBe("Bearer tsk_test_key");
+    expect(seen.workReads).toBe(1);
+    expect(jsonBody(result)).toMatchObject({
+      basis: "retained_history",
+      work: [{ title: "Fix labels [redacted]", project: "shipping", state: "partial" }],
+    });
+    expect(result.stdout).not.toMatch(/must-not-print|tsk_test_key|abcdefghijklmnop/);
+  });
+
+  it("does not contact the deployment without a key or with unencrypted remote HTTP", async () => {
+    const missing = await runCli(["work"]);
+    expect(missing.status).toBe(2);
+    expect(missing.stderr).toContain("TACT_API_KEY");
+    const insecure = await runCli(["work", "--base-url", "http://tact.example"], { TACT_API_KEY: "tsk_test_key" });
+    expect(insecure.status).toBe(2);
+    expect(seen.workReads).toBeUndefined();
+  });
+
+  it("distinguishes an empty snapshot from auth and schema failures", async () => {
+    const empty = await runCli(["work"], { TACT_API_KEY: "tsk_empty" });
+    expect(empty.status).toBe(0);
+    expect(empty.stdout).toContain("No recent unfinished work");
+    const invalid = await runCli(["work"], { TACT_API_KEY: "tsk_invalid" });
+    expect(invalid.status).toBe(1);
+    expect(invalid.stderr).toContain("401");
+    expect(invalid.stderr).not.toContain("tsk_invalid");
+    const bad = await runCli(["work"], { TACT_API_KEY: "tsk_bad" });
+    expect(bad.status).toBe(1);
+    expect(bad.stderr).toContain("invalid work snapshot");
   });
 
   it("calls a tool with a bearer key and the parsed input", async () => {

@@ -5,6 +5,7 @@ import { ActivationPanel } from "@/components/activation-panel";
 import { AgentSection } from "@/components/agent-section";
 import { ConversionEvents } from "@/components/conversion-events";
 import { ConnectedApps } from "@/components/connected-apps";
+import { DashboardWorkFocus } from "@/components/dashboard-work-focus";
 import { DeleteAccount } from "@/components/delete-account";
 import { listGrants } from "@/lib/oauth";
 import { DevPlanSwitch } from "@/components/dev-plan-switch";
@@ -41,9 +42,9 @@ export const metadata: Metadata = metadataFor(PAGE_SEO.dashboard);
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ checkout?: string }>;
+  searchParams: Promise<{ checkout?: string; work?: string | string[]; workPage?: string | string[] }>;
 }) {
-  const checkout = (await searchParams).checkout;
+  const { checkout, work, workPage } = await searchParams;
   const user = await requireUser("/dashboard");
   const account = await loadCurrentAccount(user);
   const limits = planLimits(account.plan);
@@ -156,6 +157,10 @@ export default async function DashboardPage({
             rules={ruleCount}
           />
         </div>
+
+        {agent.runs.length > 0 ? (
+          <div className="mt-4"><DashboardWorkFocus runs={agent.runs} filter={work} page={workPage} /></div>
+        ) : null}
 
         <div className="mt-4">
           <AgentSection

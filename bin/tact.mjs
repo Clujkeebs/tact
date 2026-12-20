@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Tact CLI: a thin client over the REST API, which serves the design tools.
+ * Tact CLI: a thin client over Tact's REST design tools and work snapshot.
  * The run loop (start, finish, setup, save_skill) is MCP only.
  *
  * The CLI deliberately contains no tool list, schemas or plan data. It reads the
@@ -14,25 +14,27 @@ import { pathToFileURL } from "node:url";
 const DEFAULT_BASE_URL = "http://localhost:3001";
 const REQUEST_TIMEOUT_MS = 60_000;
 
-const USAGE = `Tact CLI: call Tact's design tools over REST.
+const USAGE = `Tact CLI: call Tact's design tools and inspect open work over REST.
 Tact is the manager for your coding agent. The run loop is MCP only.
 
 Usage:
   tact tools [--json]
+  tact work [--json]
   tact call <tool> [--input <json> | --input-file <path>]
 
 Options:
   --base-url <url>   API origin (default: TACT_BASE_URL or ${DEFAULT_BASE_URL})
-  --json             Print the raw catalogue JSON for "tools"
+  --json             Print JSON for "tools" or "work"
   --help, -h         Show this help
   --version, -v      Print the package version
 
 Environment:
-  TACT_API_KEY      Required for "call"; create one in the dashboard
+  TACT_API_KEY      Required for "call" and "work"; create one in the dashboard
   TACT_BASE_URL     API origin used when --base-url is omitted
 
 Examples:
   tact tools
+  tact work
   TACT_API_KEY=tct_live_... tact call pick_fonts \\
     --input '{"vibe":"technical, editorial","industry":"developer tools"}'
 `;
@@ -186,6 +188,82 @@ async function listTools(options, env, io, fetchImpl) {
   return 0;
 }
 
+const WORK_STATES = new Set(["open", "partial", "failed", "saved"]);
+
+/** Normalize remote labels even when pointed at a different development server. */
+function workLabel(value) {
+  return value
+    .replace(/tct_live_[A-Za-z0-9_-]+/g, "[redacted]")
+    .replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, " ")
+    .replace(/\s+/g, " ").trim().slice(0, 180);
+}
+
+async function listWork(options, env, io, fetchImpl) {
+  if (options.tool !== undefined || options.input !== undefined || options.inputFile !== undefined) {
+    io.error("tact: work takes no tool or input. Run `tact --help`.");
+    return 2;
+  }
+  let config;
+  try {
+    config = resolveConfig(options, env);
+    const endpoint = new URL(config.baseUrl);
+    if (endpoint.username || endpoint.password || endpoint.search || endpoint.hash ||
+        (endpoint.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(endpoint.hostname))) {
+      throw new Error("Unsafe origin");
+    }
+  } catch {
+    io.error("tact: work needs an HTTPS API URL without credentials or query. HTTP is allowed only on localhost.");
+    return 2;
+  }
+  if (!config.apiKey) {
+    io.error("tact: TACT_API_KEY is required. Create a key in the dashboard, then export it.");
+    return 2;
+  }
+
+  let response, body;
+  try {
+    ({ response, body } = await requestJson(
+      `${config.baseUrl}/api/v1/work`,
+      { headers: { accept: "application/json", authorization: `Bearer ${config.apiKey}` }, redirect: "error" },
+      fetchImpl,
+    ));
+  } catch {
+    io.error("tact: could not read work from the configured deployment.");
+    return 1;
+  }
+  if (!response.ok) {
+    const hint = response.status === 401 ? " Check your TACT_API_KEY."
+      : response.status === 404 ? " This deployment might not support `tact work` yet."
+        : response.status === 429 ? " Try again after the rate limit resets." : "";
+    io.error(`tact: work request failed (HTTP ${response.status}).${hint}`);
+    return 1;
+  }
+  if (!body || body.ok !== true || body.basis !== "retained_history" || !Array.isArray(body.work) ||
+      typeof body.checked_at !== "string" || !Number.isFinite(Date.parse(body.checked_at)) ||
+      !body.work.every((item) => item && WORK_STATES.has(item.state) &&
+        typeof item.title === "string" && (item.project === null || typeof item.project === "string") &&
+        typeof item.since === "string" && Number.isFinite(Date.parse(item.since)))) {
+    io.error("tact: the deployment returned an invalid work snapshot.");
+    return 1;
+  }
+  const work = body.work.slice(0, 7).map(({ title, project, state, since }, index) => ({
+    rank: index + 1, title: workLabel(title), project: project === null ? null : workLabel(project),
+    state, since: new Date(since).toISOString(),
+  }));
+  const checkedAt = new Date(body.checked_at).toISOString();
+  if (options.json) {
+    io.log(JSON.stringify({ ok: true, basis: "retained_history", checked_at: checkedAt, work }, null, 2));
+  } else if (work.length === 0) {
+    io.log("No recent unfinished work in retained Tact history.");
+  } else {
+    io.log("Recent unfinished work in retained Tact history:");
+    for (const { rank, title, project, state } of work) {
+      io.log(`${rank}. [${state}] ${title}${project ? ` (${project})` : ""}`);
+    }
+  }
+  return 0;
+}
+
 async function callTool(options, env, io, fetchImpl) {
   if (!options.tool) {
     io.error("tact: call needs a tool name. Run `tact tools` to list them.");
@@ -259,6 +337,7 @@ export async function run(
   }
 
   try {
+    if (options.command === "work") return await listWork(options, env, io, fetchImpl);
     if (options.command === "tools") return await listTools(options, env, io, fetchImpl);
     if (options.command === "call") return await callTool(options, env, io, fetchImpl);
     io.error(`tact: unknown command "${options.command}".`);

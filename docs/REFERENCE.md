@@ -415,6 +415,8 @@ Every capability is defined once in `src/lib/tools/` and exposed through four ge
 
 ```bash
 node bin/tact.mjs tools
+# Read recent unfinished work without starting a Tact run
+node bin/tact.mjs work --json
 
 TACT_API_KEY=tct_live_... node bin/tact.mjs call pick_fonts \
   --input '{"vibe":"technical, editorial","industry":"developer tools"}'
@@ -422,6 +424,8 @@ TACT_API_KEY=tct_live_... node bin/tact.mjs call pick_fonts \
 # Read a large body (for example audit_page HTML) from a file
 TACT_API_KEY=tct_live_... node bin/tact.mjs call audit_page --input-file page.json
 ```
+
+`tact work` uses your existing `TACT_API_KEY` to read the account’s retained, ranked open, partial, failed, and saved work from `GET /api/v1/work`. It does not start or close a run or deduct a call. It is not a complete historical task list.
 
 `--base-url` or `TACT_BASE_URL` points the CLI at a deployment; the default is `http://localhost:3001`. The package also declares `bin.tact`, so `npm link` installs it as `tact`.
 
