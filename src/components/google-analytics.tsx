@@ -22,7 +22,12 @@ function update(path: string) {
   }
 
   const dataLayer = win.dataLayer ??= [];
-  function tag(..._args: unknown[]) { dataLayer.push(arguments); }
+  function tag(...args: unknown[]): void;
+  function tag() {
+    // Google documents queueing the arguments object, not a rest array.
+    // eslint-disable-next-line prefer-rest-params
+    dataLayer.push(arguments);
+  }
   if (!loaded) {
     tag("consent", "default", { analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
     tag("js", new Date());
