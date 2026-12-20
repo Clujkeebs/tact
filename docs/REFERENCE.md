@@ -115,7 +115,27 @@ When a job stops partway through, call `finish` with `outcome` set to `partial`,
 
 Try [the browser optimizer](https://www.tactmcp.com/prompts) without an account. Enter a request, inspect the detected constraints and copy the prompt. The optimizer uses local rules. It only sees the text you enter.
 
-In MCP, `start` can return `optimized_prompt` alongside the original contract. Automatic mode covers requests of three words or more up to 600 characters, skipping check-ins, tuning, loops and continuations. Use `optimize_prompt: true` for a longer request or `false` to omit it. The model calling the tool already has the original request. Treat the optimized version as guidance and honor the original instructions if they differ. A request to edit a prompt leaves the embedded job untouched. A request for social drafts ends at copy review without requesting publishing access.
+In MCP, `start` can return `optimized_prompt` alongside the original contract. Automatic mode covers requests of three words or more, skipping check-ins, tuning, loops and continuations. Above 600 characters Tact returns a compact goal with selected constraints. Use `optimize_prompt: true` for the full prompt or `false` to omit it. The model calling the tool already has the original request. Treat the optimized version as guidance and honor the original instructions if they differ. A request to edit a prompt leaves the embedded job untouched. A request for social drafts ends at copy review without requesting publishing access.
+
+### Checking a draft
+
+On [/prompts](https://www.tactmcp.com/prompts), choose **Check a reply** and **Try a sample answer**. Paste a revision to compare its score. Typed prompts and answers stay in the tab. Speak uses the browser’s speech service, which may process audio online.
+
+In MCP, `start.response_checks` lists up to eight measurable requirements when detected. For example, “Write exactly 2 bullets under 5 words each. No hashtags.” produces three checks. An agent can pass a non-sensitive draft (up to 12,000 characters) to `finish` with the run token from `start`.
+
+```json
+{
+  "run": "<run from start>",
+  "outcome": "done",
+  "summary": "Drafted two launch bullets",
+  "response_text": "- Try the optimizer\n- Check a reply #launch"
+}
+```
+
+The hashtag fails. With `recorded: false` and `needs: "revision"`, follow `response_check.prompt` and submit the corrected text on the same run. A failed check leaves the run open. Repeating the same misses with identical measurements or failing a third time returns `stop`. Report unresolved issues as `partial` or get clarification. After a failed check, omitting the draft cannot close the run as done.
+
+Checks count whitespace-separated words, Unicode code points and bullet lines. Use a dash for each bullet or a blank line between separate posts. Links count as typed. Phrase checks ignore case. JSON must parse without surrounding commentary. A pass covers only the listed checks. Verify accuracy and intent separately. Tact omits `response_text` from the run log, which keeps extracted request rules and retry measurements. Avoid including draft content in summaries.
+
 
 **Search and answer discovery**
 

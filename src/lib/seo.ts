@@ -88,9 +88,9 @@ export const PAGE_SEO = {
   },
   prompts: {
     path: "/prompts",
-    title: "Free prompt optimizer and coding agent prompts",
+    title: "Free prompt optimizer and AI answer checker",
     description:
-      "Turn a rough request into a prompt with constraints and checks. Try the free in-browser optimizer, then use Tact MCP for guided tasks and automatic retries.",
+      "Type or dictate a prompt, check an AI answer for missed limits and copy a follow-up to fix it. Try the free optimizer in your browser without signing in.",
   },
   changelog: {
     path: "/changelog",

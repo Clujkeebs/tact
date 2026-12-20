@@ -1,3 +1,4 @@
+import { checkResponse, describeRule, RESPONSE_LIMIT, responseRules, type ResponseRule } from "../prompts/response";
 import { optimizePrompt, wantsDraft, wantsPromptRewrite } from "../prompts/optimize";
 import { contributeLesson, sharedLessonsFor } from "./commons";
 import { randomUUID } from "node:crypto";
@@ -78,6 +79,10 @@ export interface RunEntry {
   outcome?: RunOutcome;
   summary?: string;
   remaining?: string[];
+  /** Only request constraints and retry state. Draft text is never stored. */
+  response_rules?: ResponseRule[];
+  response_attempts?: number;
+  response_misses?: string;
   /** The skills start suggested; once finished, the ones the agent reported using. */
   skills: string[];
   /** Optimize work: finish needs a before and after. */
@@ -893,6 +898,7 @@ interface StartedRun {
   /** The request read into a contract: the real goal, project, modes, the number that says it worked, and what only the user can do. */
   contract: Omit<Contract, "kind" | "page" | "continues" | "original"> & { shortened_from?: string };
   optimized_prompt?: string;
+  response_checks?: string[];
   brief: string;
   know: Know;
   use: {
@@ -1310,19 +1316,24 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     900,
   );
 
-  // Keep one-word continuations and long transcripts lean. A client can
-  // explicitly request the complete version even for a long transcript.
-  const autoPrompt = request.length <= 600 && request.split(/\s+/).length >= 3
-    && !contract.continues && !looping && !tuning && !checkIn;
+  // Explicit requests get the full text. For long dictation the calling agent
+  // already has the transcript, so emphasize the goal and late constraints.
+  const autoPrompt = request.split(/\s+/).length >= 3 && !contract.continues && !looping && !tuning && !checkIn;
+  const prepared = optimizePrompt(textOnly ? contract.real_goal : request, answering ? "brief" : "auto", scope);
+  const compact = request.length > 600 && !input.optimize_prompt;
+  const limits = [...new Set([...prepared.constraints, ...contract.constraints])].slice(-3);
+  const shortPrompt = [clip(contract.real_goal, 145), ...limits.map(limit => clip(limit, 95)), "Check every original requirement."].join(" ");
   const optimized = (input.optimize_prompt ?? autoPrompt)
-    ? cleanText(optimizePrompt(textOnly ? contract.real_goal : request, answering ? "brief" : "auto").prompt)
+    ? cleanText(compact ? shortPrompt : prepared.prompt)
     : undefined;
+  const checks = rewrite || contract.continues || looping || tuning || checkIn ? [] : responseRules(prepared.goal);
   const result: StartedRun = {
     run: token,
     run_id: id,
     status: "ready",
     understood: { kind, size, goal },
     ...(optimized ? { optimized_prompt: optimized } : {}),
+    ...(checks.length ? { response_checks: checks.map(describeRule) } : {}),
     contract: {
       real_goal: contract.real_goal,
       project: contract.project,
@@ -1402,7 +1413,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       : { synced: false, next: "Call setup once with your MCP servers, skills, plugins and connectors." },
     ...(record.runs > 0 ? { record: { runs: record.runs, done: record.done, partial: record.partial, failed: record.failed } } : {}),
     ...(options.usage ? { usage: usageView(options.usage) } : {}),
-    next: `${checkIn ? "Work check_in.priorities from the top, as check_in.routine says. " : ""}${opportunities.length > 0 ? "Work loop.opportunities from the top, as loop.routine says. " : ""}${ask_first.length > 0 ? `${NEXT_ASK} ` : ""}${gathering ? `${NEXT_GATHER} ` : ""}${mission ? NEXT_JOB : NEXT_QUICK}${route.synced ? "" : ` ${NEXT_SETUP}`}${options.lean ? ` ${NEXT_LEAN}` : ""}`,
+    next: `${checks.length ? "Check response_checks before delivery. For a non-sensitive draft, pass response_text to finish and follow any revision request. " : ""}${checkIn ? "Work check_in.priorities from the top, as check_in.routine says. " : ""}${opportunities.length > 0 ? "Work loop.opportunities from the top, as loop.routine says. " : ""}${ask_first.length > 0 ? `${NEXT_ASK} ` : ""}${gathering ? `${NEXT_GATHER} ` : ""}${mission ? NEXT_JOB : NEXT_QUICK}${route.synced ? "" : ` ${NEXT_SETUP}`}${options.lean ? ` ${NEXT_LEAN}` : ""}`,
   };
 
   if (mission && review) {
@@ -1429,6 +1440,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     size,
     started_at,
     skills: suggested,
+    ...(checks.length ? { response_rules: checks } : {}),
     ...(optimizing ? { optimize: true } : {}),
     tokens: fitted.tokens,
     ...(contract.original ? { original: clip(contract.original, 2000) } : {}),
@@ -1476,6 +1488,7 @@ const text = (min: number, max: number) => z.string().overwrite(cleanText).min(m
 const named = (max: number) => z.string().overwrite((value) => cutText(cleanText(value), max).trim()).max(max);
 
 export const FinishInput = z.object({
+  response_text: z.string().max(RESPONSE_LIMIT).optional().describe("Optional non-sensitive draft to test against start.response_checks before delivery. Send only the answer. Tact does not store this field."),
   run: z.string().trim().min(4).max(2000).describe("The run value from start, exactly as it was returned"),
   outcome: z
     .enum(RUN_OUTCOMES)
@@ -1621,6 +1634,43 @@ async function recordFinish(
       next:
         "This was optimize work, so done needs the number before and after. Measure the key number the same way as the baseline and call finish again with metrics: [{ name, before, after }]. If it was never measured, finish as partial and say so.",
     };
+  }
+  // A failed check leaves the run open. No lesson, win, or answer text
+  // reaches the log until the client finishes the task.
+  let responseCheck: ReturnType<typeof checkResponse> | undefined;
+  if (!known && input.response_text !== undefined && input.outcome === "done") {
+    return {
+      recorded: false as const, needs: "revision" as const, run_id: state.id,
+      next: "The original checks are unavailable. Start again with the original request or report the result as partial.",
+    };
+  }
+  if (known && input.outcome === "done") {
+    if (known.response_attempts && input.response_text === undefined) {
+      return { recorded: false as const, needs: "revision" as const, run_id: state.id,
+        next: "The previous draft failed its checks. Supply the revised response_text, or finish as partial with the outstanding issue." };
+    }
+    if (input.response_text !== undefined) {
+      const attempt = (known.response_attempts ?? 0) + 1;
+      responseCheck = checkResponse(known.response_rules ?? [], input.response_text, attempt);
+      if (responseCheck.status === "retry" || responseCheck.status === "stop") {
+        // Only counts and fixed labels, never the answer or a digest of it.
+        const misses = responseCheck.results.map(item => item.pass ? "" : item.observed).join("|");
+        if (misses === known.response_misses) {
+          responseCheck = { ...responseCheck, status: "stop", prompt: "The same checks failed with the same measurements. Stop automatic retries and review the constraints." };
+        }
+        if (responseCheck.status === "retry") {
+          runs[index] = { ...known, response_attempts: attempt, response_misses: misses };
+          await writeRuns(store, userId, plan, runs);
+        }
+        return {
+          recorded: false as const, needs: "revision" as const, run_id: state.id,
+          response_check: responseCheck,
+          next: responseCheck.status === "stop"
+            ? "Stop retrying. Finish as partial with the remaining misses or request clarification."
+            : `${responseCheck.prompt} Call finish again with the revised response_text on this run.`,
+        };
+      }
+    }
   }
   const moved = metrics.filter((metric) => metric.after !== metric.before);
   const evidence = input.evidence ?? {};
@@ -1771,6 +1821,7 @@ async function recordFinish(
   const repeats = repeat_problems.reduce((most, problem) => Math.max(most, problem.seen), 0);
   return {
     recorded: true as const,
+    ...(responseCheck ? { response_check: responseCheck } : {}),
     run_id: state.id,
     outcome: input.outcome,
     verified,

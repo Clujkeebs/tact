@@ -90,6 +90,12 @@ const nextConfig = {
         ],
       },
       {
+        // Only documents with an explicit speech input can request their own
+        // microphone. Camera, geolocation and third-party frames stay blocked.
+        source: "/:page(go|redesign|prompts)",
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }],
+      },
+      {
         // Clickjacking: nothing may frame the site, except the template
         // previews below. frame-ancestors is the modern control; the
         // X-Frame-Options fallback covers older browsers.

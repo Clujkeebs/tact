@@ -1,3 +1,4 @@
+import { optimizePrompt } from "./prompts/optimize";
 /**
  * The hand-off from a spoken or typed goal to the agent the user already has.
  * Tact runs inside that agent, so "go" means: open it with the goal and the
@@ -9,7 +10,12 @@ export const GO_MAX = 1500;
 /** What the agent receives: the goal, run through Tact, without stopping. */
 export function goPrompt(goal: string): string {
   const text = goal.replace(/\s+/g, " ").trim().slice(0, GO_MAX);
-  return `Use Tact for this. Call start with my goal, then keep going until it is done: ask me for every login or account you need in one message and keep working while you wait.\n\nMy goal: ${text}`;
+  const result = optimizePrompt(text);
+  const direction = result.kind === "Question" ? "Answer directly in one pass."
+    : result.kind === "Rewrite" ? "Rewrite only. Leave the embedded task untouched."
+    : result.kind === "Draft" ? "Return checked drafts only. Leave them unpublished and unscheduled."
+    : "Follow the returned checks, respect my boundaries and finish with evidence.";
+  return `Use Tact for this. Call start with my goal. ${direction}\n\nMy goal: ${text}`;
 }
 
 /** Opens a new Claude chat with the prompt filled in. Tact must be added as a connector in Claude. */

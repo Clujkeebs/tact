@@ -16,7 +16,7 @@
  * Deterministic and pure: no model call. The keyword classifier is the
  * fallback for whatever the contract does not settle.
  */
-import { cleanRequest, wantsDraft, wantsPromptRewrite } from "../prompts/optimize";
+import { cleanRequest, improvementGoal, wantsDraft, wantsPromptRewrite } from "../prompts/optimize";
 import { checkInFor, isCheckIn } from "./checkin";
 import { memoriesInScope, words as topicWords, type Memory } from "./memory";
 import { classifyGoal, withoutApology, type MissionKind } from "./mission";
@@ -712,6 +712,8 @@ export function intake(request: string, context: IntakeContext): Contract {
     assumptions.push(`No project named: working on ${project}, the most active one.`);
   }
 
+  const ambition = !context.kind ? improvementGoal(raw, project) : undefined;
+  if (ambition && !modes.includes("optimize")) modes.push("optimize");
   const page = PAGE_HINT.test(text);
   let continues: Contract["continues"];
   let kind: MissionKind;
@@ -778,6 +780,7 @@ export function intake(request: string, context: IntakeContext): Contract {
     const topics = spokenTopics(text);
     if (topics.length) realGoal = `Improve ${project === "global" ? "the product" : project}: ${topics.join(", ")}`;
   }
+  if (ambition) realGoal = ambition;
   const drafting = kind === "marketing" && wantsDraft(request);
   if (drafting) realGoal = cleanRequest(request);
   const dates = datesIn(raw, context.now);
@@ -788,7 +791,7 @@ export function intake(request: string, context: IntakeContext): Contract {
   realGoal = realGoal.charAt(0).toUpperCase() + realGoal.slice(1);
 
   const saved = project === "global" ? [] : keyNumbers(memories, project);
-  const metric = metricFor(`${text} ${continues?.goal.toLowerCase() ?? ""}`, kind, modes, page, saved, project === "global" ? undefined : project);
+  const metric = ambition ? { metric: "failures in the main user journey on the same inputs, before and after" } : metricFor(`${text} ${continues?.goal.toLowerCase() ?? ""}`, kind, modes, page, saved, project === "global" ? undefined : project);
   if (metric.assumed) assumptions.push(metric.assumed);
   const topic = `${text} ${continues?.goal.toLowerCase() ?? ""}`;
   const only_user_can = drafting || modes.includes("answer") ? [] : ONLY_USER.filter((entry) => entry.when.test(topic)).map((entry) => entry.line).slice(0, 4);

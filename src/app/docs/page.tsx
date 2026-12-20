@@ -334,9 +334,9 @@ X-Api-Key: tct_live_...   # alternative for clients that cannot set Authorizatio
                 and the next prompt to follow. Send a result to{" "}
                 <code className="font-mono text-ink">POST /api/v1/reprompt</code> with an{" "}
                 <code className="font-mono text-ink">attempt</code> number to apply the three-attempt stop rule.{" "}
-                <Link href="/prompts" className="text-ink link-underline">
+                <a href="/prompts" className="text-ink link-underline">
                   Browse and try the prompts
-                </Link>
+                </a>
                 .
               </p>
             </section>

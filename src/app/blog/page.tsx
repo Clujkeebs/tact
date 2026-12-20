@@ -39,7 +39,7 @@ export default function BlogIndexPage() {
                 Try a rough prompt, test the result and see how to make a site easier to find. Each guide starts with a real task.
               </p>
               <div className="mt-5 flex flex-wrap gap-5 text-sm text-accent">
-                <Link className="link-underline" href="/prompts">Try the optimizer</Link>
+                <a className="link-underline" href="/prompts">Try the optimizer</a>
                 <Link className="link-underline" href="/changelog">See what changed</Link>
                 <a className="link-underline" href="/blog/feed.xml">RSS feed</a>
               </div>

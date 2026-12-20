@@ -21,7 +21,7 @@ Tick an item with [x] when it is done. `finish` returns new lines here when a ru
 - [x] Context across apps and CLIs: start returns a handoff when another client left work open on the project (memory, rules and checkpoints were already shared per account)
 - [x] Permission modes in start: plan only, ask first, full auto (said in the request)
 - [ ] Redesign the template library ("designs and templates are still bad")
-- [ ] Make the app feel original: rewrite home page copy and visuals away from generic AI-tool patterns
+- [x] Rewrite the homepage around an editable prompt preview with examples, tailored checks and a handoff to the optimizer
 - [ ] Ads: wire up the X ads plan in ADS_PLAYBOOK.md once you approve a budget
 - [ ] B2B: a team plan with shared rules, skills and memory across seats
 - [x] Growth on X: posts drafted and approved (drafts/2026-12-17-posts.md)

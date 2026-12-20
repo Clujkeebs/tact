@@ -1104,6 +1104,21 @@ describe("the loop over MCP", () => {
     }
   });
 
+  it("sends a failed answer back for repair over MCP and accepts its revision", async () => {
+    const mine = await connect(await freshStore());
+    try {
+      const start = await mine.call("start", { request: 'Write exactly 3 words. Include "Atlas".' });
+      expect(start.body.response_checks).toHaveLength(2);
+      const base = { run:start.body.run, outcome:"done", summary:"Wrote the tagline" };
+      const failed = await mine.call("finish", { ...base, response_text:"Atlas" });
+      expect(failed.body).toMatchObject({ recorded:false, response_check:{ status:"retry" } });
+      const done = await mine.call("finish", { ...base, response_text:"Atlas launches tomorrow" });
+      expect(done.body).toMatchObject({ recorded:true, verified:false, response_check:{ status:"pass" } });
+    } finally {
+      await mine.close();
+    }
+  });
+
   it("answers a damaged run value with a plain error", async () => {
     const mine = await connect(await freshStore());
     try {

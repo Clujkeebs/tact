@@ -89,7 +89,7 @@ const AGENT_DATA = [
     // src/lib/agent/run.ts
     name: "Run log",
     stored:
-      "One entry per start: the request text trimmed to 160 characters, the kind of work, the project name, the client, when it started and finished, the outcome, a summary trimmed to 200 characters and the ids of the skills used.",
+      "One entry per start: a goal trimmed to 160 characters, up to 2,000 characters of the original request when shortened, the kind of work, the project name, the client, when it started and finished, the outcome, a summary trimmed to 200 characters and the ids of the skills used. For draft checks we keep detected rules, including quoted phrases from the request, retry counts and measurements of missed limits.",
     limit: `The newest ${byPlan((plan) => PLANS[plan].agent.runHistory)} runs, by plan`,
   },
   {
@@ -196,6 +196,18 @@ export default function PrivacyPage() {
                 or remix_site. Design tool inputs are hashed to build a cache key, and the cache stores the tool
                 output, not your raw request. Copy briefs are sent to Anthropic only when you call optimize_copy and
                 an API key is configured.
+              </li>
+              <li>
+                <strong className="text-ink">Prompt previews and voice.</strong> Typing in the homepage preview or
+                checking an answer on /prompts happens in your browser. Try the optimizer passes the request
+                through this tab’s session storage and removes it on arrival. When you choose Speak, your browser may
+                send audio to its speech recognition provider. Tact receives no audio. Opening a prompt in another
+                app can put its text in the link and your browser history.
+              </li>
+              <li>
+                <strong className="text-ink">Agent draft checks.</strong> Your agent can send a draft to Tact in
+                the optional response_text field of finish. Tact checks this field in memory and omits it from
+                the run log. Keep sensitive drafts out of tool calls and summaries.
               </li>
               <li>
                 <strong className="text-ink">Studio projects.</strong> A page you or your agent build in Studio is
