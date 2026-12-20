@@ -55,3 +55,31 @@ describe("swarm requests", () => {
     expect(goal).not.toMatch(/\bup\b|use tact/i);
   });
 });
+
+describe("limits stay attached to external actions", () => {
+  it("never normalizes a prohibited ad action into a job", () => {
+    const request = "Please review the funnel data and summarize the bottleneck for the owner using the figures from the existing reports. Do not activate Google Ads or publish the draft ads until I approve.";
+    const contract = intake(request, ctx);
+    expect(contract.real_goal).toBe(request);
+    expect(contract.constraints).toContain("Do not activate Google Ads or publish the draft ads until I approve.");
+    expect(contract.jobs).toBeUndefined();
+    expect(contract.assumptions.join(" ")).not.toContain("approval: send");
+  });
+
+  it("keeps exact prohibitions in a numbered list", () => {
+    const request = "1. Review recent results\n2. Do not send the pitch or buy ads\n3. Write draft wording";
+    const contract = intake(request, ctx);
+    expect(contract.real_goal).toBe(request);
+    expect(contract.constraints).toContain("Do not send the pitch or buy ads");
+    expect(contract.jobs).toBeUndefined();
+  });
+
+  it("does not turn bare Continue into a completed unrelated deployment", () => {
+    const now = new Date("2026-12-16T00:00:00Z");
+    const finished = { goal: "Verify Google Analytics production rollout", kind: "ops", scope: "tact", started_at: "2026-12-15T20:00:00Z", finished_at: "2026-12-15T21:00:00Z", outcome: "done" };
+    const context = { project: "tact", memories: [], runs: [finished], now };
+    expect(intake("Continue", context).continues).toBeUndefined();
+    const open = { ...finished, goal: "Fix intake", finished_at: "2026-12-15T19:00:00Z", outcome: "partial" };
+    expect(intake("Continue", { ...context, runs: [finished, open] }).continues?.goal).toBe("Fix intake");
+  });
+});
