@@ -1,3 +1,4 @@
+import { MotionGuide } from "./motion";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { JsonLd } from "@/components/json-ld";
@@ -53,6 +54,9 @@ function SkillCard({ skill }: { skill: Skill }) {
         <h2 className="mt-2 text-[15px] font-medium leading-snug text-ink">{skill.title}</h2>
         <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted">{skill.when}</p>
       </summary>
+      {skill.id === "motion.text" && (
+        <Link href="/skills?category=motion#motion-guide" className="link-underline text-sm">Compare motion libraries</Link>
+      )}
       <ol className="mt-4 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-ink/90">
         {skill.steps.map((step) => (
           <li key={step}>{step}</li>
@@ -130,6 +134,7 @@ export default async function SkillsPage({ searchParams }: { searchParams: Promi
               Search
             </button>
           </form>
+          {category === "motion" && page === 1 && !query ? <MotionGuide /> : null}
 
           <p className="mt-6 text-sm text-muted" aria-live="polite">
             {matches.length} {matches.length === 1 ? "skill" : "skills"}

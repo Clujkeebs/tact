@@ -19,6 +19,7 @@ const PRIORITY: Record<string, number> = {
   "/blog": 0.8,
   "/answers": 0.8,
   "/compare": 0.7,
+  "/licenses": 0.3,
   "/terms": 0.3,
   "/privacy": 0.3,
 };

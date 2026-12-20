@@ -15,6 +15,7 @@ const ROUTES = [
   { path: "/font-pairing-generator", h1: /Font pairing generator/i },
   { path: "/color-palette-generator", h1: /accessible colour palette generator/i },
   { path: "/landing-page-audit", h1: /Landing page audit/i },
+  { path: "/licenses", h1: /Open source licenses and third-party notices/i },
   { path: "/privacy", h1: /Privacy, cookies and analytics consent/i },
   { path: "/logo-coach", h1: /Your agent draws the logo/i },
   { path: "/login", h1: /One connection\. Your agent starts every task/i },
@@ -374,4 +375,23 @@ test("dictation replaces the example, keeps speech corrections editable and hand
   await expect(view.getByRole("alert")).toContainText("Microphone access is blocked");
   await view.getByLabel("Your request").fill("What is DNS?");
   await expect(view).toContainText("Question prompt");
+});
+
+test.describe("motion references without JavaScript", () => {
+  test.use({ javaScriptEnabled: false, reducedMotion: "reduce", viewport: { width: 375, height: 812 } });
+
+  test("keeps text readable and links to notices from the footer", async ({ page }) => {
+    await page.goto("/skills?category=motion");
+    const heading = page.getByText("Give words room to land.", { exact: true });
+    await expect(heading).toBeVisible();
+    await expect(heading).toHaveCSS("animation-name", "none");
+    await page.getByText("Compare optional motion libraries").click();
+    await expect(page.getByRole("link", { name: "Splitting", exact: true })).toBeVisible();
+    await page.locator('footer a[href="/licenses"]').first().click();
+    await expect(page).toHaveURL(/\/licenses$/);
+    await expect(page.locator('main a[href^="/fonts/licenses/"]')).toHaveCount(3);
+    const notices = await page.request.get("/third-party-notices.txt");
+    expect(notices.status()).toBe(200);
+    expect(await notices.text()).toContain("Imported skill notices from THIRD_PARTY.md");
+  });
 });
