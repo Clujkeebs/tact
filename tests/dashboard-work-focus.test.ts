@@ -15,10 +15,26 @@ describe("dashboard work focus", () => {
   it("filters the full saved history before paginating", () => {
     const runs = Array.from({ length: 9 }, (_, i) => closed(`done-${i}`, "done"));
     runs.push(make("open"), closed("partial", "partial"), closed("failed", "failed"), closed("dropped", "abandoned"));
-    expect(runFocusView(runs, undefined, undefined).rows.map(({ id }) => id)).toEqual(["open", "partial"]);
+    expect(runFocusView(runs, undefined, undefined).rows.map(({ id }) => id)).toEqual(["open", "partial", "failed"]);
     expect(runFocusView(runs, "done", "2")).toMatchObject({
-      page: 2, pages: 2, offset: 6, count: 9, counts: { unfinished: 2, done: 9 },
+      page: 2, pages: 2, offset: 6, count: 9, counts: { unfinished: 3, done: 9 },
     });
+  });
+
+  it("shows a failed attempt to review but does not revive failures superseded by a later run", () => {
+    const old = "2026-12-19T12:00:00Z";
+    const runs = [
+      closed("still-failed", "failed"),
+      make("later-done", { goal: "Fix build", finished_at: date, outcome: "done" }),
+      make("old-failed", { goal: "  FIX   build ", started_at: old, finished_at: old, outcome: "failed" }),
+      make("other-project-failed", { goal: "Fix build", scope: "another", started_at: old, finished_at: old, outcome: "failed" }),
+      closed("abandoned", "abandoned"),
+    ];
+    expect(runFocusView(runs, "unfinished", undefined).rows.map(({ id }) => id)).toEqual(["still-failed", "other-project-failed"]);
+    expect(runFocusView(runs, "done", undefined).rows.map(({ id }) => id)).toEqual(["later-done"]);
+    const html = renderToStaticMarkup(createElement(DashboardWorkFocus, { runs }));
+    expect(html).toContain("Failed attempt · review or retry");
+    expect(html).not.toContain("No finish recorded");
   });
 
   it("handles invalid, duplicate or obsolete query values", () => {

@@ -50,7 +50,7 @@ export function DashboardWorkFocus({
               </div>
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted sm:justify-end">
                 <span>
-                  {view.filter === "done" ? "Reported done" : run.finished_at ? "Partly done" : "No finish recorded"}
+                  {view.filter === "done" ? "Reported done" : run.outcome === "failed" ? "Failed attempt · review or retry" : run.finished_at ? "Partly done" : "No finish recorded"}
                 </span>
                 <span className="text-[11px]">Started {formatDateTime(run.started_at)}</span>
               </div>
