@@ -57,6 +57,15 @@ describe("swarm requests", () => {
 });
 
 describe("limits stay attached to external actions", () => {
+  it("keeps explicit release limits on the new three-direction plan", () => {
+    const request = "Show three distinct design options for the homepage. Do not publish or spend on ads until I approve.";
+    const contract = intake(request, ctx);
+    expect(contract.design_task).toBe("proposals");
+    expect(contract.modes).toContain("plan_only");
+    expect(contract.constraints).toContain("Do not publish or spend on ads until I approve.");
+    expect(contract.constraints).toContain("No implementation until the user chooses a direction.");
+  });
+
   it("never normalizes a prohibited ad action into a job", () => {
     const request = "Please review the funnel data and summarize the bottleneck for the owner using the figures from the existing reports. Do not activate Google Ads or publish the draft ads until I approve.";
     const contract = intake(request, ctx);

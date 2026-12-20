@@ -1,3 +1,4 @@
+import { DesignDirections } from "@/components/design-directions";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { GoComposer } from "@/components/go-composer";
@@ -5,7 +6,6 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
 import { claudeConnectorLink } from "@/lib/activation";
 import { appUrl } from "@/lib/env";
-import { PLANS } from "@/lib/plans";
 import { metadataFor, PAGE_SEO } from "@/lib/seo";
 
 export const metadata: Metadata = metadataFor(PAGE_SEO.redesign);
@@ -24,7 +24,7 @@ const STEPS = [
   ["Grade it", "Tact audits the live page and returns a grade with the fixes that matter most, in order."],
   ["Spec it", "It writes a design spec for your product: type, colour, layout and copy, with the reasons."],
   ["Rebuild it", "Your agent edits your own code, in your repo, one fix at a time."],
-  ["Grade it again", "Tact compares before and after. It stops at a B or better and never ships a regression."],
+  ["Grade it again", "Tact compares before and after. Ask your agent to inspect any regressions before shipping."],
 ] as const;
 
 const EXAMPLES = [
@@ -35,18 +35,17 @@ const EXAMPLES = [
 
 export default function RedesignPage() {
   const connect = claudeConnectorLink(`${appUrl()}/mcp`);
-  const pro = PLANS.pro.priceMonthly;
   return (
     <>
       <SiteNav />
       <main id="main-content" tabIndex={-1}>
-        <section className="container-page py-12 lg:py-16">
+        <DesignDirections />
+        <section id="review" className="container-page border-t border-line/60 py-12 lg:py-16">
           <div className="grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-start">
             <div>
-              <h1 className="font-heading text-4xl tracking-tight sm:text-5xl">Your AI-built app works. Now make it look like you meant it.</h1>
+              <h2 className="font-heading text-4xl tracking-tight sm:text-5xl">Already have a site?</h2>
               <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted">
-                Tact gives the agent you already use a designer&rsquo;s brief and a grader. It audits your page, writes the spec, has your agent
-                rebuild it in your own code, and grades it again until it passes.
+                Give your agent the page and what you want to keep. Tact can audit the current design, guide the changes and compare the result.
               </p>
               <div className="mt-8">
                 <GoComposer examples={EXAMPLES} label="What should look better?" />
@@ -80,8 +79,8 @@ export default function RedesignPage() {
 
         <section className="container-page border-t border-line/60 py-12 lg:py-16">
           <h2 className="max-w-2xl font-heading text-3xl tracking-tight">What gives a generated app away, and what your agent does instead</h2>
-          <div className="mt-8 overflow-x-auto">
-            <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
+          <div className="mt-8">
+            <table aria-label="Common design issues and fixes" className="w-full table-fixed border-collapse text-left text-sm [overflow-wrap:anywhere]">
               <thead>
                 <tr className="border-b border-line/60 text-muted">
                   <th scope="col" className="w-1/2 py-3 pr-6 font-medium">Looks generated</th>
@@ -91,7 +90,7 @@ export default function RedesignPage() {
               <tbody>
                 {TELLS.map(([before, after]) => (
                   <tr key={before} className="border-b border-line/40 align-top">
-                    <td className="py-4 pr-6 leading-relaxed text-muted line-through decoration-line">{before}</td>
+                    <td className="py-4 pr-6 leading-relaxed text-muted">{before}</td>
                     <td className="py-4 leading-relaxed">{after}</td>
                   </tr>
                 ))}
@@ -103,31 +102,29 @@ export default function RedesignPage() {
         <section className="container-page border-t border-line/60 py-12 lg:py-16">
           <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr]">
             <div>
-              <h2 className="font-heading text-3xl tracking-tight">An agency, or your own agent</h2>
+              <h2 className="font-heading text-3xl tracking-tight">Which file or prompt do I need?</h2>
               <p className="mt-4 max-w-md leading-relaxed text-muted">
-                Design agencies that fix AI-built apps quote from about $1,500 for a single landing page and one to two weeks. Tact puts the same
-                audit, spec and review inside the agent that already has your code.
+                Use the comparison prompt when you want your agent to explore alternatives. After you choose,
+                keep DESIGN.md in your repository so another session can follow the same decisions.
               </p>
+              <a href="#directions" className="link-underline mt-4 inline-block text-accent">Compare directions</a>
             </div>
-            <table className="w-full border-collapse text-left text-sm">
+            <table aria-label="Design exports" className="w-full table-fixed border-collapse text-left text-sm [overflow-wrap:anywhere]">
               <thead>
                 <tr className="border-b border-line/60 text-muted">
-                  <th scope="col" className="py-3 pr-4 font-medium"><span className="sr-only">Compared on</span></th>
-                  <th scope="col" className="py-3 pr-4 font-medium">Design agency</th>
-                  <th scope="col" className="py-3 font-medium text-ink">Tact in your agent</th>
+                  <th scope="col" className="w-2/5 py-3 pr-4 font-medium">Export</th>
+                  <th scope="col" className="py-3 font-medium text-ink">What it gives your agent</th>
                 </tr>
               </thead>
               <tbody>
                 {[
-                  ["Price", "From about $1,500 a page", `Free to start, Pro is $${pro} a month`],
-                  ["Time", "One to two weeks", "One sitting with your agent"],
-                  ["Who edits the code", "A handoff you implement", "Your agent, in your repo"],
-                  ["The next change", "A new quote", "Ask again"],
-                ].map(([row, agency, tact]) => (
+                  ["Three-option prompt", "One brief and selected references. Your agent proposes three layouts and waits for your choice."],
+                  ["DESIGN.md", "The chosen layout, type scale, colors, navigation, motion and acceptance checks."],
+                  ["Build prompt", "Instructions to implement the chosen direction with existing content and test the result."],
+                ].map(([row, description]) => (
                   <tr key={row} className="border-b border-line/40 align-top">
                     <th scope="row" className="py-4 pr-4 font-medium">{row}</th>
-                    <td className="py-4 pr-4 text-muted">{agency}</td>
-                    <td className="py-4">{tact}</td>
+                    <td className="py-4">{description}</td>
                   </tr>
                 ))}
               </tbody>

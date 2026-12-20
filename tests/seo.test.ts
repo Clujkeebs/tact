@@ -109,6 +109,9 @@ describe("search metadata", () => {
     ]);
     expect(entry.twitter).toMatchObject({ card: "summary_large_image" });
 
+    expect(metadataFor(PAGE_SEO.redesign).openGraph?.images).toEqual([
+      expect.objectContaining({ url: "/design-directions.png", width: 1536, height: 864 }),
+    ]);
     const home = metadataFor(PAGE_SEO.home);
     expect(home.openGraph?.title).toBe(SITE_TITLE);
     expect(String(home.openGraph?.title)).not.toContain("Tact — design judgement for AI agents · Tact");

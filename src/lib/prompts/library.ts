@@ -1,3 +1,4 @@
+import { designPrompt } from "./design-directions";
 /**
  * Guided workflow prompts.
  *
@@ -137,6 +138,23 @@ export const PROMPTS: WorkflowPrompt[] = [
           ...RULES,
         ]),
       ]),
+  },
+  {
+    name: "design_directions",
+    title: "Compare three website directions",
+    description: "Get three visual proposals for one brief with references, responsive layouts and tradeoffs. Choose before building.",
+    category: "brand",
+    arguments: [
+      { name: "product", description: "Product and purpose of the page", required: true, example: "A furniture studio selling made-to-order chairs" },
+      { name: "audience", description: "Who will use the page", required: false, example: "architects and homeowners" },
+      { name: "keep", description: "Brand and content to preserve", required: false, example: "existing logo and product photography" },
+    ],
+    tools: ["start", "finish"],
+    render: (args) => lines([
+      designPrompt([clean(args.product), clean(args.audience) && `Audience — ${clean(args.audience)}`, clean(args.keep) && `Keep — ${clean(args.keep)}`].filter(Boolean).join("\n")),
+      "",
+      "Call start with the brief above. Adapt design.directions to the product, show the three options, then call finish for the comparison. Wait for a choice.",
+    ]),
   },
   {
     name: "build_landing_page",

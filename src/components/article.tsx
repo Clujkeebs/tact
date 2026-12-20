@@ -6,6 +6,7 @@ function InlineContent({ children }: { children: Inline[] }) {
     <>
       {children.map((child, index) => {
         if (typeof child === "string") return <span key={index}>{child}</span>;
+        if (child.href === "/prompts") return <a key={index} className="link-underline text-ink" href={child.href}>{child.text}</a>;
         if (child.href.startsWith("/")) {
           return (
             <Link key={index} href={child.href} className="link-underline text-ink">

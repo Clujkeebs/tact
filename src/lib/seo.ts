@@ -88,9 +88,9 @@ export const PAGE_SEO = {
   },
   prompts: {
     path: "/prompts",
-    title: "Free prompt optimizer and coding agent prompts",
+    title: "Free prompt optimizer and AI answer checker",
     description:
-      "Turn a rough request into a prompt with constraints and checks. Try the free in-browser optimizer, then use Tact MCP for guided tasks and automatic retries.",
+      "Type or dictate a prompt, check an AI answer for missed limits and copy a follow-up to fix it. Try the free optimizer in your browser without signing in.",
   },
   changelog: {
     path: "/changelog",
@@ -106,9 +106,9 @@ export const PAGE_SEO = {
   },
   redesign: {
     path: "/redesign",
-    title: "Make your AI-built app look like a real product",
+    title: "Compare three website designs and export DESIGN.md",
     description:
-      "Tact audits your page, writes a design spec for your product, has your own agent rebuild it in your code, and grades it again until it passes. No agency, no handoff.",
+      "Preview three layouts with your own headline and call to action. Choose design references, compare tradeoffs and download a DESIGN.md for your coding agent.",
   },
   go: {
     path: "/go",
@@ -255,6 +255,8 @@ export function metadataFor(page: PageSeo, options: MetadataOptions = {}): Metad
   const ogTitle = title.includes(SITE_NAME) ? title : `${title} · ${SITE_NAME}`;
   const image = path === "/prompts"
     ? { url: "/prompt-optimizer.png", width: 1600, height: 900, alt: "Tact. Start with a messy prompt. Give your coding agent a task it can check." }
+    : path === "/redesign"
+    ? { url: "/design-directions.png", width: 1536, height: 864, alt: "The same headline in Tact’s Editorial, Index and Cinema website previews." }
     : { url: "/opengraph-image.png", width: 1200, height: 630, alt: `${SITE_NAME}. ${SITE_TAGLINE}.` };
 
   const openGraph: NonNullable<Metadata["openGraph"]> = {

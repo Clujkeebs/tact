@@ -1,3 +1,5 @@
+import { OpenOptimizer } from "@/components/prompt-handoff";
+import { PromptPreview } from "@/components/prompt-preview";
 import type { Metadata } from "next";
 import Link from "next/link";
 import demo from "@/data/demo-runs.generated.json";
@@ -165,44 +167,38 @@ export default function HomePage() {
     <>
       <SiteNav />
       <main id="main-content" tabIndex={-1}>
-        {/* 1. Hero: the headline, then the run sheet. */}
-        <section className="border-b border-line/40">
-          <div className="container-page pb-16 pt-12 sm:pt-16 lg:pb-24">
-            <div className="grid gap-x-16 gap-y-7 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end">
-              <h1 className="text-display text-ink lg:col-span-2">
-                Bring any model. <span className="block">Tact makes it your agent.</span>
-              </h1>
-
-              <p className="max-w-[52ch] text-body leading-relaxed text-muted">
-                One MCP server that manages your coding agent: your rules, skills, plugins and connectors on every
-                task, a plan with checks, and the lessons from last time. Free to start. {price("pro")} a month after.
+        <section className="relative isolate overflow-hidden border-b border-line/40">
+          <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_78%_42%,#452a174d,transparent_58%)]" aria-hidden="true" />
+          <div className="container-page grid items-center gap-10 py-12 md:py-16 lg:grid-cols-[1fr_1.06fr] lg:gap-16 lg:py-20">
+            <div>
+              <p className="flex items-center gap-3 text-sm text-accent">
+                <span className="h-px w-8 bg-accent/70" aria-hidden="true" />Tact MCP for AI agents
               </p>
-
-              <div>
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <a href={activationSnippetsFor(null).claudeConnectorUrl} target="_blank" rel="noopener noreferrer" className="btn-primary whitespace-nowrap">
-                    Add to Claude app
-                  </a>
-                  <CopyButton
-                    value={activationSnippetsFor(null).claudeCodeTerminal}
-                    label="Copy Claude Code install"
-                    className="min-h-11 justify-center px-4 text-[14px]"
-                  />
-                  {/* Small screens jump to the sheet below; wide ones already show it right under the buttons. */}
-                  <a href="#run-sheet" className="btn-ghost whitespace-nowrap lg:hidden">
-                    See a run
-                  </a>
-                </div>
-                <p className="mt-4 text-small text-muted">
-                  Claude app, web or phone: click, then Add and sign in. Claude Code: paste the command in your terminal,
-                  then run /mcp to sign in. No card, {PLANS.free.callsPerMonth} calls a month free.
-                </p>
+              <h1 className="mt-6 font-heading text-[clamp(3rem,5.55vw,5.25rem)] leading-[1.01] tracking-[-0.04em]">
+                Turn rough prompts into <em className="text-accent">checked work.</em>
+              </h1>
+              <p className="mt-6 max-w-[44ch] text-lg leading-relaxed text-muted">
+                Tact brings your rules and past fixes into Claude, ChatGPT and coding agents. It clarifies your request, guides the work and gives your agent a way to test the result.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <OpenOptimizer />
+                <a href={activationSnippetsFor(null).claudeConnectorUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost">
+                  Add to Claude app
+                </a>
+              </div>
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+                <CopyButton value={activationSnippetsFor(null).claudeCodeTerminal} label="Copy Claude Code install" className="!border-transparent !bg-transparent !px-0 underline underline-offset-4" />
+                <span>{PLANS.free.callsPerMonth} calls a month free. Pro from {price("pro")}/month.</span>
               </div>
             </div>
-
-            <div className="mt-12 lg:mt-14">
-              <RunSheet id="run-sheet" runs={demo.runs} />
-            </div>
+            <PromptPreview />
+          </div>
+        </section>
+        <section aria-labelledby="run-title" className="border-b border-line/40 bg-surface/50">
+          <div className="container-page py-14 sm:py-20">
+            <h2 id="run-title" className="text-h2 text-ink">What your agent sees</h2>
+            <p className="mb-10 mt-3 max-w-[60ch] text-body text-muted">Explore sample runs from the MCP server. Each request gets its own context, tools and checks.</p>
+            <RunSheet id="run-sheet" runs={demo.runs} />
           </div>
         </section>
 

@@ -26,7 +26,8 @@ const PRIORITY: Record<string, number> = {
 export default function sitemap(): MetadataRoute.Sitemap {
   const newestArticle = BLOG_POSTS.map(post => post.updated ?? post.date).sort().at(-1);
   const modified: Record<string, string | undefined> = {
-    "/changelog": CHANGELOG[0].date, "/blog": newestArticle, "/prompts": "2026-12-19",
+    "/changelog": CHANGELOG[0].date, "/blog": newestArticle, "/prompts": "2026-12-20",
+    "/": "2026-12-20", "/privacy": "2026-12-20", "/go": "2026-12-20", "/redesign": "2026-12-20",
   };
   const pages = SITEMAP_PAGE_KEYS.map((key) => PAGE_SEO[key]).map((page) => ({
     url: absoluteUrl(page.path),

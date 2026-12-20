@@ -34,15 +34,17 @@ function NavLink({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname() ?? "";
+  // A client-side transition retains the previous document’s microphone policy.
+  const Target = ["/go", "/redesign", "/prompts"].includes(href) ? "a" : Link;
   return (
-    <Link
+    <Target
       href={href}
       onClick={onNavigate}
       aria-current={isCurrent(pathname, href) ? "page" : undefined}
       className={className}
     >
       {label}
-    </Link>
+    </Target>
   );
 }
 
@@ -93,7 +95,7 @@ export function MobileMenu() {
   }, [open]);
 
   return (
-    <div ref={container} className="relative md:hidden">
+    <div ref={container} className="relative lg:hidden">
       <button
         ref={trigger}
         type="button"

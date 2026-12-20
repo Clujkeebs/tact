@@ -65,7 +65,7 @@ curl ${base}/api/v1/reprompt \\
       <main id="main-content" tabIndex={-1}>
         <section className="relative overflow-hidden border-b border-line/30">
           <div className="grid-bg absolute inset-0 opacity-20" aria-hidden="true" />
-          <div className="container-page relative py-12 lg:py-16">
+          <div className="container-page relative py-8 lg:py-10">
             <Breadcrumbs items={crumbs} />
             <div className="mt-5 max-w-3xl">
               <p className="eyebrow">Free prompt optimizer</p>
@@ -73,20 +73,21 @@ curl ${base}/api/v1/reprompt \\
                 Turn a rough request into a testable prompt.
               </h1>
               <p className="mt-4 text-lg leading-relaxed text-muted">
-                Paste a task or try an example. Tact keeps your wording, highlights constraints and adds a way to check the result. No sign-in required.
+                Type or dictate a request, then paste the answer back to catch missed limits and get a follow-up prompt. Free, with no sign-in.
               </p>
             </div>
             <PromptOptimizer />
             <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3 text-sm text-accent">
+              <a href="/redesign" className="link-underline">Compare three website designs</a>
               <a href="/prompt-optimizer.mp4" className="link-underline">Watch the demo</a>
               <Link href="/blog/rough-prompt-to-regression-test" className="link-underline">See a worked example</Link>
               <Link href="/docs" className="link-underline">Connect Tact to your agent</Link>
             </div>
             <ol className="mt-10 grid max-w-4xl gap-4 sm:grid-cols-3">
               {[
-                ["1. Brief", "Pick a prompt below, or run it as a slash command from your MCP client."],
-                ["2. Build", "The agent calls the tools in order and applies what they return."],
-                ["3. Reprompt", "audit_page returns meta.reprompt: the next fixes, a check for each, and a stop rule."],
+                ["1. Optimize", "Enter a request and review the limits Tact kept. Copy the prompt into your AI chat."],
+                ["2. Check the answer", "Paste the reply under Check answer. Look for missed limits and add feedback about meaning or accuracy."],
+                ["3. Compare revisions", "Send the follow-up in the same chat. Choose Check a revision to see which issues the new answer fixed."],
               ].map(([title, body]) => (
                 <li key={title} className="card p-4">
                   <p className="font-heading text-lg tracking-tight">{title}</p>

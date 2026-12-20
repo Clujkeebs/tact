@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 const ORIGIN = "http://127.0.0.1:3101";
 
 const ROUTES = [
-  { path: "/", h1: /Bring any model\.\s*Tact makes it your agent\./i },
+  { path: "/", h1: /Turn rough prompts into checked work/i },
   { path: "/pricing", h1: /Pay for calls/i },
   { path: "/docs", h1: /The loop, then every tool/i },
   { path: "/blog", h1: /How to get better work from your coding agent/i },
@@ -292,4 +292,86 @@ test("turns a rough request into a checked prompt locally on mobile", async ({ p
   await expect(optimizer.getByRole("button", { name: "Copy prompt" })).toBeDisabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(sent).toEqual([]);
+});
+
+test("homepage preview carries an edited request into the optimizer privately and only once", async ({ page, context }) => {
+  await context.addCookies([{ name: "tact_analytics_consent", value: "denied", url: ORIGIN }]);
+  const sent: string[] = [];
+  page.on("request", r => { if ((r.url() + r.postData()).includes("HOME_ONLY")) sent.push(r.url()); });
+  await page.goto("/", { waitUntil: "networkidle" });
+  const preview = page.getByRole("group", { name: "Try the prompt optimizer" });
+  await preview.getByRole("button", { name: "Quick question" }).click();
+  await expect(preview).toContainText("deciding tradeoff");
+  const input = "Fix the double tap checkout bug. Keep HOME_ONLY unchanged.";
+  await preview.getByLabel("Your words").fill(input);
+  await expect(preview).toContainText("one order per cart");
+  await page.getByRole("link", { name: "Try the optimizer" }).click();
+  await expect(page.getByLabel("Your request")).toHaveValue(input);
+  expect(page.url()).not.toContain("HOME_ONLY");
+  await page.reload();
+  await expect(page.getByLabel("Your request")).not.toHaveValue(input);
+  expect(sent).toEqual([]);
+});
+
+test("a missed requirement leads to a specific follow-up and a measured revision on mobile", async ({ page, context }) => {
+  await context.addCookies([{ name: "tact_analytics_consent", value: "denied", url: ORIGIN }]);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/prompts", { waitUntil: "networkidle" });
+  const sent: string[] = [];
+  page.on("request", r => { if ((r.url() + r.postData()).includes("DRAFT_ONLY")) sent.push(r.url()); });
+  const view = page.locator("#optimizer");
+  await view.getByRole("button", { name: "Check a reply" }).click();
+  await view.getByRole("button", { name: "Try a sample answer" }).click();
+  await expect(view).toContainText("1 of 4 format checks passed");
+  await view.getByRole("button", { name: "Copy follow-up" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("No hashtags");
+  await view.getByRole("button", { name: "Check a revision" }).click();
+  const answer = view.getByLabel("Agent’s answer");
+  await answer.fill("- Try Tact now\n- Check your work\n- Copy the result DRAFT_ONLY");
+  await expect(view).toContainText("4 of 4 format checks passed");
+  await expect(view).toContainText("Previous answer passed 1");
+  await expect(view.getByRole("button", { name: "Copy follow-up" })).toHaveCount(0);
+  await view.getByLabel("Your request").fill("Write exactly 2 bullets.");
+  await expect(answer).toHaveValue(/DRAFT_ONLY/);
+  await expect(view).toContainText("0 of 1 format checks passed");
+  await expect(view).not.toContainText("Previous answer");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(sent).toEqual([]);
+});
+
+test("dictation replaces the example, keeps speech corrections editable and handles denial", async ({ page, request, context }) => {
+  await context.addCookies([{ name: "tact_analytics_consent", value: "denied", url: ORIGIN }]);
+  for (const path of ["/", "/prompts", "/go", "/redesign", "/login"]) {
+    const response = await request.get(path);
+    expect(response.headers()["permissions-policy"]).toContain(
+      ["/prompts", "/go", "/redesign"].includes(path) ? "microphone=(self)" : "microphone=()"
+    );
+  }
+  await page.addInitScript(() => {
+    let starts = 0;
+    class FakeSpeech {
+      onresult?: (event: unknown) => void;
+      onend?: () => void;
+      onerror?: (event: unknown) => void;
+      start() {
+        if (starts++) return this.onerror?.({ error: "not-allowed" });
+        const item = { 0: { transcript: "Um, write five, actually three bullet points." }, isFinal: true };
+        this.onresult?.({ resultIndex: 0, results: [item] });
+        this.onresult?.({ resultIndex: 0, results: [item] });
+      }
+      stop() { this.onend?.(); }
+    }
+    Object.defineProperty(window, "SpeechRecognition", { value: FakeSpeech });
+  });
+  await page.goto("/prompts");
+  const view = page.locator("#optimizer");
+  await view.getByRole("button", { name: "Speak" }).click();
+  await expect(view.getByLabel("Your request")).toHaveValue("Um, write five, actually three bullet points.");
+  await expect(view).toContainText("write three bullet points.");
+  await view.getByRole("button", { name: "Stop listening" }).click();
+  await view.getByRole("button", { name: "Speak" }).click();
+  await expect(view.getByRole("alert")).toContainText("Microphone access is blocked");
+  await view.getByLabel("Your request").fill("What is DNS?");
+  await expect(view).toContainText("Question prompt");
 });

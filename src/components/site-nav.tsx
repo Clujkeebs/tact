@@ -19,7 +19,7 @@ export function SiteNav({ variant = "default" }: { variant?: "default" | "minima
 
         {variant === "default" ? (
           <>
-            <NavLinks className="hidden items-center gap-7 text-sm text-muted md:flex" />
+            <NavLinks className="hidden items-center gap-5 text-sm text-muted lg:flex" />
             <div className="flex items-center gap-3">
               <Link href="/login" className="hidden min-h-10 items-center text-sm text-muted transition hover:text-ink sm:inline-flex">
                 Sign in

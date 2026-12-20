@@ -16,6 +16,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-20",
+    title: "Check an answer against the original request",
+    summary:
+      "Try a real prompt on the homepage. On /prompts, paste an answer, see which limits it missed and copy a follow-up that asks for just those fixes.",
+    changes: [
+      { kind: "added", text: "Compare Editorial, Index and Cinema on /redesign. Try the same message in three layouts, choose from six design references and download your selection as DESIGN.md." },
+      { kind: "added", text: "Ask for three visual directions or use the design_directions MCP prompt. Tact returns layouts, palettes, navigation, motion and tradeoffs, then waits for your choice before implementation." },
+      { kind: "added", text: "Select Check a reply and try the sample. Tact checks bullet, word and character counts, quoted phrases, JSON and common exclusions in your browser. Compare the revision with the first draft." },
+      { kind: "added", text: "MCP agents can send a non-sensitive draft in finish using response_text. A miss leaves the run open for a correction. Repeated misses or three failed checks stop automatic retries." },
+      { kind: "improved", text: "Broad improvement requests now start with a baseline and a measurable outcome. Long voice notes get a shorter prompt that highlights late constraints." },
+      { kind: "fixed", text: "Speak now works with the microphone policy on Go, Redesign and Prompts. Go skips setup and login instructions for quick questions." },
+    ],
+  },
+  {
     date: "2026-12-19",
     title: "Prompt optimization, two reviews and search checks",
     summary:

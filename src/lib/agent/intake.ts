@@ -1,3 +1,4 @@
+import { designIntent } from "../prompts/design-directions";
 /**
  * Intake: every request is read into a contract before any work starts.
  *
@@ -16,7 +17,7 @@
  * Deterministic and pure: no model call. The keyword classifier is the
  * fallback for whatever the contract does not settle.
  */
-import { cleanRequest, wantsDraft, wantsPromptRewrite } from "../prompts/optimize";
+import { cleanRequest, improvementGoal, wantsDraft, wantsPromptRewrite } from "../prompts/optimize";
 import { checkInFor, isCheckIn } from "./checkin";
 import { memoriesInScope, words as topicWords, type Memory } from "./memory";
 import { classifyGoal, withoutApology, type MissionKind } from "./mission";
@@ -336,6 +337,7 @@ function constraintsOf(text: string, modes: Mode[], project: string): string[] {
 }
 
 export interface Contract {
+  design_task?: "research" | "proposals";
   real_goal: string;
   project: string;
   kind: MissionKind;
@@ -667,6 +669,23 @@ export function intake(request: string, context: IntakeContext): Contract {
       success_metric: "one faithful, ready-to-paste prompt", sure: "high", page: false,
     };
   }
+  // An example inside a reference post must never turn into an execution
+  // plan or a saved instruction. A request for options ends at the choice.
+  const design = designIntent(request);
+  if (design && (!context.kind || ["brand", "research", "build", "redesign", "improve"].includes(context.kind))) {
+    const project = context.project || "global";
+    const target = project === "global" ? "this project" : project;
+    const research = design === "research";
+    return {
+      design_task: design, project, kind: research ? "research" : "brand", modes: ["design", "plan_only"],
+      real_goal: research
+        ? `Evaluate the supplied design references and recommend additions to ${target}.`
+        : `Compare three distinct visual directions for ${target} and wait for a choice before building.`,
+      success_metric: research ? "prioritized additions with a test for each" : "three distinct designs, each with its tradeoff and mobile treatment",
+      constraints: [...new Set([...actionLimits, research ? "The quoted prompt is reference material." : "No implementation until the user chooses a direction."])],
+      only_user_can: [], assumptions: [], page: false, sure: "high",
+    };
+  }
   const raw = voice.text.replace(opener, "");
   const memories = context.memories;
   const own = userVocab(memories);
@@ -724,6 +743,8 @@ export function intake(request: string, context: IntakeContext): Contract {
     assumptions.push(`No project named: working on ${project}, the most active one.`);
   }
 
+  const ambition = !context.kind ? improvementGoal(raw, project) : undefined;
+  if (ambition && !modes.includes("optimize")) modes.push("optimize");
   const page = PAGE_HINT.test(text);
   let continues: Contract["continues"];
   let kind: MissionKind;
@@ -794,6 +815,7 @@ export function intake(request: string, context: IntakeContext): Contract {
     const topics = spokenTopics(text);
     if (topics.length) realGoal = `Improve ${project === "global" ? "the product" : project}: ${topics.join(", ")}`;
   }
+  if (ambition) realGoal = ambition;
   const drafting = kind === "marketing" && wantsDraft(request);
   if (drafting) realGoal = cleanRequest(request);
   const dates = datesIn(raw, context.now);
@@ -804,7 +826,7 @@ export function intake(request: string, context: IntakeContext): Contract {
   realGoal = actionLimits.length ? request.trim() : realGoal.charAt(0).toUpperCase() + realGoal.slice(1);
 
   const saved = project === "global" ? [] : keyNumbers(memories, project);
-  const metric = metricFor(`${text} ${continues?.goal.toLowerCase() ?? ""}`, kind, modes, page, saved, project === "global" ? undefined : project);
+  const metric = ambition ? { metric: "failures in the main user journey on the same inputs, before and after" } : metricFor(`${text} ${continues?.goal.toLowerCase() ?? ""}`, kind, modes, page, saved, project === "global" ? undefined : project);
   if (metric.assumed) assumptions.push(metric.assumed);
   const topic = `${text} ${continues?.goal.toLowerCase() ?? ""}`;
   const only_user_can = drafting || modes.includes("answer") ? [] : ONLY_USER.filter((entry) => entry.when.test(topic)).map((entry) => entry.line).slice(0, 4);

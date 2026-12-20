@@ -4,6 +4,25 @@
 
 Product changes to Tact, newest first. Also at /changelog and /changelog.xml.
 
+## 2026-12-20: Check an answer against the original request
+
+Try a real prompt on the homepage. On /prompts, paste an answer, see which limits it missed and copy a follow-up that asks for just those fixes.
+
+### Added
+
+- Compare Editorial, Index and Cinema on /redesign. Try the same message in three layouts, choose from six design references and download your selection as DESIGN.md.
+- Ask for three visual directions or use the design_directions MCP prompt. Tact returns layouts, palettes, navigation, motion and tradeoffs, then waits for your choice before implementation.
+- Select Check a reply and try the sample. Tact checks bullet, word and character counts, quoted phrases, JSON and common exclusions in your browser. Compare the revision with the first draft.
+- MCP agents can send a non-sensitive draft in finish using response_text. A miss leaves the run open for a correction. Repeated misses or three failed checks stop automatic retries.
+
+### Improved
+
+- Broad improvement requests now start with a baseline and a measurable outcome. Long voice notes get a shorter prompt that highlights late constraints.
+
+### Fixed
+
+- Speak now works with the microphone policy on Go, Redesign and Prompts. Go skips setup and login instructions for quick questions.
+
 ## 2026-12-19: Prompt optimization, two reviews and search checks
 
 Try a rough request in the free prompt optimizer, ask your coding agent for a second review and check how easy it is to find and verify answers on a site.
