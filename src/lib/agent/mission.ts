@@ -1235,6 +1235,15 @@ function meetsGrade(grade: string): boolean {
   return GRADE_ORDER.indexOf(grade as (typeof GRADE_ORDER)[number]) >= GRADE_ORDER.indexOf(GATE_MIN_GRADE);
 }
 
+/** Recognize a failing result attached directly to a current check command.
+ * This is a contradiction check, not independent verification of client proof. */
+function reportsCurrentTestFailure(proof: string): boolean {
+  const result = /^(?:npm|pnpm|yarn|bun|npx|vitest|pytest|jest|cargo test|go test|dotnet test)\b[^;]*?:\s+(.+)$/i.exec(proof)?.[1];
+  if (!result) return false;
+  if (/^exit (?:code )?[1-9]\d*(?=$|[\s,.;])/i.test(result)) return true;
+  return /^(?:exit (?:code )?0[,;]\s*)?(?:\d+\s+(?:passed|skipped)[,;]\s*)*[1-9]\d*\s+(?:failed|failures?|errors?)\b(?!\s+(?:expected|previously|earlier|in (?:a |the )?(?:prior|previous) run)\b)/i.test(result);
+}
+
 /** Why a gated step cannot complete yet, or null when its evidence passes. */
 function gateProblem(
   gate: NonNullable<StepTemplate["gate"]>,
@@ -1242,6 +1251,10 @@ function gateProblem(
 ): { missing: boolean; hint: string } | null {
   if (gate === "proof") {
     const proof = proofLine(evidence?.proof);
+    if (reportsCurrentTestFailure(proof)) return {
+      missing: true,
+      hint: 'The supplied evidence reports that the current test failed. Call next_step with outcome "failed" and what failed, or correct the evidence if the check actually passed.',
+    };
     if (proof.length >= PROOF_MIN_LENGTH) return null;
     const what = proof ? `evidence.proof "${proof}" is too short to name a command and its result.` : "This step is a proof gate.";
     return {

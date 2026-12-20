@@ -218,6 +218,28 @@ describe("the proof gate", () => {
     expect(done.summary?.gates_not_met).toBeUndefined();
   });
 
+  it.each(["npm test: exit code 1, 2 failed", "pnpm test: 12 passed, 2 failed", "pytest: 1 failed, 8 passed", "npm run test:unit: exit code 1"])(
+    "does not advance an ordinary mission when current proof reports failure: %s",
+    (proof) => {
+      const token = walkTo("feature", "prove");
+      const result = nextStep({ mission: token, outcome: "done", evidence: { proof } });
+      expect(result.status).toBe("retry");
+      expect(result.step?.id).toBe("prove");
+      expect(result.retry_hint).toContain('outcome "failed"');
+      expect(nextStep({ mission: result.mission, outcome: "done", evidence: { proof: PROOF } }).step?.id).toBe("report");
+    },
+  );
+
+  it.each([
+    "npm test: exit code 0, 0 failed",
+    "npm test: exit code 0 (previous run exit code 1)",
+    "npm run test:unit: exit code 0 (previous run exit code 1)",
+    "npm test: no failed tests",
+    "previous run exit code 1; npm test: exit code 0",
+  ])("does not mistake prior or negated failures for a current failure: %s", (proof) => {
+    expect(nextStep({ mission: walkTo("feature", "prove"), outcome: "done", evidence: { proof } }).step?.id).toBe("report");
+  });
+
   it("does not count a missing proof as an attempt, however often it happens", () => {
     let token = walkTo("feature", "prove");
     for (let n = 0; n < 5; n += 1) {
