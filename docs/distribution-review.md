@@ -30,7 +30,18 @@ The filenames and SHA-256 values below identify local files. The package snapsho
 | [@img/sharp-linux-x64 0.35.6](https://github.com/lovell/sharp/tree/7fc8ce09e7ec0f57555ab6dec4f47a0a85a4dea7) | sharp-linux-x64-0.35.6.node | 17355ad40b4693e1a743b384211bb807309080d243fb59fd908fb92faab364ab |
 | [@img/sharp-libvips-linux-x64 1.3.5](https://github.com/lovell/sharp-libvips/tree/2f980c03e4bdb18da89c4761bfd9828d6b4dd158) | libvips-cpp.so.8.18.8 | b0c697d2c03b0da57649e2243be4b2a42c7f35a28c7fc97dfda94b22c26869cc |
 
-The libvips binary package declares LGPL-3.0-or-later. Its build repository license alone does not cover every constituent. Before transferring images or binaries, verify the target architecture, exact linked libraries, patches and build recipes. Review component-specific texts, corresponding source and relinking requirements with counsel. No complete source bundle or reproducible native build was verified.
+The hosted web notices document the local package snapshot. No transfer of a container image or native bundle is planned or verified in this review. The libvips binary package declares LGPL-3.0-or-later. Assess the constituents of any future transfer separately.
+
+The [version pin](https://github.com/lovell/sharp-libvips/blob/2f980c03e4bdb18da89c4761bfd9828d6b4dd158/versions.properties#L25) selects libvips 8.18.8. The [Linux build recipe](https://github.com/lovell/sharp-libvips/blob/2f980c03e4bdb18da89c4761bfd9828d6b4dd158/build/posix.sh#L378-L403) applies a soversion patch for the SONAME and links the static libvips core into the shared libvips-cpp file. The local file’s `readelf -d` output lists no separate libvips dependency. Dynamic dependency lists cannot enumerate embedded code.
+
+The [packaging step](https://github.com/lovell/sharp-libvips/blob/2f980c03e4bdb18da89c4761bfd9828d6b4dd158/build/posix.sh#L489-L500) downloads `THIRD-PARTY-NOTICES.md` from the moving `main` branch and includes it in the archive. The recipe commit alone cannot identify the bytes fetched during a particular build. A match with today’s file cannot establish complete coverage of a released binary.
+
+### Only if transferring native artifacts
+
+1. Record the actual release digest, binary hashes and target OS, architecture and libc. Inventory the image layers and both static and dynamic components.
+2. Preserve the pinned source tarballs and checksums, build scripts, flags and patches, including the soversion patch and in-place build edits. Verify them against the release build records.
+3. Collect the applicable license and copyright texts for every constituent. Keep the release-matched notice and its checksum with the artifact. Investigate missing notices or mismatches before transfer.
+4. Review corresponding source and relinking requirements with counsel. No complete source bundle or reproducible native build was verified here.
 
 ## Historical assets
 
