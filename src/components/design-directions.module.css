@@ -1,0 +1,73 @@
+.option {
+  min-width: 0;
+  width: 100%;
+  padding: 5px;
+  overflow: hidden;
+  text-align: left;
+  background: var(--color-surface);
+  border: 1px solid color-mix(in srgb, var(--color-border) 72%, transparent);
+  border-radius: 16px;
+  transition: border-color 160ms;
+}
+.option:hover { border-color: var(--color-accent); }
+.option[aria-pressed=true] { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent); }
+.preview {
+  display: block;
+  aspect-ratio: 1.38;
+  container-type: inline-size;
+  overflow: hidden;
+  border-radius: 11px;
+  line-height: 1;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+.folio, .index, .scene { position: relative; display: flex; flex-direction: column; height: 100%; padding: 5cqw; }
+.nav, .caption { display: flex; align-items: center; justify-content: space-between; gap: 2cqw; }
+.nav { font-size: 2.7cqw; line-height: 1.1; }
+.nav b { max-width: 48%; font-size: 4.8cqw; font-weight: 500; letter-spacing: -.04em; }
+.cta { display: inline-block; width: fit-content; font: 500 2.7cqw/1.2 var(--font-body); padding: 2.1cqw 2.8cqw; }
+.preview strong { display: block; font-weight: 400; letter-spacing: -.04em; text-wrap: balance; }
+.photo, .backdrop { display: block; background-position: center; background-size: cover; }
+.caption, .preview small { font: 400 2.3cqw/1.2 "JetBrains Mono", monospace; letter-spacing: .04em; text-transform: uppercase; }
+.folio .nav { border-bottom: 1px solid #27261966; padding-bottom: 2.5cqw; }
+.folio .nav b { font-family: var(--font-heading); font-size: 6cqw; }
+.spread { flex: 1; display: grid; grid-template-columns: 42fr 58fr; gap: 2cqw; padding: 3cqw 0; min-height: 0; }
+.spread > span:first-child { align-self: center; }
+.spread strong { margin: 2.3cqw 0 3cqw; font: 400 8.5cqw/.96 var(--font-heading); }
+.folio .caption i { flex: 1; border-bottom: 1px solid #27261966; }
+.index .nav { font-family: "JetBrains Mono", monospace; }
+.index strong { margin: auto 0; max-width: 86%; font-size: 9.6cqw; line-height: .98; font-weight: 500; }
+.directory { display: grid; grid-template-columns: 57fr 43fr; gap: 5cqw; }
+.directory > span:first-child > span {
+  display: flex; align-items: center; gap: 2.5cqw; height: 8.6cqw;
+  border-top: 1px solid #f4f7e948; font-size: 3.35cqw;
+}
+.directory > span:first-child > span span { margin-left: auto; }
+.directory .photo { background-blend-mode: luminosity; background-color: color-mix(in srgb, currentColor 54%, #111); }
+.scene { isolation: isolate; overflow: hidden; text-align: center; align-items: center; justify-content: center; }
+.scene .nav { position: absolute; top: 5cqw; left: 5cqw; right: 5cqw; text-align: left; }
+.scene .nav b { text-transform: uppercase; letter-spacing: .14em; font-size: 3.3cqw; }
+.backdrop { position: absolute; inset: 0; z-index: -2; }
+.scene::before { content: ""; position: absolute; inset: 0; background: linear-gradient(#0f112199, #0f11217a, #0f1121b5); z-index: -1; }
+.scene strong { font: italic 10.4cqw/1.02 Georgia, serif; max-width: 84%; margin: 3cqw 0 4cqw; }
+.scene .cta { border-radius: 99px; padding-inline: 4cqw; }
+.scene .caption { position: absolute; bottom: 4cqw; }
+.long .spread strong { font-size: 5.4cqw; }
+.long .index strong { font-size: 6.2cqw; max-width: 100%; }
+.long .scene strong { font-size: 7cqw; }
+@media (min-width: 620px) and (max-width: 1023px) {
+  .preview { aspect-ratio: 1.68; }
+  .folio, .index, .scene { padding: 3.5cqw; }
+  .directory > span:first-child > span { height: 7cqw; }
+  .index strong { font-size: 7.4cqw; max-width: 100%; }
+  .long .index strong { font-size: 5.7cqw; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .backdrop { transition: transform 500ms ease-out; }
+  .option:is(:hover,:focus-visible) .backdrop { transform: scale(1.045); }
+  .folio .cta { text-decoration: underline transparent; text-underline-offset: .4em; transition: text-decoration-color 160ms; }
+  .option:is(:hover,:focus-visible) .folio .cta { text-decoration-color: currentColor; }
+  .index .photo { transition: background-color 140ms; }
+  .option:is(:hover,:focus-visible) .index .photo { background-color: transparent; }
+}
+.mark { display: inline-block; width: .8em; height: .72em; background: repeating-linear-gradient(90deg,currentColor 0 20%,transparent 20% 40%); }

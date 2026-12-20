@@ -78,6 +78,7 @@ curl ${base}/api/v1/reprompt \\
             </div>
             <PromptOptimizer />
             <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3 text-sm text-accent">
+              <a href="/redesign" className="link-underline">Compare three website designs</a>
               <a href="/prompt-optimizer.mp4" className="link-underline">Watch the demo</a>
               <Link href="/blog/rough-prompt-to-regression-test" className="link-underline">See a worked example</Link>
               <Link href="/docs" className="link-underline">Connect Tact to your agent</Link>

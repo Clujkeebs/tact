@@ -10,6 +10,8 @@ Try a real prompt on the homepage. On /prompts, paste an answer, see which limit
 
 ### Added
 
+- Compare Editorial, Index and Cinema on /redesign. Try the same message in three layouts, choose from six design references and download your selection as DESIGN.md.
+- Ask for three visual directions or use the design_directions MCP prompt. Tact returns layouts, palettes, navigation, motion and tradeoffs, then waits for your choice before implementation.
 - Select Check a reply and try the sample. Tact checks bullet, word and character counts, quoted phrases, JSON and common exclusions in your browser. Compare the revision with the first draft.
 - MCP agents can send a non-sensitive draft in finish using response_text. A miss leaves the run open for a correction. Repeated misses or three failed checks stop automatic retries.
 

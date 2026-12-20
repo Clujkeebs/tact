@@ -1,3 +1,4 @@
+import { designIntent, DESIGN_COMPARE, DESIGN_RESEARCH, DESIGN_STOP, SOURCE_RULE, sourceBrief, sourcesFor, usesDesignReferences } from "./design-directions";
 /** Stateless and browser safe. Never send the text in the playground to an API. */
 export function wantsDraft(text: string) {
   if (!/\b(posts?|tweets?|threads?|announcements?|captions?|newsletters?)\b/i.test(text)) return false;
@@ -46,6 +47,8 @@ export function cleanRequest(text: string) {
 }
 
 const profiles = {
+  Proposals: [DESIGN_COMPARE, DESIGN_STOP],
+  References: [DESIGN_RESEARCH, SOURCE_RULE],
   Improve: ["Trace the main task end to end. Reproduce real friction, rank it by user impact and effort, and fix the strongest candidate.", "Measure the same user outcome before and after. Check a nearby working case and report any regression or unchanged result."],
   Question: ["Lead with the direct answer. Include one example only if it helps.", "Check time-sensitive facts against a current source."],
   Draft: ["Write distinct drafts for the requested audience. Use a concrete example and one clear invitation.", "Check names, dates, claims, links and channel limits. Leave everything unpublished and unscheduled."],
@@ -60,6 +63,8 @@ const profiles = {
 function profile(text: string): keyof typeof profiles {
   if (improvementGoal(text)) return "Improve";
   if (wantsPromptRewrite(text)) return "Rewrite";
+  const design = designIntent(text);
+  if (design) return design === "research" ? "References" : "Proposals";
   if (wantsDraft(text)) return "Draft";
   if (/^(?:compare|what|when|where|who|why|which|how|is|are|does|should|can i|do i)\b/i.test(text)) return "Question";
   if (/\b(bug|crash(?:es)?|broken|fails?|failing|fix|regression|error)\b/i.test(text)) return "Debug";
@@ -95,10 +100,20 @@ export function optimizePrompt(request: string, detail: "auto" | "brief" | "revi
   const constraints = goal.split(/(?<=[.!?])\s+|[;\n]+|,\s+(?=(?:but )?(?:keep|only|without|never|don.t|do not)\b)/i)
     .map(s => s.trim()).filter(s => /\b(keep|only|without|never|don['’]t|do not|must|avoid|no|under|at most|at least|preserve|unchanged|exactly)\b/i.test(s));
   const vague = /^(?:(?:please|just) )?(?:fix|improve|optimi[sz]e|make) (?:it|this|that)(?: (?:better|good|amazing|work))?[.!]*$/i.test(goal);
+  if (kind === "Proposals" || kind === "References") {
+    const sources = sourcesFor(goal);
+    const references = sources.length ? "Reference starting points\n" + sourceBrief(sources) : "";
+    const prompt = goal.includes(DESIGN_COMPARE) && goal.includes(DESIGN_STOP)
+      ? goal : [goal, method, references, kind === "Proposals" && SOURCE_RULE, check].filter(Boolean).join("\n\n");
+    return { kind, goal, constraints: [...constraints, check], prompt, vague: false, check };
+  }
   const review = detail === "review" && !["Rewrite", "Question"].includes(kind);
+  const inspiration = !["Draft", "Question", "Rewrite"].includes(kind) && usesDesignReferences(goal) && !goal.includes(SOURCE_RULE)
+    ? [sourceBrief(sourcesFor(goal)), SOURCE_RULE].filter(Boolean).join("\n") : "";
   const prompt = goal ? [
     goal,
     vague ? "Identify the target and the observable problem from context. If either is missing, ask one focused question before changing anything." : method,
+    ...(inspiration ? [inspiration] : []),
     ...((detail === "brief" || (kind === "Question" && detail === "auto")) && !["Draft", "Rewrite"].includes(kind) ? [] : [check]),
     ...(review ? ["Review the result twice. First check each requirement, then look for a counterexample. Repair any failure and repeat both checks before reporting."] : []),
   ].join("\n\n") : "";

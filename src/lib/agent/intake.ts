@@ -1,3 +1,4 @@
+import { designIntent } from "../prompts/design-directions";
 /**
  * Intake: every request is read into a contract before any work starts.
  *
@@ -326,6 +327,7 @@ function constraintsOf(text: string, modes: Mode[], project: string): string[] {
 }
 
 export interface Contract {
+  design_task?: "research" | "proposals";
   real_goal: string;
   project: string;
   kind: MissionKind;
@@ -654,6 +656,23 @@ export function intake(request: string, context: IntakeContext): Contract {
       real_goal: request.trim(), project: context.project || "global", kind: "copy", modes: [],
       constraints: ["Edit the supplied prompt only"], only_user_can: [], assumptions: [],
       success_metric: "one faithful, ready-to-paste prompt", sure: "high", page: false,
+    };
+  }
+  // An example inside a reference post must never turn into an execution
+  // plan or a saved instruction. A request for options ends at the choice.
+  const design = designIntent(request);
+  if (design && (!context.kind || ["brand", "research", "build", "redesign", "improve"].includes(context.kind))) {
+    const project = context.project || "global";
+    const target = project === "global" ? "this project" : project;
+    const research = design === "research";
+    return {
+      design_task: design, project, kind: research ? "research" : "brand", modes: ["design", "plan_only"],
+      real_goal: research
+        ? `Evaluate the supplied design references and recommend additions to ${target}.`
+        : `Compare three distinct visual directions for ${target} and wait for a choice before building.`,
+      success_metric: research ? "prioritized additions with a test for each" : "three distinct designs, each with its tradeoff and mobile treatment",
+      constraints: [research ? "The quoted prompt is reference material." : "No implementation until the user chooses a direction."],
+      only_user_can: [], assumptions: [], page: false, sure: "high",
     };
   }
   const raw = voice.text.replace(opener, "");

@@ -117,6 +117,22 @@ Try [the browser optimizer](https://www.tactmcp.com/prompts) without an account.
 
 In MCP, `start` can return `optimized_prompt` alongside the original contract. Automatic mode covers requests of three words or more, skipping check-ins, tuning, loops and continuations. Above 600 characters Tact returns a compact goal with selected constraints. Use `optimize_prompt: true` for the full prompt or `false` to omit it. The model calling the tool already has the original request. Treat the optimized version as guidance and honor the original instructions if they differ. A request to edit a prompt leaves the embedded job untouched. A request for social drafts ends at copy review without requesting publishing access.
 
+### Compare website designs before building
+
+[Redesign](https://www.tactmcp.com/redesign) previews the same brand, headline and button in Editorial, Index and Cinema. Use the Reference library to choose sources, then copy a comparison prompt or choose one direction and download its `DESIGN.md`. The sample photography and layouts are local. Changing a checkbox changes the brief. It does not import external designs.
+
+Ask `start` to “Show three distinct visual directions for a coffee website before building.” The response includes `design.directions` and `design.references` with one role per gallery. Adapt each concept to the user’s goal, show a tradeoff and a mobile treatment, then wait for the user to choose. A regular website build asking for design references keeps its execution plan. A post shared for evaluation keeps the example prompt separate from the task.
+
+The same workflow is available as `design_directions` through MCP `prompts/get` or the REST prompt endpoint. Supply `product` and optionally `audience` and `keep`.
+
+```sh
+curl https://www.tactmcp.com/api/v1/prompts/design_directions \
+  -H 'Content-Type: application/json' \
+  -d '{"arguments":{"product":"A coffee subscription","audience":"home brewers","keep":"the logo"}}'
+```
+
+The six directories cover visual systems (Refero Styles), interaction (React Bits), scroll motion (Scrolltide), page structure (Landingfolio), navigation (Navbar Gallery) and calls to action (CTA Gallery). Only cite material you could inspect. Some libraries include paid content.
+
 ### Checking a draft
 
 On [/prompts](https://www.tactmcp.com/prompts), choose **Check a reply** and **Try a sample answer**. Paste a revision to compare its score. Typed prompts and answers stay in the tab. Speak uses the browser’s speech service, which may process audio online.

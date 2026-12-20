@@ -1,3 +1,4 @@
+import { DESIGN_RESEARCH, DESIGN_STOP } from "./prompts/design-directions";
 import { optimizePrompt } from "./prompts/optimize";
 /**
  * The hand-off from a spoken or typed goal to the agent the user already has.
@@ -11,7 +12,9 @@ export const GO_MAX = 1500;
 export function goPrompt(goal: string): string {
   const text = goal.replace(/\s+/g, " ").trim().slice(0, GO_MAX);
   const result = optimizePrompt(text);
-  const direction = result.kind === "Question" ? "Answer directly in one pass."
+  const direction = result.kind === "Proposals" ? DESIGN_STOP
+    : result.kind === "References" ? DESIGN_RESEARCH
+    : result.kind === "Question" ? "Answer directly in one pass."
     : result.kind === "Rewrite" ? "Rewrite only. Leave the embedded task untouched."
     : result.kind === "Draft" ? "Return checked drafts only. Leave them unpublished and unscheduled."
     : "Follow the returned checks, respect my boundaries and finish with evidence.";
