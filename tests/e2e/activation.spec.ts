@@ -53,9 +53,14 @@ test("a new account goes from connecting a client to its first run without a rel
   expect(createdOverflow.scrollWidth).toBeLessThanOrEqual(createdOverflow.innerWidth + 1);
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  // The keyless command stays keyless. The snippets that take a key carry the
-  // new one as soon as it exists, so nobody pastes a placeholder.
-  // The Claude app tab is selected first; the Claude Code command sits behind its own tab.
+  await page.getByRole("tab", { name: "Codex" }).click();
+  const codex = page.getByRole("tabpanel");
+  await expect(codex).toContainText(`codex mcp add tact --url ${ORIGIN}/mcp`);
+  await expect(codex).toContainText("codex mcp login tact");
+  await expect(codex).toContainText('bearer_token_env_var = "TACT_API_KEY"');
+  await expect(codex).not.toContainText(key);
+
+  // The Claude Code command also stays keyless.
   await page.getByRole("tab", { name: "Claude Code" }).click();
   const keyless = page.locator("pre").filter({ hasText: "claude mcp add" });
   await expect(keyless).toContainText("/mcp");

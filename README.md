@@ -26,7 +26,15 @@ Tact doesn't write your code. Your agent does. Tact makes it do the job your way
 
 The plugin's hooks tell your agent to open every task with Tact and close it at the end, so there is no first prompt to paste. Free: 50 calls a month, no card.
 
-**Any other MCP client:** `https://www.tactmcp.com/mcp`. Snippets for Codex, Grok Build and others are in the [docs](https://www.tactmcp.com/docs).
+**Codex CLI.** Run this in a terminal.
+
+```bash
+codex mcp add tact --url https://www.tactmcp.com/mcp
+```
+
+If sign-in does not start, run `codex mcp login tact`. Follow the link, sign in to Tact and choose **Allow access**. Check that `codex mcp list` shows OAuth for tact. In a new Codex session, ask it to call Tact `start` and `finish` for a small task. The [Codex tab](https://www.tactmcp.com/docs#mcp) also has a fallback that reads `TACT_API_KEY` from the environment.
+
+**Any other MCP client:** `https://www.tactmcp.com/mcp`. Snippets for Grok Build and others are in the [docs](https://www.tactmcp.com/docs).
 
 **Self-hosted, with no account anywhere:**
 
