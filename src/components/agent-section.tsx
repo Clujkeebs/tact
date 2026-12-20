@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { SETUP_PROMPT } from "@/lib/activation";
 import type { Inventory } from "@/lib/agent/inventory";
 import { MEMORY_LIMITS, type Memory } from "@/lib/agent/memory";
-import { runRecord, type RunEntry } from "@/lib/agent/run";
+import { evidenceBackedRunCount, hasRecordedEvidence, runRecord, type RunEntry } from "@/lib/agent/run";
 import type { UserSkill } from "@/lib/agent/user-skills";
 import { formatDate, formatDateTime, formatShortDate } from "@/lib/format";
 import { planLimits } from "@/lib/plans";
@@ -91,6 +91,7 @@ export function AgentSection({
   const limits = planLimits(plan);
   const setups = setupRows(inventory);
   const recentRuns = capped(runs);
+  const evidenceBackedRuns = evidenceBackedRunCount(runs);
   const lessons = learned(memories);
   const kept = alsoKept(memories);
   const savedSkills = capped(skillsByUse(skills));
@@ -168,6 +169,11 @@ export function AgentSection({
           </Empty>
         ) : (
           <>
+            {evidenceBackedRuns > 0 ? (
+              <p className="mb-3 text-sm text-muted">
+                {countOf(evidenceBackedRuns, "run")} with client-reported evidence in saved history.
+              </p>
+            ) : null}
             <ul className="divide-y divide-line/20">
               {recentRuns.items.map((run) => {
                 const outcome = runOutcome(run);
@@ -178,6 +184,7 @@ export function AgentSection({
                   >
                     <p className="min-w-0 break-words text-sm leading-relaxed text-ink">
                       <bdi>{run.goal}</bdi>
+                      {hasRecordedEvidence(run) ? <span className="ml-2 text-xs text-muted">Client-reported evidence</span> : null}
                     </p>
                     <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 md:contents">
                       <p className="font-mono text-[11px] text-muted">
