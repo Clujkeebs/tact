@@ -24,6 +24,21 @@ for (const [dir, pkg] of Object.entries(packages)) {
     const offset = text.indexOf(name === "pg-types" ? "The MIT License" : "## License");
     if (offset < 0) throw Error(label);
     add(label + " / README.md", text.slice(offset));
+  } else if (name === "boolbase" || name === "tr46") {
+    const source = name === "boolbase"
+      ? "fb55/boolbase/blob/be0bcd8a4e917a0a5895e95b523fbbed05a64871/LICENSE"
+      : "Sebmaster/tr46.js/blob/3a6f29721e7063b9ffd421e461a54beae6170001/LICENSE.md";
+    add(label + " / later upstream notice for matching code\nhttps://github.com/" + source,
+      read(`scripts/notices/${name}-${version}.txt`));
+    if (name === "tr46") {
+      add("tr46 mappingTable.json / converted Unicode IDNA data, https://www.unicode.org/Public/idna/8.0.0/IdnaMappingTable.txt",
+        "Copyright (c) 1991-2015 Unicode, Inc.\nCurrent notice from https://www.unicode.org/license.txt\n\n" +
+        read("scripts/notices/unicode-v3.txt"));
+    }
+  } else if (name === "client-only" && version === "0.0.1") {
+    add(label, "The package declares MIT and includes no copyright line or license file. " +
+      "Its files match the Next.js 16.4.6 copy. See the separate React and Next.js MIT notices in this file. " +
+      "Package-specific attribution remains unconfirmed.");
   } else if (name === "undici-types") {
     add(label, read(`scripts/notices/undici-types-${version}.txt`));
   } else if (name.startsWith("@next/")) {
@@ -31,7 +46,7 @@ for (const [dir, pkg] of Object.entries(packages)) {
   } else if (name.startsWith("@img/sharp-libvips-")) {
     add(label + " / native library inventory only", read(dir + "/README.md") + "\n" + read(dir + "/versions.json"));
   } else {
-    add(label, "Metadata only. No separate license text in the package root. Review before redistribution.");
+    throw Error(`Review missing notice for ${label}`);
   }
 }
 

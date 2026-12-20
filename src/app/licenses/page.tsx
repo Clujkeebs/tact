@@ -26,14 +26,18 @@ export default function LicensesPage() {
             <p>The file covers installed non-development packages from a Linux x64 lockfile install, including server code,
               available Next.js bundled notices and the existing credits for skills condensed into Tact’s format.
               Individual imported skills also identify their source.</p>
-            <p>Coverage depends on the build. The packages boolbase, client-only and tr46 have metadata only.
+            <p>The file includes upstream notices for boolbase and tr46 and a separate Unicode data notice.
+              The client-only package declares MIT but supplies no copyright line. Its attribution remains unconfirmed.
               Check native library terms and source obligations separately before distributing binaries.
-              The inventory does not identify every file sent to a browser.</p>
+              Read the <a className="link-underline" href={`${repo}/docs/distribution-review.md`}>build and asset review</a>
+              {" "}for scope and open questions.</p>
             <h2>Fonts</h2>
-            <p>Each local font family includes its copyright and SIL Open Font License 1.1.</p>
+            <p>Each of the three site font families includes its copyright and SIL Open Font License 1.1.</p>
             <ul>{fonts.map(([name, id]) => (
               <li key={id}><a className="link-underline" href={`/fonts/licenses/${id}-OFL.txt`}>{name}</a></li>
             ))}</ul>
+            <p>The logo and creative tools also use subsets of 63 font families converted to drawing paths.
+              Read the <a className="link-underline" href="/glyph-notices.txt">glyph sources, credits and licenses</a>.</p>
             <h2>Optional animation tools</h2>
             <p>The <Link className="link-underline" href="/skills?category=motion">motion guide</Link> uses CSS.
               Its library suggestions are external references. No rights to third-party components or animation assets
