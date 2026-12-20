@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { parseConsentCookie } from "@/lib/analytics";
 import { rememberConsent } from "@/lib/analytics/client";
+import { GA4_ID } from "@/lib/ga4-config";
 import { X_PIXEL_ENABLED } from "@/lib/x-pixel-config";
 
 const REOPEN_EVENT = "tact:consent-settings";
@@ -18,7 +19,8 @@ function subscribeToConsent(onChange: () => void): () => void {
 }
 
 function hasNoChoice(): boolean {
-  return parseConsentCookie(document.cookie) === null;
+  const choice = parseConsentCookie(document.cookie);
+  return choice === null || (!!GA4_ID && (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl !== true && choice === "granted" && !document.cookie.split(/;\s*/).includes(`tact_ga4_consent=${GA4_ID}`));
 }
 
 /**
@@ -50,6 +52,13 @@ export function AnalyticsConsent() {
     const saved = await rememberConsent(granted);
     setSaving(false);
     if (saved) {
+      if (GA4_ID) {
+        const gpc = (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true;
+        const secure = window.location.protocol === "https:" ? "; Secure" : "";
+        const allowGoogle = granted && !gpc;
+        document.cookie = `tact_ga4_consent=${allowGoogle ? GA4_ID : ""}; Path=/; Max-Age=${allowGoogle ? 15552000 : 0}; SameSite=Lax${secure}`;
+        window.dispatchEvent(new Event("tact:consent-changed"));
+      }
       setDismissed(true);
       setReopened(false);
     } else {
@@ -70,7 +79,7 @@ export function AnalyticsConsent() {
             <div className="min-w-0 flex-1 sm:max-w-3xl">
               <p className="text-xs leading-relaxed text-ink sm:text-sm">
                 <span className="sm:hidden">
-                  Analytics? Four events, only with your OK.{" "}
+                  {GA4_ID ? "Allow product analytics and Google Analytics?" : "Analytics? Four events, only with your OK."}{" "}
                   <Link href="/privacy" className="text-ink link-underline">
                     Details
                   </Link>
@@ -80,8 +89,8 @@ export function AnalyticsConsent() {
                   Four product events (signup, first API call, upgrade click, upgrade success), only if you allow it.{" "}
                   {X_PIXEL_ENABLED
                     ? "Allowing also loads the X (Twitter) ads pixel so we can measure our X ads; declining loads nothing."
-                    : "No third-party trackers or ad pixels."}{" "}
-                  Tact works the same either way. Details in the{" "}
+                    : GA4_ID ? "" : "No third-party trackers or ad pixels."}{" "}
+                  {GA4_ID ? "Allowing also lets Google Analytics measure views of a few public pages." : ""} Tact works the same either way. Details in the{" "}
                   <Link href="/privacy" className="text-ink link-underline">
                     privacy page
                   </Link>
