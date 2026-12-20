@@ -105,3 +105,23 @@ describe("reference boundaries", () => {
     }
   });
 });
+
+describe("selected design export quality", () => {
+  it("gives each direction distinct, observable implementation checks", async () => {
+    const { designMarkdown, directionsFor } = await import("../src/lib/prompts/design-directions");
+    const [editorial, index, cinema] = directionsFor("software").map(direction => designMarkdown("Project", direction, []));
+    expect(editorial).toContain("5:7 split");
+    expect(editorial).toContain("stack copy and its CTA before the image");
+    expect(index).toContain("expand content directly below its selected row");
+    expect(index).toContain("identifiable without color alone");
+    expect(cinema).toContain("brightest area under the scrim");
+    expect(cinema).toContain("failed image load");
+    const { buildBrief } = await import("../src/lib/prompts/design-directions");
+    expect(buildBrief("Project", directionsFor("software")[1], [])).toContain("expand content directly below its selected row");
+    for (const spec of [editorial, index, cinema]) {
+      expect(spec).toContain("4.5:1 contrast");
+      expect(spec).toContain("no horizontal overflow");
+    }
+    expect(new Set([editorial, index, cinema].map(spec => spec.match(/Use a .*? type scale/)?.[0])).size).toBe(3);
+  });
+});
