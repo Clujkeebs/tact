@@ -9,7 +9,7 @@ import { readInventory, syncSetup } from "../src/lib/agent/inventory";
 import { readAccountSkillStats, readSkillStats } from "../src/lib/agent/learning";
 import { learnLesson, readMemories, remember } from "../src/lib/agent/memory";
 import { nextStep } from "../src/lib/agent/mission";
-import { finishRun, limitedRun, listRuns, runRecord, startRun } from "../src/lib/agent/run";
+import { evidenceBackedRunCount, finishRun, limitedRun, listRuns, runRecord, startRun } from "../src/lib/agent/run";
 import { listUserSkills, saveSkill } from "../src/lib/agent/user-skills";
 import { createTactMcpServer } from "../src/lib/mcp/server";
 import { resetRateLimits } from "../src/lib/ratelimit";
@@ -519,7 +519,7 @@ describe("finish", () => {
     expect((await readSkillStats(s))["debug.cause-first"]).toEqual({ wins: 1, losses: 0 });
 
     const [entry] = await listRuns(s, "u1");
-    expect(entry).toMatchObject({ id: run.run_id, outcome: "done", finished_at: NOW.toISOString(), summary: "The webhook now verifies the raw body", skills: ["debug.cause-first", "not.a.skill"] });
+    expect(entry).toMatchObject({ id: run.run_id, outcome: "done", finished_at: NOW.toISOString(), evidence_reported: true, summary: "The webhook now verifies the raw body", skills: ["debug.cause-first", "not.a.skill"] });
 
     // The same call again, and a call that now claims another outcome: nothing is counted twice or rewritten.
     const again = await finishRun(s, "u1", "pro", input, options);
@@ -536,6 +536,7 @@ describe("finish", () => {
     expect((await readAccountSkillStats(s, "u1"))["debug.cause-first"]).toEqual({ wins: 1, losses: 0 });
     expect(await readMemories(s, "u1")).toEqual([]);
     expect(await listRuns(s, "u1")).toHaveLength(1);
+    expect(evidenceBackedRunCount(await listRuns(s, "u1"))).toBe(1);
   });
 
   it("does not count a win the evidence contradicts", async () => {
@@ -568,6 +569,7 @@ describe("finish", () => {
     );
     expect(await finish({ evidence: { proof: "ok" } })).toMatchObject({ verified: false, skills: { as: "none" } });
     expect((await readAccountSkillStats(s, "u1"))["debug.reproduce"]).toEqual({ wins: 2, losses: 4 });
+    expect(evidenceBackedRunCount(await listRuns(s, "u1"))).toBe(2);
   });
 
   it("counts only the skills the agent says it followed", async () => {
