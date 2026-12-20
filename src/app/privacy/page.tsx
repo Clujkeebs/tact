@@ -1,3 +1,4 @@
+import { GA4_ID } from "@/lib/ga4-config";
 import { X_PIXEL_ENABLED } from "@/lib/x-pixel-config";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -51,6 +52,10 @@ const COOKIES = [
     life: "30 days",
     kind: "Functional",
   },
+  ...(GA4_ID ? [
+    { name: "tact_ga4_consent", purpose: "Remembers your current Google Analytics choice.", life: "180 days", kind: "Preference" },
+    { name: "_ga, _ga_*", purpose: "Google Analytics distinguishes browser visits and sessions.", life: "Up to 2 years", kind: "Measurement" },
+  ] : []),
   ...(X_PIXEL_ENABLED ? [X_PIXEL_COOKIE] : []),
 ];
 
@@ -129,7 +134,7 @@ export default function PrivacyPage() {
                 keep (memories, its setup, the run log and saved skills) is private to your account, kept for a year
                 after the last change and deleted with the account. A problem your agent fixed is shared, scrubbed
                 and without your account, so other users&apos; agents avoid it too; you can turn that off. Analytics is
-                four product events, first-party, and off until you allow it.
+                four first-party product events{GA4_ID ? " plus optional Google Analytics page views" : ""}, and off until you allow it.
               </p>
               <p className="mt-4 text-sm text-muted">Effective 16 December 2026</p>
             </div>
@@ -300,7 +305,7 @@ export default function PrivacyPage() {
               We set up to four first-party cookies, one of them only if you open a referral link. The campaign cookie exists only after you allow analytics.
               {X_PIXEL_ENABLED
                 ? " If you allow analytics, we also load the X (Twitter) ads pixel, which sets X's own advertising cookies (listed below) and tells X when you sign up or upgrade so we can measure our X ads. Declining loads nothing from X."
-                : " There are no third-party, cross-site or advertising cookies, and no cookie from another domain."}
+                : GA4_ID ? "" : " There are no third-party, cross-site or advertising cookies, and no cookie from another domain."}
             </p>
             <div
               role="region"
@@ -365,6 +370,21 @@ export default function PrivacyPage() {
               events off from that point; it does not delete events already recorded.
             </p>
 
+            {GA4_ID ? (
+              <>
+                <h2>Optional Google Analytics</h2>
+                <p>
+                  With your current opt-in, Google measures views of the home, docs, prompts, pricing and sign-in pages.
+                  Google receives the public page pathname, browser and device information, and uses first-party identifiers
+                  to distinguish visits. We do not send query strings, page fragments, account IDs, sign-in details, API
+                  keys, prompts or dashboard paths. Google Ads features are disabled for this measurement.
+                </p>
+                <p>
+                  We do not load this tag when you decline or enable Global Privacy Control. You can stop future
+                  measurement in Cookie settings. See <a className="link-underline" href="https://policies.google.com/technologies/partner-sites">how Google uses this information</a>.
+                </p>
+              </>
+            ) : null}
             <h2>Processors</h2>
             <ul>
               <li>
