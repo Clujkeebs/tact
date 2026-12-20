@@ -108,21 +108,42 @@ export function buildBrief(brief: string, d: Direction, sources: readonly Source
     brief, `${d.name} — ${d.premise}`, d.layout, d.type,
     `Background, text and accent — ${d.palette.join(", ")}. Use the background color on accent buttons.`,
     d.navigation, d.motion,
-    "Honor reduced motion. Test mobile and desktop layouts, contrast, focus and the primary action.",
+    "At 375px and 1440px, verify reduced motion, keyboard, contrast and the primary action.",
+    executionChecks[d.id][1],
     sources.length ? [sourceBrief(sources, true), SOURCE_RULE].join("\n") : "Use no external references.",
   ].join("\n");
 }
 
+const executionChecks: Record<Direction["id"], readonly [string, string, string]> = {
+  folio: [
+    "Use a 16/20/28/40/64px type scale with an 8px spacing grid and 64–96px section gaps.",
+    "At 1440px, keep the hero’s copy and image near a 5:7 split; at 375px, stack copy and its CTA before the image.",
+    "Use a caption to explain the image. If no approved image supports the story, use an honest text-led fallback instead of decorative stock.",
+  ],
+  index: [
+    "Use a 16/18/24/36/52px type scale with an 8px spacing grid and 40–72px section gaps.",
+    "At 1440px, show a scannable index beside its preview; at 375px, expand content directly below its selected row.",
+    "On keyboard navigation, the selected row must be identifiable without color alone; switching rows must not resize or shift the desktop preview.",
+  ],
+  scene: [
+    "Use a 16/20/32/56/76px type scale with an 8px spacing grid and 72–112px section gaps.",
+    "At 375px and 1440px, crop the scene so the subject, headline and CTA are visible together; test text over the brightest area under the scrim.",
+    "Reserve the hero’s space and keep the same headline and CTA with reduced motion or a failed image load.",
+  ],
+};
+const sharedVisualChecks = "Check no horizontal overflow at 375px and 1440px. Verify keyboard reachability and visible focus, 4.5:1 contrast for normal text and 3:1 for large text, and that the primary action reaches its intended destination. Use real copy and approved assets.";
+
 export function designMarkdown(brief: string, direction: Direction, sources: readonly Source[]) {
   const [paper, ink, accent] = direction.palette;
+  const [scale, layoutCheck, stressCheck] = executionChecks[direction.id];
   return [
     `# ${direction.name} — ${direction.premise}`, brief, "## Layout", direction.layout, direction.tradeoff,
     "## Visual system",
-    `- Background ${paper}\n- Text ${ink}\n- Accent ${accent} with ${paper} labels\n- Type — ${direction.type}\n- Scale — 16px body, 1.55 line height, fluid 36–76px display\n- Spacing — 8px base, 24px gutters, 64–112px sections`,
+    `- Background ${paper}\n- Text ${ink}\n- Accent ${accent} with ${paper} labels\n- Type — ${direction.type}\n- ${scale}`,
     "## Navigation and action", direction.navigation, "## Motion", direction.motion,
     "Honor reduced motion by showing the final state immediately. All content must work without animation.",
     "## Acceptance checks",
-    "Test at 375px and 1440px. Verify keyboard navigation, visible focus, contrast over images and the primary action. Use real project copy and approved assets.",
+    [layoutCheck, stressCheck, sharedVisualChecks].map((check) => `- ${check}`).join("\n"),
     ...(sources.length ? ["## Reference starting points", sourceBrief(sources), SOURCE_RULE] : ["Use no external references."]),
   ].join("\n\n") + "\n";
 }
