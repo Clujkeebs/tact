@@ -44,14 +44,22 @@ it("rebuilds GitLab pages and checks size via HEAD before raw reads", async () =
   expect(denied.result.status).toBe("paused");
 });
 
-it("ignores Bitbucket continuation URLs and bounds the page window", async () => {
-  const page = () => Response.json({ next: "https://untrusted.example/" , values: [] });
+it("reports only the first Bitbucket page without guessing or echoing opaque continuations", async () => {
   const bb = { ...source, provider: "bitbucket" };
-  const paused = await inspect({ ...bb, select: [] }, [page(), page()]);
-  expect(paused.calls).toHaveLength(2);
-  expect(paused.result.nextPage).toBe(3);
-  const { calls, result } = await inspect(bb, [page(), Response.json({ values: [{ ...file, type: "commit_file" }] }), new Response("test")]);
-  expect(calls[1][0]).toBe("https://api.bitbucket.org/2.0/repositories/sample/project/src/" + ref + "/src/?pagelen=20&page=2");
+  const base = "https://api.bitbucket.org/2.0/repositories/sample/project/src/" + ref + "/src/";
+  const values = [{ ...file, type: "commit_file" }];
+  for (const next of [base + "?cursor=opaque-marker", "https://untrusted.example/opaque-marker"]) {
+    const paused = await inspect(bb, [Response.json({ next, values })]);
+    expect(paused.calls).toHaveLength(1);
+    expect(paused.calls[0][0]).toBe(base + "?pagelen=20");
+    expect(paused.code).toBe(1);
+    expect(paused.result).toMatchObject({ status: "paused", reason: "partial_first_page", nextPage: null,
+      matches: [{ name: "card.ts", bytes: 4 }], files: [], receipt: { calls: 1, rows: 1, files: 0 } });
+    expect(JSON.stringify(paused.result)).not.toContain("opaque-marker");
+  }
+  expect((await inspect({ ...bb, page: 2 }, [])).calls).toHaveLength(0);
+  const { calls, result } = await inspect(bb, [Response.json({ values }), new Response("test")]);
+  expect(calls[1][0]).toBe(base + "card.ts");
   expect(result.files[0].text).toBe("test");
 });
 

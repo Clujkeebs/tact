@@ -25,7 +25,7 @@ function routes({ provider, repo, ref, directory }) {
   }
   if (provider !== "bitbucket") stop();
   const base = "https://api.bitbucket.org/2.0/repositories/" + repo + "/src/" + ref + "/";
-  return { list: page => base + directory + "/?pagelen=20&page=" + page, raw: path => base + path };
+  return { list: () => base + directory + "/?pagelen=20", raw: path => base + path };
 }
 
 export async function inspectRepo(input, fetcher = fetch, clock = () => performance.now()) {
@@ -81,7 +81,7 @@ export async function inspectRepo(input, fetcher = fetch, clock = () => performa
         !segment(query) || query.length < 3 || !Array.isArray(select) || select.length > limits.files ||
         !select.every(name => segment(name) && name.toLowerCase().includes(query.toLowerCase()) &&
           /\.(md|txt|ts|tsx|js|jsx|py|rs|go|css|html)$/i.test(name)) ||
-        !Number.isSafeInteger(page) || page < 1 || page > 1000 || (provider === "github" && page !== 1)) stop();
+        !Number.isSafeInteger(page) || page < 1 || page > 1000 || (provider !== "gitlab" && page !== 1)) stop();
     nextPage = page;
     const targets = new Set(select);
     for (let i = 0; i < 2 && nextPage; i++) {
@@ -97,8 +97,13 @@ export async function inspectRepo(input, fetcher = fetch, clock = () => performa
           ? item.type === "blob" && /^100(644|755)$/.test(item.mode) : item.type === "commit_file" && !item.attributes?.length;
         if (file) matches.push({ name, bytes: provider !== "gitlab" && Number.isSafeInteger(item.size) ? item.size : null });
       }
-      const more = provider === "gitlab" ? (headers.has("x-next-page") ? !!headers.get("x-next-page") : rows.length === 20)
-        : provider === "bitbucket" && !!data.next;
+      // Bitbucket continuations are opaque. Never synthesize page numbers,
+      // follow the supplied URL, or fetch files against an incomplete listing.
+      if (provider === "bitbucket" && data.next) {
+        return { status: "paused", reason: "partial_first_page", nextPage: null, matches, files, receipt: receipt(),
+          next: "Only the first Bitbucket page was searched. No files read. Stop and ask for a narrower directory." };
+      }
+      const more = provider === "gitlab" && (headers.has("x-next-page") ? !!headers.get("x-next-page") : rows.length === 20);
       nextPage = more ? nextPage + 1 : null;
       if (targets.size && [...targets].every(name => matches.some(m => m.name === name))) break;
     }

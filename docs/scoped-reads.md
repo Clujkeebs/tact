@@ -43,9 +43,11 @@ Search is a literal case-insensitive filename match within one named directory,
 never recursive. No file content is requested by default. After reviewing
 matches, approve an exact selection by including e.g. `"select":["card.ts"]`.
 Only small text and source file types are allowed. GitHub Contents uses one
-directory listing. GitLab uses tree pages and file metadata HEAD. Bitbucket
-uses source directory pages. For paged listings resume with the returned
-numeric page only after scope and revision checks. Provider URLs are ignored.
+directory listing. GitLab uses tree pages and file metadata HEAD. Only GitLab
+accepts a numeric page after scope and revision checks. Bitbucket searches
+just the first directory page. An [opaque continuation](https://developer.atlassian.com/cloud/bitbucket/rest/intro/#pagination)
+returns partial_first_page with first-page metadata only. No continuation
+is followed or echoed, and no content is fetched. Narrow the directory.
 
 Each invocation allows 8 seconds, 6 requests, 2 metadata pages, 40 directory
 entries, 2 files of at most 8 KiB each and 64 KiB of accepted decoded response
