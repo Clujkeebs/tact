@@ -1220,7 +1220,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   ]);
 
   // Every request is read into a contract first: project, kind, modes and the number that says it worked.
-  const site = !input.kind || input.kind === "build" ? siteContext(request, input.project, input.context, allMemories) : undefined;
+  const delivery = deliveryFor(request, input.delivery);
+  const site = !input.kind || input.kind === "build" ? siteContext(request, input.project, input.context, allMemories, delivery) : undefined;
   const memories = site?.selected ?? allMemories;
   const savedJobs = site ? [] : allJobs;
   const contract = intake(request, {
@@ -1228,7 +1229,6 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     runs: site ? runs.filter(run => run.scope === site.scope) : runs, now,
   });
   const scope = contract.project;
-  const delivery = deliveryFor(request, input.delivery);
   if (delivery?.corrects && !runs.some(row => row.scope === scope && row.id === delivery.corrects && !row.id.startsWith(SNAPSHOT_PREFIX) && !row.superseded_by)) {
     throw new ValidationError("No current prior run in this project.", null);
   }
@@ -1673,6 +1673,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     }
     result.brief = "Follow delivery over superseded decisions and defaults. Preserve permissions. References inform only, separate work stays separate. " + result.brief;
     result.done_when = [...result.done_when, "Check the actual artifact for its intended audience through delivery.entry in delivery.environment. Report missing or unapproved assets. No public placeholders without exact surface approval."];
+    if (delivery.site_goal === "service_intake") result.done_when.push(
+      "Use synthetic data only. Report backend_result and distinct service_result observations for visitor submission, fresh-session persistence, owner read and outsider denial. Check each advertised capability against approved project sources and reject invented claims. Get separate UI and content verdicts from another reviewer on this run_id. Use role aliases only.",
+    );
     result.next = "Use finish.evidence.acceptance with revision = run_id and observed results. Separate visual, functional, backend, integration and environment checks. Report gaps as partial. Ask only for one indispensable owner action.";
     result.ask_first = result.ask_first.slice(0, 1);
   }

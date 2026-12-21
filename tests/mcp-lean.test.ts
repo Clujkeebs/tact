@@ -1164,3 +1164,63 @@ it("keeps creative discovery scoped, consented, bounded and separate from skill 
     expect(await store.countBillableUsage(mine.userId, PERIOD)).toBe(0);
   } finally { await mine.close(); }
 });
+
+describe("service website outcomes", () => {
+  const site = { artifact: "website", audience: "workshop buyers", entry: "contact page", environment: "staging", asset: "none" };
+  const pass = (observed: string) => ({ passed: true, observed });
+  const staticProof = { ...site, visual_result: pass("Checked layout on mobile"), environment_result: pass("Opened the staging address"),
+    functional_result: pass("Mail link opens the intended draft"), entry_result: pass("Opened contact from navigation") };
+  const request = "Build a full-stack service website for a workshop with saved inquiries.";
+  it("rejects a mail link and green layout tests for backed intake", async () => {
+    const store = await freshStore();
+    const session = await connect(store, { lean: true });
+    try {
+      const start = (await session.call("start", { request, delivery: { ...site, integration: "none" } })).body;
+      const finish = (await session.call("finish", { run: start.run, outcome: "done", summary: "All navigation checked",
+        evidence: { tests: "passed", acceptance: { ...staticProof, revision: start.run_id } } })).body;
+      expect(finish.outcome).toBe("partial");
+      expect(finish.readiness.gaps).toContain("server handling");
+      expect((await listRuns(store, session.userId))[0].evidence_reported).toBeUndefined();
+    } finally { await session.close(); }
+  });
+  it("keeps a static contact page lightweight and asks once for a material choice", async () => {
+    const session = await connect(await freshStore(), { lean: true });
+    try {
+      const choice = (await session.call("start", { request: "Build a website for workshops with an email link or saved inquiries." })).body;
+      expect(choice.delivery).toBeUndefined();
+      expect(choice.ask_first).toEqual(["Should visitors open an email draft or save an inquiry for private owner review?"]);
+      const start = (await session.call("start", { request: "Build a static contact page with email only",
+        delivery: { ...site, site_goal: "static_contact", integration: "none" } })).body;
+      const finish = (await session.call("finish", { run: start.run, outcome: "done", summary: "Checked the contact link",
+        evidence: { tests: "passed", acceptance: { ...staticProof, revision: start.run_id } } })).body;
+      expect(finish.outcome).toBe("done");
+      expect(finish.readiness.gaps).toEqual([]);
+    } finally { await session.close(); }
+  });
+  it("accepts a reviewed working preview without retaining the observations", async () => {
+    const store = await freshStore();
+    const session = await connect(store, { lean: true });
+    try {
+      const start = (await session.call("start", { request })).body;
+      expect(start.delivery).toMatchObject({ site_goal: "service_intake", environment: "preview" });
+      expect(start.done_when.join(" ")).toContain("fresh-session");
+      const revision = start.run_id;
+      const finish = (await session.call("finish", { run: start.run, outcome: "done", summary: "Checked the preview",
+        evidence: { tests: "passed", acceptance: {
+          artifact: "website", audience: start.delivery.audience, entry: "inquiry form", environment: "preview", asset: "none", revision,
+          visual_result: pass("Read the form at mobile width"), environment_result: pass("Opened the private preview"),
+          functional_result: pass("Empty request showed field errors"), entry_result: pass("Reached form via navigation"),
+          backend_result: pass("Handler wrote a synthetic record"), service_result: {
+            submitted: pass("Visitor saw a confirmation after submitting"), fresh_session: pass("Found test-row-42 after a fresh login"),
+            owner_read: pass("Owner could open the saved entry"), outsider_denied: pass("Unrelated account received 403"),
+            claims_checked: pass("Matched published scope to the approved sample"),
+            projects: [{ capability: "Teaching", source: "Sample workshop syllabus", basis: "owner_confirmed", result: pass("Verified the lesson outline") }],
+            review: { author: "builder", reviewer: "critic", revision, ui: pass("Focus reaches submit in order"), content: pass("Course outline supports the advertised lesson") },
+          },
+        } } })).body;
+      expect(finish.outcome).toBe("done");
+      expect(finish.readiness.publish_authorized).toBe(false);
+      expect(JSON.stringify(await listRuns(store, session.userId))).not.toMatch(/test-row-42|Sample workshop syllabus|critic/);
+    } finally { await session.close(); }
+  });
+});

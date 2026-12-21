@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { alias, separateReviewer } from "./reviewer";
 import { cleanText } from "./memory";
 
 const label = z.string().max(100).overwrite(cleanText).min(2);
@@ -11,6 +12,8 @@ const role = z.enum(["requirement", "reference", "separate"]);
 export const Intent = z.strictObject({
   ...identity,
   sources: z.array(z.strictObject({ name: label, role })).max(6).default([]),
+  site_goal: z.enum(["static_contact", "service_intake"]).optional(),
+  capabilities: z.array(label).max(8).optional().describe("Public service labels requiring project proof for service_intake."),
   asset: media,
   surface: label.optional(),
   placeholder_approved_for: label.optional().describe("Only the exact surface explicitly approved by the user for temporary content."),
@@ -29,23 +32,80 @@ export const Acceptance = z.strictObject({
   visual_result: observation.optional(),
   functional_result: observation.optional(),
   backend_result: observation.optional(),
+  service_result: z.strictObject({
+    submitted: observation.optional(),
+    fresh_session: observation.optional(),
+    owner_read: observation.optional(),
+    outsider_denied: observation.optional(),
+    claims_checked: observation.optional().describe("Check all public claims for invented or unsupported proof."),
+    projects: z.array(z.strictObject({
+      capability: label, basis: z.enum(["public_work", "owner_confirmed", "unverified", "fictional"]),
+      source: label, result: observation,
+    })).max(8).optional(),
+    review: z.strictObject({
+      author: alias, reviewer: alias, revision: z.string().max(16),
+      ui: observation.optional(), content: observation.optional(),
+    }).optional(),
+  }).optional(),
   integration_result: observation.optional(),
   environment_result: observation.optional(),
   owner_blocker: z.enum(["asset_access", "asset_approval"]).optional().describe("Only when no independently authorized solution remains."),
 });
 type Proof = z.output<typeof Acceptance>;
 
+export const intakeChoice = /\b(?:e-?mail|mailto|mail link)\b[^.?!]{0,50}\bor\b[^.?!]{0,40}\b(?:sav\w*|stor\w*|persist\w*|back[ -]?end)\b/i;
+
 export function deliveryFor(request: string, intent?: Delivery): Delivery | undefined {
-  if (intent) return intent;
   if (!/\b(build|make|create|ship|launch|deliver|fix|redesign)\b/i.test(request) ||
-      !/\b(storefront|online store|e-?commerce (?:site|website|store))\b/i.test(request) ||
-      /^(?:how|why|what|explain|rewrite|translate)\b/i.test(request)) return;
+      /^(?:how|why|what|explain|rewrite|translate)\b/i.test(request.trim())) return intent;
+  if (!/\b(storefront|online store|e-?commerce (?:site|website|store))\b/i.test(request)) {
+    if (intent && intent.artifact !== "website") return intent;
+    if (/^(?:plan|outline|describe|compare|brainstorm)\b|\bplan only\b/i.test(request.trim())) return intent;
+    const website = /\b(website|site|portfolio|contact page|landing page)\b/i.test(request);
+    const backed = /\b(?:full[ -]?stack|server[ -]backed|back[ -]?end)\b/i.test(request);
+    const sales = /\b(?:services?|portfolio|client[ -]acquisition|lead[ -](?:generation|capture)|intake|inquiries|enquiries)\b/i.test(request);
+    const saves = /\b(?:save[ds]?|stor(?:e[ds]?|ing)|persist(?:ent|ed|s)?)\s+(?:(?:client|contact|form|customer|new)\s+)?(?:inquiries|enquiries|leads|submissions|requests|intake)\b/i.test(request);
+    if ((!website && !intent && !/\bintake\b/i.test(request)) || !(saves || (backed && sales)) ||
+        intakeChoice.test(request) || /\b(?:no|without|not|avoid|skip|never|do not) (?:a |any )?(?:back[ -]?end|full[ -]?stack|sav\w*|stor\w*|persist\w*)\b|\bbackend (?:is )?not required\b/i.test(request)) return intent;
+    if (intent) return { ...intent, site_goal: "service_intake" };
+    return {
+      artifact: "website", site_goal: "service_intake", audience: "prospective clients", entry: "inquiry form",
+      environment: /\b(?:private )?preview\b/i.test(request) ? "preview" :
+        /\b(staging|production[ -]like)\b/i.test(request) ? "staging" :
+        /\b(production|go live|launch)\b/i.test(request) ? "production" : "preview",
+      asset: "none", visual: true, integration: "none", sources: [],
+    };
+  }
+  if (intent) return intent;
   return {
     artifact: "storefront", audience: "shoppers", entry: "storefront", surface: "product display",
     environment: /\b(production|go live|launch)\b/i.test(request) ? "production" : /\bstaging\b/i.test(request) ? "staging" : "preview",
     asset: "product_photos", visual: true, integration: "required",
     sources: /\bshot list\b/i.test(request) ? [{ name: "shot list", role: "separate" }] : [],
   };
+}
+
+function assessIntake(intent: Delivery, revision: string, proof: Proof | undefined, gaps: Set<string>) {
+  const service = proof?.service_result;
+  const review = service?.review;
+  const seen = new Set<string>();
+  function check(name: string, receipt?: z.output<typeof observation>) {
+    const detail = receipt?.observed.toLowerCase().replace(/\s+/g, " ").trim();
+    if (!receipt?.passed || !detail || seen.has(detail)) gaps.add(name);
+    else seen.add(detail);
+  }
+  check("visitor submission", service?.submitted);
+  check("server handling", proof?.backend_result);
+  check("fresh session readback", service?.fresh_session);
+  check("owner read", service?.owner_read);
+  check("non-owner denied", service?.outsider_denied);
+  check("supported claims", service?.claims_checked);
+  const projects = service?.projects ?? [];
+  if (!projects.length || projects.some(p => !p.result.passed || !["owner_confirmed", "public_work"].includes(p.basis)) ||
+      intent.capabilities?.some(name => !projects.some(p => p.capability === name))) gaps.add("project coverage");
+  if (!review || !separateReviewer(review) || review.revision !== revision) gaps.add("second reviewer on current revision");
+  check("UI verdict", review?.ui);
+  check("content verdict", review?.content);
 }
 
 export function assess(intent: Delivery, revision: string, proof: Proof | undefined, genericPass: boolean) {
@@ -70,6 +130,7 @@ export function assess(intent: Delivery, revision: string, proof: Proof | undefi
   if ((!approved && proof?.asset !== intent.asset) || (intent.surface && proof?.surface !== intent.surface)) gaps.add("approved asset");
   if ((intent.visual || intent.asset !== "none" || temporary || ["storefront", "website"].includes(intent.artifact)) &&
       !proof?.visual_result?.passed) gaps.add("visual check");
+  if (intent.site_goal === "service_intake") assessIntake(intent, revision, proof, gaps);
   if (intent.artifact === "storefront" && !proof?.backend_result?.passed) gaps.add("storefront backend");
   if (intent.integration === "required" && !proof?.integration_result?.passed) gaps.add("integration");
   const owner = gaps.has("approved asset") ? proof?.owner_blocker : undefined;
