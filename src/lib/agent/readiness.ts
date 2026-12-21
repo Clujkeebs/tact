@@ -1,3 +1,4 @@
+import { Step, StepResult, reviewStep } from "./step-review";
 import { z } from "zod";
 import { alias, separateReviewer } from "./reviewer";
 import { cleanText } from "./memory";
@@ -12,6 +13,7 @@ const role = z.enum(["requirement", "reference", "separate"]);
 export const Intent = z.strictObject({
   ...identity,
   sources: z.array(z.strictObject({ name: label, role, inspect: z.boolean().optional().describe("Require a comparison observation on a reference, without copying it.") })).max(6).default([]),
+  step: Step.optional().describe("Before a large change, pin scope, exclusions, rough size, read limits and the original acceptance check. Use non-sensitive labels."),
   motion: z.enum(["ui-motion", "explainer", "spatial"]).optional(),
   site_goal: z.enum(["static_contact", "service_intake"]).optional(),
   capabilities: z.array(label).max(8).optional().describe("Public service labels requiring project proof for service_intake."),
@@ -33,6 +35,7 @@ export const Acceptance = z.strictObject({
   visual_result: observation.optional(),
   functional_result: observation.optional(),
   backend_result: observation.optional(),
+  step_result: StepResult.optional().describe("Repeat the original check. Report whether it was unchanged, its result and cumulative reads."),
   motion_result: z.strictObject({
     playback: observation.optional(), reduced_motion: observation.optional(), fallback: observation.optional(), mobile_budget: observation.optional(),
     phone: observation.optional(), tablet: observation.optional(),
@@ -133,8 +136,9 @@ function assessIntake(intent: Delivery, revision: string, proof: Proof | undefin
   check("content verdict", review?.content);
 }
 
-export function assess(intent: Delivery, revision: string, proof: Proof | undefined, genericPass: boolean) {
+export function assess(intent: Delivery, revision: string, proof: Proof | undefined, genericPass: boolean, metrics: { name: string; before: number; after: number }[] = []) {
   const gaps = new Set<string>();
+  if (intent.step) for (const gap of reviewStep(intent.step, proof?.step_result, metrics)) gaps.add(gap);
   if (!genericPass) gaps.add("qualifying finish evidence");
   if (!proof?.entry_result?.passed) gaps.add("entry proof");
   if (!proof?.functional_result?.passed) gaps.add("functional check");

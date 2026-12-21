@@ -101,3 +101,45 @@ For a required visual comparison, include a source such as
 At finish report its name, role and result with the specific comparison.
 Missing or failed inspection leaves the delivery partial. An optional
 reference stays optional. Inspection confers no copying or publishing rights.
+
+## One reviewable change
+
+For a larger task, start with one step inside the existing delivery contract.
+Use short non-sensitive labels. For example, this optional `delivery.step`
+defines a synthetic export check.
+
+```json
+{
+  "change": "Trim one export",
+  "excluded": "Leave input and auth unchanged",
+  "size": "One formatter",
+  "check": "Same sample and reader",
+  "reads": {"max_reads": 2, "max_bytes": 500},
+  "metric": {"name": "bytes", "before": 800, "direction": "at_most", "target": 650}
+}
+```
+
+Before each permitted reference read, pass `reference_read` to `context_budget`
+alongside its usual size inputs. Set `limit` to step.reads, `used` to the
+cumulative reads and bytes for this step (include retries), and `next_bytes`
+to an enforceable upper bound. Begin at explicit zero only for a fresh step.
+Stop for a missing count, compaction signal or excess. Narrow scope before
+retrying. Use generic labels and counts only. Never supply session logs.
+The decision compares reported counts. It cannot authorize a read, observe
+external tools or enforce a limit outside Tact. Keep source caps in place.
+
+At finish include the original metric in metrics and this example shape in
+`evidence.acceptance.step_result` with the other required observations.
+
+```json
+{"check":"Same sample and reader","unchanged":true,"passed":true,
+ "observed":"Export measured 640 bytes in the original reader","used":{"reads":2,"bytes":480}}
+```
+
+A different test, baseline, missing usage or missed target keeps the step
+partial. Re-review the brief and use a new corrected revision for changed
+criteria. On failure, stop. Review checkpoint_draft and use save_checkpoint
+once if permitted. Load it by name for the same job only. For changed work
+start fresh, carrying only relevant constraints, verified results and open
+items. A draft is unsaved and the evidence is client-reported. No new demo,
+budget expansion, access, or delegation is authorized.

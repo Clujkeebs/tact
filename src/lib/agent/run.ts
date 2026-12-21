@@ -1693,6 +1693,10 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     }
     result.brief = "Follow delivery over superseded decisions and defaults. Preserve permissions. References inform only, separate work stays separate. " + result.brief;
     result.done_when = [...result.done_when, "Check the actual artifact for its intended audience through delivery.entry in delivery.environment. Report missing or unapproved assets. No public placeholders without exact surface approval."];
+    if (delivery.step) {
+      result.brief = "One reviewable change within delivery.step. Preflight each reference via context_budget.reference_read. Stop on failure or changed criteria. Re-review before a new revision. " + result.brief;
+      result.done_when.push("Report step_result for the unchanged check and any pinned metric via metrics. On failure stop, save one short checkpoint and rescope. No duplicate demos.");
+    }
     if (delivery.motion) {
       const focus = delivery.motion === "spatial" ? "Specify camera, lighting and target renderer before a small scene test."
         : delivery.motion === "explainer" ? "Storyboard one idea with readable labels and timed beats."
@@ -2004,7 +2008,7 @@ async function recordFinish(
     // On optimize work the before and after is the proof, when the number moved.
     (state.o === 1 && moved.length > 0);
   const readiness = known?.delivery && (input.outcome === "done" || input.outcome === "partial")
-    ? assess(known.delivery, state.id, evidence.acceptance, shown && !contradicted && (!known.optimize || !!(metrics.length || evidence.grade || evidence.verdict)))
+    ? assess(known.delivery, state.id, evidence.acceptance, shown && !contradicted && (!known.optimize || !!(metrics.length || evidence.grade || evidence.verdict)), metrics)
     : undefined;
   if (readiness && (input.left?.length || input.outcome === "partial")) {
     readiness.gaps.push("unresolved work");
@@ -2051,6 +2055,17 @@ async function recordFinish(
     throw new ApiError(503, "run_not_recorded", "The run could not be recorded just now and nothing was counted. Call finish again with the same run.", undefined, true);
   }
 
+  const step = known?.delivery?.step;
+  const checkpoint = step && !verified && ["failed", "partial"].includes(input.outcome) ? {
+    project: scope, name: "step-" + state.id, goal: step.change,
+    decisions: ["Excluded: " + step.excluded, "Original check: " + step.check,
+      `Budget: ${step.size}, ${step.reads.max_reads} reads, ${step.reads.max_bytes} bytes`,
+      ...(step.metric ? [`${step.metric.name} from ${step.metric.before} to ${step.metric.direction} ${step.metric.target}`] : []),
+      "Preserve permissions and limits. Re-review changed criteria."],
+    notes: "Observed: " + (evidence.acceptance?.step_result?.observed ?? "unverified") + "\nDead end: " +
+      (readiness?.gaps.join(", ") || "Step failed. No verified result."),
+    next: ["Review the failed check before a narrower attempt. Use a fresh brief for changed work. Do not repeat the demo."],
+  } : undefined;
   const counts: "win" | "loss" | "none" = verified ? "win" : unchecked ? "none" : input.outcome === "failed" || input.outcome === "done" ? "loss" : "none";
   let counted: string[] = [];
   if (counts !== "none" && reported.length > 0) {
@@ -2155,6 +2170,7 @@ async function recordFinish(
   return {
     recorded: true as const,
     ...(readiness ? { readiness } : {}),
+    ...(checkpoint ? { checkpoint_draft: checkpoint } : {}),
     ...(responseCheck ? { response_check: responseCheck } : {}),
     run_id: state.id,
     outcome: input.outcome,
@@ -2180,7 +2196,8 @@ async function recordFinish(
     report: REPORT_SHAPE,
     record: runRecord(runs),
     memory: { count: memories.length, limit: MEMORY_LIMITS[plan], ...(memoryNote ? { note: memoryNote } : {}) },
-    next: readiness ? (verified || readiness.gaps.length ? readiness.next : finishNext(input.outcome, verified, unchecked)) : [
+    next: checkpoint ? "Stop. Review checkpoint_draft for privacy and call save_checkpoint once if allowed. Re-scope before any new work. No automatic retry."
+      : readiness ? (verified || readiness.gaps.length ? readiness.next : finishNext(input.outcome, verified, unchecked)) : [
       snapshot ? "Report the supplied snapshot and its limitations. No independent verification was recorded." : finishNext(input.outcome, verified, unchecked),
       repeats > 0 ? `This problem has now happened ${repeats} times: ask the user whether to make it a rule.` : "",
       skill_draft ? "This went well: call save_skill with skill_draft so it is reused." : "",

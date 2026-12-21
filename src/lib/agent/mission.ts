@@ -1055,13 +1055,13 @@ export function missionPlan(kind: MissionKind, measured = false, reviewed = fals
 
 export const MISSION_RULES = [
   "Work on your own. Ask the user only for things only they know (real proof, access, brand facts, money decisions), and ask them all at once.",
-  "Do one step at a time and run its check before you report it done.",
+  "Before a large step record one change, exclusions, rough budget and check. Run the original check. On failure stop and rescope. Re-review changes to the test or target.",
   "Confirm any outside fact with check_sources before you state it; cite the URL.",
   "If you lack a capability, call find_mcp_servers and recommend a server; never connect or install one without the user's go-ahead.",
   "Never invent testimonials, numbers, logos or ratings.",
-  "Quality gates are not optional: a gated step completes only with evidence (an audit_page grade of B or better, a verify_fix verdict that did not regress, or on coding work evidence.proof: the command you ran and what it printed). Below the bar, fix the top priorities and audit again.",
+  "Quality gates are not optional: a gated step completes only with evidence (an audit_page grade of B or better, a verify_fix verdict that did not regress, or on coding work evidence.proof: the command you ran and what it printed). Below the bar, pause and narrow scope before any approved fix and recheck.",
   "Stay on the current step. Do not start the next one, summarise early or hand work back to the user until next_step tells you to.",
-  "Protect the thread: call save_checkpoint (with this mission token) after each milestone, and load_checkpoint first if your context was compacted or the session is new.",
+  "When allowed, use save_checkpoint once at a milestone or stop with the mission token, result, dead end and next step. Resume via load_checkpoint. Start a fresh brief when the task changes.",
   "Report honestly: outcome failed is useful, it is how Tact learns which skills work.",
   "Learn the user: apply the memory briefing, and call remember when they state a rule, preference, tool choice or brand fact, or when you find the cause of a failure (kind lesson).",
   "Think past the literal ask: before a plan of more than three steps or anything risky, call review_plan and fix its must_fix gaps.",
