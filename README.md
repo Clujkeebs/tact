@@ -69,6 +69,8 @@ The hosted ranking is the difference: every account's reported outcomes move the
 
 ## Docs
 
+- [Optional open-source tools by task](docs/optional-recommendations.md)
+
 - [Read a public Solana snapshot](docs/solana-review.md) with MCP start.
 
 - [SELF_HOSTING.md](SELF_HOSTING.md): run your own copy, alone or for a team.
