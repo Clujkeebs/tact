@@ -20,6 +20,9 @@ export async function POST(request: Request) {
   const service = broker(getStore(), user.id, appUrl());
   try {
     const data = Object.fromEntries(await request.formData());
+    if (data.test === "public_head" && Object.keys(data).length === 1) {
+      return NextResponse.json(await service.call("read_public_head"), { headers });
+    }
     if (data.revoke === "yes") return back(await service.revoke());
     const { id, url } = await service.begin(data);
     const response = NextResponse.redirect(url, { status: 303, headers });

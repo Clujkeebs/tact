@@ -353,7 +353,7 @@ export default async function DashboardPage({
 
         <div className="mt-4 space-y-4">
           <ConnectedApps grants={await listGrants(getStore(), user.id).catch(() => [])} />
-          <a className="link-underline text-sm" href="/dashboard/connections">GitHub branch check · availability</a>
+          <a className="link-underline text-sm" href="/dashboard/connections">Connections · GitHub branch check</a>
 
           <ImportContext />
 

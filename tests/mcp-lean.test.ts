@@ -1452,6 +1452,7 @@ it("shares one opt-in public branch across full and lean clients, never sharing 
   let reads = 0;
   let scope = "";
   let session = 0;
+  let instant = false;
   let wrong = false;
   const mock = vi.fn(async (url: string, options: RequestInit) => {
     expect(url.startsWith("https://backend.composio.dev/api/v3.1/")).toBe(true);
@@ -1462,7 +1463,8 @@ it("shares one opt-in public branch across full and lean clients, never sharing 
       if (!owner) owner = data.user_id;
       expect(data.user_id).toBe(owner);
       if (data.proxy_execute.enable) expect(data.connected_accounts).toEqual({ github: ["ca_private"] });
-      return Response.json({ session_id: "session_" + ++session });
+      expect(data.instant).toBe(false);
+      return Response.json({ session_id: "session_" + ++session, config: { user_id: owner, instant } });
     }
     if (url.endsWith("/link")) return Response.json({ connected_account_id: "ca_private", redirect_url: "https://connect.composio.dev/link/fixture" });
     if (url.endsWith("/complete_auth")) {
@@ -1507,6 +1509,9 @@ it("shares one opt-in public branch across full and lean clients, never sharing 
     expect((await other.call("setup", read)).body.status).toBe("authorization_required");
     expect((await broker(store, a.userId, "https://other.test").call("read_public_head")).status).toBe("authorization_required");
     expect((await b.call("setup", { portable: { ...read.portable, endpoint: "/other" } })).isError).toBe(true);
+    instant = true;
+    expect((await b.call("setup", read)).body.status).toBe("unverified");
+    instant = false;
     scope = "repo";
     expect((await b.call("setup", read)).body.status).toBe("unverified");
     expect(reads).toBe(3);

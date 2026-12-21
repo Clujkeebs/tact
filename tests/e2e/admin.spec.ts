@@ -39,8 +39,8 @@ test("an operator switches from accounts to leads at tablet and phone widths", a
   await main.getByLabel("Subscription status").selectOption("paused");
   await main.getByRole("button", { name: "Apply" }).click();
   await expect(main.getByText("No accounts on this page.")).toBeVisible();
-  for (const width of [820, 375]) {
-    await page.setViewportSize({ width, height: 950 });
+  for (const [width, height] of [[375, 812], [820, 1180], [1180, 820], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
     await main.getByRole("link", { name: "Leads", exact: true }).click();
     await main.getByRole("link", { name: /^Waitlist/ }).click();
     const row = main.getByRole("listitem").filter({ hasText: email });

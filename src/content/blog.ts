@@ -44,6 +44,29 @@ const link = (text: string, href: string): Inline => ({ text, href });
 
 export const BLOG_POSTS: BlogPost[] = [
   {
+    slug: "github-branch-check-preview",
+    title: "How to check a public GitHub branch across two agents",
+    description: "Preview a read-only GitHub branch check in Tact. Review account scope, compare commit IDs and see what a second MCP client can actually verify.",
+    date: "2026-12-21", tag: "Connections preview", readingMinutes: 3,
+    excerpt: "Two agents can give plausible answers about different versions. A commit ID gives you something specific to compare. Here’s how the preview is tested.",
+    relatedPosts: ["resume-ai-coding-task-after-compaction", "agent-done-means-evidence"],
+    relatedPages: [],
+    blocks: [
+      p("You ask one agent to review a change and another to write the release notes. Before either begins, check whether both are looking at the same commit. A branch name can stay the same while its contents change."),
+      h2("Start with availability"),
+      p("This is a preview. We tested two MCP clients against a simulated provider. Live GitHub authorization and use in named host apps remain unverified. Open ", link("the Connections guide", "/docs#connections"), " and follow the link to your dashboard. If it says Disabled, stop there. Signing in again will not enable the service."),
+      h2("Review the exact request"),
+      p("On an enabled deployment, select GitHub and enter a public repository and branch. The preview supports simple names such as main. It requests the commit ID at the tip of that branch. It cannot fetch private files, push code or open a pull request."),
+      p("Review the account before continuing. Composio handles the connection. Complete it in the same browser within ten minutes. Cancel if you see extra permission requests. Every compatible client signed into this Tact account can request that one check for 24 hours."),
+      h2("Compare three observations"),
+      p("Choose Test public branch and open the branch on GitHub. Compare the commit IDs. Then ask each agent to check its connection status and read the same branch. The client has to invoke Tact for a fresh answer."),
+      { type: "code", title: "Two separate setup calls", code: '{"portable":{"action":"status"}}\n{"portable":{"action":"read_public_head"}}' },
+      p("Look for an observed result with a repository, branch and full commit ID. If the IDs differ, check whether someone pushed between reads. If a call fails, keep the result open. Matching IDs establish a shared starting point. They say nothing about tests or deployment."),
+      h2("Stop access when the review ends"),
+      p("Choose Remove Tact access, then repeat the check from the other client. It should stop returning new commits. Check GitHub settings to revoke the provider grant as well. Your native plugins and local servers remain in the app where you set them up."),
+    ],
+  },
+  {
     slug: "resume-ai-coding-task-after-compaction",
     title: "How to resume an AI coding task after context gets compacted",
     description: "Save a named checkpoint in Tact, reload it after compaction and verify the next test without losing constraints or repeating completed work.",

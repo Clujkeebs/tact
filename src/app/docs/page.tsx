@@ -294,6 +294,27 @@ X-Api-Key: tct_live_...   # alternative for clients that cannot set Authorizatio
               </p>
             </section>
 
+            <section id="connections" className="mt-14 scroll-mt-24">
+              <p className="eyebrow">Connections preview</p>
+              <h2 className="font-heading text-2xl">Check a public GitHub branch</h2>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                Open <Link className="link-underline" href="/dashboard/connections">Connections</Link> to see availability.
+                A disabled workspace cannot start a link. On an enabled deployment, review one public repository and
+                branch before continuing to Composio. Cancel if GitHub asks for extra scopes. Complete approval in the same
+                browser within ten minutes. Authorization covers one commit ID check on that branch at a time for 24 hours.
+              </p>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                Choose Test public branch. In each compatible client signed into the same Tact account, ask the agent to call
+                setup with <code>{'{"portable":{"action":"status"}}'}</code>, then
+                {" "}<code>{'{"portable":{"action":"read_public_head"}}'}</code> if authorized. Compare each observed SHA with
+                GitHub. Only the full and lean MCP test clients with a simulated provider have been checked.
+              </p>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                Remove Tact access to stop future calls. Review OAuth grants separately in GitHub settings.
+                Native plugins, local servers and credentials stay in the original app.
+              </p>
+            </section>
+
             {/* OAuth */}
             <section id="oauth" className="mt-14 scroll-mt-24">
               <h2 className="font-heading text-2xl tracking-tight">Sign in with OAuth</h2>
