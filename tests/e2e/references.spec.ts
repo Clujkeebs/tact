@@ -44,3 +44,23 @@ test("old template links explain retirement and no longer serve generated docume
     expect((await request.get(url)).status()).toBe(410);
   }
 });
+
+test("reference suggestions open a blank public proposal without forwarding search context", async ({page, context, baseURL}) => {
+  await context.addCookies([{name:"tact_analytics_consent", value:"denied", url:baseURL!}]);
+  const outbound: string[] = [];
+  await page.route("https://github.com/**", async route => {
+    const req = route.request();
+    outbound.push([req.method(), req.url(), req.headers().referer, req.postData()].join("|"));
+    await route.fulfill({status:204});
+  });
+  await page.goto("/references?q=LOCAL_TEST");
+  await expect(page.getByText(/GitHub issues are public/)).toBeVisible();
+  const link = page.getByRole("link", {name:"Suggest on GitHub"});
+  for (const width of [375,820]) {
+    await page.setViewportSize({width,height:900});
+    expect(await link.evaluate(el => el.getBoundingClientRect().height >= 44 && el.getBoundingClientRect().right <= innerWidth)).toBe(true);
+  }
+  expect(outbound).toEqual([]);
+  await link.click();
+  await expect.poll(()=>outbound).toEqual(["GET|https://github.com/Clujkeebs/tact/issues/new?template=reference.yml||"]);
+});

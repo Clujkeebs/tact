@@ -47,6 +47,12 @@ export default async function References({ searchParams }: { searchParams: Promi
       </div>
       {pages > 1 && <nav className="mt-8 flex gap-4">{[page-1,page+1].filter(n=>n>0 && n<=pages).map(n=>
         <Link className="btn-ghost" key={n} href={{pathname:"/references",query:{q, industry, page:n}}}>{n < page ? "Previous" : "Next"}</Link>)}</nav>}
+      <section className="card mt-10 max-w-2xl p-6">
+        <h2 className="text-h3">Suggest a real site</h2>
+        <p className="my-4 text-muted">Share a public first-party link, your observations and any reuse terms. We review sources and rights before adding a site.</p>
+        <p className="mb-5 text-sm">GitHub issues are public. Your identity and answers will be visible after submission. Leave out attachments and private work. This opens a blank form. Review it before submitting.</p>
+        <a href="https://github.com/Clujkeebs/tact/issues/new?template=reference.yml" className="btn-ghost min-h-12" rel="noreferrer">Suggest on GitHub</a>
+      </section>
     </main>
     <SiteFooter />
   </>;
