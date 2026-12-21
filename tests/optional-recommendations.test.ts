@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { optionalRecommendations } from "../src/lib/agent/optional-recommendations";
+import { creativeReferences, optionalRecommendations } from "../src/lib/agent/optional-recommendations";
 import catalog from "../src/data/optional-recommendations.json";
 
 describe("optional links", () => {
@@ -15,7 +15,7 @@ describe("optional links", () => {
     expect(optionalRecommendations(["motion", "other"])).toEqual([]);
   });
   it("requires a reviewed license, revision and boundaries", () => {
-    for (const item of catalog) {
+    for (const item of catalog.filter(i => !i.lane)) {
       expect(item.upstream).toMatch(/^https:\/\/github\.com\/[\w-]+\/[\w-]+$/);
       expect(item.revision).toMatch(/^[a-f0-9]{40}$/);
       expect(item.usage).toBe("recommend-link");
@@ -24,5 +24,45 @@ describe("optional links", () => {
       expect(Number.isFinite(Date.parse(item.verifiedOn))).toBe(true);
       expect(optionalRecommendations(item.tasks[0]).some(r => r.licenseUrl === item.upstream + "/blob/" + item.revision + "/" + item.licensePath)).toBe(true);
     }
+  });
+});
+
+describe("scoped creative catalog", () => {
+  it.each([
+    ["web", ["GSAP", "Lenis", "Playwright MCP"]],
+    ["games", ["three.js", "Rapier", "Tone.js"]],
+    ["3d", ["Blender MCP", "TRELLIS", "Hunyuan3D-2"]],
+    ["video", ["HyperFrames", "Remotion", "FFmpeg"]],
+    ["design", ["OpenCV", "SAM 2", "CadQuery"]],
+    ["audio", ["WhisperX", "pyannote.audio", "Silero VAD"]],
+  ] as const)("returns three pinned references for %s", (lane, names) => {
+    const result = creativeReferences({ lane, audio_consent: true }, 25);
+    expect(result.references.map(r => r.name)).toEqual(names);
+    expect(result).toMatchObject({ status: "references_only", installed: "unknown", live_tested: false, execution_authorized: false });
+    expect(result.bytes).toBe(Buffer.byteLength(JSON.stringify(result.references)) - 2);
+    for (const item of result.references) {
+      expect(item.revision).toMatch(/^[a-f0-9]{40}$/);
+      expect(item.readme).toContain(item.revision);
+      expect(item.licenseUrl).toBe(item.name === "GSAP" ? "https://gsap.com/standard-license/" : item.upstream + "/blob/" + item.revision + "/" + item.licensePath);
+      expect(item.modelCard === undefined || /\/tree\/[a-f0-9]{40}$/.test(item.modelCard)).toBe(true);
+      for (const field of [item.reason, item.inputs, item.verify, item.requires, item.unknowns, item.license, item.version]) expect(field).toBeTruthy();
+      expect(creativeReferences({ lane, task: item.tasks[0], audio_consent: true }).references).toEqual([item]);
+      expect(optionalRecommendations(item.tasks[0])).toEqual([]);
+    }
+  });
+  it("holds restricted and ambiguous entries for review", () => {
+    expect(catalog.filter(i => i.usage === "discovery-only").map(i => i.name)).toEqual([
+      "GSAP", "Blender MCP", "TRELLIS", "Hunyuan3D-2", "Remotion", "FFmpeg", "WhisperX", "pyannote.audio",
+    ]);
+    expect(new Set(catalog.map(i => i.upstream)).size).toBe(catalog.length);
+    expect(catalog.filter(i => i.lane)).toHaveLength(18);
+  });
+  it("does not round up the response budget or mix lanes", () => {
+    const first = creativeReferences({ lane: "games" }, 1);
+    expect(first.references).toHaveLength(1);
+    expect(creativeReferences({ lane: "games", max_bytes: first.bytes - 1 })).toMatchObject({ references: [], bytes: 0, status: "budget_stop" });
+    expect(creativeReferences({ lane: "games", max_bytes: first.bytes })).toMatchObject({ references: first.references, status: "budget_stop" });
+    expect(creativeReferences({ lane: "games", task: "transcript" }).references).toEqual([]);
+    expect(creativeReferences({ lane: "audio", audio_consent: false }).references).toEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-# Optional open-source tools by task
+# Optional tools by task
 
 Choose only the tasks you need. The offline [lookup](../src/lib/agent/optional-recommendations.ts)
 accepts one task or an ordered list of exact task names. It returns up to three
@@ -23,3 +23,35 @@ For maintenance, verify each repository, README and license at the exact
 commit. Update the [manifest](../src/data/optional-recommendations.json),
 date, limitations and links together. Recheck before release and omit
 unverified entries.
+
+## Creative references in MCP
+
+Use `find_skills` with `{"references":{"lane":"games","task":"game-physics","max_bytes":1200},"limit":1}`.
+In lean mode pass the same object as input to `use` with tool `find_skills`.
+A client with an older schema can use `{"category":"references","query":"games","limit":1}`.
+Omit task to browse a single lane. Ordinary searches and the original offline links stay separate.
+
+| Lane | Exact task keys in priority order |
+| --- | --- |
+| web | timeline (GSAP), scroll (Lenis), browser-mcp (Playwright MCP) |
+| games | game-scene (three.js), game-physics (Rapier), game-sound (Tone.js) |
+| 3d | scene-review (Blender MCP), image-mesh (TRELLIS), textured-mesh (Hunyuan3D-2) |
+| video | html-video (HyperFrames), react-video (Remotion), transcode (FFmpeg) |
+| design | image-layout (OpenCV), object-mask (SAM 2), parametric-cad (CadQuery) |
+| audio | transcript (WhisperX), speaker-turns (pyannote.audio), speech-spans (Silero VAD) |
+
+Playwright MCP has its own repository and license pin separate from the existing Playwright library entry.
+The GSAP reference retains the Studio and export hold. Its live custom terms can change.
+The [manifest](../src/data/optional-recommendations.json) records reviewed source versions,
+conditions and example model revisions. Pins identify the reviewed snapshot, not a recommendation to install that version.
+Some licenses apply only to particular components. Discovery-only means no use recommendation.
+Check local hardware, exact builds, license eligibility, external services and asset rights before considering any integration.
+
+The lookup reads static metadata only. It never checks your installations, runs a tool, authorizes a purchase,
+downloads weights or requests media or credentials. Use audio_consent only for an approved local edit with
+explicit consent from every speaker. Never use these references for monitoring or identification.
+Clients report consent and Tact cannot independently establish it. No consent flag means no audio references.
+
+At most three entries are returned. The default budget is 3600 UTF-8 bytes, capped at 6000, for serialized
+entries and commas inside the references array. The response envelope and host activity are outside that budget.
+A budget_stop leaves the next item out. Narrow the task or explicitly choose a larger budget within the cap.
