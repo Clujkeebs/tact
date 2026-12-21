@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
@@ -670,6 +670,8 @@ describe("on Postgres, where a jsonb column refuses half a surrogate pair", () =
   beforeAll(async () => {
     const db = new PGlite();
     await applyMigrations(db);
+    // The versioned writer is available only after the separate operator cutover.
+    await db.exec(await readFile("scripts/activate-saved-skill-fence.sql", "utf8"));
     store = new PostgresStore({ query: (text, params) => db.query(text, params) } as SqlExecutor);
   }, 60_000);
 
