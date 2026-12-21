@@ -34,6 +34,7 @@ export default async function StudioHome() {
               {projects.length} of {projectLimit(isAdmin(user.email))} projects.
             </p>
           </div>
+          <Link href="/studio/qa" className="btn-ghost">QA sandbox preview</Link>
           <Link href="/templates" className="btn-ghost !min-h-0 !py-2.5">
             Browse {LIBRARY_SIZE.toLocaleString("en-US")} templates
           </Link>
