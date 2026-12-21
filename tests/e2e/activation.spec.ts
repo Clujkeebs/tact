@@ -372,3 +372,33 @@ test("Codex selection survives same-site signup and signed-in setup without crea
     expect(location.searchParams.get("next")).toBe(query === "client=codex" ? target : "/dashboard");
   }
 });
+
+test("deletion receipts distinguish an incomplete skill clear from legacy success", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  const email = `receipt-${Date.now()}@example.com`;
+  await signIn(page, email);
+  let calls = 0;
+  // Intercept every submission. No deletion reaches the application.
+  await page.route("**/api/account/delete", route => {
+    calls++;
+    const receipt = { deleted: true, revoked_keys: 1, subscription_canceled: false };
+    return calls === 1
+      ? route.fulfill({ status: 409, json: { ...receipt, ok: false, error: { code: "saved_skill_cleanup_incomplete" } } })
+      : route.fulfill({ status: 200, json: { ...receipt, ok: true } });
+  });
+  const submit = async () => {
+    await page.getByRole("button", { name: "Delete my account" }).click();
+    await page.locator("#delete-account-confirmation").fill(email);
+    await page.getByRole("button", { name: "Permanently delete account" }).click();
+  };
+  await submit();
+  await expect(page.getByRole("alert").filter({ hasText: "Do not retry deletion" })).toContainText("Your account was deleted");
+  await expect(page.getByRole("button", { name: "Permanently delete account" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Find the privacy contact for cleanup" })).toHaveAttribute("href", "/privacy");
+  expect(calls).toBe(1);
+  await page.reload();
+  await submit();
+  await expect(page.getByRole("heading", { name: "Account deleted" })).toBeVisible();
+  await expect(page.getByText(/and its data have been removed/)).toHaveCount(0);
+  expect(calls).toBe(2);
+});
