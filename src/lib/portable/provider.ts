@@ -36,17 +36,17 @@ async function api(path: string, body?: object, remove = false): Promise<unknown
 const sessions = "tool_router/session";
 async function session(user: string, account?: string) {
   const data = await api(sessions, {
-    user_id: user, toolkits: { enable: ["github"] },
+    user_id: user, instant: false, toolkits: { enable: ["github"] },
     auth_configs: { github: process.env.COMPOSIO_PUBLIC_GITHUB_CONFIG },
     ...(account ? { connected_accounts: { github: [id.parse(account)] } } : {}),
     manage_connections: { enable: !account }, workbench: { enable: false }, proxy_execute: { enable: !!account },
   });
-  return sessions + "/" + z.object({ session_id: id }).parse(data).session_id;
+  return sessions + "/" + z.object({ session_id: id, config: z.object({ user_id: z.literal(user), instant: z.literal(false) }) }).parse(data).session_id;
 }
 
 export async function invite(user: string) {
   const path = await session(user);
-  const link = z.object({ connected_account_id: id, redirect_url: z.string().max(2048) })
+  const link = z.object({ connected_account_id: id.startsWith("ca_"), redirect_url: z.string().max(2048) })
     .parse(await api(path + "/link", { toolkit: "github" }));
   const url = new URL(link.redirect_url);
   if (url.origin !== "https://connect.composio.dev" || url.username || url.password) throw Error("link");
