@@ -11,6 +11,7 @@ import { planLimits } from "../plans";
 import type { Store } from "../store/types";
 import type { Plan } from "../types";
 import { usageNotice, type QuotaState, type buildUpgradeBlock } from "../usage";
+import { taskReviews } from "./task-reviews";
 import { capabilitiesForGoal, getCapability, isPageWork } from "./capabilities";
 import { listCheckpoints } from "./context";
 import { clientSchema, readInventory, recordToolUse, routeForGoal } from "./inventory";
@@ -350,10 +351,10 @@ const KIND_GUIDES: Record<string, KindGuide> = {
     ],
   },
   general: {
-    first: "split the request into at most five actions, each with a check you can run yourself",
+    first: "state what success looks like from the request. Ask only if a missing criterion would change the result",
     do: "Do what was asked in the smallest steps that work, checking each one before the next.",
     check: "Each step passed its own check before you started the next.",
-    prove: "Run a check that shows the result works (the build, a test, or loading it) and keep its output.",
+    prove: "Compare the result against the requested criteria. Identify the evidence and any unchecked assumptions.",
     done_when: [
       "What the user asked for exists and works.",
       "You ran a check that proves it and can quote the result.",
@@ -931,7 +932,7 @@ interface StartedRun {
     /** Access the job needs that an installed tool already gives: use it instead of asking the user. */
     access?: Gather["have"];
   };
-  plan: { steps: PlanStep[]; mission?: string; first?: FirstStep };
+  plan: { reviews?: ReturnType<typeof taskReviews>; steps: PlanStep[]; mission?: string; first?: FirstStep };
   ask_first: string[];
   /** Keep going until done_when holds. */
   drive: string;
@@ -1167,10 +1168,12 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   // Improving a product with no page is code work: its skills come from there, not from page design.
   const skillKind = kind === "improve" && !contract.page && scope !== "global" ? "feature" : kind;
   const answering = contract.modes.includes("answer");
-  const picked = answering || reviewCampaign ? [] : pickSkills(topic, input.context, skillKind, { userSkills, stats, accountStats, scope });
+  const reviews = contract.continues || looping || textOnly ? [] : taskReviews(request);
+  const guided = reviews.length > 0 && (kind === "general" || kind === "research");
+  const picked = answering || guided || reviewCampaign ? [] : pickSkills(topic, input.context, skillKind, { userSkills, stats, accountStats, scope });
   const social = drafting && /\b(?:x|twitter|linkedin|instagram|tweets?|social)\b/i.test(request);
   const discovery = kind === "launch" && /\b(?:seo|aeo|geo)\b/i.test(request);
-  const priority = answering || reviewCampaign ? []
+  const priority = answering || guided || reviewCampaign ? []
     : design ? ["brand-ui.references"] : social ? ["marketing.social-posts"] : discovery ? ["product.launch-seo"] : goalSkillsFor(topic, skillKind);
   const leading = priority
     .map((id) => getAnySkill(id, userSkills))
@@ -1190,15 +1193,15 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   }));
   // Improving a product with no page in sight is code work: route it like a feature, not a page.
   const route = routeForGoal(inventory, input.client, topic, skillKind, now, scope);
-  if (textOnly || reviewCampaign || answering) {
-    const permitted = reviewCampaign ? "analytics" : answering ? "web_search" : null;
+  if (textOnly || reviewCampaign || answering || guided) {
+    const permitted = reviewCampaign ? "analytics" : answering || guided ? "web_search" : null;
     route.yours = permitted ? route.yours.filter(item => item.for === getCapability(permitted)?.label) : [];
     if (permitted) route.your_skills = [];
     route.missing = [];
   }
 
   const review = !contract.modes.includes("plan_only") && (input.review ?? (contract.modes.includes("swarm") || needsReview(request, kind, measured)));
-  const evidenceReview = input.depth !== "quick" && kind === "research" && /\b(?:literature review|systematic review|research report)\b/i.test(request);
+  const evidenceReview = input.depth !== "quick" && guided && (kind === "research" || reviews.some(r => r.focus === "engineering"));
   const wantsJob = !design && !rewrite && !reviewCampaign && !answering && (evidenceReview || sizeOf(request, kind, input.depth) === "job" || ((measured || review) && input.depth !== "quick"));
   const mission = wantsJob && !contract.continues ? openMission(goal, kind, { ...stats, ...accountStats }, scope, measured, review, drafting) : null;
   const size: RunSize = mission ? "job" : "quick";
@@ -1213,8 +1216,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   }
   // A check-in is a full instruction on its own: it must never stop to ask what the user wants.
   // A check-in or a loop is a full instruction: it never stops to ask what the user wants. Shorthand is stated as an assumption, never asked about.
-  const ask_first = textOnly || reviewCampaign || looping || answering ? [] : askFirst(request, kind, inScope, input.context);
-  const gather = textOnly || reviewCampaign || answering ? { ask: [], have: [] } : gatherFor(topic, kind, inventory, input.client, inScope);
+  const ask_first = textOnly || reviewCampaign || looping || answering || (guided && reviews.some(r => r.focus === "lesson")) ? [] : askFirst(request, kind, inScope, input.context);
+  const gather = textOnly || reviewCampaign || answering || guided ? { ask: [], have: [] } : gatherFor(topic, kind, inventory, input.client, inScope);
   const guard = guardsFor(topic, kind);
   // A project check-in must neither list nor close another project's runs.
   const board = isCheckIn(request) && scope !== "global" ? runs.filter((run) => run.scope === scope) : runs;
@@ -1348,7 +1351,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
 
   // Explicit requests get the full text. For long dictation the calling agent
   // already has the transcript, so emphasize the goal and late constraints.
-  const autoPrompt = !answering && !reviewCampaign && request.split(/\s+/).length >= 3 && !contract.continues && !looping && !tuning && !checkIn;
+  const autoPrompt = !answering && !guided && !reviewCampaign && request.split(/\s+/).length >= 3 && !contract.continues && !looping && !tuning && !checkIn;
   const prepared = optimizePrompt(textOnly && !design ? contract.real_goal : request, answering ? "brief" : "auto", scope);
   const compact = request.length > 600 && !input.optimize_prompt;
   const limits = [...new Set([...prepared.constraints, ...contract.constraints])].slice(-3);
@@ -1491,6 +1494,19 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       result.contract.success_metric = "conversion rate and cost per conversion by channel";
       result.plan.steps[1].check = "Each result has a source and denominator or is marked unavailable.";
       result.next = "Complete the read-only comparison, then finish with a non-sensitive summary and real evidence.";
+    }
+  }
+  if (reviews.length) {
+    result.plan.reviews = reviews;
+    if (guided && !answering) {
+      result.done_when = reviews.map(review => review.check);
+      result.drive = "Respect scope. Use only available evidence. State limitations and leave missing checks unverified.";
+    } else {
+      result.done_when.push("Apply plan.reviews within scope. Report only checks performed and label missing evidence.");
+    }
+    if (guided && !answering && !mission) {
+      result.plan.steps = reviews.map(({ do: action, check }, index) => ({ n: index + 1, do: action, check }));
+      result.next = "Apply the reviews, then finish with a safe summary and only evidence you actually checked.";
     }
   }
   const instructions = JSON.stringify({ drive: result.drive, guard: result.guard, gather: result.gather, check_in: result.check_in, loop: result.loop, contract: result.contract }).length;

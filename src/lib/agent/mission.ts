@@ -657,7 +657,7 @@ const PLANS: Record<MissionKind, StepTemplate[]> = {
       do: "Only for requested writes, obtain explicit approval of the exact content, destination, schedule and spend limit. Check for duplicates and an available authorized tool before acting. Verify status with the provider.",
       tools: [],
       check: "Report each item as draft, blocked, scheduled, published or delivered only as supported by provider evidence. A queue ID does not prove delivery.",
-      skills: [],
+      skills: ["marketing.batch-approval"],
       fallback: "Stop at drafts without approval or tools. If status is uncertain, read it back before retrying.",
       gate: "proof",
     },
@@ -669,7 +669,10 @@ const PLANS: Record<MissionKind, StepTemplate[]> = {
       skills: ["analytics.events"],
       fallback: "Give a measurement date and report missing evidence.",
     },
-    REPORT_STEP,
+    {
+      ...REPORT_STEP,
+      do: "Report drafts, approvals, confirmed actions and unknown delivery states separately. Include the measurement window.",
+    },
   ],
   research: [
     {
@@ -709,7 +712,7 @@ const PLANS: Record<MissionKind, StepTemplate[]> = {
     RESEARCH_STEP,
     {
       id: "plan",
-      do: "Break the goal into at most five concrete actions, each with a check you can run yourself.",
+      do: "Define what success looks like. Use the supplied criteria and any plan.reviews. Ask only if a missing criterion changes the result. Plan up to five actions with checks.",
       tools: [],
       check: "Every action has a check.",
       skills: ["agent.small-steps"],
@@ -723,8 +726,17 @@ const PLANS: Record<MissionKind, StepTemplate[]> = {
       skills: ["agent.small-steps", "agent.checkpoint"],
       fallback: "Do the smallest action that moves the goal and verify it.",
     },
-    VERIFY_STEP,
-    REPORT_STEP,
+    {
+      ...VERIFY_STEP,
+      do: "Compare each result with its success criterion. Apply any plan.reviews and separate observed results from assumptions.",
+      tools: [],
+      check: "Every claim has evidence or is explicitly unverified.",
+      fallback: "Identify what could not be checked and why.",
+    },
+    {
+      ...REPORT_STEP,
+      do: "Deliver the requested result with supporting evidence and limitations. Keep any follow-up within authorized scope.",
+    },
   ],
   ...CODE_PLANS,
 };

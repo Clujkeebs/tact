@@ -649,6 +649,10 @@ describe("all-task discovery and routing", () => {
       expect(body.use.yours.map((item: { name: string }) => item.name)).toEqual(["Google Analytics"]);
       expect(body.plan.steps[0].check).toContain("spend / conversions");
       expect(body.plan.steps[1].do).toContain("Never publish");
+      const compared = await session.call("finish", {
+        run: body.run, outcome: "partial", summary: "Comparison outlined. No provider data available.",
+      });
+      expect(compared.body).toMatchObject({ recorded: true, outcome: "partial", verified: false });
       const ordinary = await session.call("start", { request: "Explain the difference between a simile and a metaphor" });
       expect(ordinary.body.contract.modes).toContain("answer");
       expect(ordinary.body.plan.steps).toHaveLength(1);
@@ -662,4 +666,62 @@ describe("all-task discovery and routing", () => {
       await session.close();
     }
   });
+});
+
+describe("review material over MCP", () => {
+  it.each([
+    ["Why is the sky blue?", ["science"], "units and assumptions"],
+    ["Tutor me in algebra", ["tutoring"], "practice question"],
+    ["Synthesize these studies for a literature review", ["synthesis"], "claim-to-source"],
+    ["Outline an essay on poetry", ["writing"], "counterargument"],
+    ["Review my essay against this rubric", ["rubric"], "supplied criterion"],
+    ["Review the engineering requirements for a sensor interface and document the operating limits and acceptance tests", ["engineering"], "untested items unverified"],
+    ["Review a physics lab report using this rubric and check engineering tolerances", ["science", "rubric", "engineering"], "failure and misuse"],
+  ] as const)("reviews %s", async (request, expected, phrase) => {
+    const session = await connect(await freshStore(), { lean: true });
+    try {
+      const { body } = await session.call("start", { request });
+      const reviews = body.plan.reviews;
+      expect(reviews.map((r: { focus: string }) => r.focus)).toEqual(expected);
+      expect(JSON.stringify(reviews)).toContain(phrase);
+      if (expected[0] === "engineering") {
+        expect(body.plan.mission).toBeTruthy();
+        expect(JSON.stringify(body.plan.steps)).not.toContain("audit_page");
+        expect(reviews[0].do).toContain("units and assumptions");
+        expect(reviews[0].check).toContain("acceptance test");
+      }
+      if (expected[0] === "science" && expected.length === 1) expect(body.plan.steps).toHaveLength(1);
+      if (expected.some(focus => focus === "rubric")) expect(JSON.stringify(reviews)).toContain("Never invent citations");
+      const { body: finish } = await session.call("finish", {
+        run: body.run, outcome: "partial", summary: "Review criteria identified. No independent check performed.",
+      });
+      expect(finish).toMatchObject({ recorded: true, outcome: "partial", verified: false });
+    } finally {
+      await session.close();
+    }
+  });
+});
+
+it("keeps a science question and its one-slide follow-up light in the same session", async () => {
+  const session = await connect(await freshStore(), { lean: true });
+  try {
+    const turns = [
+      ["Why does ice float?", "science", "Ice floats because it is less dense than liquid water. When water freezes, its molecules form a pattern that takes up more space."],
+      ["Turn that into a one-slide lesson for 12-year-olds.", "lesson", "Why ice floats\nWhen water freezes, its molecules spread out into a pattern. The same amount of water takes up more space. That makes ice less dense, so ice cubes float in your glass."],
+    ];
+    for (const [request, focus, response_text] of turns) {
+      const { body } = await session.call("start", { request });
+      expect(body.understood).toMatchObject({ kind: "general", size: "quick" });
+      expect(body.plan.steps).toHaveLength(1);
+      expect(body.plan.reviews[0].focus).toBe(focus);
+      expect(body.plan.mission).toBeUndefined();
+      expect(body.ask_first).toEqual([]);
+      const { body: result } = await session.call("finish", {
+        run: body.run, outcome: "done", summary: "Answered in the requested format.", response_text,
+      });
+      expect(result).toMatchObject({ recorded: true, verified: false });
+    }
+  } finally {
+    await session.close();
+  }
 });

@@ -28,7 +28,7 @@ Claude Code hooks remind the agent to call Tact. In Claude chat, enable Tact in 
 
 > Use Tact for each new task in scope, including science, writing, marketing and code. Call start with only shareable details. Answer quick questions directly or follow the plan for complex work, then call finish with the actual outcome.
 
-The client decides when to invoke tools. Each start uses one call and can save task details. Check the tool activity for both calls. Free: 50 calls a month, no card.
+The client decides when to invoke tools. Each start uses one call and can save task details. See [sample science, academic and engineering reviews](docs/task-reviews.md). Check the tool activity for both calls. Free: 50 calls a month, no card.
 
 **Any other MCP client:** `https://www.tactmcp.com/mcp`. Snippets for Codex, Grok Build and others are in the [docs](https://www.tactmcp.com/docs).
 

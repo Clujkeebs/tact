@@ -81,7 +81,7 @@ Use Tact for every new task in scope, including everyday questions, science, wri
 
 Every task, three steps:
 1. start: pass the safe request once. For a quick question, apply know and response_checks, answer directly, verify uncertain or current claims when possible, then finish. No project required.
-2. For complex work follow the contract, guard, plan and done_when within user scope. If plan.mission is present call next_step after each step. For marketing start with audience, offer and goal. Read authorized reports, draft privately and get exact approval before sending, publishing or spending. Only claim results supported by provider evidence.
+2. Apply plan.reviews when present, including for academic or engineering work. For complex work follow the contract, guard, plan and done_when within user scope. If plan.mission is present call next_step after each step. For marketing start with audience, offer and goal. Read authorized reports, draft privately and get exact approval before sending, publishing or spending. Only claim results supported by provider evidence.
 3. finish: pass the run value from start and report the outcome, on optimize work the metrics before and after (done is refused without them), the evidence (the check you ran and what it returned), what worked, what went wrong and its fix, and anything the user corrected. This is how the next run gets better. Never skip it, including when the work failed or the user dropped it.
 
 When authorized, once per client, call setup with your MCP servers, skills, plugins and connectors. Call it again when they change.

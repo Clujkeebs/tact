@@ -20,6 +20,7 @@ import { designIntent } from "../prompts/design-directions";
 import { cleanRequest, improvementGoal, wantsDraft, wantsPromptRewrite } from "../prompts/optimize";
 import { checkInFor, isCheckIn } from "./checkin";
 import { memoriesInScope, words as topicWords, type Memory } from "./memory";
+import { taskReviews } from "./task-reviews";
 import { classifyGoal, withoutApology, type MissionKind } from "./mission";
 import { isTune } from "./profile";
 
@@ -795,6 +796,9 @@ export function intake(request: string, context: IntakeContext): Contract {
       kind = "general";
       modes.push("quick");
       assumptions.push("A to-do edit: change TODO.md at the project root (Waits on you / Agent work), keep each item one line with what done looks like, and commit it.");
+    }
+    else if (taskReviews(request).length && !/\b(?:code|software|repository|api|bug|app|website|marketing|campaign|deploy|implement|pull request|landing page|css|typescript|python|debug|refactor|game|logo|animation)\b/i.test(text)) {
+      kind = /\b(?:literature review|systematic review|research report|synthesi[sz]e|research synthesis)\b/i.test(text) ? "research" : "general";
     }
     else if (SPEC_JOB.test(text)) kind = "docs";
     else if (modes.includes("design")) kind = page || /\b(app|site)\b/.test(text) ? "improve" : "redesign";
