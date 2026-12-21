@@ -103,7 +103,12 @@
         "created_at",
         "expires_at"
       ],
-      "addedColumns": []
+      "addedColumns": [
+        {
+          "name": "skill_revision",
+          "migration": "0015_saved_skill_revision.sql"
+        }
+      ]
     },
     {
       "name": "stripe_events",

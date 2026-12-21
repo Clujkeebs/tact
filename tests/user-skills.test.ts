@@ -310,3 +310,17 @@ describe("saved skills over MCP", () => {
     }
   });
 });
+
+it("bounds contention, never replays a targeted edit and leaves the last readable copy intact", async () => {
+  const store = await freshStore();
+  const first = await saveSkill(store, "one", "pro", RELEASE, options);
+  let attempts = 0;
+  const contended = Object.assign(store, { compareAndSetSkills: async () => { attempts++; return false; } });
+  await expect(saveSkill(contended, "one", "pro", { ...RELEASE, title: "Review a document" }, options))
+    .rejects.toMatchObject({ status: 409, code: "skills_changed" });
+  expect(attempts).toBe(4);
+  await expect(saveSkill(contended, "one", "pro", { ...RELEASE, id: first.id, title: "Changed title" }, options))
+    .rejects.toMatchObject({ status: 409 });
+  expect(attempts).toBe(5);
+  expect(await listUserSkills(store, "one")).toMatchObject([{ title: RELEASE.title }]);
+});
