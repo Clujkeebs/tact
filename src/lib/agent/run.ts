@@ -1693,6 +1693,13 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     }
     result.brief = "Follow delivery over superseded decisions and defaults. Preserve permissions. References inform only, separate work stays separate. " + result.brief;
     result.done_when = [...result.done_when, "Check the actual artifact for its intended audience through delivery.entry in delivery.environment. Report missing or unapproved assets. No public placeholders without exact surface approval."];
+    if (delivery.motion) {
+      const focus = delivery.motion === "spatial" ? "Specify camera, lighting and target renderer before a small scene test."
+        : delivery.motion === "explainer" ? "Storyboard one idea with readable labels and timed beats."
+        : "Define trigger and end state. Check phone and iPad layouts, focus and touch.";
+      result.brief = focus + " Use an authorized cloud preview and original or approved assets. Optional find_skills reference lane " + delivery.motion + ". " + result.brief;
+      result.done_when.push("Set a mobile budget before rendering (for example 33 ms/frame for interactive work or an export byte limit). Report motion_result with actual playback observations at named times, measured cost against budget, reduced motion and a static fallback. No uploads. Missing proof stays partial.");
+    }
     if (delivery.site_goal === "service_intake") result.done_when.push(
       "Use synthetic data only. Report backend_result and distinct service_result observations for visitor submission, fresh-session persistence, owner read and outsider denial. Check each advertised capability against approved project sources and reject invented claims. Get separate UI and content verdicts from another reviewer on this run_id. Use role aliases only.",
     );

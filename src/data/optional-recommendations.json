@@ -555,5 +555,138 @@
     "inputs": "Disposable DOCX fixture.",
     "verify": "Reopen in the target reader and compare pagination, tables, fonts and revisions.",
     "requires": "Local stdio MCP client. Use copies only in narrow read and write roots, never the original folder."
+  },
+  {
+    "name": "Motion",
+    "upstream": "https://github.com/motiondivision/motion",
+    "version": "95c12c662d",
+    "revision": "95c12c662dafdc03a923567d930a132b33e585f4",
+    "license": "MIT",
+    "licensePath": "LICENSE.md",
+    "tasks": [
+      "state-transition"
+    ],
+    "reason": "Clarify an interface state change.",
+    "usage": "recommend-link",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Review add-ons and external services separately.",
+    "lane": "ui-motion",
+    "inputs": "Two UI states and trigger.",
+    "verify": "Check keyboard focus and reduced motion.",
+    "requires": "Existing web preview."
+  },
+  {
+    "name": "Anime.js",
+    "upstream": "https://github.com/juliangarnier/anime",
+    "version": "271ec67879",
+    "revision": "271ec6787976305647d63cb4d406a8b3ca4fe447",
+    "license": "MIT",
+    "licensePath": "LICENSE.md",
+    "tasks": [
+      "timeline-ui"
+    ],
+    "reason": "Coordinate a short sequence of UI elements.",
+    "usage": "recommend-link",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Editor and example assets may have separate terms.",
+    "lane": "ui-motion",
+    "inputs": "Start and end states.",
+    "verify": "Test interruption and static state.",
+    "requires": "Existing browser preview."
+  },
+  {
+    "name": "LottieFiles Motion Design Skill",
+    "upstream": "https://github.com/LottieFiles/motion-design-skill",
+    "version": "d77a9fc8cb",
+    "revision": "d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb",
+    "license": "MIT",
+    "licensePath": "LICENSE",
+    "tasks": [
+      "timing"
+    ],
+    "reason": "Review timing and emphasis before rendering.",
+    "usage": "recommend-link",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "No skill import, asset license or remote service access.",
+    "lane": "ui-motion",
+    "inputs": "A single message and duration.",
+    "verify": "Inspect the key pose at phone width.",
+    "requires": "Reference only."
+  },
+  {
+    "name": "Manim Community",
+    "upstream": "https://github.com/ManimCommunity/manim",
+    "version": "5668ba3171",
+    "revision": "5668ba317124b52a3946ab26df4293488ff67fc3",
+    "license": "MIT",
+    "licensePath": "LICENSE",
+    "tasks": [
+      "math-animation"
+    ],
+    "reason": "Explain one quantitative relationship.",
+    "usage": "recommend-link",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Also see LICENSE.community (MIT). Review fonts and codecs separately.",
+    "lane": "explainer",
+    "inputs": "Checked equation and units.",
+    "verify": "Compare labels and values at three frames.",
+    "requires": "Review only unless a renderer is already available."
+  },
+  {
+    "name": "Motion Canvas",
+    "upstream": "https://github.com/motion-canvas/motion-canvas",
+    "version": "7b91435c30",
+    "revision": "7b91435c301d530351dcf5ebb91dd139c002e405",
+    "license": "MIT",
+    "licensePath": "LICENSE",
+    "tasks": [
+      "scene-timing"
+    ],
+    "reason": "Plan timed scenes in a technical explanation.",
+    "usage": "recommend-link",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Check media and export terms separately.",
+    "lane": "explainer",
+    "inputs": "Short approved storyboard.",
+    "verify": "Compare scene boundaries to captions.",
+    "requires": "Existing compatible TypeScript preview."
+  },
+  {
+    "name": "Spark",
+    "upstream": "https://github.com/sparkjsdev/spark",
+    "version": "99c8cfa7de",
+    "revision": "99c8cfa7de41e0defa189397acca2e46071a9ddb",
+    "license": "MIT",
+    "licensePath": "LICENSE",
+    "tasks": [
+      "splat-view"
+    ],
+    "reason": "Evaluate a Gaussian splat viewer.",
+    "usage": "recommend-link",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Review scene rights and target device limits.",
+    "lane": "spatial",
+    "inputs": "Rights-cleared synthetic scene.",
+    "verify": "Check framing, frame time and fallback image.",
+    "requires": "WebGL2 and three.js."
+  },
+  {
+    "name": "TRELLIS.2",
+    "upstream": "https://github.com/microsoft/TRELLIS.2",
+    "version": "75fbf01830",
+    "revision": "75fbf0183001ed9876c8dbb35de6b68552ee08bd",
+    "license": "MIT",
+    "licensePath": "LICENSE",
+    "tasks": [
+      "image-to-3d"
+    ],
+    "reason": "Research image-to-3D constraints only.",
+    "usage": "discovery-only",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Separate renderer terms include nvdiffrast and nvdiffrec. No model download, upload or execution.",
+    "lane": "spatial",
+    "inputs": "No media required for this reference.",
+    "verify": "Review geometry and material limitations.",
+    "requires": "Upstream lists Linux and an NVIDIA GPU with at least 24 GB."
   }
 ]
