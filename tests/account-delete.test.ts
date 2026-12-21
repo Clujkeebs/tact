@@ -49,6 +49,8 @@ const SUBSCRIPTION: SubscriptionRecord = {
 function fakeStore(subscription: SubscriptionRecord | null = null) {
   const calls = { deleteAccount: [] as string[], getSubscription: [] as string[] };
   const store = {
+    cacheGet: async () => null,
+    cacheSet: async () => {},
     getSubscription: async (userId: string) => {
       calls.getSubscription.push(userId);
       return subscription;
@@ -370,6 +372,38 @@ describe("account deletion route: what the agent manager kept", () => {
     expect(await kept(store, leaving.id)).toEqual({ setups: [], runs: 0, skills: [], stats: [] });
   });
 
+  it("reports an incomplete skill clear while retaining deletion intent and isolating the account", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "tact-skill-delete-"));
+    dirs.push(dir);
+    const store = new LocalStore(dir);
+    const leaving = await store.upsertUser({ email: "leaving@tact.test" });
+    const staying = await store.upsertUser({ email: "staying@tact.test" });
+    for (const account of [leaving, staying]) await saveSkill(store, account.id, "pro", SKILL, options);
+    const write = store.cacheSet.bind(store);
+    let rejected = 0;
+    store.cacheSet = async input => {
+      if (input.key !== "uskill:v1:" + leaving.id) return write(input);
+      rejected++;
+      throw Object.assign(new Error("private database detail"), { code: "40001" });
+    };
+    mocks.getSessionUser.mockResolvedValue(leaving);
+    mocks.getStore.mockReturnValue(store);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const response = await POST(request({ confirm_email: leaving.email }));
+    expect(response.status).toBe(409);
+    const body = await response.json();
+    expect(body).toMatchObject({ ok: false, deleted: true, error: { code: "saved_skill_cleanup_incomplete" } });
+    expect(body.error.message).toContain("Do not retry");
+    expect(JSON.stringify([body, warn.mock.calls])).not.toContain("private database detail");
+    expect(rejected).toBe(1);
+    expect(mocks.clearSessionCookie).toHaveBeenCalledTimes(1);
+    const reopened = new LocalStore(dir);
+    expect((await reopened.getUserById(leaving.id))?.deleted_at).toBeTruthy();
+    expect(await reopened.getUserById(staying.id)).toEqual(staying);
+    expect(await listUserSkills(reopened, staying.id)).toHaveLength(1);
+    expect(await listUserSkills(reopened, leaving.id)).toHaveLength(1);
+  });
+
   it("still deletes the account when the cleanup cannot reach the store", async () => {
     const calls: string[] = [];
     const store = {
@@ -390,7 +424,8 @@ describe("account deletion route: what the agent manager kept", () => {
 
     const response = await POST(request({ confirm_email: USER.email }));
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ deleted: true, error: { code: "saved_skill_cleanup_incomplete" } });
     expect(calls).toEqual([USER.id]);
   });
 });

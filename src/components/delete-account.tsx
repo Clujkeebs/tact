@@ -13,6 +13,7 @@ export function DeleteAccount({ email }: { email: string }) {
   const [confirmation, setConfirmation] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [incomplete, setIncomplete] = useState(false);
   const [deleted, setDeleted] = useState<{ revokedKeys: number } | null>(null);
 
   const matches = confirmation.trim().toLowerCase() === email.trim().toLowerCase();
@@ -29,8 +30,16 @@ export function DeleteAccount({ email }: { email: string }) {
       });
       const payload = (await response.json().catch(() => null)) as {
         revoked_keys?: number;
-        error?: { message?: string };
+        deleted?: boolean;
+        error?: { code?: string; message?: string };
       } | null;
+      if (response.status === 409 && payload?.error?.code === "saved_skill_cleanup_incomplete") {
+        setIncomplete(true);
+        setError(payload.deleted === true
+          ? "Your account was deleted. We could not confirm removal of your saved skills."
+          : "We could not confirm account deletion or removal of your saved skills.");
+        return;
+      }
       if (!response.ok || !payload) {
         setError(payload?.error?.message ?? "The account could not be deleted. Try again.");
         return;
@@ -43,6 +52,18 @@ export function DeleteAccount({ email }: { email: string }) {
     }
   }
 
+  if (incomplete) {
+    return (
+      <section aria-labelledby="danger-heading" className="card border-danger/40 p-5">
+        <h2 id="danger-heading" className="font-heading text-lg tracking-tight">Saved skills need follow-up</h2>
+        <p role="alert" className="mt-2 text-sm leading-relaxed">{error} Do not retry deletion.</p>
+        <a href="/privacy" className="mt-4 inline-block text-sm text-accent link-underline">
+          Find the privacy contact for cleanup
+        </a>
+      </section>
+    );
+  }
+
   if (deleted) {
     return (
       <section aria-labelledby="danger-heading" className="card border-danger/40 p-5">
@@ -50,7 +71,7 @@ export function DeleteAccount({ email }: { email: string }) {
           Account deleted
         </h2>
         <p role="status" aria-live="polite" className="mt-2 text-sm leading-relaxed text-muted">
-          Your account and its data have been removed
+          Your account has been deleted
           {deleted.revokedKeys > 0
             ? `, and ${deleted.revokedKeys} API key${deleted.revokedKeys === 1 ? "" : "s"} stopped working immediately`
             : ""}
