@@ -77,13 +77,14 @@ export default async function StudioHome() {
           ) : (
             <ul className="mt-4 divide-y divide-line/30 rounded-card border border-line/40">
               {projects.map((project) => (
-                <li key={project.id}>
+                <li key={project.id} className="grid items-center sm:grid-cols-[minmax(0,1fr)_auto]">
                   <Link href={`/studio/${project.id}`} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-surface/60">
                     <span className="text-sm text-ink">{project.name}</span>
                     <span className="font-mono text-[10.5px] uppercase tracking-wide text-muted">
                       v{project.version} · last edit by {project.updated_by === "agent" ? "your agent" : "you"} · {formatDateTime(project.updated_at)}
                     </span>
                   </Link>
+                  <Link href={`/studio/${project.id}/handoff`} className="btn-ghost m-2 text-sm">Copy for any chat</Link>
                 </li>
               ))}
             </ul>
