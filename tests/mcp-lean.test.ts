@@ -999,6 +999,15 @@ it("separates production, assets, backend and owner setup from visual checks", a
       evidence: { tests: "passed", acceptance: { ...acceptance, revision: body.run_id, ...patch } } })).body;
   }
   try {
+    const inspect = { sources: [sources[0], { ...sources[1], inspect: true }, sources[2]] };
+    const unseen = await finish(await start(inspect));
+    expect(unseen.outcome).toBe("partial");
+    expect(unseen.readiness.gaps).toContain("reference inspection");
+    const inspected = await finish(await start(inspect), { sources: [
+      sources[0], { ...sources[1], result: check("Compared spacing and headline scale against the board") }, acceptance.sources[2],
+    ] });
+    expect(inspected.outcome).toBe("done");
+    expect(inspected.readiness.publish_authorized).toBe(false);
     const first = await start();
     const failed = await finish(first, { environment: "preview", asset: "placeholder", backend_result: undefined,
       sources: [{ name: "shot list", role: "requirement" }] });
@@ -1134,6 +1143,21 @@ it("previews one scoped team through setup without dispatching, saving feedback 
       source_job: "sample/guide/1", saved: false, change: "confirmed standing rule preview", synthetic: { expected: "Leave verification open." },
     });
     expect((await preview([], { feedback: { ...feedback, source: "typed", applies: "app" } })).proposal.change).toBe("private app preference preview");
+    for (const [issue, handling, expected] of [
+      ["wrong-artifact", "delivery", "separate"], ["static-intake", "delivery", "fresh session"],
+      ["live-path", "delivery", "production"], ["unseen-reference", "delivery", "inspect"],
+      ["cached-card", "operational", "feed"], ["publication-state", "operational", "scheduled"],
+      ["handoff", "local review", "provider"], ["stale-close", "local review", "snooze"],
+      ["uncertain-rule", "memory", "confirm"], ["inbox-scope", "operational", "Primary"],
+      ["repeat-demo", "budget", "stop"], ["quick-question", "routing", "lightweight"],
+      ["authority", "operational", "permission"],
+    ]) {
+      const result = await preview([], { feedback: { ...feedback, issue } });
+      expect(result).toMatchObject({ authorized: false, preview_only: true, proposal: {
+        saved: false, change: "task correction only", synthetic: { issue, handling, expected: expect.stringContaining(expected) },
+      } });
+      expect(result.next.prompt).toContain(result.proposal.synthetic.expected);
+    }
     expect((await mine.call("setup", { team: { ...team, feedback: { ...feedback, raw: "private-example" } } })).isError).toBe(true);
     expect((await mine.call("recall")).body.total).toBe(0);
     expect(await listRuns(store, mine.userId)).toEqual([]);

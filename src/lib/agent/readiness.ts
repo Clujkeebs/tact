@@ -11,7 +11,7 @@ const identity = { artifact, audience: label, entry: label, environment };
 const role = z.enum(["requirement", "reference", "separate"]);
 export const Intent = z.strictObject({
   ...identity,
-  sources: z.array(z.strictObject({ name: label, role })).max(6).default([]),
+  sources: z.array(z.strictObject({ name: label, role, inspect: z.boolean().optional().describe("Require a comparison observation on a reference, without copying it.") })).max(6).default([]),
   site_goal: z.enum(["static_contact", "service_intake"]).optional(),
   capabilities: z.array(label).max(8).optional().describe("Public service labels requiring project proof for service_intake."),
   asset: media,
@@ -120,6 +120,7 @@ export function assess(intent: Delivery, revision: string, proof: Proof | undefi
   }
   for (const source of intent.sources) {
     const matches = proof?.sources.filter(s => s.name === source.name) ?? [];
+    if (source.role === "reference" && source.inspect && !matches[0]?.result?.passed) gaps.add("reference inspection");
     if (matches.length !== 1 || matches[0].role !== source.role || (source.role === "requirement" && !matches[0].result?.passed)) {
       gaps.add("source roles and requirements");
     }

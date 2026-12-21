@@ -72,3 +72,32 @@ revision equal to run_id, and separate ui and content observations with pass
 or fail verdicts. A team plan alone provides no review evidence. Report gaps
 as partial. Use no personal details, credentials or customer records. These
 checks compare client reports and cannot independently verify people or facts.
+
+## Feedback regression queue
+
+Select one synthetic case in the existing MCP setup team preview. For example,
+add this field inside the team object alongside the job, revision and aliases.
+
+```json
+{"feedback":{"applies":"task","source":"typed","issue":"unseen-reference"}}
+```
+
+Read proposal.synthetic and the proposed check in each role prompt. The preview
+only proposes a check. It never runs it, saves a rule, shares a case or grants
+access. Use the existing controls below when applicable. Keep only generalized
+fixtures in code and review any contribution separately with permission.
+
+| Case | Where to verify |
+| --- | --- |
+| wrong-artifact, static-intake, live-path, unseen-reference | Delivery at start and acceptance at finish |
+| uncertain-rule | Private instruction confirmation and provenance |
+| repeat-demo, quick-question | Start budget and lightweight routing |
+| handoff, stale-close | Local feedback review and owner reminders, when enabled |
+| missed-constraint, missing-proof, duplicate | Team review and bounded replay |
+| cached-card, publication-state, inbox-scope, authority | Operational checks only. Verify the actual provider view and permissions separately. |
+
+For a required visual comparison, include a source such as
+`{"name":"layout board","role":"reference","inspect":true}` at start.
+At finish report its name, role and result with the specific comparison.
+Missing or failed inspection leaves the delivery partial. An optional
+reference stays optional. Inspection confers no copying or publishing rights.
