@@ -1,3 +1,4 @@
+import { previewTeam } from "../agent/team-preview";
 import { CanonicalUrl } from "../tools/discovery";
 import { ImportContextInput, importContext } from "../agent/import-context";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -588,6 +589,10 @@ function registerRunTools(tools: ToolHost, context: McpContext) {
     { ...workspaceToolMeta("setup"), inputSchema: SetupInput.shape, annotations: writes },
     wrap("setup", async (args: SetupInput) => {
       limitedPerHour(context, "setup calls", 60);
+      if (args.team) {
+        if (args.mcp_servers || args.skills || args.plugins || args.connectors) return { status: "separate_setup_required" };
+        return previewTeam(SetupInput.parse(args).team!);
+      }
       const finishedRuns = runRecord(await listRuns(context.store, context.userId, planLimits(context.plan).agent.runHistory)).runs;
       // finish writes the same document (what was used), so the two never interleave for one account.
       return withAccountLock(context.userId, () =>

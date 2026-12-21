@@ -1,3 +1,4 @@
+import { TeamPreview } from "./team-preview";
 import { z } from "zod";
 import { limitUpgradeNote, planLimits } from "../plans";
 import type { Store } from "../store/types";
@@ -78,6 +79,7 @@ const cut = (max: number) => z.string().overwrite((value) => cutText(cleanText(v
 const listed = z.object({ name: cut(80).min(1), description: cut(240).optional() });
 
 export const SetupInput = z.object({
+  team: TeamPreview.optional().describe("Standalone preview. Use aliases and private evidence IDs only. Include prior reports for this job. Never send raw feedback."),
   client: clientSchema
     .optional()
     .describe("Your client's name, e.g. 'claude-code', 'cursor' or 'codex'. One setup is kept per client. Leave out to use 'default'"),

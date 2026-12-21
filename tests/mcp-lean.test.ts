@@ -1105,3 +1105,37 @@ describe("scoped instructions over MCP", () => {
     } finally { await mine.close(); }
   });
 });
+
+it("previews one scoped team through setup without dispatching, saving feedback or granting access", async () => {
+  const store = await freshStore();
+  const mine = await connect(store);
+  const team = { name: "sample", job: "guide", revision: 1, kind: "docs", author: "writer", reviewer: "reader", max_steps: 6 };
+  const pass = ["draft", "scope", "edges"].map(stage => ({ stage, evidence_id: stage, revision: 1, attempt: 1, result: "pass" }));
+  const failed = [pass[0], { ...pass[1], result: "fail" }];
+  const preview = async (reports: unknown[], extra = {}) => (await mine.call("setup", { team: { ...team, reports, ...extra } })).body;
+  try {
+    expect(await preview([])).toMatchObject({ dispatch_id: "sample/guide/1/1/draft", authorized: false });
+    expect(await preview([pass[0], pass[0]])).toMatchObject({ steps: 1, next: { stage: "scope" } });
+    expect(await preview(failed)).toMatchObject({ next: { stage: "draft" }, attempt: 2 });
+    expect(await preview(failed, { max_steps: 2 })).toMatchObject({ status: "budget_stop" });
+    expect(await preview([...failed, pass[2]])).toMatchObject({ status: "check_sequence" });
+    expect(await preview([...failed, ...pass.map(row => ({ ...row, attempt: 2, evidence_id: row.stage + "2" }))]))
+      .toMatchObject({ status: "ready_for_finish_review", steps: 5, attempt: 2 });
+    expect(await preview([pass[0], { ...pass[1], evidence_id: "draft" }])).toMatchObject({ status: "reused_evidence" });
+    expect(await preview([], { reviewer: "writer" })).toMatchObject({ status: "separate_review_required" });
+    expect(await preview(pass)).toMatchObject({ status: "ready_for_finish_review", authorized: false });
+    expect(await preview(pass, { revision: 2 })).toMatchObject({ steps: 3, next: { stage: "draft" } });
+    expect(await preview(pass, { owner_blocker: "choose-scope" })).toMatchObject({ status: "needs_owner", ask: "choose-scope" });
+    expect(await preview([pass[0], { ...pass[0], result: "fail" }])).toMatchObject({ status: "conflicting_reports" });
+    expect(await preview([1, 2, 3].map(attempt => ({ ...pass[0], result: "fail", evidence_id: "draft" + attempt, attempt })))).toMatchObject({ status: "repair_limit" });
+    const feedback = { source: "voice", applies: "standing", issue: "missing-proof" };
+    expect((await preview([], { feedback })).proposal.change).toBe("task correction only");
+    expect((await preview([], { feedback: { ...feedback, confirmed: true } })).proposal).toMatchObject({
+      source_job: "sample/guide/1", saved: false, change: "confirmed standing rule preview", synthetic: { expected: "Leave verification open." },
+    });
+    expect((await preview([], { feedback: { ...feedback, source: "typed", applies: "app" } })).proposal.change).toBe("private app preference preview");
+    expect((await mine.call("setup", { team: { ...team, feedback: { ...feedback, raw: "private-example" } } })).isError).toBe(true);
+    expect((await mine.call("recall")).body.total).toBe(0);
+    expect(await listRuns(store, mine.userId)).toEqual([]);
+  } finally { await mine.close(); }
+});
