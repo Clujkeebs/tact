@@ -65,12 +65,15 @@ export const intakeChoice = /\b(?:e-?mail|mailto|mail link)\b[^.?!]{0,50}\bor\b[
 
 export function deliveryFor(request: string, intent?: Delivery): Delivery | undefined {
   const base = baseDelivery(request, intent);
-  if (base?.motion || !/^(?:please )?(?:build|create|make|animate|design|produce|render|add)\b/i.test(request.trim()) ||
-      /\b(?:plan only|prompt|storyboard only|no animation|without animation|static only|do not animate)\b/i.test(request)) return base;
+  // A prompt can be the subject of an explainer. A prompt for an explainer is still text.
+  const target = request.replace(/\bexplainer\s+(?:about|on)\s+prompt\b/i, "explainer");
+  if (base?.motion || !/^(?:(?:can|could|would) you )?(?:please )?(?:build|create|make|animate|design|produce|render|add|improve)\b/i.test(request.trim()) ||
+      /\b(?:(?:plan|prompt|storyboard|static)[ -]only|(?:no|without)[ -]animations?|do not animate)\b/i.test(request) ||
+      /\bprompts?\b/i.test(target)) return base;
   const animated = /\b(?:animate|animated|animations?|motion graphics?|motion design)\b/i.test(request);
   const motion = /\b(?:3d|three\.js|webgl)\b/i.test(request) && (animated || /\b(?:scene|viewer)\b/i.test(request)) ? "spatial"
     : /\bexplainer\b/i.test(request) && (animated || /\bvideo\b/i.test(request)) ? "explainer"
-    : /\b(?:ui|interface|button|homepage|website|landing page|navigation|menu)\b/i.test(request) &&
+    : /\b(?:ui|interface|buttons?|homepage|website|landing page|navigation|menu)\b/i.test(request) &&
       (animated || /\b(?:microinteraction|transitions?)\b/i.test(request)) ? "ui-motion" : undefined;
   if (!motion) return base;
   if (base) return { ...base, motion };

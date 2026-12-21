@@ -1389,3 +1389,50 @@ it("pins one change and metric, stops a changed check and hands off one reviewed
     expect(exact.checkpoint_draft).toBeUndefined();
   } finally { await mine.close(); await other.close(); }
 });
+
+it.each([
+  ["Improve the navigation transitions on the homepage", "ui-motion", "tablet"],
+  ["Can you add animated buttons to the homepage?", "ui-motion", "playback"],
+  ["Create an animated explainer about prompt optimization", "explainer", ""],
+])("routes a motion request through start and finish: %s", async (request, lane, missing) => {
+  const mine = await connect(await freshStore(), { lean: true });
+  const pass = (observed: string) => ({ passed: true, observed });
+  try {
+    const start = (await mine.call("start", { request })).body;
+    expect(start.delivery?.motion).toBe(lane);
+    const { artifact, entry, environment, audience, asset } = start.delivery;
+    const motion_result = {
+      playback: pass("Reviewed transition at 200ms"), reduced_motion: pass("Motion disabled by preference"),
+      fallback: pass("Final state visible without script"), mobile_budget: pass("20 ms frame under 33 ms target"),
+      phone: pass("Button fits at 390px"), tablet: pass("Navigation fits at 820px"),
+    };
+    const finish = (await mine.call("finish", { run: start.run, outcome: "done", summary: "Synthetic preview checked",
+      metrics: [{ name: "Synthetic transition duration (ms)", before: 300, after: 200 }],
+      evidence: { tests: "passed", acceptance: { artifact, entry, environment, audience, asset, revision: start.run_id,
+        entry_result: pass("Opened preview"), environment_result: pass("Preview build loaded"), visual_result: pass("Readable labels"),
+        functional_result: pass("Replay works"), motion_result: missing ? { ...motion_result, [missing]: undefined } : motion_result,
+      } } })).body;
+    expect(finish.outcome).toBe(missing ? "partial" : "done");
+    expect(finish.readiness.gaps).toEqual(missing ? ["motion " + missing] : []);
+  } finally { await mine.close(); }
+});
+
+it("keeps non-render requests out of automatic motion and honors explicit delivery", async () => {
+  const mine = await connect(await freshStore(), { lean: true });
+  try {
+    for (const request of [
+      "Create a prompt for an animated explainer about prompt optimization",
+      "Improve the prompt for an animated website",
+      "Create an animated explainer, storyboard only",
+      "Create an animated explainer, prompt-only",
+      "Improve the navigation transitions on the homepage, static only",
+      "Can you add buttons to the homepage with no animation?",
+      "How can I improve the navigation transitions on the homepage?",
+      "Improve the navigation labels on the homepage",
+    ]) expect((await mine.call("start", { request })).body.delivery?.motion, request).toBeUndefined();
+    const explicit = await mine.call("start", { request: "Can you add animated buttons to the homepage?", delivery: {
+      artifact: "website", audience: "visitors", entry: "homepage", environment: "preview", asset: "none", integration: "none", motion: "spatial",
+    } });
+    expect(explicit.body.delivery.motion).toBe("spatial");
+  } finally { await mine.close(); }
+});
