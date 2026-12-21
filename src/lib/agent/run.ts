@@ -203,7 +203,6 @@ function decodeRun(token: string): RunState {
 // ---------------------------------------------------------------- start: input
 
 export const StartInput = z.object({
-  mcp_route: OperationReport.optional().describe("For a service operation, report current host capability using names and state only. No URLs, arguments, keys or results."),
   request: z.string().overwrite(cleanText).min(3).max(2000).describe("The task or question, with secrets and private details omitted. Respect sharing limits."),
   origin: Origin,
   duration: z.enum(["task", "standing"]).optional().describe("Set task for temporary instructions. No standing memories from this request."),
@@ -224,6 +223,7 @@ export const StartInput = z.object({
     .default("auto")
     .describe("auto: Tact sizes the task. quick: one sitting, a three-step plan. full: a mission, one step at a time"),
   kind: z.enum(MISSION_KINDS).optional().describe("Override the kind of work Tact detects from the request"),
+  mcp_route: OperationReport.optional().describe("For a service operation, report current host capability using names and state only. No URLs, arguments, keys or results."),
 });
 export type StartInput = z.input<typeof StartInput>;
 
