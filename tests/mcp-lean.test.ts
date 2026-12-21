@@ -5,6 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { POST } from "../src/app/api/mcp/route";
+import { listRuns } from "../src/lib/agent/run";
 import { keyPepper } from "../src/lib/env";
 import { generateApiKey } from "../src/lib/keys";
 import { createTactMcpServer } from "../src/lib/mcp/server";
@@ -154,6 +155,30 @@ afterAll(async () => {
   // Authenticated route requests record last-used in the background; let those writes land before removing the directories.
   await new Promise((resolve) => setTimeout(resolve, 100));
   await Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })));
+});
+
+it("explains sanitized Solana fields over MCP without persisting the supplied values", async () => {
+  const store = await freshStore();
+  const session = await connect(store, { lean: true });
+  try {
+    const { tools } = await session.client.listTools();
+    expect(tools.find(tool => tool.name === "start")?.inputSchema.properties).toHaveProperty("solana");
+    const request = "Explain a public transaction";
+    const { body } = await session.call("start", { request, solana: {
+      type: "transaction", network: "devnet", finality: "finalized", result: "error", slot: "773311223344", fee_lamports: "5000",
+    } });
+    expect(body.solana.status).toContain("failed");
+    expect(body.solana.fee.sol).toBe("0.000005000");
+    expect(body.plan.mission).toBeUndefined();
+    expect(body.use.yours).toEqual([]);
+    expect((await session.call("finish", { run: body.run, outcome: "done", summary: "Explained a supplied snapshot." })).body.recorded).toBe(true);
+    const token = await session.call("start", { request: "Check token evidence", solana: { type: "token", network: "devnet" } });
+    expect(token.body.solana.mint_authority).toBe("unknown");
+    expect(token.body.solana.checklist[0]).toContain("exact public mint");
+    expect(JSON.stringify(await listRuns(store, session.userId))).not.toContain("773311223344");
+  } finally {
+    await session.close();
+  }
 });
 
 describe("the default tool list", () => {

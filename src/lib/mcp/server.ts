@@ -39,6 +39,7 @@ import {
 } from "../agent/memory";
 import { listCheckpoints } from "../agent/context";
 import { SetupInput, clearInventory, syncSetup } from "../agent/inventory";
+import { SolanaReview, explainSolana } from "../agent/solana-review";
 import { FinishInput, StartInput, finishRun, limitedRun, listRuns, runRecord, startRun } from "../agent/run";
 import { skillCategories, SKILLS } from "../agent/skills";
 import { SaveSkillInput, deleteUserSkill, getAnySkill, listUserSkills, saveSkill, searchAllSkills } from "../agent/user-skills";
@@ -526,10 +527,25 @@ function registerRunTools(tools: ToolHost, context: McpContext) {
 
   tools.registerTool(
     "start",
-    { ...workspaceToolMeta("start"), inputSchema: StartInput.shape, annotations: writes },
-    wrap("start", async (args: StartInput) => {
+    { ...workspaceToolMeta("start"), inputSchema: { ...StartInput.shape, solana: SolanaReview.optional().describe(SolanaReview.description!) }, annotations: writes },
+    wrap("start", async (args: StartInput & { solana?: Parameters<typeof explainSolana>[0] }) => {
       limitedPerHour(context, "starts", 240);
-      return meteredStart(context, args);
+      if (!args.solana) return meteredStart(context, args);
+      // Retain only a generic task label in the usual run history. Treat the
+      // supplied fields as data, never as a request to act on a wallet.
+      const run = await meteredStart(context, {
+        request: args.solana.type === "token" ? "What does this Solana token evidence show?" : "What does this Solana transaction show?",
+        depth: "quick", kind: "general", optimize_prompt: false,
+      });
+      if (run.status !== "ready") return run;
+      return {
+        ...run,
+        solana: explainSolana(args.solana, context.now ?? new Date()),
+        use: { ...run.use, skills: [], more_skills: [], yours: [], your_skills: [], tact: [], missing: [] },
+        brief: "Explain only the supplied public facts. No wallet access, identity lookup, trading or signing.",
+        drive: "Read only. Never request credentials or secrets. Label missing information unknown.",
+        next: "Report the snapshot with limitations. Finish with a generic summary without identifiers.",
+      };
     }),
   );
 
