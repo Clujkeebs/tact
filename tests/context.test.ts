@@ -105,3 +105,18 @@ it("distinguishes supplied, estimated and missing context sizes without double c
   expect(contextBudget({ items: [{ label: "unknown" }] })).toMatchObject({ status: "unknown", reported_tokens: null, estimated_tokens: null });
   expect(contextBudget({ items: [{ label: "empty", tokens: 0 }] }).reported_tokens).toBe(0);
 });
+
+it("resumes the published checkout example by name without marking mobile complete", async () => {
+  const { getPost } = await import("../src/content/blog");
+  const sample = getPost("resume-ai-coding-task-after-compaction")?.blocks.find(b => b.type === "code");
+  if (!sample || sample.type !== "code") throw Error("Missing checkpoint example");
+  const s = store();
+  await saveCheckpoint(s, "reader", JSON.parse(sample.code));
+  await saveCheckpoint(s, "reader", { name: "other", goal: "Different task" });
+  const input = { name: "guest-checkout-mobile" };
+  const loaded = await loadCheckpoint(s, "reader", input);
+  expect(loaded.checkpoint?.done).toEqual(["Desktop guest checkout passed in the test environment."]);
+  expect(loaded.resume_prompt).toContain("phone width");
+  expect(loaded.resume_prompt).toContain("Leave billing unchanged.");
+  expect((await loadCheckpoint(s, "another", input)).found).toBe(false);
+});
