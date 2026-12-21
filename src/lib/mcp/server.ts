@@ -88,7 +88,7 @@ Every task, three steps:
 
 When authorized, once per client, call setup with your MCP servers, skills, plugins and connectors. Call it again when they change.
 "Tact, work better in X" (or "tune Tact") returns profile: what Tact learned there. Show it and apply each correction with remember (the newer wording replaces the old) or forget by id.
-When saving is allowed and the user states a rule, preference, permission or brand fact, call remember. When they like how something was done, call save_skill.
+Never send raw dictation. Mark uncertain or voice input before start. Use duration task for temporary directions. Save only explicitly confirmed voice summaries. Memories cannot grant security or integration access. When they like how something was done, call save_skill.
 Report to the user in at most three short parts: what changed (with the number), the proof, what needs them. No recap, no next-steps list, no emoji.
 Always-on agents (Claude Duet, scheduled tasks): a start request like "Tact, check in" returns check_in.priorities, what matters most now, ranked. Work them from the top within authorized scope. Schedule checks only on request.`;
 
@@ -540,6 +540,9 @@ function registerRunTools(tools: ToolHost, context: McpContext) {
       resume_iteration: ResumeIteration, solana: SolanaReview.optional().describe(SolanaReview.description!) }, annotations: writes },
     wrap("start", async (args: StartInput & { resume_iteration?: z.infer<typeof ResumeIteration>; solana?: Parameters<typeof explainSolana>[0] }) => {
       limitedPerHour(context, "starts", 240);
+      if (args.origin === "voice" || args.origin === "uncertain") {
+        return { status: "paused", reason: "transient_input", next: "No run or memory saved. Keep dictation local. Resume with a safe task summary and duration task. Clarify only material ambiguity. Save a lasting rule separately after explicit confirmation." };
+      }
       if (!args.solana && args.request.length > 2000) return overflowPlan(args.request);
       if (!args.solana) args.request = StartInput.shape.request.parse(args.request);
       if (!args.solana && vagueIteration(args.request)) {
@@ -911,7 +914,15 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
     wrap("remember", async (args: RememberInput) => {
       limitedPerHour(context, "memories", 120);
       // An agent often saves several memories in one turn: queued per account, none of them overwrites another.
-      return withAccountLock(context.userId, () => remember(context.store, context.userId, context.plan, args, { appUrl: context.appUrl, now: context.now }));
+      return withAccountLock(context.userId, async () => {
+        if (args.source_run) {
+          const runs = await listRuns(context.store, context.userId, planLimits(context.plan).agent.runHistory);
+          if (!runs.some(r => r.id === args.source_run && r.scope === RememberInput.parse(args).scope && !r.superseded_by)) {
+            return { saved: false, next: "Source unavailable in this project. Check the reference." };
+          }
+        }
+        return remember(context.store, context.userId, context.plan, args, { appUrl: context.appUrl, now: context.now });
+      });
     }),
   );
 
@@ -927,7 +938,7 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
   tools.registerTool(
     "recall",
     { ...workspaceToolMeta("recall"), inputSchema: RecallInput.shape, annotations: local },
-    wrap("recall", async (args: RecallInput) => recall(context.store, context.userId, args)),
+    wrap("recall", async (args: RecallInput) => recall(context.store, context.userId, args, context.now)),
   );
 
   tools.registerTool(

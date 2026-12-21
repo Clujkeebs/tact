@@ -131,13 +131,13 @@ export const WORKSPACE_TOOL_CATALOGUE = [
     name: "recall",
     title: "Read what Tact knows about the user",
     description:
-      "Everything Tact has learned about the person you work for: their rules, preferences, stack, brand facts, design system, permissions and lessons from past mistakes, ranked for the task you describe. start already returns what applies to a task; call recall to read or search the rest. Apply it without being asked. Private to the account. Free.",
+      "Everything Tact has learned about the person you work for: their rules, preferences, stack, brand facts, design system, permissions and lessons from past mistakes, ranked for the task you describe. start already returns what applies to a task; call recall to read or search the rest. Review scope, source and freshness by id. Page with offset. Ask only about material unresolved conflicts. Private to the account. Free.",
   },
   {
     name: "remember",
     title: "Remember something about the user",
     description:
-      "Save one thing worth knowing next time: a rule ('never use em dashes'), a preference, a stack choice, a brand fact, a permission (what you may do without asking), a lesson (a mistake and what fixed it), or a project's design system (fonts, colour roles, radius, voice). Call it whenever the user states one or you find the cause of a failure. start hands it back whenever it applies. Free keeps 25, Pro 300, Builder 1,000. Free to call.",
+      "Save one thing worth knowing next time: a rule ('never use em dashes'), a preference, a stack choice, a brand fact, a user approval boundary (never an access grant), a lesson (a mistake and what fixed it), or a project's design system (fonts, colour roles, radius, voice). Save only lasting instructions. Flag voice, uncertain or inferred input. Confirm exact voice wording and scope first. Correct with replaces, source user and confirmed true. start hands it back whenever it applies. Free keeps 25, Pro 300, Builder 1,000. Free to call.",
   },
   {
     name: "import_context",
