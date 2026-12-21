@@ -224,11 +224,14 @@ const HOW: Record<(typeof ITEM_KINDS)[number], string> = {
 
 export function contextBudget(rawInput: ContextBudgetInput) {
   const input = ContextBudgetInput.parse(rawInput);
-  const items = input.items.map((item) => ({
+  const unknown = input.items.filter(item => item.tokens == null && item.chars == null).length;
+  const reported = input.items.filter(item => item.tokens != null);
+  const items = input.items.filter(item => item.tokens != null || item.chars != null).map((item) => ({
     ...item,
     tokens: item.tokens ?? estimateTokens(item.chars ?? 0),
   }));
   const used = items.reduce((sum, item) => sum + item.tokens, 0);
+  const reportedTokens = reported.reduce((sum, item) => sum + item.tokens!, 0);
   const usable = Math.max(1, input.window_tokens - input.reserve_tokens);
   const percent = Math.round((used / usable) * 100);
   const status = percent >= 85 ? "compact_now" : percent >= 60 ? "watch" : "ok";
@@ -261,7 +264,10 @@ export function contextBudget(rawInput: ContextBudgetInput) {
   }
 
   return {
-    status,
+    status: unknown && status === "ok" ? "unknown" : status,
+    reported_tokens: reported.length ? reportedTokens : null,
+    estimated_tokens: items.length > reported.length ? used - reportedTokens : null,
+    unknown_items: unknown,
     used_tokens: used,
     usable_tokens: usable,
     percent_used: percent,
@@ -272,7 +278,8 @@ export function contextBudget(rawInput: ContextBudgetInput) {
         ? "Call save_checkpoint now, before anything else. Then apply the plan top to bottom."
         : status === "watch"
           ? "Call save_checkpoint at your next milestone and apply the drop items now."
+          : unknown ? "Supply missing token counts or character lengths before assuming space is available."
           : "Plenty of room. Save a checkpoint at each milestone so a compaction never costs you the thread.",
-    note: "Token counts are estimates (about four characters per token).",
+    note: "Context only, not billed spend. Totals combine host counts and estimates (~4 chars/token), excluding unknown items. Preserve permissions, constraints, decisions and unresolved work.",
   };
 }

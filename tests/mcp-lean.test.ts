@@ -5,7 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { POST } from "../src/app/api/mcp/route";
-import { listRuns } from "../src/lib/agent/run";
+import { listRuns, startRun } from "../src/lib/agent/run";
 import { keyPepper } from "../src/lib/env";
 import { generateApiKey } from "../src/lib/keys";
 import { createTactMcpServer } from "../src/lib/mcp/server";
@@ -842,4 +842,98 @@ it("grounds the same website request only in the selected account and project", 
     await mine.close();
     await other.close();
   }
+});
+
+describe("bounded improvement through MCP", () => {
+  const task = { request: "Improve it, add more!", project: "sample" };
+  it("opens one compact pass across clients, keeps finish recoverable and stops on reported delivery", async () => {
+    const store = await freshStore();
+    const mine = await connect(store, { lean: true });
+    const second = await connect(store, { userId: mine.userId });
+    try {
+      const baseline = await startRun(await freshStore(), mine.userId, "free", task, { now: NOW, appUrl: "https://tact.dev" });
+      const [a, b] = await Promise.all([mine.call("start", task), second.call("start", task)]);
+      const [first, blocked] = a.body.status === "ready" ? [a, b] : [b, a];
+      expect(first.body.iteration.max_changes).toBe(1);
+      expect(first.body.plan.mission).toBeUndefined();
+      expect(first.body.drive).toContain("Never repeat");
+      expect(blocked.body).toMatchObject({ status: "paused", reason: "unfinished", previous_run_id: first.body.run_id });
+      expect(blocked.body.run).toBeUndefined();
+      const sizes = [baseline, first.body, blocked.body].map(item => JSON.stringify(item).length);
+      expect(sizes[1]).toBeLessThan(sizes[0]);
+      expect(sizes[2]).toBeLessThan(sizes[1]);
+      const finish = { run: first.body.run, outcome: "done", summary: "Corrected the existing demo label", evidence: { tests: "passed" } };
+      expect((await mine.call("finish", finish)).body.verified).toBe(true);
+      expect((await second.call("finish", finish)).body.already).toBe(true);
+      for (const request of ["keep improving", "Add more demos", "please make it better again"]) {
+        expect((await mine.call("start", { project: "Sample", request })).body.reason).toBe("already_reported");
+      }
+      expect(await store.countBillableUsage(mine.userId, PERIOD)).toBe(1);
+      expect(await listRuns(store, mine.userId)).toHaveLength(1);
+      const distinct = await mine.call("start", { ...task, request: "Fix keyboard focus on the existing demo" });
+      expect(distinct.body.status).toBe("ready");
+      expect((await mine.call("finish", { ...finish, run: distinct.body.run, summary: "Tab reaches the button" })).body.verified).toBe(true);
+      expect((await mine.call("start", task)).body.iteration.previous.summary).toBe("Tab reaches the button");
+    } finally {
+      await mine.close();
+      await second.close();
+    }
+  });
+
+  it("keeps constraints and outstanding work across one explicitly authorized retry, without granting writes", async () => {
+    const store = await freshStore();
+    const mine = await connect(store);
+    const other = await connect(store);
+    try {
+      await mine.call("remember", { kind: "permission", scope: "sample", text: "Local preview only" });
+      await mine.call("remember", { kind: "rule", text: "Never publish a demo" });
+      await mine.call("save_checkpoint", { project: "sample", name: "card", goal: "Review the card", decisions: ["Keep the layout"], next: ["Check focus"], open_questions: ["Approve copy?"] });
+      await mine.call("save_checkpoint", { project: "other", name: "other", goal: "Unrelated marker" });
+      const first = (await mine.call("start", task)).body;
+      expect(first.iteration.checkpoint).toMatchObject({ decisions: ["Keep the layout"], next: ["Check focus"], open_questions: ["Approve copy?"] });
+      expect(first.know).toMatchObject({ permissions: ["Local preview only"], rules: ["Never publish a demo"] });
+      expect(JSON.stringify(first)).not.toContain("Unrelated marker");
+      expect((await other.call("finish", { run: first.run, outcome: "partial", summary: "Wrong account" })).isError).toBe(true);
+      const retry = { ...task, resume_iteration: { run_id: first.run_id, user_authorized: true } };
+      expect((await mine.call("start", retry)).body.reason).toBe("unfinished");
+      expect((await mine.call("finish", { run: first.run, outcome: "partial", summary: "Preview unavailable", left: ["Check focus"] })).body.recorded).toBe(true);
+      expect((await mine.call("start", task)).body).toMatchObject({ reason: "no_new_evidence", remaining: ["Check focus"] });
+      expect((await mine.call("start", { ...task, resume_iteration: { run_id: first.run_id, user_authorized: false } })).isError).toBe(true);
+      expect((await other.call("start", retry)).body.reason).toBe("stale_resume");
+      expect((await mine.call("start", { ...retry, project: "other" })).body.reason).toBe("stale_resume");
+      const resumed = (await mine.call("start", retry)).body;
+      expect(resumed.iteration.previous.remaining).toEqual(["Check focus"]);
+      expect(resumed.contract.constraints.join(" ")).toContain("No duplicate demos, external writes, spending");
+      expect((await mine.call("finish", { run: resumed.run, outcome: "done", summary: "No check supplied" })).body.verified).toBe(false);
+      expect((await mine.call("start", retry)).body.reason).toBe("stale_resume");
+      expect((await mine.call("start", task)).body.reason).toBe("no_new_evidence");
+      expect(await store.countBillableUsage(mine.userId, PERIOD)).toBe(2);
+      expect((await mine.call("start", { ...task, project: "other" })).body.status).toBe("ready");
+      const separate = await other.call("start", task);
+      expect(separate.body.status).toBe("ready");
+      expect(separate.text).not.toContain("Keep the layout");
+    } finally {
+      await mine.close();
+      await other.close();
+    }
+  });
+
+  it("releases the reservation when the iteration cannot be recorded", async () => {
+    const store = await freshStore();
+    const mine = await connect(store);
+    try {
+      const save = store.cacheSet.bind(store);
+      store.cacheSet = async input => {
+        if (input.tool === "runs") throw new Error("Synthetic storage failure");
+        return save(input);
+      };
+      expect((await mine.call("start", task)).isError).toBe(true);
+      expect(await store.countBillableUsage(mine.userId, PERIOD)).toBe(0);
+      expect(await listRuns(store, mine.userId)).toHaveLength(0);
+      store.cacheSet = save;
+      expect((await mine.call("start", task)).body.status).toBe("ready");
+    } finally {
+      await mine.close();
+    }
+  });
 });

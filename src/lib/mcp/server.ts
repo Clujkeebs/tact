@@ -40,7 +40,7 @@ import {
 import { listCheckpoints } from "../agent/context";
 import { SetupInput, clearInventory, syncSetup } from "../agent/inventory";
 import { SolanaReview, explainSolana } from "../agent/solana-review";
-import { FinishInput, StartInput, finishRun, limitedRun, listRuns, runRecord, startRun } from "../agent/run";
+import { FinishInput, StartInput, finishRun, limitedRun, listRuns, runRecord, startRun, vagueIteration, iterationGate, type StartOptions } from "../agent/run";
 import { skillCategories, SKILLS } from "../agent/skills";
 import { SaveSkillInput, deleteUserSkill, getAnySkill, listUserSkills, saveSkill, searchAllSkills } from "../agent/user-skills";
 import { readAccountSkillStats, readSkillStats, recordSkillOutcome } from "../agent/learning";
@@ -451,12 +451,17 @@ function ok(value: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify({ ok: true, ...(value as object) }) }] };
 }
 
+const ResumeIteration = z.strictObject({
+  run_id: z.string().regex(/^itr[a-f0-9]{13}$/),
+  user_authorized: z.literal(true),
+}).optional().describe("Only after explicit user approval for one more paused iteration. Use previous_run_id. No other permissions granted.");
+
 /**
  * `start` costs one call from the monthly quota, the same unit as a design
  * tool. At the limit it does not fail: the agent still gets the user's own
  * rules, with the upgrade message to pass on.
  */
-async function meteredStart(context: McpContext, args: StartInput, snapshot?: "solana") {
+async function meteredStart(context: McpContext, args: StartInput, options: Pick<StartOptions, "snapshot" | "iteration"> = {}) {
   const { store, userId, apiKeyId, plan, appUrl } = context;
   const now = context.now ?? new Date();
   const quota = await getQuota(store, userId, plan, "start", now, { unmetered: context.admin });
@@ -476,7 +481,7 @@ async function meteredStart(context: McpContext, args: StartInput, snapshot?: "s
   const started = Date.now();
   let run: Awaited<ReturnType<typeof startRun>>;
   try {
-    run = await startRun(store, userId, plan, args, { appUrl, now, usage, lean: context.lean === true, snapshot });
+    run = await startRun(store, userId, plan, args, { appUrl, now, usage, lean: context.lean === true, ...options });
   } catch (error) {
     if (reservation) await releaseReservation(store, reservation.id);
     throw error;
@@ -527,16 +532,25 @@ function registerRunTools(tools: ToolHost, context: McpContext) {
 
   tools.registerTool(
     "start",
-    { ...workspaceToolMeta("start"), inputSchema: { ...StartInput.shape, solana: SolanaReview.optional().describe(SolanaReview.description!) }, annotations: writes },
-    wrap("start", async (args: StartInput & { solana?: Parameters<typeof explainSolana>[0] }) => {
+    { ...workspaceToolMeta("start"), inputSchema: { ...StartInput.shape, resume_iteration: ResumeIteration, solana: SolanaReview.optional().describe(SolanaReview.description!) }, annotations: writes },
+    wrap("start", async (args: StartInput & { resume_iteration?: z.infer<typeof ResumeIteration>; solana?: Parameters<typeof explainSolana>[0] }) => {
       limitedPerHour(context, "starts", 240);
+      if (!args.solana && vagueIteration(args.request)) {
+        // Serialize preflight through recording. The run log uses its own non-reentrant lock.
+        return withAccountLock("iteration:" + context.userId, async () => {
+          const gate = await iterationGate(context.store, context.userId, StartInput.parse(args).project, args.resume_iteration?.run_id);
+          if ("status" in gate) return gate;
+          return meteredStart(context, args, { iteration: gate });
+        });
+      }
+      if (args.resume_iteration) return { status: "paused", reason: "invalid_resume", next: "Resume only the original vague iteration." };
       if (!args.solana) return meteredStart(context, args);
       // Retain only a generic task label in the usual run history. Treat the
       // supplied fields as data, never as a request to act on a wallet.
       const run = await meteredStart(context, {
         request: args.solana.type === "token" ? "What does this Solana token evidence show?" : "What does this Solana transaction show?",
         depth: "quick", kind: "general", optimize_prompt: false,
-      }, "solana");
+      }, { snapshot: "solana" });
       if (run.status !== "ready") return run;
       return {
         ...run,
