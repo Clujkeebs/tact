@@ -394,3 +394,31 @@ test("keyboard visitors can explore a sample before opening an account at phone 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   }
 });
+
+test("Twitterbot sees a single canonical and fetchable card without hydration", async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, userAgent: "Twitterbot/1.0" });
+  for (const [path, card] of [
+    ["/", "home"],
+    ["/docs", "home"],
+    ["/prompts", "prompts"],
+    ["/blog/resume-ai-coding-task-after-compaction", "article"],
+  ]) {
+    const target = ORIGIN + path;
+    await page.goto(target + "?utm_source=x&utm_medium=organic&utm_campaign=launch");
+    const canonical = page.locator('link[rel="canonical"]');
+    await expect(canonical).toHaveCount(1);
+    expect(new URL((await canonical.getAttribute("href"))!).href).toBe(target);
+    const url = ORIGIN + "/share-" + card + "-v2.png";
+    for (const selector of ['meta[property="og:image"]', 'meta[name="twitter:image"]']) {
+      await expect(page.locator(selector)).toHaveCount(1);
+      await expect(page.locator(selector)).toHaveAttribute("content", url);
+    }
+    await expect(page.locator('meta[name="twitter:image:alt"]')).toHaveAttribute("content", /sample|failure/i);
+    const png = await page.request.get(url);
+    expect(png.status()).toBe(200);
+    expect(png.headers()["content-type"]).toContain("image/png");
+    const data = await png.body();
+    expect([data.readUInt32BE(16), data.readUInt32BE(20)]).toEqual([1200, 630]);
+  }
+  await page.close();
+});
