@@ -331,6 +331,22 @@ X-Api-Key: tct_live_...   # alternative for clients that cannot set Authorizatio
               </p>
             </section>
 
+            <section id="project-brief" className="mt-14 scroll-mt-24">
+              <h2 className="font-heading text-2xl tracking-tight">Share a project brief between chats</h2>
+              <ol className="mt-3 list-decimal space-y-3 pl-5 text-sm leading-relaxed text-muted">
+                <li>Pick one <Link className="underline" href="/studio">Studio</Link> project. Ask a connected agent to read its ID and version with <code>get_project</code> and <code>brief_only: true</code>.</li>
+                <li>Ask it to propose a brief via <code>update_project</code> using only the project ID and <code>brief_proposal</code>. Include the current version, source alias, idea, audience, goal, constraint and proof needed. Leave out private notes, conversations and credentials.</li>
+                <li>Open Project brief in Studio. Review the wording and approve or dismiss it. A pending idea never replaces a shared goal. If the version changed, reread before submitting again.</li>
+                <li>In a fresh connected chat on the same Tact account, request the approved brief by project ID with <code>brief_only: true</code>. Stop sharing in Studio to clear future reads. Previously retrieved copies may remain.</li>
+              </ol>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                To simulate a handoff, add <code>rehearsal</code> with the same <code>project_id</code>, approved revision and empty reports to that read.
+                For example, draft a trial lesson offer, check its free pricing, then check the booking path.
+                Replay the reports in order with revision, attempt, stage (draft, scope, edges), result (pass or fail) and a fresh evidence_id per check.
+                To resume, keep just those references in a private named checkpoint. The simulation runs no agents and verifies no evidence.
+              </p>
+            </section>
+
             {/* OAuth */}
             <section id="oauth" className="mt-14 scroll-mt-24">
               <h2 className="font-heading text-2xl tracking-tight">Sign in with OAuth</h2>

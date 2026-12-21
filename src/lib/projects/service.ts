@@ -1,3 +1,4 @@
+import { splitProject } from "./brief";
 import { z } from "zod";
 import { ApiError, NotFoundError, ValidationError } from "../errors";
 import type { Store } from "../store/types";
@@ -96,13 +97,13 @@ export async function patchProject(
     const current = await requireProject(store, userId, id);
     let result;
     try {
-      result = applyPatch(current.doc as PageDoc, parsed.data);
+      result = applyPatch(splitProject(current).doc, parsed.data);
     } catch (error) {
       if (error instanceof PatchError) throw new ValidationError(error.message, error.issues);
       throw error;
     }
     const saved = await store.saveProject(userId, id, {
-      doc: result.doc,
+      doc: "_brief" in (current.doc as object) ? { ...result.doc, _brief: splitProject(current).brief } : result.doc,
       name,
       expectedVersion: current.version,
       by,
@@ -127,10 +128,10 @@ export function projectView(project: ProjectRecord, options: { includeDoc?: bool
     source_url: project.source_url,
     activity: project.activity.slice(0, 10),
     ...(base ? { studio_url: `${base}/studio/${project.id}` } : {}),
-    ...(options.includeDoc === false ? {} : { doc: project.doc }),
+    ...(options.includeDoc === false ? {} : { doc: splitProject(project).doc }),
   };
 }
 
 export function projectHtml(project: ProjectRecord, canonical?: string): string {
-  return renderPage(project.doc as PageDoc, { canonical });
+  return renderPage(splitProject(project).doc, { canonical });
 }

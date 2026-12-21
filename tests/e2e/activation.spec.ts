@@ -257,3 +257,41 @@ test("the QA preview drops stale checks and resets the disposable fixture", asyn
   await expect(page.getByText("No checks run.")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test("Studio owner approves and revokes a project brief between fresh MCP requests", async ({ page, request }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await signIn(page, `brief-${Date.now()}@example.com`);
+  await page.locator("summary").filter({ hasText: "API key for Grok Build" }).click();
+  await page.getByRole("button", { name: "Create API key" }).click();
+  const output = page.locator("p.break-all").first();
+  await expect(output).toHaveText(/^tct_live_[A-Za-z0-9_-]+$/);
+  const key = (await output.textContent())!.trim();
+  async function invoke(tool: string, input: object) {
+    const response = await request.post(ORIGIN + "/mcp?tools=lean", {
+      headers: { Authorization: "Bearer " + key, Accept: "application/json, text/event-stream" },
+      data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "use", arguments: { tool, input } } },
+    });
+    expect(response.status()).toBe(200);
+    const { result } = await response.json();
+    expect(result.isError).toBeFalsy();
+    return JSON.parse(result.content[0].text);
+  }
+  const project_id = (await invoke("create_project", { kind: "waitlist" })).project.id;
+  const read = () => invoke("get_project", { project_id, brief_only: true });
+  expect(await invoke("update_project", { project_id, brief_proposal: {
+    version: 1, source: "planner", idea: "Offer a trial", audience: "Piano students",
+    goal: "Book a lesson", constraint: "Keep it free", proof: "Check the booking",
+  } })).toMatchObject({ status: "pending_owner" });
+  expect(await read()).not.toHaveProperty("brief");
+  await page.goto("/studio");
+  await page.getByRole("link", { name: "Project brief" }).click();
+  await expect(page.getByText("Book a lesson")).toBeVisible();
+  await page.getByRole("button", { name: "Approve and share" }).click();
+  await expect(page.getByRole("heading", { name: /Shared goal/ })).toBeVisible();
+  expect(await read()).toMatchObject({ brief: { goal: "Book a lesson" } });
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "Stop sharing" }).click();
+  await expect(page.getByText(/Sharing stopped/)).toBeVisible();
+  expect(await read()).toMatchObject({ status: "revoked" });
+});

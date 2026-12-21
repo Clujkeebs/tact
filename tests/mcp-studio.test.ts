@@ -1,3 +1,4 @@
+import { changeBrief } from "../src/lib/projects/brief";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -230,4 +231,61 @@ describe("prompts over MCP", () => {
       await close();
     }
   });
+});
+
+it("hands only the owner-approved brief to a fresh client and stops stale writes", async () => {
+  const { store, userId } = await fresh();
+  const a = await connect(store, userId);
+  const made = await call(a.client, "create_project", { kind: "waitlist" });
+  const project_id = made.body.project.id;
+  const proposal = { version: 1, source: "writer", idea: "Show the first available lesson", audience: "New piano students",
+    goal: "Five trial bookings", constraint: "Keep free lessons", proof: "Trace one sample booking" };
+  const send = (client: Client, brief_proposal: object) => call(client, "update_project", { project_id, brief_proposal });
+  const read = (client: Client) => call(client, "get_project", { project_id, brief_only: true });
+  const submitted = await send(a.client, proposal);
+  expect(submitted.body).toMatchObject({ status: "pending_owner", version: 2 });
+  await a.close();
+  const b = await connect(store, userId);
+  expect((await read(b.client)).body).toMatchObject({ status: "pending_owner" });
+  expect(JSON.stringify((await call(b.client, "get_project", { project_id })).body)).not.toContain(proposal.goal);
+  expect((await send(b.client, proposal)).body).toMatchObject({ status: "conflict" });
+  expect((await b.client.callTool({ name: "update_project", arguments: {
+    project_id, brief_proposal: { ...proposal, version: 2, approved: true },
+  } })).isError).toBe(true);
+  await b.close();
+  const current = async () => (await store.getProject(userId, project_id))!;
+  const pending = await current();
+  const race = await Promise.all([1, 2].map(() => changeBrief(store, pending, { action: "approve", version: 2 })));
+  expect(race.map(x => x.status).sort()).toEqual(["conflict", "saved"]);
+  const freshReader = await connect(store, userId);
+  const reader = freshReader.client;
+  expect((await read(reader)).body).toMatchObject({ status: "approved", brief: { ...proposal, revision: 3, approved_at: expect.any(String) } });
+  for (const tool of ["get_project", "export_project", "list_projects"]) {
+    expect(JSON.stringify((await call(reader, tool, tool === "list_projects" ? {} : { project_id })).body)).not.toContain(proposal.goal);
+  }
+  const other = await connect(store, (await store.upsertUser({ email: "other@example.com" })).id);
+  expect((await read(other.client)).isError).toBe(true);
+  expect((await send(other.client, { ...proposal, version: 3 })).isError).toBe(true);
+  await other.close();
+  const second = (await call(reader, "create_project", { kind: "waitlist" })).body.project.id;
+  expect((await call(reader, "get_project", { project_id: second, brief_only: true })).body).toMatchObject({ status: "not_shared" });
+  const simulate = (reports: object[], id = project_id) => call(reader, "get_project", {
+    project_id, brief_only: true, rehearsal: { project_id: id, revision: 3, reports },
+  });
+  const draft = { stage: "draft", attempt: 1, revision: 3, result: "pass", evidence_id: "sample" };
+  expect((await simulate([])).body).toMatchObject({ simulation: { preview_only: true, authorized: false, next: { stage: "draft" } } });
+  expect((await simulate([draft, draft])).body).toMatchObject({ simulation: { steps: 1, next: { stage: "scope" } } });
+  expect((await simulate([{ ...draft, result: "fail" }])).body).toMatchObject({ simulation: { attempt: 2, next: { stage: "draft" } } });
+  expect((await simulate([draft], second)).body).toMatchObject({ status: "current_approved_brief_required" });
+  await call(reader, "update_project", { project_id, set: { "content.headline": "A new page" }, summary: "Page edit" });
+  expect((await read(reader)).body).toMatchObject({ version: 4, brief: { revision: 3 } });
+  expect((await send(reader, { ...proposal, version: 4, goal: "Replacement" })).body).toMatchObject({ status: "pending_owner" });
+  expect((await read(reader)).body).toMatchObject({ awaiting_review: true, brief: { goal: proposal.goal } });
+  await changeBrief(store, await current(), { action: "approve", version: 5 });
+  expect((await simulate([draft])).body).toMatchObject({ status: "current_approved_brief_required" });
+  await changeBrief(store, await current(), { action: "revoke", version: 6 });
+  expect((await read(reader)).body).toMatchObject({ status: "revoked" });
+  expect(JSON.stringify(await current())).not.toContain("Replacement");
+  expect((await simulate([draft])).body).not.toHaveProperty("brief");
+  await freshReader.close();
 });
