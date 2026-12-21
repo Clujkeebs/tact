@@ -1,7 +1,10 @@
+import { revalidatePath } from "next/cache";
+import { template, type Plan } from "@/lib/projects/pipeline";
+import { PipelineEditor } from "./pipeline-editor";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/server";
-import { changeBrief, Review, splitProject } from "@/lib/projects/brief";
+import { changeBrief, Review, savePipeline, splitProject } from "@/lib/projects/brief";
 import { getStore } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +18,16 @@ export default async function BriefPage({ params, searchParams }: {
   const user = await requireUser(path);
   const project = await getStore().getProject(user.id, id);
   if (!project) notFound();
-  const { approved, pending, revoked_at } = splitProject(project).brief;
+  const { approved, pending, revoked_at, pipeline } = splitProject(project).brief;
+
+  const version = project.version;
+  async function saveDraft(steps: Plan) {
+    "use server";
+    const owner = await requireUser(path);
+    const result = await savePipeline(getStore(), owner.id, id, version, steps);
+    if (result === "saved") revalidatePath(path);
+    return result;
+  }
 
   async function review(form: FormData) {
     "use server";
@@ -55,7 +67,7 @@ export default async function BriefPage({ params, searchParams }: {
         <h2 className="font-heading text-xl">Proposed idea · awaiting your review</h2>
         {details(pending)}
         <div className="mt-5 flex flex-wrap gap-3">
-          <button name="action" value="approve" className="btn-primary min-h-12">{approved ? "Replace shared brief" : "Approve and share"}</button>
+          <button name="action" value="approve" className="btn-primary min-h-12">{approved ? "Replace brief and clear draft" : "Approve and share"}</button>
           <button name="action" value="dismiss" className="btn-ghost min-h-12">Dismiss idea</button>
         </div>
       </section>}
@@ -63,10 +75,12 @@ export default async function BriefPage({ params, searchParams }: {
         <h2 className="font-heading text-xl">Shared goal · revision {approved.revision}</h2>
         <p className="text-sm">Approved {approved.approved_at}</p>
         {details(approved)}
-        <p className="mt-5">Stopping sharing clears the brief and any pending idea for future reads. Copies already read remain outside Tact’s control.</p>
+        <p className="mt-5">Stopping sharing clears the pipeline draft, brief and any pending idea for future reads. Copies already read remain outside Tact’s control.</p>
         <button name="action" value="revoke" className="btn-ghost mt-3 min-h-12">Stop sharing</button>
       </section> : <p>{revoked_at ? "Sharing stopped " + revoked_at : "No approved brief yet."}</p>}
     </form>
+    {approved && <PipelineEditor key={version} version={pipeline?.version}
+      initial={pipeline?.steps ?? template(approved.goal, approved.proof)} saveAction={saveDraft} />}
     <section className="space-y-2 border-t border-line pt-5">
       <h2 className="font-heading text-xl">In a connected chat</h2>
       <p>Project ID <code>{id}</code></p>

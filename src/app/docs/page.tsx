@@ -340,7 +340,12 @@ X-Api-Key: tct_live_...   # alternative for clients that cannot set Authorizatio
                 <li>In a fresh connected chat on the same Tact account, request the approved brief by project ID with <code>brief_only: true</code>. Stop sharing in Studio to clear future reads. Previously retrieved copies may remain.</li>
               </ol>
               <p className="mt-3 text-sm leading-relaxed text-muted">
-                To simulate a handoff, add <code>rehearsal</code> with the same <code>project_id</code>, approved revision and empty reports to that read.
+                <strong>Try a review pipeline in Studio.</strong> After approval, open Project brief and edit the inputs and evidence for research, drafting and independent review.
+                Run a simulation with missing evidence or a sample verdict. Only the latest private draft is saved when you choose Save private draft.
+                Replacing or revoking the brief clears it. The simulation checks references and roles, never the content of real evidence.
+              </p>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                For the separate fixed MCP team rehearsal, add <code>rehearsal</code> with the same <code>project_id</code>, approved revision and empty reports to that read.
                 For example, draft a trial lesson offer, check its free pricing, then check the booking path.
                 Replay the reports in order with revision, attempt, stage (draft, scope, edges), result (pass or fail) and a fresh evidence_id per check.
                 To resume, keep just those references in a private named checkpoint. The simulation runs no agents and verifies no evidence.

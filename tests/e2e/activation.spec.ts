@@ -289,8 +289,26 @@ test("Studio owner approves and revokes a project brief between fresh MCP reques
   await page.getByRole("button", { name: "Approve and share" }).click();
   await expect(page.getByRole("heading", { name: /Shared goal/ })).toBeVisible();
   expect(await read()).toMatchObject({ brief: { goal: "Book a lesson" } });
-  await page.setViewportSize({ width: 375, height: 812 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const editor = page.getByRole("region", { name: "Review pipeline" });
+  await expect(editor.getByLabel("Research Input")).toHaveValue("Book a lesson");
+  await editor.getByLabel("Research Evidence needed").fill("Two schedule sources");
+  for (const [width, height] of [[820, 1180], [1366, 900], [375, 812]]) {
+    await page.setViewportSize({ width, height });
+    await editor.getByLabel("Simulation scenario").selectOption("missing");
+    await editor.getByRole("button", { name: "Run simulation" }).click();
+    await expect(editor.getByRole("status")).toContainText("Missing evidence — Two schedule sources");
+    await editor.getByLabel("Simulation scenario").selectOption("complete");
+    await expect(editor.getByRole("status")).toBeEmpty();
+    await editor.getByRole("button", { name: "Run simulation" }).click();
+    await expect(editor.getByRole("status")).toContainText("Simulation passed");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await editor.getByRole("button", { name: "Save private draft" }).click();
+  await expect(editor.getByText("Saved draft · v4")).toBeVisible();
+  await page.reload();
+  await expect(editor.getByLabel("Research Evidence needed")).toHaveValue("Two schedule sources");
+  await expect(editor.getByRole("status")).toBeEmpty();
+  expect(JSON.stringify(await read())).not.toContain("Two schedule sources");
   await page.getByRole("button", { name: "Stop sharing" }).click();
   await expect(page.getByText(/Sharing stopped/)).toBeVisible();
   expect(await read()).toMatchObject({ status: "revoked" });
