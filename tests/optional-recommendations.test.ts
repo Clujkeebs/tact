@@ -34,6 +34,8 @@ describe("scoped creative catalog", () => {
     ["3d", ["Blender MCP", "TRELLIS", "Hunyuan3D-2"]],
     ["video", ["HyperFrames", "Remotion", "FFmpeg"]],
     ["design", ["OpenCV", "SAM 2", "CadQuery"]],
+    ["development", ["Context7", "Chrome DevTools MCP", "Superpowers"]],
+    ["authoring", ["Anthropic Frontend Design", "PhotoCraft", "WordCraft"]],
     ["audio", ["WhisperX", "pyannote.audio", "Silero VAD"]],
   ] as const)("returns three pinned references for %s", (lane, names) => {
     const result = creativeReferences({ lane, audio_consent: true }, 25);
@@ -53,9 +55,10 @@ describe("scoped creative catalog", () => {
   it("holds restricted and ambiguous entries for review", () => {
     expect(catalog.filter(i => i.usage === "discovery-only").map(i => i.name)).toEqual([
       "GSAP", "Blender MCP", "TRELLIS", "Hunyuan3D-2", "Remotion", "FFmpeg", "WhisperX", "pyannote.audio",
+      "Chrome DevTools MCP", "PhotoCraft", "WordCraft",
     ]);
     expect(new Set(catalog.map(i => i.upstream)).size).toBe(catalog.length);
-    expect(catalog.filter(i => i.lane)).toHaveLength(18);
+    expect(catalog.filter(i => i.lane)).toHaveLength(24);
   });
   it("does not round up the response budget or mix lanes", () => {
     const first = creativeReferences({ lane: "games" }, 1);
@@ -65,4 +68,21 @@ describe("scoped creative catalog", () => {
     expect(creativeReferences({ lane: "games", task: "transcript" }).references).toEqual([]);
     expect(creativeReferences({ lane: "audio", audio_consent: false }).references).toEqual([]);
   });
+});
+
+it("keeps sensitive tools gated and pins component and alternative licenses", () => {
+  const [docs, browser, process] = creativeReferences({ lane: "development" }).references;
+  expect(docs.unknowns).toContain("private");
+  expect(browser.requires).toContain("isolated");
+  expect(browser.unknowns).toMatch(/exposes.*CrUX/);
+  expect(process.requires).toContain("Codex");
+  const [frontend, photo, word] = creativeReferences({ lane: "authoring" }).references;
+  expect(frontend.licenseUrl).toContain("/skills/frontend-design/LICENSE.txt");
+  expect(frontend.component).toBe(frontend.upstream + "/tree/" + frontend.revision + "/skills/frontend-design");
+  for (const editor of [photo, word]) {
+    expect(editor.requires).toMatch(/copies only.*read and write roots/);
+    expect(editor.unknowns).toContain("alpha");
+    expect(editor.alternativeLicenseUrl).toBe(editor.upstream + "/blob/" + editor.revision + "/LICENSE-APACHE");
+  }
+  expect(word.verify).toContain("pagination");
 });

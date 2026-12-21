@@ -1,3 +1,4 @@
+import { previewMigration } from "../agent/migration-preview";
 import { CreativeLookup, creativeReferences } from "../agent/optional-recommendations";
 import { previewTeam } from "../agent/team-preview";
 import { CanonicalUrl } from "../tools/discovery";
@@ -590,6 +591,10 @@ function registerRunTools(tools: ToolHost, context: McpContext) {
     { ...workspaceToolMeta("setup"), inputSchema: SetupInput.shape, annotations: writes },
     wrap("setup", async (args: SetupInput) => {
       limitedPerHour(context, "setup calls", 60);
+      if (args.migration) {
+        if (Object.keys(args).some(key => key !== "migration")) return { status: "separate_setup_required" };
+        return previewMigration(args.migration);
+      }
       if (args.team) {
         if (args.mcp_servers || args.skills || args.plugins || args.connectors) return { status: "separate_setup_required" };
         return previewTeam(SetupInput.parse(args).team!);

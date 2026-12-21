@@ -432,5 +432,128 @@
     "inputs": "Approved 8 or 16 kHz speech.",
     "verify": "Compare timestamps against silence and quiet words.",
     "requires": "Python 3.8+ on modern x86-64 CPU with AVX-class support for upstream examples."
+  },
+  {
+    "name": "Context7",
+    "upstream": "https://github.com/upstash/context7",
+    "version": "4.9.15",
+    "revision": "40454194c400cbd1b67711362ba0e756ce74aae4",
+    "license": "MIT",
+    "licensePath": "LICENSE",
+    "tasks": [
+      "library-docs",
+      "context7"
+    ],
+    "reason": "Look up version-specific library documentation.",
+    "usage": "recommend-link",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Hosted queries can leave the device. Exclude private code and secrets. Check service terms and limits.",
+    "lane": "development",
+    "inputs": "Public package name, version and API question.",
+    "verify": "Compare the answer with upstream docs for the installed version.",
+    "requires": "MCP client such as Claude Code or Cursor."
+  },
+  {
+    "name": "Chrome DevTools MCP",
+    "upstream": "https://github.com/ChromeDevTools/chrome-devtools-mcp",
+    "version": "1.17.0",
+    "revision": "db3c3b2d1782632410a174621f7a3b146d3ce263",
+    "license": "BSD-3-Clause",
+    "licensePath": "LICENSE",
+    "tasks": [
+      "browser-performance",
+      "chrome-devtools-mcp"
+    ],
+    "reason": "Investigate a slow page with a browser trace.",
+    "usage": "discovery-only",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Browser control exposes page content to the client. Review usage statistics and possible trace URL sharing with CrUX first.",
+    "lane": "development",
+    "inputs": "Authorized test page with synthetic data.",
+    "verify": "Repeat the trace under the same conditions.",
+    "requires": "Claude Code or Cursor, Node LTS and Chrome in an isolated disposable profile without logins."
+  },
+  {
+    "name": "Superpowers",
+    "upstream": "https://github.com/obra/superpowers",
+    "version": "7.1.0",
+    "revision": "522986dabe61efd8bee711a6ffe30df679cf6195",
+    "license": "MIT",
+    "licensePath": "LICENSE",
+    "tasks": [
+      "test-first",
+      "superpowers"
+    ],
+    "reason": "Review a test-first development workflow.",
+    "usage": "recommend-link",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Review plugin behavior and optional visual companion telemetry. No delegation or execution approval.",
+    "lane": "development",
+    "inputs": "Small change and acceptance criteria.",
+    "verify": "Show a failing regression followed by a passing test and review.",
+    "requires": "Claude Code or Codex app or CLI."
+  },
+  {
+    "name": "Anthropic Frontend Design",
+    "upstream": "https://github.com/anthropics/skills",
+    "version": "c82f95bc9d",
+    "revision": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+    "license": "Apache-2.0",
+    "licensePath": "skills/frontend-design/LICENSE.txt",
+    "componentPath": "skills/frontend-design",
+    "tasks": [
+      "interface-design",
+      "frontend-design"
+    ],
+    "reason": "Explore visual direction for a web interface.",
+    "usage": "recommend-link",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "License applies to this skill folder. Other skills have separate terms.",
+    "lane": "authoring",
+    "inputs": "Public design constraints and a target viewport.",
+    "verify": "Review the rendered layout, focus order and contrast on mobile and desktop.",
+    "requires": "Claude Code or Claude with skills support."
+  },
+  {
+    "name": "PhotoCraft",
+    "upstream": "https://github.com/storytold/photocraft",
+    "version": "0.24.6",
+    "revision": "8884ac8b5b4a7707bfa1c045930f826aa8847917",
+    "license": "MIT OR Apache-2.0",
+    "licensePath": "LICENSE-MIT",
+    "alternativeLicensePath": "LICENSE-APACHE",
+    "tasks": [
+      "layer-edit",
+      "photocraft"
+    ],
+    "reason": "Evaluate layered photo edits.",
+    "usage": "discovery-only",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Early alpha. Round-trip fidelity varies. Separate asset and brand terms.",
+    "lane": "authoring",
+    "inputs": "Disposable image fixture.",
+    "verify": "Reopen the export and compare masks, color and layers.",
+    "requires": "Local stdio MCP client. Use copies only in narrow read and write roots, never the original folder."
+  },
+  {
+    "name": "WordCraft",
+    "upstream": "https://github.com/storytold/wordcraft",
+    "version": "0.21.0",
+    "revision": "8edd3f0ab674fb7fdb51c5b3a73d3677ceaaa3cb",
+    "license": "MIT OR Apache-2.0",
+    "licensePath": "LICENSE-MIT",
+    "alternativeLicensePath": "LICENSE-APACHE",
+    "tasks": [
+      "docx-edit",
+      "wordcraft"
+    ],
+    "reason": "Evaluate document edits.",
+    "usage": "discovery-only",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Document fidelity varies in alpha. Separate asset and brand terms.",
+    "lane": "authoring",
+    "inputs": "Disposable DOCX fixture.",
+    "verify": "Reopen in the target reader and compare pagination, tables, fonts and revisions.",
+    "requires": "Local stdio MCP client. Use copies only in narrow read and write roots, never the original folder."
   }
 ]

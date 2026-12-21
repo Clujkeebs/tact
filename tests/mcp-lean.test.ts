@@ -1170,9 +1170,18 @@ it("keeps creative discovery scoped, consented, bounded and separate from skill 
   try {
     const cachedHost = (query: string) => mine.call("use", { tool: "find_skills", input: { category: "references", query, limit: 1 } });
     expect((await cachedHost("games")).body.references.map((r: { name: string }) => r.name)).toEqual(["three.js"]);
+    expect((await cachedHost("development")).body.references.map((r: { name: string }) => r.name)).toEqual(["Context7"]);
+    expect((await cachedHost("authoring")).body.references[0].name).toBe("Anthropic Frontend Design");
     expect((await cachedHost("audio")).body.status).toBe("consent_required");
     expect((await cachedHost("not-a-lane")).body.references).toEqual([]);
     const lookup = (references: object, extra = {}) => mine.call("use", { tool: "find_skills", input: { references, ...extra } });
+    for (const lane of ["development", "authoring"]) {
+      const batch = (await lookup({ lane })).body;
+      expect(batch).toMatchObject({ status: "references_only", installed: "unknown", live_tested: false, execution_authorized: false });
+      expect(batch.references).toHaveLength(3);
+      expect((await lookup({ lane, max_bytes: 1 })).body).toMatchObject({ status: "budget_stop", references: [] });
+      expect((await lookup({ lane, install: true })).isError).toBe(true);
+    }
     expect((await lookup({ lane: "web", task: "timeline" })).body.references[0]).toMatchObject({ name: "GSAP", usage: "discovery-only" });
     expect((await lookup({ lane: "audio" })).body).toMatchObject({ status: "consent_required", references: [] });
     expect((await lookup({ lane: "audio", audio_consent: true, task: "speech-spans" })).body).toMatchObject({
@@ -1247,4 +1256,55 @@ describe("service website outcomes", () => {
       expect(JSON.stringify(await listRuns(store, session.userId))).not.toMatch(/test-row-42|Sample workshop syllabus|critic/);
     } finally { await session.close(); }
   });
+});
+
+it("gives bounded tool-independent checks through start without carrying them to other tasks", async () => {
+  const mine = await connect(await freshStore(), { lean: true });
+  try {
+    const checks = async (request: string) => (await mine.call("start", { request })).body.done_when.join(" ");
+    const docs = await checks("Check version-specific library docs for the current SDK.");
+    expect(docs).toMatch(/version.*official.*source URL/i);
+    const web = await checks("Build a website for a bakery.");
+    expect(web).toMatch(/isolated browser.*mobile.*desktop.*primary action.*partial/i);
+    expect(web).not.toContain("source URL");
+    const copy = await checks("Edit this DOCX document and crop the attached photo.");
+    expect(copy).toMatch(/working copy.*original.*reopen.*pagination/i);
+    for (const output of [docs, web, copy]) {
+      expect(output).toContain("already available");
+      expect(output).not.toMatch(/PhotoCraft|WordCraft|Superpowers|DevTools MCP|Context7/);
+    }
+    for (const unrelated of ["Why does ice float?", "Build a command line calculator.", "How do I edit a DOCX file?"]) {
+      expect(await checks(unrelated)).not.toMatch(/working copy in a dedicated folder|isolated browser|source URL and section/);
+    }
+  } finally { await mine.close(); }
+});
+
+it.each([true, false])("previews project migration from bounded labels without setup writes (lean %s)", async lean => {
+  const store = await freshStore();
+  const mine = await connect(store, { lean });
+  try {
+    const before = (await mine.call("setup", {})).body;
+    const items = [
+      { kind: "project-rule", topic: "style", destination: "different" },
+      { kind: "skill-description", topic: "tests", destination: "absent" },
+      { kind: "project-rule", topic: "review", destination: "same" },
+      { kind: "project-rule" }, { kind: "unsupported" },
+      ...["hook", "executable-script", "mcp-credential", "permission-grant", "global-setting"].map(kind => ({ kind, destination: "absent" })),
+    ];
+    const result = (await mine.call("setup", { migration: { items } })).body;
+    expect(result).toMatchObject({ authorized: false, applied: false, preview_only: true, scope: "project" });
+    expect(result.plan.map((row: { decision: string }) => row.decision)).toEqual([
+      "conflict_keep_existing", "candidate_for_review", "keep_existing", "check_destination_first", "unsupported",
+      ...Array(5).fill("excluded"),
+    ]);
+    expect(result.proposed_rollback).toContain("No apply or undo");
+    for (const migration of [{ items, apply: true }, { items: Array(13).fill(items[0]) },
+      { items: [{ kind: "project-rule", text: "synthetic" }] }, { items: [] }]) {
+      expect((await mine.call("setup", { migration })).isError).toBe(true);
+    }
+    expect((await mine.call("setup", { migration: { items }, skills: [{ name: "fixture" }] })).body.status).toBe("separate_setup_required");
+    expect((await mine.call("setup", {})).body).toEqual(before);
+    expect(await listRuns(store, mine.userId)).toEqual([]);
+    expect(await store.countBillableUsage(mine.userId, PERIOD)).toBe(0);
+  } finally { await mine.close(); }
 });
