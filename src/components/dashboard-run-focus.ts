@@ -6,19 +6,15 @@ const PAGE_SIZE = 6;
 
 export function runFocusView(runs: RunEntry[], rawFilter: RunFocusQuery, rawPage: RunFocusQuery) {
   const filter: RunFocusFilter = rawFilter === "done" ? "done" : "unfinished";
-  // Retained runs are newest first. Only the latest attempt for a goal can
-  // appear as a failure to revisit; a later attempt may already have resolved it.
-  const latestByGoal = new Map<string, string>();
-  const goalKey = (run: RunEntry) => `${run.scope}:${run.goal.toLowerCase().replace(/\s+/g, " ").trim()}`;
-  for (const run of runs) {
-    const key = goalKey(run);
-    if (!latestByGoal.has(key)) latestByGoal.set(key, run.id);
-  }
-  const unfinished = runs.filter((run) =>
-    run.outcome !== "abandoned" && (
-      run.outcome === "failed" ? latestByGoal.get(goalKey(run)) === run.id : !run.finished_at || run.outcome === "partial"
-    )
-  );
+  // Like check-in, consider only the newest attempt per project and goal
+  // before filtering. Older instructions may already have been carried out.
+  const seen = new Set<string>();
+  const unfinished = runs.filter((run) => {
+    const key = JSON.stringify([run.scope, run.goal.toLowerCase().replace(/\s+/g, " ").trim()]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return run.outcome !== "abandoned" && (!run.finished_at || run.outcome === "partial" || run.outcome === "failed");
+  });
   const done = runs.filter((run) => Boolean(run.finished_at) && run.outcome === "done");
   const selected = filter === "done" ? done : unfinished;
   const pages = Math.max(1, Math.ceil(selected.length / PAGE_SIZE));
