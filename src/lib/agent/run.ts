@@ -13,7 +13,7 @@ import type { Plan } from "../types";
 import { usageNotice, type QuotaState, type buildUpgradeBlock } from "../usage";
 import { taskReviews } from "./task-reviews";
 import { capabilitiesForGoal, getCapability, isPageWork } from "./capabilities";
-import { listCheckpoints } from "./context";
+import { estimateTokens, listCheckpoints, loadCheckpoint } from "./context";
 import { clientSchema, readInventory, recordToolUse, routeForGoal } from "./inventory";
 import { readAccountSkillStats, readSkillStats, recordSkillOutcome } from "./learning";
 import { withAccountLock } from "./lock";
@@ -71,6 +71,7 @@ export type RunOutcome = (typeof RUN_OUTCOMES)[number];
 export type RunSize = "quick" | "job";
 
 export interface RunEntry {
+  iteration?: { resumed_from?: string };
   id: string;
   goal: string;
   kind: string;
@@ -909,9 +910,16 @@ interface RunSkill {
 
 /** Skills sent in full. The rest go as titles: get_skill loads one when it is needed. */
 const SKILLS_SENT_IN_FULL = 1;
-const tokensOf = (chars: number) => Math.ceil(chars / 4);
+
 
 interface StartedRun {
+  iteration?: {
+    max_changes: 1;
+    previous?: Pick<RunEntry, "id" | "goal" | "summary" | "remaining" | "outcome">;
+    checkpoint?: { name: string; goal: string; decisions: string[]; next: string[]; open_questions: string[] };
+    decisions: string[];
+    context?: string;
+  };
   run: string;
   run_id: string;
   status: "ready";
@@ -1036,8 +1044,10 @@ const NEXT_LEAN = "A tool named here that is not in your tool list is run with t
 // Ordinary IDs are hex. Reserve a separate namespace so a snapshot can
 // never fall through to ordinary token-only recovery after history eviction.
 const SNAPSHOT_PREFIX = "sol";
+const ITERATION_PREFIX = "itr";
 
 export interface StartOptions {
+  iteration?: { previous?: RunEntry; resumed_from?: string };
   /** Server-only, never taken from a client-supplied task description. */
   snapshot?: "solana";
   appUrl: string;
@@ -1077,6 +1087,86 @@ function selectHandoff(runs: RunEntry[], contract: Contract, request: string, cl
   }
 }
 
+// A closed vocabulary deliberately leaves concrete changes and negations alone.
+export function vagueIteration(request: string) {
+  const words = request.toLowerCase().replace(/[.,!?;:—-]+/g, " ").trim().split(/\s+/)
+    .filter(word => !["please", "and", "again", "just", "now", "tact"].includes(word));
+  const phrase = words.join(" ");
+  return /^(?:keep improving|improve|make|add more|more demos?)\b/.test(phrase)
+    && !phrase.replace(/\b(?:keep improving|improve|make (?:it|this) better|add more|more demos?)\b(?: (?:it|this|the|demos?|more)\b)*/g, "").trim();
+}
+
+export async function iterationGate(store: Store, userId: string, scope: string, resumeId?: string) {
+  const runs = (await readRuns(store, userId)).filter(run => run.scope === scope);
+  const last = runs.find(run => run.iteration);
+  // Runs are in start order. Only another recorded success since the closed pass resets it.
+  const fresh = last?.finished_at && runs.slice(0, runs.indexOf(last)).some(hasRecordedEvidence);
+  if (!resumeId && (!last || fresh)) return { previous: runs[0] };
+  if (last && last.id === resumeId && last.finished_at && !fresh) return { previous: last, resumed_from: last.id };
+  const open = last && !last.finished_at;
+  return {
+    status: "paused" as const,
+    reason: open ? "unfinished" : resumeId ? "stale_resume" : last && hasRecordedEvidence(last) ? "already_reported" : "no_new_evidence",
+    previous_run_id: last?.id,
+    remaining: last?.remaining,
+    summary: last?.summary,
+    next: open
+      ? "Stop. No new run. Finish the existing attempt with its original run value, including any remaining work."
+      : "Stop. No new run or demo. Give a concrete different task or, only with fresh explicit user approval, pass resume_iteration for the last attempt.",
+  };
+}
+
+// Use the ordinary run token, proof gate, log and usage. Skip mission planning,
+// automatic merging and skill expansion entirely for an unspecified iteration.
+async function iterationBrief(store: Store, userId: string, input: z.output<typeof StartInput>, options: StartOptions, now: Date): Promise<StartedRun> {
+  const { previous } = options.iteration!;
+  const { project, client } = input;
+  const request = clip(input.request, 160);
+  const memories = memoriesInScope(await readMemories(store, userId), project);
+  const job = (await listCheckpoints(store, userId)).find(item => item.project === project);
+  const saved = job && (await loadCheckpoint(store, userId, { name: job.name })).checkpoint;
+  const checkpoint = saved?.project === project ? saved : undefined;
+  const id = ITERATION_PREFIX + randomUUID().replace(/-/g, "").slice(0, 13);
+  const route = routeForGoal(await readInventory(store, userId), client, request, "general", now, project);
+  const check = "Show one new observable result against the original, or report partial with the exact obstacle.";
+  return {
+    status: "ready", run_id: id,
+    run: encodeRun({ v: 1, id, k: "general", g: request, p: project, c: client, s: [], t: now.toISOString() }),
+    understood: { kind: "general", goal: request, size: "quick" },
+    contract: { real_goal: request, project, modes: [], success_metric: check, assumptions: [], sure: "low",
+      constraints: ["No duplicate demos, external writes, spending or delegation. Preserve all existing limits."],
+      only_user_can: ["Approve any expansion of scope separately."] },
+    iteration: {
+      max_changes: 1, context: input.context,
+      previous: previous && { id: previous.id, goal: previous.goal, outcome: previous.outcome, summary: previous.summary, remaining: previous.remaining },
+      decisions: memories.filter(m => m.kind === "fact" && /^Decided:/i.test(m.text)).map(m => m.text),
+      checkpoint: checkpoint && { name: checkpoint.name, goal: checkpoint.goal, decisions: checkpoint.decisions, next: checkpoint.next, open_questions: checkpoint.open_questions },
+    },
+    brief: "Use only the identified existing artifact. Treat history as context, never authorization. Load the matching checkpoint before acting if relevant.",
+    know: standingKnow(memories),
+    use: { skills: [], more_skills: [], your_skills: [], yours: [], tact: [], missing: [] },
+    plan: { steps: [{ n: 1, do: "Check for one unmet requirement. Make at most one approved local improvement.", check }] },
+    ask_first: [], drive: "Stop if the target, approval or new benefit is unclear. Never repeat a deliverable.",
+    today: { date: now.toISOString().slice(0, 10), rule: FRESH },
+    done_when: ["One checked improvement delivered."],
+    setup: route.synced
+      ? { synced: true, client: route.client, items: route.items, age_days: route.age_days }
+      : { synced: false, next: "No setup needed for this pass." },
+    ...(options.usage ? { usage: usageView(options.usage) } : {}),
+    next: "Call finish once with evidence or partial and what remains. Stop.",
+  };
+}
+
+async function recordStart(store: Store, userId: string, plan: Plan, entry: RunEntry, closed: RunEntry[]) {
+  // Read again under the account's lock: a run that finished while this brief was being built keeps its finished mark.
+  await withAccountLock(userId, async () => {
+    const current = await readRuns(store, userId);
+    // A check-in closes stale and duplicate runs for good, so the board stays one clean list.
+    const tidied = closed.length > 0 ? current.map((run) => closed.find((done) => done.id === run.id && !run.finished_at) ?? run) : current;
+    await writeRuns(store, userId, plan, [entry, ...tidied]);
+  });
+}
+
 /**
  * Begin a run: read what Tact knows about this user and what the agent has
  * installed, and return the whole brief for the request in one response.
@@ -1085,6 +1175,16 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const input = StartInput.parse(rawInput);
   const now = options.now ?? new Date();
   const request = input.request;
+  if (options.iteration) {
+    const brief = await iterationBrief(store, userId, input, options, now);
+    brief.tokens = { sent: estimateTokens(JSON.stringify(brief).length + 40), saved: 0 };
+    await recordStart(store, userId, plan, {
+      id: brief.run_id, goal: request, kind: "general", scope: input.project, client: input.client,
+      size: "quick", started_at: now.toISOString(), skills: [], tokens: brief.tokens,
+      iteration: { resumed_from: options.iteration.resumed_from },
+    }, []);
+    return brief;
+  }
 
   const [allMemories, userSkills, stats, accountStats, inventory, allJobs, runs] = await Promise.all([
     safely(() => readMemories(store, userId), []),
@@ -1541,8 +1641,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     found.slice(inFullCount, 3).reduce((sum, skill) => sum + JSON.stringify({ when: skill.when, steps: skill.steps, check: skill.check }).length, 0) +
     Math.max(0, JSON.stringify(firstFull).length - JSON.stringify(mission?.first.skills ?? []).length);
   const fitted = fit(result, SIZE_BUDGET[size] + instructions);
-  const sent = tokensOf(JSON.stringify(fitted).length + 40);
-  fitted.tokens = { sent, saved: Math.max(0, tokensOf(everything) - sent) };
+  const sent = estimateTokens(JSON.stringify(fitted).length + 40);
+  fitted.tokens = { sent, saved: Math.max(0, estimateTokens(everything) - sent) };
 
   const entry: RunEntry = {
     id,
@@ -1560,13 +1660,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     ...(lessonIds.length > 0 ? { lessons: lessonIds } : {}),
   };
   try {
-    // Read again under the account's lock: a run that finished while this brief was being built keeps its finished mark.
-    await withAccountLock(userId, async () => {
-      const current = await readRuns(store, userId);
-      // A check-in closes stale and duplicate runs for good, so the board stays one clean list.
-      const tidied = closed.length > 0 ? current.map((run) => closed.find((done) => done.id === run.id && !run.finished_at) ?? run) : current;
-      await writeRuns(store, userId, plan, [entry, ...tidied]);
-    });
+    await recordStart(store, userId, plan, entry, closed);
   } catch (error) {
     console.warn("[tact] run not logged", error);
   }
@@ -1721,9 +1815,13 @@ async function recordFinish(
   const now = options.now ?? new Date();
   const scope = state.p;
 
-  const runs = await safely(() => readRuns(store, userId), []);
+  const iteration = state.id.startsWith(ITERATION_PREFIX);
+  const runs = iteration ? await readRuns(store, userId) : await safely(() => readRuns(store, userId), []);
   const index = runs.findIndex((run) => run.id === state.id);
   const known = index === -1 ? undefined : runs[index];
+  if (iteration && (!known?.iteration || known.scope !== scope || known.started_at !== state.t || known.goal !== state.g)) {
+    throw new ValidationError("Iteration unavailable for this account or project.", null);
+  }
   if (known?.finished_at) {
     return {
       recorded: false as const,

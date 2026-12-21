@@ -96,3 +96,12 @@ describe("context budget", () => {
     expect(result.next).toContain("save_checkpoint now");
   });
 });
+
+it("distinguishes supplied, estimated and missing context sizes without double counting", () => {
+  const items = [{ label: "host", tokens: 21, chars: 800 }, { label: "draft", chars: 81 }, { label: "unknown" }];
+  expect(contextBudget({ items })).toMatchObject({
+    status: "unknown", reported_tokens: 21, estimated_tokens: 21, unknown_items: 1, used_tokens: 42,
+  });
+  expect(contextBudget({ items: [{ label: "unknown" }] })).toMatchObject({ status: "unknown", reported_tokens: null, estimated_tokens: null });
+  expect(contextBudget({ items: [{ label: "empty", tokens: 0 }] }).reported_tokens).toBe(0);
+});
