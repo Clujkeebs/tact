@@ -15,6 +15,8 @@ test("the directory stays private for anonymous and ordinary sessions", async ({
   for (const route of ["/admin?page=2", "/admin?view=leads"]) {
     const response = await page.goto(route);
     expect(await response!.text()).not.toContain("Registered accounts");
+    expect(await response!.text()).not.toContain("Latest evidence");
+    expect(await response!.text()).not.toContain("Export leads CSV");
     await expect(page.getByRole("navigation", { name: "Operator views" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Export leads CSV" })).toHaveCount(0);
   }

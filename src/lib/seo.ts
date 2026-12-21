@@ -149,7 +149,7 @@ export const PAGE_SEO = {
   admin: {
     path: "/admin",
     title: "Operator",
-    description: "Registered accounts, waitlist requests and contact messages.",
+    description: "Private operator workspace for this deployment.",
     noindex: true,
   },
   dashboard: {
