@@ -85,3 +85,20 @@ describe("dashboard work focus", () => {
     expect(html).not.toContain("do-not-show-in-focus");
   });
 });
+
+it("separates reported outcomes from accepted evidence without copying client text into receipts", () => {
+  const render = (row: RunEntry) => renderToStaticMarkup(createElement(DashboardWorkFocus, {
+    runs: [row], filter: row.outcome === "done" ? "done" : "unfinished",
+  }));
+  const done = { ...closed("example", "done"), original: "raw-request", summary: "opaque-payload", client: "private-alias" };
+  const unchecked = render(done);
+  expect(unchecked).toContain("No qualifying proof on record");
+  const accepted = render({ ...done, evidence_reported: true });
+  expect(accepted).toContain("Client report accepted");
+  expect(accepted).toContain("Confirm external results");
+  for (const text of ["raw-request", "opaque-payload", "private-alias"]) expect(accepted).not.toContain(text);
+  expect(render({ ...done, evidence_reported: true, finished_at: "invalid" })).toContain("Execution unknown");
+  expect(render(make("open", { outcome: "failed" }))).not.toContain("Failed attempt");
+  expect(render(closed("failed", "failed"))).toContain("Review the failed check");
+  expect(render(closed("partial", "partial"))).toContain("Confirm what remains");
+});

@@ -290,6 +290,7 @@ describe("the section itself", () => {
     }
     expect(html).toContain("No setup synced yet.");
     expect(html).toContain(SETUP_PROMPT);
+    expect(html).toContain("Whether your client called Tact is unknown");
     expect(html).toContain("A run is one task your agent takes through Tact");
     expect(html).toContain("Nothing learned yet.");
     expect(html).toContain("No saved skills yet.");
