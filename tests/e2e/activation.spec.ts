@@ -237,3 +237,23 @@ test("review one redacted Studio outline on a tablet and bring the result back o
   await save.click();
   await expect(second.getByText(/already has a review checkpoint/)).toBeVisible();
 });
+
+test("the QA preview drops stale checks and resets the disposable fixture", async ({ page }) => {
+  await page.goto("/studio/qa");
+  await expect(page).toHaveURL(/\/login\?next=/);
+  await signIn(page, `sandbox-${Date.now()}@example.com`);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/studio");
+  await page.getByRole("link", { name: "QA sandbox preview" }).click();
+  await expect(page.getByText(/VM runner unavailable/)).toBeVisible();
+  const run = page.getByRole("button", { name: "Run two checks" });
+  await run.click();
+  await expect(page.getByText(/original · 0 of 2 passed/)).toBeVisible();
+  await page.getByRole("button", { name: "Preview a fix" }).click();
+  await expect(page.getByText(/0 of 2 passed/)).toHaveCount(0);
+  await run.click();
+  await expect(page.getByText(/candidate · 2 of 2 passed/)).toBeVisible();
+  await page.getByRole("button", { name: "Discard changes" }).click();
+  await expect(page.getByText("No checks run.")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
