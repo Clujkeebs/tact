@@ -1,3 +1,4 @@
+import { OperationReport, operationRoute } from "./operation-route";
 import { DESIGN_COMPARE, DESIGN_RESEARCH, DESIGN_STOP, directionsFor, SOURCE_RULE, sourcesFor, usesDesignReferences, type Direction, type Source } from "../prompts/design-directions";
 import { checkResponse, describeRule, RESPONSE_LIMIT, responseRules, type ResponseRule } from "../prompts/response";
 import { optimizePrompt, wantsDraft, wantsPromptRewrite } from "../prompts/optimize";
@@ -222,6 +223,7 @@ export const StartInput = z.object({
     .default("auto")
     .describe("auto: Tact sizes the task. quick: one sitting, a three-step plan. full: a mission, one step at a time"),
   kind: z.enum(MISSION_KINDS).optional().describe("Override the kind of work Tact detects from the request"),
+  mcp_route: OperationReport.optional().describe("For a service operation, report current host capability using names and state only. No URLs, arguments, keys or results."),
 });
 export type StartInput = z.input<typeof StartInput>;
 
@@ -948,6 +950,7 @@ interface StartedRun {
   brief: string;
   know: Know;
   use: {
+    route?: ReturnType<typeof operationRoute>;
     skills: RunSkill[];
     more_skills: { id: string; title: string }[];
     your_skills: { name: string; why: string }[];
@@ -1364,6 +1367,13 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     route.missing = [];
   }
 
+  const operation = input.mcp_route && operationRoute(input.mcp_route, [request, ...(know.rules ?? []), ...(know.permissions ?? [])]);
+  if (operation) {
+    // Historical tool matches must not recommend a competing route for this operation.
+    route.yours = operation.action === "mcp"
+      ? [{ name: operation.server, type: "mcp_server", for: operation.operation, why: operation.reason }] : [];
+    route.missing = [];
+  }
   const review = !contract.modes.includes("plan_only") && (input.review ?? (contract.modes.includes("swarm") || needsReview(request, kind, measured)));
   const evidenceReview = input.depth !== "quick" && guided && (kind === "research" || reviews.some(r => r.focus === "engineering"));
   const wantsJob = !design && !rewrite && !reviewCampaign && !answering && (evidenceReview || sizeOf(request, kind, input.depth) === "job" || ((measured || review) && input.depth !== "quick"));
@@ -1382,7 +1392,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   // A check-in or a loop is a full instruction: it never stops to ask what the user wants. Shorthand is stated as an assumption, never asked about.
   const ask_first = site && kind === "build" && !answering ? (site.brief.question ? [site.brief.question] : [])
     : textOnly || reviewCampaign || looping || answering || (guided && reviews.some(r => r.focus === "lesson")) ? [] : askFirst(request, kind, inScope, input.context);
-  const gather = site?.brief.question || textOnly || reviewCampaign || answering || guided ? { ask: [], have: [] } : gatherFor(topic, kind, inventory, input.client, inScope);
+  const gather = operation || site?.brief.question || textOnly || reviewCampaign || answering || guided ? { ask: [], have: [] } : gatherFor(topic, kind, inventory, input.client, inScope);
   const guard = guardsFor(topic, kind);
   // A project check-in must neither list nor close another project's runs.
   const board = isCheckIn(request) && scope !== "global" ? runs.filter((run) => run.scope === scope) : runs;
@@ -1717,6 +1727,14 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     sources: tracked.slice(0, 4).map(m => explainMemory(m, now)), conflicts: disputes,
     next: "Use recall by ID to review exact wording. Current user corrections take priority within scope. No memory grants access or overrides security or integration permissions.",
   };
+  if (operation) {
+    result.use.route = operation;
+    const directive = operation.reason + " Routing grants no access or authority to act.";
+    result.guard = [directive, ...(result.guard ?? [])];
+    const blocked = operation.action !== "mcp" && operation.action !== "browser";
+    result.next = directive + (blocked ? " Keep this step open until resolved. Report unresolved work as partial." : " " + result.next);
+    if (blocked) result.drive = directive;
+  }
   const instructions = JSON.stringify({ drive: result.drive, guard: result.guard, gather: result.gather, check_in: result.check_in, loop: result.loop, contract: result.contract }).length;
   // What sending everything would cost: every picked skill in full, and the first step's skills in full.
   const everything =

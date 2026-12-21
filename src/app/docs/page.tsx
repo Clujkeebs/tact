@@ -295,6 +295,22 @@ X-Api-Key: tct_live_...   # alternative for clients that cannot set Authorizatio
               </p>
             </section>
 
+            <section id="mcp-first" className="mt-14 scroll-mt-24">
+              <h2 className="font-heading text-2xl tracking-tight">Choose MCP before a browser</h2>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                A host calling <code>start</code> can report one exact operation in <code>mcp_route</code>. Use only tool names and state.
+                For example, after confirming a connected GitHub tool, include this field alongside the task.
+              </p>
+              <CodeBlock title="start field" code={JSON.stringify({ mcp_route: { server: "github", operation: "get_pr_info", state: "available" } }, null, 2)} />
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                Follow <code>use.route</code>. Saved setup is a hint. Use <code>claimed</code> pending discovery.
+                Report <code>missing</code> only after checking the operation is absent. Explain the gap and set <code>browser_authorized</code> only for an approved fallback.
+                Set preference to <code>mcp_only</code> or <code>browser</code> for explicit user choices.
+                Stop on denied or expired access. For an uncertain write, check a read-only receipt before doing anything else.
+                Tact recommends a route based on the host report. It cannot grant access, dispatch tools or force another client to consult it.
+              </p>
+            </section>
+
             <section id="connections" className="mt-14 scroll-mt-24">
               <p className="eyebrow">Connections preview</p>
               <h2 className="font-heading text-2xl">Check a public GitHub branch</h2>

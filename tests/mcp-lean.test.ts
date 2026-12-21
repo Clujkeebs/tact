@@ -1531,3 +1531,48 @@ it("shares one opt-in public branch across full and lean clients, never sharing 
     await Promise.all([a.close(), b.close(), other.close()]);
   }
 });
+
+it.each([true, false])("prioritizes current exact MCP access and never replays a write via browser (lean %s)", async lean => {
+  const store = await freshStore();
+  const session = await connect(store, { lean });
+  try {
+    const client = "codex";
+    await session.call("setup", { client, mcp_servers: [
+      { name: "Browser", tools: ["screenshot"] }, { name: "Railway", tools: ["list_deployments"] },
+    ] });
+    const route = async (request: string, mcp_route?: object) =>
+      (await session.call("start", { request, client, mcp_route, depth: "quick" })).body;
+    for (const [server, operation, request] of [
+      ["github", "get_repo", "Read the GitHub repository"],
+      ["github", "get_pr_info", "Check GitHub PR 3 in the repository"],
+      ["railway", "list_deployments", "Check Railway deployment status"],
+    ]) {
+      const run = await route(request, { server, operation, state: "available" });
+      expect(run.use.route).toMatchObject({ server, operation, action: "mcp" });
+      expect(run.use.yours.map((r: { name: string }) => r.name)).toEqual([server]);
+      expect(run.next).toContain("MCP");
+    }
+    const request = "Upload a static Website on Railway";
+    const missing = { server: "railway", operation: "website_upload", state: "missing" };
+    expect((await route(request, missing)).use.route.action).toBe("stop");
+    const fallback = { ...missing, browser_authorized: true };
+    const alt = await route(request, fallback);
+    expect(alt.use.route.action).toBe("browser");
+    expect(alt.next).toContain("lacks");
+    expect((await route(request + " using MCP only", fallback)).use.route.action).toBe("stop");
+    expect((await route(request, { ...fallback, preference: "mcp_only" })).use.route.action).toBe("stop");
+    for (const [state, action] of [["denied", "stop"], ["expired", "stop"], ["unauthenticated", "stop"],
+      ["uncertain_write", "verify"], ["uncertain_result", "verify"], ["claimed", "discover"]]) {
+      const result = await route(request, { ...fallback, state, preference: state === "claimed" ? "auto" : "browser" });
+      expect(result.use.route).toMatchObject({ state, action });
+      expect(result.use.yours).toEqual([]);
+      if (state === "uncertain_write") expect(result.next).toContain("Do not repeat");
+    }
+    const browser = await route("Use the browser to check Railway status", {
+      server: "railway", operation: "list_deployments", state: "available", preference: "browser",
+    });
+    expect(browser.use.route.action).toBe("browser");
+    expect((await route("Check Railway deployment status")).use.route?.action).not.toBe("mcp");
+    expect(JSON.stringify(await listRuns(store, session.userId))).not.toContain("website_upload");
+  } finally { await session.close(); }
+});
