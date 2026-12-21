@@ -11,7 +11,7 @@ const NAV_LINKS = [
   { href: "/docs", label: "Docs" },
   { href: "/skills", label: "Skills" },
   { href: "/#tools", label: "Tools" },
-  { href: "/agents", label: "Agents" },
+  { href: "/agents", label: "MCP" },
   { href: "/prompts", label: "Prompts" },
   { href: "/templates", label: "Templates" },
   { href: "/pricing", label: "Pricing" },

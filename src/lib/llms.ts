@@ -89,7 +89,7 @@ export function buildLlmsFullTxt(baseUrl: string): string {
     "2. work: the agent does the job. On a long job it reports each step with next_step and gets the next one.",
     "3. finish: the agent reports what happened, what worked, what went wrong and its fix, and anything the user corrected. Inspect recorded and any requested evidence before claiming the report was saved.",
     "",
-    "Once per client the agent calls setup with the MCP servers, skills, plugins and connectors it has installed. Tact maps each one to what it can do, so start can route a task to the right one.",
+    "If the user agrees, setup can record names and descriptions of installed tools. Check current access before acting.",
     "",
     "What Tact manages:",
     "",
@@ -200,7 +200,7 @@ export function buildLlmsFullTxt(baseUrl: string): string {
     "",
   );
   for (const tool of TOOL_LIST) {
-    lines.push("Example input for " + tool.name + " " + plain(JSON.stringify(tool.examples[0])).replaceAll("–", "-"));
+    lines.push("Example input for " + tool.name + " " + JSON.stringify(tool.examples[0]).replaceAll("–", "\\u2013").replaceAll("—", "\\u2014"));
     lines.push(`- **${tool.name}** (${tool.title}): ${plain(tool.description)}`);
   }
 

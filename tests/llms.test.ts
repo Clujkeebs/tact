@@ -67,7 +67,11 @@ describe("llms-full.txt generation", () => {
   });
 
   it("keeps examples and first-call verification in the full guide", () => {
-    for (const tool of TOOL_LIST) expect(text).toContain("Example input for " + tool.name + " {");
+    for (const tool of TOOL_LIST) {
+      const prefix = "Example input for " + tool.name + " ";
+      const line = text.split("\n").find(row => row.startsWith(prefix));
+      expect(JSON.parse(line?.slice(prefix.length) ?? "null")).toEqual(tool.examples[0]);
+    }
     expect(text).toContain("codex mcp add tact --url " + ORIGIN + "/mcp");
     expect(text).toContain("recorded finish is a client report");
     expect(text).not.toContain("tct_live_");

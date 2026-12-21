@@ -14,7 +14,7 @@ export const SITE_TAGLINE = "The manager for your AI agent";
 export const SITE_BYLINE = "Tact MCP by Cluj Keebs";
 export const SITE_TITLE = "Tact MCP: the manager for your AI agent";
 export const SITE_DESCRIPTION =
-  "One MCP server that manages your AI agent: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time.";
+  "Give your connected AI agent relevant rules, skills and past decisions. Tact helps it plan the work, check results and pick up where it left off.";
 
 /** The product name as it appears in directories and the footer byline. */
 export const SITE_PRODUCT_NAME = "Tact MCP";
