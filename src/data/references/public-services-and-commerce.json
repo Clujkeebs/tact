@@ -1,0 +1,212 @@
+[
+  {
+    "slug": "nhs",
+    "name": "NHS England",
+    "industry": "Health",
+    "screen": "Find health services",
+    "canonical": "nhs.uk",
+    "source": "https://www.nhs.uk/",
+    "pattern": "search",
+    "checked": "2026-12-21",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "Search and topic links precede separate routes for looking up a condition, finding a service and managing personal care.",
+      "mobile": "Search and the condition index remain near the start of the narrow view. The leading heading shrinks from 32px to 24px.",
+      "type": "The first heading requests Frutiger W01 with Arial and generic sans-serif fallbacks."
+    },
+    "proposal": {
+      "adapt": "Name separate routes for learning about a problem and getting help with it. Use plain verbs for the action route.",
+      "cost": "Parallel routes can help visitors with different needs but create overlap. Test whether someone seeking an appointment picks a service first.",
+      "flow": [
+        "Search",
+        "Condition index",
+        "Service directory"
+      ]
+    }
+  },
+  {
+    "slug": "met",
+    "name": "The Metropolitan Museum of Art",
+    "industry": "Arts",
+    "screen": "Visitor planning",
+    "canonical": "metmuseum.org",
+    "source": "https://www.metmuseum.org/",
+    "pattern": "feature",
+    "checked": "2026-12-21",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "Donation, membership and admission links sit ahead of the exhibition and collection sections in reading order.",
+      "mobile": "Tickets and visit planning move into the first group of links. The current shows heading starts about 12px from the left instead of 58px.",
+      "type": "The first heading requests Inter and scales from about 38px to 31px in the phone sample."
+    },
+    "proposal": {
+      "adapt": "Put the most time-sensitive visit decision near the top and give people who are browsing a separate collection route.",
+      "cost": "Prioritizing admission may help day visitors but crowd out remote visitors. Check whether both groups can reach a useful destination.",
+      "flow": [
+        "Tickets",
+        "Plan a visit",
+        "Exhibitions"
+      ]
+    }
+  },
+  {
+    "slug": "github-docs",
+    "name": "GitHub Docs",
+    "industry": "Documentation",
+    "screen": "Documentation entry",
+    "canonical": "github.com",
+    "source": "https://docs.github.com/en",
+    "pattern": "index",
+    "checked": "2026-12-21",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "Search precedes a subject index that includes setup, migrations and account topics. A distinct support heading follows the index.",
+      "mobile": "The title drops from 64px to 40px. The compact search link and beginner entry are still among the first links.",
+      "type": "The title asks for Mona Sans and a named fallback before the platform font."
+    },
+    "proposal": {
+      "adapt": "Give first-time readers an explicit starting point beside search. Place troubleshooting outside the learning sequence.",
+      "cost": "Search helps readers who know the vocabulary but can strand newcomers. Try finding a first lesson without typing a query.",
+      "flow": [
+        "Search",
+        "Getting started",
+        "Support"
+      ]
+    }
+  },
+  {
+    "slug": "python",
+    "name": "Python",
+    "industry": "Software",
+    "screen": "Language introduction",
+    "canonical": "python.org",
+    "source": "https://www.python.org/",
+    "pattern": "columns",
+    "checked": "2026-12-21",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "A programming example leads into aligned entry points for beginners, downloads and documentation, followed by community updates.",
+      "mobile": "Those three headings share a row at 1300px. At 390px they stack in the same order with a common 24px left inset.",
+      "type": "The example heading requests SourceSansProBold then Arial and remains 21px at both sizes."
+    },
+    "proposal": {
+      "adapt": "After a concrete example, offer a learning route, an installation route and a reference route in order of likely first use.",
+      "cost": "An example can make an abstract tool tangible but delay the download. Count scrolls to the installer on a small display.",
+      "flow": [
+        "Example",
+        "Beginner guide",
+        "Downloads"
+      ]
+    }
+  },
+  {
+    "slug": "ikea",
+    "name": "IKEA US",
+    "industry": "Retail",
+    "screen": "Local shopping setup",
+    "canonical": "ikea.com",
+    "source": "https://www.ikea.com/us/en/",
+    "pattern": "tiles",
+    "checked": "2026-12-21",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "Region, postal code and store selection lead into product, room and deal navigation. A search field offers another entry into the range.",
+      "mobile": "The language label shortens to two letters. Postal code and store selection still precede sign-in and favorites.",
+      "type": "The sampled heading stays at 28px. Its font list includes Noto IKEA and Noto Sans JP."
+    },
+    "proposal": {
+      "adapt": "Keep location visible when stock depends on the selected store. Let shoppers browse by room before they know a product name.",
+      "cost": "Local context can reduce surprises but too many setup controls compete with search. Try browsing before choosing a store.",
+      "flow": [
+        "Store selection",
+        "Rooms",
+        "Product search"
+      ]
+    }
+  },
+  {
+    "slug": "bbc",
+    "name": "BBC",
+    "industry": "News",
+    "screen": "Top stories",
+    "canonical": "bbc.com",
+    "source": "https://www.bbc.com/",
+    "pattern": "headlines",
+    "checked": "2026-12-21",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "Section links for news, sport, business and culture precede a series of linked headlines. A separate search field accepts topics.",
+      "mobile": "After the skip link the narrow view leads with linked stories. The second and third titles share a deeper left inset than the first.",
+      "type": "The lead headline requests BBC Reith Serif. The measured size falls from 28px to 24px."
+    },
+    "proposal": {
+      "adapt": "Let one title establish priority. Align the next few titles on a second axis so a reader can scan alternatives.",
+      "cost": "Extra indentation distinguishes secondary stories but reduces line length. Test a long title at enlarged text sizes.",
+      "flow": [
+        "Lead story",
+        "Secondary headlines",
+        "Topic search"
+      ]
+    }
+  }
+]

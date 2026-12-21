@@ -1,0 +1,284 @@
+[
+  {
+    "canonical": "apple.com",
+    "slug": "apple",
+    "name": "Apple",
+    "industry": "Hardware",
+    "screen": "iPhone Duo launch",
+    "source": "https://www.apple.com/newsroom/2026/09/apple-unveils-iphone-duo/",
+    "checked": "2026-12-21",
+    "rights": "original-notes-only",
+    "pattern": "story",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "observed": {
+      "layout": "A short product announcement opens a linear story. Displays, durability and the camera each get a separate section.",
+      "mobile": "The product category row gives way to a compact Newsroom header.",
+      "type": "SF Pro Text leads the headline stack. The sampled title stayed at 34px at both widths."
+    },
+    "proposal": {
+      "adapt": "Put one unfamiliar feature first, then answer the most likely objection in its own chapter.",
+      "cost": "A sequential reveal builds understanding but slows comparison. Add a direct route to specifications for returning visitors.",
+      "flow": [
+        "Announcement",
+        "Display design",
+        "Durability"
+      ]
+    }
+  },
+  {
+    "canonical": "aboutamazon.com",
+    "slug": "amazon",
+    "name": "Amazon",
+    "industry": "Retail",
+    "screen": "Newsroom",
+    "source": "https://www.aboutamazon.com/",
+    "checked": "2026-12-21",
+    "rights": "original-notes-only",
+    "pattern": "tiles",
+    "aliases": [
+      "amazon.com"
+    ],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "observed": {
+      "layout": "Editorial headlines lead into issue coverage. News, corporate information and impact sit beside a subscription action.",
+      "mobile": "The leading headline drops from 40px to 32px while the three topic labels remain available.",
+      "type": "The leading headline requests AmazonEmberModernDisplay, a dedicated display face."
+    },
+    "proposal": {
+      "adapt": "Keep a single featured story and give recurring readers a persistent entry to topics.",
+      "cost": "The feature creates emphasis but costs vertical space. Check how far a phone reader must scroll to reach the second story.",
+      "flow": [
+        "News",
+        "Feature headline",
+        "Topic coverage"
+      ]
+    }
+  },
+  {
+    "canonical": "teenage.engineering",
+    "slug": "teenage-engineering",
+    "name": "Teenage Engineering",
+    "industry": "Audio",
+    "screen": "Store navigation",
+    "source": "https://teenage.engineering/",
+    "checked": "2026-12-21",
+    "rights": "original-notes-only",
+    "pattern": "objects",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "observed": {
+      "layout": "Compact utility navigation separates store and retailer routes from newsletter, terms and contact links.",
+      "mobile": "Checkout and menu labels come forward on the narrow screen.",
+      "type": "The body requests te-20 with a Unicode fallback at 16px at both widths."
+    },
+    "proposal": {
+      "adapt": "Reserve the small-screen header for the purchase path. Group supporting information beneath a clearly named menu.",
+      "cost": "Sparse controls leave room for product photography but hide choices. Test whether a first-time visitor can find a local retailer.",
+      "flow": [
+        "Menu",
+        "Store",
+        "Checkout"
+      ]
+    }
+  },
+  {
+    "canonical": "nasa.gov",
+    "slug": "nasa",
+    "name": "NASA",
+    "industry": "Science",
+    "screen": "Mission coverage",
+    "source": "https://www.nasa.gov/",
+    "checked": "2026-12-21",
+    "rights": "original-notes-only",
+    "pattern": "feature",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "observed": {
+      "layout": "Exploration and media categories frame a mission feature, followed by a news section and a topic collection.",
+      "mobile": "Space station and expedition links appeared before the broader category links in the narrow view.",
+      "type": "The sampled heading stack requests Inter with a sans-serif fallback."
+    },
+    "proposal": {
+      "adapt": "Use a specific project to introduce a technical field, then supply a route to related updates.",
+      "cost": "A timely lead can orient newcomers but bury evergreen resources. Keep an obvious way to browse the whole subject.",
+      "flow": [
+        "Mission feature",
+        "News",
+        "Topic collection"
+      ]
+    }
+  },
+  {
+    "canonical": "gov.uk",
+    "slug": "gov-uk",
+    "name": "GOV.UK",
+    "industry": "Public services",
+    "screen": "Service finder",
+    "source": "https://www.gov.uk/",
+    "checked": "2026-12-21",
+    "rights": "original-notes-only",
+    "pattern": "search",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "observed": {
+      "layout": "Search sits alongside a short list of frequently needed tasks. Broader service categories follow.",
+      "mobile": "Skip, menu and search controls are present in the narrow layout as well.",
+      "type": "Navigation headings request GDS Transport, then Arial and a generic sans-serif."
+    },
+    "proposal": {
+      "adapt": "Offer a search route for people who know the term and plain-language tasks for those who do not.",
+      "cost": "Popular tasks save time for frequent needs but can crowd out rare ones. Check discovery of a less common service.",
+      "flow": [
+        "Search",
+        "Popular tasks",
+        "All services"
+      ]
+    }
+  },
+  {
+    "canonical": "wikipedia.org",
+    "slug": "wikipedia",
+    "name": "Wikipedia",
+    "industry": "Education",
+    "screen": "Language chooser",
+    "source": "https://www.wikipedia.org/",
+    "checked": "2026-12-21",
+    "rights": "original-notes-only",
+    "pattern": "languages",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "observed": {
+      "layout": "Language names and edition sizes sit around a central identity, followed by a search field and a longer directory.",
+      "mobile": "Links in different writing systems remain visible together on the phone layout.",
+      "type": "The title requests Linux Libertine then Hoefler Text and Georgia. Multiple writing systems require fallback coverage."
+    },
+    "proposal": {
+      "adapt": "Display language names in their own scripts. Keep a second path for visitors outside the initial set.",
+      "cost": "Familiar scripts speed recognition but varied label widths strain a grid. Test long translations at large text sizes.",
+      "flow": [
+        "Language choices",
+        "Search",
+        "Directory"
+      ]
+    }
+  },
+  {
+    "canonical": "w3.org",
+    "slug": "w3c",
+    "name": "W3C",
+    "industry": "Standards",
+    "screen": "Standards hub",
+    "source": "https://www.w3.org/",
+    "checked": "2026-12-21",
+    "rights": "original-notes-only",
+    "pattern": "index",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "observed": {
+      "layout": "Language shortcuts precede standards and participation links. A mission statement leads into stakeholder and news sections.",
+      "mobile": "The skip link and Japanese and Chinese routes stay early in the narrow reading order.",
+      "type": "The first heading requests Trebuchet MS and Geneva, scaling from about 29px to 27px."
+    },
+    "proposal": {
+      "adapt": "Separate the path for reading a specification from the path for joining a working group.",
+      "cost": "Distinct routes clarify intent but add choices. Check the tab count before the first content link.",
+      "flow": [
+        "Language routes",
+        "Standards",
+        "Participation"
+      ]
+    }
+  },
+  {
+    "canonical": "openstreetmap.org",
+    "slug": "openstreetmap",
+    "name": "OpenStreetMap",
+    "industry": "Mapping",
+    "screen": "Map toolbar",
+    "source": "https://www.openstreetmap.org/",
+    "checked": "2026-12-21",
+    "rights": "original-notes-only",
+    "pattern": "canvas",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "observed": {
+      "layout": "Editing, history and export actions share a toolbar above the map area. Community destinations follow.",
+      "mobile": "The site title stays visible while the desktop action labels leave the first row.",
+      "type": "The title uses an 18px system UI stack at both sampled widths."
+    },
+    "proposal": {
+      "adapt": "Group actions by what they do to the current view. Preserve the location when moving between views.",
+      "cost": "Collapsing tools frees canvas space but obscures export. Test returning from the menu without losing the selected area.",
+      "flow": [
+        "Map",
+        "History",
+        "Export"
+      ]
+    }
+  }
+]

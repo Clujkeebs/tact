@@ -2,7 +2,7 @@ import type { Reference } from "@/lib/design-references";
 
 // Original diagrams of reading order. No capture, embedded site, or brand asset.
 export function ReferenceSketch({ pattern }: Pick<Reference, "pattern">) {
-  const tone = { story:"#ffc49c", tiles:"#9ee0d5", objects:"#ffc570", feature:"#bbc2ff", search:"#9bd5ff", languages:"#eddcba", index:"#d3eda5", canvas:"#d7b7ef" }[pattern];
+  const tone = { story:"#ffc49c", tiles:"#9ee0d5", objects:"#ffc570", feature:"#bbc2ff", search:"#9bd5ff", languages:"#eddcba", index:"#d3eda5", canvas:"#d7b7ef", columns:"#accfef", headlines:"#f6b5aa" }[pattern];
   const bar = (x:number,y:number,w:number,h=5) => <rect x={x} y={y} width={w} height={h} rx={2} />;
   const copy = (x:number,y:number,w:number) => <g opacity=".5">{bar(x,y,w)}{bar(x,y+10,w*.72)}</g>;
   const image = (x:number,y:number,w:number,h:number) => <g>
@@ -19,6 +19,16 @@ export function ReferenceSketch({ pattern }: Pick<Reference, "pattern">) {
     {pattern === "search" && <>{bar(41,51,157,16)}<rect x="41" y="81" width="273" height="31" rx="4" fill="none" stroke="currentColor" style={{color:"#222328"}} strokeWidth="3"/>{bar(281,81,33,31)}{copy(41,138,122)}{copy(190,138,121)}</>}
     {pattern === "languages" && <><circle cx="180" cy="91" r="43" opacity=".22"/>{[60,222].map(x=><g key={x}>{copy(x,53,75)}{copy(x,86,75)}{copy(x,119,75)}</g>)}{bar(105,151,150,17)}</>}
     {pattern === "index" && <>{bar(22,49,159,14)}{[82,116,150].map(y=><g key={y}>{bar(22,y,69,10)}{copy(140,y,185)}</g>)}</>}
+    {pattern === "columns" && <>
+      {bar(22,44,146,63)}
+      <g fill={tone}>{bar(33,59,94)}{bar(46,71,76)}{bar(46,83,42)}</g>
+      {bar(188,51,99,10)}{copy(188,73,124)}
+      {[22,132,242].map(x => <g key={x}>{bar(x,126,62,9)}{copy(x,147,87)}</g>)}
+    </>}
+    {pattern === "headlines" && <>
+      {image(22,43,164,85)}{bar(22,140,165,10)}{copy(22,160,134)}
+      {[45,93,141].map(y => <g key={y}>{image(204,y,49,35)}{bar(263,y+2,74,7)}{copy(263,y+16,69)}</g>)}
+    </>}
     {pattern === "canvas" && <>{bar(21,48,13,38)}<path d="M59 186L130 99 229 124 326 44 M80 44L164 82 220 168 M305 173L190 78" fill="none" stroke="#222328" strokeWidth="7" opacity=".34"/><circle cx="216" cy="121" r="14"/></>}
   </svg>;
 }
