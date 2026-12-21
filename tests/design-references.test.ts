@@ -77,3 +77,14 @@ it("keeps publisher analysis plain, attributed and separate from direct inspecti
   ]) expect(() => reviewSites([{...sample,...patch}])).toThrow();
   expect(() => reviewSites([sample,{...guides[1],evidence:sample.evidence}])).toThrow(/Duplicate/);
 });
+
+it("shuffles before pagination and keeps the full filtered set reproducible", async () => {
+  const { referenceOrder } = await import("../src/lib/reference-order");
+  const entries = Array.from({length:10000}, (_, i) => i);
+  const result = referenceOrder(entries, "87132134");
+  expect(result.slice(0,24).some(i => i >= 24)).toBe(true);
+  expect(new Set(result).size).toBe(entries.length);
+  expect(referenceOrder(entries, "87132134")).toEqual(result);
+  expect(referenceOrder(entries, "invalid")).toBe(entries);
+  expect(entries[0]).toBe(0);
+});

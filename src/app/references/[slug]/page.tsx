@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
+import { ReferenceStudy } from "@/components/reference-study";
 import { ReferenceSketch } from "@/components/reference-sketch";
 import { ReferenceWorkbench } from "@/components/reference-workbench";
 import { notice, creator, analysisUrl } from "@/lib/reference-credit";
@@ -31,6 +32,7 @@ export default async function Detail(props: Props) {
       <div className="grid gap-8 lg:grid-cols-2">
         <div>
           {"reported" in site ? <aside className="card mb-5 space-y-4 p-6">
+            <ReferenceStudy site={site}/>
             <p className="eyebrow text-accent">Publisher study</p>
             <h2 className="text-h3">{site.screen}</h2>
             <p>Adapted and condensed from <a className="link-underline" href={creator} rel="noreferrer">OpenDesignMD</a> under the <a className="link-underline" href={notice} rel="noreferrer">MIT license</a>.</p>

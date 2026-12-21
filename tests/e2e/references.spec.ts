@@ -113,3 +113,41 @@ test("publisher studies keep source filters, attribution and limits on mobile", 
     expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   }
 });
+
+test("style studies fill every card and Shuffle uses both pages of the filtered set", async ({page,context,baseURL}) => {
+  await context.addCookies([{name:"tact_analytics_consent",value:"denied",url:baseURL!}]);
+  const cards = page.locator('main a[href^="/references/"]');
+  const links = () => cards.evaluateAll(els=>els.map(el=>el.getAttribute("href")!));
+  for (const [width,height] of [[390,844],[820,1180],[1180,820]]) {
+    await page.setViewportSize({width,height});
+    await page.goto("/references?origin=publisher");
+    await cards.last().scrollIntoViewIfNeeded();
+    expect(await cards.evaluateAll(els=>els.every(el=>{
+      const svg = el.querySelector("svg");
+      return el.textContent?.includes("Style study") && !el.querySelector("img, image") &&
+        svg && svg.getBBox().width > 100 && svg.getBoundingClientRect().height > 90;
+    }))).toBe(true);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await expect(page.locator('main a[href="#suggest"]')).toBeVisible();
+    const shuffle = page.getByRole("button",{name:"Shuffle"});
+    expect(await shuffle.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  }
+  const before = await links();
+  await page.getByRole("link",{name:"Next",exact:true}).click();
+  await expect(page).toHaveURL(/page=2/);
+  const all = [...before,...await links()];
+  const button = page.getByRole("button",{name:"Shuffle"});
+  await button.focus();
+  await button.press("Enter");
+  await expect(page).toHaveURL(/origin=publisher.*seed=\d+/);
+  await expect(page.getByRole("status").filter({hasText:"Shuffled"})).toBeVisible();
+  const first = await links();
+  expect(first).not.toEqual(before);
+  await page.reload();
+  expect(await links()).toEqual(first);
+  const seed = new URL(page.url()).searchParams.get("seed");
+  await page.getByRole("link",{name:"Next",exact:true}).click();
+  await expect(page).toHaveURL(/page=2/);
+  expect(new URL(page.url()).searchParams.get("seed")).toBe(seed);
+  expect([...first,...await links()].sort()).toEqual(all.sort());
+});
