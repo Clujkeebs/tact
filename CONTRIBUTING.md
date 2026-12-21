@@ -2,6 +2,13 @@
 
 Thanks for helping. Bug reports, fixes, new skills and docs are all welcome.
 
+## Suggest a workflow or report a bug
+
+[Propose a workflow template](https://github.com/Clujkeebs/tact/issues/new?template=workflow.yml) or [report a reproducible bug](https://github.com/Clujkeebs/tact/issues/new?template=bug.yml).
+Describe a fictional example, the intended outcome, the check that would prove it, minimum permissions and when to stop. These are suggestions for review. No issue installs a template or authorizes execution.
+
+Review the title and every answer before submitting. Your GitHub identity and anything you post are public. Never include private prompts, workspace content, logs, keys, customer data or attachments. Report security problems privately via [SECURITY.md](SECURITY.md). The pull request licence below applies to code contributions.
+
 ## Before you start
 
 - Run it locally: see [SELF_HOSTING.md](SELF_HOSTING.md). It needs no database and no account.

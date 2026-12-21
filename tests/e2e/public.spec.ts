@@ -422,3 +422,35 @@ test("Twitterbot sees a single canonical and fetchable card without hydration", 
   }
   await page.close();
 });
+
+test("Contribute explains disclosure and opens only the chosen blank issue form", async ({ page }) => {
+  const outbound: { url: string; method: string; referrer?: string }[] = [];
+  // Stop before GitHub. No real account, issue or third-party request.
+  await page.route("https://github.com/Clujkeebs/tact/issues/**", async route => {
+    const request = route.request();
+    outbound.push({ url: request.url(), method: request.method(), referrer: request.headers().referer });
+    await route.fulfill({ status: 204 });
+  });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("contentinfo").getByRole("link", { name: "Contribute" }).click();
+  await expect(page).toHaveURL(/\/docs#contribute$/);
+  const section = page.getByRole("region", { name: "Help improve Tact" });
+  await expect(section).toContainText("GitHub issues are public");
+  await expect(section).toContainText("Review your draft");
+  await expect(section).toContainText("FSL-1.1-ALv2");
+  await expect(section.locator("form, input, textarea")).toHaveCount(0);
+  expect(outbound).toHaveLength(0);
+  for (const [index, [width, height, slug]] of ([[375, 812, "workflow"], [820, 1180, "bug"]] as const).entries()) {
+    await page.setViewportSize({ width, height });
+    const link = section.getByRole("link", { name: "Open " + slug + " form on GitHub" });
+    await expect(link).toBeVisible();
+    expect(await link.evaluate(el => el.getBoundingClientRect().height >= 44 && el.getBoundingClientRect().right <= innerWidth)).toBe(true);
+    expect(await section.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await link.click();
+    await expect.poll(() => outbound.length).toBe(index + 1);
+    expect(outbound[index]).toEqual({ method: "GET", referrer: undefined,
+      url: "https://github.com/Clujkeebs/tact/issues/new?template=" + slug + ".yml" });
+  }
+});
