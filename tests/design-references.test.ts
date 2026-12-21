@@ -5,6 +5,7 @@ import { GET as retired } from "../src/app/api/v1/templates/route";
 
 it("counts canonical sites once, excludes copies, unreviewed rights and asset payloads", () => {
   const first = sites[0];
+  if (!("observed" in first)) throw Error("Expected direct record");
   expect(sites.length).toBeGreaterThanOrEqual(14);
   expect(new Set(sites.map(site=>site.industry)).size).toBeGreaterThanOrEqual(10);
   expect(() => reviewSites([first, {...sites[1], source:"https://apple.com/another-launch"}])).toThrow();
@@ -26,6 +27,7 @@ it("indexes reviewed sources only and retires generated API listings", async () 
 
 it("requires dated evidence, original graphics and a specific editorial proposal", () => {
   const [first, next] = sites;
+  if (!("observed" in first) || !("observed" in next)) throw Error("Expected direct pair");
   for (const change of [
     { checked:"9999-01-01" }, { checked:"2026-02-30" },
     { evidence:{...first.evidence,externalAssets:"photograph"} },
@@ -60,4 +62,18 @@ it("preflights a JSON batch without publishing or treating variants as additiona
   expect(() => checkBatch(Array(26).fill(candidate))).toThrow(/25/);
   expect(() => checkBatch([])).toThrow();
   expect(sites.length).toBe(count);
+});
+
+it("keeps publisher analysis plain, attributed and separate from direct inspections", () => {
+  const guides = sites.filter(site => "reported" in site);
+  expect(guides.length).toBeGreaterThanOrEqual(25);
+  const sample = guides[0];
+  expect(sample).not.toHaveProperty("observed");
+  for (const patch of [
+    {rights:"original-notes-only"}, {observed: {}}, {pattern:"search"},
+    {evidence:{...sample.evidence,sha256:"unknown"}}, {evidence:{...sample.evidence,externalAssets:"logo"}},
+    {reported:{...sample.reported,layout:"![remote image](https://example.invalid/asset) " + sample.reported.layout}},
+    {proposal:{...sample.proposal,adapt:"```sh " + sample.proposal.adapt}},
+  ]) expect(() => reviewSites([{...sample,...patch}])).toThrow();
+  expect(() => reviewSites([sample,{...guides[1],evidence:sample.evidence}])).toThrow(/Duplicate/);
 });

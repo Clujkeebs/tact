@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { notice, creator, analysisUrl } from "@/lib/reference-credit";
 import type { Reference } from "@/lib/design-references";
 import { contrastRatio } from "@/lib/wcag";
 import { CopyButton } from "./copy-button";
@@ -36,8 +37,15 @@ export function ReferenceWorkbench({ site }: { site: Reference }) {
   ][index];
   const brief = [
     "# DESIGN.md · revision 1 · proposal only",
-    site.name + " / " + site.screen + " · " + site.source + " · observed " + site.checked,
-    "Observed with scripts off (1300px and 390px, limited CSS): " + site.observed.layout + " " + site.observed.mobile + " " + site.observed.type,
+    site.name + " / " + site.screen + " · " + site.source,
+    ...("reported" in site ? [
+      "Publisher analysis reviewed " + site.checked + ". Site and mobile behavior not rechecked by Tact.",
+      "Adapted and condensed from OpenDesignMD (" + creator + "), MIT license " + notice + " · " + analysisUrl(site.slug) + " (guide updated " + site.evidence.updated + ")",
+      "Reported: " + site.reported.layout + " " + site.reported.type,
+    ] : [
+      "Observed " + site.checked + ".",
+      "Observed with scripts off (1300px and 390px, limited CSS): " + site.observed.layout + " " + site.observed.mobile + " " + site.observed.type,
+    ]),
     "Preserve the project's audience, purpose, palette, voice, approved content and assets. Do not copy branding, fonts or code.",
     "Proposed adaptation (untested): " + site.proposal.adapt,
     "Tradeoff to evaluate: " + site.proposal.cost,
