@@ -25,7 +25,7 @@ export const WORKSPACE_TOOL_CATALOGUE = [
     name: "setup",
     title: "Tell Tact what you have installed",
     description:
-      "Once per client, and again when it changes: list your MCP servers (with tool names), skills, plugins and connectors. Tact maps them to what they can do, flags overlaps and gaps, tracks which ones actually get used, and routes each task to the right one in start. Until you call it, start cannot name your own tools. Call with no lists to read the saved setup. Free.",
+      "Once per client, and again when it changes: list your MCP servers (with tool names), skills, plugins and connectors. Tact maps them to what they can do, flags overlaps and gaps, tracks which ones actually get used, and routes each task to the right one in start. Until you call it, start cannot name your own tools. Call with no lists to read the saved setup. Pass team alone for a private Claude or Codex workflow preview with review prompts and bounded retries. No dispatch or persistence. Free.",
   },
   {
     name: "save_skill",

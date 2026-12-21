@@ -244,6 +244,25 @@ export default async function DocsPage() {
               </div>
             </section>
 
+            <section id="team-preview" className="mt-12 scroll-mt-24">
+              <h2 className="font-heading text-2xl tracking-tight">Preview a team workflow</h2>
+              <p className="my-4 text-sm leading-relaxed text-muted">
+                Ask Claude or Codex to call setup with these arguments. Use aliases only. Copy each returned role prompt into an authorized session when its step is due. Tact previews the order and budget. It never sends the prompts or grants access.
+              </p>
+              <CodeBlock title="setup" code={JSON.stringify({ team: {
+                name: "guide", job: "quickstart", revision: 1, kind: "docs",
+                author: "writer", reviewer: "reader", max_steps: 6, reports: [],
+              } }, null, 2)} />
+              <p className="my-4 text-sm leading-relaxed text-muted">
+                Keep one private copy per job. Append the report below only after checking the draft. Repeat setup with the complete list, using fresh evidence IDs for scope and edges. A failure sends the draft back for repair. Stop at the step limit or after three failed attempts. Raise revision when the brief changes and keep old reports in the budget.
+              </p>
+              <CodeBlock title="Example report" code={JSON.stringify({ revision: 1, attempt: 1, stage: "draft", result: "pass", evidence_id: "example-draft" }, null, 2)} />
+              <p className="mt-4 text-sm leading-relaxed text-muted">
+                References are client reports. Verify the result at the user entry point before calling finish. Duplicate checks apply only to the supplied list. To preview a correction, add feedback inside team. Send only the categories below. Keep the wording private and review any standing change separately.
+              </p>
+              <CodeBlock title="Example feedback" code={JSON.stringify({ applies: "task", source: "typed", issue: "missing-proof" }, null, 2)} />
+            </section>
+
             {/* Authentication */}
             <section id="authentication" className="mt-14 scroll-mt-24">
               <h2 className="font-heading text-2xl tracking-tight">API keys</h2>
