@@ -9,7 +9,7 @@ private source, data rows or entire histories to Tact.
 
 MCP start accepts a normal brief up to 2,000 UTF-16 units. An ordinary larger
 request up to 128,000 units pauses before monthly metering or opening a run.
-The returned checkpoint contains positions in the original text, including
+Oversized single unbroken strings are refused. The returned checkpoint contains positions in the original text, including
 hints for requirements and pending items. Inspect the remaining text locally.
 Hints can miss instructions. No server copy is kept for resume. The authenticated
 MCP request body is limited to 4 MiB before prompt discovery.

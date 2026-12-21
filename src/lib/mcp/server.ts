@@ -534,7 +534,9 @@ function registerRunTools(tools: ToolHost, context: McpContext) {
   tools.registerTool(
     "start",
     { ...workspaceToolMeta("start"), inputSchema: { ...StartInput.shape,
-      request: z.string().min(3).max(128_000).describe("Send one shareable task up to 2,000 characters. Larger requests pause for local review. Omit private material."),
+      request: z.string().min(3).max(128_000)
+        .refine(value => value.length <= 2000 || (value.length <= 128_000 && /\s/.test(value.trim())), "Split oversized unbroken input locally.")
+        .describe("Send one shareable task up to 2,000 characters. Larger requests pause for local review. Omit private material."),
       resume_iteration: ResumeIteration, solana: SolanaReview.optional().describe(SolanaReview.description!) }, annotations: writes },
     wrap("start", async (args: StartInput & { resume_iteration?: z.infer<typeof ResumeIteration>; solana?: Parameters<typeof explainSolana>[0] }) => {
       limitedPerHour(context, "starts", 240);
