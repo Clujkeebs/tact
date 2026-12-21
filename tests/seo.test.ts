@@ -358,3 +358,24 @@ describe("product structured data", () => {
     });
   });
 });
+
+describe("organic share cards", () => {
+  it.each([
+    ["/", "home"],
+    ["/docs", "home"],
+    ["/prompts", "prompts"],
+    ["/blog/resume-ai-coding-task-after-compaction", "article"],
+  ])("uses a single versioned, full-size PNG for %s", async (path, name) => {
+    const { readFileSync } = await import("node:fs");
+    const meta = metadataFor(PAGE_SEO.home, { path });
+    const url = `/share-${name}-v2.png`;
+    const alt = expect.stringMatching(/.{30,}/);
+    expect(meta.alternates?.canonical).toBe(path);
+    expect(meta.openGraph?.images).toEqual([{ url, width: 1200, height: 630, alt }]);
+    expect(meta.twitter).toMatchObject({ card: "summary_large_image", images: [{ url, alt }] });
+    const bytes = readFileSync("public" + url);
+    expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1200, 630]);
+    expect(bytes.length).toBeLessThan(1_000_000);
+  });
+});

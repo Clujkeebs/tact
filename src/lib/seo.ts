@@ -247,17 +247,31 @@ interface MetadataOptions {
   keywords?: string[];
 }
 
+// New paths let link unfurlers fetch revised artwork without changing canonical page URLs.
+function previewFor(path: string) {
+  const card = (url: string, alt: string) => ({ url, width: 1200, height: 630, alt });
+  switch (path) {
+    case "/":
+    case "/docs":
+      return card("/share-home-v2.png", "From prompt to plan. Tact suggests reproducing a failure and tracing its cause before making a fix.");
+    case "/prompts":
+      return card("/share-prompts-v2.png", "Did it follow the brief? Tact flags a sample answer with two bullets instead of three and a line over the word limit.");
+    case "/blog/resume-ai-coding-task-after-compaction":
+      return card("/share-article-v2.png", "Resume after compaction. A sample checkpoint preserves guest checkout and leaves billing unchanged.");
+    case "/redesign":
+      return { url: "/design-directions.png", width: 1536, height: 864, alt: "The same headline in Tact’s Editorial, Index and Cinema website previews." };
+    default:
+      return card("/opengraph-image.png", `${SITE_NAME}. ${SITE_TAGLINE}.`);
+  }
+}
+
 export function metadataFor(page: PageSeo, options: MetadataOptions = {}): Metadata {
   const title = options.title ?? page.title;
   const description = options.description ?? page.description;
   const path = options.path ?? page.path;
   const noindex = options.noindex ?? page.noindex ?? false;
   const ogTitle = title.includes(SITE_NAME) ? title : `${title} · ${SITE_NAME}`;
-  const image = path === "/prompts"
-    ? { url: "/prompt-optimizer.png", width: 1600, height: 900, alt: "Tact. Start with a messy prompt. Give your AI agent a task it can check." }
-    : path === "/redesign"
-    ? { url: "/design-directions.png", width: 1536, height: 864, alt: "The same headline in Tact’s Editorial, Index and Cinema website previews." }
-    : { url: "/opengraph-image.png", width: 1200, height: 630, alt: `${SITE_NAME}. ${SITE_TAGLINE}.` };
+  const image = previewFor(path);
 
   const openGraph: NonNullable<Metadata["openGraph"]> = {
     title: ogTitle,
@@ -288,7 +302,7 @@ export function metadataFor(page: PageSeo, options: MetadataOptions = {}): Metad
       creator: `@${X_HANDLE}`,
       title: ogTitle,
       description,
-      images: [image.url],
+      images: [{ url: image.url, alt: image.alt }],
     },
     robots: noindex ? { index: false, follow: false } : { index: true, follow: true },
   };
@@ -339,7 +353,7 @@ export function articleSchema(input: {
     author: { "@type": "Organization", name: SITE_NAME, url: absoluteUrl("/") },
     publisher: { "@type": "Organization", name: SITE_NAME, url: absoluteUrl("/") },
     isPartOf: { "@type": "WebSite", name: SITE_NAME, url: absoluteUrl("/") },
-    image: absoluteUrl("/opengraph-image.png"),
+    image: absoluteUrl(previewFor(input.path).url),
   };
 }
 
