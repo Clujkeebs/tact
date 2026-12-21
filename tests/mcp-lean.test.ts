@@ -634,6 +634,11 @@ describe("the endpoint", () => {
     return body.result.tools.map((tool) => tool.name);
   }
 
+  it("rejects oversized chunked bodies before prompt discovery", async () => {
+    const response = await rpc("", { method: "prompts/list", payload: "x".repeat(4 * 1024 * 1024) });
+    expect(response.status).toBe(413);
+  });
+
   it("lists six tools at ?tools=lean and the full list without it", async () => {
     expect(await toolNames("?tools=lean")).toEqual([...LEAN_TOOL_NAMES]);
     expect(await toolNames("")).toEqual(DEFAULT_ORDER);
@@ -936,4 +941,24 @@ describe("bounded improvement through MCP", () => {
       await mine.close();
     }
   });
+});
+
+it("pauses oversized intake before quota and returns only local offsets, including late constraints", async () => {
+  const store = await freshStore();
+  const mine = await connect(store, { lean: true });
+  try {
+    const request = "Task: inspect one item\n" + "synthetic-private-marker\n".repeat(4500) + "Never upload\nTODO verify";
+    const result = await mine.call("start", { request });
+    expect(result.body).toMatchObject({ status: "paused", reported_tokens: null, checkpoint: {
+      length: request.length, priority: [0, request.indexOf("Never")], unresolved: [request.indexOf("TODO")],
+    } });
+    expect(result.text.length).toBeLessThan(1100);
+    expect(result.text).not.toContain("synthetic-private-marker");
+    expect((await mine.call("start", { request: "x".repeat(128001) })).isError).toBe(true);
+    expect(await listRuns(store, mine.userId)).toEqual([]);
+    expect(await store.countBillableUsage(mine.userId, PERIOD)).toBe(0);
+    expect((await mine.call("start", { request: "Review a single public label. Never upload." })).body.status).toBe("ready");
+  } finally {
+    await mine.close();
+  }
 });

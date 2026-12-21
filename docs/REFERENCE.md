@@ -412,6 +412,7 @@ Every capability is defined once in `src/lib/tools/` and exposed through four ge
 - `GET /openapi.json` — OpenAPI 3.1 for every tool, including request examples and response schemas.
 - `GET /llms.txt` — the agent-readable map of tools, endpoints, plans and examples.
 - `node bin/tact.mjs` — a CLI that reads the catalogue instead of keeping its own tool list.
+- [Bounded local intake and GitHub, GitLab or Bitbucket reads](scoped-reads.md)
 
 ```bash
 node bin/tact.mjs tools

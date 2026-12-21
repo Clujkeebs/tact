@@ -18,6 +18,8 @@ const USAGE = `Tact CLI: call Tact's design tools and inspect open work over RES
 Tact is the manager for your coding agent. The run loop is MCP only.
 
 Usage:
+  tact intake --input-file <local-task> [--input <cursor-json>]
+  tact inspect --input <public-repo-selection-json>
   tact tools [--json]
   tact work [--json]
   tact call <tool> [--input <json> | --input-file <path>]
@@ -337,6 +339,29 @@ export async function run(
   }
 
   try {
+    if (options.command === "intake") {
+      if (!options.inputFile || options.tool || options.baseUrl || (options.input?.length ?? 0) > 256) {
+        throw Error("Specify one local task file and an optional resume cursor.");
+      }
+      const { localWindow } = await import("./scoped-read.mjs");
+      try {
+        io.log(JSON.stringify(await localWindow(options.inputFile, JSON.parse(options.input ?? "null"))));
+        return 0;
+      } catch {
+        throw Error("Local task changed or unavailable. Check the file and cursor before retrying.");
+      }
+    }
+    if (options.command === "inspect") {
+      if (options.tool || options.baseUrl || options.inputFile || !options.input || Buffer.byteLength(options.input) > 2048) {
+        throw Error("Use --input with one bounded public repository selection (max 2048 bytes).");
+      }
+      const { inspectRepo } = await import("./scoped-read.mjs");
+      let selection;
+      try { selection = JSON.parse(options.input); } catch { throw Error("Invalid selection JSON."); }
+      const result = await inspectRepo(selection, fetchImpl);
+      io.log(JSON.stringify(result));
+      return result.status === "ok" ? 0 : 1;
+    }
     if (options.command === "work") return await listWork(options, env, io, fetchImpl);
     if (options.command === "tools") return await listTools(options, env, io, fetchImpl);
     if (options.command === "call") return await callTool(options, env, io, fetchImpl);

@@ -96,6 +96,28 @@ async function authenticate(request: Request, store: Store): Promise<McpAuth> {
   return { ok: true, user, account, apiKeyId: null };
 }
 
+// Bound the body before prompt discovery. Cloning and calling json() first
+// would buffer an unlimited chunked request before the transport's own cap.
+const MAX_BODY = 4 * 1024 * 1024;
+async function boundedRequest(request: Request) {
+  if (Number(request.headers.get("content-length")) > MAX_BODY) return;
+  if (!request.body) return request;
+  const reader = request.body.getReader();
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY) {
+      void reader.cancel().catch(() => {});
+      return;
+    }
+    chunks.push(new Uint8Array(value));
+  }
+  return new Request(request.url, { method: request.method, headers: request.headers, body: new Blob(chunks), signal: request.signal });
+}
+
 /**
  * Saved prompts cost a database read, so load them only when the JSON-RPC
  * message (or batch) is a prompts request.
@@ -131,6 +153,9 @@ async function handle(request: Request): Promise<Response> {
   const auth = await authenticate(request, store);
   if (!auth.ok) return withCors(auth.response, request);
 
+  const bounded = await boundedRequest(request);
+  if (!bounded) return withCors(json({ error: "Request exceeds 4 MiB. Select one smaller task locally." }, 413), request);
+  request = bounded;
   const server = createTactMcpServer({
     store,
     userId: auth.user.id,
@@ -145,7 +170,7 @@ async function handle(request: Request): Promise<Response> {
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
-    maxRequestBodySize: 4 * 1024 * 1024,
+    maxRequestBodySize: MAX_BODY,
   });
 
   await server.connect(transport);
