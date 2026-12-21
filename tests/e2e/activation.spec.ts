@@ -402,3 +402,18 @@ test("deletion receipts distinguish an incomplete skill clear from legacy succes
   await expect(page.getByText(/and its data have been removed/)).toHaveCount(0);
   expect(calls).toBe(2);
 });
+
+test("the signed-in entry header returns to the account without exposing its identity", async ({ page }) => {
+  const email = `entry-${Date.now()}@example.com`;
+  await signIn(page, email);
+  await page.setViewportSize({ width: 820, height: 1180 });
+  for (const path of ["/", "/agents", "/docs", "/demos"]) {
+    await page.goto(path);
+    const banner = page.getByRole("banner");
+    await expect(banner.getByRole("link", { name: "Account", exact: true })).toHaveAttribute("href", "/dashboard");
+    await expect(banner).not.toContainText("Sign in");
+    await expect(banner).not.toContainText(email);
+  }
+  await page.getByRole("banner").getByRole("link", { name: "Account", exact: true }).click();
+  await expect(page).toHaveURL(ORIGIN + "/dashboard");
+});

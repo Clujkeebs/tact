@@ -7,7 +7,7 @@ import demo from "@/data/demo-runs.generated.json";
 import { CopyButton } from "@/components/copy-button";
 import { InstallTabs } from "@/components/install-tabs";
 import { JsonLd } from "@/components/json-ld";
-import { LiveDemo } from "@/components/live-demo";
+import { getSessionUser } from "@/lib/auth/server";
 import { PricingCards } from "@/components/pricing-cards";
 import { countWord, ordinalWord, RunCompare } from "@/components/run-compare";
 import { RunSheet } from "@/components/run-sheet";
@@ -158,7 +158,10 @@ const FAQ = [
   },
 ];
 
-export default function HomePage() {
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const signedIn = Boolean(await getSessionUser());
   const billingEnabled = stripeReadiness().ready;
   const finished = demo.later.record.runs;
   const daysApart = demo.later.setup.age_days;
@@ -166,7 +169,7 @@ export default function HomePage() {
 
   return (
     <InstallChoice>
-      <SiteNav />
+      <SiteNav signedIn={signedIn} />
       <main id="main-content" tabIndex={-1}>
         <section className="relative isolate overflow-hidden border-b border-line/40">
           <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_78%_42%,#452a174d,transparent_58%)]" aria-hidden="true" />
@@ -179,11 +182,12 @@ export default function HomePage() {
                 Turn rough prompts into <em className="text-accent">checked work.</em>
               </h1>
               <p className="mt-6 max-w-[44ch] text-lg leading-relaxed text-muted">
-                Bring your rules and past lessons to Claude and ChatGPT. Get a quick answer to a science question or a checked plan for a campaign, a writing project or a code change.
+                Your AI does the work. Tact brings your rules, past decisions and a way to check the result when your connected agent calls it.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <a className="btn-primary" href="#try-tact">Try Tact</a>
-                <InstallLink className="btn-ghost" href="/login?mode=signup">Create free account</InstallLink>
+                <Link className="btn-ghost" href="/agents">For agents</Link>
+                {!signedIn && <InstallLink className="btn-ghost" href="/login?mode=signup">Create free account</InstallLink>}
                 <OpenOptimizer />
                 <a href={activationSnippetsFor(null).claudeConnectorUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost">
                   Add to Claude app
@@ -200,7 +204,7 @@ export default function HomePage() {
         <section id="try-tact" tabIndex={-1} aria-labelledby="run-title" className="border-b border-line/40 bg-surface/50">
           <div className="container-page py-14 sm:py-20">
             <h2 id="run-title" className="text-h2 text-ink">What your agent sees</h2>
-            <p className="mb-10 mt-3 max-w-[60ch] text-body text-muted">No login needed. Pick a sample task to inspect the plan and checks from an example MCP run. These examples stay separate from your account.</p>
+            <p className="mb-10 mt-3 max-w-[60ch] text-body text-muted">No login needed. Pick a sample task to inspect the plan and checks from an example MCP run. These are saved examples. They do not call an AI or change your account.</p>
             <RunSheet id="run-sheet" runs={demo.runs} />
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <InstallLink className="btn-primary" href="/login?mode=signup">Connect your own agent</InstallLink>
@@ -407,8 +411,8 @@ export default function HomePage() {
               <div>
                 <h2 className="text-h2 text-ink">When the job is a page, Tact brings the design sense.</h2>
                 <p className="mt-5 max-w-[44ch] text-body leading-relaxed text-muted">
-                  Tact gives the spec and the grade. Your agent writes the page. In a mission, a page step counts as
-                  done only when the audit grades it B or better.
+                  Tact checks page markup. Your agent builds the page, tests the customer path and reviews the rendered result.
+                  A higher score can still mean a worse fit for your audience. Compare the revision with the original and explain what improved and what got harder.
                 </p>
               </div>
 
@@ -423,11 +427,11 @@ export default function HomePage() {
             </div>
 
             <div id="demo" className="mt-20 scroll-mt-24">
-              <h3 className="text-h3 text-ink">Try a call</h3>
+              <h3 className="text-h3 text-ink">Try a tool without signing in</h3>
               <p className="mb-8 mt-2 max-w-[60ch] text-small text-muted">
-                No key needed. Each tab runs the code your agent would call and returns what it would get.
+                Inspect a page’s HTML or build logo starters from a name. These demos use fixed checks and templates. Your agent can interpret the findings and revise the design.
               </p>
-              <LiveDemo />
+              <Link className="btn-primary" href="/demos">Open tool demos</Link>
             </div>
           </div>
 

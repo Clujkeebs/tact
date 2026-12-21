@@ -14,7 +14,7 @@ export const SITE_TAGLINE = "The manager for your AI agent";
 export const SITE_BYLINE = "Tact MCP by Cluj Keebs";
 export const SITE_TITLE = "Tact MCP: the manager for your AI agent";
 export const SITE_DESCRIPTION =
-  "One MCP server that manages your AI agent: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time.";
+  "Give your connected AI agent relevant rules, skills and past decisions. Tact helps it plan the work, check results and pick up where it left off.";
 
 /** The product name as it appears in directories and the footer byline. */
 export const SITE_PRODUCT_NAME = "Tact MCP";
@@ -43,6 +43,16 @@ export const PAGE_SEO = {
     path: "/pricing",
     title: `Pricing: ${calls("free")} calls a month free, then $${PLANS.pro.priceMonthly} a month`,
     description: `Free: ${calls("free")} calls a month. Pro: $${PLANS.pro.priceMonthly} a month for ${calls("pro")} calls. Builder: $${PLANS.builder.priceMonthly} a month for ${calls("builder")} calls. A run is one call.`,
+  },
+  agents: {
+    path: "/agents",
+    title: "Tact for agents: connect, call tools and check results",
+    description: "Connect an MCP client to Tact, make a first call, check what was recorded and find the tool catalogue, evidence guide and reference files.",
+  },
+  demos: {
+    path: "/demos",
+    title: "Try Tact tools: public demos without an account",
+    description: "Try deterministic page checks, logo starters, type pairings, colours and social graphics. Inspect the result without signing in or connecting an AI agent.",
   },
   docs: {
     path: "/docs",
@@ -173,6 +183,8 @@ export const SITEMAP_PAGE_KEYS = [
   "redesign",
   "pricing",
   "docs",
+  "agents",
+  "demos",
   "templates",
   "skills",
   "prompts",
