@@ -169,3 +169,15 @@ test("a new account goes from connecting a client to its first run without a rel
     })),
   ).toEqual([]);
 });
+
+test("GitHub connection is protected and stays disabled without provider setup", async ({ page, request }) => {
+  const path = "/api/connections/github";
+  expect((await request.post(path, { form: { revoke: "yes" } })).status()).toBe(403);
+  await page.goto("/dashboard/connections");
+  await expect(page).toHaveURL(/\/login\?next=/);
+  await signIn(page, `connections-${Date.now()}@example.com`);
+  await page.getByRole("link", { name: /GitHub branch check/ }).click();
+  await expect(page.getByRole("heading", { name: "Disabled on this deployment" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Continue to GitHub/ })).toHaveCount(0);
+  expect((await page.request.post(path, { headers: { origin: "https://other.test" }, form: { revoke: "yes" } })).status()).toBe(403);
+});

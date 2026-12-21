@@ -1,3 +1,5 @@
+import { broker } from "@/lib/portable/broker";
+import { appUrl } from "@/lib/env";
 import { clearReferrals } from "@/lib/referrals";
 import { clearAccountFromCommons } from "@/lib/agent/commons";
 import { clearCheckpoints } from "@/lib/agent/context";
@@ -126,6 +128,7 @@ export async function POST(request: Request) {
       // What the agent manager keeps for the account: its setup, run log, saved skills and its own skill counts.
       try {
         await clearInventory(store, user.id);
+        await broker(store, user.id, appUrl()).revoke();
       } catch (error) {
         logSuppressed("Setup cleanup", error);
       }
