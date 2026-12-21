@@ -201,8 +201,8 @@ function decodeRun(token: string): RunState {
 // ---------------------------------------------------------------- start: input
 
 export const StartInput = z.object({
-  delivery: Intent.optional().describe("For a deliverable, specify audience, environment, entry and source roles. Correct prior decisions with corrects and a complete replacement."),
   request: z.string().overwrite(cleanText).min(3).max(2000).describe("The task or question, with secrets and private details omitted. Respect sharing limits."),
+  delivery: Intent.optional().describe("For a deliverable, specify audience, environment, entry and source roles. Correct prior decisions with corrects and a complete replacement."),
   optimize_prompt: z.boolean().optional().describe("Return a ready-to-use optimized_prompt. Automatic for actionable requests. Set false to omit."),
   review: reviewOption,
   project: scopeSchema.describe("The project or repo name. Scopes memory, skills and lessons."),
