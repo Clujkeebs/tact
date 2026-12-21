@@ -50,6 +50,7 @@ const SECTIONS: { title: string; links: { href: string; label: string }[] }[] = 
   {
     title: "Reference",
     links: [
+      { href: "#contribute", label: "Contribute" },
       { href: "#ci-gate", label: "CI design gate" },
       { href: "#discovery", label: "Discovery and CLI" },
       { href: "#responses", label: "Response shape" },
@@ -328,6 +329,38 @@ X-Api-Key: tct_live_...   # alternative for clients that cannot set Authorizatio
                 Return to the same project version and selection. Paste just the JSON reply and choose what to keep.
                 The result is a private, named checkpoint for up to 30 days. Chat suggestions remain unverified.
                 This never edits the page, grants tool access or counts as a completed agent run.
+              </p>
+            </section>
+
+            <section id="contribute" aria-labelledby="contribute-title" className="mt-14 scroll-mt-24">
+              <h2 id="contribute-title" className="font-heading text-2xl tracking-tight">Help improve Tact</h2>
+              <p className="mt-3 leading-relaxed">
+                <strong>GitHub issues are public.</strong> Anyone can see your GitHub identity, title, answers and any attachments after you submit.
+                These links open blank forms. Tact sends no workspace content or run data.
+              </p>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                Use a fictional example. Include the intended outcome, expected evidence, minimum permissions and when to stop.
+                Leave out real prompts, chats, customer details, keys, files and screenshots.
+                For vulnerabilities, follow the{" "}
+                <a className="link-underline text-ink" rel="noreferrer" href="https://github.com/Clujkeebs/tact/blob/main/SECURITY.md">private reporting instructions</a>.
+              </p>
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <div className="card flex flex-col gap-3 p-4">
+                  <h3 className="font-medium">Propose a workflow template</h3>
+                  <p className="grow text-sm leading-relaxed text-muted">Describe who handles each step. For example, a writer drafts a lesson and a reviewer stops if a source is missing.</p>
+                  <a className="btn-ghost min-h-12 text-center" rel="noreferrer" href="https://github.com/Clujkeebs/tact/issues/new?template=workflow.yml">Open workflow form on GitHub</a>
+                </div>
+                <div className="card flex flex-col gap-3 p-4">
+                  <h3 className="font-medium">Report a reproducible bug</h3>
+                  <p className="grow text-sm leading-relaxed text-muted">Name the screen and client, then list the shortest steps that show how the observed result differs from the expected one.</p>
+                  <a className="btn-ghost min-h-12 text-center" rel="noreferrer" href="https://github.com/Clujkeebs/tact/issues/new?template=bug.yml">Open bug form on GitHub</a>
+                </div>
+              </div>
+              <p className="mt-4 text-sm leading-relaxed text-muted">
+                Review your draft on GitHub before you submit it yourself. Suggestions require review and never run automatically.
+                For code changes, see the{" "}
+                <a className="link-underline text-ink" rel="noreferrer" href="https://github.com/Clujkeebs/tact/blob/main/CONTRIBUTING.md">contribution terms</a>{" "}
+                under FSL-1.1-ALv2.
               </p>
             </section>
 

@@ -46,6 +46,7 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
       { href: "/blog", label: "Blog" },
       { href: "/answers", label: "Answers" },
       { href: "/compare", label: "Compare" },
+      { href: "/docs#contribute", label: "Contribute" },
       { href: "/contact", label: "Contact" },
       { href: "https://x.com/samuel_hustles", label: "X @samuel_hustles", raw: true },
       { href: "/security", label: "Security" },
