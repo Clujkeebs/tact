@@ -11,7 +11,7 @@ import { planLimits } from "../plans";
 import type { Store } from "../store/types";
 import type { Plan } from "../types";
 import { usageNotice, type QuotaState, type buildUpgradeBlock } from "../usage";
-import { capabilitiesForGoal, isPageWork } from "./capabilities";
+import { capabilitiesForGoal, getCapability, isPageWork } from "./capabilities";
 import { listCheckpoints } from "./context";
 import { clientSchema, readInventory, recordToolUse, routeForGoal } from "./inventory";
 import { readAccountSkillStats, readSkillStats, recordSkillOutcome } from "./learning";
@@ -194,7 +194,7 @@ function decodeRun(token: string): RunState {
 // ---------------------------------------------------------------- start: input
 
 export const StartInput = z.object({
-  request: z.string().overwrite(cleanText).min(3).max(2000).describe("The user's request, exactly as they wrote it."),
+  request: z.string().overwrite(cleanText).min(3).max(2000).describe("The task or question, with secrets and private details omitted. Respect sharing limits."),
   optimize_prompt: z.boolean().optional().describe("Return a ready-to-use optimized_prompt. Automatic for actionable requests. Set false to omit."),
   review: reviewOption,
   project: scopeSchema.describe("The project or repo name. Scopes memory, skills and lessons."),
@@ -322,15 +322,21 @@ const KIND_GUIDES: Record<string, KindGuide> = {
     done_when: ["One faithful prompt ready to paste.", "The embedded task was left untouched."],
   },
   marketing: {
-    first: "ask the user for every account and login under gather.ask in one message, then write the positioning while you wait",
-    do: "Get access to each channel, write the positioning, make a piece for each channel with a tagged link, get one yes for the batch and post it.",
-    check: "Every channel has its piece live or scheduled, each with a tagged link.",
-    prove: "Open one tagged link and confirm the visit shows in analytics with the right source, and list each live URL.",
+    first: "define the audience, offer, goal and one measurable conversion",
+    do: "Use authorized read-only data to compare channels. Draft one experiment. Require explicit approval and an available tool for each write or spend.",
+    check: "Compare conversion rates over the same window and attribution model.",
+    prove: "Cite the report and counts. Distinguish draft, scheduled, published and delivered using provider evidence.",
     done_when: [
-      "Every channel in the plan has its piece posted or scheduled, with the live URLs listed.",
-      "Every link is tagged and a test visit shows the right source in analytics.",
-      "The user approved the public pieces once, as one batch.",
+      "The audience, offer, goal, baseline and measurable action are clear.",
+      "External actions have exact approval and provider evidence or are clearly marked pending.",
     ],
+  },
+  campaignReview: {
+    first: "identify the audience, offer, goal and conversion event from the brief",
+    do: "Read only supplied data or authorized reports. Group by channel over the same date range, currency and attribution window. Collect visits, conversions and spend.",
+    check: "Compute conversion rate = conversions / visits and cost per conversion = spend / conversions. Mark missing or zero denominators unavailable.",
+    prove: "Show the source, window and raw counts. Recommend one experiment with a target and stop rule. Never publish, send or change budgets.",
+    done_when: ["Report comparable rates or identify missing data.", "Leave campaigns unchanged."],
   },
   research: {
     first: "write the question as one sentence before searching",
@@ -1096,7 +1102,10 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const goal = clip(proposals ? request : textOnly ? contract.real_goal : contract.continues ? contract.continues.goal : contract.original ? contract.real_goal : request, 300);
   const looping = contract.modes.includes("loop") || contract.modes.includes("check_in");
   const measured = kind === "improve" && !contract.page && (scope !== "global" || contract.modes.includes("optimize") || contract.modes.includes("loop"));
-  const guide = drafting ? KIND_GUIDES.draft : rewrite ? KIND_GUIDES.rewrite : kind === "improve" && !contract.page && scope !== "global" ? PRODUCT_IMPROVE : guideFor(kind);
+  const reviewCampaign = kind === "marketing" && !drafting && (contract.modes.includes("plan_only") ||
+    /\b(?:read[ -]only|audit|analy[sz]e|review|compare|report on|plan|strategy|do not publish|don.t publish|no spend)\b/i.test(request));
+  const guide = reviewCampaign ? KIND_GUIDES.campaignReview
+    : drafting ? KIND_GUIDES.draft : rewrite ? KIND_GUIDES.rewrite : kind === "improve" && !contract.page && scope !== "global" ? PRODUCT_IMPROVE : guideFor(kind);
 
   // Said in passing, kept for good: "from now on, never push to main" is a rule; "that was wrong" is a lesson.
   const saved_from_request: { kind: "rule" | "lesson" | "fact"; text: string; id: string }[] = [];
@@ -1157,10 +1166,12 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
 
   // Improving a product with no page is code work: its skills come from there, not from page design.
   const skillKind = kind === "improve" && !contract.page && scope !== "global" ? "feature" : kind;
-  const picked = pickSkills(topic, input.context, skillKind, { userSkills, stats, accountStats, scope });
+  const answering = contract.modes.includes("answer");
+  const picked = answering || reviewCampaign ? [] : pickSkills(topic, input.context, skillKind, { userSkills, stats, accountStats, scope });
   const social = drafting && /\b(?:x|twitter|linkedin|instagram|tweets?|social)\b/i.test(request);
   const discovery = kind === "launch" && /\b(?:seo|aeo|geo)\b/i.test(request);
-  const priority = design ? ["brand-ui.references"] : social ? ["marketing.social-posts"] : discovery ? ["product.launch-seo"] : goalSkillsFor(topic, skillKind);
+  const priority = answering || reviewCampaign ? []
+    : design ? ["brand-ui.references"] : social ? ["marketing.social-posts"] : discovery ? ["product.launch-seo"] : goalSkillsFor(topic, skillKind);
   const leading = priority
     .map((id) => getAnySkill(id, userSkills))
     .filter((skill): skill is AnySkill => Boolean(skill));
@@ -1179,14 +1190,16 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   }));
   // Improving a product with no page in sight is code work: route it like a feature, not a page.
   const route = routeForGoal(inventory, input.client, topic, skillKind, now, scope);
-  if (textOnly) {
-    route.yours = [];
+  if (textOnly || reviewCampaign || answering) {
+    const permitted = reviewCampaign ? "analytics" : answering ? "web_search" : null;
+    route.yours = permitted ? route.yours.filter(item => item.for === getCapability(permitted)?.label) : [];
+    if (permitted) route.your_skills = [];
     route.missing = [];
   }
 
-  const answering = contract.modes.includes("answer");
   const review = !contract.modes.includes("plan_only") && (input.review ?? (contract.modes.includes("swarm") || needsReview(request, kind, measured)));
-  const wantsJob = !design && !rewrite && !answering && (sizeOf(request, kind, input.depth) === "job" || ((measured || review) && input.depth !== "quick"));
+  const evidenceReview = input.depth !== "quick" && kind === "research" && /\b(?:literature review|systematic review|research report)\b/i.test(request);
+  const wantsJob = !design && !rewrite && !reviewCampaign && !answering && (evidenceReview || sizeOf(request, kind, input.depth) === "job" || ((measured || review) && input.depth !== "quick"));
   const mission = wantsJob && !contract.continues ? openMission(goal, kind, { ...stats, ...accountStats }, scope, measured, review, drafting) : null;
   const size: RunSize = mission ? "job" : "quick";
   let firstFull: unknown[] = [];
@@ -1200,8 +1213,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   }
   // A check-in is a full instruction on its own: it must never stop to ask what the user wants.
   // A check-in or a loop is a full instruction: it never stops to ask what the user wants. Shorthand is stated as an assumption, never asked about.
-  const ask_first = textOnly || looping || answering ? [] : askFirst(request, kind, inScope, input.context);
-  const gather = textOnly ? { ask: [], have: [] } : gatherFor(topic, kind, inventory, input.client, inScope);
+  const ask_first = textOnly || reviewCampaign || looping || answering ? [] : askFirst(request, kind, inScope, input.context);
+  const gather = textOnly || reviewCampaign || answering ? { ask: [], have: [] } : gatherFor(topic, kind, inventory, input.client, inScope);
   const guard = guardsFor(topic, kind);
   // A project check-in must neither list nor close another project's runs.
   const board = isCheckIn(request) && scope !== "global" ? runs.filter((run) => run.scope === scope) : runs;
@@ -1247,14 +1260,14 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const opportunities = looping && scope !== "global" ? opportunitiesFor(scope, runs, memories, now) : [];
   const userMoves = opportunities.filter((move) => move.who === "user").map((move) => move.move);
   // On a loop, the accounts to gather are folded into one list of what only the user can do, asked once.
-  const only_user_can = [...(userMoves.length > 0 ? userMoves : contract.only_user_can), ...(opportunities.length > 0 ? gather.ask.map((entry) => entry.need) : [])].slice(0, 6);
+  const only_user_can = reviewCampaign ? [] : [...(userMoves.length > 0 ? userMoves : contract.only_user_can), ...(opportunities.length > 0 ? gather.ask.map((entry) => entry.need) : [])].slice(0, 6);
   const gathering = gather.ask.length > 0 && opportunities.length === 0 && !contract.modes.includes("answer");
 
   const id = newId;
   const started_at = now.toISOString();
   // The skills picked for the job, sent in full or as titles: the ones a finish without skills_used credits.
   const suggested = found.slice(0, 3).map((skill) => skill.id);
-  const optimizing = !textOnly && contract.modes.includes("optimize");
+  const optimizing = !reviewCampaign && !textOnly && contract.modes.includes("optimize");
   const token = encodeRun({ v: 1, id, k: kind, g: goal, p: scope, ...(input.client ? { c: input.client } : {}), s: suggested, t: started_at, ...(optimizing ? { o: 1 as const } : {}) });
 
   const finished = runs.filter((run) => run.finished_at);
@@ -1274,6 +1287,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
 
   const brief = clip(
     [
+      kind === "marketing" && !drafting ? "First establish audience, offer and measurable goal. Use only requested channels. Treat inventory as suggestions, never permission." : "",
       namedJobs.length > 0 ? `First: call load_checkpoint with ${namedJobs.map((entry) => `"${entry.name}"`).join(" and ")}: the request names that saved job, so read where it stopped before you touch it.` : "",
       `The job: ${clip(contract.continues || contract.jobs || contract.modes.length > 0 ? contract.real_goal : goal, 240).replace(/[.\s]+$/, "")}.`,
       contract.jobs ? `${contract.jobs.length} asks in one message: do every one under contract.jobs, in order, and finish once at the end.` : "",
@@ -1334,12 +1348,12 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
 
   // Explicit requests get the full text. For long dictation the calling agent
   // already has the transcript, so emphasize the goal and late constraints.
-  const autoPrompt = request.split(/\s+/).length >= 3 && !contract.continues && !looping && !tuning && !checkIn;
+  const autoPrompt = !answering && !reviewCampaign && request.split(/\s+/).length >= 3 && !contract.continues && !looping && !tuning && !checkIn;
   const prepared = optimizePrompt(textOnly && !design ? contract.real_goal : request, answering ? "brief" : "auto", scope);
   const compact = request.length > 600 && !input.optimize_prompt;
   const limits = [...new Set([...prepared.constraints, ...contract.constraints])].slice(-3);
   const shortPrompt = [clip(contract.real_goal, 145), ...limits.map(limit => clip(limit, 95)), "Check every original requirement."].join(" ");
-  const optimized = (input.optimize_prompt ?? autoPrompt)
+  const optimized = !reviewCampaign && (input.optimize_prompt ?? autoPrompt)
     ? cleanText(compact ? shortPrompt : prepared.prompt)
     : undefined;
   const checks = design || rewrite || contract.continues || looping || tuning || checkIn ? [] : responseRules(prepared.goal);
@@ -1374,7 +1388,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       more_skills: found.slice(inFullCount, inFullCount + 4).map((skill) => ({ id: skill.id, title: skill.title })),
       your_skills: route.your_skills,
       yours: route.yours,
-      tact: tactTools(kind),
+      tact: reviewCampaign || answering ? [] : tactTools(kind),
       missing: route.missing.map((gap) => ({
         capability: gap.capability,
         label: gap.label,
@@ -1399,7 +1413,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
           : { steps: quickPlan(guide) },
     ask_first,
     ...(handoff ? { handoff } : {}),
-    drive: DRIVE,
+    drive: kind === "marketing"
+      ? "Keep going until done_when holds within the approved scope. Ask for missing connections only when necessary, all of it in one message. Never ask for credentials. Require exact approval before writes or spend. Verify provider status before reporting success."
+      : DRIVE,
     // The agent's training data is older than today: dates, versions and where things are get checked, not remembered.
     today: { date: now.toISOString().slice(0, 10), rule: FRESH },
     ...(checkIn ? { check_in: checkIn } : {}),
@@ -1465,6 +1481,18 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   }
 
   // The drive, the guardrails and the access list are instructions, not knowledge: they never push out a skill or a lesson.
+  if (answering || reviewCampaign) {
+    result.drive = "Stay within the request. Use only permitted read-only tools. Say what could not be verified.";
+    if (answering) {
+      result.next = "Answer directly, then call finish with the run, outcome and a short non-sensitive summary. Report only checks actually performed.";
+      result.done_when[1] = "Flag uncertainty and distinguish verified claims from estimates.";
+    } else {
+      result.brief = guide.first + ". Read-only campaign review. No external changes.";
+      result.contract.success_metric = "conversion rate and cost per conversion by channel";
+      result.plan.steps[1].check = "Each result has a source and denominator or is marked unavailable.";
+      result.next = "Complete the read-only comparison, then finish with a non-sensitive summary and real evidence.";
+    }
+  }
   const instructions = JSON.stringify({ drive: result.drive, guard: result.guard, gather: result.gather, check_in: result.check_in, loop: result.loop, contract: result.contract }).length;
   // What sending everything would cost: every picked skill in full, and the first step's skills in full.
   const everything =

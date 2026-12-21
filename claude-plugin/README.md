@@ -1,7 +1,7 @@
 # Tact for Claude Code
 
-Tact is the manager for your coding agent. This plugin connects Claude Code to the hosted Tact MCP server and
-makes every task run through it: `start` first (your rules, the skills to use, which of your own tools fit, a plan
+Tact is the manager for your AI agent. This plugin connects Claude Code to the hosted Tact MCP server and
+reminds Claude to use it for questions, research, marketing and code: `start` first (your rules, the skills to use, which of your own tools fit, a plan
 with checks), `finish` last (what happened, so the next task starts with the lesson).
 
 ## Install

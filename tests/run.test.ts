@@ -122,7 +122,7 @@ describe("start", () => {
     expect(run.gather?.ask.map((entry) => entry.need)).toEqual([expect.stringContaining("hosted")]);
   });
 
-  it("plans marketing as access, positioning, content, one-yes publish and measure, using connected accounts", async () => {
+  it("starts with a campaign brief and requires authorization and proof on connected accounts", async () => {
     const s = await freshStore();
     await syncSetup(
       s,
@@ -149,8 +149,8 @@ describe("start", () => {
       { need: "launch_sites", use: "Product Hunt" },
     ]);
     expect(run.gather?.ask.map((entry) => entry.need)).toEqual([expect.stringContaining("analytics account")]);
-    expect(run.plan.steps.map((step) => step.do.split(":")[0])).toContain("Get access to every channel");
-    expect(run.done_when).toContain("The user approved the public pieces once, as one batch.");
+    expect(run.plan.steps[0].do).toContain("Define the audience, offer and goal");
+    expect(run.done_when).toContain("External actions have exact approval and provider evidence or are clearly marked pending.");
   });
 
   it("runs an open goal as research, consensus, rules, access, a small run and review rounds, inside guardrails", async () => {

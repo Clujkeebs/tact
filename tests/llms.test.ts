@@ -27,7 +27,7 @@ describe("llms.txt generation", () => {
   });
 
   it("leads with the run loop and lists every MCP-only tool with its description", () => {
-    expect(text).toContain("Tact is the manager for your coding agent.");
+    expect(text).toContain("Tact is the manager for your AI agent.");
     expect(text).toContain("## The loop (MCP)");
     expect(text).toContain("## Memory, skills, missions and Studio tools (MCP only)");
     for (const tool of WORKSPACE_TOOL_CATALOGUE) {
@@ -97,7 +97,7 @@ describe("llms-full.txt generation", () => {
   });
 
   it("says what Tact is and what it leaves to the agent", () => {
-    expect(text).toContain("Tact is the manager for a coding agent.");
+    expect(text).toContain("Tact is the manager for an AI agent.");
     expect(text).toContain("start, work, finish");
     expect(text).toContain("Tact does not write your code, draw your logo or design your page. Your agent does.");
     expect(text).toContain("## The run loop (4 tools)");

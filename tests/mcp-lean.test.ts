@@ -614,3 +614,52 @@ describe("the endpoint", () => {
     expect(lean.headers.get("www-authenticate")).toMatch(/^Bearer realm="tact", resource_metadata="https?:\/\/[^"]+\/\.well-known\/oauth-protected-resource"$/);
   });
 });
+
+describe("all-task discovery and routing", () => {
+  it.each([true, false])("opens and closes a science answer (lean %s)", async lean => {
+    const session = await connect(await freshStore(), { lean });
+    try {
+      expect(session.client.getServerVersion()?.title).toContain("science");
+      expect(session.client.getInstructions()).toContain("marketing");
+      const { tools } = await session.client.listTools();
+      expect(tools.find(t => t.name === "start")?.description).toContain("science");
+      const { body } = await session.call("start", { request: "How do plants make oxygen?" });
+      expect(body.contract.modes).toContain("answer");
+      expect(body.plan.steps).toHaveLength(1);
+      expect(body.plan.steps[0].do).toContain("authoritative sources");
+      expect(body.plan.mission).toBeUndefined();
+      expect(body.use.skills).toEqual([]);
+      const closed = await session.call("finish", { run: body.run, outcome: "done", summary: "Explained water splitting during photosynthesis." });
+      expect(closed.body.recorded).toBe(true);
+    } finally {
+      await session.close();
+    }
+  });
+
+  it("compares campaigns without routing to a publishing mission", async () => {
+    const session = await connect(await freshStore());
+    try {
+      await session.call("setup", { client: "claude-code", connectors: [
+        { name: "Google Analytics" }, { name: "Resend", description: "Send email" },
+      ] });
+      const { body } = await session.call("start", { client: "claude-code", request: "Compare email campaigns by cost per conversion, read only" });
+      expect(body.understood.kind).toBe("marketing");
+      expect(body.plan.mission).toBeUndefined();
+      expect(body.gather).toBeUndefined();
+      expect(body.use.yours.map((item: { name: string }) => item.name)).toEqual(["Google Analytics"]);
+      expect(body.plan.steps[0].check).toContain("spend / conversions");
+      expect(body.plan.steps[1].do).toContain("Never publish");
+      const ordinary = await session.call("start", { request: "Explain the difference between a simile and a metaphor" });
+      expect(ordinary.body.contract.modes).toContain("answer");
+      expect(ordinary.body.plan.steps).toHaveLength(1);
+      const research = await session.call("start", { request: "Research report on photosynthesis in low light" });
+      expect(research.body.plan.mission).toBeTruthy();
+      const launch = await session.call("start", { request: "Run a marketing campaign on LinkedIn" });
+      expect(launch.body.plan.mission).toBeTruthy();
+      expect(launch.body.plan.steps[0].do).toContain("audience, offer and goal");
+      expect(JSON.stringify(launch.body.plan.steps)).toContain("explicit approval");
+    } finally {
+      await session.close();
+    }
+  });
+});

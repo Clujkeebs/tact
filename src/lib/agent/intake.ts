@@ -305,7 +305,7 @@ export function answerPrompt(question: string): string {
       : /\bhow (do|can|would|should) i\b/i.test(question)
         ? "Give the shortest working example and its expected result."
         : "Use one concrete example if it clarifies the answer.";
-  return `Answer directly in the first sentence. ${focus} Verify time-sensitive claims before answering.`;
+  return `Answer directly in the first sentence. ${focus} Check units and assumptions for calculations. Verify current, uncertain or disputed claims against authoritative sources when available. State uncertainty or unavailable checks and never invent citations.`;
 }
 
 const IMAGE_ASK = /\b(?:make|create|generate|add|draw|design|need|want|get|new|replace)\b(?:\s+\S+){0,4}?\s+(images?|pictures?|illustrations?|photos?|artwork|hero (?:image|shot)|product shots?|banners?|thumbnails?|mascot|drawings?)\b/;
@@ -712,8 +712,11 @@ export function intake(request: string, context: IntakeContext): Contract {
   const complaint = /\b(?:does ?n[o']?t work|doesn'?t work|not working|stopped working|is broken|broken|sucks|is down|keeps? (?:crashing|failing))\b/.test(text) && !/^(?:why|how)\b/.test(text.trim());
   const howTo = /^how (?:do|can|would|should) i\b/.test(text);
   const directive = /\b(fix|build|add|make|create|write|deploy|push|ship|redesign|change|update|remove|delete|set up|install|implement|refactor|execute|run|send|publish)\b(?! (?:it|this|that) (?:mean|do))/.test(text);
-  const question = (asked || howTo) && !complaint && !checkIn && !tune && countWords(text) <= 25 &&
-    !/^(?:do (?:it|that|this|not)\b|don'?t\b)/.test(text) && (howTo || !directive);
+  const explanation = /^(?:please )?(?:explain|define|tell me (?:why|how|what)|how (?:can|does|did|are|will))\b/.test(text.trim());
+  const informational = /\b(?:make|create|change)\b/.test(text) && /^(?:why|how|what|explain)\b/.test(text.trim()) && !/\b(?:you|please|then|also|and (?:build|write|send|publish|run|create))\b/.test(text);
+  const smallTurn = /^(?:hello|hey|thanks|thank you|good morning|good evening)[!. ]*$/.test(text.trim());
+  const question = (asked || howTo || explanation || smallTurn) && !complaint && !checkIn && !tune && countWords(text) <= 25 &&
+    !/^(?:do (?:it|that|this|not)\b|don'?t\b)/.test(text) && (howTo || informational || !directive) && !/\b(?:literature review|systematic review|research report|campaign audit)\b/.test(text);
   for (const word of DEFAULT_VOCAB) {
     if (question && ["swarm", "optimize", "loop", "full_auto"].includes(word.mode)) continue;
     if (tune && word.mode !== "quick") continue;
