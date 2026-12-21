@@ -1,0 +1,38 @@
+name: Propose a real website
+description: Suggest one public first-party page for editorial review.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Public issue.** Your GitHub identity, title, answers and attachments become public when you submit.
+        Share only a public URL and your own observations. No screenshots, copied text, files, credentials, private projects or customer details.
+        For security problems use [private reporting instructions](https://github.com/Clujkeebs/tact/blob/main/SECURITY.md).
+        Maintainers check the source, rights and existing entries. This form never publishes a reference automatically.
+  - type: input
+    id: source
+    attributes:
+      label: Original public page
+      description: Give one first-party HTTPS URL without tracking, session or preview parameters. Stop if it needs a login.
+    validations:
+      required: true
+  - type: textarea
+    id: observation
+    attributes:
+      label: What should a designer study?
+      description: Give the date, screen size, observed pattern and one tradeoff in your own words. Explain what it adds to the library.
+    validations:
+      required: true
+  - type: textarea
+    id: rights
+    attributes:
+      label: Rights and attribution
+      description: Link any public reuse terms or write unknown. Identify applicable credit. A public link alone gives no permission to copy assets.
+    validations:
+      required: true
+  - type: checkboxes
+    id: review
+    attributes:
+      label: Public review
+      options:
+        - label: I reviewed my public link and original notes. I included no private data, copied assets or attachments.
+          required: true
