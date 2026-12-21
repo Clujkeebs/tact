@@ -25,7 +25,7 @@ export const WORKSPACE_TOOL_CATALOGUE = [
     name: "setup",
     title: "Tell Tact what you have installed",
     description:
-      "Once per client, and again when it changes: list your MCP servers (with tool names), skills, plugins and connectors. Tact maps them to what they can do, flags overlaps and gaps, tracks which ones actually get used, and routes each task to the right one in start. Until you call it, start cannot name your own tools. Call with no lists to read the saved setup. Pass team alone for a private Claude or Codex workflow preview with review prompts and bounded retries. Select a synthetic check with team.feedback.issue. No dispatch or persistence. Free.",
+      "Once per client, and again when it changes: list your MCP servers (with tool names), skills, plugins and connectors. Tact maps them to what they can do, flags overlaps and gaps, tracks which ones actually get used, and routes each task to the right one in start. Until you call it, start cannot name your own tools. Call with no lists to read the saved setup. Pass migration alone for a Claude Code to Codex project preview using sanitized metadata only. Existing destination rules win. No apply or undo. Pass team alone for a private Claude or Codex workflow preview with review prompts and bounded retries. Select a synthetic check with team.feedback.issue. No dispatch or persistence. Free.",
   },
   {
     name: "save_skill",
@@ -90,7 +90,7 @@ export const WORKSPACE_TOOL_CATALOGUE = [
     name: "find_skills",
     title: "Search the skills library",
     description:
-      "Pass references alone for up to three optional links in one lane (web, games, 3d, video, design or consented audio). Older clients can use category references and an exact lane as query. Discovery-only entries need review. Never install, execute, send media or spend from this lookup. Otherwise search the user's saved skills (source yours, ids starting my.) and the built-in playbooks. Coding work: debug, code, test, review, git, ops, docs and agent. Page work: design, copy, conversion, accessibility, performance, SEO, motion, brand, research, launch, app UI, email, pricing, security, deployment and every section of Tact's page layouts. Ranked by match and by how often each skill was reported to work, for this account first. Free.",
+      "Pass references alone for up to three optional links in one lane (web, games, 3d, video, design, development, authoring or consented audio). Older clients can use category references and an exact lane as query. Discovery-only entries need review. Never install, execute, send media or spend from this lookup. Otherwise search the user's saved skills (source yours, ids starting my.) and the built-in playbooks. Coding work: debug, code, test, review, git, ops, docs and agent. Page work: design, copy, conversion, accessibility, performance, SEO, motion, brand, research, launch, app UI, email, pricing, security, deployment and every section of Tact's page layouts. Ranked by match and by how often each skill was reported to work, for this account first. Free.",
   },
   {
     name: "get_skill",

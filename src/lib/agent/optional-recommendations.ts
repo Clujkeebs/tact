@@ -7,6 +7,8 @@ function reference(item: typeof catalog[number]) {
     ...item,
     tasks: [...item.tasks],
     licenseUrl: item.terms ?? `${source}/${item.licensePath}`,
+    ...(item.componentPath ? { component: item.upstream + "/tree/" + item.revision + "/" + item.componentPath } : {}),
+    ...(item.alternativeLicensePath ? { alternativeLicenseUrl: source + "/" + item.alternativeLicensePath } : {}),
     readme: `${source}/README.md`,
   };
 }
@@ -26,7 +28,7 @@ export function optionalRecommendations(task: string | readonly string[]) {
 }
 
 export const CreativeLookup = z.strictObject({
-  lane: z.enum(["web", "games", "3d", "video", "design", "audio"]),
+  lane: z.enum(["web", "games", "3d", "video", "design", "audio", "development", "authoring"]),
   task: z.enum(catalog.filter(item => item.lane).flatMap(item => item.tasks)).optional()
     .describe("Optional exact task key. No prompts, URLs, files or credentials."),
   audio_consent: z.boolean().optional().describe("True only for a specific edit with explicit consent from all speakers."),

@@ -1,3 +1,4 @@
+import { MigrationPreview } from "./migration-preview";
 import { TeamPreview } from "./team-preview";
 import { z } from "zod";
 import { limitUpgradeNote, planLimits } from "../plans";
@@ -79,6 +80,7 @@ const cut = (max: number) => z.string().overwrite((value) => cutText(cleanText(v
 const listed = z.object({ name: cut(80).min(1), description: cut(240).optional() });
 
 export const SetupInput = z.object({
+  migration: MigrationPreview.optional().describe("Standalone Claude Code to Codex preview. Use only numbered project metadata in order. Compare the destination first. No text, files, credentials or commands."),
   team: TeamPreview.optional().describe("Standalone preview. Use aliases and private evidence IDs only. Include prior reports for this job. Never send raw feedback."),
   client: clientSchema
     .optional()

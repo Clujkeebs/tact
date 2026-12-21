@@ -24,7 +24,16 @@ commit. Update the [manifest](../src/data/optional-recommendations.json),
 date, limitations and links together. Recheck before release and omit
 unverified entries.
 
-## Creative references in MCP
+## Checks without installation
+
+On matching tasks, read `start.done_when` before choosing a tool. Use an already authorized workspace capability.
+Check the requested dependency version against one official section and cite it. For a web build,
+exercise the safe primary action at phone and desktop widths in an isolated browser. For an image
+or document edit, keep the original and reopen a separate export from a bounded working folder.
+Report missing checks and preserve access limits. These prompts cannot observe the host or grant access.
+A tablet user does not need a local editor or a new account for this guidance.
+
+## Optional references in MCP
 
 Use `find_skills` with `{"references":{"lane":"games","task":"game-physics","max_bytes":1200},"limit":1}`.
 In lean mode pass the same object as input to `use` with tool `find_skills`.
@@ -39,6 +48,19 @@ Omit task to browse a single lane. Ordinary searches and the original offline li
 | video | html-video (HyperFrames), react-video (Remotion), transcode (FFmpeg) |
 | design | image-layout (OpenCV), object-mask (SAM 2), parametric-cad (CadQuery) |
 | audio | transcript (WhisperX), speaker-turns (pyannote.audio), speech-spans (Silero VAD) |
+| development | library-docs (Context7), browser-performance (Chrome DevTools MCP), test-first (Superpowers) |
+| authoring | interface-design (Anthropic Frontend Design), layer-edit (PhotoCraft), docx-edit (WordCraft) |
+
+For example, use `{"references":{"lane":"authoring","task":"docx-edit"}}`.
+These two lanes also accept the exact task aliases `context7`, `chrome-devtools-mcp`,
+`superpowers`, `frontend-design`, `photocraft` and `wordcraft` in their respective lanes.
+The links are optional. Any installation, connection or configuration requires separate explicit approval.
+Existing skill records and client inventory stay separate.
+
+- Keep private code out of hosted documentation queries. Review plugin behavior and telemetry before use.
+- DevTools can expose browser contents and control the browser. Only consider a disposable isolated test profile with no signed-in accounts. Review usage reporting and trace URL sharing first.
+- Frontend Design links to the specific Apache-2.0 skill folder. Its license does not cover the entire collection.
+- The [PhotoCraft](https://github.com/storytold/photocraft/blob/8884ac8b5b4a7707bfa1c045930f826aa8847917/docs/mcp.md) and [WordCraft](https://github.com/storytold/wordcraft/blob/8edd3f0ab674fb7fdb51c5b3a73d3677ceaaa3cb/docs/mcp.md) MCP interfaces are alpha-stage options. Restrict both read and write roots to disposable copies in dedicated folders. Reopen exports in the intended reader to check layer or document fidelity. Bundled assets and marks have separate terms.
 
 Playwright MCP has its own repository and license pin separate from the existing Playwright library entry.
 The GSAP reference retains the Studio and export hold. Its live custom terms can change.
@@ -55,3 +77,29 @@ Clients report consent and Tact cannot independently establish it. No consent fl
 At most three entries are returned. The default budget is 3600 UTF-8 bytes, capped at 6000, for serialized
 entries and commas inside the references array. The response envelope and host activity are outside that budget.
 A budget_stop leaves the next item out. Narrow the task or explicitly choose a larger budget within the cap.
+
+## Preview project guidance from Claude Code in Codex
+
+In a connected chat, ask for a project migration preview. Provide up to twelve
+sanitized labels in order. Do not paste configuration, rule text, secrets,
+commands or file contents. For example, item one could be a style rule that
+differs in Codex and item two a missing testing skill description.
+
+Send only this object to MCP `setup` in a client with the updated schema.
+
+```json
+{"migration":{"items":[
+  {"kind":"project-rule","topic":"style","destination":"different"},
+  {"kind":"skill-description","topic":"tests","destination":"absent"}
+]}}
+```
+
+Item one keeps the existing Codex rule. Item two is a review candidate only.
+Use `same` for duplicates or `unchecked` if the destination is unknown.
+The caller supplies the comparison. Tact reads neither workspace. Unsupported
+items, hooks, executable scripts, MCP credentials, permission grants and global
+settings cannot become candidates. The preview neither saves nor applies
+changes. The rollback text is a proposal for future work only.
+
+[Migration inspiration](https://github.com/Carm1ne6/delete-claude-code).
+No upstream executable or skill is included.

@@ -19,11 +19,10 @@ export const FRESH =
   "Your training data is older than today.date. Check versions, release dates, prices and where a button or setting is against a current source and say how old it is; if you cannot check, say so.";
 
 export const DRIVE =
-  "Keep going until done_when holds; the request is the go-ahead, so never stop to report or ask whether to continue. " +
-  "Ask only for what only the user can give (a login, a key, a payment, a yes on a public post or a spend), all of it in one message, and keep working meanwhile. " +
-  "Use your own tools (use.yours, use.access) first. Never ask what a word means: state the assumption and go. " +
-  "Never tell the user something cannot be done until you have tried it and searched for a tool, API or workaround; if it truly cannot, say what you tried. " +
-  "Report once at the end: what changed (with the number), the proof, what needs the user. No recap, no next-steps list, no emoji.";
+  "Keep going until done_when holds within scope. Use authorized tools first. State assumptions. " +
+  "Ask only for essential owner actions, all of it in one message. Keep working meanwhile. Require explicit approval for posts or spend. " +
+  "Never tell the user something cannot be done until you have tried it within scope and checked alternatives. " +
+  "Report once with changes, numbers, proof, attempts and any owner blocker. No recap, list or emoji.";
 
 interface Need {
   id: string;
