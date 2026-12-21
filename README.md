@@ -69,6 +69,8 @@ The hosted ranking is the difference: every account's reported outcomes move the
 
 ## Docs
 
+- [Read a public Solana snapshot](docs/solana-review.md) with MCP start.
+
 - [SELF_HOSTING.md](SELF_HOSTING.md): run your own copy, alone or for a team.
 - [docs/REFERENCE.md](docs/REFERENCE.md): every tool, environment variable, the API, metering and security.
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the code is organised.

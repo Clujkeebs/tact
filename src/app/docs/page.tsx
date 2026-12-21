@@ -187,6 +187,14 @@ export default async function DocsPage() {
               are real output, not mock-ups.
             </p>
 
+            <h2 className="mt-6 font-heading text-xl">Try a website brief</h2>
+            <p className="mt-2 text-muted">
+              Tell your agent, “Build me a website.” Name your project if you have more than one.
+              For example, “Use my Orchard project. We sell fruit boxes to busy families. Help visitors choose a box.”
+              Ask the agent to remember those details for Orchard if you want to reuse them.
+              Check the proposed audience and goal, then ask to see the page on a phone and try the main button.
+            </p>
+
             {/* The sidebar is hidden below the large breakpoint, so small screens get the same list here. */}
             <details className="group mt-8 rounded-card border border-line/40 lg:hidden">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 text-sm font-medium text-ink">

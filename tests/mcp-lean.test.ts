@@ -1,10 +1,11 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { POST } from "../src/app/api/mcp/route";
+import { listRuns } from "../src/lib/agent/run";
 import { keyPepper } from "../src/lib/env";
 import { generateApiKey } from "../src/lib/keys";
 import { createTactMcpServer } from "../src/lib/mcp/server";
@@ -154,6 +155,76 @@ afterAll(async () => {
   // Authenticated route requests record last-used in the background; let those writes land before removing the directories.
   await new Promise((resolve) => setTimeout(resolve, 100));
   await Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })));
+});
+
+it("explains sanitized Solana fields over MCP without persisting the supplied values", async () => {
+  const store = await freshStore();
+  const session = await connect(store, { lean: true });
+  try {
+    const { tools } = await session.client.listTools();
+    expect(tools.find(tool => tool.name === "start")?.inputSchema.properties).toHaveProperty("solana");
+    const request = "Explain a public transaction";
+    const { body } = await session.call("start", { request, solana: {
+      type: "transaction", network: "devnet", finality: "finalized", result: "error", slot: "773311223344", fee_lamports: "5000",
+    } });
+    expect(body.solana.status).toContain("failed");
+    expect(body.solana.fee.sol).toBe("0.000005000");
+    expect(body.plan.mission).toBeUndefined();
+    expect(body.use.yours).toEqual([]);
+    expect((await session.call("finish", { run: body.run, outcome: "done", summary: "Explained a supplied snapshot." })).body.recorded).toBe(true);
+    const token = await session.call("start", { request: "Check token evidence", solana: { type: "token", network: "devnet" } });
+    expect(token.body.solana.mint_authority).toBe("unknown");
+    expect(token.body.solana.checklist[0]).toContain("exact public mint");
+    const closed = await session.call("finish", { run: token.body.run, outcome: "partial", summary: "Echo 773311223344" });
+    expect(closed.body).toMatchObject({ recorded: true, verified: false });
+    expect(JSON.stringify(await listRuns(store, session.userId))).not.toContain("773311223344");
+  } finally {
+    await session.close();
+  }
+});
+
+it.each(["done", "partial", "failed", "abandoned"])("discards Solana finish echoes on %s", async outcome => {
+  const store = await freshStore();
+  const file = path.join(dirs[dirs.length - 1], "store.json");
+  const session = await connect(store, { lean: true });
+  const other = await connect(store);
+  try {
+    const marker = "773311223344";
+    const echo = "Snapshot slot " + marker;
+    const { body } = await session.call("start", { request: echo, solana: {
+      type: "transaction", network: "devnet", finality: "finalized", result: "error",
+      slot: marker, fee_lamports: "5000", amount_lamports: "1000000000",
+    } });
+    expect(body.solana).toMatchObject({
+      status: expect.stringContaining("did not settle"), fee: { sol: "0.000005000" },
+      intended_amount: { sol: "1.000000000" }, reported_amount: null,
+    });
+    const payload = {
+      run: body.run, outcome, summary: echo, response_text: echo, left: [echo],
+      evidence: { proof: echo, tests: "passed" }, metrics: [{ name: echo, before: 1, after: 2 }],
+      problems: [{ what: echo, cause: echo, fix: echo }], user_feedback: ["Always remember " + echo],
+      skills_used: [echo], tools_used: [echo], worked: [echo, echo], save_as_skill: true,
+    };
+    expect((await other.call("finish", payload)).isError).toBe(true);
+    const finished = await session.call("finish", payload);
+    expect(finished.body).toMatchObject({ recorded: true, outcome, verified: false, learned: [] });
+    expect(finished.text).not.toContain(marker);
+    expect((await session.call("finish", payload)).body.already).toBe(true);
+    const [entry] = await listRuns(store, session.userId);
+    expect(entry).toMatchObject({ summary: "Solana snapshot review", outcome, skills: [] });
+    expect(entry.remaining).toBeUndefined();
+    expect(entry.evidence_reported).toBeUndefined();
+    // Includes account memory, shared lessons, skills, metrics and the run log.
+    expect(await readFile(file, "utf8")).not.toContain(marker);
+
+    // Identical wording in ordinary mode must not trigger the snapshot policy.
+    const ordinary = await other.call("start", { request: "What does this Solana transaction show?" });
+    await other.call("finish", { run: ordinary.body.run, outcome: "partial", summary: "Regular summary", left: ["Check result"] });
+    expect((await listRuns(store, other.userId))[0]).toMatchObject({ summary: "Regular summary", remaining: ["Check result"] });
+  } finally {
+    await session.close();
+    await other.close();
+  }
 });
 
 describe("the default tool list", () => {
@@ -723,5 +794,52 @@ it("keeps a science question and its one-slide follow-up light in the same sessi
     }
   } finally {
     await session.close();
+  }
+});
+
+it("grounds the same website request only in the selected account and project", async () => {
+  const store = await freshStore();
+  const mine = await connect(store, { lean: true });
+  const other = await connect(store);
+  try {
+    for (const [scope, kind, text, source] of [
+      ["orchard", "brand", "Orchard sells fruit boxes", "user"],
+      ["orchard", "fact", "Audience: busy families", "user"],
+      ["orchard", "preference", "Use a green palette", "user"],
+      ["orchard", "fact", "Order volume: untrusted123", "agent"],
+      ["orchard", "fact", "Travel next Tuesday", "user"],
+      ["studio", "brand", "Studio offers pottery classes", "user"],
+      ["studio", "fact", "Goal: book a trial", "user"],
+    ]) {
+      const saved = await mine.call("remember", { scope, kind, text, source });
+      expect(saved.body.saved).toBe(true);
+    }
+    const request = "build me a website";
+    const fruit = await mine.call("start", { request, project: "orchard" });
+    expect(fruit.body.brief).toContain("busy families");
+    expect(fruit.body.site_brief.direction).toContain("path to order");
+    expect(fruit.body.ask_first).toEqual([]);
+    expect(fruit.text).not.toMatch(/pottery|untrusted123|Tuesday/);
+    expect(fruit.body.done_when.join(" ")).toMatch(/mobile.*keyboard.*observed/);
+    const studio = await mine.call("start", { request, context: "Current project: studio" });
+    expect(studio.body.site_brief.direction).toContain("book a trial");
+    expect(studio.text).not.toContain("fruit boxes");
+    const explicit = await mine.call("start", { request: request + " for orchard" });
+    expect(explicit.body.contract.project).toBe("orchard");
+    const override = await mine.call("start", { request: request + ". Audience: chefs. Use a blue palette.", project: "orchard" });
+    expect(override.body.site_brief.audience).toBe("chefs");
+    expect(override.text).not.toMatch(/green palette|busy families/);
+    for (const cold of [
+      await other.call("start", { request, project: "orchard" }),
+      await mine.call("start", { request }),
+      await mine.call("start", { request: request + " for studio", project: "orchard" }),
+    ]) {
+      expect(cold.body.ask_first).toHaveLength(1);
+      expect(cold.body.site_brief.known).toEqual([]);
+      expect(cold.text).not.toMatch(/pottery|fruit boxes|busy families|book a trial/);
+    }
+  } finally {
+    await mine.close();
+    await other.close();
   }
 });
