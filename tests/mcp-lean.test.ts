@@ -1342,3 +1342,50 @@ it("requires separate playback and mobile evidence for motion builds through MCP
     expect((await mine.call("start", { request: "Create a prompt for an animated website" })).body.delivery).toBeUndefined();
   } finally { await mine.close(); }
 });
+
+it("pins one change and metric, stops a changed check and hands off one reviewed checkpoint", async () => {
+  const store = await freshStore();
+  const mine = await connect(store, { lean: true });
+  const other = await connect(store, { lean: true });
+  try {
+    const reads = { max_reads: 2, max_bytes: 500 };
+    const used = { reads: 2, bytes: 480 };
+    const step = { change: "Trim export", excluded: "Leave input unchanged", check: "same sample", size: "One formatter",
+      reads, metric: { name: "bytes", before: 800, direction: "at_most", target: 650 } };
+    const identity = { artifact: "report", audience: "test readers", entry: "export", environment: "preview", asset: "none" };
+    const budget = (await mine.call("use", { tool: "context_budget", input: {
+      items: [{ label: "host", tokens: 20 }, { label: "file", chars: 120 }],
+      reference_read: { limit: reads, used, next_bytes: 5 },
+    } })).body;
+    expect(budget).toMatchObject({ reported_tokens: 20, estimated_tokens: 30, reference_read: { decision: "stop_limit", authorized: false } });
+    const pass = { passed: true, observed: "Opened preview export" };
+    async function run(patch = {}, after = 640, before = 800) {
+      const start = (await mine.call("start", { request: "Shorten the report export", project: "bounded",
+        delivery: { ...identity, integration: "none", step } })).body;
+      expect(start.delivery.step).toEqual(step);
+      const result = (await mine.call("finish", { run: start.run, outcome: "done", summary: "Export checked",
+        metrics: [{ name: "bytes", before, after }], evidence: { tests: "passed", acceptance: {
+          ...identity, revision: start.run_id, functional_result: pass, entry_result: pass, environment_result: pass,
+          step_result: { ...pass, observed: "Measured output against sample", unchanged: true, used, check: step.check, ...patch },
+        } } })).body;
+      return result;
+    }
+    const changed = await run({ check: "easier sample" });
+    expect(changed).toMatchObject({ outcome: "partial", verified: false });
+    expect(changed.next).toContain("Stop");
+    expect(changed.checkpoint_draft.notes).toContain("original check requires review");
+    const name = changed.checkpoint_draft.name;
+    const read = async (client: typeof mine) => (await client.call("use", { tool: "load_checkpoint", input: { name } })).body;
+    expect((await read(mine)).found).toBe(false);
+    expect((await mine.call("use", { tool: "save_checkpoint", input: changed.checkpoint_draft })).body.saved).toBe(true);
+    expect((await read(mine)).checkpoint).toMatchObject({ goal: step.change, next: [expect.stringContaining("narrower")] });
+    expect((await read(other)).found).toBe(false);
+    for (const failed of [await run({ unchanged: false }), await run({}, 655), await run({}, 640, 999),
+      await run({ used: { reads: 3, bytes: 480 } }), await run({ used: undefined })]) {
+      expect(failed.outcome).toBe("partial");
+    }
+    const exact = await run({}, 650);
+    expect(exact).toMatchObject({ outcome: "done", verified: true });
+    expect(exact.checkpoint_draft).toBeUndefined();
+  } finally { await mine.close(); await other.close(); }
+});

@@ -120,3 +120,18 @@ it("resumes the published checkout example by name without marking mobile comple
   expect(loaded.resume_prompt).toContain("Leave billing unchanged.");
   expect((await loadCheckpoint(s, "another", input)).found).toBe(false);
 });
+
+it("stops reference reads before exceeding cumulative limits, on missing counts or unavailable context", () => {
+  const proposal = { limit: { max_reads: 2, max_bytes: 100 }, used: { reads: 1, bytes: 80 }, next_bytes: 20 };
+  const check = (patch = {}, items = [{ label: "fixture", chars: 40 } as { label: string; chars?: number }]) =>
+    contextBudget({ items, reference_read: { ...proposal, ...patch } });
+  expect(check().reference_read).toMatchObject({ decision: "within_reported_limit", authorized: false });
+  expect(check({ next_bytes: 21 }).reference_read?.decision).toBe("stop_limit");
+  expect(check({ used: { reads: 2, bytes: 0 } }).reference_read?.decision).toBe("stop_limit");
+  for (const result of [check({ used: undefined }), check({ next_bytes: undefined }), check({}, [{ label: "unknown" }])]) {
+    expect(result.reference_read?.decision).toBe("stop_unknown");
+    expect(result.next).toContain("Stop before reading");
+  }
+  expect(check({}, [{ label: "large", chars: 800000 }]).reference_read?.decision).toBe("stop_compact");
+  expect(() => check({ next_bytes: -2 })).toThrow();
+});

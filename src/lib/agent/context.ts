@@ -1,3 +1,4 @@
+import { ReadProposal, preflight } from "./step-review";
 import { z } from "zod";
 import type { Store } from "../store/types";
 import { cleanText, scopeSchema } from "./memory";
@@ -183,6 +184,7 @@ export function estimateTokens(chars: number): number {
 const ITEM_KINDS = ["instructions", "conversation", "file", "tool_output", "search_result", "log", "other"] as const;
 
 export const ContextBudgetInput = z.object({
+  reference_read: ReadProposal.optional().describe("Optional cumulative reference counts and upper bound in bytes for one proposed read. No content or logs."),
   window_tokens: z.number().int().min(1000).max(2_000_000).default(200_000).describe("Your model's context window in tokens"),
   items: z
     .array(
@@ -263,7 +265,14 @@ export function contextBudget(rawInput: ContextBudgetInput) {
     remaining -= entry.saves_tokens;
   }
 
+  const decision = !input.reference_read ? undefined : unknown ? "stop_unknown"
+    : status === "compact_now" || input.reserve_tokens >= input.window_tokens ? "stop_compact"
+    : preflight(input.reference_read);
   return {
+    ...(decision ? { reference_read: {
+      decision,
+      authorized: false, note: "Caller counts only. Stop on unknown or excess. Use only already permitted scoped reads and enforce the byte cap at the source.",
+    } } : {}),
     status: unknown && status === "ok" ? "unknown" : status,
     reported_tokens: reported.length ? reportedTokens : null,
     estimated_tokens: items.length > reported.length ? used - reportedTokens : null,
@@ -273,8 +282,9 @@ export function contextBudget(rawInput: ContextBudgetInput) {
     percent_used: percent,
     after_plan_tokens: remaining,
     plan,
-    next:
-      status === "compact_now"
+    next: decision && decision !== "within_reported_limit"
+      ? "Stop before reading. Check missing counts, narrow the step or compact. Re-review any increase."
+      : status === "compact_now"
         ? "Call save_checkpoint now, before anything else. Then apply the plan top to bottom."
         : status === "watch"
           ? "Call save_checkpoint at your next milestone and apply the drop items now."
