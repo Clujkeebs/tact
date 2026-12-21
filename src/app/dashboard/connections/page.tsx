@@ -40,7 +40,7 @@ export default async function Connections({ searchParams }: { searchParams: Prom
       </dl>
       <details className="text-sm leading-relaxed">
         <summary className="min-h-11 cursor-pointer py-3">My app doesn’t support MCP</summary>
-        <p>That app cannot use this connection. Check the branch here in your browser or <a href="/docs#oauth" className="link-underline">set up a compatible client</a>. Signing in here does not connect another app.</p>
+        <p>That app cannot use this connection. Check the branch here in your browser or <a href="/docs#oauth" className="link-underline">set up a compatible client</a>. For a manual page review, <a className="link-underline" href="/docs#chat-handoff">copy a selected outline</a> instead.</p>
       </details>
       {state.status === "awaiting_verification" && <p>Return to this browser profile and Tact account within ten minutes. A new tab is fine. If the window closed, remove the pending link and start again.</p>}
       {state.status === "expired" && <p>Remove the expired link before choosing a new branch.</p>}

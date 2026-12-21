@@ -315,6 +315,22 @@ X-Api-Key: tct_live_...   # alternative for clients that cannot set Authorizatio
               </p>
             </section>
 
+            <section id="chat-handoff" className="mt-14 scroll-mt-24">
+              <p className="eyebrow">Without MCP</p>
+              <h2 className="font-heading text-2xl">Copy a page outline for any chat</h2>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                In <Link className="link-underline" href="/studio">Studio</Link>, choose Copy for any chat on a saved page.
+                Select only the section labels you want to share, review the exact text, then copy it into a trusted chat.
+                Leave sensitive items out. This is manual. A consumer chat such as Gemini or Z.ai can differ from its developer API.
+                Tact does not sign in to that chat, send a request or receive a result automatically.
+              </p>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                Return to the same project version and selection. Paste just the JSON reply and choose what to keep.
+                The result is a private, named checkpoint for up to 30 days. Chat suggestions remain unverified.
+                This never edits the page, grants tool access or counts as a completed agent run.
+              </p>
+            </section>
+
             {/* OAuth */}
             <section id="oauth" className="mt-14 scroll-mt-24">
               <h2 className="font-heading text-2xl tracking-tight">Sign in with OAuth</h2>

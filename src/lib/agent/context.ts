@@ -20,7 +20,7 @@ import { cleanText, scopeSchema } from "./memory";
  */
 
 const TTL_SECONDS = 60 * 60 * 24 * 30;
-const MAX_CHECKPOINTS = 20;
+export const MAX_CHECKPOINTS = 20;
 // Checkpoint text comes from an agent and is stored as JSON: one unpaired
 // surrogate or control character would make Postgres refuse the whole document.
 const line = z.string().overwrite(cleanText).min(1).max(300);
