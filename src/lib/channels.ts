@@ -44,7 +44,9 @@ export async function channelReport(store: Store, now: Date = new Date()): Promi
     const channels = ((await store.cacheGet(indexKey(month)))?.output as { channels?: string[] } | undefined)?.channels ?? [];
     const rows = [];
     for (const channel of channels) {
-      rows.push({ channel, signups: ((await store.cacheGet(countKey(month, channel)))?.output as { n?: number } | undefined)?.n ?? 0 });
+      const n = ((await store.cacheGet(countKey(month, channel)))?.output as { n?: number } | undefined)?.n;
+      if (typeof n !== "number" || !Number.isSafeInteger(n) || n < 0) throw new Error("Incomplete channel count");
+      rows.push({ channel, signups: n });
     }
     out.push({ month, rows: rows.sort((a, b) => b.signups - a.signups) });
   }

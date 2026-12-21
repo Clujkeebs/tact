@@ -25,11 +25,11 @@ export function LeadStatusButton({ id, initial }: { id: string; initial: "new" |
       type="button"
       onClick={toggle}
       disabled={busy}
-      className={`rounded-full border px-2.5 py-1 font-mono text-[10px] uppercase tracking-wide disabled:opacity-60 ${
+      className={`min-h-11 rounded-full border px-3 py-2 text-sm tracking-wide disabled:opacity-60 ${
         status === "new" ? "border-accent/50 text-accent" : "border-line/50 text-muted"
       }`}
     >
-      {status === "new" ? "new · mark done" : "done"}
+      {status === "new" ? "New · Mark done" : "Done · Reopen"}
     </button>
   );
 }

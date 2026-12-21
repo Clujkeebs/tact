@@ -149,7 +149,7 @@ export const PAGE_SEO = {
   admin: {
     path: "/admin",
     title: "Operator",
-    description: "Waitlist sign-ups and contact messages for this Tact deployment.",
+    description: "Registered accounts, waitlist requests and contact messages.",
     noindex: true,
   },
   dashboard: {

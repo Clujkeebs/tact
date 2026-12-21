@@ -35,6 +35,7 @@ export default defineConfig({
     env: {
       ALLOW_LOCAL_STORE: "true",
       ALLOW_DEV_AUTH: "true",
+      ADMIN_EMAILS: "operator@example.test",
       // Ignore any TACT_ACCESS_CODE in .env.production.local: the interface
       // suite deliberately exercises the dev sign-in flow and its copy.
       TACT_ACCESS_CODE: "",

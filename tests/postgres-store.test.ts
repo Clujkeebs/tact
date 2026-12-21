@@ -360,3 +360,35 @@ describe("PostgresStore", () => {
   });
 });
 
+
+it("projects bounded account pages and retained proof dates without raw data", async () => {
+  await db.exec("begin");
+  try {
+    await db.exec(`insert into users(email,created_at)
+      select 'sample-'||n||'@example.test','2090-01-01T00:00Z' from generate_series(1,205) n;
+      insert into users(email,created_at,deleted_at) values ('gone@example.test','2090-01-02',now());
+      insert into subscriptions(user_id,plan,status)
+      select id,'pro','past_due' from users where email='sample-12@example.test'`);
+    expect(await store.countRegistrations("2089-12-31T19:00:00-05:00", "2090-01-02T00:00Z")).toBe(205);
+    expect(await store.countRegistrations("2089-12-01", "2090-01-01T00:00Z")).toBe(0);
+    const seen = new Set<string>();
+    for (let offset = 0; offset <= 200; offset += 25) {
+      const rows = await store.accountPage({ offset });
+      expect(rows.length).toBeLessThanOrEqual(26);
+      for (const r of rows.slice(0,25)) if (r.email.startsWith("sample-")) seen.add(r.email);
+    }
+    expect(seen.size).toBe(205);
+    const user = await store.getUserByEmail("sample-12@example.test");
+    await store.cacheSet({ key: "runs:v1:" + user!.id, tool: "runs", ttlSeconds: 90, output: [
+      { outcome: "done", finished_at: "2026-11-03T00:00:00Z", evidence_reported: false },
+      { outcome: "partial", finished_at: "2026-11-02T00:00:00Z", evidence_reported: true },
+      { outcome: "done", finished_at: "2026-11-01T00:00:00Z", evidence_reported: true, summary: "private sample" },
+    ] });
+    const filtered = await store.accountPage({ offset: 0, status: "past_due" });
+    expect(filtered[0]).toEqual({ email: "sample-12@example.test", created_at: "2090-01-01T00:00:00.000Z",
+      subscription: { plan: "pro", status: "past_due", updated_at: expect.any(String) },
+      evidence: "2026-11-01T00:00:00.000Z" });
+  } finally {
+    await db.exec("rollback");
+  }
+});

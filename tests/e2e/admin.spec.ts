@@ -1,0 +1,53 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function login(page: Page, email: string) {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "No thanks" }).click();
+  await page.locator('input[type="email"]').fill(email);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL("**/dashboard");
+}
+
+test("the directory stays private for anonymous and ordinary sessions", async ({ page }) => {
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/login\?next=/);
+  await login(page, "ordinary@example.test");
+  for (const route of ["/admin?page=2", "/admin?view=leads"]) {
+    const response = await page.goto(route);
+    expect(await response!.text()).not.toContain("Registered accounts");
+    await expect(page.getByRole("navigation", { name: "Operator views" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Export leads CSV" })).toHaveCount(0);
+  }
+});
+
+test("an operator switches from accounts to leads at tablet and phone widths", async ({ page, request }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await login(page, "operator@example.test");
+  const email = `lead-${Date.now()}@example.com`;
+  const lead = await request.post("/api/leads", {
+    data: { kind: "waitlist", email }, headers: { "sec-fetch-site": "same-origin" },
+  });
+  expect(lead.ok()).toBe(true);
+  const response = await page.goto("/admin");
+  expect(response!.headers()["cache-control"]).toContain("no-store");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Registered accounts" })).toBeVisible();
+  await expect(main.getByText(email)).toHaveCount(0);
+  await expect(main.getByText(/no verified billing total/)).toBeVisible();
+  await main.getByLabel("Subscription status").selectOption("paused");
+  await main.getByRole("button", { name: "Apply" }).click();
+  await expect(main.getByText("No accounts on this page.")).toBeVisible();
+  for (const width of [820, 375]) {
+    await page.setViewportSize({ width, height: 950 });
+    await main.getByRole("link", { name: "Leads", exact: true }).click();
+    await main.getByRole("link", { name: /^Waitlist/ }).click();
+    const row = main.getByRole("listitem").filter({ hasText: email });
+    await row.getByRole("button", { name: /Mark done/ }).click();
+    await row.getByRole("button", { name: /Reopen/ }).click();
+    await expect(row.getByRole("button", { name: /Mark done/ })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await main.getByRole("link", { name: "Accounts", exact: true }).click();
+    await expect(main.getByText("operator@example.test", { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});
