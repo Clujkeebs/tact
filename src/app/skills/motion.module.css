@@ -1,0 +1,10 @@
+@media (prefers-reduced-motion: no-preference) {
+  .sample {
+    animation: rise 240ms ease-out;
+  }
+}
+
+@keyframes rise {
+  from { transform: translateY(6px); }
+  to { transform: translateY(0); }
+}

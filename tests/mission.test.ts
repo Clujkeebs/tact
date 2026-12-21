@@ -296,6 +296,11 @@ describe("mission tools over MCP", () => {
       expect(skill.outcomes).toEqual({ wins: 1, losses: 0 });
       const found = parse(await client.callTool({ name: "find_skills", arguments: { query: "pricing page" } }));
       expect(found.total_skills).toBeGreaterThan(200);
+      const motion = parse(await client.callTool({ name: "find_skills", arguments: { query: "text animation" } }));
+      expect(JSON.stringify(motion)).toContain("motion.text");
+      const guide = parse(await client.callTool({ name: "get_skill", arguments: { id: "motion.text" } }));
+      expect(JSON.stringify(guide)).toContain("prefers-reduced-motion");
+      expect(JSON.stringify(guide)).toContain("Splitting");
       const missing = await client.callTool({ name: "get_skill", arguments: { id: "nope" } });
       expect(missing.isError).toBe(true);
     } finally {

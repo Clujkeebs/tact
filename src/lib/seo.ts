@@ -74,6 +74,11 @@ export const PAGE_SEO = {
     description:
       "When Tact is the right tool and when a component library, a rules file, an AI website builder, a design system server or a designer is the better choice.",
   },
+  licenses: {
+    path: "/licenses",
+    title: "Open source licenses and third-party notices",
+    description: "Read Tact’s package notices, imported skill credits and font licenses, and check the terms of optional motion libraries.",
+  },
   terms: {
     path: "/terms",
     title: "Terms of service, billing and refunds",
@@ -183,6 +188,7 @@ export const SITEMAP_PAGE_KEYS = [
   "about",
   "contact",
   "security",
+  "licenses",
   "terms",
   "privacy",
 ] as const;

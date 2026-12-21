@@ -488,6 +488,11 @@ export default function PrivacyPage() {
                   </Link>
                 </li>
                 <li>
+                  <Link href="/licenses" className="text-muted transition hover:text-ink">
+                    Third-party notices
+                  </Link>
+                </li>
+                <li>
                   <Link href="/terms" className="text-muted transition hover:text-ink">
                     Terms of service
                   </Link>

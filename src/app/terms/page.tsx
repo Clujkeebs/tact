@@ -169,7 +169,18 @@ export default function TermsPage() {
               </li>
               <li>
                 You may use tool output commercially in your own products, including client work. We keep the service,
-                the curated datasets and the tool definitions.
+                the curated datasets and the tool definitions. This permission covers only rights we can grant.
+              </li>
+              <li>
+                Before you publish or export a project, check that you have permission to use the text, images,
+                fonts and code you supply or select. A recommendation does not grant a license to an external tool,
+                paid component or asset. Check whether the license permits your intended use, including redistribution
+                in templates or visual editors. Keep required credits and notices with any copies.
+                See the <Link href="/licenses" className="text-ink link-underline">third-party notices</Link>.
+              </li>
+              <li>
+                Review generated code and agent actions before running them or granting access to external accounts.
+                A result reported by an agent does not independently confirm delivery by another service.
               </li>
               <li>
                 A cache key is derived from your input; cached output is returned to the same input, which is why repeat
