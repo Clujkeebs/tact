@@ -34,8 +34,8 @@ export default async function References({ searchParams }: { searchParams: Promi
       </div>
       <h1 className="text-h1 mb-2">Design references</h1>
       <p className="text-sm text-muted">Original style studies, not screenshots. Choose a site to see its sources and copy a brief.</p>
-      <form role="search" action="/references" className="my-5 grid grid-cols-2 items-end gap-3 lg:grid-cols-[minmax(180px,1fr)_auto_auto_auto]">
-        <label className="col-span-2 min-w-0 text-sm lg:col-span-1">Find a site, screen or pattern
+      <form role="search" action="/references" className="my-5 grid grid-cols-2 items-end gap-3 md:grid-cols-[minmax(0,1fr)_auto_auto] xl:grid-cols-[minmax(180px,1fr)_auto_auto_auto]">
+        <label className="col-span-2 min-w-0 text-sm md:col-span-1">Find a site, screen or pattern
           <input name="q" defaultValue={q} maxLength={64} placeholder="Search, map, newsroom…" className="mt-2 block min-h-12 w-full rounded-control border border-line bg-surface px-4 text-base" />
         </label>
         <label className="text-sm">Industry<select name="industry" defaultValue={industry} className="mt-2 block w-full min-h-12 rounded-control border border-line bg-surface px-3 text-base">
@@ -44,7 +44,7 @@ export default async function References({ searchParams }: { searchParams: Promi
         <label className="text-sm">Source<select name="origin" defaultValue={origin} className="mt-2 block w-full min-h-12 rounded-control border border-line bg-surface px-3 text-base">
           <option value="">All sources</option><option value="direct">Tact inspection</option><option value="publisher">Publisher study</option>
         </select></label>
-        <div className="col-span-2 flex items-center gap-3 lg:col-span-1">
+        <div className="col-span-2 flex items-center gap-3 md:col-span-3 xl:col-span-1">
           <button className="btn-ghost min-h-12">Filter</button>
           <button name="seed" value={randomInt(100000000,1000000000)} className="btn-primary min-h-12 grow gap-2">
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M2 5h4q2 0 4 4l4 6q2 4 4 4h4m-4-4 4 4-4 4M2 19h4q2 0 4-4m4-6q2-4 4-4h4m-4-4 4 4-4 4"/></svg>
@@ -60,7 +60,7 @@ export default async function References({ searchParams }: { searchParams: Promi
           <div className="p-4">
             <div className="flex items-start justify-between gap-3">
               <h2 className="font-heading text-2xl leading-tight group-hover:text-accent">{site.name}</h2>
-              <span aria-hidden="true" className="text-accent">↗</span>
+              <span aria-hidden="true" className="mt-2 mr-1 block h-2.5 w-2.5 shrink-0 rotate-45 border-t-2 border-r-2 border-accent" />
             </div>
             <p className="mt-1 text-sm text-muted">{site.screen} · {site.industry}</p>
             <p className="mt-3 text-xs text-muted">{"reported" in site ? "OpenDesignMD guide" : "Tact inspection"} · {site.checked}</p>

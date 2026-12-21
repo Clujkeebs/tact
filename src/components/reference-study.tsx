@@ -57,7 +57,7 @@ export function ReferenceStudy({site}: {site: Reference}) {
     <svg aria-hidden="true" viewBox="0 0 400 200" className="block h-full w-full" fill={ink}>
       <defs><linearGradient id={id} x2="85%" y2="100%"><stop stopColor={colour}/><stop offset="1" stopColor={ink}/></linearGradient></defs>
       <text x="20" y={shape==="search"?85:112} fontFamily={serif?"Georgia, serif":"Arial, sans-serif"} fontWeight={serif?400:700}
-        fontSize={Math.min(56,344/title.length)} letterSpacing="-2">{title}</text>
+        fontSize={Math.min(54,305/title.length)} letterSpacing="-2">{title}</text>
       {shape==="fold" && <g transform="rotate(24 306 100)">
         {[0,1,2,3].map(i=><rect key={i} x={222+i*32} y={-8+i*2} width="88" height="216" rx="18" fill={"url(#"+id+")"} stroke={"#"+bg} strokeWidth="2"/>)}
       </g>}
