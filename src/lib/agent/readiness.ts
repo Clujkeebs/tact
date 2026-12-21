@@ -12,6 +12,7 @@ const role = z.enum(["requirement", "reference", "separate"]);
 export const Intent = z.strictObject({
   ...identity,
   sources: z.array(z.strictObject({ name: label, role, inspect: z.boolean().optional().describe("Require a comparison observation on a reference, without copying it.") })).max(6).default([]),
+  motion: z.enum(["ui-motion", "explainer", "spatial"]).optional(),
   site_goal: z.enum(["static_contact", "service_intake"]).optional(),
   capabilities: z.array(label).max(8).optional().describe("Public service labels requiring project proof for service_intake."),
   asset: media,
@@ -32,6 +33,10 @@ export const Acceptance = z.strictObject({
   visual_result: observation.optional(),
   functional_result: observation.optional(),
   backend_result: observation.optional(),
+  motion_result: z.strictObject({
+    playback: observation.optional(), reduced_motion: observation.optional(), fallback: observation.optional(), mobile_budget: observation.optional(),
+    phone: observation.optional(), tablet: observation.optional(),
+  }).optional().describe("Review the render at specific times, static/reduced motion and measured mobile cost. For UI check phone and iPad layouts. No recordings or uploads."),
   service_result: z.strictObject({
     submitted: observation.optional(),
     fresh_session: observation.optional(),
@@ -56,6 +61,26 @@ type Proof = z.output<typeof Acceptance>;
 export const intakeChoice = /\b(?:e-?mail|mailto|mail link)\b[^.?!]{0,50}\bor\b[^.?!]{0,40}\b(?:sav\w*|stor\w*|persist\w*|back[ -]?end)\b/i;
 
 export function deliveryFor(request: string, intent?: Delivery): Delivery | undefined {
+  const base = baseDelivery(request, intent);
+  if (base?.motion || !/^(?:please )?(?:build|create|make|animate|design|produce|render|add)\b/i.test(request.trim()) ||
+      /\b(?:plan only|prompt|storyboard only|no animation|without animation|static only|do not animate)\b/i.test(request)) return base;
+  const animated = /\b(?:animate|animated|animations?|motion graphics?|motion design)\b/i.test(request);
+  const motion = /\b(?:3d|three\.js|webgl)\b/i.test(request) && (animated || /\b(?:scene|viewer)\b/i.test(request)) ? "spatial"
+    : /\bexplainer\b/i.test(request) && (animated || /\bvideo\b/i.test(request)) ? "explainer"
+    : /\b(?:ui|interface|button|homepage|website|landing page|navigation|menu)\b/i.test(request) &&
+      (animated || /\b(?:microinteraction|transitions?)\b/i.test(request)) ? "ui-motion" : undefined;
+  if (!motion) return base;
+  if (base) return { ...base, motion };
+  return {
+    motion, artifact: motion === "ui-motion" ? "website" : "other", audience: "viewers",
+    entry: motion === "ui-motion" ? "interface" : "rendered preview",
+    environment: /\b(staging|production[ -]like)\b/i.test(request) ? "staging" :
+      /\bproduction\b/i.test(request) ? "production" : "preview",
+    visual: true, asset: "none", integration: "none", sources: [],
+  };
+}
+
+function baseDelivery(request: string, intent?: Delivery): Delivery | undefined {
   if (!/\b(build|make|create|ship|launch|deliver|fix|redesign)\b/i.test(request) ||
       /^(?:how|why|what|explain|rewrite|translate)\b/i.test(request.trim())) return intent;
   if (!/\b(storefront|online store|e-?commerce (?:site|website|store))\b/i.test(request)) {
@@ -131,6 +156,17 @@ export function assess(intent: Delivery, revision: string, proof: Proof | undefi
   if ((!approved && proof?.asset !== intent.asset) || (intent.surface && proof?.surface !== intent.surface)) gaps.add("approved asset");
   if ((intent.visual || intent.asset !== "none" || temporary || ["storefront", "website"].includes(intent.artifact)) &&
       !proof?.visual_result?.passed) gaps.add("visual check");
+  if (intent.motion) {
+    const checks = proof?.motion_result;
+    const seen = new Set<string>();
+    for (const key of ["playback", "reduced_motion", "fallback", "mobile_budget", "phone", "tablet"] as const) {
+      if (intent.motion !== "ui-motion" && (key === "phone" || key === "tablet")) continue;
+      const receipt = checks?.[key];
+      const detail = receipt?.observed.trim().toLowerCase();
+      if (!receipt?.passed || !detail || seen.has(detail)) gaps.add("motion " + key);
+      else seen.add(detail);
+    }
+  }
   if (intent.site_goal === "service_intake") assessIntake(intent, revision, proof, gaps);
   if (intent.artifact === "storefront" && !proof?.backend_result?.passed) gaps.add("storefront backend");
   if (intent.integration === "required" && !proof?.integration_result?.passed) gaps.add("integration");

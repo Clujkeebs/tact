@@ -34,6 +34,9 @@ describe("scoped creative catalog", () => {
     ["3d", ["Blender MCP", "TRELLIS", "Hunyuan3D-2"]],
     ["video", ["HyperFrames", "Remotion", "FFmpeg"]],
     ["design", ["OpenCV", "SAM 2", "CadQuery"]],
+    ["ui-motion", ["Motion", "Anime.js", "LottieFiles Motion Design Skill"]],
+    ["explainer", ["HyperFrames", "Manim Community", "Motion Canvas"]],
+    ["spatial", ["three.js", "Spark", "TRELLIS.2"]],
     ["development", ["Context7", "Chrome DevTools MCP", "Superpowers"]],
     ["authoring", ["Anthropic Frontend Design", "PhotoCraft", "WordCraft"]],
     ["audio", ["WhisperX", "pyannote.audio", "Silero VAD"]],
@@ -55,10 +58,10 @@ describe("scoped creative catalog", () => {
   it("holds restricted and ambiguous entries for review", () => {
     expect(catalog.filter(i => i.usage === "discovery-only").map(i => i.name)).toEqual([
       "GSAP", "Blender MCP", "TRELLIS", "Hunyuan3D-2", "Remotion", "FFmpeg", "WhisperX", "pyannote.audio",
-      "Chrome DevTools MCP", "PhotoCraft", "WordCraft",
+      "Chrome DevTools MCP", "PhotoCraft", "WordCraft", "TRELLIS.2",
     ]);
     expect(new Set(catalog.map(i => i.upstream)).size).toBe(catalog.length);
-    expect(catalog.filter(i => i.lane)).toHaveLength(24);
+    expect(catalog.filter(i => i.lane)).toHaveLength(31);
   });
   it("does not round up the response budget or mix lanes", () => {
     const first = creativeReferences({ lane: "games" }, 1);

@@ -48,6 +48,9 @@ Omit task to browse a single lane. Ordinary searches and the original offline li
 | video | html-video (HyperFrames), react-video (Remotion), transcode (FFmpeg) |
 | design | image-layout (OpenCV), object-mask (SAM 2), parametric-cad (CadQuery) |
 | audio | transcript (WhisperX), speaker-turns (pyannote.audio), speech-spans (Silero VAD) |
+| ui-motion | state-transition (Motion), timeline-ui (Anime.js), timing (LottieFiles Motion Design Skill) |
+| explainer | html-video (HyperFrames), math-animation (Manim Community), scene-timing (Motion Canvas) |
+| spatial | game-scene (three.js), splat-view (Spark), image-to-3d (TRELLIS.2) |
 | development | library-docs (Context7), browser-performance (Chrome DevTools MCP), test-first (Superpowers) |
 | authoring | interface-design (Anthropic Frontend Design), layer-edit (PhotoCraft), docx-edit (WordCraft) |
 
@@ -103,3 +106,38 @@ changes. The rollback text is a proposal for future work only.
 
 [Migration inspiration](https://github.com/Carm1ne6/delete-claude-code).
 No upstream executable or skill is included.
+
+
+## Motion review, 2026-12-21
+
+For a motion build, inspect start.delivery.motion. Check the actual rendered
+artifact, reduced-motion behavior, static alternative and mobile budget.
+For UI, also check phone and tablet layouts. Report only observed results in
+finish.evidence.acceptance.motion_result. These are caller reports. Missing
+checks leave the job partial. No rights, installs or publication are implied.
+
+The review below records root license evidence at each revision. Existing entries
+retain their original pins. Omitted projects are audit records only.
+
+| Source at review | Scope and decision |
+| --- | --- |
+| [heygen-com/hyperframes](https://github.com/heygen-com/hyperframes/blob/efdf5d8b79bc7a15bff0a45e4a528034ee891816/LICENSE) | Apache-2.0. Reuse the existing HyperFrames entry. |
+| [remotion-dev/skills](https://github.com/remotion-dev/skills/blob/2d814248b8204fd4ee081ec67a8d334f020a3b88/README.md) | No root license found. Omit the skill collection. Existing Remotion terms remain separate. |
+| [greensock/gsap-skills](https://github.com/greensock/gsap-skills/blob/aed9cfd3277740755f6bfc1155c7aa645403b760/LICENSE) | MIT skills. No change to GSAP runtime restrictions. |
+| [ahujasid/blender-mcp](https://github.com/ahujasid/blender-mcp/blob/ed60f22a78d1a30e57178622092dcb6bda0fa9e6/LICENSE) | GPL-3.0-or-later. Keep the existing discovery hold. No execution bridge. |
+| [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills/blob/164b01d081a3a45920402b527c0dddb4b02a3b14/LICENSE) | MIT. Omit Blender automation. |
+| [LottieFiles/motion-design-skill](https://github.com/LottieFiles/motion-design-skill/blob/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb/LICENSE) | MIT. Timing reference only. |
+| [NiazMorshed2007/reanimate](https://github.com/NiazMorshed2007/reanimate/blob/3f7a55a2986a84ca2173e86ee9127eefe31d046d/LICENSE) | MIT. Overlaps interface motion coverage. |
+| [doorlessai/explainer-video](https://github.com/doorlessai/explainer-video/blob/54a75ec737d3f184998b5efeff1e823d6253c048/LICENSE) | MIT. Omit third-party style examples and assets. |
+| [Jakubantalik/transitions.dev](https://github.com/Jakubantalik/transitions.dev/blob/c9e195088f3d7018d29f859e0e6d1d7d8634355a/LICENSE) | Custom terms restrict competing redistribution. Omit. |
+| [CloudAI-X/threejs-skills](https://github.com/CloudAI-X/threejs-skills/blob/0e181866f095b5f06d005133876e926515390d95/LICENSE) | MIT. Prefer the underlying library. |
+| [scottstts/Threejs-Awesome-Graphics-Agent-Skills](https://github.com/scottstts/Threejs-Awesome-Graphics-Agent-Skills/blob/9384ecd3073733427b21748eb07d10b288142392/LICENSE) | MIT. Prefer the underlying library. |
+| [gokayfem/shader-skills](https://github.com/gokayfem/shader-skills/blob/6b5b79a60355a65126fede68501b22306bfc43be/LICENSE) | MIT with separate example notices. Omit bundled worlds. |
+| [wheresryan22/anatomy](https://github.com/wheresryan22/anatomy/blob/1482e8469b0a9e0d8cc18ea2740a01423d29ae80/LICENSE) | MIT. Omit additional skill collection. |
+| [mrdoob/three.js](https://github.com/mrdoob/three.js/blob/4ce9a10145779c844d6c25c65c9c02a2e5fb81ea/LICENSE) | MIT. Reuse the existing three.js entry. |
+| [motiondivision/motion](https://github.com/motiondivision/motion/blob/95c12c662dafdc03a923567d930a132b33e585f4/LICENSE.md) | MIT. Interface states. |
+| [juliangarnier/anime](https://github.com/juliangarnier/anime/blob/271ec6787976305647d63cb4d406a8b3ca4fe447/LICENSE.md) | MIT. UI sequence. |
+| [ManimCommunity/manim](https://github.com/ManimCommunity/manim/blob/5668ba317124b52a3946ab26df4293488ff67fc3/LICENSE) | MIT including LICENSE.community. Math explanation. |
+| [motion-canvas/motion-canvas](https://github.com/motion-canvas/motion-canvas/blob/7b91435c301d530351dcf5ebb91dd139c002e405/LICENSE) | MIT. Timing for explainers. |
+| [sparkjsdev/spark](https://github.com/sparkjsdev/spark/blob/99c8cfa7de41e0defa189397acca2e46071a9ddb/LICENSE) | MIT. Scene viewer. |
+| [microsoft/TRELLIS.2](https://github.com/microsoft/TRELLIS.2/blob/75fbf0183001ed9876c8dbb35de6b68552ee08bd/LICENSE) | MIT upstream model and code statement. Separate renderer terms. Discovery only. Distinct from TRELLIS. |

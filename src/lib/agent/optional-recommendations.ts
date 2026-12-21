@@ -28,7 +28,7 @@ export function optionalRecommendations(task: string | readonly string[]) {
 }
 
 export const CreativeLookup = z.strictObject({
-  lane: z.enum(["web", "games", "3d", "video", "design", "audio", "development", "authoring"]),
+  lane: z.enum(["web", "games", "3d", "video", "design", "audio", "development", "authoring", "ui-motion", "explainer", "spatial"]),
   task: z.enum(catalog.filter(item => item.lane).flatMap(item => item.tasks)).optional()
     .describe("Optional exact task key. No prompts, URLs, files or credentials."),
   audio_consent: z.boolean().optional().describe("True only for a specific edit with explicit consent from all speakers."),
@@ -42,9 +42,12 @@ export function creativeReferences(input: z.input<typeof CreativeLookup>, limit 
   if (lane === "audio" && audio_consent !== true) return { ...base, status: "consent_required", bytes: 0 };
   let bytes = 0;
   for (const item of catalog) {
-    if (item.lane !== lane || (task && !item.tasks.includes(task))) continue;
+    const shared = (lane === "explainer" && item.name === "HyperFrames") ||
+      (lane === "spatial" && item.name === "three.js");
+    if ((!shared && item.lane !== lane) || (task && !item.tasks.includes(task))) continue;
     if (references.length >= Math.min(3, limit)) break;
     const entry = reference(item);
+    if (shared) entry.lane = lane;
     const size = new TextEncoder().encode(JSON.stringify(entry)).length + (references.length ? 1 : 0);
     if (bytes + size > max_bytes) return { ...base, status: "budget_stop", bytes };
     references.push(entry);

@@ -1308,3 +1308,37 @@ it.each([true, false])("previews project migration from bounded labels without s
     expect(await store.countBillableUsage(mine.userId, PERIOD)).toBe(0);
   } finally { await mine.close(); }
 });
+
+it("requires separate playback and mobile evidence for motion builds through MCP", async () => {
+  const mine = await connect(await freshStore(), { lean: true });
+  const pass = (observed: string) => ({ passed: true, observed });
+  const proof = { playback: pass("At 250 ms the panel settled"), mobile_budget: pass("Measured 25 ms against 33 ms target"),
+    reduced_motion: pass("System preference skipped movement"), fallback: pass("Still shows the final label") };
+  try {
+    for (const [request, lane, focus] of [
+      ["Animate the UI menu", "ui-motion", "iPad"],
+      ["Create an animated explainer video", "explainer", "timed beats"],
+      ["Build a 3D scene", "spatial", "camera, lighting and target renderer"],
+    ]) {
+      const start = (await mine.call("start", { request })).body;
+      expect(start.delivery.motion).toBe(lane);
+      expect(start.brief).toContain(focus);
+      expect(start.done_when.join(" ")).toContain("static fallback");
+      const links = (await mine.call("use", { tool: "find_skills", input: { category: "references", query: lane } })).body;
+      expect(links.references).toHaveLength(3);
+      expect(links.execution_authorized).toBe(false);
+      const { artifact, entry, environment, audience, asset } = start.delivery;
+      const finish = (await mine.call("finish", { run: start.run, outcome: "done", summary: "Reviewed a synthetic preview",
+        evidence: { tests: "passed", acceptance: { artifact, entry, environment, audience, asset, revision: start.run_id,
+          entry_result: pass("Opened the player"), environment_result: pass("Preview loaded"), visual_result: pass("All labels readable"),
+          functional_result: pass("Replay restarted"), motion_result: lane === "spatial" ? { ...proof, playback: undefined } : proof,
+        } } })).body;
+      if (lane === "explainer") expect(finish.outcome).toBe("done");
+      else {
+        expect(finish.outcome).toBe("partial");
+        expect(finish.readiness.gaps).toEqual(lane === "spatial" ? ["motion playback"] : ["motion phone", "motion tablet"]);
+      }
+    }
+    expect((await mine.call("start", { request: "Create a prompt for an animated website" })).body.delivery).toBeUndefined();
+  } finally { await mine.close(); }
+});
