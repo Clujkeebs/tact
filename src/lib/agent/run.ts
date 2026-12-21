@@ -132,7 +132,7 @@ export async function listRuns(store: Store, userId: string, limit = 20): Promis
 }
 
 /** A recorded, successful finish whose supplied evidence met Tact's checks. */
-export function hasRecordedEvidence(run: RunEntry): boolean {
+export function hasRecordedEvidence(run: Pick<RunEntry, "evidence_reported" | "outcome" | "finished_at">): boolean {
   return run.evidence_reported === true && run.outcome === "done" && Number.isFinite(Date.parse(run.finished_at ?? ""));
 }
 
