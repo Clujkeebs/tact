@@ -291,7 +291,7 @@ export function buildLlmsFullTxt(baseUrl: string): string {
     `- Documentation: ${base}/docs`,
     `- MCP setup: ${base}/docs#mcp`,
     `- Pricing: ${base}/pricing`,
-    `- Template library: ${base}/templates`,
+    `- Design references and handoffs: ${base}/references`,
     `- Skills library: ${base}/skills`,
     `- Prompts: ${base}/prompts`,
     `- Answers: ${base}/answers`,

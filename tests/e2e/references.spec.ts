@@ -1,0 +1,46 @@
+import { expect, test } from "@playwright/test";
+
+test("browse real references, compare a mobile pattern and hand off without transmitting notes", async ({page, context, baseURL}) => {
+  await context.addCookies([{ name:"tact_analytics_consent", value:"denied", url:baseURL! }]);
+  await context.grantPermissions(["clipboard-read","clipboard-write"]);
+  const sent: string[] = [];
+  page.on("request", req => {
+    if ((req.url() + req.postData()).includes("LOCAL_EXAMPLE") || new URL(req.url()).hostname === "www.apple.com") sent.push(req.url());
+  });
+  for (const [width,height] of [[375,812],[820,1180],[1280,800]]) {
+    await page.setViewportSize({width,height});
+    await page.goto("/references");
+    await page.getByLabel("Industry").selectOption("Hardware");
+    await page.getByRole("button", {name:"Filter", exact:true}).click();
+    await expect(page.getByRole("status").filter({hasText:"Showing 1 of"})).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await page.getByRole("link",{name:/Apple.*iPhone Duo/}).click();
+    await expect(page.getByRole("link",{name:/Open original site/})).toHaveAttribute("href","https://www.apple.com/newsroom/2026/09/apple-unveils-iphone-duo/");
+    await expect(page.getByText("Phone layout", {exact:true})).toBeVisible();
+    await expect(page.locator("main pre")).toContainText("measures");
+    for (const label of ["Interaction","Scroll & 3D","Page structure","Navigation","Calls to action"]) {
+      await page.getByRole("button",{name:label,exact:true}).click();
+      await expect(page.locator("main pre")).toContainText(label + " /");
+    }
+    await page.getByLabel("Proposed label").fill("LOCAL_EXAMPLE");
+    await page.getByRole("button",{name:"Copy DESIGN.md"}).click();
+    await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toContain("LOCAL_EXAMPLE");
+    const brief = await page.evaluate(()=>navigator.clipboard.readText());
+    expect(brief).toContain("palette, voice");
+    expect(brief).toContain("Proof still needed");
+    expect(brief).toContain("Tradeoff");
+    expect(brief).toContain("https://www.apple.com/");
+    expect(brief.length).toBeLessThan(1800);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  }
+  expect(sent).toEqual([]);
+});
+
+test("old template links explain retirement and no longer serve generated documents", async ({page, request}) => {
+  const slug = "saas-landing--coffee--signature";
+  await page.goto("/templates/" + slug);
+  await expect(page.getByRole("heading",{name:"Generated templates have been retired"})).toBeVisible();
+  for (const url of ["/templates/"+slug+"/html","/api/v1/templates","/api/v1/templates/"+slug]) {
+    expect((await request.get(url)).status()).toBe(410);
+  }
+});

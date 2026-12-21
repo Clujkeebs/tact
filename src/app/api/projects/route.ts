@@ -23,7 +23,7 @@ export async function GET() {
   }
 }
 
-/** Studio: start a project from a template slug or a blank page kind. */
+/** Studio: start a project from a blank page kind. */
 export async function POST(request: Request) {
   try {
     if (!isSameOrigin(request)) throw new AuthError("Cross-origin request rejected.", 403, "invalid_origin");

@@ -108,11 +108,11 @@ export const PAGE_SEO = {
     description:
       "Every product change to Tact, newest first: new tools, prompts, fixes and security updates. Also available as an RSS feed.",
   },
-  templates: {
-    path: "/templates",
-    title: "Website templates in eight art directions, every one audited",
+  references: {
+    path: "/references",
+    title: "Design references from real websites and app screens",
     description:
-      "Landing pages, pricing, docs, dashboards and checkouts in eight art directions, each with its own layout, graphics and motion. All pass audit_page at grade A or B. Remix in Studio or with your agent.",
+      "Browse original design notes from real websites. Compare navigation and phone layouts, test a colour pair and prepare a design brief for your agent.",
   },
   redesign: {
     path: "/redesign",
@@ -185,7 +185,7 @@ export const SITEMAP_PAGE_KEYS = [
   "docs",
   "agents",
   "demos",
-  "templates",
+  "references",
   "skills",
   "prompts",
   "changelog",
@@ -209,7 +209,7 @@ export const ROBOTS_DISALLOW = ["/dashboard", "/admin", "/studio", "/api/", "/lo
 /**
  * Search and AI crawlers that are named explicitly. A crawler that finds its own
  * group ignores the "*" group, so the named group repeats the same disallow
- * list: every public page (including the template library, the answers and
+ * list: every public page (including design references, the answers and
  * llms.txt) is open to them, and the account surfaces stay closed.
  */
 export const NAMED_CRAWLERS = [

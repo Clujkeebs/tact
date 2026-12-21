@@ -224,9 +224,9 @@ Every successful response uses the same envelope:
 
 ---
 
-## Templates, Studio and remix
+## Design references, Studio and remix
 
-**Audited templates.** `src/lib/templates/identity.ts` gives each template a unique name, set in type in one of six wordmark settings, and a seeded layout (navigation, hero, FAQ, closing section, footer, section order). A template has no logo: drawing a mark is the job of whoever builds on the page. Its feature and step sections are drawn by any of the eight directions. `src/lib/templates/catalog.ts` builds a page from a page kind, a content pack and an art direction: 16 kinds × 24 industries × 8 directions (Cinematic, Atelier, Editorial, Kinetic, Product, Poster, Organic, Blueprint). Photo-led directions use the generated photography in `public/photos/`; a page's `images.hero` and `images.detail` slots carry a prompt so an agent with an image tool can replace them. Nothing is stored: the slug rebuilds the exact page from the same `pick_colors` and `pick_fonts` engines the API uses. `npm run templates:index` audits every one with `audit_page` and publishes only grades A and B to `src/data/templates.generated.json`. Browse and filter them at `/templates`; each page has a live preview, its grade, its tokens, a download and a copy-ready agent prompt.
+**Design references.** See [the review procedure](reference-review.md). Generated template pages are retired. Old template HTML and REST listings return 410. The legacy `list_templates` tool returns an empty retirement notice. Existing Studio documents keep their saved content.
 
 **Studio is the shared workspace.** A project is one `PageDoc` in Postgres (`projects`, migration `0012_projects.sql`) with a version and an activity feed. A person edits it at `/studio/{id}` with a live preview; their agent edits the same project over MCP. Both send small patches (`src/lib/projects/patch.ts`), the server applies each patch to the latest version and retries a version conflict, so edits to different fields both land. Every path is allow-listed and the result is re-validated before it is saved.
 

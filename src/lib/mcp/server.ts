@@ -18,7 +18,6 @@ import { CreateProjectInput, createProject, patchProject, projectHtml, projectVi
 import { BusinessBrief } from "../projects/remix";
 import { remixToProject } from "../projects/remix-handler";
 import { LEAN_TOOL_NAMES, USE_TOOL, workspaceToolMeta, WORKSPACE_TOOL_NAMES } from "./workspace-catalogue";
-import { searchLibrary } from "../templates/library";
 import { DIRECTION_IDS, PAGE_KINDS } from "../templates/types";
 import { getQuota, UsageLimitError, type QuotaState } from "../usage";
 import { RateLimitError } from "../errors";
@@ -105,7 +104,7 @@ const REFERENCE_INSTRUCTIONS = `Other tools, by need:
 - Code map: map_code hands over a script that maps the codebase on the user's machine (CODEMAP.md plus find, uses, deps, impact), so you read the map instead of rereading files.
 - Terminal: design_cli specs a CLI, full-screen terminal app or prompt wizard (commands, flags, colour, previews, gates), hands over a runnable starter, shell completions and a README section, and grades what it printed.
 - Brand: design_logo returns three starter logos to show the user, a brief for drawing your own, a review of any mark you send, and the files built around the one chosen.
-- Studio (edit a page with the user watching): list_templates, create_project, remix_site, update_project, export_project.
+- Studio (edit a page with the user watching): create_project, remix_site, update_project, export_project.
 - Long jobs: save_checkpoint after each milestone; load_checkpoint first in a new session or after compaction; context_budget when context is nearly full.
 - Before a risky or long plan: review_plan. Outside facts: check_sources. A missing capability: find_mcp_servers, then recommend; never install without the user's yes.
 - export_rules writes the rules file your client reads on its own.
@@ -674,15 +673,11 @@ function registerWorkspaceTools(tools: ToolHost, context: McpContext) {
       },
       annotations: readOnly,
     },
-    wrap("list_templates", async (args: { kind?: string; industry?: string; style?: string; q?: string; page?: number }) => {
-      const result = searchLibrary(args);
-      return ok({
-        total: result.total,
-        page: result.page,
-        pages: result.pages,
-        templates: result.entries.map((entry) => ({ slug: entry.slug, title: entry.title, grade: entry.grade, score: entry.score })),
-      });
-    }),
+    wrap("list_templates", async () => ok({
+      retired: true, templates: [], total: 0, page: 1, pages: 0,
+      references: context.appUrl.replace(/\/$/, "") + "/references",
+      next: "Study design references, then start with create_project using kind. No template slugs are available.",
+    })),
   );
 
   tools.registerTool(

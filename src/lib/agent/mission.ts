@@ -401,7 +401,7 @@ const PLANS: Record<MissionKind, StepTemplate[]> = {
       tools: ["create_project", "update_project", "export_project"],
       check: "The page renders at 375px and 1440px with no horizontal scroll and one h1.",
       skills: ["mobile.first", "a11y.semantics", "motion.entrance"],
-      fallback: "Start from list_templates and create_project with the closest template, then patch content.",
+      fallback: "Review the project brief and use create_project with a blank page kind, then patch approved content.",
     },
     VERIFY_STEP,
     {

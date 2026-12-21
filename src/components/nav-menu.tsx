@@ -13,7 +13,7 @@ const NAV_LINKS = [
   { href: "/#tools", label: "Tools" },
   { href: "/agents", label: "MCP" },
   { href: "/prompts", label: "Prompts" },
-  { href: "/templates", label: "Templates" },
+  { href: "/references", label: "References" },
   { href: "/pricing", label: "Pricing" },
   { href: "/blog", label: "Blog" },
 ] as const;

@@ -31,7 +31,7 @@ Check the chat’s tool activity for `start` and `finish`. The client decides wh
 
 **Run locally** — [Use Node 24 and the self-hosting guide](SELF_HOSTING.md). The code is source-available under [FSL-1.1-ALv2](LICENSE.md). Competing use is restricted. The Apache 2.0 grant takes effect two years after the applicable version was made available.
 
-[![Eight pages from the Tact template library](public/readme-templates.jpg)](https://www.tactmcp.com/templates)
+[Explore real website design references and prepare a brief for your agent](https://www.tactmcp.com/references)
 
 ## How it works
 
@@ -45,7 +45,7 @@ Every task is start, work, finish.
 | End, including failures | `finish` | Records the outcome, what worked, what broke and what fixed it. The next `start` begins with that lesson. |
 | Any time | `remember`, `save_skill` | Keep a rule, preference or lesson, or a way of doing a job. `start` hands it back when it applies. |
 
-Tact also ships design tools that grade and specify pages (`audit_page`, `verify_fix`, `design_page`, `pick_fonts`, `pick_colors`, `optimize_copy`), a template library and Studio. The full list is in the [reference](docs/REFERENCE.md#the-tools).
+Tact also ships design tools that grade and specify pages (`audit_page`, `verify_fix`, `design_page`, `pick_fonts`, `pick_colors`, `optimize_copy`), a design reference library and Studio. The full list is in the [reference](docs/REFERENCE.md#the-tools).
 
 ## Free vs paid
 

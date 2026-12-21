@@ -11,7 +11,6 @@ import { projectLimit } from "@/lib/projects/service";
 import { metadataFor, PAGE_SEO } from "@/lib/seo";
 import { getStore } from "@/lib/store";
 import { KIND_LABELS } from "@/lib/templates/catalog";
-import { LIBRARY_SIZE } from "@/lib/templates/library";
 import { PAGE_KINDS } from "@/lib/templates/types";
 
 export const dynamic = "force-dynamic";
@@ -35,8 +34,8 @@ export default async function StudioHome() {
             </p>
           </div>
           <Link href="/studio/qa" className="btn-ghost">QA sandbox preview</Link>
-          <Link href="/templates" className="btn-ghost !min-h-0 !py-2.5">
-            Browse {LIBRARY_SIZE.toLocaleString("en-US")} templates
+          <Link href="/references" className="btn-ghost !min-h-0 !py-2.5">
+            Browse design references
           </Link>
         </div>
 
@@ -72,7 +71,7 @@ export default async function StudioHome() {
           </h2>
           {projects.length === 0 ? (
             <p className="mt-3 text-sm text-muted">
-              No projects yet. Start from a <Link href="/templates" className="text-ink link-underline">template</Link>, remix a
+              No projects yet. Study a <Link href="/references" className="text-ink link-underline">real site</Link>, remix an authorized
               site, or ask your agent to call create_project.
             </p>
           ) : (

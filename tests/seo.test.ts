@@ -258,7 +258,7 @@ describe("crawl surface", () => {
     expect(urls).toContain("https://tact.test/compare");
     for (const page of [...ANSWERS, ...COMPARISONS]) expect(urls).toContain(`https://tact.test${guidePath(page)}`);
 
-    // Match the path, not the whole URL: /templates/dashboard--… is public.
+    // Match the path of private pages.
     const paths = urls.map((url) => new URL(url).pathname);
     expect(paths.some((path) => path.startsWith("/dashboard"))).toBe(false);
     expect(paths.some((path) => path.startsWith("/login"))).toBe(false);
@@ -304,8 +304,8 @@ describe("crawl surface", () => {
     expect(new Set(NAMED_CRAWLERS).size).toBe(NAMED_CRAWLERS.length);
   });
 
-  it("keeps the template library, answers and llms files crawlable", () => {
-    const open = ["/templates", "/templates/dashboard--coffee--signature", "/answers", "/compare", "/llms.txt", "/llms-full.txt", "/mcp"];
+  it("lets crawlers follow retired links and read references, answers and llms files", () => {
+    const open = ["/references", "/templates", "/templates/dashboard--coffee--signature", "/answers", "/compare", "/llms.txt", "/llms-full.txt", "/mcp"];
     for (const path of open) {
       // Robots rules are prefix matches: "/dashboard" must not catch "/templates/dashboard--…".
       expect(ROBOTS_DISALLOW.some((rule) => path.startsWith(rule)), path).toBe(false);
