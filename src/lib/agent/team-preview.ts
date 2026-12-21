@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { GATE_ATTEMPTS, MISSION_KINDS, missionPlan } from "./mission";
 
-const alias = z.string().regex(/^[a-z][a-z0-9_-]{1,31}$/);
+import { alias, separateReviewer } from "./reviewer";
 const revision = z.number().int().min(1).max(99999);
 const report = z.strictObject({
   revision, attempt: z.number().int().min(1).max(GATE_ATTEMPTS),
@@ -68,7 +68,7 @@ export function previewTeam(team: Team) {
       ...(team.feedback ? { proposal: { ...proposal(team.feedback), source_job: key } } : {}),
     };
   }
-  if (team.author === team.reviewer) return result("separate_review_required");
+  if (!separateReviewer(team)) return result("separate_review_required");
   for (const r of team.reports) {
     const id = [r.revision, r.attempt, r.stage].join("/");
     const value = r.evidence_id + "/" + r.result;

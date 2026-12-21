@@ -42,3 +42,33 @@ via a new run. Invalid tool input must be fixed and resubmitted. The run log
 keeps the intent and outcome, not the acceptance observations. Results are
 client reports. Tact cannot force tool use, authenticate the truth of a report,
 verify media rights or authorize publication.
+
+## Service websites
+
+A static contact brief can use `site_goal: "static_contact"` with the usual
+website checks. Verify that the mail link opens the right draft without sending.
+A vague site request can start with a private preview assumption. When the
+visitor action is genuinely undecided, choose between opening an email draft
+and saving an inquiry. Do not ask again when the brief resolves it.
+
+Use `site_goal: "service_intake"` on website delivery for a working service
+funnel. List public service labels in `capabilities` (up to eight). Some direct
+build requests infer this goal. Check the returned contract before starting,
+especially the default audience, entry and target. Preview is private review,
+staging is production-like testing and production requires live evidence.
+None grants deployment or data access.
+
+Use an authorized synthetic fixture. Include backend_result for the server
+write. In acceptance.service_result supply distinct passed/observed checks
+for submitted (visitor action), fresh_session (same record after a new login),
+owner_read, outsider_denied and claims_checked (no invented claims). Include
+projects with capability, source (safe reference label), basis (public_work
+or owner_confirmed) and result (what the project demonstrates). At least one
+project must support the work and every listed capability needs coverage. Extra
+pages carry no credit. Without labels only the supplied examples can be checked.
+
+Include service_result.review with distinct author and reviewer role aliases,
+revision equal to run_id, and separate ui and content observations with pass
+or fail verdicts. A team plan alone provides no review evidence. Report gaps
+as partial. Use no personal details, credentials or customer records. These
+checks compare client reports and cannot independently verify people or facts.
