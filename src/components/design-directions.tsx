@@ -164,9 +164,10 @@ export function DesignDirections() {
           </div>
         </div>}
       </div>
+      <a href="/references" className="btn-ghost my-4">Study real sites in Tact</a>
       <details className="rounded-xl border border-line/60 px-4 text-sm">
         <summary className="cursor-pointer py-4 text-accent">Reference library · {sources.length} of 6 included <span className="ml-2 hidden text-muted lg:inline">Refero · React Bits · Scrolltide · Landingfolio · Navbar Gallery · CTA Gallery</span></summary>
-        <p className="max-w-3xl leading-relaxed text-muted">Choose the sources your agent should explore. These links guide the brief. The previews use Tact’s own layouts and sample photography.</p>
+        <p className="max-w-3xl leading-relaxed text-muted">Choose optional external sources for your agent to explore. These links guide the brief. The previews use Tact’s own layouts and sample photography.</p>
         <div className="my-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {SOURCES.map(source => <div key={source.name} className="border-t border-line/40 pt-4">
             <label className="flex min-h-9 cursor-pointer items-center gap-2">

@@ -35,15 +35,15 @@ export const WORKSPACE_TOOL_CATALOGUE = [
   },
   {
     name: "list_templates",
-    title: "Browse the template library",
+    title: "Check legacy template status",
     description:
-      "Search Tact's audited page templates (every one graded A or B by audit_page) by page type, industry, style or text. Returns slugs to pass to create_project. Free.",
+      "Legacy compatibility response. Generated templates are retired. Use the design references for inspiration and create_project with a page kind.",
   },
   {
     name: "create_project",
     title: "Start a Studio project",
     description:
-      "Create a page project in the user's Tact Studio from a template slug (see list_templates) or a blank page kind. The user can open studio_url to watch and edit alongside you. Free.",
+      "Create a page project in the user's Tact Studio from a blank page kind. The user can open studio_url to watch and edit alongside you. Free.",
   },
   {
     name: "remix_site",

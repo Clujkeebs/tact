@@ -373,7 +373,7 @@ export const ANSWERS: GuidePage[] = [
         ["Placeholder logos", "No logo strip until you have permission to show real ones"],
       ],
     },
-    tact: "Tact turns those decisions into tool calls. pick_fonts and pick_colors return pairings and palettes matched to a mood and an industry, get_layout_patterns returns the section order for sixteen page types, optimize_copy rewrites a headline with a named framework and never invents proof, and choose_images returns art direction with stock search queries. The public template library shows the result across eight art directions.",
+    tact: "Tact turns those decisions into tool calls. pick_fonts and pick_colors return pairings and palettes matched to a mood and an industry, get_layout_patterns returns the section order for sixteen page types, optimize_copy rewrites a headline with a named framework and never invents proof, and choose_images returns art direction with stock search queries. Study real screen layouts in the design references and adapt the evidence to your project.",
     faqs: [
       {
         q: "Is it the model's fault?",
@@ -394,7 +394,7 @@ export const ANSWERS: GuidePage[] = [
       "what-order-should-landing-page-sections-go-in",
     ],
     links: [
-      { text: "Website templates in eight art directions", href: "/templates" },
+      { text: "Design references", href: "/references" },
       { text: "Font pairing generator", href: "/font-pairing-generator" },
       { text: "Tact compared with AI website builders", href: "/compare/tact-vs-ai-website-builders" },
     ],
@@ -764,7 +764,7 @@ export const ANSWERS: GuidePage[] = [
     links: [
       { text: "Landing page section order, in depth", href: "/blog/landing-page-section-order" },
       { text: "get_layout_patterns in the docs", href: "/docs#get_layout_patterns" },
-      { text: "Website templates", href: "/templates" },
+      { text: "Design references", href: "/references" },
     ],
   }),
 

@@ -227,7 +227,7 @@ export const COMPARISONS: GuidePage[] = [
     ],
     related: ["tact-vs-hiring-a-designer", "tact-vs-ui-component-libraries", "tact-vs-page-performance-audit-tools"],
     links: [
-      { text: "Website templates", href: "/templates" },
+      { text: "Design references", href: "/references" },
       { text: "How to stop AI-generated sites looking generic", href: "/answers/stop-ai-generated-sites-looking-generic" },
       { text: "Landing page audit tool", href: "/landing-page-audit" },
     ],
@@ -374,7 +374,7 @@ export const COMPARISONS: GuidePage[] = [
     related: ["tact-vs-ai-website-builders", "tact-vs-design-rules-files", "tact-vs-ui-component-libraries"],
     links: [
       { text: "About Tact and its principles", href: "/about" },
-      { text: "Website templates", href: "/templates" },
+      { text: "Design references", href: "/references" },
       { text: "Pricing", href: "/pricing" },
     ],
   }),

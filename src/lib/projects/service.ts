@@ -2,8 +2,7 @@ import { splitProject } from "./brief";
 import { z } from "zod";
 import { ApiError, NotFoundError, ValidationError } from "../errors";
 import type { Store } from "../store/types";
-import { buildTemplate, KIND_SECTIONS, parseTemplateSlug } from "../templates/catalog";
-import { getLibraryEntry } from "../templates/library";
+import { buildTemplate, KIND_SECTIONS } from "../templates/catalog";
 import { renderPage } from "../templates/render";
 import { PAGE_KINDS, type PageDoc } from "../templates/types";
 import type { ProjectActivity, ProjectRecord } from "../types";
@@ -26,11 +25,11 @@ const MAX_RETRIES = 4;
 
 export const CreateProjectInput = z
   .object({
-    template: z.string().max(120).optional().describe("A template slug from the library, e.g. saas-landing--coffee--editorial"),
+    template: z.string().max(120).optional().describe("Retired. Use kind instead."),
     kind: z.enum(PAGE_KINDS).optional().describe("Start a blank page of this type when no template is given"),
     name: z.string().trim().min(1).max(80).optional(),
   })
-  .refine((value) => Boolean(value.template) || Boolean(value.kind), { message: "Give a template slug or a page kind." });
+  .refine((value) => Boolean(value.template) || Boolean(value.kind), { message: "Give a page kind." });
 
 function blankDoc(kind: (typeof PAGE_KINDS)[number]): PageDoc {
   const base = buildTemplate({ slug: "", kind, pack: "devtools", style: "product" });
@@ -43,15 +42,10 @@ export async function createProject(
   input: { template?: string; kind?: (typeof PAGE_KINDS)[number]; name?: string; doc?: PageDoc; sourceUrl?: string; by: ProjectActivity["by"]; summary?: string; admin?: boolean },
 ): Promise<ProjectRecord> {
   let doc: PageDoc;
-  let template: string | null = null;
   if (input.doc) {
     doc = PageDocSchema.parse(input.doc) as PageDoc;
   } else if (input.template) {
-    const entry = getLibraryEntry(input.template);
-    const ref = entry ?? parseTemplateSlug(input.template);
-    if (!ref || !entry) throw new NotFoundError(`No published template "${input.template}". Browse /api/v1/templates.`);
-    doc = buildTemplate(ref);
-    template = input.template;
+    throw new NotFoundError("Generated templates are retired. Choose a blank page kind instead.");
   } else {
     doc = blankDoc(input.kind ?? "saas_landing");
   }
@@ -61,10 +55,10 @@ export async function createProject(
       userId,
       name: input.name ?? `${doc.brand.name}: ${doc.kind.replace(/_/g, " ")}`,
       doc,
-      template,
+      template: null,
       sourceUrl: input.sourceUrl ?? null,
       by: input.by,
-      summary: input.summary ?? (template ? `Started from template ${template}` : "Started a blank page"),
+      summary: input.summary ?? "Started a blank page",
     },
     limit,
   );

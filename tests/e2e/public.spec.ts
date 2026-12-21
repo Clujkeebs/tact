@@ -150,8 +150,8 @@ test("sitemap and robots expose the public surface", async ({ request }) => {
   ]) {
     expect(xml).toContain(`<loc>${ORIGIN}${path}</loc>`);
   }
-  // App routes stay out. Match the route itself: template slugs such as
-  // /templates/dashboard--devtools--cinematic are public pages and belong here.
+  expect(xml).not.toContain(ORIGIN + "/templates");
+  expect(xml).toContain(ORIGIN + "/references/apple");
   for (const path of ["/dashboard", "/login", "/status"]) {
     expect(xml).not.toMatch(new RegExp(`<loc>${ORIGIN}${path}(/[^<]*)?</loc>`));
   }
