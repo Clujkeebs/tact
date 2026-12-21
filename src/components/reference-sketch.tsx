@@ -1,7 +1,7 @@
 import type { Reference } from "@/lib/design-references";
 
 // Original diagrams of reading order. No capture, embedded site, or brand asset.
-export function ReferenceSketch({ pattern }: Pick<Reference, "pattern">) {
+export function ReferenceSketch({ pattern }: Pick<Extract<Reference, {rights:"original-notes-only"}>, "pattern">) {
   const tone = { story:"#ffc49c", tiles:"#9ee0d5", objects:"#ffc570", feature:"#bbc2ff", search:"#9bd5ff", languages:"#eddcba", index:"#d3eda5", canvas:"#d7b7ef", columns:"#accfef", headlines:"#f6b5aa" }[pattern];
   const bar = (x:number,y:number,w:number,h=5) => <rect x={x} y={y} width={w} height={h} rx={2} />;
   const copy = (x:number,y:number,w:number) => <g opacity=".5">{bar(x,y,w)}{bar(x,y+10,w*.72)}</g>;

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import guides from "../data/references/opendesignmd.json";
 import initial from "../data/references/initial.json";
 import expansion from "../data/references/public-services-and-commerce.json";
 
@@ -10,7 +11,7 @@ const note = z.string().trim().min(45).max(240).regex(/^[^<>\r\n]+$/)
 const domain = z.string().max(253).regex(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.[a-z]{2,63}$/)
   .refine(d => !/^(?:www\.|.*\.(?:internal|local|test|example|invalid|localhost)$)/.test(d));
 
-const site = z.strictObject({
+const direct = z.strictObject({
   canonical: domain,
   aliases: z.array(domain).max(12),
   slug: z.string().max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
@@ -36,6 +37,22 @@ const site = z.strictObject({
   pattern: z.enum(["story", "tiles", "objects", "feature", "search", "languages", "index", "canvas", "columns", "headlines"]),
 });
 
+// Keep reported findings separate. No invented viewport, asset or observation date.
+const publisher = direct.omit({pattern:true, observed:true}).extend({
+  rights: z.literal("opendesignmd-mit"),
+  evidence: z.strictObject({
+    method: z.literal("publisher"),
+    sha256: z.string().regex(/^[a-f0-9]{64}$/),
+    updated: z.iso.date(),
+    externalAssets: z.literal("none"),
+  }),
+  reported: z.strictObject({layout:note, type:note}),
+}).refine(row => {
+  const data = JSON.stringify(row);
+  return row.evidence.updated <= row.checked && (row.slug === row.canonical.split(".")[0] || row.slug === row.canonical.replace(".", "-")) && row.source === "https://" + row.canonical + "/" &&
+    !/[`<>$\\]|!\[|\]\(|https?:\/\//i.test(data.replace(row.source, ""));
+}, "Only reviewed plain text and a canonical site link are allowed");
+const site = z.discriminatedUnion("rights", [direct, publisher]);
 export type Reference = z.infer<typeof site>;
 
 export function reviewSites(rows: unknown) {
@@ -54,12 +71,15 @@ export function reviewSites(rows: unknown) {
     reserve("slug/" + entry.slug);
     reserve("name/" + normalize(entry.name));
     const { adapt, cost } = entry.proposal;
-    for (const value of [...Object.values(entry.observed), adapt, cost]) reserve("note/" + normalize(value));
+    if ("reported" in entry) reserve("blob/" + entry.evidence.sha256);
+    const notes = "reported" in entry ? entry.reported : entry.observed;
+    for (const value of [...Object.values(notes), adapt, cost]) reserve("note/" + normalize(value));
   }
   return entries;
 }
 
-export const sites = reviewSites([...initial, ...expansion]);
+export const sites = reviewSites([...initial, ...expansion, ...guides]);
+export const directCount = sites.filter(s => "observed" in s).length;
 
 /** Validate a local batch against published sites without modifying the registry. */
 export function checkBatch(input: unknown) {

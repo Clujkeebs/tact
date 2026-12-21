@@ -87,3 +87,29 @@ test("source evidence stays separate from proposals across search and direct vis
     expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   }
 });
+
+test("publisher studies keep source filters, attribution and limits on mobile", async ({page,context,baseURL}) => {
+  await context.addCookies([{name:"tact_analytics_consent", value:"denied", url:baseURL!}]);
+  await context.grantPermissions(["clipboard-read","clipboard-write"]);
+  for (const width of [375,820,1280]) {
+    await page.setViewportSize({width,height:900});
+    await page.goto("/references");
+    await page.locator('select[name="origin"]').selectOption("publisher");
+    await page.getByRole("button", {name:"Filter",exact:true}).click();
+    await page.getByRole("link",{name:"Next",exact:true}).click();
+    await expect(page).toHaveURL(/origin=publisher.*page=2/);
+    await expect(page.locator("main")).toContainText("Page 2 of");
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await page.getByRole("search").getByRole("textbox").fill("kagi.com");
+    await page.getByRole("button", {name:"Filter",exact:true}).click();
+    await page.locator('main a[href="/references/kagi"]').click();
+    await expect(page.getByRole("link",{name:/Read the source guide/})).toHaveAttribute("href","https://opendesignmd.com/designs/kagi/DESIGN.md");
+    await expect(page.locator("main")).toContainText("MIT license");
+    await expect(page.locator("main")).not.toContainText("Observed with scripts off");
+    await page.getByRole("button",{name:"Copy DESIGN.md"}).click();
+    await expect(page.getByRole("button",{name:"Copied",exact:true})).toBeVisible();
+    const text = await page.evaluate(()=>navigator.clipboard.readText());
+    for (const part of ["https://opendesignmd.com","https://www.tactmcp.com/reference-notice.txt","/kagi/DESIGN.md","not rechecked","Tradeoff","Proof still needed"]) expect(text).toContain(part);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  }
+});
