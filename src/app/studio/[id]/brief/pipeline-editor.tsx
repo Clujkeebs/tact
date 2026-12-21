@@ -64,19 +64,22 @@ export function PipelineEditor({ initial, version, saveAction }: {
       <button type="button" className="btn-primary" onClick={() => setRun(rehearse(plan, scenario))}>Run simulation</button>
       <p className="text-sm text-muted">Checks the sequence, sample references and reviewer role in this tab.
         No agents run. No evidence is verified or sample results saved.</p>
-      <div role="status">
+      <div role="status" aria-atomic="true">
         {run && <>
-          <h3 className="font-medium">{run.stop ? "Stopped at " + run.stop : "Simulation passed · real proof still required"}</h3>
-          <ol className="mt-3 space-y-3">
+          <h3 className="rounded-control border border-line bg-background p-3 font-medium">{run.stop ? "Stopped at " + run.stop : "Simulation passed · real proof still required"}</h3>
+          <p className="mt-2 text-sm">Simulation only · no actual execution or real evidence recorded by this check.</p>
+          <ol aria-label="Simulation steps" className="mt-3 space-y-3">
             {stages.map((stage, i) => {
               const receipt = run.receipts[i];
               return <li key={stage} className="rounded-control bg-background p-3 text-sm">
                 <strong>{stage}</strong> · {receipt ? receipt.reference ? "Simulated" : "Stopped" : "Skipped"}
                 {receipt && <>
-                  <p>{receipt.owner} · {receipt.from} → {receipt.reference || "no accepted output"}</p>
-                  <p>{receipt.input}</p>
-                  <p className="text-muted">Real proof needed · {receipt.needs}</p>
+                  <p>{receipt.owner} · {receipt.from} → {receipt.input}</p>
                 </>}
+                <dl className="mt-2 grid gap-2 sm:grid-cols-2">
+                  <div><dt className="text-xs text-muted">Evidence required</dt><dd>{plan[i].evidence.trim() || "Missing requirement"}</dd></div>
+                  <div><dt className="text-xs text-muted">Sample accepted</dt><dd>{receipt?.reference || "None"}</dd></div>
+                </dl>
               </li>;
             })}
           </ol>

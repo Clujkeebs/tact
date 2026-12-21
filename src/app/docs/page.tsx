@@ -331,6 +331,15 @@ X-Api-Key: tct_live_...   # alternative for clients that cannot set Authorizatio
               </p>
             </section>
 
+            <section id="run-receipts" className="mt-14 scroll-mt-24">
+              <h2 className="font-heading text-2xl tracking-tight">Read a run receipt</h2>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                In <Link href="/dashboard#work-focus" className="underline">Work to revisit</Link>, open Unfinished or Reported done.
+                Compare the required check with the evidence recorded. An accepted client report does not independently confirm delivery.
+                If a finish is missing, check the original chat before repeating any action. Studio simulations stay separate.
+              </p>
+            </section>
+
             <section id="project-brief" className="mt-14 scroll-mt-24">
               <h2 className="font-heading text-2xl tracking-tight">Share a project brief between chats</h2>
               <ol className="mt-3 list-decimal space-y-3 pl-5 text-sm leading-relaxed text-muted">

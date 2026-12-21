@@ -163,9 +163,7 @@ export function AgentSection({
       >
         {runs.length === 0 ? (
           <Empty>
-            No runs yet. A run is one task your agent takes through Tact: start gives it your rules, the tools to use
-            and a plan with checks, and finish reports how it went. Each one is listed here with its request, its kind
-            and its outcome.
+            A run is one task your agent takes through Tact. No saved runs available. Whether your client called Tact is unknown. Check the tool history in your chat.
           </Empty>
         ) : (
           <>
@@ -176,7 +174,8 @@ export function AgentSection({
             ) : null}
             <ul className="divide-y divide-line/20">
               {recentRuns.items.map((run) => {
-                const outcome = runOutcome(run);
+                const outcome = run.finished_at && run.outcome === "done" && !hasRecordedEvidence(run)
+                  ? { label: "Reported done", tone: "quiet" as const } : runOutcome(run);
                 return (
                   <li
                     key={run.id}

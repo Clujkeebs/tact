@@ -130,6 +130,10 @@ test("a new account goes from connecting a client to its first run without a rel
   await expect(page.getByRole("heading", { name: "This month by tool" })).toBeVisible();
 
   await expect(page.getByText(/Waiting for finish/)).toBeVisible();
+  const receipt = page.getByRole("group", { name: "Run receipt" });
+  await expect(receipt).toContainText("Execution unknown");
+  await expect(receipt).toContainText("Evidence required");
+  await expect(receipt).not.toContainText("Client report accepted");
   const { run } = JSON.parse(reply.result.content[0].text!);
   const finished = await request.post(`${ORIGIN}/mcp`, {
     headers: { Authorization: `Bearer ${key}`, Accept: "application/json, text/event-stream" },
@@ -157,6 +161,15 @@ test("a new account goes from connecting a client to its first run without a rel
   }));
   expect(compactOverflow.scrollWidth).toBeLessThanOrEqual(compactOverflow.innerWidth + 1);
   await page.setViewportSize({ width: 1280, height: 900 });
+
+  await page.getByRole("link", { name: /Reported done/ }).click();
+  await expect(receipt).toContainText("Client report accepted");
+  await expect(receipt).toContainText("Confirm external results");
+  for (const [width, height] of [[375, 812], [820, 1180], [1280, 900]]) {
+    await page.setViewportSize({ width, height });
+    await expect(receipt).toBeVisible();
+    expect(await receipt.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth)).toBe(true);
+  }
 
   const activatedAxe = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
@@ -297,6 +310,14 @@ test("Studio owner approves and revokes a project brief between fresh MCP reques
     await editor.getByLabel("Simulation scenario").selectOption("missing");
     await editor.getByRole("button", { name: "Run simulation" }).click();
     await expect(editor.getByRole("status")).toContainText("Missing evidence — Two schedule sources");
+    const timeline = editor.getByRole("list", { name: "Simulation steps" });
+    await expect(timeline.getByRole("listitem")).toHaveCount(3);
+    await expect(timeline.getByRole("listitem").last()).toContainText("Skipped");
+    await expect(timeline.getByRole("listitem").last()).toContainText("Check the booking");
+    await expect(editor.getByRole("status")).toContainText("no actual execution");
+    const audit = await new AxeBuilder({ page }).include('[aria-labelledby="pipeline-title"]')
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+    expect(audit.violations.map(v => v.id)).toEqual([]);
     await editor.getByLabel("Simulation scenario").selectOption("complete");
     await expect(editor.getByRole("status")).toBeEmpty();
     await editor.getByRole("button", { name: "Run simulation" }).click();
