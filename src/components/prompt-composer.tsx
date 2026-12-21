@@ -52,7 +52,7 @@ export function PromptComposer({ prompt, onRendered }: { prompt: ComposerPrompt;
 
   return (
     <div>
-      <form onSubmit={render} aria-describedby={error ? `${formId}-error` : undefined} className="grid gap-3 sm:grid-cols-2">
+      <form method="post" onSubmit={render} aria-describedby={error ? `${formId}-error` : undefined} className="grid gap-3 sm:grid-cols-2">
         {prompt.arguments.map((arg) => (
           <label key={arg.name} className={`block ${arg.name === "product" || arg.name === "result" ? "sm:col-span-2" : ""}`}>
             <span className="eyebrow">

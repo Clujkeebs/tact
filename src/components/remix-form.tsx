@@ -69,7 +69,7 @@ export function RemixForm() {
   );
 
   return (
-    <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+    <form method="post" onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
       <div role="tablist" aria-label="Where the words come from" className="flex w-fit gap-1 rounded-full border border-line p-1 sm:col-span-2">
         {tab("page", "I have a page")}
         {tab("brief", "No site yet")}

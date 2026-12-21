@@ -425,6 +425,7 @@ export function LogoResult({
         </p>
         {onReview ? (
           <form
+            method="post"
             className="mt-3 space-y-2"
             onSubmit={(event) => {
               event.preventDefault();

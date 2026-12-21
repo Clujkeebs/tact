@@ -60,7 +60,7 @@ export function RepromptPlayground({ sample }: { sample: string }) {
 
   return (
     <div>
-      <form onSubmit={submit} className="space-y-3">
+      <form method="post" onSubmit={submit} className="space-y-3">
         <label className="block" htmlFor={`${id}-result`}>
           <span className="eyebrow">audit_page or verify_fix result (JSON)</span>
         </label>
