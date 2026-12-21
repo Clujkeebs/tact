@@ -17,7 +17,7 @@ const ROUTES = [
   { path: "/landing-page-audit", h1: /Landing page audit/i },
   { path: "/privacy", h1: /Privacy, cookies and analytics consent/i },
   { path: "/logo-coach", h1: /Your agent draws the logo/i },
-  { path: "/login", h1: /One connection\. Your agent starts every task/i },
+  { path: "/login", h1: /Sign in or create a free account/i },
 ];
 
 test("every public page is 200 with unique title, description and canonical", async ({ page }) => {

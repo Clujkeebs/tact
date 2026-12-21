@@ -184,9 +184,11 @@ export function LoginForm({ mode, next, supportEmail }: { mode: Mode; next: stri
                 : "Create account"
               : mode === "dev"
                 ? "Sign in"
-                : isAccess || mode === "password"
-                  ? "Continue"
-                  : "Email me a code"}
+                : mode === "password"
+                  ? "Continue with email"
+                  : isAccess
+                    ? "Continue"
+                    : "Email me a code"}
       </button>
 
       {message ? (

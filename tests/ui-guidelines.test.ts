@@ -53,6 +53,14 @@ describe("locale-safe formatters", () => {
 });
 
 describe("sign-in form", () => {
+  it("uses a shared first step for password signup and sign-in", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(LoginForm, { mode: "password", next: "/dashboard", supportEmail: "support@example.com" }),
+    );
+    expect(html).toContain(">Continue with email<");
+    expect(html).not.toContain('name="password"');
+  });
+
   it("gives both fields a name, autofill hint and no autocorrect on the email", () => {
     const html = renderToStaticMarkup(
       React.createElement(LoginForm, { mode: "dev", next: "/dashboard", supportEmail: "support@example.com" }),

@@ -56,7 +56,7 @@ export default async function LoginPage({
       >
         <div className="max-w-lg lg:col-start-1 lg:row-start-1">
           <h1 className="font-heading text-4xl tracking-tight sm:text-5xl">
-            <span className="block">One connection.</span> Your agent starts every task knowing you.
+            {mode === "access" || mode === "unconfigured" ? "Sign in to Tact" : "Sign in or create a free account"}
           </h1>
           <p className="mt-5 text-muted">
             Tact is one MCP server that manages your coding agent: your rules, skills, plugins and connectors on every
@@ -69,14 +69,14 @@ export default async function LoginPage({
 
         <div className="w-full max-w-md justify-self-start lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center lg:justify-self-end">
           <div className="card p-6 sm:p-8">
-            <h2 className="font-heading text-xl tracking-tight">Sign in</h2>
+            <h2 className="font-heading text-xl tracking-tight">Enter your email</h2>
             <p className="mt-1 text-sm text-muted">
               {mode === "supabase"
                 ? "We email a one-time code. No password."
                 : mode === "access"
                   ? "Private preview: enter your email and the access code."
                   : mode === "password"
-                    ? "Sign in, or create a free account with your email and a password."
+                    ? "Next, enter your password or choose one if you’re new."
                   : mode === "dev"
                     ? "Local development: email only, no verification."
                     : "Configure Supabase to enable sign-in."}
