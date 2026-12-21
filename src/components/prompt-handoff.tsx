@@ -8,7 +8,7 @@ const KEY = "tact-prompt-handoff";
 // permissions. Carry an edited request in the same tab, never in the URL.
 export function OpenOptimizer() {
   return (
-    <a href="/prompts#optimizer" className="btn-primary" onClick={event => {
+    <a href="/prompts#optimizer" className="btn-ghost" onClick={event => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const input = document.getElementById("home-task");
       if (!(input instanceof HTMLTextAreaElement)) return;

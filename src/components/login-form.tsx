@@ -8,7 +8,8 @@ import { useEffect, useRef, useState } from "react";
 
 type Mode = "supabase" | "access" | "password" | "dev" | "unconfigured";
 
-export function LoginForm({ mode, next, supportEmail }: { mode: Mode; next: string; supportEmail: string }) {
+export function LoginForm({ mode, next, supportEmail, signup = false }: { signup?: boolean; mode: Mode; next: string; supportEmail: string }) {
+  const [creating, setCreating] = useState(signup);
   const isAccess = mode === "access";
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -59,10 +60,12 @@ export function LoginForm({ mode, next, supportEmail }: { mode: Mode; next: stri
         created?: boolean;
         next?: string;
         message?: string;
-        error?: { message?: string };
+        error?: { code?: string; message?: string };
       };
       if (!response.ok || !payload.ok) {
-        fail(payload.error?.message ?? "Something went wrong. Try again.");
+        fail(payload.error?.code === "invalid_password"
+          ? "That email and password do not match. Check your password or choose Change email."
+          : payload.error?.message ?? "Could not sign in. Check your connection and try again.");
         return;
       }
       if (payload.step === "code") {
@@ -73,7 +76,9 @@ export function LoginForm({ mode, next, supportEmail }: { mode: Mode; next: stri
       if (payload.step === "password") {
         setExisting(payload.existing === true);
         setStep("password");
-        setMessage(payload.message ?? "Enter your password.");
+        setMessage(payload.existing && creating ? "This email already has an account. Sign in below or change email."
+          : !payload.existing && !creating ? "No account found for this email. Check the spelling or create a free account below."
+          : payload.message ?? "Enter your password.");
         return;
       }
       if (payload.created) trackXConversion("signup");
@@ -106,6 +111,17 @@ export function LoginForm({ mode, next, supportEmail }: { mode: Mode; next: stri
 
   return (
     <form method="post" onSubmit={submit} className="space-y-4">
+      {mode === "password" && step === "email" ? (
+        <fieldset disabled={loading} className="flex flex-wrap gap-4 text-sm">
+          <legend className="sr-only">Account action</legend>
+          {[true, false].map(value => (
+            <label key={String(value)} className="flex items-center gap-2 py-2">
+              <input type="radio" name="action" checked={creating === value} onChange={() => setCreating(value)} />
+              {value ? "Create account" : "Sign in"}
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
       <label className="block">
         <span className="eyebrow">Email</span>
         <input
@@ -189,6 +205,15 @@ export function LoginForm({ mode, next, supportEmail }: { mode: Mode; next: stri
                   : "Email me a code"}
       </button>
 
+      {step === "password" ? (
+        <button type="button" disabled={loading} className="link-underline text-sm" onClick={() => {
+          setStep("email");
+          setPassword("");
+          setError(null);
+          setMessage(null);
+          requestAnimationFrame(() => emailRef.current?.focus());
+        }}>Change email</button>
+      ) : null}
       {message ? (
         <p role="status" className="text-xs leading-relaxed text-muted">
           {message}

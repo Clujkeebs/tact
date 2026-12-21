@@ -108,7 +108,7 @@ test("a new account goes from connecting a client to its first run without a rel
   expect(reply.result.content.map((block) => block.text ?? "").join("")).toContain("run_id");
 
   // The panel polls in place: no navigation, then refreshes the agent section and the meter by itself.
-  await expect(page.getByRole("heading", { name: "Connected. Your agent ran its first task." })).toBeVisible({
+  await expect(page.getByRole("heading", { name: "Connected. Tact received a start." })).toBeVisible({
     timeout: 20_000,
   });
   await expect(page.getByText(/Tact received the start call at/)).toBeVisible();
@@ -128,6 +128,22 @@ test("a new account goes from connecting a client to its first run without a rel
   await expect(page.getByText("Quota used this month")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Recent completed calls" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "This month by tool" })).toBeVisible();
+
+  await expect(page.getByText(/Waiting for finish/)).toBeVisible();
+  const { run } = JSON.parse(reply.result.content[0].text!);
+  const finished = await request.post(`${ORIGIN}/mcp`, {
+    headers: { Authorization: `Bearer ${key}`, Accept: "application/json, text/event-stream" },
+    data: {
+      jsonrpc: "2.0", id: 2, method: "tools/call",
+      params: { name: "finish", arguments: {
+        run, outcome: "done", summary: "Checked the synthetic login example",
+        evidence: { tests: "passed", proof: "Regression fixture accepts a valid login and rejects a wrong password." },
+      } },
+    },
+  });
+  expect(JSON.parse((await finished.json()).result.content[0].text)).toMatchObject({ verified: true });
+  await page.getByRole("button", { name: "Check finish" }).click();
+  await expect(page.getByText(/Finish recorded with agent-reported evidence/)).toBeVisible();
 
   // The one-time key survives the post-activation refresh, and the poll must
   // not steal focus a second time.

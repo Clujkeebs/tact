@@ -27,11 +27,11 @@ await client.connect();
 try {
   const { rows } = await client.query(
     `with first_call as (
-       select user_id, min(created_at) as at from usage_logs group by user_id
+       select user_id, min(created_at) as at, min(completed_at) filter (where tool = 'start') as started_at from usage_logs group by user_id
      )
      select to_char(date_trunc('week', u.created_at), 'YYYY-MM-DD') as week,
             count(*)::int as signups,
-            count(f.at)::int as activated,
+            count(f.at)::int as activated, count(f.started_at)::int as started,
             count(*) filter (where f.at <= u.created_at + interval '1 day')::int as within_day,
             percentile_cont(0.5) within group (order by extract(epoch from f.at - u.created_at) / 60)
               filter (where f.at is not null) as median_minutes
@@ -55,11 +55,11 @@ try {
   if (args.includes("--json")) {
     console.log(JSON.stringify({ weeks, test_accounts_skipped: skipped, ...total, activation_rate_pct: rate, by_week: rows }));
   } else {
-    console.log("week        signups  first call  within a day  median minutes to first call");
+    console.log("week        signups  first call  within a day  median minutes to first call  completed start");
     for (const r of rows) {
       const median = r.median_minutes == null ? "-" : Math.round(r.median_minutes).toString();
       console.log(
-        `${r.week}  ${String(r.signups).padStart(7)}  ${String(r.activated).padStart(10)}  ${String(r.within_day).padStart(12)}  ${median.padStart(28)}`,
+        `${r.week}  ${String(r.signups).padStart(7)}  ${String(r.activated).padStart(10)}  ${String(r.within_day).padStart(12)}  ${median.padStart(28)}  ${String(r.started).padStart(15)}`,
       );
     }
     console.log(`\nLast ${weeks} weeks: ${total.activated} of ${total.signups} accounts made a first call (${rate}%). ${skipped} test accounts left out.`);

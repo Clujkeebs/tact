@@ -209,7 +209,7 @@ describe("the activation panel", () => {
     expect(text).toContain("Call Tact setup with the MCP servers, skills, plugins and connectors you have installed.");
     expect(text).toContain("Waiting for your agent's first start call");
     expect(text).toContain("https://www.tactmcp.com/mcp");
-    expect(text).not.toContain("Your agent ran its first task");
+    expect(text).not.toContain("Tact received a start");
     // The first mention of Grok Build on the page says what it was.
     expect(text.indexOf("Grok Build (the app that was Cursor until 30 November 2026)")).toBe(text.indexOf("Grok Build"));
   });
@@ -226,7 +226,7 @@ describe("the activation panel", () => {
 
   it("says the first run arrived and gives the two next steps", () => {
     const text = textOf(render({ activated: true, runs: 1 }));
-    expect(text).toContain("Connected. Your agent ran its first task.");
+    expect(text).toContain("Connected. Tact received a start.");
     expect(text).toContain("State a rule");
     expect(text).toContain("Remember this rule with Tact:");
     expect(text).toContain("Run a second task");
@@ -236,7 +236,7 @@ describe("the activation panel", () => {
 
   it("marks each next step from the account's own data and drops the list once both are done", () => {
     const one = render({ activated: true, runs: 1, rules: 1 });
-    expect(textOf(one)).toContain("Connected. Your agent ran its first task.");
+    expect(textOf(one)).toContain("Connected. Tact received a start.");
     // The rule exists, so its prompt is gone and only the second run is left to do.
     expect(textOf(one)).not.toContain("Remember this rule with Tact:");
     expect(one.match(/>Done</g)).toHaveLength(1);

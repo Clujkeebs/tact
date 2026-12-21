@@ -181,6 +181,8 @@ export default function HomePage() {
                 Bring your rules and past lessons to Claude and ChatGPT. Get a quick answer to a science question or a checked plan for a campaign, a writing project or a code change.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
+                <a className="btn-primary" href="#try-tact">Try Tact</a>
+                <Link className="btn-ghost" href="/login?mode=signup">Create free account</Link>
                 <OpenOptimizer />
                 <a href={activationSnippetsFor(null).claudeConnectorUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost">
                   Add to Claude app
@@ -194,11 +196,15 @@ export default function HomePage() {
             <PromptPreview />
           </div>
         </section>
-        <section aria-labelledby="run-title" className="border-b border-line/40 bg-surface/50">
+        <section id="try-tact" tabIndex={-1} aria-labelledby="run-title" className="border-b border-line/40 bg-surface/50">
           <div className="container-page py-14 sm:py-20">
             <h2 id="run-title" className="text-h2 text-ink">What your agent sees</h2>
-            <p className="mb-10 mt-3 max-w-[60ch] text-body text-muted">Explore sample runs from the MCP server. Each request gets its own context, tools and checks.</p>
+            <p className="mb-10 mt-3 max-w-[60ch] text-body text-muted">No login needed. Pick a sample task to inspect the plan and checks from an example MCP run. These examples stay separate from your account.</p>
             <RunSheet id="run-sheet" runs={demo.runs} />
+            <div className="mt-8 flex flex-wrap items-center gap-4">
+              <Link className="btn-primary" href="/login?mode=signup">Connect your own agent</Link>
+              <Link className="link-underline" href="/docs">See setup for Claude, Codex and other clients</Link>
+            </div>
           </div>
         </section>
 

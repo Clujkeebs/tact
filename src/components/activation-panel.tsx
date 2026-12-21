@@ -38,6 +38,7 @@ export function ActivationPanel({
   baseUrl,
   initialKey,
   activated,
+  result,
   runs,
   rules,
 }: {
@@ -46,6 +47,7 @@ export function ActivationPanel({
   activated: boolean;
   /** How many runs the account's run log holds. Marks "run a second task" done. */
   runs: number;
+  result?: "reported" | "incomplete" | "waiting";
   /** How many rules the account has stated. Marks "state a rule" done. */
   rules: number;
 }) {
@@ -163,6 +165,7 @@ export function ActivationPanel({
     return (
       <ActivationConnected
         detected={detected}
+        result={result}
         runs={runs}
         rules={rules}
         keyInfo={keyInfo}
@@ -198,7 +201,7 @@ export function ActivationPanel({
         <p className="mt-1 text-sm leading-relaxed text-muted">
           This page checks every 4 seconds while it is open. Only{" "}
           <code className="font-mono text-[12.5px] text-ink">{ACTIVATION_TOOL}</code> counts: it is the call that
-          shows a task ran through Tact.
+          shows a task started.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <button
@@ -228,6 +231,11 @@ export function ActivationPanel({
         </p>
       </div>
 
+      <details className="mt-4 text-sm leading-relaxed text-muted">
+        <summary className="cursor-pointer text-ink">No start yet? Check your connection</summary>
+        <p className="mt-2">Choose Claude, Codex or your client below. If sign-in expired or you cancelled approval, reconnect from that client and check the Tact account before allowing access. Restart the chat and check that Tact tools are enabled.</p>
+        <p className="mt-2">If you see a 401 after connecting, sign in again or check the configured environment variable locally. Never paste a key into chat. <a className="link-underline text-ink" href="/docs#oauth">Review sign-in steps</a></p>
+      </details>
       <ol className="mt-7 space-y-8">
         <li>
           <div className="flex items-center gap-3">

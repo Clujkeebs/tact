@@ -53,6 +53,16 @@ describe("locale-safe formatters", () => {
 });
 
 describe("sign-in form", () => {
+  it("distinguishes password registration and returning visitors before requesting a password", () => {
+    for (const signup of [true, false]) {
+      const html = renderToStaticMarkup(React.createElement(LoginForm, { mode: "password", signup, next: "/dashboard", supportEmail: "support@example.com" }));
+      expect(html).toContain("Create account");
+      expect(html).toContain("Sign in");
+      expect(html).toContain(signup ? 'checked=""/>Create account' : 'checked=""/>Sign in');
+      expect(html).not.toContain('type="password"');
+    }
+  });
+
   it("gives both fields a name, autofill hint and no autocorrect on the email", () => {
     const html = renderToStaticMarkup(
       React.createElement(LoginForm, { mode: "dev", next: "/dashboard", supportEmail: "support@example.com" }),
