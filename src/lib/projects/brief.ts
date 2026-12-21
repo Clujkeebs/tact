@@ -1,20 +1,19 @@
 import { z } from "zod";
+import { Pipeline, statement } from "./pipeline";
 import { alias } from "../agent/reviewer";
 import type { Store } from "../store/types";
 import type { ProjectRecord } from "../types";
 import type { PageDoc } from "../templates/types";
 
-const line = z.string().trim().min(3).max(180)
-  .refine(s => !/[\p{Cc}\p{Cf}\p{Cs}]|@|https?:|bearer\s|password|api[_ -]?key|private key|gh[pousr]_|sk-/iu.test(s),
-    "Use short, non-sensitive statements without links or credentials.");
 const version = z.number().int().positive();
 export const Proposal = z.strictObject({
   version, source: alias.describe("Reported agent alias, not identity or permission"),
-  idea: line, audience: line, goal: line, constraint: line, proof: line,
+  idea: statement, audience: statement, goal: statement, constraint: statement, proof: statement,
 });
 export const Review = z.strictObject({ version, action: z.enum(["approve", "dismiss", "revoke"]) });
 const entry = Proposal.extend({ proposed_at: z.string() });
 const stored = z.strictObject({
+  pipeline: z.strictObject({ version, steps: Pipeline }).optional(),
   pending: entry.optional(),
   approved: entry.extend({ approved_at: z.string(), revision: version }).optional(),
   revoked_at: z.string().optional(),
@@ -49,11 +48,13 @@ export async function changeBrief(store: Store, project: ProjectRecord, input: z
   } else if (input.action === "revoke") {
     if (!brief.approved && !brief.pending) return { status: "not_shared" };
     delete brief.pending;
+    delete brief.pipeline;
     delete brief.approved;
     brief.revoked_at = at;
   } else {
     if (!brief.pending) return { status: "no_proposal" };
     if (input.action === "approve") {
+      delete brief.pipeline;
       brief.approved = { ...brief.pending, approved_at: at, revision: project.version + 1 };
       delete brief.revoked_at;
     }
@@ -65,4 +66,19 @@ export async function changeBrief(store: Store, project: ProjectRecord, input: z
   });
   if (!saved || "conflict" in saved) return { status: "conflict" };
   return { status: action === "propose" ? "pending_owner" : "saved", version: saved.project.version };
+}
+
+// Bind the revision on the server. A page edit or a new approval also invalidates a stale form.
+export async function savePipeline(store: Store, user: string, id: string, expectedVersion: number, steps: unknown) {
+  const project = await store.getProject(user, id);
+  if (!project || project.version !== expectedVersion) return "conflict";
+  const { doc, brief } = splitProject(project);
+  if (!brief.approved) return "conflict";
+  const parsed = Pipeline.safeParse(steps);
+  if (!parsed.success) return "invalid";
+  brief.pipeline = { version: expectedVersion + 1, steps: parsed.data };
+  const saved = await store.saveProject(user, id, {
+    expectedVersion, doc: { ...doc, _brief: brief }, by: "user", summary: "Saved private pipeline draft",
+  });
+  return saved && "project" in saved ? "saved" : "conflict";
 }
