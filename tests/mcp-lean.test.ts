@@ -1139,3 +1139,28 @@ it("previews one scoped team through setup without dispatching, saving feedback 
     expect(await listRuns(store, mine.userId)).toEqual([]);
   } finally { await mine.close(); }
 });
+
+it("keeps creative discovery scoped, consented, bounded and separate from skill search", async () => {
+  const store = await freshStore();
+  const mine = await connect(store, { lean: true });
+  try {
+    const cachedHost = (query: string) => mine.call("use", { tool: "find_skills", input: { category: "references", query, limit: 1 } });
+    expect((await cachedHost("games")).body.references.map((r: { name: string }) => r.name)).toEqual(["three.js"]);
+    expect((await cachedHost("audio")).body.status).toBe("consent_required");
+    expect((await cachedHost("not-a-lane")).body.references).toEqual([]);
+    const lookup = (references: object, extra = {}) => mine.call("use", { tool: "find_skills", input: { references, ...extra } });
+    expect((await lookup({ lane: "web", task: "timeline" })).body.references[0]).toMatchObject({ name: "GSAP", usage: "discovery-only" });
+    expect((await lookup({ lane: "audio" })).body).toMatchObject({ status: "consent_required", references: [] });
+    expect((await lookup({ lane: "audio", audio_consent: true, task: "speech-spans" })).body).toMatchObject({
+      references: [{ name: "Silero VAD" }], installed: "unknown", execution_authorized: false, live_tested: false,
+    });
+    expect((await lookup({ lane: "games", max_bytes: 0 })).body).toMatchObject({ references: [], status: "budget_stop" });
+    expect((await lookup({ lane: "video" }, { limit: 1 })).body.references).toHaveLength(1);
+    expect((await lookup({ lane: "design" }, { query: "other" })).body.references).toEqual([]);
+    for (const references of [{ lane: "audio", audio_consent: "yes" }, { lane: "web", execute: true }, { lane: "design", file: "fixture" }]) {
+      expect((await lookup(references)).isError).toBe(true);
+    }
+    expect(await listRuns(store, mine.userId)).toEqual([]);
+    expect(await store.countBillableUsage(mine.userId, PERIOD)).toBe(0);
+  } finally { await mine.close(); }
+});

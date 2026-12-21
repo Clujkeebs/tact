@@ -90,7 +90,7 @@ export const WORKSPACE_TOOL_CATALOGUE = [
     name: "find_skills",
     title: "Search the skills library",
     description:
-      "Search the user's saved skills (source yours, ids starting my.) and the built-in playbooks. Coding work: debug, code, test, review, git, ops, docs and agent. Page work: design, copy, conversion, accessibility, performance, SEO, motion, brand, research, launch, app UI, email, pricing, security, deployment and every section of Tact's page layouts. Ranked by match and by how often each skill was reported to work, for this account first. Free.",
+      "Pass references alone for up to three optional links in one lane (web, games, 3d, video, design or consented audio). Older clients can use category references and an exact lane as query. Discovery-only entries need review. Never install, execute, send media or spend from this lookup. Otherwise search the user's saved skills (source yours, ids starting my.) and the built-in playbooks. Coding work: debug, code, test, review, git, ops, docs and agent. Page work: design, copy, conversion, accessibility, performance, SEO, motion, brand, research, launch, app UI, email, pricing, security, deployment and every section of Tact's page layouts. Ranked by match and by how often each skill was reported to work, for this account first. Free.",
   },
   {
     name: "get_skill",

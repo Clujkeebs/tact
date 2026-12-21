@@ -1,3 +1,4 @@
+import { CreativeLookup, creativeReferences } from "../agent/optional-recommendations";
 import { previewTeam } from "../agent/team-preview";
 import { CanonicalUrl } from "../tools/discovery";
 import { ImportContextInput, importContext } from "../agent/import-context";
@@ -992,13 +993,23 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
     {
       ...workspaceToolMeta("find_skills"),
       inputSchema: {
+        references: CreativeLookup.optional(),
         query: z.string().trim().max(200).default("").describe("What you are about to do, e.g. 'pricing page copy' or 'fix low contrast'"),
         category: z.string().max(40).optional().describe("Limit to one category ('yours' for the user's saved skills); leave out to search all"),
         limit: z.number().int().min(1).max(25).default(8),
       },
       annotations: local,
     },
-    wrap("find_skills", async (args: { query?: string; category?: string; limit?: number }) => {
+    wrap("find_skills", async (args: { query?: string; category?: string; limit?: number; references?: z.input<typeof CreativeLookup> }) => {
+      if (args.references) {
+        if (args.query || args.category) return { status: "separate_lookup_required", references: [] };
+        return creativeReferences(args.references, args.limit);
+      }
+      // Older hosts cache the original three find_skills fields. Accept an exact lane only.
+      if (args.category === "references") {
+        const lookup = CreativeLookup.safeParse({ lane: args.query });
+        return lookup.success ? creativeReferences(lookup.data, args.limit) : { status: "no_match", references: [] };
+      }
       const [stats, accountStats, userSkills] = await Promise.all([
         readSkillStats(context.store),
         readAccountSkillStats(context.store, context.userId),

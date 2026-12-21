@@ -84,5 +84,353 @@
     "usage": "recommend-link",
     "verifiedOn": "2026-12-21",
     "unknowns": "Review proposed merges manually. No uploads or remote reconciliation."
+  },
+  {
+    "name": "GSAP",
+    "upstream": "https://github.com/greensock/GSAP",
+    "version": "3.15.1",
+    "revision": "5e6c35ff8eedea12d4f229129def635277d8b0f2",
+    "license": "Custom GSAP Standard",
+    "licensePath": "README.md",
+    "tasks": [
+      "timeline"
+    ],
+    "reason": "Compare animation timelines.",
+    "usage": "discovery-only",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "No-charge custom terms restrict competing visual animation builders. Hold Studio and exports for review.",
+    "lane": "web",
+    "inputs": "A motion brief and reduced-motion state.",
+    "verify": "Check keyboard access and the static state.",
+    "requires": "JavaScript with a browser for DOM animation.",
+    "terms": "https://gsap.com/standard-license/"
+  },
+  {
+    "name": "Lenis",
+    "upstream": "https://github.com/darkroomengineering/lenis",
+    "version": "v1.3.32",
+    "revision": "b7641a4f87f6d47cfe4ed4756a5ba08a16d4a1d7",
+    "license": "MIT",
+    "licensePath": "LICENSE",
+    "tasks": [
+      "scroll"
+    ],
+    "reason": "Evaluate smooth scrolling on a page.",
+    "usage": "recommend-link",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Check nested scroll areas and touch behavior before adoption.",
+    "lane": "web",
+    "inputs": "A local page and anchor targets.",
+    "verify": "Test native scrolling, keyboard anchors and reduced motion.",
+    "requires": "Browser with animation frames."
+  },
+  {
+    "name": "Playwright MCP",
+    "upstream": "https://github.com/microsoft/playwright-mcp",
+    "version": "v0.0.88",
+    "revision": "8725bb0ab6791d126c60561ba9c78b2782fe7779",
+    "license": "Apache-2.0",
+    "licensePath": "LICENSE",
+    "tasks": [
+      "browser-mcp"
+    ],
+    "reason": "Review browser interaction through MCP.",
+    "usage": "recommend-link",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Separate server from Playwright. No live account, cookies or external actions. Verify isolation separately.",
+    "lane": "web",
+    "inputs": "An approved local test page and isolated synthetic profile.",
+    "verify": "Compare the accessible name and resulting UI state.",
+    "requires": "Node.js 20+ and compatible browser."
+  },
+  {
+    "name": "three.js",
+    "upstream": "https://github.com/mrdoob/three.js",
+    "version": "r188",
+    "revision": "ef8cc6431ec0caea30aa9326dcf5d55d83f77391",
+    "license": "MIT",
+    "licensePath": "LICENSE",
+    "tasks": [
+      "game-scene"
+    ],
+    "reason": "Plan a browser game scene.",
+    "usage": "recommend-link",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Check asset rights and device support separately.",
+    "lane": "games",
+    "inputs": "Original meshes, camera and lighting.",
+    "verify": "Check framing, frame time and fallback.",
+    "requires": "WebGL or WebGPU renderer with compatible graphics support."
+  },
+  {
+    "name": "Rapier",
+    "upstream": "https://github.com/dimforge/rapier",
+    "version": "0.36.1",
+    "revision": "475caa3ff4646fd9a796b67d14116256f4962bc7",
+    "license": "Apache-2.0",
+    "licensePath": "LICENSE",
+    "tasks": [
+      "game-physics"
+    ],
+    "reason": "Evaluate rigid-body collisions.",
+    "usage": "recommend-link",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Scope is the Rust engine. Review bindings separately.",
+    "lane": "games",
+    "inputs": "Synthetic colliders, units and time step.",
+    "verify": "Check resting contact and repeat a fixed-step collision.",
+    "requires": "Rust 1.86+ for this source workspace."
+  },
+  {
+    "name": "Tone.js",
+    "upstream": "https://github.com/Tonejs/Tone.js",
+    "version": "15.1.22",
+    "revision": "d2d52ffa8803b35debd9f19f2da08ad1c3540de0",
+    "license": "MIT",
+    "licensePath": "LICENSE.md",
+    "tasks": [
+      "game-sound"
+    ],
+    "reason": "Plan timed game sound effects.",
+    "usage": "recommend-link",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Sample rights and audio latency vary.",
+    "lane": "games",
+    "inputs": "Original synth notes or cleared samples.",
+    "verify": "Check user activation, timing and mute.",
+    "requires": "Web Audio browser and a user gesture."
+  },
+  {
+    "name": "Blender MCP",
+    "upstream": "https://github.com/ahujasid/blender-mcp",
+    "version": "2.7.0",
+    "revision": "ed60f22a78d1a30e57178622092dcb6bda0fa9e6",
+    "license": "GPL-3.0-or-later",
+    "licensePath": "LICENSE",
+    "tasks": [
+      "scene-review"
+    ],
+    "reason": "Review a candidate Blender bridge.",
+    "usage": "discovery-only",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Independent ahujasid project. Can execute Python and includes telemetry. Review isolation and disable collection before considering use.",
+    "lane": "3d",
+    "inputs": "A disposable scene and synthetic brief.",
+    "verify": "Inspect geometry and compare a local render.",
+    "requires": "Blender with compatible add-on and Python 3.10+."
+  },
+  {
+    "name": "TRELLIS",
+    "upstream": "https://github.com/microsoft/TRELLIS",
+    "version": "TRELLIS-image-large",
+    "revision": "193e0502b5cb3eb5997ec457d5340e95d09b158e",
+    "license": "MIT",
+    "licensePath": "LICENSE",
+    "tasks": [
+      "image-mesh"
+    ],
+    "reason": "Assess single-image mesh generation.",
+    "usage": "discovery-only",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Original image-large model and most source are MIT. Renderer and other submodules have separate terms. Review the full stack.",
+    "lane": "3d",
+    "inputs": "An owned object image.",
+    "verify": "Inspect silhouette, holes and scale.",
+    "requires": "Linux, CUDA and NVIDIA GPU with at least 16 GB VRAM.",
+    "modelCard": "https://huggingface.co/microsoft/TRELLIS-image-large/tree/25e0d31ffbebe4b5a97464dd851910efc3002d96"
+  },
+  {
+    "name": "Hunyuan3D-2",
+    "upstream": "https://github.com/Tencent/Hunyuan3D-2",
+    "version": "2.0",
+    "revision": "f8db63096c8282cb27354314d896feba5ba6ff8a",
+    "license": "Tencent Hunyuan 3D 2.0 Community",
+    "licensePath": "LICENSE",
+    "tasks": [
+      "textured-mesh"
+    ],
+    "reason": "Assess shape and texture generation.",
+    "usage": "discovery-only",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Source and weights subject to custom terms excluding EU, UK and South Korea. Review usage policy, notices and million-user threshold.",
+    "lane": "3d",
+    "inputs": "A rights-cleared product image.",
+    "verify": "Check mesh topology and texture seams.",
+    "requires": "Upstream lists 6 GB VRAM for shape or 16 GB with texture.",
+    "modelCard": "https://huggingface.co/tencent/Hunyuan3D-2/tree/9cd649ba6913f7a852e3286bad86bfa9a2d83dcf"
+  },
+  {
+    "name": "HyperFrames",
+    "upstream": "https://github.com/heygen-com/hyperframes",
+    "version": "v0.10.58",
+    "revision": "1d6a8392ec771cc74550b8f9c9b1359dc66b277e",
+    "license": "Apache-2.0",
+    "licensePath": "LICENSE",
+    "tasks": [
+      "html-video"
+    ],
+    "reason": "Plan an HTML video composition.",
+    "usage": "recommend-link",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "HeyGen project. Check runtime, codec and adapter terms. No cloud renders or remote scripts.",
+    "lane": "video",
+    "inputs": "Trusted local HTML and owned media.",
+    "verify": "Check first and last frame, duration and audio sync.",
+    "requires": "Node.js 22.19+, headless Chrome and FFmpeg."
+  },
+  {
+    "name": "Remotion",
+    "upstream": "https://github.com/remotion-dev/remotion",
+    "version": "v4.0.551",
+    "revision": "987c54d6fab4b8e3c35d1b6702a53fe99297d175",
+    "license": "Custom Remotion",
+    "licensePath": "LICENSE.md",
+    "tasks": [
+      "react-video"
+    ],
+    "reason": "Assess a React video composition.",
+    "usage": "discovery-only",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Review entity eligibility. For-profit organizations above three employees generally need a company license under this version.",
+    "lane": "video",
+    "inputs": "Trusted component and cleared media.",
+    "verify": "Compare frame count, timing and captions.",
+    "requires": "Node.js and compatible browser for local rendering."
+  },
+  {
+    "name": "FFmpeg",
+    "upstream": "https://github.com/FFmpeg/FFmpeg",
+    "version": "n8.0",
+    "revision": "140fd653aed8cad774f991ba083e2d01e86420c7",
+    "license": "LGPL-2.1-or-later (build dependent)",
+    "licensePath": "LICENSE.md",
+    "tasks": [
+      "transcode"
+    ],
+    "reason": "Evaluate media conversion.",
+    "usage": "discovery-only",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Most source is LGPL. GPL or nonfree options change redistribution rights. Inspect the exact build and codec rights.",
+    "lane": "video",
+    "inputs": "A local media fixture and target format.",
+    "verify": "Compare duration, resolution and audio streams.",
+    "requires": "Compatible local binary with requested codecs. GPU optional."
+  },
+  {
+    "name": "OpenCV",
+    "upstream": "https://github.com/opencv/opencv",
+    "version": "4.12.0",
+    "revision": "49486f61fb25722cbcf586b7f4320921d46fb38e",
+    "license": "Apache-2.0",
+    "licensePath": "LICENSE",
+    "tasks": [
+      "image-layout"
+    ],
+    "reason": "Check still artwork dimensions or alignment.",
+    "usage": "recommend-link",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Limit to artwork. Check optional modules and codecs separately.",
+    "lane": "design",
+    "inputs": "An owned graphic and reference dimensions.",
+    "verify": "Compare pixel bounds and manually inspect edges.",
+    "requires": "Compatible CPU build. No model needed for geometry."
+  },
+  {
+    "name": "SAM 2",
+    "upstream": "https://github.com/facebookresearch/sam2",
+    "version": "SAM 2.1",
+    "revision": "2b90b9f5ceec907a1c18123530e92e794ad901a4",
+    "license": "Apache-2.0",
+    "licensePath": "LICENSE",
+    "tasks": [
+      "object-mask"
+    ],
+    "reason": "Review object cutouts for a design.",
+    "usage": "recommend-link",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "SAM 2.1 tiny weights are Apache-2.0. Check device memory, third-party components and fonts separately. No people or tracking.",
+    "lane": "design",
+    "inputs": "A product still and foreground point.",
+    "verify": "Inspect alpha edges against light and dark backgrounds.",
+    "requires": "Python 3.10+, PyTorch 2.5.1+, torchvision 0.20.1+. CUDA examples.",
+    "modelCard": "https://huggingface.co/facebook/sam2.1-hiera-tiny/tree/de431c4043854a71d8101e17995dfe596bf101a5"
+  },
+  {
+    "name": "CadQuery",
+    "upstream": "https://github.com/CadQuery/cadquery",
+    "version": "v2.8.0",
+    "revision": "fb4c6d41863aee270c46ab64397f0d2675e74be0",
+    "license": "Apache-2.0",
+    "licensePath": "LICENSE",
+    "tasks": [
+      "parametric-cad"
+    ],
+    "reason": "Plan a parametric solid.",
+    "usage": "recommend-link",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Check kernel redistribution terms and geometry manually.",
+    "lane": "design",
+    "inputs": "Dimensions, units and tolerances for an ordinary object.",
+    "verify": "Reopen the STEP export and measure critical dimensions.",
+    "requires": "Python and compatible OCP/OCCT libraries. Headless use possible."
+  },
+  {
+    "name": "WhisperX",
+    "upstream": "https://github.com/m-bain/whisperX",
+    "version": "v3.8.6",
+    "revision": "3ccc17b8de34f305300f8a3fd3c9f76ba820c0d0",
+    "license": "BSD-2-Clause",
+    "licensePath": "LICENSE",
+    "tasks": [
+      "transcript"
+    ],
+    "reason": "Plan a time-aligned transcript.",
+    "usage": "discovery-only",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Example faster-whisper-large-v2 card is MIT. Alignment and diarization models have separate terms. Confirm each before use.",
+    "lane": "audio",
+    "inputs": "Consented speech with a known language.",
+    "verify": "Compare words and timestamps against a short approved excerpt.",
+    "requires": "Python 3.10–3.13, CPU or CUDA 12.8 acceleration.",
+    "modelCard": "https://huggingface.co/Systran/faster-whisper-large-v2/tree/f0fe81560cb8b68660e564f55dd99207059c092e"
+  },
+  {
+    "name": "pyannote.audio",
+    "upstream": "https://github.com/pyannote/pyannote-audio",
+    "version": "4.2.0",
+    "revision": "77a678ccae705905c6369811667b7d62923b500a",
+    "license": "MIT",
+    "licensePath": "LICENSE",
+    "tasks": [
+      "speaker-turns"
+    ],
+    "reason": "Review anonymous speaker turns only.",
+    "usage": "discovery-only",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "Community-1 weights are gated and marked CC BY 4.0. Review access conditions, attribution and telemetry. No cloud or identity lookup.",
+    "lane": "audio",
+    "inputs": "A consented local recording.",
+    "verify": "Compare turn boundaries and overlap without identifying speakers.",
+    "requires": "Python 3.11+, FFmpeg and PyTorch. GPU optional.",
+    "modelCard": "https://huggingface.co/pyannote/speaker-diarization-community-1/tree/3533c8cf8e369892e6b79ff1bf80f7b0286a54ee"
+  },
+  {
+    "name": "Silero VAD",
+    "upstream": "https://github.com/snakers4/silero-vad",
+    "version": "v6.3",
+    "revision": "63d4a2a7bfce8cd9bb39ed8fa0afcb5236d73e01",
+    "license": "MIT",
+    "licensePath": "LICENSE",
+    "tasks": [
+      "speech-spans"
+    ],
+    "reason": "Locate speech intervals in a consented edit.",
+    "usage": "recommend-link",
+    "verifiedOn": "2026-12-21",
+    "unknowns": "MIT project and included VAD model. Verify exact runtime and artifact. No monitoring or identification.",
+    "lane": "audio",
+    "inputs": "Approved 8 or 16 kHz speech.",
+    "verify": "Compare timestamps against silence and quiet words.",
+    "requires": "Python 3.8+ on modern x86-64 CPU with AVX-class support for upstream examples."
   }
 ]

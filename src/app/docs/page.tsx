@@ -42,6 +42,7 @@ const SECTIONS: { title: string; links: { href: string; label: string }[] }[] = 
     title: "Your agent",
     links: [
       { href: "#agent-tools", label: "Agent tools" },
+      { href: "#optional-tools", label: "Optional tools" },
       { href: "#memory", label: "Memory" },
       { href: "#prompts", label: "Prompts and reprompting" },
     ],
@@ -321,6 +322,22 @@ X-Api-Key: tct_live_...   # alternative for clients that cannot set Authorizatio
             </section>
 
             <DocsAgentTools />
+            <section id="optional-tools" className="mt-12 scroll-mt-24">
+              <h2 className="font-heading text-2xl tracking-tight">Optional creative tools</h2>
+              <p className="my-4 text-sm leading-relaxed text-muted">
+                Ask your agent to look up a single lane in find_skills. Choose web, games, 3d, video, design or audio.
+                For example, look up game physics with these arguments.
+              </p>
+              <CodeBlock title="find_skills" code={JSON.stringify({ references: { lane: "games", task: "game-physics" } }, null, 2)} />
+              <p className="mt-4 text-sm leading-relaxed text-muted">
+                Omit task for up to three references. Each lists inputs, requirements and a result check.
+                If your client only shows the older fields, use category references and the lane name as query.
+                Refresh the tool list for audio consent and byte limits.
+                Discovery-only entries need separate review. This lookup does not inspect installations, run tools,
+                download models, approve spending or share files. Never include recordings or credentials.
+                For an audio edit, set audio_consent to true only with explicit permission from everyone recorded.
+              </p>
+            </section>
 
             {/* Memory */}
             <section id="memory" className="mt-14 scroll-mt-24">
