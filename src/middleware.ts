@@ -1,3 +1,4 @@
+import { installDashboard } from "@/lib/install-client";
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/lib/auth/constants";
 import { verifySessionValueEdge } from "@/lib/auth/session-edge";
@@ -28,7 +29,9 @@ export async function middleware(request: NextRequest) {
   const url = request.nextUrl.clone();
   url.pathname = "/login";
   url.search = "";
-  url.searchParams.set("next", request.nextUrl.pathname);
+  const clients = request.nextUrl.searchParams.getAll("client");
+  const path = request.nextUrl.pathname;
+  url.searchParams.set("next", path === "/dashboard" && clients.length === 1 ? installDashboard(clients[0]) : path);
   return NextResponse.redirect(url, 307);
 }
 

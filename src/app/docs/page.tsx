@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { InstallChoice, InstallLink } from "@/components/install-choice";
 
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { CodeBlock } from "@/components/code-block";
@@ -109,7 +110,7 @@ export default async function DocsPage() {
   );
 
   return (
-    <>
+    <InstallChoice>
       <SiteNav />
       <main id="main-content" tabIndex={-1} className="container-page py-12">
         <div className="grid gap-12 lg:grid-cols-[210px_minmax(0,1fr)]">
@@ -270,9 +271,9 @@ export default async function DocsPage() {
               <h2 className="font-heading text-2xl tracking-tight">API keys</h2>
               <p className="mt-3 text-sm leading-relaxed text-muted">
                 A client that cannot sign in, the REST API and CI send an API key. Create one in the{" "}
-                <Link href="/dashboard" className="text-ink link-underline">
+                <InstallLink href="/dashboard" className="text-ink link-underline">
                   dashboard
-                </Link>{" "}
+                </InstallLink>{" "}
                 and send it as a bearer token on every request. Keys are stored as HMAC-SHA256 digests, so we cannot
                 show one again, only rotate it.
               </p>
@@ -583,9 +584,9 @@ X-Api-Key: tct_live_...   # alternative for clients that cannot set Authorizatio
               <p className="text-xs leading-relaxed text-muted">
                 Version {TOOL_VERSION}. Responses are additive: new fields may appear, existing fields will not change
                 shape without a new version path. Questions:{" "}
-                <Link href="/dashboard" className="text-ink link-underline">
+                <InstallLink href="/dashboard" className="text-ink link-underline">
                   open your dashboard
-                </Link>
+                </InstallLink>
                 .
               </p>
             </section>
@@ -594,6 +595,6 @@ X-Api-Key: tct_live_...   # alternative for clients that cannot set Authorizatio
       </main>
       <SiteFooter />
       <JsonLd data={breadcrumbSchema([{ name: "Documentation", path: "/docs" }])} />
-    </>
+    </InstallChoice>
   );
 }

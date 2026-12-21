@@ -226,7 +226,7 @@ describe("the activation panel", () => {
 
   it("says the first run arrived and gives the two next steps", () => {
     const text = textOf(render({ activated: true, runs: 1 }));
-    expect(text).toContain("Connected. Tact received a start.");
+    expect(text).toContain("Tact received a start.");
     expect(text).toContain("State a rule");
     expect(text).toContain("Remember this rule with Tact:");
     expect(text).toContain("Run a second task");
@@ -236,14 +236,14 @@ describe("the activation panel", () => {
 
   it("marks each next step from the account's own data and drops the list once both are done", () => {
     const one = render({ activated: true, runs: 1, rules: 1 });
-    expect(textOf(one)).toContain("Connected. Tact received a start.");
+    expect(textOf(one)).toContain("Tact received a start.");
     // The rule exists, so its prompt is gone and only the second run is left to do.
     expect(textOf(one)).not.toContain("Remember this rule with Tact:");
     expect(one.match(/>Done</g)).toHaveLength(1);
     expect(one.match(/>Next</g)).toHaveLength(1);
 
     const settled = render({ activated: true, runs: 2, rules: 1 });
-    expect(settled).toContain(">Connected</h2>");
+    expect(settled).toContain(">Start calls recorded</h2>");
     expect(settled).not.toContain("What to do next");
     expect(textOf(settled)).toContain("Connect another client or manage your API key");
   });

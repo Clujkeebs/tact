@@ -1,5 +1,7 @@
 "use client";
 
+import type { InstallClient } from "@/lib/install-client";
+
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { RULE_PROMPT, type ActivationCallSummary, type ActivationSnippets } from "@/lib/activation";
@@ -41,6 +43,7 @@ function StepState({ done }: { done: boolean }) {
 export function ActivationConnected({
   detected,
   result,
+  initialClient,
   runs,
   rules,
   keyInfo,
@@ -51,6 +54,7 @@ export function ActivationConnected({
   /** The start call this page session saw arrive, if it was the one that connected the account. */
   detected: ActivationCallSummary | null;
   runs: number;
+  initialClient?: InstallClient;
   result?: "reported" | "incomplete" | "waiting";
   rules: number;
   keyInfo: KeyInfo;
@@ -59,7 +63,7 @@ export function ActivationConnected({
   onChange: (key: CreatedKey) => void;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(plainKey !== null);
+  const [open, setOpen] = useState(plainKey !== null || !!initialClient);
   const keyBlock = useRef<HTMLDivElement>(null);
   const hasRule = rules > 0;
   const ranAgain = runs >= 2;
@@ -69,14 +73,15 @@ export function ActivationConnected({
     <section className="card p-5 sm:p-7" aria-labelledby="activation-heading">
       <div className="max-w-2xl">
         <h2 id="activation-heading" className="font-heading text-2xl tracking-tight">
-          {ranAgain ? "Connected" : "Connected. Tact received a start."}
+          {ranAgain ? "Start calls recorded" : "Tact received a start."}
         </h2>
+        <p className="mt-2 text-sm text-muted">A start can come from curl or any supported client. It does not confirm a specific client, OAuth sign-in or a finished task.</p>
         <div role={detected ? "status" : undefined} aria-live={detected ? "polite" : undefined}>
           <p className="mt-2 text-sm leading-relaxed text-muted">
             {detected
               ? `Tact received the start call at ${formatTime(detected.created_at)} UTC. The run is listed under Your agent below.`
               : settled
-                ? "Your agent runs its tasks through Tact. Its setup, runs and lessons are under Your agent below."
+                ? "See saved runs and lessons under Your agent below."
                 : "Two things make the next task better than the first."}
           </p>
         </div>
@@ -140,6 +145,7 @@ export function ActivationConnected({
         </summary>
         <div className="space-y-4 px-4 pb-4">
           <InstallTabs
+            initialClient={initialClient}
             snippets={snippets}
             onNeedKey={() => {
               keyBlock.current?.scrollIntoView({ block: "center" });

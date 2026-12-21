@@ -108,10 +108,11 @@ test("a new account goes from connecting a client to its first run without a rel
   expect(reply.result.content.map((block) => block.text ?? "").join("")).toContain("run_id");
 
   // The panel polls in place: no navigation, then refreshes the agent section and the meter by itself.
-  await expect(page.getByRole("heading", { name: "Connected. Tact received a start." })).toBeVisible({
+  await expect(page.getByRole("heading", { name: "Tact received a start." })).toBeVisible({
     timeout: 20_000,
   });
   await expect(page.getByText(/Tact received the start call at/)).toBeVisible();
+  await expect(page.getByText(/does not confirm a specific client/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Connect your agent" })).toBeHidden();
   expect(new URL(page.url()).pathname).toBe("/dashboard");
 
@@ -333,4 +334,41 @@ test("Studio owner approves and revokes a project brief between fresh MCP reques
   await page.getByRole("button", { name: "Stop sharing" }).click();
   await expect(page.getByText(/Sharing stopped/)).toBeVisible();
   expect(await read()).toMatchObject({ status: "revoked" });
+});
+
+test("Codex selection survives same-site signup and signed-in setup without creating a key", async ({ page, request }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto("/#install");
+  await page.getByRole("button", { name: "No thanks" }).click();
+  const codex = page.getByRole("tab", { name: "Codex" });
+  await codex.click();
+  await expect(codex).toHaveAttribute("aria-selected", "true");
+  const target = "/dashboard?client=codex";
+  const next = encodeURIComponent(target);
+  await expect(page.getByRole("link", { name: "Continue setup in Tact" })).toHaveAttribute("href", target);
+  await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login?next=" + next);
+  await page.getByRole("link", { name: "Create free account" }).first().click();
+  await expect(page).toHaveURL(ORIGIN + "/login?mode=signup&next=" + next);
+  await page.locator('input[type="email"]').fill(`codex-${Date.now()}@example.com`);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(ORIGIN + target);
+  await expect(codex).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText("Waiting for your agent's first start call…")).toBeVisible();
+  await page.locator("summary").filter({ hasText: "API key for Grok Build" }).click();
+  await expect(page.getByText("No active key yet.")).toBeVisible();
+
+  await page.goto("/dashboard?client=unknown");
+  await expect(page.getByRole("tab", { name: "Claude app" })).toHaveAttribute("aria-selected", "true");
+  await page.goto("/docs#mcp");
+  await codex.click();
+  await page.getByRole("link", { name: "Continue setup in Tact" }).click();
+  await expect(page).toHaveURL(ORIGIN + target);
+  await expect(codex).toHaveAttribute("aria-selected", "true");
+  for (const query of ["client=codex", "client=codex&client=curl", "client=https%3A%2F%2Fexample.test", "client=%2F%2Fexample.test"]) {
+    const response = await request.get(ORIGIN + "/dashboard?" + query, { maxRedirects: 0 });
+    expect(response.status()).toBe(307);
+    const location = new URL(response.headers().location, ORIGIN);
+    expect(location.origin).toBe(ORIGIN);
+    expect(location.searchParams.get("next")).toBe(query === "client=codex" ? target : "/dashboard");
+  }
 });

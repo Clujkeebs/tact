@@ -1,3 +1,4 @@
+import { installClient, installDashboard } from "@/lib/install-client";
 import { hasRecordedEvidence } from "@/lib/agent/run";
 import { sharingEnabled } from "@/lib/agent/commons";
 import type { Metadata } from "next";
@@ -43,10 +44,10 @@ export const metadata: Metadata = metadataFor(PAGE_SEO.dashboard);
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ checkout?: string; work?: string | string[]; workPage?: string | string[] }>;
+  searchParams: Promise<{ client?: string | string[]; checkout?: string; work?: string | string[]; workPage?: string | string[] }>;
 }) {
-  const { checkout, work, workPage } = await searchParams;
-  const user = await requireUser("/dashboard");
+  const { client, checkout, work, workPage } = await searchParams;
+  const user = await requireUser(installDashboard(client));
   const account = await loadCurrentAccount(user);
   const limits = planLimits(account.plan);
   const unlimited = unlimitedToolsFor(account.plan);
@@ -151,6 +152,7 @@ export default async function DashboardPage({
 
         <div className="mt-8">
           <ActivationPanel
+            initialClient={installClient(client)}
             baseUrl={base}
             initialKey={initialKey}
             activated={connected}
