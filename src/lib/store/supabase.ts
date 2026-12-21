@@ -1,3 +1,4 @@
+import { pageSize, type AccountQuery, type AccountRow } from "../operator";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
   Acquisition,
@@ -331,6 +332,27 @@ export class SupabaseStore implements Store {
     const { data, error } = await query;
     if (error) fail("listLeads", error);
     return (data ?? []) as LeadRecord[];
+  }
+
+  async countRegistrations(since: string, until: string): Promise<number> {
+    const { count, error } = await this.db.from("users").select("id", { count: "exact", head: true })
+      .is("deleted_at", null).gte("created_at", since).lt("created_at", until);
+    if (error || count === null) fail("countRegistrations", error);
+    return count;
+  }
+
+  async accountPage({ offset, status }: AccountQuery): Promise<AccountRow[]> {
+    const fields = status ? "email,created_at,subscriptions!inner(plan,status,updated_at)" : "email,created_at,subscriptions(plan,status,updated_at)";
+    let query = this.db.from("users").select(fields).is("deleted_at", null);
+    if (status) query = query.eq("subscriptions.status", status);
+    const { data, error } = await query.order("created_at", { ascending: false }).order("id", { ascending: false })
+      .range(offset, offset + pageSize);
+    if (error || !data) fail("accountPage", error);
+    // No safe timestamp-only projection of private run JSON via PostgREST.
+    return data.map(row => ({
+      email: row.email, created_at: row.created_at,
+      subscription: Array.isArray(row.subscriptions) ? row.subscriptions[0] ?? null : row.subscriptions,
+    }));
   }
 
   async countLeads(): Promise<Record<LeadKind, number>> {

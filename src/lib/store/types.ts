@@ -1,3 +1,4 @@
+import type { AccountQuery, AccountRow } from "../operator";
 import type {
   Acquisition,
   AnalyticsEventName,
@@ -25,6 +26,9 @@ import type {
  * sync, and so the whole API can be tested without a database.
  */
 export interface Store {
+  /** Server-only operator view. Authorize before reading either projection. */
+  countRegistrations(since: string, until: string): Promise<number>;
+  accountPage(query: AccountQuery): Promise<AccountRow[]>;
   upsertUser(input: { email: string; id?: string }): Promise<UserRecord>;
   getUserById(id: string): Promise<UserRecord | null>;
   getUserByEmail(email: string): Promise<UserRecord | null>;

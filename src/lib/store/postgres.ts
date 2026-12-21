@@ -1,3 +1,4 @@
+import { pageSize, type AccountQuery, type AccountRow } from "../operator";
 import type {
   Acquisition,
   AnalyticsEventName,
@@ -357,6 +358,33 @@ export class PostgresStore implements Store {
       ? await this.all(`select ${LEAD_COLUMNS} from leads where kind = $1 order by seq desc limit $2`, [options.kind, options.limit])
       : await this.all(`select ${LEAD_COLUMNS} from leads order by seq desc limit $1`, [options.limit]);
     return rows.map(toLead);
+  }
+
+  async countRegistrations(since: string, until: string): Promise<number> {
+    const row = await this.one("select count(*) as n from users where deleted_at is null and created_at >= $1 and created_at < $2", [since, until]);
+    return Number(row?.n);
+  }
+
+  async accountPage({ offset, status }: AccountQuery): Promise<AccountRow[]> {
+    // Project only a timestamp from the retained run log, only for this page.
+    const rows = await this.all(`with page as materialized (
+      select u.id, u.email, u.created_at, s.plan, s.status, s.updated_at
+      from users u left join subscriptions s on s.user_id = u.id
+      where u.deleted_at is null and ($1::text is null or s.status = $1)
+      order by u.created_at desc, u.id desc limit $2 offset $3
+    )
+    select p.email, p.created_at, p.plan, p.status, p.updated_at,
+      (select max(r->>'finished_at') from cache c,
+        lateral jsonb_array_elements(case when jsonb_typeof(c.output)='array' then c.output else '[]'::jsonb end) r
+        where c.key = 'runs:v1:' || p.id::text and c.tool = 'runs' and c.expires_at > now()
+          and r->'evidence_reported' = 'true'::jsonb and r->>'outcome' = 'done'
+          and r->>'finished_at' like '____-__-__T%Z') as evidence
+    from page p order by p.created_at desc, p.id desc`, [status ?? null, pageSize + 1, offset]);
+    return rows.map(r => ({
+      email: String(r.email), created_at: iso(r.created_at),
+      subscription: r.status ? { plan: String(r.plan), status: String(r.status), updated_at: iso(r.updated_at) } : null,
+      evidence: r.evidence && Number.isFinite(Date.parse(String(r.evidence))) ? iso(r.evidence) : null,
+    }));
   }
 
   async countLeads(): Promise<Record<LeadKind, number>> {

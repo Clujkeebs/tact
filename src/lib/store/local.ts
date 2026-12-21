@@ -1,3 +1,4 @@
+import { pageSize, type AccountQuery, type AccountRow } from "../operator";
 import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -384,6 +385,22 @@ export class LocalStore implements Store {
         .slice(0, options.limit)
         .map(({ row }) => ({ ...row })),
     );
+  }
+
+  async countRegistrations(since: string, until: string): Promise<number> {
+    return this.read(() => this.db.users.filter(u => !u.deleted_at && u.created_at >= since && u.created_at < until).length);
+  }
+
+  async accountPage({ offset, status }: AccountQuery): Promise<AccountRow[]> {
+    return this.read(() => {
+      const plans = new Map(this.db.subscriptions.map(s => [s.user_id, s]));
+      return this.db.users.filter(u => !u.deleted_at && (!status || plans.get(u.id)?.status === status))
+        .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
+        .slice(offset, offset + pageSize + 1).map(({ id, email, created_at }) => {
+          const s = plans.get(id);
+          return { email, created_at, subscription: s ? { plan: s.plan, status: s.status, updated_at: s.updated_at } : null };
+        });
+    });
   }
 
   async countLeads(): Promise<Record<LeadKind, number>> {
