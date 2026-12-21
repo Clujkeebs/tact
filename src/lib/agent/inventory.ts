@@ -79,7 +79,9 @@ export const DEFAULT_CLIENT = "default";
 const cut = (max: number) => z.string().overwrite((value) => cutText(cleanText(value), max).trim()).max(max);
 const listed = z.object({ name: cut(80).min(1), description: cut(240).optional() });
 
+export const Portable = z.strictObject({ action: z.enum(["status", "read_public_head"]) });
 export const SetupInput = z.object({
+  portable: Portable.optional().describe("Standalone status or read_public_head for one previously approved public GitHub branch. No host plugins transfer."),
   migration: MigrationPreview.optional().describe("Standalone Claude Code to Codex preview. Use only numbered project metadata in order. Compare the destination first. No text, files, credentials or commands."),
   team: TeamPreview.optional().describe("Standalone preview. Use aliases and private evidence IDs only. Include prior reports for this job. Never send raw feedback."),
   client: clientSchema

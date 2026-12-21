@@ -1,3 +1,5 @@
+import { broker } from "../src/lib/portable/broker";
+import { vi } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -1435,4 +1437,92 @@ it("keeps non-render requests out of automatic motion and honors explicit delive
     } });
     expect(explicit.body.delivery.motion).toBe("spatial");
   } finally { await mine.close(); }
+});
+
+it("shares one opt-in public branch across full and lean clients, never sharing provider sessions", async () => {
+  const store = await freshStore();
+  const a = await connect(store, { lean: false });
+  const b = await connect(store, { userId: a.userId, lean: true });
+  const other = await connect(store, { lean: true });
+  const service = broker(store, a.userId, "https://tact.dev");
+  const consent = { repo: "demo/sample", branch: "main", consent: "public_head" };
+  const read = { portable: { action: "read_public_head" } };
+  const sha = "a".repeat(40);
+  let owner = "";
+  let reads = 0;
+  let scope = "";
+  let session = 0;
+  let wrong = false;
+  const mock = vi.fn(async (url: string, options: RequestInit) => {
+    expect(url.startsWith("https://backend.composio.dev/api/v3.1/")).toBe(true);
+    expect(options.redirect).toBe("error");
+    if (options.method === "DELETE") return new Response(null, { status: 204 });
+    const data = JSON.parse(String(options.body));
+    if (url.endsWith("/session")) {
+      if (!owner) owner = data.user_id;
+      expect(data.user_id).toBe(owner);
+      if (data.proxy_execute.enable) expect(data.connected_accounts).toEqual({ github: ["ca_private"] });
+      return Response.json({ session_id: "session_" + ++session });
+    }
+    if (url.endsWith("/link")) return Response.json({ connected_account_id: "ca_private", redirect_url: "https://connect.composio.dev/link/fixture" });
+    if (url.endsWith("/complete_auth")) {
+      expect(data.user_id).toBe(owner);
+      return Response.json({ toolkit_slug: "github", connected_account_id: wrong ? "ca_wrong" : "ca_private" });
+    }
+    expect(url.endsWith("/proxy_execute")).toBe(true);
+    expect(data.method).toBe("GET");
+    const ok = { status: 200, result_type: "completed", headers: { "X-OAuth-Scopes": scope } };
+    if (data.endpoint === "/rate_limit") return Response.json(ok);
+    expect(data.endpoint).toBe("/repos/demo/sample/git/ref/heads/main");
+    reads++;
+    return Response.json({ ...ok, data: { url: "https://api.github.com/repos/demo/sample/git/refs/heads/main",
+      ref: "refs/heads/main", object: { type: "commit", sha } } });
+  });
+  try {
+    vi.stubGlobal("fetch", mock);
+    vi.stubEnv("COMPOSIO_API_KEY", "");
+    expect((await a.call("setup", { portable: { action: "status" } })).body.status).toBe("disabled");
+    await expect(service.begin(consent)).rejects.toThrow();
+    expect(mock).not.toHaveBeenCalled();
+    vi.stubEnv("COMPOSIO_API_KEY", "synthetic-only");
+    vi.stubEnv("COMPOSIO_PUBLIC_GITHUB_CONFIG", "");
+    expect((await service.status()).status).toBe("disabled");
+    vi.stubEnv("COMPOSIO_PUBLIC_GITHUB_CONFIG", "ac_fixture");
+    expect((await a.call("setup", read)).body.status).toBe("authorization_required");
+    await expect(service.begin({ ...consent, repo: "../bad" })).rejects.toThrow();
+    await expect(service.begin({ ...consent, consent: undefined })).rejects.toThrow();
+    const link = await service.begin(consent);
+    await expect(service.complete("fixture", "wrong-browser")).rejects.toThrow();
+    wrong = true;
+    await expect(service.complete("fixture", link.id)).rejects.toThrow();
+    wrong = false;
+    await service.complete("fixture", link.id);
+    await expect(service.complete("fixture", link.id)).rejects.toThrow();
+    for (const host of [a, b]) {
+      const result = await host.call("setup", read);
+      expect(result.body).toMatchObject({ status: "observed", sha, repo: "demo/sample" });
+      expect(result.text).not.toMatch(/ca_private|session_|synthetic-only|X-OAuth/);
+    }
+    expect(reads).toBe(3);
+    expect((await other.call("setup", read)).body.status).toBe("authorization_required");
+    expect((await broker(store, a.userId, "https://other.test").call("read_public_head")).status).toBe("authorization_required");
+    expect((await b.call("setup", { portable: { ...read.portable, endpoint: "/other" } })).isError).toBe(true);
+    scope = "repo";
+    expect((await b.call("setup", read)).body.status).toBe("unverified");
+    expect(reads).toBe(3);
+    expect(await service.revoke()).toBe("removed");
+    expect((await a.call("setup", read)).body.status).toBe("authorization_required");
+    scope = "";
+    const again = await service.begin(consent);
+    await service.complete("second-fixture", again.id);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 86401000);
+    expect((await service.call("read_public_head")).status).toBe("authorization_required");
+    clock.mockRestore();
+  } finally {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    await Promise.all([a.close(), b.close(), other.close()]);
+  }
 });
