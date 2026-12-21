@@ -59,7 +59,9 @@ function emptyFunctions(): typeof REAL_CONTRACT {
 
 function aliasDuplicateFunction(): typeof REAL_CONTRACT {
   const contract = clone();
-  contract.functions.push({ ...contract.functions[1], args: ["uuid", "integer"] });
+  const checkout = contract.functions.find(fn => fn.name === "claim_checkout_lock");
+  if (!checkout) throw new Error("Missing claim_checkout_lock fixture");
+  contract.functions.push({ ...checkout, args: ["uuid", "integer"] });
   return contract;
 }
 
@@ -80,7 +82,7 @@ const MALFORMED: MalformedCase[] = [
   { name: "empty functions array", expected: "`functions` must not be empty", manifest: emptyFunctions() },
   {
     name: "alias-equivalent duplicate function",
-    expected: "functions[3] duplicates claim_checkout_lock(uuid, integer)",
+    expected: `functions[${REAL_CONTRACT.functions.length}] duplicates claim_checkout_lock(uuid, integer)`,
     manifest: aliasDuplicateFunction(),
   },
 ];
