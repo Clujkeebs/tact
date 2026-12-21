@@ -117,22 +117,25 @@ describe("activation snippets", () => {
     expect(StartInput.safeParse(sent.params.arguments).success).toBe(true);
   });
 
-  it("injects a new key into every snippet that takes one and drops both placeholders", () => {
+  it("injects a new key into header examples and drops both placeholders", () => {
     const key = "tct_live_abc123_DEF456";
     const snippets = build(key);
 
     expect(snippets.includesKey).toBe(true);
-    for (const value of [snippets.claudeCodeKey, snippets.mcpJson, snippets.codexToml, snippets.curl]) {
+    for (const value of [snippets.claudeCodeKey, snippets.mcpJson, snippets.curl]) {
       expect(value).toContain(key);
       expect(value).not.toContain(ACTIVATION_KEY_ENV);
       expect(value).not.toContain(ACTIVATION_KEY_PLACEHOLDER);
     }
-    // Codex cannot read an environment variable that was never exported, so a
-    // key made on the page is written as a static header.
-    expect(snippets.codexToml).toContain(`http_headers = { "Authorization" = "Bearer ${key}" }`);
-    expect(snippets.codexToml).not.toContain("bearer_token_env_var");
     // JSON-RPC carries no auth header; the client config does.
     expect(snippets.jsonRpc).not.toContain(key);
+  });
+
+  it("keeps Codex sign-in and fallback config key-free even after key creation", () => {
+    for (const snippets of [build(), build("tct_live_abc123_DEF456")]) {
+      expect(snippets.codexCli).toBe("codex mcp add tact --url https://tact.example/mcp");
+      expect(snippets.codexToml).toBe(build().codexToml);
+    }
   });
 
   it("treats a blank key as no key rather than injecting an empty bearer token", () => {

@@ -76,7 +76,8 @@ export interface ActivationSnippets {
   claudeCodeKey: string;
   /** Grok Build and any client that reads an `mcpServers` JSON file. */
   mcpJson: string;
-  /** Codex: its `config.toml` table. */
+  /** Codex CLI sign-in and the optional environment-based fallback. */
+  codexCli: string;
   codexToml: string;
   /** Freebuff (Codebuff): `~/.agents/mcp.json`, a remote server needs `type: "http"`. */
   freebuffJson: string;
@@ -143,12 +144,12 @@ export function buildActivationSnippets(input: ActivationSnippetInput): Activati
   );
   const freebuffRules = `${TACT_IS} Use it on every task: call tact__start first with only shareable task details, follow what it returns, and call tact__finish when the task is done, stopped or failed.`;
 
-  // Codex reads the token from an environment variable by name. A key created
-  // on this page is written as a static header instead, so the copy works as pasted.
+  // Even after key creation, keep the secret out of Codex's config file.
+  const codexCli = `codex mcp add tact --url ${mcpUrl}`;
   const codexToml = [
     "[mcp_servers.tact]",
     `url = "${mcpUrl}"`,
-    key ? `http_headers = { "Authorization" = "Bearer ${key}" }` : `bearer_token_env_var = "${ACTIVATION_KEY_ENV.slice(1)}"`,
+    `bearer_token_env_var = "${ACTIVATION_KEY_ENV.slice(1)}"`,
   ].join("\n");
 
   const call = {
@@ -176,6 +177,7 @@ export function buildActivationSnippets(input: ActivationSnippetInput): Activati
     claudeCode,
     claudeCodeKey,
     mcpJson,
+    codexCli,
     codexToml,
     freebuffJson,
     freebuffRules,

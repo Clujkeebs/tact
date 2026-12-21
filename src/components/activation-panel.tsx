@@ -236,8 +236,8 @@ export function ActivationPanel({
           </div>
           <div className="mt-4 sm:pl-9">
             <p className="mb-3 max-w-2xl text-sm leading-relaxed text-muted">
-              Claude Code and Claude sign in with this account and need no key. Grok Build (the app that was Cursor
-              until 30 November 2026), Freebuff, Codex and raw requests send an API key.
+              Claude, Claude Code and the Codex CLI can sign in without an API key. Grok Build (the app that was Cursor
+              until 30 November 2026), Freebuff and raw requests use a key. Codex also accepts a key as a fallback.
             </p>
             <InstallTabs snippets={snippets} onNeedKey={showKey} />
             <details

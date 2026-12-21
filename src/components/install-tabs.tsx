@@ -19,13 +19,14 @@ export interface InstallSnippets {
   claudeCodePlugin: string;
   claudeCode: string;
   mcpJson: string;
+  codexCli: string;
   codexToml: string;
   freebuffJson: string;
   freebuffRules: string;
   curl: string;
 }
 
-const TABS = ["Claude app", "Claude Code", "Grok Build", "Freebuff", "Codex and others", "curl"] as const;
+const TABS = ["Claude app", "Claude Code", "Codex", "Grok Build", "Freebuff", "Other clients", "curl"] as const;
 type Tab = (typeof TABS)[number];
 
 interface Block {
@@ -46,10 +47,8 @@ function Mono({ children, className = "" }: { children: ReactNode; className?: s
 const CODE = "font-mono text-[12px] leading-relaxed text-ink/85";
 
 /**
- * How to connect each client, keyless first. Claude Code and Claude sign in
- * through the server's OAuth flow and need no key; Grok Build, Codex and a raw
- * request send an API key. The snippets are built once in `lib/activation`, so
- * this component holds the instructions around them and no second copy of a URL.
+ * Show sign-in first where supported. The snippets are built once in
+ * lib/activation so this component does not copy endpoint URLs.
  */
 export function InstallTabs({
   snippets,
@@ -128,6 +127,30 @@ export function InstallTabs({
         ),
       },
     ],
+    Codex: [
+      {
+        label: "Sign in with the Codex CLI",
+        code: snippets.codexCli,
+        note: (
+          <>
+            Run this in a terminal. If sign-in does not start, run <Mono>codex mcp login tact</Mono>.
+            Open the link from Codex, sign in to Tact and choose Allow access. Run <Mono>codex mcp list</Mono>{" "}
+            and check that tact shows OAuth. Start a new Codex session and ask it to call Tact start on your first task.
+          </>
+        ),
+      },
+      {
+        label: "Alternative: use an API key",
+        code: snippets.codexToml,
+        note: (
+          <>
+            Add or replace the <Mono>[mcp_servers.tact]</Mono> section in <Mono>~/.codex/config.toml</Mono>.
+            Set <Mono>{keyVariable}</Mono> to {keyLink} in the environment that launches Codex, then restart Codex.
+            Keep the key out of the file.
+          </>
+        ),
+      },
+    ],
     "Grok Build": [
       {
         label: "Config file, with your API key",
@@ -171,21 +194,7 @@ export function InstallTabs({
         ),
       },
     ],
-    "Codex and others": [
-      {
-        label: "Codex config, with your API key",
-        code: snippets.codexToml,
-        note: snippets.includesKey ? (
-          <>
-            Add it to <Mono>~/.codex/config.toml</Mono>. The key you just created is already in the header.
-          </>
-        ) : (
-          <>
-            Add it to <Mono>~/.codex/config.toml</Mono>, then export <Mono>{keyVariable}</Mono> with {keyLink} in the
-            shell that starts Codex.
-          </>
-        ),
-      },
+    "Other clients": [
       {
         label: "Any other MCP client",
         code: snippets.mcpJson,

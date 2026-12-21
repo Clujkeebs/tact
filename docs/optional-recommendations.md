@@ -1,0 +1,25 @@
+# Optional open-source tools by task
+
+Choose only the tasks you need. The offline [lookup](../src/lib/agent/optional-recommendations.ts)
+accepts one task or an ordered list of exact task names. It returns up to three
+distinct links in priority order and none for unrelated work. No account,
+installation, execution, data transfer or tracking is involved in the lookup.
+Some tools are already development dependencies. These references change no dependencies.
+
+| Task | Source and license at the reviewed revision | When to use it |
+| --- | --- | --- |
+| `mobile-layout` / `browser-flow` | [Playwright](https://github.com/microsoft/playwright/blob/be480cb5adbb37990e8c7042025ae2dedfdc330a/README.md) · [Apache-2.0](https://github.com/microsoft/playwright/blob/be480cb5adbb37990e8c7042025ae2dedfdc330a/LICENSE) | Compare the real page at phone and desktop widths and exercise the primary action in a safe test environment. Local browser availability and browser binary redistribution terms require separate review. |
+| `accessibility` | [axe-core](https://github.com/dequelabs/axe-core/blob/a2d21d2becd4d3c6fe391b5b54f48b71119e744d/README.md) · [MPL-2.0](https://github.com/dequelabs/axe-core/blob/a2d21d2becd4d3c6fe391b5b54f48b71119e744d/LICENSE) | Find automatically detectable accessibility issues in rendered HTML. Check keyboard use and reading order manually too. Automated coverage is incomplete. Review any redistribution or modification separately. |
+| `diagram` | [Mermaid](https://github.com/mermaid-js/mermaid/blob/238386f47faf188f62b56c9808d8cd8a3aa6f7de/README.md) · [MIT](https://github.com/mermaid-js/mermaid/blob/238386f47faf188f62b56c9808d8cd8a3aa6f7de/LICENSE) | Describe a process as a text flowchart with a plain-language explanation. Renderer compatibility varies. Do not bundle a renderer or paste private text into a hosted editor. |
+| `chart` | [Vega-Lite](https://github.com/vega/vega-lite/blob/9883c7756bc0c446325d2f81c4427a06fd25f39f/README.md) · [BSD-3-Clause](https://github.com/vega/vega-lite/blob/9883c7756bc0c446325d2f81c4427a06fd25f39f/LICENSE) | Draft a chart specification with explicit fields, units and a readable takeaway. Check scale and missing values manually. Avoid remote data references. |
+| `document-conversion` | [Pandoc](https://github.com/jgm/pandoc/blob/79c267434a0b18ce16c5b232712f8c2fe34ad13a/README.md) · [GPL-2.0-or-later](https://github.com/jgm/pandoc/blob/79c267434a0b18ce16c5b232712f8c2fe34ad13a/COPYING.md) | Consult the standalone CLI for converting a document between formats. Check formatting on a local copy. No vendoring, filters or bundled binaries. |
+| `data-cleanup` | [OpenRefine](https://github.com/OpenRefine/OpenRefine/blob/6b9044f2e86eb3f778728269b09336fb9e37a97c/README.md) · [BSD-3-Clause](https://github.com/OpenRefine/OpenRefine/blob/6b9044f2e86eb3f778728269b09336fb9e37a97c/LICENSE.txt) | Review inconsistent labels and duplicates on a local working copy. Review proposed merges manually. No uploads or remote reconciliation. |
+
+Pandoc's README states version 2 or greater alongside the GPL v2 text.
+License labels describe upstream source at the pinned revision. Check assets,
+dependencies and distribution rights separately before any integration.
+
+For maintenance, verify each repository, README and license at the exact
+commit. Update the [manifest](../src/data/optional-recommendations.json),
+date, limitations and links together. Recheck before release and omit
+unverified entries.

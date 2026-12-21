@@ -37,6 +37,34 @@ describe("dashboard work focus", () => {
     expect(html).not.toContain("No finish recorded");
   });
 
+  it("drops superseded instructions without hiding newer work or another project", () => {
+    const old = "2026-12-19T12:00:00Z";
+    const runs = [
+      make("sent", { goal: "Send notice", finished_at: date, outcome: "done" }),
+      make("waiting", {
+        goal: "Check delivery", finished_at: date, outcome: "partial",
+        remaining: ["Wait for provider receipt"],
+      }),
+      make("draft", {
+        goal: " SEND   notice ", started_at: old, finished_at: old, outcome: "partial",
+        remaining: ["Send the notice now"],
+      }),
+      make("open", { goal: "Send notice", started_at: old }),
+      make("enabled", {
+        goal: "Check delivery", started_at: old, finished_at: old, outcome: "done",
+        evidence_reported: true, summary: "Action enabled",
+      }),
+      make("other", { goal: "Send notice", scope: "another", started_at: old }),
+    ];
+    const view = runFocusView(runs, "unfinished", undefined);
+    expect(view.rows.map(({ id }) => id)).toEqual(["waiting", "other"]);
+    expect(view.counts).toEqual({ unfinished: 2, done: 2 });
+    const html = renderToStaticMarkup(createElement(DashboardWorkFocus, { runs }));
+    expect(html).toContain("Wait for provider receipt");
+    expect(html).not.toContain("Send the notice now");
+    expect(runFocusView(runs, "done", undefined).rows.map(({ id }) => id)).toEqual(["sent", "enabled"]);
+  });
+
   it("handles invalid, duplicate or obsolete query values", () => {
     const runs = [make("open"), closed("done", "done")];
     expect(runFocusView(runs, ["done", "unfinished"], "999")).toMatchObject({ filter: "unfinished", page: 1 });
