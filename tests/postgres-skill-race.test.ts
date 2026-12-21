@@ -7,7 +7,7 @@ import { Client as Database } from "pg";
 import { expect, it } from "vitest";
 import { applyMigrations, MIGRATIONS_DIR } from "../scripts/db-migrate.mjs";
 import { PostgresStore } from "../src/lib/store/postgres";
-import { listUserSkills, saveSkill } from "../src/lib/agent/user-skills";
+import { clearUserSkills, listUserSkills, saveSkill } from "../src/lib/agent/user-skills";
 
 const socket = process.env.TACT_SKILL_TEST_SOCKET;
 const options = { appUrl: "https://tact.test" };
@@ -64,6 +64,34 @@ it.skipIf(!socket)("retains both independent PostgreSQL saves", async () => {
     await first.query(readFileSync(MIGRATIONS_DIR + "/" + migration, "utf8"));
     expect(await original()).toEqual(before);
 
+    const activate = readFileSync("scripts/activate-saved-skill-fence.sql", "utf8");
+    const prepare = readFileSync(MIGRATIONS_DIR + "/0016_saved_skill_fence.sql", "utf8");
+    const rejected = { code: "40001" };
+    // Preparation is inert for old binaries, but prevents early CAS writes.
+    await legacyWrite([legacy]);
+    await expect(saveSkill(b, user, "pro", skill("Premature"), options)).rejects.toMatchObject({ code: "55000" });
+    expect(await listUserSkills(b, user)).toEqual([legacy]);
+
+    // A legacy cache read increments hits and holds a write lock until commit.
+    // A busy cutover must time out atomically, never strand a half-switched guard.
+    await first.query("begin");
+    const previous = await a.cacheGet(key);
+    await expect(second.query(activate)).rejects.toMatchObject({ code: "55P03" });
+    await second.query("rollback");
+    await first.query("commit");
+    await legacyWrite([legacy]);
+    await second.query(activate.replace("commit;", "rollback;"));
+    await legacyWrite([legacy]);
+    await second.query(activate);
+    await second.query(activate);
+    await second.query("begin; " + prepare + " commit;");
+    await expect(legacyWrite([])).rejects.toMatchObject(rejected);
+    await expect(a.cacheSet({ key: "uskill:v1:" + randomUUID(), tool: "user_skills", output: [], ttlSeconds: 60 }))
+      .rejects.toMatchObject(rejected);
+    await a.cacheSet({ key: "other:" + user, tool: "example", output: [], ttlSeconds: 60 });
+    await b.cacheSet({ key: "other:" + user, tool: "example", output: [1], ttlSeconds: 60 });
+    expect((await a.cacheGet("other:" + user))?.output).toEqual([1]);
+
     expect(await collide(a, b, user)).toBe(3);
     expect((await listUserSkills(a, user)).map(s => s.title).sort()).toEqual(["Existing example", "Review captions", "Review contrast"]);
     const outsider = randomUUID();
@@ -93,22 +121,24 @@ it.skipIf(!socket)("retains both independent PostgreSQL saves", async () => {
     expect(await a.compareAndSetSkills(user, current, [], 3600)).toBe(false); // same body, stale revision
     expect(await listUserSkills(a, user)).toHaveLength(4);
 
-    // A stale legacy writer can still overwrite the new document. This is the
-    // release blocker until unversioned writers have drained.
+    // An old process resumes its pre-cutover snapshot after a new commit.
+    // A rolled-back binary can read, but neither upsert nor clear the array.
     const stale = await listUserSkills(a, user);
     await saveSkill(b, user, "pro", skill("Newer edit"), options);
-    expect(await listUserSkills(b, user)).toHaveLength(5);
-    await legacyWrite(stale);
-    expect(await listUserSkills(b, user)).toHaveLength(4);
-
-    // In this disposable database, rehearse reverting the schema after draining.
     const retained = await original();
-    await first.query("begin");
-    try {
-      await first.query("alter table public.cache drop column skill_revision");
-      expect(await original()).toEqual(retained);
-    } finally { await first.query("rollback"); }
-    expect(await listUserSkills(b, user)).toHaveLength(4);
+    expect(retained.output).toHaveLength(5);
+    await expect(legacyWrite(previous!.output as unknown[])).rejects.toMatchObject(rejected);
+    await expect(legacyWrite(stale)).rejects.toMatchObject(rejected);
+    await expect(legacyWrite([])).rejects.toMatchObject(rejected);
+    await expect(first.query("update cache set output='[]' where key=$1", [key])).rejects.toMatchObject(rejected);
+    expect(await original()).toEqual(retained);
+    expect(await listUserSkills(a, user)).toHaveLength(5);
+    expect(await clearUserSkills(b, outsider)).toBe(2);
+    expect(await listUserSkills(a, outsider)).toEqual([]);
+    await expect(b.cacheSet({ key: "uskill:v1:" + outsider, tool: "user_skills", output: stale, ttlSeconds: 60 }))
+      .rejects.toMatchObject(rejected);
+    expect(await listUserSkills(a, outsider)).toEqual([]);
+    expect(await original()).toEqual(retained);
   } finally {
     await Promise.all([first.end(), second.end()]);
   }
