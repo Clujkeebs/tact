@@ -176,7 +176,23 @@ test("GitHub connection is protected and stays disabled without provider setup",
   await page.goto("/dashboard/connections");
   await expect(page).toHaveURL(/\/login\?next=/);
   await signIn(page, `connections-${Date.now()}@example.com`);
+  await page.setViewportSize({ width: 820, height: 1180 });
   await page.getByRole("link", { name: /GitHub branch check/ }).click();
+  await expect(page.getByRole("heading", { name: "Connections", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "GitHub · Public branch" }).click();
+  await expect(page.getByText("Who can use it")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Test public branch" })).toHaveCount(0);
+  const attempt = await page.request.post(path, { headers: { origin: ORIGIN }, form: { test: "public_head" } });
+  expect(await attempt.json()).toEqual({ status: "disabled" });
+  expect(attempt.headers()["cache-control"]).toContain("no-store");
+  const help = page.locator("summary").filter({ hasText: "doesn’t support MCP" });
+  await help.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(/That app cannot use this connection/)).toBeVisible();
+  for (const [width, height] of [[375, 812], [820, 1180], [1180, 820], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
   await expect(page.getByRole("heading", { name: "Disabled on this deployment" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Continue to GitHub/ })).toHaveCount(0);
   expect((await page.request.post(path, { headers: { origin: "https://other.test" }, form: { revoke: "yes" } })).status()).toBe(403);
