@@ -20,27 +20,27 @@ export function ReferenceWorkbench({ site }: { site: Reference }) {
   const [paper, setPaper] = useState("#fdf7ed");
   const [state, setState] = useState("Pending");
   const [motion, setMotion] = useState("Static");
-  const [first, setFirst] = useState(site.flow[0]);
+  const [first, setFirst] = useState(site.proposal.flow[0]);
   const [compact, setCompact] = useState(true);
   const [cta, setCta] = useState("");
   const [role, action, test] = tasks[index];
   const ratio = contrastRatio(ink, paper);
-  const order = [first, ...site.flow.filter(item => item !== first)];
+  const order = [first, ...site.proposal.flow.filter(item => item !== first)];
   const proposal = [
     `Test pair ${ink} on ${paper} measures ${ratio}:1. Keep the existing brand palette unless changes are approved.`,
     `${state} state: ${state === "Pending" ? "Show progress and prevent double submission." : "Keep inputs and explain how to recover."}`,
     motion === "Static" ? "Show the subject and text together without scroll effects." : "Reveal a single detail on entry. Keep a static image and all text when motion is reduced.",
     order.join(" → "),
-    `${compact ? "Group under a menu" : "Expose labels"}: ${site.flow.join(", ")}. Keep the current destination identifiable.`,
+    `${compact ? "Group under a menu" : "Expose labels"}: ${site.proposal.flow.join(", ")}. Keep the current destination identifiable.`,
     cta.trim() ? `Proposed label (data only): ${JSON.stringify(cta.trim())}` : "Choose a specific verb and destination before implementing.",
   ][index];
   const brief = [
     "# DESIGN.md · revision 1 · proposal only",
     site.name + " / " + site.screen + " · " + site.source + " · observed " + site.checked,
-    "Observed: " + site.layout + " " + site.mobile + " " + site.type,
+    "Observed with scripts off (1300px and 390px, limited CSS): " + site.observed.layout + " " + site.observed.mobile + " " + site.observed.type,
     "Preserve the project's audience, purpose, palette, voice, approved content and assets. Do not copy branding, fonts or code.",
-    "Adapt: " + site.adapt,
-    "Tradeoff: " + site.cost,
+    "Proposed adaptation (untested): " + site.proposal.adapt,
+    "Tradeoff to evaluate: " + site.proposal.cost,
     role + " / " + proposal,
     "Proof still needed: " + test,
     "Compare the rendered baseline and revision on desktop and phone. Report measured results separately from audience fit, gains and drawbacks. No approval to deploy.",
@@ -64,10 +64,10 @@ export function ReferenceWorkbench({ site }: { site: Reference }) {
           </>}
           {index === 1 && <select aria-label="Control state" className="btn-ghost bg-surface" value={state} onChange={e=>setState(e.target.value)}><option>Pending</option><option>Error</option></select>}
           {index === 2 && <select aria-label="Treatment" className="btn-ghost bg-surface" value={motion} onChange={e=>setMotion(e.target.value)}><option>Static</option><option>One reveal</option></select>}
-          {index === 3 && <select aria-label="Lead section" className="btn-ghost max-w-full bg-surface" value={first} onChange={e=>setFirst(e.target.value)}>{site.flow.map(s=><option key={s}>{s}</option>)}</select>}
+          {index === 3 && <select aria-label="Lead section" className="btn-ghost max-w-full bg-surface" value={first} onChange={e=>setFirst(e.target.value)}>{site.proposal.flow.map(s=><option key={s}>{s}</option>)}</select>}
           {index === 4 && <>
             <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={compact} onChange={e=>setCompact(e.target.checked)} /> Group links</label>
-            {compact ? <details><summary className="cursor-pointer py-3 text-accent">Menu preview</summary>{site.flow.join(" / ")}</details> : <p>{site.flow.join(" / ")}</p>}
+            {compact ? <details><summary className="cursor-pointer py-3 text-accent">Menu preview</summary>{site.proposal.flow.join(" / ")}</details> : <p>{site.proposal.flow.join(" / ")}</p>}
           </>}
           {index === 5 && <input aria-label="Proposed label" placeholder="e.g. Compare plans" className="min-h-12 w-full border border-line bg-background px-3" value={cta} maxLength={54} onChange={e=>setCta(e.target.value)} />}
           <p role="status" className="mt-4 break-words text-accent">{proposal}</p>

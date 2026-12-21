@@ -1,18 +1,18 @@
 import { expect, it } from "vitest";
-import { sites, reviewSites } from "../src/lib/design-references";
+import { sites, reviewSites, checkBatch } from "../src/lib/design-references";
 import sitemap from "../src/app/sitemap";
 import { GET as retired } from "../src/app/api/v1/templates/route";
 
 it("counts canonical sites once, excludes copies, unreviewed rights and asset payloads", () => {
   const first = sites[0];
-  expect(sites.length).toBeGreaterThanOrEqual(8);
-  expect(new Set(sites.map(site=>site.industry)).size).toBeGreaterThanOrEqual(6);
+  expect(sites.length).toBeGreaterThanOrEqual(14);
+  expect(new Set(sites.map(site=>site.industry)).size).toBeGreaterThanOrEqual(10);
   expect(() => reviewSites([first, {...sites[1], source:"https://apple.com/another-launch"}])).toThrow();
   expect(() => reviewSites([first, {...sites[1], canonical:"news.apple.com", source:"https://news.apple.com/"}])).toThrow();
   expect(() => reviewSites([{ ...first, source: "http://example.test/" }])).toThrow();
   expect(() => reviewSites([{ ...first, rights: "unknown" }])).toThrow();
   expect(() => reviewSites([{ ...first, screenshot: "example.png" }])).toThrow();
-  expect(() => reviewSites([first, {...sites[1], adapt:first.adapt}])).toThrow();
+  expect(() => reviewSites([first, {...sites[1], proposal:{...sites[1].proposal,adapt:first.proposal.adapt}}])).toThrow();
 });
 
 it("indexes reviewed sources only and retires generated API listings", async () => {
@@ -22,4 +22,42 @@ it("indexes reviewed sources only and retires generated API listings", async () 
   for (const s of sites) expect(urls).toContain("/references/" + s.slug);
   expect(retired().status).toBe(410);
   expect(await retired().json()).not.toHaveProperty("templates");
+});
+
+it("requires dated evidence, original graphics and a specific editorial proposal", () => {
+  const [first, next] = sites;
+  for (const change of [
+    { checked:"9999-01-01" }, { checked:"2026-02-30" },
+    { evidence:{...first.evidence,externalAssets:"photograph"} },
+    { evidence:{...first.evidence,widths:[1300,1300]} },
+    { observed:{...first.observed,mobile:"TBD"} },
+    { proposal:{...first.proposal,flow:["News","News","More"]} },
+    { source:"https://apple.com.evil.org/" }, { source:"https://www.apple.com/?tracking=1" },
+  ]) expect(() => reviewSites([{...first,...change}])).toThrow();
+  expect(() => reviewSites([first,{...next,name:"A p p l e!"}])).toThrow(/Duplicate/);
+  expect(() => reviewSites([first,{...next,aliases:["apple.com"]}])).toThrow(/Duplicate/);
+  expect(() => reviewSites([first,{...next,observed:{...next.observed,mobile:first.observed.mobile.toUpperCase()}}])).toThrow(/Duplicate/);
+});
+
+it("preflights a JSON batch without publishing or treating variants as additional sites", () => {
+  const count = sites.length;
+  const candidate = {
+    ...sites[0], canonical:"fixture.org", source:"https://fixture.org/", slug:"test-only", name:"Synthetic intake fixture",
+    observed: {
+      layout:"Three training panels below a local exercise selector share one heading.",
+      mobile:"The exercise selector moves above the title on the training screen.",
+      type:"The fixture uses a system font at sixteen pixels in the heading.",
+    },
+    proposal: {
+      adapt:"Use an explicit reset action to clear only the currently displayed exercise.",
+      cost:"An extra control adds visual weight. Test whether learners can find the reset.",
+      flow:["Select exercise","Open panel","Reset"],
+    },
+  };
+  expect(checkBatch([candidate])).toEqual({published:count,candidates:1,ifApproved:count+1});
+  expect(() => checkBatch([candidate,candidate])).toThrow(/Duplicate/);
+  expect(() => checkBatch([sites[0]])).toThrow(/Duplicate/);
+  expect(() => checkBatch(Array(26).fill(candidate))).toThrow(/25/);
+  expect(() => checkBatch([])).toThrow();
+  expect(sites.length).toBe(count);
 });

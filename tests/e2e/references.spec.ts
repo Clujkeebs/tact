@@ -64,3 +64,26 @@ test("reference suggestions open a blank public proposal without forwarding sear
   await link.click();
   await expect.poll(()=>outbound).toEqual(["GET|https://github.com/Clujkeebs/tact/issues/new?template=reference.yml||"]);
 });
+
+test("source evidence stays separate from proposals across search and direct visits", async ({page,context,baseURL}) => {
+  await context.addCookies([{name:"tact_analytics_consent", value:"denied", url:baseURL!}]);
+  for (const [width,height] of [[375,812],[820,1180]]) {
+    await page.setViewportSize({width,height});
+    await page.goto("/references");
+    const all = await page.locator('main a[href^="/references/"]').count();
+    expect(all).toBeGreaterThanOrEqual(14);
+    await page.getByRole("search").getByRole("textbox").fill("metmuseum.org");
+    await page.getByRole("button", {name:"Filter",exact:true}).click();
+    await expect(page.getByRole("status").filter({hasText:"Showing 1 of"})).toBeVisible();
+    await page.getByRole("link",{name:/Metropolitan Museum/}).click();
+    await expect(page).toHaveURL(/references\/met$/);
+    await expect(page.getByRole("link",{name:/Open original/})).toHaveAttribute("href","https://www.metmuseum.org/");
+    await expect(page.getByText("Editorial proposal · untested")).toBeVisible();
+    await expect(page.locator("main pre")).toContainText("Proposed adaptation (untested)");
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await page.goto("/references/python");
+    await expect(page.getByRole("heading",{name:"Python",exact:true})).toBeVisible();
+    await expect(page.locator("main pre")).toContainText("Observed with scripts off");
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  }
+});

@@ -15,9 +15,11 @@ export default async function References({ searchParams }: { searchParams: Promi
   const industries = [...new Set(sites.map(site => site.industry))].sort();
   const industry = industries.includes(params.industry ?? "") ? params.industry! : "";
   const matches = sites.filter(site => (!industry || site.industry === industry) &&
-    [site.name, site.screen, site.layout, site.mobile, site.type, ...site.flow].join(" ").toLowerCase().includes(q.toLowerCase()));
+    [site.name, site.canonical, site.industry, site.screen, site.observed.layout, site.observed.mobile, site.observed.type, ...site.proposal.flow].join(" ").toLowerCase().includes(q.toLowerCase()));
   const pages = Math.ceil(matches.length / 24);
   const page = Math.max(1, Math.min(pages, Math.floor(Number(params.page)) || 1));
+  const start = (page - 1) * 24;
+  const visible = matches.slice(start, start + 24);
   return <>
     <SiteNav signedIn={Boolean(await getSessionUser())} />
     <main id="main-content" tabIndex={-1} className="container-page py-12">
@@ -34,14 +36,15 @@ export default async function References({ searchParams }: { searchParams: Promi
         <button className="btn-primary">Filter</button>
         <Link className="link-underline py-3" href="/references">Reset</Link>
       </form>
-      <p role="status" className="mb-5 text-sm text-muted">{matches.length ? `Showing ${matches.length} of ${sites.length} sites` : "No matches. Try a broader term or reset the filters."}</p>
+      <p role="status" className="mb-5 text-sm text-muted">{matches.length ? `Showing ${visible.length} of ${sites.length} sites` : "No matches. Try a broader term or reset the filters."}{pages > 1 && ` · ${matches.length} matches · Page ${page} of ${pages}`}</p>
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {matches.slice((page-1)*24,page*24).map(site => <Link key={site.slug} href={"/references/" + site.slug} className="card group overflow-hidden hover:border-accent">
+        {visible.map(site => <Link key={site.slug} href={"/references/" + site.slug} className="card group overflow-hidden hover:border-accent">
           <ReferenceSketch pattern={site.pattern}/>
           <div className="p-5">
             <p className="eyebrow text-muted">{site.industry}</p>
             <h2 className="my-2 font-heading text-2xl group-hover:text-accent">{site.name}</h2>
             <p className="text-sm text-muted">{site.screen}</p>
+            <p className="mt-3 break-words text-xs text-muted">{site.canonical} · Reviewed {site.checked}</p>
           </div>
         </Link>)}
       </div>
