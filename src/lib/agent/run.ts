@@ -2,6 +2,7 @@ import { DESIGN_COMPARE, DESIGN_RESEARCH, DESIGN_STOP, directionsFor, SOURCE_RUL
 import { checkResponse, describeRule, RESPONSE_LIMIT, responseRules, type ResponseRule } from "../prompts/response";
 import { optimizePrompt, wantsDraft, wantsPromptRewrite } from "../prompts/optimize";
 import { contributeLesson, sharedLessonsFor } from "./commons";
+import { Intent, Acceptance, assess, deliveryFor, type Delivery } from "./readiness";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { OPEN_CAP, checkInFor, isCheckIn, sameJob, tidyBoard, type CheckIn } from "./checkin";
@@ -71,6 +72,9 @@ export type RunOutcome = (typeof RUN_OUTCOMES)[number];
 export type RunSize = "quick" | "job";
 
 export interface RunEntry {
+  delivery?: Delivery;
+  superseded_by?: string;
+  previous_outcome?: RunOutcome;
   iteration?: { resumed_from?: string };
   id: string;
   goal: string;
@@ -197,6 +201,7 @@ function decodeRun(token: string): RunState {
 // ---------------------------------------------------------------- start: input
 
 export const StartInput = z.object({
+  delivery: Intent.optional().describe("For a deliverable, specify audience, environment, entry and source roles. Correct prior decisions with corrects and a complete replacement."),
   request: z.string().overwrite(cleanText).min(3).max(2000).describe("The task or question, with secrets and private details omitted. Respect sharing limits."),
   optimize_prompt: z.boolean().optional().describe("Return a ready-to-use optimized_prompt. Automatic for actionable requests. Set false to omit."),
   review: reviewOption,
@@ -913,6 +918,8 @@ const SKILLS_SENT_IN_FULL = 1;
 
 
 interface StartedRun {
+  delivery?: Delivery;
+  replaced_fields?: string[];
   iteration?: {
     max_changes: 1;
     previous?: Pick<RunEntry, "id" | "goal" | "summary" | "remaining" | "outcome">;
@@ -1161,6 +1168,14 @@ async function recordStart(store: Store, userId: string, plan: Plan, entry: RunE
   // Read again under the account's lock: a run that finished while this brief was being built keeps its finished mark.
   await withAccountLock(userId, async () => {
     const current = await readRuns(store, userId);
+    const correction = entry.delivery?.corrects;
+    if (correction) {
+      const index = current.findIndex(row => row.id === correction && row.scope === entry.scope && !row.id.startsWith(SNAPSHOT_PREFIX) && !row.superseded_by);
+      if (index < 0) throw new ValidationError("Prior run unavailable or already superseded in this project.", null);
+      const old = current[index];
+      current[index] = { ...old, previous_outcome: old.outcome, outcome: "abandoned", finished_at: old.finished_at ?? entry.started_at,
+        superseded_by: entry.id, summary: "Superseded by a corrected brief.", evidence_reported: undefined, remaining: undefined };
+    }
     // A check-in closes stale and duplicate runs for good, so the board stays one clean list.
     const tidied = closed.length > 0 ? current.map((run) => closed.find((done) => done.id === run.id && !run.finished_at) ?? run) : current;
     await writeRuns(store, userId, plan, [entry, ...tidied]);
@@ -1205,6 +1220,10 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     runs: site ? runs.filter(run => run.scope === site.scope) : runs, now,
   });
   const scope = contract.project;
+  const delivery = deliveryFor(request, input.delivery);
+  if (delivery?.corrects && !runs.some(row => row.scope === scope && row.id === delivery.corrects && !row.id.startsWith(SNAPSHOT_PREFIX) && !row.superseded_by)) {
+    throw new ValidationError("No current prior run in this project.", null);
+  }
   const kind: MissionKind = contract.kind;
   // What the job is about: the clean goal, plus the job a bare "continue" picks back up.
   const topic = `${contract.original || contract.continues || contract.modes.length > 0 ? contract.real_goal : request}${contract.continues ? ` ${contract.continues.goal}` : ""}`;
@@ -1232,7 +1251,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     }
   }
   const lastJob = runs.find((run) => run.scope === scope && !isCheckIn(run.goal));
-  const handoffRun = site ? undefined : selectHandoff(runs, contract, request, input.client, now);
+  const handoffRun = site || delivery?.corrects ? undefined : selectHandoff(runs, contract, request, input.client, now);
   const handoff = handoffRun
     ? {
         from: handoffRun.client ?? "previous session",
@@ -1349,7 +1368,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const closed = tidiedBoard.filter((run, index) => run.finished_at && !board[index].finished_at);
   // The same job asked again while it is still open: the old run is merged into this one, so the board has one line per job.
   const randomId = randomUUID().replace(/-/g, "");
-  const newId = options.snapshot === "solana" ? SNAPSHOT_PREFIX + randomId.slice(0, 13) : randomId.slice(0, 8);
+  const newId = options.snapshot === "solana" ? SNAPSHOT_PREFIX + randomId.slice(0, 13) : delivery ? "art" + randomId.slice(0, 13) : randomId.slice(0, 8);
   const merged = isCheckIn(request) || contract.continues
     ? []
     : tidiedBoard.filter((run) => !run.finished_at && run.scope === scope && !isCheckIn(run.goal) && sameJob(run.goal, goal) && !closed.some((done) => done.id === run.id));
@@ -1634,6 +1653,20 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       result.next = "Apply the reviews, then finish with a safe summary and only evidence you actually checked.";
     }
   }
+  if (delivery) {
+    result.delivery = delivery;
+    if (delivery.corrects) {
+      const previous = runs.find(row => row.scope === scope && row.id === delivery.corrects)?.delivery;
+      result.replaced_fields = previous
+        ? (Object.keys({ ...previous, ...delivery }) as (keyof Delivery)[]).filter(field =>
+            field !== "corrects" && JSON.stringify(previous[field]) !== JSON.stringify(delivery[field]))
+        : ["prior brief"];
+    }
+    result.brief = "Follow delivery over superseded decisions and defaults. Preserve permissions. References inform only, separate work stays separate. " + result.brief;
+    result.done_when = [...result.done_when, "Check the actual artifact for its intended audience through delivery.entry in delivery.environment. Report missing or unapproved assets. No public placeholders without exact surface approval."];
+    result.next = "Use finish.evidence.acceptance with revision = run_id and observed results. Separate visual, functional, backend, integration and environment checks. Report gaps as partial. Ask only for one indispensable owner action.";
+    result.ask_first = result.ask_first.slice(0, 1);
+  }
   const instructions = JSON.stringify({ drive: result.drive, guard: result.guard, gather: result.gather, check_in: result.check_in, loop: result.loop, contract: result.contract }).length;
   // What sending everything would cost: every picked skill in full, and the first step's skills in full.
   const everything =
@@ -1646,6 +1679,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
 
   const entry: RunEntry = {
     id,
+    ...(delivery ? { delivery } : {}),
     goal: clip(goal, 160),
     kind,
     scope,
@@ -1662,6 +1696,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   try {
     await recordStart(store, userId, plan, entry, closed);
   } catch (error) {
+    if (delivery) throw error;
     console.warn("[tact] run not logged", error);
   }
   return fitted;
@@ -1735,6 +1770,7 @@ export const FinishInput = z.object({
     .describe("Names of your own servers, plugins, skills or connectors you used, as listed in setup."),
   evidence: z
     .object({
+      acceptance: Acceptance.optional().describe("Check start.delivery at the requested entry point. Use non-sensitive observations for this revision only."),
       tests: z.enum(["passed", "failed", "none"]).optional().describe("The result of the test run, if there was one"),
       grade: z.enum(GRADES).optional().describe("The grade from your latest audit_page call"),
       verdict: z.enum(["improved", "unchanged", "mixed", "regressed"]).optional().describe("The verdict from verify_fix"),
@@ -1816,11 +1852,19 @@ async function recordFinish(
   const scope = state.p;
 
   const iteration = state.id.startsWith(ITERATION_PREFIX);
-  const runs = iteration ? await readRuns(store, userId) : await safely(() => readRuns(store, userId), []);
+  const artifact = state.id.startsWith("art");
+  const runs = iteration || artifact ? await readRuns(store, userId) : await safely(() => readRuns(store, userId), []);
   const index = runs.findIndex((run) => run.id === state.id);
   const known = index === -1 ? undefined : runs[index];
   if (iteration && (!known?.iteration || known.scope !== scope || known.started_at !== state.t || known.goal !== state.g)) {
     throw new ValidationError("Iteration unavailable for this account or project.", null);
+  }
+  if (artifact && (!known?.delivery || known.scope !== scope || known.started_at !== state.t)) {
+    throw new ValidationError("Delivery unavailable. Restart with the current brief.", null);
+  }
+  if (known?.superseded_by) {
+    return { recorded: false as const, already: true as const, outcome: "abandoned" as const, run_id: state.id,
+      next: "Superseded. Use the corrected brief and recheck the new revision." };
   }
   if (known?.finished_at) {
     return {
@@ -1853,7 +1897,7 @@ async function recordFinish(
   const metrics = [...(input.metrics ?? []), ...(input.evidence?.metric ? [input.evidence.metric] : [])];
   // Optimize means a number moved: "done" without a before and after is not accepted.
   // A page's audit grade or verify_fix verdict is its before and after.
-  if (state.o && input.outcome === "done" && metrics.length === 0 && !input.evidence?.grade && !input.evidence?.verdict) {
+  if (!known?.delivery && state.o && input.outcome === "done" && metrics.length === 0 && !input.evidence?.grade && !input.evidence?.verdict) {
     return {
       recorded: false as const,
       needs: "metrics" as const,
@@ -1912,6 +1956,20 @@ async function recordFinish(
     (evidence.proof ?? "").length >= PROOF_MIN_LENGTH ||
     // On optimize work the before and after is the proof, when the number moved.
     (state.o === 1 && moved.length > 0);
+  const readiness = known?.delivery && (input.outcome === "done" || input.outcome === "partial")
+    ? assess(known.delivery, state.id, evidence.acceptance, shown && !contradicted && (!known.optimize || !!(metrics.length || evidence.grade || evidence.verdict)))
+    : undefined;
+  if (readiness && (input.left?.length || input.outcome === "partial")) {
+    readiness.gaps.push("unresolved work");
+    readiness.next = "Keep the remaining work open. No release claim.";
+  }
+  if (readiness && readiness.gaps.length) {
+    input.outcome = "partial";
+    input.summary = "Partial delivery. " + (readiness.gaps.join(", ") || "Work remains.");
+    input.left = [...new Set([...(input.left ?? []), ...readiness.gaps])];
+  } else if (readiness && known?.delivery) {
+    input.summary = `Checked ${known.delivery.artifact} in ${known.delivery.environment}. Integration: ${readiness.integration}.`;
+  }
   // A win needs a check that was run. "Done" with nothing to show for it is recorded, and credits no skill or tool.
   const verified = input.outcome === "done" && shown && !contradicted;
   const unchecked = input.outcome === "done" && !shown && !contradicted;
@@ -2049,6 +2107,7 @@ async function recordFinish(
   const repeats = repeat_problems.reduce((most, problem) => Math.max(most, problem.seen), 0);
   return {
     recorded: true as const,
+    ...(readiness ? { readiness } : {}),
     ...(responseCheck ? { response_check: responseCheck } : {}),
     run_id: state.id,
     outcome: input.outcome,
@@ -2074,7 +2133,7 @@ async function recordFinish(
     report: REPORT_SHAPE,
     record: runRecord(runs),
     memory: { count: memories.length, limit: MEMORY_LIMITS[plan], ...(memoryNote ? { note: memoryNote } : {}) },
-    next: [
+    next: readiness ? (verified || readiness.gaps.length ? readiness.next : finishNext(input.outcome, verified, unchecked)) : [
       snapshot ? "Report the supplied snapshot and its limitations. No independent verification was recorded." : finishNext(input.outcome, verified, unchecked),
       repeats > 0 ? `This problem has now happened ${repeats} times: ask the user whether to make it a rule.` : "",
       skill_draft ? "This went well: call save_skill with skill_draft so it is reused." : "",

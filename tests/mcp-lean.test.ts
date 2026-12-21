@@ -962,3 +962,82 @@ it("pauses oversized intake before quota and returns only local offsets, includi
     await mine.close();
   }
 });
+
+describe("artifact acceptance through MCP", () => {
+  const request = "Build a full-stack storefront with product photos. Filming shot list is separate. Footage unavailable.";
+  const generic = { outcome: "done", summary: "Ready to publish with temporary hero art", evidence: { tests: "passed", grade: "A" } };
+  it("does not accept green frontend QA as a storefront", async () => {
+    const store = await freshStore();
+    const session = await connect(store, { lean: true });
+    try {
+      const { body } = await session.call("start", { request, project: "sample" });
+      const result = await session.call("finish", { ...generic, run: body.run });
+      expect(result.body).toMatchObject({ recorded: true, verified: false, outcome: "partial" });
+      expect(result.body.readiness.gaps).toContain("entry proof");
+      const [row] = await listRuns(store, session.userId);
+      expect(row.outcome).toBe("partial");
+      expect(row.summary).not.toContain("Ready to publish");
+      expect(row.evidence_reported).toBeUndefined();
+    } finally { await session.close(); }
+  });
+});
+
+it("separates production, assets, backend and owner setup from visual checks", async () => {
+  const store = await freshStore();
+  const session = await connect(store);
+  const sources = [{ name: "shot list", role: "separate" }, { name: "mood board", role: "reference" }, { name: "catalog", role: "requirement" }];
+  const target = { artifact: "storefront", audience: "retail buyers", entry: "product page", environment: "production", asset: "product_photos", surface: "hero" };
+  const check = (observed: string) => ({ passed: true, observed });
+  const acceptance = { ...target, sources: [...sources.slice(0, 2), { ...sources[2], result: check("Compared each catalog SKU") }],
+    entry_result: check("Opened product page through store navigation"), functional_result: check("Changed cart quantities and checked totals"),
+    environment_result: check("Checked deployed revision in production"), visual_result: check("Compared approved photos on phone and desktop"),
+    backend_result: check("Reloaded cart from persisted test data") };
+  const start = async (extra = {}) => (await session.call("start", { project: "demo", request: "Build a real storefront for retail buyers",
+    delivery: { ...target, sources, integration: "owner_setup", ...extra } })).body;
+  async function finish(body: Reply, patch = {}) {
+    return (await session.call("finish", { run: body.run, outcome: "done", summary: "Publish ready",
+      evidence: { tests: "passed", acceptance: { ...acceptance, revision: body.run_id, ...patch } } })).body;
+  }
+  try {
+    const first = await start();
+    const failed = await finish(first, { environment: "preview", asset: "placeholder", backend_result: undefined,
+      sources: [{ name: "shot list", role: "requirement" }] });
+    expect(failed).toMatchObject({ outcome: "partial", verified: false, readiness: { asset: "placeholder", publish_authorized: false } });
+    expect(failed.readiness.gaps).toEqual(expect.arrayContaining(["approved asset", "environment", "storefront backend", "source roles and requirements"]));
+    expect(failed.readiness.ask).toBeUndefined();
+    const missing = await finish(await start(), { asset: "missing", owner_blocker: "asset_access" });
+    expect(missing.readiness.ask).toContain("approved asset");
+    const blocked = await finish(await start({ integration: "required" }), { functional_result: { passed: false, observed: "Cart lost after reload" } });
+    expect(blocked.readiness.gaps).toEqual(expect.arrayContaining(["functional check", "integration"]));
+    const done = await start();
+    expect(await finish(done)).toMatchObject({ verified: true, outcome: "done", readiness: { integration: "separate owner setup", publish_authorized: false } });
+    const next = await start({ corrects: done.run_id, audience: "trade buyers" });
+    expect(next.replaced_fields).toEqual(["audience"]);
+    expect(await finish(done)).toMatchObject({ recorded: false, outcome: "abandoned" });
+    expect((await finish(next, { revision: done.run_id })).readiness.gaps).toEqual(expect.arrayContaining(["current revision", "audience"]));
+    const old = (await listRuns(store, session.userId)).find(row => row.id === done.run_id);
+    expect(old).toMatchObject({ outcome: "abandoned", previous_outcome: "done", superseded_by: next.run_id });
+    expect(old?.evidence_reported).toBeUndefined();
+    const open = await start();
+    await start({ corrects: open.run_id });
+    expect((await finish(open)).recorded).toBe(false);
+  } finally { await session.close(); }
+});
+
+it("accepts intentional illustration and checks a report through the reader's actual entry", async () => {
+  const session = await connect(await freshStore());
+  try {
+    for (const asset of ["illustration", "none"]) {
+      const target = { artifact: "report", audience: "students", entry: "course portal", environment: "delivered", asset, surface: "cover" };
+      const start = await session.call("start", { request: "Prepare a course report", delivery: { ...target, integration: "none" } });
+      const pass = (observed: string) => ({ passed: true, observed });
+      const result = await session.call("finish", { run: start.body.run, summary: "Reviewed final course report", outcome: "done",
+        evidence: { proof: "Opened the delivered course report from the portal and checked the figures", acceptance: {
+          ...target, revision: start.body.run_id, entry: asset === "none" ? "local file" : target.entry,
+          entry_result: pass("Opened student copy"), visual_result: pass("Approved illustration on cover"),
+          functional_result: pass("Recalculated the reported figures"), environment_result: pass("Checked delivered version"),
+        } } });
+      expect(result.body.outcome).toBe(asset === "none" ? "partial" : "done");
+    }
+  } finally { await session.close(); }
+});

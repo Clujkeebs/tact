@@ -543,6 +543,7 @@ function registerRunTools(tools: ToolHost, context: McpContext) {
       if (!args.solana && args.request.length > 2000) return overflowPlan(args.request);
       if (!args.solana) args.request = StartInput.shape.request.parse(args.request);
       if (!args.solana && vagueIteration(args.request)) {
+        if (args.delivery) return { status: "paused", next: "State the specific artifact change before starting a new revision." };
         // Serialize preflight through recording. The run log uses its own non-reentrant lock.
         return withAccountLock("iteration:" + context.userId, async () => {
           const gate = await iterationGate(context.store, context.userId, StartInput.parse(args).project, args.resume_iteration?.run_id);
