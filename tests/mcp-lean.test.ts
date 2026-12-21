@@ -673,6 +673,7 @@ describe("the endpoint", () => {
     expect(response.status).toBe(200);
     const [called, prompts] = (await response.json()) as [{ result: { isError?: boolean; content: { text: string }[] } }, { result: { prompts: { name: string }[] } }];
     expect(called.result.isError).toBeFalsy();
+    expect(called.result).not.toHaveProperty("structuredContent");
     expect(JSON.parse(called.result.content[0].text)).toMatchObject({ ok: true, tool: "pick_fonts" });
     expect(prompts.result.prompts.length).toBe(PROMPTS.length);
   });

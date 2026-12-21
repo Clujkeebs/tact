@@ -3,10 +3,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createTactMcpServer, WORKSPACE_TOOL_NAMES } from "../src/lib/mcp/server";
 import { LocalStore } from "../src/lib/store/local";
-import { TOOL_NAMES } from "../src/lib/tools";
+import * as envelope from "../src/lib/api/envelope";
+import { TOOL_NAMES, TOOLS } from "../src/lib/tools";
 import type { UsageRecord } from "../src/lib/types";
 import { currentPeriod } from "../src/lib/usage";
 
@@ -96,6 +97,38 @@ describe("MCP server", () => {
     }
   });
 
+  it("keeps the exact legacy text and validates the registered font output on misses and hits", async () => {
+    const { store, userId } = await fresh();
+    const { client, server } = await connect(store, userId);
+    const serializer = vi.spyOn(envelope, "toolEnvelope");
+    try {
+      // Discovery populates the official client's output validators.
+      const { tools } = await client.listTools();
+      const request = { name: "pick_fonts", arguments: { vibe: "technical, editorial", count: 1 } };
+      for (const cached of [false, true]) {
+        const result = await client.callTool(request);
+        const original = serializer.mock.results.at(-1)?.value;
+        expect(original).toMatchObject({ ok: true, tool: request.name, meta: { cached } });
+        expect(result.content).toStrictEqual([{ type: "text", text: JSON.stringify(original) }]);
+        const legacy = JSON.parse(textOf(result));
+        expect(result.structuredContent).toStrictEqual(legacy);
+        expect(TOOLS.pick_fonts.outputSchema.safeParse(legacy.data).success).toBe(true);
+      }
+      expect(tools.filter(t => t.outputSchema).map(t => t.name)).toEqual(["pick_fonts"]);
+      expect(tools.find(t => t.name === request.name)?.outputSchema).toMatchObject({
+        type: "object", properties: { data: { properties: { pairs: { type: "array" } } } },
+      });
+      const invalid = await client.callTool({ name: request.name, arguments: { count: 999 } });
+      expect(invalid.isError).toBe(true);
+      expect(invalid.structuredContent).toBeUndefined();
+      expect(textOf(invalid)).toContain("Invalid arguments");
+    } finally {
+      serializer.mockRestore();
+      await client.close();
+      await server.close();
+    }
+  });
+
   it("returns a tool error with an upgrade path when the quota is exhausted", async () => {
     const { store, userId } = await fresh();
     for (let i = 0; i < 50; i += 1) {
@@ -116,6 +149,11 @@ describe("MCP server", () => {
 
     const { client, server } = await connect(store, userId);
     try {
+      await client.listTools();
+      const denied = await client.callTool({ name: "pick_fonts", arguments: { vibe: "editorial" } });
+      expect(denied.isError).toBe(true);
+      expect(denied.structuredContent).toBeUndefined();
+      expect(JSON.parse(textOf(denied))).toMatchObject({ ok: false, error: { code: "usage_limit_exceeded" } });
       const result = await client.callTool({ name: "pick_colors", arguments: { scheme: "dark", count: 1 } });
       expect(result.isError).toBe(true);
       const payload = JSON.parse(textOf(result)) as {

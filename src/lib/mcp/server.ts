@@ -126,6 +126,7 @@ function sentenceList(names: readonly string[]): string {
 /** What a tool handler returns: one JSON text block, flagged when the call failed. A type, not an interface, so it fits the protocol's open result shape. */
 type ToolResult = {
   content: { type: "text"; text: string }[];
+  structuredContent?: Record<string, unknown>;
   isError?: boolean;
 };
 
@@ -133,6 +134,7 @@ interface ToolConfig {
   title: string;
   description: string;
   inputSchema: z.ZodRawShape;
+  outputSchema?: z.ZodRawShape;
   annotations: ToolAnnotations;
 }
 
@@ -207,12 +209,31 @@ export function createTactMcpServer(context: McpContext): McpServer {
   registerRunTools(tools, context);
 
   for (const definition of TOOL_LIST) {
+    // The lean gateway has a single, heterogeneous result contract. Keep it text-only.
+    const structured = !lean && definition.structuredMcp;
+
     tools.registerTool(
       definition.name,
       {
         title: definition.title,
         description: definition.description,
         inputSchema: definition.inputShape,
+        ...(structured ? {
+          outputSchema: {
+            ok: z.literal(true),
+            tool: z.literal(definition.name),
+            version: z.string(),
+            data: definition.outputSchema,
+            meta: z.looseObject({
+              cached: z.boolean(),
+              latency_ms: z.number(),
+              tokens: z.number(),
+              model: z.string().nullable(),
+              usage: z.looseObject({ plan: z.string(), used: z.number(), limit: z.number() }),
+              request_id: z.string(),
+            }),
+          },
+        } : {}),
         annotations: definition.annotations,
       },
       async (args: Record<string, unknown>) => {
@@ -229,8 +250,10 @@ export function createTactMcpServer(context: McpContext): McpServer {
             analyticsConsent: context.analyticsConsent === true,
             now: context.now,
           });
+          const envelope = toolEnvelope(result, context.appUrl);
           return {
-            content: [{ type: "text" as const, text: JSON.stringify(toolEnvelope(result, context.appUrl)) }],
+            content: [{ type: "text" as const, text: JSON.stringify(envelope) }],
+            ...(structured ? { structuredContent: envelope } : {}),
           };
         } catch (error) {
           return {
