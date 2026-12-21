@@ -21,6 +21,7 @@ import { checkRateLimit } from "../ratelimit";
 import { limitUpgradeNote, planLimits } from "../plans";
 import { recordCompletedCall } from "../tools/complete-usage";
 import { releaseReservation, reserveToolQuota } from "../tools/quota";
+import { overflowPlan } from "../agent/overflow";
 import { ContextBudgetInput, LoadCheckpointInput, SaveCheckpointInput, contextBudget, loadCheckpoint, saveCheckpoint } from "../agent/context";
 import { NextStepInput, StartMissionInput, missionPosition, nextStep, startMission, MISSION_KINDS } from "../agent/mission";
 import {
@@ -532,9 +533,15 @@ function registerRunTools(tools: ToolHost, context: McpContext) {
 
   tools.registerTool(
     "start",
-    { ...workspaceToolMeta("start"), inputSchema: { ...StartInput.shape, resume_iteration: ResumeIteration, solana: SolanaReview.optional().describe(SolanaReview.description!) }, annotations: writes },
+    { ...workspaceToolMeta("start"), inputSchema: { ...StartInput.shape,
+      request: z.string().min(3).max(128_000)
+        .refine(value => value.length <= 2000 || (value.length <= 128_000 && /\s/.test(value.trim())), "Split oversized unbroken input locally.")
+        .describe("Send one shareable task up to 2,000 characters. Larger requests pause for local review. Omit private material."),
+      resume_iteration: ResumeIteration, solana: SolanaReview.optional().describe(SolanaReview.description!) }, annotations: writes },
     wrap("start", async (args: StartInput & { resume_iteration?: z.infer<typeof ResumeIteration>; solana?: Parameters<typeof explainSolana>[0] }) => {
       limitedPerHour(context, "starts", 240);
+      if (!args.solana && args.request.length > 2000) return overflowPlan(args.request);
+      if (!args.solana) args.request = StartInput.shape.request.parse(args.request);
       if (!args.solana && vagueIteration(args.request)) {
         // Serialize preflight through recording. The run log uses its own non-reentrant lock.
         return withAccountLock("iteration:" + context.userId, async () => {
