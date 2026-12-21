@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InstallLink } from "@/components/install-choice";
 import { MobileMenu, NavLinks } from "./nav-menu";
 
 export function SiteNav({ variant = "default" }: { variant?: "default" | "minimal" }) {
@@ -21,12 +22,12 @@ export function SiteNav({ variant = "default" }: { variant?: "default" | "minima
           <>
             <NavLinks className="hidden items-center gap-5 text-sm text-muted lg:flex" />
             <div className="flex items-center gap-3">
-              <Link href="/login" className="hidden min-h-10 items-center text-sm text-muted transition hover:text-ink sm:inline-flex">
+              <InstallLink href="/login" className="hidden min-h-10 items-center text-sm text-muted transition hover:text-ink sm:inline-flex">
                 Sign in
-              </Link>
-              <Link href="/login" className="btn-primary !min-h-10 !px-4 !py-2 text-[13px]">
+              </InstallLink>
+              <InstallLink href="/login" className="btn-primary !min-h-10 !px-4 !py-2 text-[13px]">
                 Start free
-              </Link>
+              </InstallLink>
               <MobileMenu />
             </div>
           </>

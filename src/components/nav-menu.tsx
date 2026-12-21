@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { InstallLink } from "@/components/install-choice";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -126,13 +127,13 @@ export function MobileMenu() {
             </li>
           ))}
           <li className="mt-1 border-t border-line/30 pt-1">
-            <Link
+            <InstallLink
               href="/login"
               onClick={() => setOpen(false)}
               className="flex min-h-11 items-center rounded-control px-3 py-2 text-muted transition hover:bg-surface hover:text-ink"
             >
               Sign in
-            </Link>
+            </InstallLink>
           </li>
         </ul>
       </div>

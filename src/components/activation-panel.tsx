@@ -1,5 +1,7 @@
 "use client";
 
+import type { InstallClient } from "@/lib/install-client";
+
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -39,6 +41,7 @@ export function ActivationPanel({
   initialKey,
   activated,
   result,
+  initialClient,
   runs,
   rules,
 }: {
@@ -47,6 +50,7 @@ export function ActivationPanel({
   activated: boolean;
   /** How many runs the account's run log holds. Marks "run a second task" done. */
   runs: number;
+  initialClient?: InstallClient;
   result?: "reported" | "incomplete" | "waiting";
   /** How many rules the account has stated. Marks "state a rule" done. */
   rules: number;
@@ -164,6 +168,7 @@ export function ActivationPanel({
   if (connected) {
     return (
       <ActivationConnected
+        initialClient={initialClient}
         detected={detected}
         result={result}
         runs={runs}
@@ -247,7 +252,7 @@ export function ActivationPanel({
               Claude, Claude Code and the Codex CLI can sign in without an API key. Grok Build (the app that was Cursor
               until 30 November 2026), Freebuff and raw requests use a key. Codex also accepts a key as a fallback.
             </p>
-            <InstallTabs snippets={snippets} onNeedKey={showKey} />
+            <InstallTabs initialClient={initialClient} snippets={snippets} onNeedKey={showKey} />
             <details
               ref={keyDetails}
               open={keyOpen}

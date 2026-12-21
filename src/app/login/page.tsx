@@ -19,7 +19,7 @@ export const metadata: Metadata = metadataFor(PAGE_SEO.login);
 const NEXT_STEPS = [
   {
     title: "Connect your client",
-    body: "Claude Code, Grok Build (the app that was Cursor until 30 November 2026), Codex or any MCP client. Claude Code and Claude sign in without a key.",
+    body: "Claude Code, Grok Build (the app that was Cursor until 30 November 2026), Codex or any MCP client. Claude, Claude Code and the Codex CLI support sign-in without a key.",
   },
   {
     title: "Paste the first prompt",

@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { Choice } from "./install-choice";
+import { installClients, installDashboard, type InstallClient } from "@/lib/install-client";
+import { useContext, useId, useRef, useState, type ReactNode } from "react";
 import { ACTIVATION_KEY_ENV, ACTIVATION_KEY_PLACEHOLDER, LEAN_TOOLS } from "@/lib/activation";
 import { CopyButton } from "./copy-button";
 
@@ -26,7 +28,8 @@ export interface InstallSnippets {
   curl: string;
 }
 
-const TABS = ["Claude app", "Claude Code", "Codex", "Grok Build", "Freebuff", "Other clients", "curl"] as const;
+const ids = Object.keys(installClients) as InstallClient[];
+const TABS = Object.values(installClients);
 type Tab = (typeof TABS)[number];
 
 interface Block {
@@ -53,7 +56,9 @@ const CODE = "font-mono text-[12px] leading-relaxed text-ink/85";
 export function InstallTabs({
   snippets,
   onNeedKey,
+  initialClient,
 }: {
+  initialClient?: InstallClient;
   snippets: InstallSnippets;
   /**
    * On the dashboard the key is on the same page: the "your API key" link
@@ -61,7 +66,13 @@ export function InstallTabs({
    */
   onNeedKey?: () => void;
 }) {
-  const [tab, setTab] = useState<Tab>("Claude app");
+  const choice = useContext(Choice);
+  const [tab, select] = useState<Tab>(installClients[initialClient ?? "claude"]);
+  function setTab(value: Tab) {
+    select(value);
+    choice?.select(ids[TABS.indexOf(value)]);
+  }
+  const dashboard = installDashboard(ids[TABS.indexOf(tab)]);
   const baseId = useId();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -70,7 +81,7 @@ export function InstallTabs({
       your API key
     </button>
   ) : (
-    <Link href="/dashboard" className="link-underline text-ink">
+    <Link href={dashboard} className="link-underline text-ink">
       your API key
     </Link>
   );
@@ -283,6 +294,11 @@ export function InstallTabs({
       </div>
 
       <div role="tabpanel" id={panelId} aria-labelledby={`${baseId}-tab-${activeIndex}`}>
+        {!onNeedKey && (
+          <div className="px-4 pt-4">
+            <Link href={dashboard} className="btn-ghost w-full sm:w-auto">Continue setup in Tact</Link>
+          </div>
+        )}
         {blocks.map((block, blockIndex) => {
           // A command on one line gets its copy button beside it, like the plugin lines.
           const lines = block.perLine || !block.code.includes("\n");
