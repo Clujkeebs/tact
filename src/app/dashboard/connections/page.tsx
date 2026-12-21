@@ -32,7 +32,7 @@ export default async function Connections({ searchParams }: { searchParams: Prom
     <section id="github" className="card grid min-w-0 gap-4 p-5 sm:p-7">
       <p className="eyebrow">GitHub · Read only</p>
       <h2 className="font-heading text-xl">{labels[state.status]}</h2>
-      {result === "local_only" && <p role="alert">Tact access removed. Check GitHub settings to revoke provider access.</p>}
+      {!state.saved && result === "local_only" && <p role="alert">Tact access removed. Check GitHub settings to revoke provider access.</p>}
       {["invalid", "failed"].includes(result ?? "") && <p role="alert">Could not verify the request. Check the public branch and signed-in account. Remove any pending link before retrying.</p>}
       <dl className="grid gap-3 border-y border-line/40 py-4 text-sm leading-relaxed">
         <div><dt className="font-medium">What clients can request</dt><dd className="text-muted">One public branch’s commit ID for 24 hours. No files, private repositories or writes.</dd></div>

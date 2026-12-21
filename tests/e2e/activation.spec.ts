@@ -173,6 +173,9 @@ test("a new account goes from connecting a client to its first run without a rel
 test("GitHub connection is protected and stays disabled without provider setup", async ({ page, request }) => {
   const path = "/api/connections/github";
   expect((await request.post(path, { form: { revoke: "yes" } })).status()).toBe(403);
+  const gate = await request.get("/dashboard/connections", { maxRedirects: 0 });
+  expect(gate.status()).toBe(307);
+  expect(new URL(gate.headers().location, ORIGIN).searchParams.get("next")).toBe("/dashboard/connections");
   await page.goto("/dashboard/connections");
   await expect(page).toHaveURL(/\/login\?next=/);
   await signIn(page, `connections-${Date.now()}@example.com`);
