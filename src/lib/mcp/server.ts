@@ -456,7 +456,7 @@ function ok(value: unknown) {
  * tool. At the limit it does not fail: the agent still gets the user's own
  * rules, with the upgrade message to pass on.
  */
-async function meteredStart(context: McpContext, args: StartInput) {
+async function meteredStart(context: McpContext, args: StartInput, snapshot?: "solana") {
   const { store, userId, apiKeyId, plan, appUrl } = context;
   const now = context.now ?? new Date();
   const quota = await getQuota(store, userId, plan, "start", now, { unmetered: context.admin });
@@ -476,7 +476,7 @@ async function meteredStart(context: McpContext, args: StartInput) {
   const started = Date.now();
   let run: Awaited<ReturnType<typeof startRun>>;
   try {
-    run = await startRun(store, userId, plan, args, { appUrl, now, usage, lean: context.lean === true });
+    run = await startRun(store, userId, plan, args, { appUrl, now, usage, lean: context.lean === true, snapshot });
   } catch (error) {
     if (reservation) await releaseReservation(store, reservation.id);
     throw error;
@@ -536,7 +536,7 @@ function registerRunTools(tools: ToolHost, context: McpContext) {
       const run = await meteredStart(context, {
         request: args.solana.type === "token" ? "What does this Solana token evidence show?" : "What does this Solana transaction show?",
         depth: "quick", kind: "general", optimize_prompt: false,
-      });
+      }, "solana");
       if (run.status !== "ready") return run;
       return {
         ...run,

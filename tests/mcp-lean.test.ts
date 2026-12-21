@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -175,9 +175,55 @@ it("explains sanitized Solana fields over MCP without persisting the supplied va
     const token = await session.call("start", { request: "Check token evidence", solana: { type: "token", network: "devnet" } });
     expect(token.body.solana.mint_authority).toBe("unknown");
     expect(token.body.solana.checklist[0]).toContain("exact public mint");
+    const closed = await session.call("finish", { run: token.body.run, outcome: "partial", summary: "Echo 773311223344" });
+    expect(closed.body).toMatchObject({ recorded: true, verified: false });
     expect(JSON.stringify(await listRuns(store, session.userId))).not.toContain("773311223344");
   } finally {
     await session.close();
+  }
+});
+
+it.each(["done", "partial", "failed", "abandoned"])("discards Solana finish echoes on %s", async outcome => {
+  const store = await freshStore();
+  const file = path.join(dirs[dirs.length - 1], "store.json");
+  const session = await connect(store, { lean: true });
+  const other = await connect(store);
+  try {
+    const marker = "773311223344";
+    const echo = "Snapshot slot " + marker;
+    const { body } = await session.call("start", { request: echo, solana: {
+      type: "transaction", network: "devnet", finality: "finalized", result: "error",
+      slot: marker, fee_lamports: "5000", amount_lamports: "1000000000",
+    } });
+    expect(body.solana).toMatchObject({
+      status: expect.stringContaining("did not settle"), fee: { sol: "0.000005000" },
+      intended_amount: { sol: "1.000000000" }, reported_amount: null,
+    });
+    const payload = {
+      run: body.run, outcome, summary: echo, response_text: echo, left: [echo],
+      evidence: { proof: echo, tests: "passed" }, metrics: [{ name: echo, before: 1, after: 2 }],
+      problems: [{ what: echo, cause: echo, fix: echo }], user_feedback: ["Always remember " + echo],
+      skills_used: [echo], tools_used: [echo], worked: [echo, echo], save_as_skill: true,
+    };
+    expect((await other.call("finish", payload)).isError).toBe(true);
+    const finished = await session.call("finish", payload);
+    expect(finished.body).toMatchObject({ recorded: true, outcome, verified: false, learned: [] });
+    expect(finished.text).not.toContain(marker);
+    expect((await session.call("finish", payload)).body.already).toBe(true);
+    const [entry] = await listRuns(store, session.userId);
+    expect(entry).toMatchObject({ summary: "Solana snapshot review", outcome, skills: [] });
+    expect(entry.remaining).toBeUndefined();
+    expect(entry.evidence_reported).toBeUndefined();
+    // Includes account memory, shared lessons, skills, metrics and the run log.
+    expect(await readFile(file, "utf8")).not.toContain(marker);
+
+    // Identical wording in ordinary mode must not trigger the snapshot policy.
+    const ordinary = await other.call("start", { request: "What does this Solana transaction show?" });
+    await other.call("finish", { run: ordinary.body.run, outcome: "partial", summary: "Regular summary", left: ["Check result"] });
+    expect((await listRuns(store, other.userId))[0]).toMatchObject({ summary: "Regular summary", remaining: ["Check result"] });
+  } finally {
+    await session.close();
+    await other.close();
   }
 });
 

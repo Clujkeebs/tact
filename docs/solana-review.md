@@ -3,7 +3,20 @@
 Call MCP `start` with a generic request and a separate `solana` object. Use this
 mode for one snapshot only. It replaces the free-text task with a generic label
 in run history. Normal Tact metering and run recording apply. Use a generic
-finish summary. Do not include private keys, recovery phrases, account
+finish summary.
+
+For structured Solana runs, finish requires the matching start in the
+authenticated account’s history. If unavailable, it refuses to recover the run
+from the token alone. On every outcome the server records the outcome and
+fixed summary `Solana snapshot review` alongside ordinary run metadata.
+It discards caller text before response checks, evidence credit, partial
+items, metrics, skill creation and lesson learning. These finishes return
+`verified: false`. Repeating a finish does not count it twice.
+
+This is a run-specific storage guard. It cannot remove data from client chat
+history, transport logs, other tools, ordinary runs or records created before
+this guard. Inputs still traverse the connection and must pass validation.
+Do not include private keys, recovery phrases, account
 identifiers, raw logs, signed payloads or wallet history anywhere in the call.
 
 ```json
@@ -21,7 +34,9 @@ identifiers, raw logs, signed payloads or wallet history anywhere in the call.
 ```
 
 This example reports a failed execution with a fee of 0.000005000 SOL.
-Finalized describes commitment, not execution success. Copy the observed
+Finalized describes commitment, not execution success. If a failed transaction
+includes an amount, the result labels it intended_amount and leaves
+reported_amount null. The fee remains separate. Copy the observed
 status from [getSignatureStatuses](https://solana.com/docs/rpc/http/getsignaturestatuses).
 Use unknown when it is unavailable. A requested commitment alone does not
 prove finality. For [getTransaction](https://solana.com/docs/rpc/http/gettransaction)

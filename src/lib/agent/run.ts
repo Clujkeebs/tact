@@ -1024,7 +1024,13 @@ const NEXT_GATHER = "Ask the user for everything under gather.ask in one message
 /** Lean mode lists six tools. The response names tools the same way; this says where the unlisted ones are. */
 const NEXT_LEAN = "A tool named here that is not in your tool list is run with the use tool: its name as tool, its arguments as input.";
 
+// Ordinary IDs are hex. Reserve a separate namespace so a snapshot can
+// never fall through to ordinary token-only recovery after history eviction.
+const SNAPSHOT_PREFIX = "sol";
+
 export interface StartOptions {
+  /** Server-only, never taken from a client-supplied task description. */
+  snapshot?: "solana";
   appUrl: string;
   now?: Date;
   /** The account's quota after this call was counted. Left out by callers that do not meter. */
@@ -1217,7 +1223,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const checkIn = isCheckIn(request) ? checkInFor(tidiedBoard, checkpoints, inScope, now) : null;
   const closed = tidiedBoard.filter((run, index) => run.finished_at && !board[index].finished_at);
   // The same job asked again while it is still open: the old run is merged into this one, so the board has one line per job.
-  const newId = randomUUID().replace(/-/g, "").slice(0, 8);
+  const randomId = randomUUID().replace(/-/g, "");
+  const newId = options.snapshot === "solana" ? SNAPSHOT_PREFIX + randomId.slice(0, 13) : randomId.slice(0, 8);
   const merged = isCheckIn(request) || contract.continues
     ? []
     : tidiedBoard.filter((run) => !run.finished_at && run.scope === scope && !isCheckIn(run.goal) && sameJob(run.goal, goal) && !closed.some((done) => done.id === run.id));
@@ -1666,6 +1673,22 @@ async function recordFinish(
     };
   }
 
+  // Only an existing snapshot in this authenticated account may finish.
+  // Allow-list before response checks, evidence credit, TODOs and learning.
+  // Future optional finish fields are discarded by default as well.
+  const snapshot = state.id.startsWith(SNAPSHOT_PREFIX);
+  if (snapshot) {
+    if (!known || known.started_at !== state.t) {
+      throw new ValidationError("Snapshot run unavailable for this account.", null);
+    }
+    input = {
+      run: input.run,
+      outcome: input.outcome,
+      summary: "Solana snapshot review",
+      save_as_skill: false,
+    };
+  }
+
   // The plan says evidence.metric; older clients only see evidence. Both count.
   const metrics = [...(input.metrics ?? []), ...(input.evidence?.metric ? [input.evidence.metric] : [])];
   // Optimize means a number moved: "done" without a before and after is not accepted.
@@ -1892,7 +1915,7 @@ async function recordFinish(
     record: runRecord(runs),
     memory: { count: memories.length, limit: MEMORY_LIMITS[plan], ...(memoryNote ? { note: memoryNote } : {}) },
     next: [
-      finishNext(input.outcome, verified, unchecked),
+      snapshot ? "Report the supplied snapshot and its limitations. No independent verification was recorded." : finishNext(input.outcome, verified, unchecked),
       repeats > 0 ? `This problem has now happened ${repeats} times: ask the user whether to make it a rule.` : "",
       skill_draft ? "This went well: call save_skill with skill_draft so it is reused." : "",
     ]

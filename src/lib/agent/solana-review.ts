@@ -59,9 +59,10 @@ export function explainSolana(input: z.output<typeof SolanaReview>, now: Date) {
     };
   }
   const missing = input.result === "missing";
+  const failed = input.result === "error";
   const settled = input.finality === "confirmed" || input.finality === "finalized";
   const status = missing ? "Transaction unavailable at the requested commitment. This does not establish failure."
-    : input.result === "error" ? "Execution failed. A fee may still have been charged."
+    : failed ? "Execution failed. The intended transfer did not settle. A fee may still have been charged."
     : input.result === "unknown" ? "Execution outcome unavailable. Finality alone does not establish success."
     : settled ? "Execution succeeded at the reported commitment. Recipient delivery was not independently checked."
     : "No execution error reported. Confirmation is not established.";
@@ -70,7 +71,8 @@ export function explainSolana(input: z.output<typeof SolanaReview>, now: Date) {
     finality: missing ? "unknown" : input.finality,
     slot: missing ? null : input.slot ?? null,
     fee: missing ? null : money(input.fee_lamports),
-    reported_amount: missing ? null : money(input.amount_lamports),
+    reported_amount: missing || failed ? null : money(input.amount_lamports),
+    ...(failed ? { intended_amount: money(input.amount_lamports) } : {}),
     note: "Null means unavailable. The reported amount is separate from the fee and does not prove a transfer.",
   };
 }
