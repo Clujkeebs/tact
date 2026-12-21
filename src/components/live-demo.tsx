@@ -202,7 +202,7 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
-        <form onSubmit={run} className="card space-y-3 p-5">
+        <form method="post" onSubmit={run} className="card space-y-3 p-5">
           <p className="eyebrow">Live call: {tool}</p>
           <p className="text-sm leading-relaxed text-muted">{active.blurb} The same call your agent makes.</p>
 

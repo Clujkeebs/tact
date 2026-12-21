@@ -179,7 +179,7 @@ export function SavedPrompts({
         </ul>
       ) : null}
 
-      <form onSubmit={save} className="mt-5 grid gap-3 sm:grid-cols-2">
+      <form method="post" onSubmit={save} className="mt-5 grid gap-3 sm:grid-cols-2">
         <label className="block sm:col-span-2">
           <span className="eyebrow">Start from</span>
           <select value={form.base} onChange={(event) => startFrom(event.target.value)} className={FIELD_CLASS}>
