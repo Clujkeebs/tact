@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { buildBrief, directionsFor, SOURCES, designMarkdown, designPrompt, type Direction } from "@/lib/prompts/design-directions";
 import { CopyButton } from "./copy-button";
@@ -164,7 +165,7 @@ export function DesignDirections() {
           </div>
         </div>}
       </div>
-      <a href="/references" className="btn-ghost my-4">Study real sites in Tact</a>
+      <Link href="/references" className="btn-ghost my-4">Study real sites in Tact</Link>
       <details className="rounded-xl border border-line/60 px-4 text-sm">
         <summary className="cursor-pointer py-4 text-accent">Reference library · {sources.length} of 6 included <span className="ml-2 hidden text-muted lg:inline">Refero · React Bits · Scrolltide · Landingfolio · Navbar Gallery · CTA Gallery</span></summary>
         <p className="max-w-3xl leading-relaxed text-muted">Choose optional external sources for your agent to explore. These links guide the brief. The previews use Tact’s own layouts and sample photography.</p>
