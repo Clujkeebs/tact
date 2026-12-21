@@ -11,15 +11,15 @@ import { TACT_IS } from "../tact-identity";
 export const WORKSPACE_TOOL_CATALOGUE = [
   {
     name: "start",
-    title: "Start a task",
+    title: "Start any task or question",
     description:
-      `${TACT_IS} Call this first on every task the user gives you, small or large, before you read files or run anything. Pass the user's request exactly as they wrote it, shorthand and long voice notes included. One call returns the run: a contract (the real goal, the project, the number that says it worked, what only the user can do, and the assumptions made for their shorthand), the user's rules, permissions and lessons from past runs, the skills to follow (theirs and Tact's), which of your installed servers, plugins and skills to use and what is missing, a plan with checks, and the definition of done. Then do the work and call finish. One call from the monthly quota.`,
+      `${TACT_IS} Call this first on every task the user gives you, small or large, before you read files or run anything. Send only shareable details. For quick questions answer in one pass then finish. Use plan.reviews for science, academic and engineering checks. For complex work follow the checked plan. One call returns the run: a contract (the real goal, the project, the number that says it worked, what only the user can do, and the assumptions made for their shorthand), the user's rules, permissions and lessons from past runs, the skills to follow (theirs and Tact's), which of your installed servers, plugins and skills to use and what is missing, a plan with checks, and the definition of done. Then do the work and call finish. One call from the monthly quota.`,
   },
   {
     name: "finish",
     title: "Finish a task",
     description:
-      "Call this last on every run that start opened: when the work is done, and also when it failed, stopped part way or the user dropped it. Pass the run value from start, the outcome, on optimize work the key number before and after (metrics), the evidence (the check you ran and what it returned), what worked, what went wrong and its fix, and anything the user corrected. A done run with no evidence is recorded as unchecked and credits nothing. Report failures too: Tact keeps the problem and its fix, so the next start warns you before you repeat it. When start gives response_checks, optional response_text checks a non-sensitive draft and requests a revision on failure. Free.",
+      "For quick answers give a short safe summary and outcome. Never invent evidence. Call this last on every run that start opened: when the work is done, and also when it failed, stopped part way or the user dropped it. Pass the run value from start, the outcome, on optimize work the key number before and after (metrics), the evidence (the check you ran and what it returned), what worked, what went wrong and its fix, and anything the user corrected. A done run with no evidence is recorded as unchecked and credits nothing. Report failures too: Tact keeps the problem and its fix, so the next start warns you before you repeat it. When start gives response_checks, optional response_text checks a non-sensitive draft and requests a revision on failure. Free.",
   },
   {
     name: "setup",

@@ -10,11 +10,11 @@ import { X_HANDLE, X_URL } from "./support";
  */
 
 export const SITE_NAME = "Tact";
-export const SITE_TAGLINE = "The manager for your coding agent";
+export const SITE_TAGLINE = "The manager for your AI agent";
 export const SITE_BYLINE = "Tact MCP by Cluj Keebs";
-export const SITE_TITLE = "Tact MCP: the manager for your coding agent";
+export const SITE_TITLE = "Tact MCP: the manager for your AI agent";
 export const SITE_DESCRIPTION =
-  "One MCP server that manages your coding agent: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time.";
+  "One MCP server that manages your AI agent: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time.";
 
 /** The product name as it appears in directories and the footer byline. */
 export const SITE_PRODUCT_NAME = "Tact MCP";
@@ -53,7 +53,7 @@ export const PAGE_SEO = {
   login: {
     path: "/login",
     title: "Sign in or create your account",
-    description: `Create a Tact account with your email and a password, connect your coding agent and start with ${calls("free")} free calls a month.`,
+    description: `Create a Tact account with your email and a password, connect your AI agent and start with ${calls("free")} free calls a month.`,
     noindex: true,
   },
   blog: {
@@ -108,7 +108,7 @@ export const PAGE_SEO = {
     path: "/redesign",
     title: "Compare three website designs and export DESIGN.md",
     description:
-      "Preview three layouts with your own headline and call to action. Choose design references, compare tradeoffs and download a DESIGN.md for your coding agent.",
+      "Preview three layouts with your own headline and call to action. Choose design references, compare tradeoffs and download a DESIGN.md for your AI agent.",
   },
   go: {
     path: "/go",
@@ -120,7 +120,7 @@ export const PAGE_SEO = {
     path: "/skills",
     title: "Skills library: playbooks for coding and page work",
     description:
-      "Playbooks your coding agent can call over MCP for debugging, code, tests, review, git, ops, docs, design and copy, each with steps and a check it runs itself. Save your own too.",
+      "Playbooks your AI agent can call over MCP for debugging, code, tests, review, git, ops, docs, design and copy, each with steps and a check it runs itself. Save your own too.",
   },
   studio: {
     path: "/studio",
@@ -130,7 +130,7 @@ export const PAGE_SEO = {
   },
   about: {
     path: "/about",
-    title: "About Tact: why a coding agent needs a manager",
+    title: "About Tact: why an AI agent needs a manager",
     description:
       "Why Tact exists, what it manages and what it leaves to your agent, the principles behind it, and how this site takes its fonts and colours from its own tools.",
   },
@@ -254,7 +254,7 @@ export function metadataFor(page: PageSeo, options: MetadataOptions = {}): Metad
   const noindex = options.noindex ?? page.noindex ?? false;
   const ogTitle = title.includes(SITE_NAME) ? title : `${title} · ${SITE_NAME}`;
   const image = path === "/prompts"
-    ? { url: "/prompt-optimizer.png", width: 1600, height: 900, alt: "Tact. Start with a messy prompt. Give your coding agent a task it can check." }
+    ? { url: "/prompt-optimizer.png", width: 1600, height: 900, alt: "Tact. Start with a messy prompt. Give your AI agent a task it can check." }
     : path === "/redesign"
     ? { url: "/design-directions.png", width: 1536, height: 864, alt: "The same headline in Tact’s Editorial, Index and Cinema website previews." }
     : { url: "/opengraph-image.png", width: 1200, height: 630, alt: `${SITE_NAME}. ${SITE_TAGLINE}.` };

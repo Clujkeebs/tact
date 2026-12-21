@@ -76,7 +76,7 @@ export default function AboutPage() {
     <>
       <SiteNav />
       <main id="main-content" tabIndex={-1}>
-        <PageHero crumbs={crumbs} title="Tact is the manager for your coding agent.">
+        <PageHero crumbs={crumbs} title="Tact is the manager for your AI agent.">
           <p>
             A coding agent can do the work. What it lacks is someone keeping track of how you want things done, what
             it has installed and what went wrong last time. Tact is one MCP server that keeps track, and hands it all

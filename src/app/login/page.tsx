@@ -59,7 +59,7 @@ export default async function LoginPage({
             <span className="block">One connection.</span> Your agent starts every task knowing you.
           </h1>
           <p className="mt-5 text-muted">
-            Tact is one MCP server that manages your coding agent: your rules, skills, plugins and connectors on every
+            Tact is one MCP server that manages your AI agent: your rules, skills, plugins and connectors on every
             task, a plan with checks, and the lessons from last time.
           </p>
           <p className="mt-3 text-sm text-muted">

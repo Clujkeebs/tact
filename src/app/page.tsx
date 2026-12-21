@@ -178,7 +178,7 @@ export default function HomePage() {
                 Turn rough prompts into <em className="text-accent">checked work.</em>
               </h1>
               <p className="mt-6 max-w-[44ch] text-lg leading-relaxed text-muted">
-                Tact brings your rules and past fixes into Claude, ChatGPT and coding agents. It clarifies your request, guides the work and gives your agent a way to test the result.
+                Bring your rules and past lessons to Claude and ChatGPT. Get a quick answer to a science question or a checked plan for a campaign, a writing project or a code change.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <OpenOptimizer />
@@ -535,7 +535,7 @@ export default function HomePage() {
           <div className="container-page py-20 sm:py-28">
             <h2 className="text-h1 text-ink">Give your agent a manager.</h2>
             <p className="mt-5 max-w-[52ch] text-body leading-relaxed text-muted">
-              Tact is the manager for your coding agent. Connect it once and the next task starts with your rules, the
+              Tact is the manager for your AI agent. Connect it once and the next task starts with your rules, the
               right tools and a plan with checks.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">

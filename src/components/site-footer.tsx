@@ -64,7 +64,7 @@ export function SiteFooter() {
         <div className="col-span-2 lg:col-span-1">
           <p className="font-heading text-2xl leading-none tracking-tight">tact</p>
           <p className="mt-4 max-w-[28ch] text-sm leading-relaxed text-muted">
-            The manager for your coding agent. Your rules, skills and tools on every task.
+            The manager for your AI agent. Your rules, skills and tools on every task.
           </p>
           <p className="mt-4 max-w-[30ch] text-xs leading-relaxed text-muted">
             Type and colour from one <code className="font-mono text-[11px] text-ink">design_page</code> brief:{" "}

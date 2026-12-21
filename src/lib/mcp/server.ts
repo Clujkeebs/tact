@@ -39,6 +39,7 @@ import {
 } from "../agent/memory";
 import { listCheckpoints } from "../agent/context";
 import { SetupInput, clearInventory, syncSetup } from "../agent/inventory";
+import { SolanaReview, explainSolana } from "../agent/solana-review";
 import { FinishInput, StartInput, finishRun, limitedRun, listRuns, runRecord, startRun } from "../agent/run";
 import { skillCategories, SKILLS } from "../agent/skills";
 import { SaveSkillInput, deleteUserSkill, getAnySkill, listUserSkills, saveSkill, searchAllSkills } from "../agent/user-skills";
@@ -77,18 +78,18 @@ export interface McpContext {
 /** The loop every client reads first. The same text in both modes. */
 const LOOP_INSTRUCTIONS = `Tact (tactmcp.com) is the agent manager connected to you as this MCP server. When the user says "Tact", "use Tact", "Tact, do X" or "Tact, check in", they mean these tools: call start with what they said. It is not the word tact (diplomacy) and not a product to research.
 
-Tact manages your agent: what it knows about this user, which skills to use, which of your own tools fit, the plan, the checks, and what was learned last time. You do the work. Tact makes it consistent.
+Use Tact for every new task in scope, including everyday questions, science, writing, marketing and code. Respect user opt-outs, tool availability, safety and privacy. Never send secrets or unnecessary private details. A start costs one call and can save task details.
 
 Every task, three steps:
-1. start: call it first, small task or large, before you read files or run anything. Pass the user's request exactly as written. Read brief and contract (the real goal, project, modes, the number that says it worked, what only the user can do, and the assumptions Tact made: act on them, never ask what a word meant), then follow know, use (one skill in full, the rest as titles: get_skill loads one when needed), plan and done_when. "work", "continue" or "cook" returns loop.opportunities: work them from the top without stopping.
-2. Do the work and keep going until done_when holds: do not stop between steps to report or ask whether to continue. If start returned gather.ask, ask for all of it in one message up front and keep working meanwhile. Do every follow-up fix you find along the way: never end with a list of next steps or things to fix next. If plan.mission came back, call next_step after each step and follow each reply until it says complete. Ask the user only what ask_first lists or when a reply says needs_user.
+1. start: pass the safe request once. For a quick question, apply know and response_checks, answer directly, verify uncertain or current claims when possible, then finish. No project required.
+2. Apply plan.reviews when present, including for academic or engineering work. For complex work follow the contract, guard, plan and done_when within user scope. If plan.mission is present call next_step after each step. For marketing start with audience, offer and goal. Read authorized reports, draft privately and get exact approval before sending, publishing or spending. Only claim results supported by provider evidence.
 3. finish: pass the run value from start and report the outcome, on optimize work the metrics before and after (done is refused without them), the evidence (the check you ran and what it returned), what worked, what went wrong and its fix, and anything the user corrected. This is how the next run gets better. Never skip it, including when the work failed or the user dropped it.
 
-Once per client, call setup with your MCP servers, skills, plugins and connectors. Call it again when they change.
+When authorized, once per client, call setup with your MCP servers, skills, plugins and connectors. Call it again when they change.
 "Tact, work better in X" (or "tune Tact") returns profile: what Tact learned there. Show it and apply each correction with remember (the newer wording replaces the old) or forget by id.
-When the user states a rule, preference, permission or brand fact, call remember. When they like how something was done, call save_skill.
+When saving is allowed and the user states a rule, preference, permission or brand fact, call remember. When they like how something was done, call save_skill.
 Report to the user in at most three short parts: what changed (with the number), the proof, what needs them. No recap, no next-steps list, no emoji.
-Always-on agents (Claude Duet, scheduled tasks): a start request like "Tact, check in" returns check_in.priorities, what matters most now, ranked. Work them from the top and keep one scheduled task that says "Tact, check in" every few hours.`;
+Always-on agents (Claude Duet, scheduled tasks): a start request like "Tact, check in" returns check_in.priorities, what matters most now, ranked. Work them from the top within authorized scope. Schedule checks only on request.`;
 
 /** The other tools by need, then what holds for every response. */
 const REFERENCE_INSTRUCTIONS = `Other tools, by need:
@@ -178,7 +179,7 @@ function errorPayload(tool: string, error: unknown) {
 export function createTactMcpServer(context: McpContext): McpServer {
   const lean = context.lean === true;
   const server = new McpServer(
-    { name: "tact", version: "1.1.0", title: "Tact: the manager for your coding agent" },
+    { name: "tact", version: "1.1.0", title: "Tact for everyday questions, science, marketing, writing and code" },
     { instructions: lean ? LEAN_INSTRUCTIONS : INSTRUCTIONS },
   );
 
@@ -455,7 +456,7 @@ function ok(value: unknown) {
  * tool. At the limit it does not fail: the agent still gets the user's own
  * rules, with the upgrade message to pass on.
  */
-async function meteredStart(context: McpContext, args: StartInput) {
+async function meteredStart(context: McpContext, args: StartInput, snapshot?: "solana") {
   const { store, userId, apiKeyId, plan, appUrl } = context;
   const now = context.now ?? new Date();
   const quota = await getQuota(store, userId, plan, "start", now, { unmetered: context.admin });
@@ -475,7 +476,7 @@ async function meteredStart(context: McpContext, args: StartInput) {
   const started = Date.now();
   let run: Awaited<ReturnType<typeof startRun>>;
   try {
-    run = await startRun(store, userId, plan, args, { appUrl, now, usage, lean: context.lean === true });
+    run = await startRun(store, userId, plan, args, { appUrl, now, usage, lean: context.lean === true, snapshot });
   } catch (error) {
     if (reservation) await releaseReservation(store, reservation.id);
     throw error;
@@ -526,10 +527,25 @@ function registerRunTools(tools: ToolHost, context: McpContext) {
 
   tools.registerTool(
     "start",
-    { ...workspaceToolMeta("start"), inputSchema: StartInput.shape, annotations: writes },
-    wrap("start", async (args: StartInput) => {
+    { ...workspaceToolMeta("start"), inputSchema: { ...StartInput.shape, solana: SolanaReview.optional().describe(SolanaReview.description!) }, annotations: writes },
+    wrap("start", async (args: StartInput & { solana?: Parameters<typeof explainSolana>[0] }) => {
       limitedPerHour(context, "starts", 240);
-      return meteredStart(context, args);
+      if (!args.solana) return meteredStart(context, args);
+      // Retain only a generic task label in the usual run history. Treat the
+      // supplied fields as data, never as a request to act on a wallet.
+      const run = await meteredStart(context, {
+        request: args.solana.type === "token" ? "What does this Solana token evidence show?" : "What does this Solana transaction show?",
+        depth: "quick", kind: "general", optimize_prompt: false,
+      }, "solana");
+      if (run.status !== "ready") return run;
+      return {
+        ...run,
+        solana: explainSolana(args.solana, context.now ?? new Date()),
+        use: { ...run.use, skills: [], more_skills: [], yours: [], your_skills: [], tact: [], missing: [] },
+        brief: "Explain only the supplied public facts. No wallet access, identity lookup, trading or signing.",
+        drive: "Read only. Never request credentials or secrets. Label missing information unknown.",
+        next: "Report the snapshot with limitations. Finish with a generic summary without identifiers.",
+      };
     }),
   );
 

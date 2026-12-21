@@ -43,7 +43,7 @@ const NEEDS: Need[] = [
     id: "social",
     when: /\b(marketing|market it|promot\w*|social|posts?|posting|tweets?|twitter|x\.com|linkedin|reddit|instagram|tiktok|threads|audience|followers|growth|launch(ing)?|announce\w*)\b/i,
     kinds: ["launch", "marketing"],
-    ask: "Which social accounts to post from (X, LinkedIn, Reddit, others), and a login or connection for each",
+    ask: "Which social accounts to post from (X, LinkedIn, Reddit, others), and which connections the user can enable privately",
     why: "posting and scheduling need the account itself",
     covered: /postiz|buffer|typefully|hypefury|windsor|twitter|linkedin|reddit|social/i,
   },

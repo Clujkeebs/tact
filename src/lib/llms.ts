@@ -1,3 +1,4 @@
+import { FIRST_PROMPT } from "./activation";
 import { ANSWERS } from "../content/answers";
 import { BLOG_POSTS, postPath } from "../content/blog";
 import { COMPARISONS } from "../content/comparisons";
@@ -41,7 +42,7 @@ export function buildLlmsTxt(baseUrl: string): string {
   const lines: string[] = [
     "# Tact",
     "",
-    `> Tact is the manager for your coding agent. ${SITE_DESCRIPTION}`,
+    `> Tact is the manager for your AI agent. ${SITE_DESCRIPTION}`,
     "",
     `Version: ${TOOL_VERSION}`,
     "",
@@ -172,7 +173,7 @@ export function buildLlmsFullTxt(baseUrl: string): string {
   const lines: string[] = [
     "# Tact MCP: full reference",
     "",
-    `> Tact (Tact MCP by Cluj Keebs) is the manager for your coding agent. ${SITE_DESCRIPTION} ${totalTools} MCP tools, one account, a free plan with ${free.callsPerMonth} calls a month and paid plans from ${formatUsd(PLANS.pro.priceMonthly)} a month.`,
+    `> Tact (Tact MCP by Cluj Keebs) is the manager for your AI agent. ${SITE_DESCRIPTION} ${totalTools} MCP tools, one account, a free plan with ${free.callsPerMonth} calls a month and paid plans from ${formatUsd(PLANS.pro.priceMonthly)} a month.`,
     "",
     `Tool version: ${TOOL_VERSION}`,
     `Website: ${base}/`,
@@ -181,9 +182,9 @@ export function buildLlmsFullTxt(baseUrl: string): string {
     "",
     "## What Tact is",
     "",
-    "Tact is the manager for a coding agent. It works with Claude Code, Grok Build (the app that was Cursor until 30 November 2026), Codex and any MCP client. The agent connects to Tact over the Model Context Protocol (MCP) and runs every task through three steps: start, work, finish.",
+    "Tact is the manager for an AI agent. It works with Claude Code, Grok Build (the app that was Cursor until 30 November 2026), Codex and any MCP client. The agent connects to Tact over the Model Context Protocol (MCP) and runs every task through three steps: start, work, finish.",
     "",
-    "1. start: the agent passes the user's request exactly as written. Tact returns the run: the user's rules and the lessons from past runs, the skills to follow, which of the agent's own installed servers, plugins and skills fit and what is missing, a plan whose steps each have a check, and the definition of done.",
+    "1. start: the agent passes only shareable task details. Tact returns the run: the user's rules and the lessons from past runs, the skills to follow, which of the agent's own installed servers, plugins and skills fit and what is missing, a plan whose steps each have a check, and the definition of done.",
     "2. work: the agent does the job. On a long job it reports each step with next_step and gets the next one.",
     "3. finish: the agent reports what happened, what worked, what went wrong and its fix, and anything the user corrected. Tact keeps it, so the next start begins with the lesson.",
     "",
@@ -255,14 +256,14 @@ export function buildLlmsFullTxt(baseUrl: string): string {
     "",
     "The first prompt to paste once connected:",
     "",
-    "> Call Tact setup with the MCP servers, skills, plugins and connectors you have installed. From now on, start every task with Tact start and end it with Tact finish. First task: <what you want done>.",
+    `> ${FIRST_PROMPT}`,
     "",
     `REST: every design tool is also \`POST ${base}/api/v1/{tool}\` with the tool's input as the JSON body and a bearer key. The run loop is MCP only. Catalogue: ${base}/api/v1. OpenAPI 3.1: ${base}/openapi.json.`,
     "",
     "## Order of calls",
     "",
     "1. Once per client: setup, with the installed MCP servers, skills, plugins and connectors.",
-    "2. Every task: start, with the user's request exactly as written.",
+    "2. Every task: start, with only shareable task details.",
     "3. Follow what comes back: know (rules, lessons, design system), use (skills and the agent's own tools), plan, done_when.",
     "4. If plan.mission came back, call next_step after each step until it says complete.",
     "5. finish, with the outcome, what worked, what went wrong and its fix, and anything the user corrected. Also when the work failed.",

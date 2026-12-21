@@ -182,9 +182,17 @@ export default async function DocsPage() {
             </div>
             <h1 className="font-heading text-4xl tracking-tight sm:text-5xl">The loop, then every tool.</h1>
             <p className="mt-4 text-muted">
-              Tact is one MCP server that manages your coding agent. This page covers the loop your agent runs on every
+              Tact helps with everyday questions, science, writing, marketing and code. Enable it in the current chat and add the first prompt to client instructions where supported. The client chooses when to call tools. Each start uses one call and can save task details in run history. Omit secrets and private details. For a quick question, answer in one pass and finish. For a campaign, define the audience, offer and goal, compare conversion rates and get approval before sending, posting or spending. This page covers the loop your agent runs on every
               task, how to connect a client, and the reference for every tool. The start response and the tool examples
               are real output, not mock-ups.
+            </p>
+
+            <h2 className="mt-6 font-heading text-xl">Try a website brief</h2>
+            <p className="mt-2 text-muted">
+              Tell your agent, “Build me a website.” Name your project if you have more than one.
+              For example, “Use my Orchard project. We sell fruit boxes to busy families. Help visitors choose a box.”
+              Ask the agent to remember those details for Orchard if you want to reuse them.
+              Check the proposed audience and goal, then ask to see the page on a phone and try the main button.
             </p>
 
             {/* The sidebar is hidden below the large breakpoint, so small screens get the same list here. */}

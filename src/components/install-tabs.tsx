@@ -90,7 +90,7 @@ export function InstallTabs({
         label: "One click. No key.",
         code: snippets.mcpUrl,
         action: { href: snippets.claudeConnectorUrl, label: "Add to Claude" },
-        note: "For claude.ai, the Claude desktop app and the Claude phone app: a connector added once shows up in all three. Add to Claude opens Claude's connector window with the name and URL filled in. Check the URL is this one, click Add, then Connect, sign in to Tact and click Allow access. In a chat, turn Tact on from the tools menu. To do it by hand: Customize, Connectors, Add custom connector, name it Tact and paste the URL. Claude's Free plan allows one custom connector: if Add is greyed out or refused, remove the one you have, or use the Claude Code tab, which has no such limit.",
+        note: "For claude.ai, the Claude desktop app and the Claude phone app: a connector added once shows up in all three. Add to Claude opens Claude's connector window with the name and URL filled in. Check the URL is this one, click Add, then Connect, sign in to Tact and click Allow access. In a chat, turn Tact on from the tools menu. Ask Claude to use Tact start and finish for everyday questions, science, marketing and code. The client decides whether to call tools. To do it by hand: Customize, Connectors, Add custom connector, name it Tact and paste the URL. Claude's Free plan allows one custom connector: if Add is greyed out or refused, remove the one you have, or use the Claude Code tab, which has no such limit.",
       },
     ],
     "Claude Code": [
@@ -164,7 +164,7 @@ export function InstallTabs({
         code: snippets.freebuffRules,
         note: (
           <>
-            Freebuff reads <Mono>AGENTS.md</Mono> and <Mono>CLAUDE.md</Mono> in the project. With this line it calls
+            Freebuff reads <Mono>AGENTS.md</Mono> and <Mono>CLAUDE.md</Mono> in the project. This line asks it to call
             start on every task without being asked. The tools show up as <Mono>tact__start</Mono>,{" "}
             <Mono>tact__finish</Mono> and so on.
           </>

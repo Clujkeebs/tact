@@ -88,7 +88,7 @@ export const PROMPTS: WorkflowPrompt[] = [
           "Loop",
           [
             "If you have not called `setup` in this client, call it now with the MCP servers (and their tool names), skills, plugins and connectors you have installed. Once is enough. Call it again only when that list changes.",
-            "Call `start` with `request` set to the task above, exactly as written. Do not summarise it or improve it.",
+            "Call `start` with `request` set to the task above, exactly as written where safe. Omit secrets and private details. For a quick question answer directly and finish.",
             "Follow what comes back: the rules and lessons first, then the skills, the tools it routes you to, and the plan. Run each step's check before you move on.",
             "Call `finish` at the end with the `run` value from start, the `outcome`, a `summary`, what worked, what went wrong and what fixed it, and anything the user corrected. Call it when the task failed or was dropped too.",
           ],

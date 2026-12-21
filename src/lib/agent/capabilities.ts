@@ -300,6 +300,10 @@ export function capabilitiesForGoal(goal: string, kind: string): Need[] {
     if (match) add(capability.id, `the request mentions ${mention(match)}`);
   }
 
+  if (kind === "marketing") add("analytics", "compare campaign results using authorized read-only reports", true);
+  if (kind === "general" && /\b(?:latest|current|recent|new study|evidence|sources)\b/i.test(goal)) {
+    add("web_search", "verify current claims against authoritative sources", true);
+  }
   if (PAGE_KINDS.has(kind)) {
     add("design_judgement", "page work gets a spec and a graded audit");
     add("browser", "the built page is checked in a browser");

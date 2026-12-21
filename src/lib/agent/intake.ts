@@ -20,6 +20,7 @@ import { designIntent } from "../prompts/design-directions";
 import { cleanRequest, improvementGoal, wantsDraft, wantsPromptRewrite } from "../prompts/optimize";
 import { checkInFor, isCheckIn } from "./checkin";
 import { memoriesInScope, words as topicWords, type Memory } from "./memory";
+import { taskReviews } from "./task-reviews";
 import { classifyGoal, withoutApology, type MissionKind } from "./mission";
 import { isTune } from "./profile";
 
@@ -305,7 +306,7 @@ export function answerPrompt(question: string): string {
       : /\bhow (do|can|would|should) i\b/i.test(question)
         ? "Give the shortest working example and its expected result."
         : "Use one concrete example if it clarifies the answer.";
-  return `Answer directly in the first sentence. ${focus} Verify time-sensitive claims before answering.`;
+  return `Answer directly in the first sentence. ${focus} Check units and assumptions for calculations. Verify current, uncertain or disputed claims against authoritative sources when available. State uncertainty or unavailable checks and never invent citations.`;
 }
 
 const IMAGE_ASK = /\b(?:make|create|generate|add|draw|design|need|want|get|new|replace)\b(?:\s+\S+){0,4}?\s+(images?|pictures?|illustrations?|photos?|artwork|hero (?:image|shot)|product shots?|banners?|thumbnails?|mascot|drawings?)\b/;
@@ -712,8 +713,11 @@ export function intake(request: string, context: IntakeContext): Contract {
   const complaint = /\b(?:does ?n[o']?t work|doesn'?t work|not working|stopped working|is broken|broken|sucks|is down|keeps? (?:crashing|failing))\b/.test(text) && !/^(?:why|how)\b/.test(text.trim());
   const howTo = /^how (?:do|can|would|should) i\b/.test(text);
   const directive = /\b(fix|build|add|make|create|write|deploy|push|ship|redesign|change|update|remove|delete|set up|install|implement|refactor|execute|run|send|publish)\b(?! (?:it|this|that) (?:mean|do))/.test(text);
-  const question = (asked || howTo) && !complaint && !checkIn && !tune && countWords(text) <= 25 &&
-    !/^(?:do (?:it|that|this|not)\b|don'?t\b)/.test(text) && (howTo || !directive);
+  const explanation = /^(?:please )?(?:explain|define|tell me (?:why|how|what)|how (?:can|does|did|are|will))\b/.test(text.trim());
+  const informational = /\b(?:make|create|change)\b/.test(text) && /^(?:why|how|what|explain)\b/.test(text.trim()) && !/\b(?:you|please|then|also|and (?:build|write|send|publish|run|create))\b/.test(text);
+  const smallTurn = /^(?:hello|hey|thanks|thank you|good morning|good evening)[!. ]*$/.test(text.trim());
+  const question = (asked || howTo || explanation || smallTurn) && !complaint && !checkIn && !tune && countWords(text) <= 25 &&
+    !/^(?:do (?:it|that|this|not)\b|don'?t\b)/.test(text) && (howTo || informational || !directive) && !/\b(?:literature review|systematic review|research report|campaign audit)\b/.test(text);
   for (const word of DEFAULT_VOCAB) {
     if (question && ["swarm", "optimize", "loop", "full_auto"].includes(word.mode)) continue;
     if (tune && word.mode !== "quick") continue;
@@ -792,6 +796,9 @@ export function intake(request: string, context: IntakeContext): Contract {
       kind = "general";
       modes.push("quick");
       assumptions.push("A to-do edit: change TODO.md at the project root (Waits on you / Agent work), keep each item one line with what done looks like, and commit it.");
+    }
+    else if (taskReviews(request).length && !/\b(?:code|software|repository|api|bug|app|website|marketing|campaign|deploy|implement|pull request|landing page|css|typescript|python|debug|refactor|game|logo|animation)\b/i.test(text)) {
+      kind = /\b(?:literature review|systematic review|research report|synthesi[sz]e|research synthesis)\b/i.test(text) ? "research" : "general";
     }
     else if (SPEC_JOB.test(text)) kind = "docs";
     else if (modes.includes("design")) kind = page || /\b(app|site)\b/.test(text) ? "improve" : "redesign";
