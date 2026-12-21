@@ -85,7 +85,10 @@ export default async function StudioHome() {
                       v{project.version} · last edit by {project.updated_by === "agent" ? "your agent" : "you"} · {formatDateTime(project.updated_at)}
                     </span>
                   </Link>
-                  <Link href={`/studio/${project.id}/handoff`} className="btn-ghost m-2 text-sm">Copy for any chat</Link>
+                  <div className="flex flex-wrap items-center gap-2 p-2">
+                    <Link href={`/studio/${project.id}/brief`} className="btn-ghost min-h-12 text-sm">Project brief</Link>
+                    <Link href={`/studio/${project.id}/handoff`} className="btn-ghost min-h-12 text-sm">Copy for any chat</Link>
+                  </div>
                 </li>
               ))}
             </ul>

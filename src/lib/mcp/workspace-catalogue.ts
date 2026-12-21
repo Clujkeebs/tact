@@ -60,13 +60,13 @@ export const WORKSPACE_TOOL_CATALOGUE = [
     name: "get_project",
     title: "Read a Studio project",
     description:
-      "The project's full page document (brand, style tokens, sections, content) and recent activity, including edits the user just made in Studio. Read it before editing.",
+      "The project's full page document (brand, style tokens, sections, content) and recent activity, including edits the user just made in Studio. Read it before editing. Use brief_only for the approved brief and version, optionally rehearsal for a read-only team simulation.",
   },
   {
     name: "update_project",
     title: "Edit a Studio project",
     description:
-      "Apply a small patch; the user sees it live in Studio. `set` maps paths to values: brand.name, brand.tagline, content.headline, content.subhead, content.cta, content.ctaSecondary, content.reassurance, content.closing, content.eyebrow, content.product.{name,price,detail}, style.roles.{background,surface,border,text,textMuted,accent,accentText,secondary} (6-digit hex), style.radius (sharp|soft|round), and whole arrays content.features|steps|faqs|tiers|items or sections. `restyle` re-picks palette and fonts from a mood; add `variant` (0-23) for the next ranked look on the same mood. `kind` switches page type. Always pass a one-line `summary`. Never invent testimonials or numbers. Returns contrast warnings if a colour change hurts readability.",
+      "For explicit brief proposals pass only project_id and brief_proposal. Owner approval in Studio is required to share. Otherwise apply a small patch; the user sees it live in Studio. `set` maps paths to values: brand.name, brand.tagline, content.headline, content.subhead, content.cta, content.ctaSecondary, content.reassurance, content.closing, content.eyebrow, content.product.{name,price,detail}, style.roles.{background,surface,border,text,textMuted,accent,accentText,secondary} (6-digit hex), style.radius (sharp|soft|round), and whole arrays content.features|steps|faqs|tiers|items or sections. `restyle` re-picks palette and fonts from a mood; add `variant` (0-23) for the next ranked look on the same mood. `kind` switches page type. Always pass a one-line `summary`. Never invent testimonials or numbers. Returns contrast warnings if a colour change hurts readability.",
   },
   {
     name: "export_project",

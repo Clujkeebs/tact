@@ -1,7 +1,8 @@
+import { TeamPreview, previewTeam } from "../agent/team-preview";
+import { changeBrief, Proposal, readBrief } from "../projects/brief";
 import { broker } from "../portable/broker";
 import { previewMigration } from "../agent/migration-preview";
 import { CreativeLookup, creativeReferences } from "../agent/optional-recommendations";
-import { previewTeam } from "../agent/team-preview";
 import { CanonicalUrl } from "../tools/discovery";
 import { ImportContextInput, importContext } from "../agent/import-context";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -714,15 +715,31 @@ function registerWorkspaceTools(tools: ToolHost, context: McpContext) {
     }),
   );
 
+  const rehearsal = z.strictObject({
+    project_id: z.string().uuid(), revision: TeamPreview.shape.revision,
+    reports: TeamPreview.shape.reports,
+  });
   tools.registerTool(
     "get_project",
     {
       ...workspaceToolMeta("get_project"),
-      inputSchema: { project_id: z.string().uuid() },
+      inputSchema: { project_id: z.string().uuid(), brief_only: z.boolean().optional(), rehearsal: rehearsal.optional() },
       annotations: readOnly,
     },
-    wrap("get_project", async (args: { project_id: string }) => {
+    wrap("get_project", async (args: { project_id: string; brief_only?: boolean; rehearsal?: z.output<typeof rehearsal> }) => {
       const project = await requireProject(context.store, context.userId, args.project_id);
+      if (args.rehearsal) {
+        const state = readBrief(project);
+        const { project_id, revision, reports } = args.rehearsal;
+        if (!args.brief_only || project_id !== project.id || !("brief" in state) || state.brief?.revision !== revision ||
+            reports.some(r => r.revision !== revision)) return ok({ status: "current_approved_brief_required" });
+        const simulation = previewTeam({
+          name: "brief", job: "p" + project.id.replaceAll("-", "").slice(0, 31), revision,
+          kind: "goal", author: "builder", reviewer: "reviewer", max_steps: 6, reports,
+        });
+        return ok({ ...state, simulation });
+      }
+      if (args.brief_only) return ok(readBrief(project));
       return ok({ project: projectView(project, { appUrl: context.appUrl }) });
     }),
   );
@@ -733,6 +750,7 @@ function registerWorkspaceTools(tools: ToolHost, context: McpContext) {
       ...workspaceToolMeta("update_project"),
       inputSchema: {
         project_id: z.string().uuid(),
+        brief_proposal: Proposal.optional().describe("Only after explicit instruction to propose a brief. No raw chats, secrets or private notes. Use the current project version."),
         set: z.record(z.string(), z.unknown()).optional(),
         restyle: z
           .object({
@@ -749,7 +767,13 @@ function registerWorkspaceTools(tools: ToolHost, context: McpContext) {
       },
       annotations: write,
     },
-    wrap("update_project", async (args: { project_id: string; set?: Record<string, unknown>; restyle?: unknown; kind?: string; summary?: string }) => {
+    wrap("update_project", async (args: { project_id: string; brief_proposal?: z.infer<typeof Proposal>; set?: Record<string, unknown>; restyle?: unknown; kind?: string; summary?: string }) => {
+      if (args.brief_proposal) {
+        if (Object.keys(args).some(k => !["project_id", "brief_proposal"].includes(k))) return ok({ status: "separate_edit_required" });
+        const current = await requireProject(context.store, context.userId, args.project_id);
+        const result = await changeBrief(context.store, current, args.brief_proposal);
+        return ok({ ...result, review_url: context.appUrl + "/studio/" + current.id + "/brief" });
+      }
       const { project_id: id, ...patch } = args;
       const { project, warnings } = await patchProject(context.store, context.userId, id, patch, "agent");
       return ok({ project: projectView(project, { includeDoc: false, appUrl: context.appUrl }), warnings });

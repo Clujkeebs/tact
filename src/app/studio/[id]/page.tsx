@@ -1,3 +1,4 @@
+import { projectView } from "@/lib/projects/service";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -29,7 +30,7 @@ export default async function StudioProjectPage({ params }: { params: Promise<{ 
       </header>
       <main id="main-content" tabIndex={-1}>
         <StudioEditor
-          initial={JSON.parse(JSON.stringify(project)) as StudioProject}
+          initial={JSON.parse(JSON.stringify(projectView(project))) as StudioProject}
           mcpUrl={`${appUrl().replace(/\/$/, "")}/api/mcp`}
         />
       </main>
