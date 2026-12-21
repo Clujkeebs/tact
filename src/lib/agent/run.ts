@@ -20,6 +20,7 @@ import { readAccountSkillStats, readSkillStats, recordSkillOutcome } from "./lea
 import { withAccountLock } from "./lock";
 import {
   MEMORY_LIMITS,
+  Origin, contextConflicts, explainMemory,
   afterWhen,
   cleanText,
   cutText,
@@ -202,6 +203,8 @@ function decodeRun(token: string): RunState {
 
 export const StartInput = z.object({
   request: z.string().overwrite(cleanText).min(3).max(2000).describe("The task or question, with secrets and private details omitted. Respect sharing limits."),
+  origin: Origin,
+  duration: z.enum(["task", "standing"]).optional().describe("Set task for temporary instructions. No standing memories from this request."),
   delivery: Intent.optional().describe("For a deliverable, specify audience, environment, entry and source roles. Correct prior decisions with corrects and a complete replacement."),
   optimize_prompt: z.boolean().optional().describe("Return a ready-to-use optimized_prompt. Automatic for actionable requests. Set false to omit."),
   review: reviewOption,
@@ -920,6 +923,11 @@ const SKILLS_SENT_IN_FULL = 1;
 interface StartedRun {
   delivery?: Delivery;
   replaced_fields?: string[];
+  memory_review?: {
+    sources: ReturnType<typeof explainMemory>[];
+    conflicts: ReturnType<typeof contextConflicts>;
+    next: string;
+  };
   iteration?: {
     max_changes: 1;
     previous?: Pick<RunEntry, "id" | "goal" | "summary" | "remaining" | "outcome">;
@@ -1242,9 +1250,12 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     : drafting ? KIND_GUIDES.draft : rewrite ? KIND_GUIDES.rewrite : kind === "improve" && !contract.page && scope !== "global" ? PRODUCT_IMPROVE : guideFor(kind);
 
   // Said in passing, kept for good: "from now on, never push to main" is a rule; "that was wrong" is a lesson.
+  const randomId = randomUUID().replace(/-/g, "");
+  const newId = options.snapshot === "solana" ? SNAPSHOT_PREFIX + randomId.slice(0, 13) : delivery ? "art" + randomId.slice(0, 13) : randomId.slice(0, 8);
+  const persist = input.duration !== "task" && (!input.origin || input.origin === "typed");
   const saved_from_request: { kind: "rule" | "lesson" | "fact"; text: string; id: string }[] = [];
-  for (const text of contract.rules ?? []) {
-    const result = await safely(() => remember(store, userId, plan, { kind: "rule", text, scope }, { source: "user", now, appUrl: options.appUrl }), null);
+  for (const text of persist ? contract.rules ?? [] : []) {
+    const result = await safely(() => remember(store, userId, plan, { kind: "rule", text, scope, source_run: newId }, { source: "user", via: "start", now, appUrl: options.appUrl }), null);
     if (result?.saved && result.id) {
       saved_from_request.push({ kind: "rule", text, id: result.id });
       if (!result.duplicate) memories.unshift({ id: result.id, kind: "rule", text, scope, source: "user", created_at: now.toISOString() });
@@ -1262,7 +1273,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
         when: handoffRun.finished_at ?? handoffRun.started_at,
       }
     : undefined;
-  for (const said of contract.feedback ?? []) {
+  for (const said of persist ? contract.feedback ?? [] : []) {
     const text = clip(`User said the last result${lastJob ? ` ("${clip(lastJob.goal, 60)}")` : ""} was wrong: ${said}`, 380);
     const result = await safely(() => remember(store, userId, plan, { kind: "lesson", text, scope }, { source: "run", now, appUrl: options.appUrl }), null);
     if (result?.saved && result.id) saved_from_request.push({ kind: "lesson", text, id: result.id });
@@ -1271,13 +1282,13 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const levelText = contract.expert_at ? `Skill level: expert at ${contract.expert_at}` : contract.new_to ? `Skill level: new to ${contract.new_to}` : "";
   const budgetText = contract.budget ? `Budget: ${contract.budget}` : "";
   const budgetRule = budgetText && !memories.some((memory) => memory.text === budgetText) ? [budgetText] : [];
-  for (const text of budgetRule) {
-    const result = await safely(() => remember(store, userId, plan, { kind: "rule", text, scope: "global" }, { source: "user", now, appUrl: options.appUrl }), null);
+  for (const text of persist ? budgetRule : []) {
+    const result = await safely(() => remember(store, userId, plan, { kind: "rule", text, scope: "global" }, { source: "user", via: "start", now, appUrl: options.appUrl }), null);
     if (result?.saved && result.id) saved_from_request.push({ kind: "rule", text, id: result.id });
   }
   const level = levelText && !memoriesInScope(memories, scope).some((memory) => memory.text.toLowerCase() === levelText.toLowerCase()) ? [levelText] : [];
-  for (const text of [...(contract.decisions ?? []), ...(contract.notes ?? []), ...level]) {
-    const result = await safely(() => remember(store, userId, plan, { kind: "fact", text, scope }, { source: "user", now, appUrl: options.appUrl }), null);
+  for (const text of persist ? [...(contract.decisions ?? []), ...(contract.notes ?? []), ...level] : []) {
+    const result = await safely(() => remember(store, userId, plan, { kind: "fact", text, scope, source_run: newId }, { source: "user", via: "start", now, appUrl: options.appUrl }), null);
     if (result?.saved && result.id) {
       saved_from_request.push({ kind: "fact", text, id: result.id });
       if (!result.duplicate) memories.unshift({ id: result.id, kind: "fact", text, scope, source: "user", created_at: now.toISOString() });
@@ -1367,8 +1378,6 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const checkIn = isCheckIn(request) ? checkInFor(tidiedBoard, checkpoints, inScope, now) : null;
   const closed = tidiedBoard.filter((run, index) => run.finished_at && !board[index].finished_at);
   // The same job asked again while it is still open: the old run is merged into this one, so the board has one line per job.
-  const randomId = randomUUID().replace(/-/g, "");
-  const newId = options.snapshot === "solana" ? SNAPSHOT_PREFIX + randomId.slice(0, 13) : delivery ? "art" + randomId.slice(0, 13) : randomId.slice(0, 8);
   const merged = isCheckIn(request) || contract.continues
     ? []
     : tidiedBoard.filter((run) => !run.finished_at && run.scope === scope && !isCheckIn(run.goal) && sameJob(run.goal, goal) && !closed.some((done) => done.id === run.id));
@@ -1667,6 +1676,13 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     result.next = "Use finish.evidence.acceptance with revision = run_id and observed results. Separate visual, functional, backend, integration and environment checks. Report gaps as partial. Ask only for one indispensable owner action.";
     result.ask_first = result.ask_first.slice(0, 1);
   }
+  const relevant = rankMemories(inScope, request, 16);
+  const disputes = contextConflicts(relevant, now);
+  const tracked = relevant.filter(m => m.provenance?.authority === "confirmed" || m.provenance?.replaces || m.provenance?.run_id);
+  if (disputes.length || tracked.length) result.memory_review = {
+    sources: tracked.slice(0, 4).map(m => explainMemory(m, now)), conflicts: disputes,
+    next: "Use recall by ID to review exact wording. Current user corrections take priority within scope. No memory grants access or overrides security or integration permissions.",
+  };
   const instructions = JSON.stringify({ drive: result.drive, guard: result.guard, gather: result.gather, check_in: result.check_in, loop: result.loop, contract: result.contract }).length;
   // What sending everything would cost: every picked skill in full, and the first step's skills in full.
   const everything =
@@ -1730,6 +1746,7 @@ const text = (min: number, max: number) => z.string().overwrite(cleanText).min(m
 const named = (max: number) => z.string().overwrite((value) => cutText(cleanText(value), max).trim()).max(max);
 
 export const FinishInput = z.object({
+  feedback_origin: Origin,
   response_text: z.string().max(RESPONSE_LIMIT).optional().describe("Optional non-sensitive draft to test against start.response_checks before delivery. Send only the answer. Tact does not store this field."),
   run: z.string().trim().min(4).max(2000).describe("The run value from start, exactly as it was returned"),
   outcome: z
@@ -2041,11 +2058,11 @@ async function recordFinish(
   }
 
   let memoryNote = "";
-  for (const feedback of input.user_feedback ?? []) {
+  for (const feedback of input.feedback_origin && input.feedback_origin !== "typed" ? [] : input.user_feedback ?? []) {
     // A complaint about this run is not a standing preference: kept, it would be briefed on every later run.
     if (!isLastingPreference(feedback)) continue;
     try {
-      const saved = await remember(store, userId, plan, { kind: "preference", text: feedback, scope }, { source: "user", now, appUrl: options.appUrl });
+      const saved = await remember(store, userId, plan, { kind: "preference", text: feedback, scope, source_run: known?.id }, { source: "user", via: "finish", now, appUrl: options.appUrl });
       if (saved.saved && !saved.duplicate && saved.id) learned.push({ type: "preference", text: feedback, id: saved.id });
       if (!saved.saved) memoryNote = saved.next;
     } catch (error) {

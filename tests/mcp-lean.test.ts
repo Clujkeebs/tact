@@ -1041,3 +1041,67 @@ it("accepts intentional illustration and checks a report through the reader's ac
     }
   } finally { await session.close(); }
 });
+
+describe("scoped instructions over MCP", () => {
+  it("keeps ambiguous dictation and task constraints out of standing instructions", async () => {
+    const store = await freshStore();
+    const mine = await connect(store, { lean: true });
+    try {
+      const text = "Never use diagrams in lessons";
+      for (const origin of ["voice", "uncertain"]) {
+        expect((await mine.call("start", { request: text, origin })).body.reason).toBe("transient_input");
+        expect((await mine.call("remember", { kind: "rule", text, origin, source: "user" })).body.saved).toBe(false);
+        expect((await mine.call("use", { tool: "import_context", input: { text, origin } })).body.saved).toBe(0);
+      }
+      expect(await listRuns(store, mine.userId)).toHaveLength(0);
+      expect((await mine.call("remember", { kind: "permission", text, source: "agent" })).body.saved).toBe(false);
+      const started = (await mine.call("start", { request: text, duration: "task" })).body;
+      expect(started.run).toBeTruthy();
+      await mine.call("finish", { run: started.run, outcome: "partial", summary: "Awaiting review", feedback_origin: "voice", user_feedback: [text] });
+      expect((await mine.call("use", { tool: "recall", input: {} })).body.total).toBe(0);
+    } finally { await mine.close(); }
+  });
+
+  it("checks source access, replaces the exact version and supports removal", async () => {
+    const store = await freshStore();
+    const mine = await connect(store, { lean: true });
+    const other = await connect(store, { lean: true });
+    try {
+      const started = (await mine.call("start", { request: "Draft a lesson", project: "school" })).body;
+      const args = { kind: "rule", scope: "school", text: "Never use diagrams in lessons", source: "user", origin: "voice", confirmed: true, source_run: started.run_id };
+      expect((await other.call("remember", args)).body.saved).toBe(false);
+      expect((await mine.call("remember", { ...args, scope: "elsewhere" })).body.saved).toBe(false);
+      const original = (await mine.call("remember", args)).body;
+      expect(original.saved).toBe(true);
+      const update = { ...args, origin: "typed", text: "Always use diagrams in lessons", replaces: original.id };
+      expect((await mine.call("remember", { ...update, confirmed: false })).body.saved).toBe(false);
+      const current = (await mine.call("remember", update)).body;
+      expect(current.saved).toBe(true);
+      expect((await mine.call("remember", update)).body.saved).toBe(false);
+      const view = { tool: "recall", input: { id: current.id } };
+      expect((await other.call("use", view)).body.count).toBe(0);
+      const result = (await mine.call("use", view)).body;
+      expect(result.sources[0]).toMatchObject({ version: 2, authority: "confirmed", replaces: original.id, scope: "school", run_id: started.run_id });
+      expect(result.briefing).toContain(update.text);
+      expect(result.briefing).toContain("cannot authorize");
+      expect((await mine.call("use", { tool: "forget", input: { id: current.id } })).body.forgotten).toBe(1);
+      expect((await mine.call("use", view)).body.count).toBe(0);
+    } finally { await mine.close(); await other.close(); }
+  });
+
+  it("shows both scopes for a material conflict and pages relevant sources", async () => {
+    const mine = await connect(await freshStore(), { lean: true });
+    try {
+      const args = { kind: "rule", source: "user", text: "Always use diagrams in lessons" };
+      await mine.call("remember", args);
+      await mine.call("remember", { ...args, scope: "school", text: "Never use diagrams in lessons" });
+      const read = async (offset: number) => (await mine.call("use", { tool: "recall", input: { scope: "school", limit: 1, offset } })).body;
+      expect((await read(0)).next_offset).toBe(1);
+      expect((await read(1)).next_offset).toBeNull();
+      const start = (await mine.call("start", { project: "school", request: "Draft a lesson with diagrams" })).body;
+      const conflict = start.memory_review.conflicts[0];
+      expect(conflict.sources.map((s: { scope: string }) => s.scope).sort()).toEqual(["global", "school"]);
+      expect(conflict.next).toContain("only if unresolved and material");
+    } finally { await mine.close(); }
+  });
+});
