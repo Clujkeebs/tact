@@ -100,6 +100,8 @@ export interface ToolDefinition {
   inputSchema: z.ZodTypeAny;
   inputShape: Record<string, z.ZodTypeAny>;
   outputSchema: z.ZodTypeAny;
+  /** Publish the existing data schema inside the direct MCP success envelope. */
+  structuredMcp?: boolean;
   cacheTtlSeconds: number;
   /** `deterministic` tools never call a model; `claude` may, with a fallback. */
   engine: "deterministic" | "claude";
@@ -130,6 +132,7 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
     inputSchema: PickFontsInput,
     inputShape: PickFontsShape,
     outputSchema: PickFontsOutput,
+    structuredMcp: true,
     cacheTtlSeconds: CACHE_TTL_SECONDS.pick_fonts,
     engine: "deterministic",
     examples: [
