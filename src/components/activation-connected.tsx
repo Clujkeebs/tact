@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { RULE_PROMPT, type ActivationCallSummary, type ActivationSnippets } from "@/lib/activation";
 import { formatTime } from "@/lib/format";
@@ -39,6 +40,7 @@ function StepState({ done }: { done: boolean }) {
  */
 export function ActivationConnected({
   detected,
+  result,
   runs,
   rules,
   keyInfo,
@@ -49,12 +51,14 @@ export function ActivationConnected({
   /** The start call this page session saw arrive, if it was the one that connected the account. */
   detected: ActivationCallSummary | null;
   runs: number;
+  result?: "reported" | "incomplete" | "waiting";
   rules: number;
   keyInfo: KeyInfo;
   plainKey: string | null;
   snippets: ActivationSnippets;
   onChange: (key: CreatedKey) => void;
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(plainKey !== null);
   const keyBlock = useRef<HTMLDivElement>(null);
   const hasRule = rules > 0;
@@ -65,7 +69,7 @@ export function ActivationConnected({
     <section className="card p-5 sm:p-7" aria-labelledby="activation-heading">
       <div className="max-w-2xl">
         <h2 id="activation-heading" className="font-heading text-2xl tracking-tight">
-          {ranAgain ? "Connected" : "Connected. Your agent ran its first task."}
+          {ranAgain ? "Connected" : "Connected. Tact received a start."}
         </h2>
         <div role={detected ? "status" : undefined} aria-live={detected ? "polite" : undefined}>
           <p className="mt-2 text-sm leading-relaxed text-muted">
@@ -78,6 +82,20 @@ export function ActivationConnected({
         </div>
       </div>
 
+      {!settled || result !== "reported" ? (
+        <div className="mt-4 rounded-card border border-line/50 p-4 text-sm" aria-live="polite">
+          {result === "reported" ? (
+            <p>Finish recorded with agent-reported evidence. Review the result under Your agent below. Tact does not independently verify external actions.</p>
+          ) : (
+            <>
+              <p>{result === "incomplete"
+                ? "No completed result with evidence yet. Review the latest run below for what remains."
+                : "Waiting for finish. Ask your agent to finish the same run with what it checked or report the exact blocker."}</p>
+              <button type="button" className="mt-3 link-underline" onClick={() => router.refresh()}>Check finish</button>
+            </>
+          )}
+        </div>
+      ) : null}
       {settled ? null : (
         <ol className="mt-7 space-y-7" aria-label="What to do next">
           <li>

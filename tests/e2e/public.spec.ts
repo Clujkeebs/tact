@@ -17,7 +17,7 @@ const ROUTES = [
   { path: "/landing-page-audit", h1: /Landing page audit/i },
   { path: "/privacy", h1: /Privacy, cookies and analytics consent/i },
   { path: "/logo-coach", h1: /Your agent draws the logo/i },
-  { path: "/login", h1: /One connection\. Your agent starts every task/i },
+  { path: "/login", h1: /Connect your agent to Tact/i },
 ];
 
 test("every public page is 200 with unique title, description and canonical", async ({ page }) => {
@@ -374,4 +374,23 @@ test("dictation replaces the example, keeps speech corrections editable and hand
   await expect(view.getByRole("alert")).toContainText("Microphone access is blocked");
   await view.getByLabel("Your request").fill("What is DNS?");
   await expect(view).toContainText("Question prompt");
+});
+
+test("keyboard visitors can explore a sample before opening an account at phone and tablet widths", async ({ page, context }) => {
+  await context.addCookies([{ name: "tact_analytics_consent", value: "denied", url: ORIGIN }]);
+  for (const width of [375, 768]) {
+    await page.setViewportSize({ width, height: 1024 });
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.getByRole("link", { name: "Try Tact", exact: true }).press("Enter");
+    await expect(page.locator("#try-tact")).toBeFocused();
+    await page.keyboard.press("Tab");
+    const tabs = page.getByRole("tablist", { name: "Sample requests" }).getByRole("tab");
+    await expect(tabs.first()).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("link", { name: "Connect your own agent" }).press("Enter");
+    await expect(page.getByRole("heading", { name: "Connect your agent to Tact" })).toBeVisible();
+    await expect(page.getByLabel("Email", { exact: true })).toHaveValue("");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  }
 });

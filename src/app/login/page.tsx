@@ -23,20 +23,21 @@ const NEXT_STEPS = [
   },
   {
     title: "Paste the first prompt",
-    body: "Your agent tells Tact what it has installed, then starts and finishes every task through it.",
+    body: "Ask your agent to call start, answer a simple question and call finish with what it checked.",
   },
   {
     title: "Watch the first run arrive",
-    body: "Your dashboard lists every run and the lessons Tact kept from it.",
+    body: "Check your dashboard for the start and the result reported by your agent.",
   },
 ];
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string | string[] }>;
+  searchParams: Promise<{ next?: string | string[]; mode?: string }>;
 }) {
-  const next = safeNextPath((await searchParams).next);
+  const params = await searchParams;
+  const next = safeNextPath(params.next);
 
   const user = await getSessionUser();
   if (user) redirect(next);
@@ -56,7 +57,7 @@ export default async function LoginPage({
       >
         <div className="max-w-lg lg:col-start-1 lg:row-start-1">
           <h1 className="font-heading text-4xl tracking-tight sm:text-5xl">
-            <span className="block">One connection.</span> Your agent starts every task knowing you.
+            Connect your agent to Tact
           </h1>
           <p className="mt-5 text-muted">
             Tact is one MCP server that manages your AI agent: your rules, skills, plugins and connectors on every
@@ -69,20 +70,20 @@ export default async function LoginPage({
 
         <div className="w-full max-w-md justify-self-start lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center lg:justify-self-end">
           <div className="card p-6 sm:p-8">
-            <h2 className="font-heading text-xl tracking-tight">Sign in</h2>
+            <h2 className="font-heading text-xl tracking-tight">{mode === "password" ? "Create an account or sign in" : "Sign in"}</h2>
             <p className="mt-1 text-sm text-muted">
               {mode === "supabase"
                 ? "We email a one-time code. No password."
                 : mode === "access"
                   ? "Private preview: enter your email and the access code."
                   : mode === "password"
-                    ? "Sign in, or create a free account with your email and a password."
+                    ? "Choose how to continue. We check your email before asking for a password."
                   : mode === "dev"
                     ? "Local development: email only, no verification."
                     : "Configure Supabase to enable sign-in."}
             </p>
             <div className="mt-6">
-              <LoginForm mode={mode} next={next} supportEmail={supportEmail()} />
+              <LoginForm signup={params.mode === "signup"} mode={mode} next={next} supportEmail={supportEmail()} />
             </div>
             <p className="mt-6 border-t border-line/30 pt-4 text-xs leading-relaxed text-muted">
               By continuing you agree to use Tact within the plan limits. Limits are enforced per account and

@@ -1,3 +1,4 @@
+import { hasRecordedEvidence } from "@/lib/agent/run";
 import { sharingEnabled } from "@/lib/agent/commons";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -153,6 +154,7 @@ export default async function DashboardPage({
             baseUrl={base}
             initialKey={initialKey}
             activated={connected}
+            result={agent.runs.some(hasRecordedEvidence) ? "reported" : agent.runs[0]?.finished_at ? "incomplete" : "waiting"}
             runs={agent.runs.length}
             rules={ruleCount}
           />
