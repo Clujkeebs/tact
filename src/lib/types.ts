@@ -29,6 +29,8 @@ export type SubscriptionStatus =
   | "paused";
 
 export interface UserRecord {
+  /** Derived by the Postgres adapter. Never a Stripe period. */
+  proGiftUntil?: string;
   id: string;
   email: string;
   created_at: string;

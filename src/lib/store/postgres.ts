@@ -51,6 +51,7 @@ function toUser(row: Row): UserRecord {
   return {
     id: String(row.id),
     email: String(row.email),
+    ...(row.pro_gift_until ? { proGiftUntil: iso(row.pro_gift_until) } : {}),
     created_at: iso(row.created_at),
     stripe_customer_id: (row.stripe_customer_id as string | null) ?? null,
     analytics_consent: Boolean(row.analytics_consent),
@@ -158,7 +159,10 @@ function toUsage(row: Row): UsageRecord {
 
 // Never `select *` from users: that would carry password_hash into a record.
 const USER_COLUMNS =
-  "id, email, created_at, stripe_customer_id, analytics_consent, acquisition, deleted_at";
+  `id, email, created_at, stripe_customer_id, analytics_consent, acquisition, deleted_at,
+   case when pro_gift_at <= now() then
+     ((pro_gift_at at time zone 'UTC') + interval '3 months') at time zone 'UTC'
+   end as pro_gift_until`;
 
 export class PostgresStore implements Store {
   constructor(private readonly sql: SqlExecutor) {}
@@ -388,7 +392,8 @@ export class PostgresStore implements Store {
        lead_rows as (delete from leads where email = (select email from users where id = $1)),
        events as (update analytics_events set user_id = null where user_id = $1),
        tombstone as (
-         update users set deleted_at = now(), password_hash = null, acquisition = null
+         update users set deleted_at = now(), password_hash = null, acquisition = null,
+           pro_gift_at = null, pro_gift_by = null, pro_gift_ticket = null
          where id = $1 and deleted_at is null
          returning id
        )

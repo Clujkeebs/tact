@@ -1,6 +1,11 @@
+import { grantGift } from "../scripts/pro-gift";
+import { authenticateApiRequest } from "../src/lib/api/http";
+import { generateApiKey } from "../src/lib/keys";
+import { keyPepper } from "../src/lib/env";
+import { loadAccount } from "../src/lib/account";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { applyMigrations, migrationTarget } from "../scripts/db-migrate.mjs";
 import { schemaContract } from "../src/lib/db/schema";
 import { inspectPostgresSchema, PostgresStore, type SqlExecutor } from "../src/lib/store/postgres";
@@ -360,3 +365,72 @@ describe("PostgresStore", () => {
   });
 });
 
+describe("operator Pro gift", () => {
+  it("applies once through API authentication, clamps UTC month ends and expires without billing", async () => {
+    const user = await store.upsertUser({ email: "gift@example.invalid" });
+    const input = { id: user.id, email: user.email, ticket: "approval-42" };
+    const key = generateApiKey(keyPepper());
+    await store.createApiKey({ userId: user.id, name: "gift", hash: key.hash, prefix: key.prefix, lastFour: key.lastFour });
+    const auth = () => authenticateApiRequest(new Request("https://example.invalid/api/v1/work", {
+      headers: { authorization: `Bearer ${key.plain}` },
+    }), store);
+    expect(await auth()).toMatchObject({ ok: true, account: { plan: "free" } });
+    await expect(grantGift(sql, input)).rejects.toThrow("Gift refused");
+    await store.setPasswordHashIfUnset(user.id, "fixture");
+    await expect(grantGift(sql, { ...input, email: "other@example.invalid" })).rejects.toThrow("Gift refused");
+    const gift = await grantGift(sql, input);
+    await expect(grantGift(sql, input)).rejects.toThrow("Gift refused");
+    expect(await auth()).toMatchObject({ ok: true, account: {
+      plan: "pro", subscription: null, giftUntil: gift.expires.toISOString(),
+    } });
+    const clock = vi.spyOn(Date, "now");
+    try {
+      clock.mockReturnValue(gift.expires.getTime() - 1);
+      expect((await loadAccount(store, (await store.getUserById(user.id))!)).plan).toBe("pro");
+      clock.mockReturnValue(gift.expires.getTime());
+      expect((await loadAccount(store, (await store.getUserById(user.id))!)).plan).toBe("free");
+    } finally {
+      clock.mockRestore();
+    }
+    const audit = await db.query("select pro_gift_by = session_user as actor, pro_gift_ticket from users where id=$1", [user.id]);
+    expect(audit.rows).toEqual([{ actor: true, pro_gift_ticket: input.ticket }]);
+    await db.query("update users set pro_gift_at='2023-11-30T15:30:00Z' where id=$1", [user.id]);
+    expect((await store.getUserById(user.id))?.proGiftUntil).toBe("2024-02-29T15:30:00.000Z");
+    expect(await auth()).toMatchObject({ ok: true, account: { plan: "free", subscription: null } });
+    await expect(grantGift(sql, input)).rejects.toThrow("Gift refused");
+    await store.deleteAccount(user.id);
+    expect((await store.getUserById(user.id))?.proGiftUntil).toBeUndefined();
+    await expect(grantGift(sql, input)).rejects.toThrow("Gift refused");
+  });
+
+  it("refuses restricted sessions, open checkouts and existing customers", async () => {
+    const user = await store.upsertUser({ email: "restricted@example.invalid" });
+    await store.setPasswordHashIfUnset(user.id, "fixture");
+    const input = { id: user.id, email: user.email, ticket: "approval-44" };
+    await db.exec("create role gift_reader; set role gift_reader");
+    try {
+      await expect(grantGift(sql, input)).rejects.toThrow(/permission denied|Gift refused/);
+    } finally {
+      await db.exec("reset role");
+    }
+    expect(await store.acquireCheckoutLock(user.id, 60)).toBe(true);
+    await expect(grantGift(sql, input)).rejects.toThrow("Gift refused");
+    await store.releaseCheckoutLock(user.id);
+    await store.setStripeCustomer(user.id, "cus_fixture");
+    await expect(grantGift(sql, input)).rejects.toThrow("Gift refused");
+    expect((await store.getUserById(user.id))?.proGiftUntil).toBeUndefined();
+  });
+
+  it("rejects billing history, preserves paid access and never replaces a subscription", async () => {
+    for (const paidFirst of [true, false]) {
+      const user = await store.upsertUser({ email: `paid-${paidFirst}@example.invalid` });
+      await store.setPasswordHashIfUnset(user.id, "fixture");
+      const input = { id: user.id, email: user.email, ticket: "approval-43" };
+      if (!paidFirst) await grantGift(sql, input);
+      await db.query("insert into subscriptions (user_id,plan,status) values ($1,'builder','past_due')", [user.id]);
+      await expect(grantGift(sql, input)).rejects.toThrow("Gift refused");
+      expect((await loadAccount(store, (await store.getUserById(user.id))!)).plan).toBe("builder");
+      expect(await store.getSubscription(user.id)).toMatchObject({ plan: "builder", status: "past_due" });
+    }
+  });
+});

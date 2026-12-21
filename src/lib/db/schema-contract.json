@@ -26,7 +26,10 @@
         {
           "name": "acquisition",
           "migration": "0010_acquisition.sql"
-        }
+        },
+        { "name": "pro_gift_at", "migration": "0015_pro_gift.sql" },
+        { "name": "pro_gift_by", "migration": "0015_pro_gift.sql" },
+        { "name": "pro_gift_ticket", "migration": "0015_pro_gift.sql" }
       ]
     },
     {

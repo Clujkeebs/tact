@@ -82,7 +82,7 @@ export default async function DashboardPage({
     <>
       <SiteNav variant="minimal" />
       <main id="main-content" tabIndex={-1} className="container-page py-10">
-        <ConversionEvents plan={account.plan} checkoutSuccess={checkout === "success"} />
+        <ConversionEvents plan={account.giftUntil ? "free" : account.plan} checkoutSuccess={checkout === "success"} />
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="font-heading text-3xl tracking-tight">Dashboard</h1>
@@ -95,7 +95,7 @@ export default async function DashboardPage({
                   Admin
                 </span>
               ) : null}
-              {account.subscription?.status ? (
+              {account.giftUntil ? <span className="ml-2 text-xs text-muted">Gift</span> : account.subscription?.status ? (
                 <span className="ml-2 text-xs capitalize text-muted">
                   {account.subscription.status}
                 </span>
@@ -248,7 +248,7 @@ export default async function DashboardPage({
             </h2>
             <p className="mt-1 text-sm text-muted">
               {planLabel(account.plan)}:{" "}
-              {limits.priceMonthly > 0 ? `${formatUsd(limits.priceMonthly)} a month, ` : ""}
+              {!account.giftUntil && limits.priceMonthly > 0 ? `${formatUsd(limits.priceMonthly)} a month, ` : ""}
               {limits.callsPerMonth.toLocaleString("en-US")} calls a month
               {referral.bonus_calls > 0 ? `, plus ${referral.bonus_calls.toLocaleString("en-US")} from referrals` : ""}.
             </p>
@@ -266,6 +266,11 @@ export default async function DashboardPage({
               {account.admin ? (
                 <p className="text-xs leading-relaxed text-muted">
                   Owner account: every tool and no monthly cap. No billing needed.
+                </p>
+              ) : account.giftUntil ? (
+                <p className="text-xs leading-relaxed text-muted">
+                  Your Pro gift ends at {account.giftUntil.slice(0, 16).replace("T", " ")} UTC.
+                  No charge or automatic renewal. You return to Free unless you subscribe separately.
                 </p>
               ) : account.plan === "free" ? (
                 <>
@@ -295,7 +300,7 @@ export default async function DashboardPage({
                 </p>
               )}
 
-              {account.subscription?.current_period_end ? (
+              {!account.giftUntil && account.subscription?.current_period_end ? (
                 <p className="meta text-center">
                   Renews {formatDate(account.subscription.current_period_end)}
                 </p>
