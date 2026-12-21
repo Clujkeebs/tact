@@ -44,6 +44,16 @@ export const PAGE_SEO = {
     title: `Pricing: ${calls("free")} calls a month free, then $${PLANS.pro.priceMonthly} a month`,
     description: `Free: ${calls("free")} calls a month. Pro: $${PLANS.pro.priceMonthly} a month for ${calls("pro")} calls. Builder: $${PLANS.builder.priceMonthly} a month for ${calls("builder")} calls. A run is one call.`,
   },
+  agents: {
+    path: "/agents",
+    title: "Tact for agents: connect, call tools and check results",
+    description: "Connect an MCP client to Tact, make a first call, check what was recorded and find the tool catalogue, evidence guide and reference files.",
+  },
+  demos: {
+    path: "/demos",
+    title: "Try Tact tools: public demos without an account",
+    description: "Try deterministic page checks, logo starters, type pairings, colours and social graphics. Inspect the result without signing in or connecting an AI agent.",
+  },
   docs: {
     path: "/docs",
     title: "Documentation: the loop, every tool, every error",
@@ -173,6 +183,8 @@ export const SITEMAP_PAGE_KEYS = [
   "redesign",
   "pricing",
   "docs",
+  "agents",
+  "demos",
   "templates",
   "skills",
   "prompts",

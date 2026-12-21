@@ -19,27 +19,11 @@ describe("llms.txt generation", () => {
     expect(text).toContain(`Version: ${TOOL_VERSION}`);
   });
 
-  it("lists every registered tool with its description", () => {
-    for (const tool of TOOL_LIST) {
-      expect(text).toContain(`**${tool.name}**`);
-      expect(text).toContain(tool.description);
-    }
-  });
-
-  it("leads with the run loop and lists every MCP-only tool with its description", () => {
-    expect(text).toContain("Tact is the manager for your AI agent.");
-    expect(text).toContain("## The loop (MCP)");
-    expect(text).toContain("## Memory, skills, missions and Studio tools (MCP only)");
-    for (const tool of WORKSPACE_TOOL_CATALOGUE) {
-      expect(text).toContain(`**${tool.name}**: ${tool.description}`);
-    }
-    const loop = text.indexOf("## The loop (MCP)");
-    for (const name of ["start", "finish", "setup", "save_skill"]) {
-      const at = text.indexOf(`- **${name}**: `);
-      expect(at, name).toBeGreaterThan(loop);
-      expect(at, name).toBeLessThan(text.indexOf("## Memory, skills, missions and Studio tools (MCP only)"));
-    }
-    expect(text.indexOf("## The loop (MCP)")).toBeLessThan(text.indexOf("## Design tools (MCP and REST)"));
+  it("stays compact and points agents to the full registry and first call", () => {
+    expect(text.length).toBeLessThan(2400);
+    expect(text).toContain(ORIGIN + "/agents");
+    expect(text).toContain(ORIGIN + "/demos");
+    for (const tool of TOOL_LIST) expect(text).toContain("**" + tool.name + "**");
   });
 
   it("points at REST, MCP, OpenAPI, docs and pricing on the deployment origin", () => {
@@ -49,20 +33,6 @@ describe("llms.txt generation", () => {
     expect(text).toContain(`${ORIGIN}/docs`);
     expect(text).toContain(`${ORIGIN}/pricing`);
     expect(text).not.toContain("localhost");
-  });
-
-  it("states the plans and which tools are unlimited", () => {
-    for (const plan of PLAN_ORDER) {
-      expect(text).toContain(PLANS[plan].name);
-      expect(text).toContain(`$${PLANS[plan].priceMonthly}/month`);
-    }
-    expect(text).toContain("audit_page unlimited");
-  });
-
-  it("includes one canonical example per tool", () => {
-    for (const tool of TOOL_LIST) {
-      expect(text).toContain(JSON.stringify(tool.examples[0]));
-    }
   });
 
   it("serves the generated text at /llms.txt", async () => {
@@ -94,6 +64,13 @@ describe("llms-full.txt generation", () => {
       expect(text, tool.name).toContain(`- **${tool.name}** (${tool.title}): `);
     }
     for (const prompt of PROMPTS) expect(text, prompt.name).toContain(`- **${prompt.name}**: `);
+  });
+
+  it("keeps examples and first-call verification in the full guide", () => {
+    for (const tool of TOOL_LIST) expect(text).toContain("Example input for " + tool.name + " {");
+    expect(text).toContain("codex mcp add tact --url " + ORIGIN + "/mcp");
+    expect(text).toContain("recorded finish is a client report");
+    expect(text).not.toContain("tct_live_");
   });
 
   it("says what Tact is and what it leaves to the agent", () => {

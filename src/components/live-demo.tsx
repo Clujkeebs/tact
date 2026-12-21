@@ -23,14 +23,14 @@ import type { DemoTool } from "@/lib/demo-tools";
 const ORIGIN = (process.env.NEXT_PUBLIC_APP_URL || "https://www.tactmcp.com").replace(/\/+$/, "");
 
 const TABS: { tool: DemoTool; label: string; blurb: string; action?: string }[] = [
-  { tool: "audit_page", label: "Audit", blurb: "Score a live page and get the next prompt." },
+  { tool: "audit_page", label: "Audit", blurb: "Checks fetched HTML for headings, calls to action and other signals. Test the rendered page separately on real screens." },
   { tool: "pick_fonts", label: "Fonts", blurb: "A Google Fonts pairing and type scale." },
   { tool: "pick_colors", label: "Colour", blurb: "A WCAG-checked palette with roles." },
   { tool: "make_creatives", label: "Creatives", blurb: "Social and ad images at each placement's exact size, with the product name in type." },
   {
     tool: "design_logo",
     label: "Logos",
-    blurb: "Three logos built from the name, then every file built around the one you pick: lockups, app icon and favicon.",
+    blurb: "Three logos built from the name using fixed SVG rules. Review the shapes and legibility with your agent before selecting a mark.",
     action: "Show me logos",
   },
 ];
@@ -44,6 +44,7 @@ const VIBES = [
 ];
 
 interface DemoResponse {
+  tool?: string;
   ok?: boolean;
   data?: unknown;
   error?: { message?: string };
@@ -54,8 +55,8 @@ const FIELD =
   "mt-1.5 w-full rounded-control border border-line/50 bg-background/60 px-3 py-2.5 text-sm text-ink outline-none focus:border-accent";
 
 /**
- * The keyless live demo. With `only`, it is a single embedded tool (the free
- * generator pages); without it, the homepage's tabbed tour of every tool.
+ * The keyless demo. With `only`, it is a single embedded tool (the free
+ * generator pages); without it, the demo page's tabbed tour of every tool.
  */
 export function LiveDemo({ only }: { only?: DemoTool } = {}) {
   const [tool, setTool] = useState<DemoTool>(only ?? "audit_page");
@@ -130,41 +131,35 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
     return () => links.forEach((link) => link.remove());
   }, [fontKey]);
 
-  // The homepage tour opens on a real result instead of an empty frame. The
-  // default call is cached server-side, so repeat visits cost nothing. If it
-  // fails, the frame stays empty and the visitor can press Run.
-  useEffect(() => {
-    if (only) return;
-    void run(undefined, undefined, true);
-    // Mount-only by design: later changes come from the visitor pressing Run.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   /**
    * Run the selected tool. The form sends the fields alone, which for the logo
    * coach means the brief and nothing else; `draft` adds a drawing for review.
    */
-  async function run(event?: React.FormEvent, draft?: SubmittedMark, quiet = false) {
+  async function run(event?: React.FormEvent, draft?: SubmittedMark) {
     event?.preventDefault();
+    if (loading) return;
     const called = tool;
     setLoading(true);
     setError(null);
     try {
       const res = await fetch(`/api/demo/${called}`, {
         method: "POST",
+        signal: AbortSignal.timeout(25000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body(draft?.svg ?? "")),
       });
       const payload = (await res.json()) as DemoResponse;
-      if (!res.ok) {
-        if (!quiet) setError(payload.error?.message ?? "The demo is unavailable right now.");
+      if (!res.ok || !payload?.ok || payload.tool !== called || !payload.data) {
+        setError(payload?.error?.message || "No usable result came back. Check the input and try again.");
       } else {
         setResponses((current) => ({ ...current, [called]: payload }));
         if (called === "design_logo") setReviewed(draft ?? null);
         setView("preview");
       }
-    } catch {
-      if (!quiet) setError("Network error. Try again.");
+    } catch (cause) {
+      setError(cause instanceof Error && cause.name === "TimeoutError"
+        ? "The request timed out. No result was confirmed."
+        : "Could not read a demo result. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -186,6 +181,7 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
           <button
             key={tab.tool}
             type="button"
+            disabled={loading}
             role="tab"
             aria-selected={tool === tab.tool}
             onClick={() => {
@@ -204,7 +200,7 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
       <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
         <form method="post" onSubmit={run} className="card space-y-3 p-5">
           <p className="eyebrow">Live call: {tool}</p>
-          <p className="text-sm leading-relaxed text-muted">{active.blurb} The same call your agent makes.</p>
+          <p className="text-sm leading-relaxed text-muted">{active.blurb} Deterministic demo. No AI agent is connected here.</p>
 
           {tool === "audit_page" ? (
             <label className="block">
@@ -251,6 +247,10 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
           <button type="submit" disabled={loading} className="btn-primary w-full disabled:opacity-60">
             {loading ? "Running…" : (active.action ?? `Run ${active.label.toLowerCase()}`)}
           </button>
+          <p role="status" className="text-sm leading-relaxed text-muted">
+            {loading ? "Waiting for a response…" : error ? "No new result. See the error below."
+              : response ? (response.meta?.cached ? "Cached result ready below." : "Result ready below.") : "Nothing sent yet."}
+          </p>
           <div className="flex items-center justify-between gap-2">
             <span className="font-mono text-[11px] text-muted">POST /api/demo/{tool}</span>
             <CopyButton value={curl} label="Copy curl" />
@@ -288,9 +288,7 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
           </div>
 
           <div className="min-h-[380px] p-4">
-            <p role="status" aria-live="polite" className="sr-only">
-              {loading ? "Running the demo call…" : response ? "Demo result updated." : ""}
-            </p>
+
             {error && keepResult ? (
               <p role="alert" className="mb-3 rounded-control border border-danger/40 px-3 py-2 text-xs leading-relaxed text-danger">
                 {error}
@@ -310,7 +308,7 @@ export function LiveDemo({ only }: { only?: DemoTool } = {}) {
                   <span className="rounded-sm bg-accent/25" />
                   <span className="rounded-sm bg-accent/70" />
                 </span>
-                <p className="text-sm text-muted">Run a call to see the exact response your agent gets.</p>
+                <p className="text-sm text-muted">Run the demo to inspect the result.</p>
               </div>
             ) : view === "json" ? (
               <pre tabIndex={0} className="max-h-[520px] overflow-auto rounded-control bg-background/80 p-4 font-mono text-[11.5px] leading-relaxed text-ink/85">

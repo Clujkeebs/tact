@@ -91,10 +91,10 @@ export default async function DashboardPage({
             <p className="mt-1 text-sm text-muted">
               {user.email}
               <span className="mx-2 text-line">/</span>
-              <span className="text-ink">{planLabel(account.plan)}</span>
+              <span className="text-ink">{account.admin ? "Admin" : planLabel(account.plan)}</span>
               {account.admin ? (
                 <span className="ml-2 rounded-full border border-accent/50 px-2 py-0.5 text-xs text-accent">
-                  Admin
+                  {planLabel(account.plan)} features
                 </span>
               ) : null}
               {account.subscription?.status ? (
@@ -202,8 +202,8 @@ export default async function DashboardPage({
             </p>
           </div>
           <div className="card p-5">
-            <p className="eyebrow">Plan</p>
-            <p className="mt-2 font-heading text-3xl tracking-tight">{planLabel(account.plan)}</p>
+            <p className="eyebrow">{account.admin ? "Access role" : "Plan"}</p>
+            <p className="mt-2 font-heading text-3xl tracking-tight">{account.admin ? "Admin" : planLabel(account.plan)}</p>
             <p className="mt-1 text-xs text-muted">
               {limits.rateLimitPerMinute} requests a minute
               {account.admin ? ". Owner account, no monthly cap." : unlimited.length > 0 ? `. Unlimited: ${unlimited.join(", ")}.` : ""}

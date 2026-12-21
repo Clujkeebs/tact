@@ -13,6 +13,7 @@ import { DocsTools, type DocsToolSchema } from "@/components/docs-tools";
 import { InstallTabs } from "@/components/install-tabs";
 import { JsonLd } from "@/components/json-ld";
 import { SiteFooter } from "@/components/site-footer";
+import { getSessionUser } from "@/lib/auth/server";
 import { SiteNav } from "@/components/site-nav";
 import { MEMORY_KINDS, MEMORY_LIMITS } from "@/lib/agent/memory";
 import { appUrl } from "@/lib/env";
@@ -111,7 +112,7 @@ export default async function DocsPage() {
 
   return (
     <InstallChoice>
-      <SiteNav />
+      <SiteNav signedIn={Boolean(await getSessionUser())} />
       <main id="main-content" tabIndex={-1} className="container-page py-12">
         <div className="grid gap-12 lg:grid-cols-[210px_minmax(0,1fr)]">
           {/* Sidebar */}
@@ -184,6 +185,10 @@ export default async function DocsPage() {
               <Breadcrumbs items={breadcrumbs([{ name: "Documentation", path: "/docs" }])} />
             </div>
             <h1 className="font-heading text-4xl tracking-tight sm:text-5xl">The loop, then every tool.</h1>
+            <div className="mt-5 flex flex-wrap gap-5">
+              <a className="link-underline" href="/agents">Agent quickstart</a>
+              <a className="link-underline" href="/demos">Public tool demos</a>
+            </div>
             <p className="mt-4 text-muted">
               Tact helps with everyday questions, science, writing, marketing and code. Enable it in the current chat and add the first prompt to client instructions where supported. The client chooses when to call tools. Each start uses one call and can save task details in run history. Omit secrets and private details. For a quick question, answer in one pass and finish. For a campaign, define the audience, offer and goal, compare conversion rates and get approval before sending, posting or spending. This page covers the loop your agent runs on every
               task, how to connect a client, and the reference for every tool. The start response and the tool examples

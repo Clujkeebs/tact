@@ -2,7 +2,7 @@ import Link from "next/link";
 import { InstallLink } from "@/components/install-choice";
 import { MobileMenu, NavLinks } from "./nav-menu";
 
-export function SiteNav({ variant = "default" }: { variant?: "default" | "minimal" }) {
+export function SiteNav({ variant = "default", signedIn = false }: { signedIn?: boolean; variant?: "default" | "minimal" }) {
   return (
     // The header owns the top layer: an open mobile menu must stay clickable
     // above the fixed consent card on short viewports.
@@ -22,13 +22,17 @@ export function SiteNav({ variant = "default" }: { variant?: "default" | "minima
           <>
             <NavLinks className="hidden items-center gap-5 text-sm text-muted lg:flex" />
             <div className="flex items-center gap-3">
+              {signedIn ? (
+                <InstallLink href="/dashboard" className="btn-primary !min-h-10 !px-4 !py-2 text-[13px]">Account</InstallLink>
+              ) : <>
               <InstallLink href="/login" className="hidden min-h-10 items-center text-sm text-muted transition hover:text-ink sm:inline-flex">
                 Sign in
               </InstallLink>
               <InstallLink href="/login" className="btn-primary !min-h-10 !px-4 !py-2 text-[13px]">
                 Start free
               </InstallLink>
-              <MobileMenu />
+              </>}
+              <MobileMenu signedIn={signedIn} />
             </div>
           </>
         ) : (

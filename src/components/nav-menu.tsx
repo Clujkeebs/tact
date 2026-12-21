@@ -11,7 +11,7 @@ const NAV_LINKS = [
   { href: "/docs", label: "Docs" },
   { href: "/skills", label: "Skills" },
   { href: "/#tools", label: "Tools" },
-  { href: "/docs#mcp", label: "MCP" },
+  { href: "/agents", label: "Agents" },
   { href: "/prompts", label: "Prompts" },
   { href: "/templates", label: "Templates" },
   { href: "/pricing", label: "Pricing" },
@@ -65,7 +65,7 @@ export function NavLinks({ className = "" }: { className?: string }) {
  * `<details>`: React can close it on navigation, an outside pointer, focus
  * leaving the menu, or Escape, and it restores focus to the trigger.
  */
-export function MobileMenu() {
+export function MobileMenu({ signedIn = false }: { signedIn?: boolean }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -126,7 +126,7 @@ export function MobileMenu() {
               />
             </li>
           ))}
-          <li className="mt-1 border-t border-line/30 pt-1">
+          {!signedIn && <li className="mt-1 border-t border-line/30 pt-1">
             <InstallLink
               href="/login"
               onClick={() => setOpen(false)}
@@ -134,7 +134,7 @@ export function MobileMenu() {
             >
               Sign in
             </InstallLink>
-          </li>
+          </li>}
         </ul>
       </div>
     </div>

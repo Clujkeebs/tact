@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 const ORIGIN = "http://127.0.0.1:3101";
 
 const ROUTES = [
+  { path: "/agents", h1: /How does an agent use Tact/i },
+  { path: "/demos", h1: /Try a tool call/i },
   { path: "/", h1: /Turn rough prompts into checked work/i },
   { path: "/pricing", h1: /Pay for calls/i },
   { path: "/docs", h1: /The loop, then every tool/i },
@@ -452,5 +454,36 @@ test("Contribute explains disclosure and opens only the chosen blank issue form"
     await expect.poll(() => outbound.length).toBe(index + 1);
     expect(outbound[index]).toEqual({ method: "GET", referrer: undefined,
       url: "https://github.com/Clujkeebs/tact/issues/new?template=" + slug + ".yml" });
+  }
+});
+
+test("entry links work without JavaScript and demos wait for a deliberate call", async ({ page, browser }) => {
+  const reader = await browser.newPage({ javaScriptEnabled: false });
+  await reader.goto(ORIGIN + "/agents");
+  await expect(reader.locator("main")).toContainText("tools/list");
+  await expect(reader.getByRole("link", { name: "Full reference" })).toHaveAttribute("href", "/llms-full.txt");
+  await reader.close();
+  let calls = 0;
+  page.on("request", request => { if (request.url().includes("/api/demo/")) calls++; });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/#demo");
+  await page.getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("link", { name: "Open tool demos" }).click();
+  await expect(page.getByText("Nothing sent yet.")).toBeVisible();
+  expect(calls).toBe(0);
+  await page.route("**/api/demo/audit_page", route => route.fulfill({ status: 429, json: { error: { message: "Sample limit reached" } } }));
+  await page.getByRole("button", { name: "Run audit" }).click();
+  await expect(page.getByText("Sample limit reached")).toBeVisible();
+  await page.getByRole("tab", { name: "Colour" }).click();
+  await page.getByRole("button", { name: "Run colour" }).click();
+  await expect(page.getByText(/result ready below/i)).toBeVisible();
+  expect(calls).toBe(2);
+  await expect(page.getByText("Sample limit reached")).toHaveCount(0);
+  for (const width of [375, 820, 1280]) {
+    await page.setViewportSize({ width, height: 1000 });
+    for (const path of ["/demos", "/agents"]) {
+      await page.goto(path);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), path + width).toBe(true);
+    }
   }
 });

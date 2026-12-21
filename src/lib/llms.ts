@@ -1,4 +1,4 @@
-import { FIRST_PROMPT } from "./activation";
+import { buildActivationSnippets, FIRST_PROMPT } from "./activation";
 import { ANSWERS } from "../content/answers";
 import { BLOG_POSTS, postPath } from "../content/blog";
 import { COMPARISONS } from "../content/comparisons";
@@ -29,124 +29,25 @@ const isLoopTool = (name: string) => (LOOP_TOOL_NAMES as readonly string[]).incl
 const LOOP_TOOLS = WORKSPACE_TOOL_CATALOGUE.filter((tool) => isLoopTool(tool.name));
 const ACCOUNT_TOOLS = WORKSPACE_TOOL_CATALOGUE.filter((tool) => !isLoopTool(tool.name));
 
-/**
- * `llms.txt`: the agent-facing map of Tact, generated from the registries.
- *
- * The convention is a short, link-rich Markdown page an LLM can read before
- * deciding what to call. Tool names and descriptions are not repeated here;
- * they are read from `WORKSPACE_TOOL_CATALOGUE` and `TOOL_LIST`.
- */
-
+/** Compact map. Detailed limits and examples live in the full guide. */
 export function buildLlmsTxt(baseUrl: string): string {
   const base = baseUrl.replace(/\/$/, "");
-  const lines: string[] = [
-    "# Tact",
-    "",
-    `> Tact is the manager for your AI agent. ${SITE_DESCRIPTION}`,
-    "",
-    `Version: ${TOOL_VERSION}`,
-    "",
-    "## The loop (MCP)",
-    "",
-    "Every task, three steps: start, work, finish. Once per client: setup. Tact does not write the code, draw the logo or design the page. The agent does. Tact returns the rules, the skills, the plan and the checks.",
-    "",
-  ];
-
-  for (const tool of LOOP_TOOLS) {
-    lines.push(`- **${tool.name}**: ${tool.description}`);
-  }
-
-  lines.push(
-    "",
-    "## Memory, skills, missions and Studio tools (MCP only)",
-    "",
-    "Scoped to the signed-in account and free to call. A few have hourly limits stated in their descriptions. REST mirrors the Studio tools under /api/v1/projects and /api/v1/templates.",
-    "",
-  );
-  for (const tool of ACCOUNT_TOOLS) {
-    lines.push(`- **${tool.name}**: ${tool.description}`);
-  }
-
-  lines.push(
-    "",
-    "## Design tools (MCP and REST)",
-    "",
-    "For when the job is a page. Tact gives the spec and the grade. The agent writes the page. Each successful call is one call from the monthly quota.",
-    "",
-  );
-  for (const tool of TOOL_LIST) {
-    lines.push(`- **${tool.name}**: ${tool.description}`);
-  }
-
-  lines.push(
-    "",
-    "## MCP",
-    "",
-    `- Endpoint: ${base}/mcp (also served at ${base}/api/mcp). Streamable HTTP, stateless.`,
-    `- Lean endpoint: ${base}/mcp?tools=lean lists ${leanList().count} tools instead of the full list: ${leanList().names}.`,
-    "- Authentication: sign in with OAuth (clients that support remote MCP servers), or send `Authorization: Bearer tct_live_...`.",
-    "- Use `initialize`, then `tools/list`, then `tools/call`.",
-    "- `prompts/list` returns guided workflows (below) plus the account's saved prompts as `my_<name>`.",
-    "",
-    "## REST",
-    "",
-    `- Base URL: ${base}/api/v1`,
-    "- Authentication: `Authorization: Bearer tct_live_...` (or `X-Api-Key`).",
-    "- Call shape: `POST {base}/{tool}` with the tool's input fields as the JSON body. REST serves the design tools; the loop is MCP only.",
-    `- Catalogue: ${base}/api/v1`,
-    `- OpenAPI 3.1: ${base}/openapi.json`,
-    `- Docs: ${base}/docs`,
-    "",
-    "## Prompts and reprompting",
-    "",
-    `- Catalogue: ${base}/api/v1/prompts (no key). Render: \`POST ${base}/api/v1/prompts/{name}\` with \`{"arguments": {...}}\`.`,
-    `- After audit_page or verify_fix, read \`meta.reprompt\` (status done | retry | revert | fix_input | escalate) or POST the result to ${base}/api/v1/reprompt.`,
-    `- Browse: ${base}/prompts`,
-    "",
-    ...PROMPTS.map((prompt) => `- **${prompt.name}**: ${prompt.description}`),
-    "",
-    "## Plans",
-    "",
-  );
-
-  for (const plan of PLAN_ORDER) {
-    const unlimited = unlimitedToolsFor(plan);
-    const calls = PLANS[plan].callsPerMonth.toLocaleString("en-US");
-    lines.push(
-      `- ${PLANS[plan].name}: ${formatUsd(PLANS[plan].priceMonthly)}/month, ${calls} calls/month${
-        unlimited.length > 0 ? `, ${unlimited.join(", ")} unlimited` : ""
-      }.`,
-    );
-  }
-
-  lines.push("", "## Examples", "");
-  for (const tool of TOOL_LIST) {
-    lines.push(`- \`${tool.name}\`: ${JSON.stringify(tool.examples[0])}`);
-  }
-
-  lines.push(
-    "",
-    "## Notes",
-    "",
-    "- A run is one call: start takes one call from the monthly quota, and so does each design tool call. finish, setup, save_skill and the other account tools are free.",
-    "- At the monthly limit start still returns the user's rules, with status `limited` and the upgrade message. The plan, skills and routing wait for the next month or an upgrade.",
-    "- Design tool cache hits never consume quota.",
-    "- Limits are per account and monthly (UTC); per-key request limits are per minute.",
-    "- Pricing: " + `${base}/pricing`,
-    "- Full reference for language models (what Tact is, setup, every tool, limits, FAQ): " + `${base}/llms-full.txt`,
-    "- Answers: " + `${base}/answers` + " and comparisons: " + `${base}/compare`,
-    `- Free prompt optimizer: ${base}/prompts`,
-    `- Prompt, mission review and search guides: ${base}/blog (RSS: ${base}/blog/feed.xml)`,
-    "- Changelog: " + `${base}/changelog` + " (RSS: " + `${base}/changelog.xml)`,
-    "",
-  );
-
-  return lines.join("\n");
+  return [
+    "# Tact", "",
+    "> Tact supplies relevant rules, a plan and checks when a connected agent calls it. The agent performs the work.",
+    "Version: " + TOOL_VERSION, "",
+    "- First call and evidence: " + base + "/agents",
+    "- Setup: " + base + "/docs#mcp. Streamable HTTP: " + base + "/mcp (alias " + base + "/api/mcp).",
+    "- Use OAuth where supported. Never paste secrets into prompts. Check tools/list before calling.",
+    "- Call start with shareable task details. Use the returned run for finish with outcome, summary and evidence. A saved report is not independent verification.",
+    "- Full guide, limits and examples: " + base + "/llms-full.txt",
+    "- REST: " + base + "/api/v1 and " + base + "/openapi.json",
+    "- Public deterministic demos: " + base + "/demos. Pricing: " + base + "/pricing",
+    "- Prompts: " + base + "/prompts. Reprompt: " + base + "/api/v1/reprompt. Updates: " + base + "/changelog.xml", "",
+    "## Tool index", TOOL_LIST.map(t => "**" + t.name + "**").join(", "),
+    "## Prompt index", PROMPTS.map(p => "**" + p.name + "**").join(", "), "",
+  ].join("\n");
 }
-
-/* -------------------------------------------------------------------------- */
-/* llms-full.txt                                                              */
-/* -------------------------------------------------------------------------- */
 
 /** Some registry text still carries a dash or an arrow; this file keeps to plain punctuation. */
 function plain(text: string): string {
@@ -182,11 +83,11 @@ export function buildLlmsFullTxt(baseUrl: string): string {
     "",
     "## What Tact is",
     "",
-    "Tact is the manager for an AI agent. It works with Claude Code, Grok Build (the app that was Cursor until 30 November 2026), Codex and any MCP client. The agent connects to Tact over the Model Context Protocol (MCP) and runs every task through three steps: start, work, finish.",
+    "Tact is the manager for an AI agent. A compatible MCP host chooses when to invoke it. The normal sequence is start, work, finish. A connection alone does not run a task.",
     "",
     "1. start: the agent passes only shareable task details. Tact returns the run: the user's rules and the lessons from past runs, the skills to follow, which of the agent's own installed servers, plugins and skills fit and what is missing, a plan whose steps each have a check, and the definition of done.",
     "2. work: the agent does the job. On a long job it reports each step with next_step and gets the next one.",
-    "3. finish: the agent reports what happened, what worked, what went wrong and its fix, and anything the user corrected. Tact keeps it, so the next start begins with the lesson.",
+    "3. finish: the agent reports what happened, what worked, what went wrong and its fix, and anything the user corrected. Inspect recorded and any requested evidence before claiming the report was saved.",
     "",
     "Once per client the agent calls setup with the MCP servers, skills, plugins and connectors it has installed. Tact maps each one to what it can do, so start can route a task to the right one.",
     "",
@@ -198,7 +99,7 @@ export function buildLlmsFullTxt(baseUrl: string): string {
     "- Design: when the job is a page, a specification (type, colour, layout, copy direction) and a graded audit of the built page.",
     "- Plans and checks: a plan for page work and for coding work (bug fixes, features, refactors, tests, reviews, docs, ops), with a check on every step.",
     "",
-    "Tact does not write your code, draw your logo or design your page. Your agent does. Tact makes it do the job your way, every time.",
+    "Tact does not write your code, draw your logo or design your page. Your agent does. Tact can supply deterministic design assets and checks. The agent selects and tests the result.",
     "",
     "The run loop makes no model call: the same input returns the same answer. Among the design tools only optimize_copy uses a language model, and it falls back to written formulas.",
     "",
@@ -217,7 +118,7 @@ export function buildLlmsFullTxt(baseUrl: string): string {
     `- MCP URL: ${base}/mcp (also served at ${base}/api/mcp). Transport: Streamable HTTP, stateless. Nothing to run locally.`,
     `- Lean endpoint: ${base}/mcp?tools=lean lists ${leanList().count} tools instead of the full list, for people who watch their context: ${leanList().names}.`,
     `- Authentication, option 1: sign in. OAuth 2.1 with PKCE for clients that connect to remote MCP servers. Discovery is at ${base}/.well-known/oauth-protected-resource. No key is needed.`,
-    "- Authentication, option 2: an API key from the dashboard, sent as `Authorization: Bearer tct_live_...`.",
+    "- Authentication, option 2: an API key from the dashboard, sent as `Authorization: Bearer <token>`.",
     `- Create an account: ${base}/login`,
     "",
     "Claude Code, recommended: the plugin. It adds the server, two hooks that remind the agent to call start on every task and after a compaction, and the /tact:setup and /tact:run skills. Then run /mcp and sign in. No key.",
@@ -231,28 +132,27 @@ export function buildLlmsFullTxt(baseUrl: string): string {
     "",
     "```bash",
     `claude mcp add --transport http tact ${base}/mcp`,
-    "# or, with a key:",
-    `claude mcp add --transport http tact ${base}/mcp \\`,
-    '  --header "Authorization: Bearer tct_live_YOUR_KEY"',
     "```",
     "",
     "Claude on the web, desktop and mobile: Customize, Connectors, Add custom connector, with the URL " + `${base}/mcp` + ". You sign in. No key. Claude's Free plan allows one custom connector, so remove another first or use Claude Code.",
     "",
-    "Grok Build and other clients that read an `mcpServers` JSON block: add this to the MCP config file (`.cursor/mcp.json` in projects set up under Cursor).",
-    "",
-    "```json",
-    JSON.stringify(
-      { mcpServers: { tact: { url: `${base}/mcp`, headers: { Authorization: "Bearer tct_live_YOUR_KEY" } } } },
-      null,
-      2,
-    ),
-    "```",
-    "",
-    "Codex and other MCP clients: add the same URL and Authorization header in the client's MCP server configuration. Clients that only support local stdio servers can bridge with:",
+    "Codex CLI with remote MCP and OAuth support:",
     "",
     "```bash",
-    `npx -y mcp-remote ${base}/mcp --header "Authorization: Bearer tct_live_YOUR_KEY"`,
+    buildActivationSnippets({ baseUrl: base }).codexCli,
+    "codex mcp login tact",
+    "codex mcp list",
     "```",
+    "",
+    "Approve only the intended server and account. A configured server does not prove a successful tool call. For a key fallback use the environment variable instructions in the Codex tab in the docs. Never commit tokens to .cursor/mcp.json or paste them into chat.",
+    "",
+    "## How can I verify a first call?",
+    "",
+    "After initialize and notifications/initialized, inspect tools/list. Call start via tools/call with these example arguments:",
+    JSON.stringify({ request: "Explain why ice floats in two sentences for a 12-year-old." }),
+    "Keep the returned run private. Check the answer for density, reading level and sentence count. Pass the run, outcome, summary and observed evidence to finish. Report partial if required proof is missing. A start can come from curl. A recorded finish is a client report, not independent provider confirmation.",
+    "Guide: " + base + "/agents. Receipts: " + base + "/docs#run-receipts. Permissions: " + base + "/docs#mcp-first. Public demos: " + base + "/demos.",
+    "Direct pick_fonts returns structuredContent and matching JSON text on success. The lean use gateway returns JSON text. Check isError before reading results.",
     "",
     "The first prompt to paste once connected:",
     "",
@@ -262,14 +162,14 @@ export function buildLlmsFullTxt(baseUrl: string): string {
     "",
     "## Order of calls",
     "",
-    "1. Once per client: setup, with the installed MCP servers, skills, plugins and connectors.",
-    "2. Every task: start, with only shareable task details.",
+    "1. With consent, setup can describe installed capabilities. A description does not authorize use.",
+    "2. When enabled and in scope: start, with only shareable task details.",
     "3. Follow what comes back: know (rules, lessons, design system), use (skills and the agent's own tools), plan, done_when.",
     "4. If plan.mission came back, call next_step after each step until it says complete.",
     "5. finish, with the outcome, what worked, what went wrong and its fix, and anything the user corrected. Also when the work failed.",
-    "6. Any time: remember when the user states a rule or preference, save_skill when they like how something was done.",
+    "6. Only with explicit confirmation, use remember for a durable rule or save_skill for a reusable workflow.",
     "",
-    "When the job is a page: design_page for the specification, build the page in the user's project, audit_page on the result, fix the top findings, then verify_fix to compare before and after. In a mission, a page step counts as done only when the audit grades it B or better.",
+    "When the job is a page: design_page for the specification, build the page in the user's project, audit_page on the result, fix the top findings, then verify_fix to compare before and after. A mission may require a minimum grade. An HTML score cannot establish visual taste, working navigation or release readiness. Check the rendered result on target screens. Explain both benefits and costs of the revision against the audience and purpose.",
     "",
     `## The run loop (${LOOP_TOOLS.length} tools)`,
     "",
@@ -300,6 +200,7 @@ export function buildLlmsFullTxt(baseUrl: string): string {
     "",
   );
   for (const tool of TOOL_LIST) {
+    lines.push("Example input for " + tool.name + " " + plain(JSON.stringify(tool.examples[0])).replaceAll("–", "-"));
     lines.push(`- **${tool.name}** (${tool.title}): ${plain(tool.description)}`);
   }
 
