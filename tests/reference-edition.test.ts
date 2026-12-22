@@ -1,3 +1,6 @@
+import visits from "../docs/reference-commerce.json";
+import commerce from "../src/data/references/commerce.json";
+import studies from "../src/data/action-studies.json";
 import evidence from "../docs/reference-navigation.json";
 import navigation from "../src/data/references/navigation.json";
 import {expect,it} from "vitest";
@@ -12,6 +15,7 @@ import { sites } from "../src/lib/design-references";
 import { referenceOrder } from "../src/lib/reference-order";
 
 it.each([
+  { name:"commerce", receipts:visits, published:commerce },
   { name:"navigation", receipts:evidence, published:navigation },
   { name:"destinations", receipts:destinations, published:routes },
   { name:"field", receipts:decisions, published:edition },
@@ -89,5 +93,25 @@ it("requires matching prior HTML and new two-width evidence for stylesheet revie
     expect(receipt.priorWidth).toBe(earlier.documentWidths?.[1]);
     expect(receipt.documentWidths).toHaveLength(2);
     if (!receipt.hold) expect(receipt.documentWidths?.[1]).toBeLessThanOrEqual(390);
+  }
+});
+
+it("pairs every commerce study with measured controls inside both viewports",()=>{
+  expect(studies.map(s=>s.slug).sort()).toEqual(commerce.map(s=>s.slug).sort());
+  for(const study of studies) {
+    const receipt = visits.find(r=>r.slug===study.slug)!;
+    expect(receipt.documentWidths).toEqual([1300,390]);
+    expect(receipt.cachedStyleHashes?.length).toBeLessThanOrEqual(4);
+    expect(study.actions.length).toBeGreaterThan(0);
+    expect(study.actions.length).toBeLessThanOrEqual(3);
+    for(const action of study.actions){
+      for(const [i,box] of [action.desktop,action.phone].entries()){
+        expect(box).toHaveLength(4);
+        expect(box.every(Number.isInteger)).toBe(true);
+        const [x,y,w,h] = box;
+        expect(x>=0 && y>=0 && w>0 && h>0).toBe(true);
+        expect(x+w).toBeLessThanOrEqual(i===0?1300:390);
+      }
+    }
   }
 });

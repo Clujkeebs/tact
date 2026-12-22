@@ -207,6 +207,8 @@ for (const [slug,domain,action,tradeoff,source] of [
   ["enapter","enapter.com","Compare models","suitable model","https://enapter.com/en/"],
   ["nspower","nspower.ca","Check outage status","reporting one","https://www.nspower.ca/"],
   ["macba","macba.cat","Compare tours","different dates","https://www.macba.cat/ca/"],
+  ["chipotle","chipotle.com","Compare group options","who pays","https://www.chipotle.com/"],
+  ["protolabs","protolabs.com","Compare quote routes","production quantity","https://www.protolabs.com/"],
 ]) {
   test("turn "+slug+" into a source-linked brief on a tablet", async ({page,context,baseURL}) => {
     await context.addCookies([{name:"tact_analytics_consent",value:"denied",url:baseURL!}]);
@@ -227,3 +229,23 @@ for (const [slug,domain,action,tradeoff,source] of [
     expect(brief.length).toBeLessThan(1800);
   });
 }
+
+test("compare catering actions on a phone and a tablet without opening the provider",async ({page})=>{
+  const requests:string[]=[];
+  page.on("request",req=>{if(new URL(req.url()).hostname.endsWith("chipotle.com"))requests.push(req.url())});
+  await page.goto("/references/chipotle");
+  const diagram=page.locator("main figure");
+  for(const width of [390,820]){
+    await page.setViewportSize({width,height:900});
+    await expect(diagram).toContainText("Where the actions sit");
+    await expect(diagram).toContainText("370 × 60px");
+    await expect(diagram).toContainText("288 × 60px");
+    const fractions=await diagram.locator('[aria-hidden="true"] > div').evaluateAll(bars=>
+      bars.map(bar=>bar.getBoundingClientRect().width/bar.parentElement!.getBoundingClientRect().width));
+    expect(fractions).toHaveLength(4);
+    expect(fractions[0]).toBeCloseTo(370/1300,2);
+    expect(fractions[1]).toBeCloseTo(288/390,2);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  }
+  expect(requests).toEqual([]);
+});

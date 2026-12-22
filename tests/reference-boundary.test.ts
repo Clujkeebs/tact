@@ -1,0 +1,43 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it, vi } from "vitest";
+import gallery from "../src/app/references/page";
+import sitemap from "../src/app/sitemap";
+
+vi.mock("@/lib/auth/server", () => ({ getSessionUser: async () => null }));
+vi.mock("@/components/site-nav", () => ({ SiteNav: () => null }));
+vi.mock("@/components/site-footer", () => ({ SiteFooter: () => null }));
+vi.mock("@/components/reference-study", () => ({ ReferenceStudy: () => null }));
+// Test routing at the milestone without putting synthetic entries in the registry.
+vi.mock("@/lib/design-references", () => ({
+  directCount: 1000,
+  sites: Array.from({length:1000}, (_,i) => ({
+    slug:"fixture-"+i, name:"Sample "+i, screen:"Test", industry:"Test",
+    canonical:"sample-"+i+".invalid", aliases:[], checked:"2026-01-01", observed:{}, proposal:{flow:[]},
+  })),
+}));
+
+it("includes the thousandth detail once and reaches it through deep shuffled pagination", async () => {
+  const urls = sitemap().map(item => new URL(item.url).pathname)
+    .filter(path => path.startsWith("/references/"));
+  expect(urls).toHaveLength(1000);
+  expect(new Set(urls).size).toBe(1000);
+  const page = async (n:number,seed="") => renderToStaticMarkup(await gallery({
+    searchParams:Promise.resolve({page:String(n),seed}),
+  }));
+  const links = (html:string) => [...html.matchAll(/href="(\/references\/fixture-\d+)"/g)].map(m=>m[1]);
+  const last = await page(43);
+  expect(last).toContain("1000 real sites");
+  expect(last).toContain("Showing 16 of 1000 sites");
+  expect(last).toContain("Page 42 of 42");
+  expect(links(last)).toEqual(urls.slice(-16));
+  const all:string[] = [];
+  for (let i=1;i<=42;i++) {
+    const html = await page(i,"828123");
+    const cards = links(html);
+    expect(cards).toHaveLength(i===42?16:24);
+    expect(html).toContain("seed=828123");
+    all.push(...cards);
+  }
+  expect(all).not.toEqual(urls);
+  expect(new Set(all)).toEqual(new Set(urls));
+});

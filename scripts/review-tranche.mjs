@@ -93,7 +93,7 @@ if (process.argv[4] && reviews.some(r => r.outcome === "review")) {
         });
         await page.goto(url,{timeout:15000,waitUntil:"load"});
         if (page.url() !== url) throw Error("Unexpected destination");
-        const measure = () => page.evaluate(() => {
+        const measure = () => page.evaluate(sampleActions => {
           const visible = (selector, limit) => {
             const found = [];
             for (const el of document.querySelectorAll(selector)) {
@@ -106,7 +106,21 @@ if (process.argv[4] && reviews.some(r => r.outcome === "review")) {
             return found;
           };
           const label = el => el.innerText.trim().replace(/\s+/g," ").slice(0,48);
+          // Local review only. Never click, export link targets or publish source text.
+          const actions = [];
+          if (sampleActions) {
+            for (const el of document.querySelectorAll("a,button")) {
+              const name = label(el);
+              if (name.length > 42 || !/book|buy|quote|order|shop|reserv|group|cater|cart|basket|visit|contact|inquir|estimate|request|offert|kontakta|price|pick.?up|delivery|wholesale|rent|tickets|private|event|menu|pricing|add to|table|boka|beställ/i.test(name)) continue;
+              const box = el.getBoundingClientRect();
+              if (box.left < 0 || box.top < 0 || box.right > innerWidth+1 || box.height < 7 || box.width < 10 ||
+                  getComputedStyle(el).visibility !== "visible" || el.closest('[hidden],[aria-hidden="true"]')) continue;
+              actions.push([name, ...[box.left,box.top,box.width,box.height].map(Math.round)]);
+              if (actions.length === 16) break;
+            }
+          }
           return {
+            ...(sampleActions ? {actions} : {}),
             canonical:document.querySelector('link[rel=canonical]')?.href ?? null,
             sheets:document.styleSheets.length, width:innerWidth, documentWidth:document.documentElement.scrollWidth,
             headings:visible("h1,h2",5).map(el => ({
@@ -115,7 +129,7 @@ if (process.argv[4] && reviews.some(r => r.outcome === "review")) {
             })),
             navigation:visible("a,button",8).map(label),
           };
-        });
+        }, process.argv[5] === "--actions");
         const desktop = await measure();
         await page.setViewportSize({width:390,height:844});
         review.measurements = [desktop,await measure()];
