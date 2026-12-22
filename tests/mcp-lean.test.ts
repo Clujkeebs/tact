@@ -47,6 +47,7 @@ const DEFAULT_ORDER = [
   "save_checkpoint",
   "load_checkpoint",
   "context_budget",
+  "waiting_on_user",
   "open_asks",
   "tact_guide",
   "session_check",

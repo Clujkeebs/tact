@@ -5,6 +5,7 @@ import { clearAccountFromCommons } from "@/lib/agent/commons";
 import { clearCheckpoints } from "@/lib/agent/context";
 import { clearMissions } from "@/lib/agent/slash";
 import { clearAsks } from "@/lib/agent/asks";
+import { clearOwnerActions } from "@/lib/agent/owner-actions";
 import { clearSessions } from "@/lib/agent/session";
 import { clearJourney } from "@/lib/agent/journey";
 import { clearInventory } from "@/lib/agent/inventory";
@@ -128,6 +129,7 @@ export async function POST(request: Request) {
       try {
         await clearMissions(store, user.id);
         await clearAsks(store, user.id);
+        await clearOwnerActions(store, user.id);
         await clearSessions(store, user.id);
         await clearJourney(store, user.id);
       } catch (error) {

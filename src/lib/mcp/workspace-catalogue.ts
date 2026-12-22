@@ -134,6 +134,12 @@ export const WORKSPACE_TOOL_CATALOGUE = [
       "Everything the user asked for that is not done yet, kept on the server so it survives compaction, a new session and a different app. Call it when the user asks what is still open, right after your context was compacted, before you tell the user a job is finished, and at the start of a session with nothing else to do. Pass updates to close an ask: done with the check you ran and what it returned, waiting with exactly what the user must do, dropped only in the user's own words, or open to reopen one. An ask is never closed without a reason. Free.",
   },
   {
+    name: "waiting_on_user",
+    title: "Keep asking the user for what only they can do",
+    description:
+      "For the things only the user can do: approve an email, sign in, pay, add a DNS record. Add each one and Tact returns the line to end every reply with, here and in later chats, until they do it, say later or say stop. Start and finish already carry it for asks marked waiting, and start reads a plain answer from the user's message. Call this to add something that is not one of their asks, or to record an answer start did not catch: done, snooze or stop, always with their own words in said. Never put a secret in an item. Free.",
+  },
+  {
     name: "tact_guide",
     title: "See what Tact can do and which tool fits",
     description:

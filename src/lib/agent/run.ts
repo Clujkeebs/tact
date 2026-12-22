@@ -50,6 +50,7 @@ import { GATE_MIN_GRADE, MISSION_JOBS_MAX, MISSION_KINDS, PROOF_MIN_LENGTH, clas
 import { markJourney } from "./journey";
 import { activeMissions, closeMissionOfRun, dropMission, missionCommand, pickMission, rebindMission, trackMission, type MissionCommand } from "./slash";
 import { SPOKEN_MAX_CHARS, dictatedPrompt, leftOutOfPrompt, repairSpeech, spokenPrompt } from "./dictation";
+import { followUp, hearOwner, type OwnerAnswer, type Remind } from "./owner-sync";
 import { asksOfRun, openAsks, openView, readAsks, recordAsks, settleAsks, startView, unaccounted, type AsksView } from "./asks";
 import { PROOF_HOW, proofProblem } from "./proof";
 import { fitsFor } from "./guide";
@@ -1083,6 +1084,10 @@ interface StartedRun {
   gather?: { ask: Gather["ask"] };
   /** The asks ledger: this message's asks by id, and what the user asked for in earlier messages and has not got. */
   asks?: AsksView;
+  /** What the user's message settled of the things that waited on them. */
+  answered?: OwnerAnswer[];
+  /** The one line about what waits on the user, to end the reply with. */
+  remind?: Remind;
   done_when: string[];
   watch_out?: string;
   resume?: { checkpoints: { name: string; goal: string; saved_at: string }[]; note: string };
@@ -1662,17 +1667,25 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const listed = jobList ? [...jobList, ...laterAsks] : contract.jobs && contract.jobs.length >= 2 ? contract.jobs : undefined;
   const said = checkIn || contract.continues || resumed ? [] : listed ?? ((size === "job" || (input.depth !== "quick" && isOneChange(request, kind) && worthTracking(request))) && !looping ? [goal] : []);
   const carried = { ...(contract.continues && !resumed ? { carries: [contract.continues.goal] } : {}), ...(resumed?.run ? { from: resumed.run } : {}) };
+  // What waits on the user is said again in every reply, a quick question's too, until they do it or say stop.
+  const followsUp = !options.iteration && !options.snapshot;
+  const heard = followsUp
+    ? await safely(() => withAccountLock(userId, () => hearOwner(store, userId, scope, request, now)), { answered: [], onlyAnswer: false })
+    : { answered: [], onlyAnswer: false };
+  const answered: OwnerAnswer[] = heard.answered;
   const recorded = tracksAsks
     ? await safely(
         () =>
           withAccountLock(userId, async () => {
-            const result = await recordAsks(store, userId, { project: scope, run: id, asks: said, ...carried }, now);
+            // "I approved the email" answers an ask. It is not a new one.
+            const result = await recordAsks(store, userId, { project: scope, run: id, asks: heard.onlyAnswer ? [] : said, ...carried }, now);
             if (resumed?.run) await rebindMission(store, userId, resumed.token, id, now);
             return result;
           }),
         null,
       )
     : null;
+  const remind = followsUp ? await safely(() => withAccountLock(userId, () => followUp(store, userId, scope, now, { run: id, everywhere: Boolean(checkIn) || scope === "global" })), undefined) : undefined;
   let asks = recorded ? startView(recorded, now) : null;
   // A check-in with no project named looks across every project.
   if (tracksAsks && checkIn && scope === "global") {
@@ -1875,6 +1888,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     ...(guard.length > 0 ? { guard } : {}),
     ...(gathering ? { gather: { ask: gather.ask } } : {}),
     ...(asks ? { asks } : {}),
+    ...(answered.length > 0 ? { answered } : {}),
+    ...(remind ? { remind } : {}),
     done_when: jobList
       ? [`Every one of the ${jobList.length} jobs under contract.jobs is done and its check was run.`, "Anything blocked names exactly what the user must do, asked once.", "The report lists every job once with its proof."]
       : measured
@@ -2578,9 +2593,12 @@ async function recordFinish(
           ...(openNow.more ? { more: openNow.more } : {}),
         }
       : undefined;
+  // Already inside the account lock: see finishRun.
+  const remind = ledger ? await safely(() => followUp(store, userId, scope, now, { run: state.id }), undefined) : undefined;
   return {
     recorded: true as const,
     ...(asksReply ? { asks: asksReply } : {}),
+    ...(remind ? { remind } : {}),
     ...(readiness ? { readiness } : {}),
     ...(checkpoint ? { checkpoint_draft: checkpoint } : {}),
     ...(responseCheck ? { response_check: responseCheck } : {}),
@@ -2621,7 +2639,7 @@ async function recordFinish(
       owed > 0 && (input.outcome === "done" || input.outcome === "partial")
         ? `${plural(owed, "earlier ask")} from this user ${owed === 1 ? "is" : "are"} still open here (asks.still_open): that is work owed, so start on the next one now instead of listing it.`
         : "",
-      openNow.counts.waiting > 0 ? `${plural(openNow.counts.waiting, "ask")} ${openNow.counts.waiting === 1 ? "waits" : "wait"} on the user (asks.waiting_on_user): tell them exactly what to do, one line each.` : "",
+      remind ? `End your reply with this line, as it is: "${remind.say}"` : "",
       skill_draft ? "This went well: call save_skill with skill_draft so it is reused." : "",
     ]
       .filter(Boolean)

@@ -67,6 +67,15 @@ export const CAPABILITIES: readonly Capability[] = [
     offer: "I can list everything you asked for that is still open, oldest and most repeated first.",
   },
   {
+    id: "waiting",
+    label: "Waiting on you",
+    need: "Something is stuck until the user approves, signs in, pays or answers",
+    tools: ["waiting_on_user"],
+    how: "Mark the ask waiting at finish with exactly what the user must do, or call waiting_on_user to add it. End each reply with the remind.say line start and finish return. Their answer in the next message is read for you: done, later or stop.",
+    when: /\b(?:remind me|keep (?:telling|asking|reminding|nagging) me|stay on (?:top of )?me|follow up with me|nag me|(?:needs?|waiting (?:for|on)) my (?:approval|ok|yes|sign[- ]?off)|what do you need from me)\b/,
+    offer: "I can keep reminding you about what only you can do, in every reply, until you do it or say stop.",
+  },
+  {
     id: "memory",
     label: "Rules and memory",
     need: "Rules, preferences and lessons that must hold in every chat",

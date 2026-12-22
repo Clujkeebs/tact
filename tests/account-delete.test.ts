@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { readAsks } from "../src/lib/agent/asks";
+import { addOwnerActions, openOwnerActions } from "../src/lib/agent/owner-actions";
 import { listCheckpoints, saveCheckpoint } from "../src/lib/agent/context";
 import { readInventory, syncSetup } from "../src/lib/agent/inventory";
 import { readAccountSkillStats, readSkillStats, recordSkillOutcome } from "../src/lib/agent/learning";
@@ -350,6 +351,7 @@ describe("account deletion route: what the agent manager kept", () => {
       const run = await startRun(store, account.id, "pro", { request: ask, project: "shop" }, options);
       await noteStart(store, account.id, ask, run.run_id, false, options.now);
       await sessionCheck(store, account.id, { event: "start", session: `session-of-${account.id}`, request: ask }, options.now);
+      await addOwnerActions(store, account.id, "shop", [{ what: "Approve the zebracorn email" }], { source: "agent", now: options.now });
     }
     const held = (userId: string) => sessionCheck(store, userId, { event: "stop", session: `session-of-${userId}` }, options.now);
     expect(await readAsks(store, leaving.id)).toHaveLength(3);
@@ -360,6 +362,8 @@ describe("account deletion route: what the agent manager kept", () => {
     expect((await POST(request({ confirm_email: leaving.email }))).status).toBe(200);
 
     expect(await readAsks(store, leaving.id)).toEqual([]);
+    expect(await openOwnerActions(store, leaving.id, "shop", options.now)).toEqual([]);
+    expect(await openOwnerActions(store, staying.id, "shop", options.now)).toHaveLength(1);
     expect(await activeMissions(store, leaving.id)).toEqual([]);
     expect((await store.cacheGet(`session:v1:${leaving.id}`))?.output).toEqual({ sessions: [], starts: [] });
     expect(await held(leaving.id)).toEqual({});

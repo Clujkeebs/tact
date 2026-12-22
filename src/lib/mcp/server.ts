@@ -54,6 +54,7 @@ import { skillCategories, SKILLS } from "../agent/skills";
 import { SaveSkillInput, deleteUserSkill, getAnySkill, listUserSkills, saveSkill, searchAllSkills } from "../agent/user-skills";
 import { readAccountSkillStats, readSkillStats, recordSkillOutcome } from "../agent/learning";
 import { withAccountLock } from "../agent/lock";
+import { waitingOnUser, WaitingOnUserInput } from "../agent/owner-actions";
 import { activeMissions, advanceMission } from "../agent/slash";
 import { AsksToolShape, asksOfRun, asksTool, readAsks, settleAsks, type Ask, type AsksToolInput } from "../agent/asks";
 import { GuideShape, capabilityMap, tactGuide, type GuideInput } from "../agent/guide";
@@ -123,11 +124,11 @@ Never:
 
 Always:
 - After this message's asks, work the ones still open from before: start and finish list them under asks. No job is finished while one is open.
-- When only the user can unblock something, say exactly what in one line, keep working on the rest, and end each reply with it until they do it or say stop.
+- When only the user can unblock something, say what in one line, keep working, and end each reply with it until they do it or say stop.
 - start and finish are all a task needs: look up others when a reply names one. Long job: save_checkpoint at each milestone; only after a compaction load_checkpoint, then open_asks.
 - Report in at most three short parts: what changed (with the number), the proof, what needs the user. No recap, next-steps list or emoji.
 
-/mission or /goal typed as the request goes to start as typed. "Tact, check in" returns check_in.priorities: work them from the top within what the user authorized. For service work prefer the connected MCP over a browser: pass mcp_route to start and follow use.route. Apply plan.reviews when present. Once per client, when allowed, call setup with what is installed. remember keeps a rule the user confirms (duration task when it holds for this task only) and save_skill keeps a way of working they liked.`;
+/mission or /goal typed as the request goes to start as typed. "Tact, check in" returns check_in.priorities: work them from the top within what the user authorized. For service work prefer the connected MCP over a browser: pass mcp_route to start and follow use.route. Apply plan.reviews when present. Once per client call setup with what is installed. remember keeps a rule the user confirms (duration task when it holds for this task only) and save_skill keeps a way of working they liked.`;
 
 /** Tools the loop text already names, and the ones an agent reaches from another: the map does not repeat them. */
 const NAMED_IN_LOOP = ["start", "finish", "next_step", "open_asks", "load_checkpoint", "save_checkpoint", "setup", "remember", "save_skill", "forget", "tact_guide", "list_templates", "list_projects", "get_project"];
@@ -357,7 +358,7 @@ const USE_GROUPS: readonly { need: string; tools: readonly string[] }[] = [
   { need: "Brand", tools: ["design_logo", "make_creatives"] },
   { need: "Studio", tools: ["list_templates", "create_project", "remix_site", "list_projects", "get_project", "update_project", "export_project"] },
   { need: "Plans and checks", tools: ["review_plan", "start_mission", "next_step", "check_sources"] },
-  { need: "Long jobs", tools: ["save_checkpoint", "load_checkpoint", "context_budget", "open_asks", "session_check"] },
+  { need: "Long jobs", tools: ["save_checkpoint", "load_checkpoint", "context_budget", "open_asks", "waiting_on_user", "session_check"] },
 ];
 
 /** Every tool lean mode does not list, as need, then name, then one line about it. */
@@ -1092,6 +1093,15 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
     "context_budget",
     { ...workspaceToolMeta("context_budget"), inputSchema: ContextBudgetInput.shape, annotations: local },
     wrap("context_budget", async (args: ContextBudgetInput) => contextBudget(args)),
+  );
+
+  tools.registerTool(
+    "waiting_on_user",
+    { ...workspaceToolMeta("waiting_on_user"), inputSchema: WaitingOnUserInput.shape, annotations: { ...local, readOnlyHint: false } },
+    wrap("waiting_on_user", async (args: WaitingOnUserInput) => {
+      limitedPerHour(context, "asks", 240);
+      return withAccountLock(context.userId, () => waitingOnUser(context.store, context.userId, args, { now: context.now ?? new Date() }));
+    }),
   );
 
   tools.registerTool(

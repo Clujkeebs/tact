@@ -8,6 +8,7 @@ import { JsonLd } from "@/components/json-ld";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
 import { ASK_LIMITS } from "@/lib/agent/asks";
+import { OWNER_ACTIONS_MAX } from "@/lib/agent/owner-actions";
 import { MEMORY_LIMITS } from "@/lib/agent/memory";
 import { SESSION_LIMITS } from "@/lib/agent/session";
 import { MAX_ACTIVE_MISSIONS } from "@/lib/agent/slash";
@@ -102,6 +103,13 @@ const AGENT_DATA = [
     stored:
       "Each thing you asked for, in your words and trimmed to 240 characters, with its project, its state (open, waiting on you, done or dropped), how often you have asked for it, what it waits on you for and the line that closed it. An open ask is removed 180 days after it was last said or changed and a closed one after 30 days, each the next time the list is saved.",
     limit: `${ASK_LIMITS.total} asks, ${ASK_LIMITS.perProject} open per project`,
+  },
+  {
+    // src/lib/agent/owner-actions.ts
+    name: "Waiting on you",
+    stored:
+      "Each thing only you can do, such as approving an email: what it is, what it holds up and the step to take, with its project, how often you were reminded, when it comes back if you said later, and your words that closed it, trimmed to 160 characters. Closed ones are removed after 30 days and the list 180 days after its last change.",
+    limit: `${OWNER_ACTIONS_MAX} items`,
   },
   {
     // src/lib/agent/slash.ts
@@ -265,7 +273,7 @@ export default function PrivacyPage() {
               </li>
               <li>
                 <strong className="text-ink">What your agent asks Tact to keep.</strong> Memories, the setup, the run
-                log, open asks, missions, saved skills and skill win counts. The next section lists each one exactly.
+                log, open asks, what waits on you, missions, saved skills and skill win counts. The next section lists each one exactly.
               </li>
               <li>
                 <strong className="text-ink">Waitlist and contact forms.</strong> If you join the paid-plan waitlist we
@@ -455,7 +463,7 @@ export default function PrivacyPage() {
               Account and usage data are kept while the account is active. Cache entries for design tool output expire
               on their own, between one hour and 30 days depending on the tool. Checkpoints are kept for 30 days.
               Memories, the setup, the run log, saved skills and your skill counts are kept for one year from their
-              last write, open asks for 180 days, missions for 30 days, session links for 7 and account milestones for 400. If an account is deleted, all of those are removed, along with its keys, subscription
+              last write, open asks and what waits on you for 180 days, missions for 30 days, session links for 7 and account milestones for 400. If an account is deleted, all of those are removed, along with its keys, subscription
               record, usage rows, saved prompts, Studio projects, connected apps, campaign attribution and any waitlist or contact
               entries under its email. Analytics events are retained without the account link
               (the schema sets the user id to null), so aggregate funnel counts stay correct; they contain no email,

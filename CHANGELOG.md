@@ -26,6 +26,7 @@ Say several things in one long message and Tact numbers each ask, keeps it on th
 - What waits on you is shown as a turn ends in Claude Code, and keeps coming back until it is done or you say to stop asking.
 - After Claude Code compacts a conversation, the plugin hands the session its open asks, its run value and the step its mission is on, so nothing you said is lost. The hooks send ids, task kinds and the same request text start was just given, which Tact turns into a fingerprint and does not store from the hook. The privacy page lists what is kept.
 - A benchmark: 20 coding tasks with nothing, with Claude Code's own memory and with Tact, 240 runs in all. Tact repeated 0 of 27 corrected mistakes and cost 80% more than using nothing. The losses, the tasks and every result are at /benchmark.
+- Agents keep on at you until you act. When something needs your approval, sign-in or payment, every reply ends with one line saying so, in later chats too, until you do it. Answer in your own words: done, later or stop. waiting_on_user lists and changes what is waiting.
 
 ### Improved
 

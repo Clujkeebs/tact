@@ -246,7 +246,7 @@ describe("start and finish keep the ledger", () => {
     expect(reply.asks?.still_open).toBeUndefined();
     expect(reply.asks?.waiting_on_user).toHaveLength(1);
     expect(reply.asks?.waiting_on_user?.[0].needs).toMatch(/Approve the launch post draft/);
-    expect(reply.next).toMatch(/1 ask waits on the user/);
+    expect(reply.next).toMatch(/End your reply with this line, as it is: "Still needed from you: approve the launch post draft/);
 
     // The next message in the project is told what still waits on the user.
     const next = await startRun(store, "u", "builder", { request: "/mission add a referral page to the shop", project: "shop" }, { ...options, now: later(1) });

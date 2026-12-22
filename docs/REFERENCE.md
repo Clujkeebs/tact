@@ -101,6 +101,7 @@ Humans only use the website to sign up, pay, create a key, and watch usage.
 | `find_mcp_servers`, `check_sources` | Search the official MCP Registry; confirm a quote is on the page it is cited from |
 | `review_plan`, `start_mission`, `next_step` | Check a plan before work starts; run a goal one checked step at a time |
 | `save_checkpoint`, `load_checkpoint`, `context_budget` | Carry a long job across compactions and sessions |
+| `waiting_on_user` | What only the user can do. The reminder comes back in every reply until they do it, say later or say stop |
 | `open_asks` | Everything the user asked for that is not done yet, per project; closes or reopens an ask with a reason |
 | `tact_guide` | The map of Tact: each need, the tools that answer it and the order to call them in |
 | `session_check` | Called by a client's hooks, not by the agent: ties a session to its run, holds a turn while asks are open, reloads them after a compaction |
