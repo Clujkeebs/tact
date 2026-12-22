@@ -1,3 +1,5 @@
+import { featured } from "@/lib/reference-picks";
+import { selection } from "@/lib/projects/design-selection";
 import { DesignDirections } from "@/components/design-directions";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -33,13 +35,16 @@ const EXAMPLES = [
   "Polish my SaaS dashboard: type, colour, spacing and empty states",
 ] as const;
 
-export default function RedesignPage() {
+export default async function RedesignPage({searchParams}: {searchParams: Promise<{refs?: string}>}) {
+  const { refs } = await searchParams;
+  const chosen = selection(refs);
   const connect = claudeConnectorLink(`${appUrl()}/mcp`);
   return (
     <>
       <SiteNav />
       <main id="main-content" tabIndex={-1}>
-        <DesignDirections />
+        {refs && !chosen && <p role="alert" className="container-page py-4">Unknown or duplicate selection. Choose up to two reviewed references.</p>}
+        <DesignDirections chosen={chosen} options={chosen ? featured.map(({name, slug}) => ({ name, slug })) : []} />
         <section id="review" className="container-page border-t border-line/60 py-12 lg:py-16">
           <div className="grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-start">
             <div>

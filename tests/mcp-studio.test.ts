@@ -65,6 +65,7 @@ interface ProjectView {
  * payloads share one shape here; each test asserts the fields it relies on.
  */
 interface WorkspacePayload {
+  references: NonNullable<import("../src/lib/projects/design-selection").Selection>;
   ok: boolean;
   tool: string;
   error: { code: string; message: string };
@@ -259,6 +260,20 @@ it("hands only the owner-approved brief to a fresh client and stops stale writes
   expect(race.map(x => x.status).sort()).toEqual(["conflict", "saved"]);
   const freshReader = await connect(store, userId);
   const reader = freshReader.client;
+  const { changeDesign, selection } = await import("../src/lib/projects/design-selection");
+  for (const bad of ["ikea,ikea", "ikea,kagi,railway", "missing", "https://example.org/", ["ikea"]])
+    expect(selection(bad)).toBeUndefined();
+  expect(await changeDesign(store, "wrong-owner", project_id, 3, "", "ikea")).toBe(false);
+  expect(await changeDesign(store, userId, project_id, 2, "", "ikea")).toBe(false);
+  expect(await changeDesign(store, userId, project_id, 3, "", "ikea,railway")).toBe(true);
+  expect(await changeDesign(store, userId, project_id, 3, "", "kagi")).toBe(false);
+  const selected = (await read(reader)).body.references;
+  expect(selected.examples.map((s: { id: string }) => s.id)).toEqual(["ikea","railway"]);
+  expect(selected.examples[0].source).toBe("https://www.ikea.com/us/en/");
+  expect(selected.examples[1].provenance).toContain("reference-notice.txt");
+  expect(JSON.stringify(selected).length).toBeLessThan(4100);
+  expect(await changeDesign(store, userId, project_id, 3, "ikea,railway", "kagi")).toBe(true);
+  expect((await read(reader)).body.references.examples[0].layout).not.toEqual(selected.examples[1].layout);
   expect((await read(reader)).body).toMatchObject({ status: "approved", brief: { ...proposal, revision: 3, approved_at: expect.any(String) } });
   for (const tool of ["get_project", "export_project", "list_projects"]) {
     expect(JSON.stringify((await call(reader, tool, tool === "list_projects" ? {} : { project_id })).body)).not.toContain(proposal.goal);
@@ -282,6 +297,7 @@ it("hands only the owner-approved brief to a fresh client and stops stale writes
   expect((await send(reader, { ...proposal, version: 4, goal: "Replacement" })).body).toMatchObject({ status: "pending_owner" });
   expect((await read(reader)).body).toMatchObject({ awaiting_review: true, brief: { goal: proposal.goal } });
   await changeBrief(store, await current(), { action: "approve", version: 5 });
+  expect((await read(reader)).body).not.toHaveProperty("references");
   expect((await simulate([draft])).body).toMatchObject({ status: "current_approved_brief_required" });
   await changeBrief(store, await current(), { action: "revoke", version: 6 });
   expect((await read(reader)).body).toMatchObject({ status: "revoked" });

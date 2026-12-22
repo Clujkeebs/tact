@@ -303,6 +303,21 @@ test("Studio owner approves and revokes a project brief between fresh MCP reques
   await page.getByRole("button", { name: "Approve and share" }).click();
   await expect(page.getByRole("heading", { name: /Shared goal/ })).toBeVisible();
   expect(await read()).toMatchObject({ brief: { goal: "Book a lesson" } });
+  await page.goto("/references/railway");
+  await page.getByRole("link",{name:"Use in redesign"}).click();
+  const picked = page.getByRole("complementary",{name:"Selected references"});
+  await expect(picked).toContainText("OpenDesignMD");
+  await picked.getByRole("link",{name:"Choose a Studio project"}).click();
+  await page.getByRole("link",{name:"Project brief"}).click();
+  expect(await read()).not.toHaveProperty("references");
+  await page.getByRole("button",{name:"Save references"}).click();
+  await expect(page.getByText(/Shared with this brief/)).toBeVisible();
+  await page.reload();
+  expect(await read()).toMatchObject({brief:{goal:"Book a lesson"},references:{ids:"railway",
+    examples:[{source:"https://railway.com/",provenance:expect.stringContaining("OpenDesignMD")}]}});
+  await page.getByRole("button",{name:"Remove references"}).click();
+  await expect(page.getByText(/Shared with this brief/)).toHaveCount(0);
+  expect(await read()).not.toHaveProperty("references");
   await page.locator("summary").filter({hasText:"Continue in another connected client"}).click();
   await expect(page.getByText(/save a Studio handoff for version 3, revision 3/)).toBeVisible();
   await expect(page.getByRole("link",{name:"See the example and removal steps"})).toHaveAttribute("href","/docs#studio-handoff");

@@ -764,7 +764,13 @@ function registerWorkspaceTools(tools: ToolHost, context: McpContext) {
         });
         return ok({ ...state, simulation });
       }
-      if (args.brief_only) return ok(readBrief(project));
+      if (args.brief_only) {
+        const state = readBrief(project);
+        if (!("brief" in state) || !state.brief) return ok(state);
+        const { selectedDesign } = await import("../projects/design-selection");
+        const references = await selectedDesign(context.store, project);
+        return ok(references ? { ...state, references } : state);
+      }
       return ok({ project: projectView(project, { appUrl: context.appUrl }) });
     }),
   );

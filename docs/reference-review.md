@@ -169,3 +169,11 @@ This pass screened 99 prior redirects, 13 earlier pages with additional styles a
 In total, 426 inputs across 19 offline groups yielded 260 paired measurements and 122 studies. The isolated replays took 1,565 seconds combined on this runner, overlapping editorial review. The largest remaining groups are 100 overflowing layouts and 98 fresh redirects. Recheck destination identity or missing first-party styles before spending more render time on those holds. No screenshots, site code or cached assets are distributed.
 
 Check the live registry count against the sitemap and traverse the final two shuffled pages in both directions. At a page size of 24, entry 1,000 is the sixteenth card on page 42. An additional page begins at 1,009.
+
+## Use reviewed evidence in a redesign
+
+Start at a study and choose **Use in redesign**. Compare up to two reviewed sites. Only public IDs travel in the URL. The design prompts and DESIGN.md include bounded local observations or attributed guide excerpts. The sample layouts are separate exercises. The brand, goals and application behavior still come from the project.
+
+Choose a Studio project and review the evidence before saving it to an approved brief. The account, project and approved revision scope the cached IDs for up to 30 days. Remove them from the brief or stop sharing. Replacing or revoking a brief makes earlier picks unavailable through the project. Already delivered copies cannot be retracted. A compatible agent reads the approved goal and the selected evidence with `get_project` and `brief_only: true`. This grants no authority to edit or publish.
+
+For a private staging pass use the official [index](https://opendesignmd.com/api/designs.json), pinned trees and existing first-party title receipts described above. Replace the numeric page in the inventory command with `--stage`. It rechecks published guide bytes when the cache path is supplied, strips remote assets and prose from the index, and returns up to 25 unreviewed metadata rows prioritized by product category. No catalog changes follow automatically. Check individual rights, source, identity, evidence, currency and attribution before admitting new records. Retain [the full MIT notice](../public/reference-notice.txt). No screenshots, brand files or font licenses transfer with these notes.

@@ -1,3 +1,4 @@
+import { guideIndex, stage } from "./guide-stage.mjs";
 // Offline metadata only. No guide execution, fetching or publication.
 import { readFileSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -15,7 +16,7 @@ const receipts = process.argv[7] ? new Map(read(process.argv[7]).toString("utf8"
   .trim().split(/\r?\n/).map(line => JSON.parse(line))) : null;
 const compact = s => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 const indexBytes = read(indexFile);
-const index = JSON.parse(indexBytes);
+const index = guideIndex(JSON.parse(indexBytes));
 const held = new Set();
 for (const [file, sha] of [
   [voltFile, "990a5dcc995de6690a4af28ad65c2cad0b2eb475"],
@@ -94,7 +95,11 @@ console.log({indexHash:sha256(indexBytes), rows:index.length, roots:roots.size, 
   ...counts, current:direct.length+published.length, verifiedFiles:guideDir ? published.length : 0});
 
 // Local planning only. Report the next bounded review group, never write the registry.
-if (process.argv[6]) {
+if (process.argv[6] === "--stage") {
+  const selected = stage(index, queue, [...occupied, ...JSON.parse(read("src/data/explore-sites.json")).map(r => r.root)]);
+  console.log(JSON.stringify({indexHash:sha256(indexBytes), source:"https://opendesignmd.com/api/designs.json",
+    count:selected.length, candidates:selected.slice(0,25)}));
+} else if (process.argv[6]) {
   const page = Number(process.argv[6]);
   if (!Number.isSafeInteger(page) || page < 1 || page > Math.ceil(queue.length / 25)) throw Error("Invalid review group");
   console.log("Unverified domains", queue.sort().slice((page - 1) * 25, page * 25));
