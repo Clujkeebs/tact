@@ -1,3 +1,5 @@
+import services from "../src/data/references/services.json";
+import reviews from "../docs/reference-services.json";
 import visits from "../docs/reference-commerce.json";
 import commerce from "../src/data/references/commerce.json";
 import studies from "../src/data/action-studies.json";
@@ -15,6 +17,7 @@ import { sites } from "../src/lib/design-references";
 import { referenceOrder } from "../src/lib/reference-order";
 
 it.each([
+  { name:"services", receipts:reviews, published:services },
   { name:"commerce", receipts:visits, published:commerce },
   { name:"navigation", receipts:evidence, published:navigation },
   { name:"destinations", receipts:destinations, published:routes },
@@ -72,7 +75,7 @@ it("reconciles prior redirects without promoting holds or duplicating the fresh 
   for (const row of destinations) {
     if (row.batch === 0) expect(row.hold).toBeTruthy();
     if (!row.viaRedirect) expect(regionalDecisions.some(d=>d.root===row.root)).toBe(false);
-    if (row.hold && !evidence.some(d=>d.root===row.root && d.slug)) expect(sites.some(d=>d.canonical===row.root)).toBe(false);
+    if (row.hold && !reviews.some(d=>d.root===row.root && d.slug) && !evidence.some(d=>d.root===row.root && d.slug)) expect(sites.some(d=>d.canonical===row.root)).toBe(false);
   }
 });
 
@@ -112,6 +115,32 @@ it("pairs every commerce study with measured controls inside both viewports",()=
         expect(x>=0 && y>=0 && w>0 && h>0).toBe(true);
         expect(x+w).toBeLessThanOrEqual(i===0?1300:390);
       }
+    }
+  }
+});
+
+it("ties recovered service pages to prior holds and new two-width checks",()=>{
+  const history = [...visits, ...evidence, ...destinations];
+  const redirects = [...visits, ...evidence].filter(r=>[301,302,307,308].includes(r.status ?? 0));
+  const checked = reviews.filter(r=>r.review==="same-root" || r.review==="excluded");
+  expect(checked.map(r=>r.root).sort()).toEqual(redirects.map(r=>r.root).sort());
+  for (const row of reviews) {
+    const prior = history.filter(r=>r.root===row.root);
+    if (row.review==="excluded") expect(row.hold).toBeTruthy();
+    if (row.review==="same-root" || row.review==="excluded") {
+      expect(prior.some(r=>r.hold && [301,302,307,308].includes(r.status ?? 0))).toBe(true);
+    } else if (row.review==="stylesheet") {
+      expect(row.sha256).toBeTruthy();
+      expect(prior.some(r=>r.hold && r.sha256===row.sha256)).toBe(true);
+      if (row.slug) expect(row.cachedStyleHashes?.length).toBeGreaterThan(0);
+    } else {
+      expect(row.review).toBe("fresh");
+      expect(prior).toHaveLength(0);
+    }
+    if (row.slug) {
+      expect(row.documentWidths).toEqual([1300,390]);
+      expect(row.cachedStyleHashes?.length).toBeLessThanOrEqual(4);
+      for (const digest of row.cachedStyleHashes ?? []) expect(digest).toMatch(/^[a-f0-9]{64}$/);
     }
   }
 });

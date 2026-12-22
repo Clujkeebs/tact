@@ -209,6 +209,7 @@ for (const [slug,domain,action,tradeoff,source] of [
   ["macba","macba.cat","Compare tours","different dates","https://www.macba.cat/ca/"],
   ["chipotle","chipotle.com","Compare group options","who pays","https://www.chipotle.com/"],
   ["protolabs","protolabs.com","Compare quote routes","production quantity","https://www.protolabs.com/"],
+  ["gregoryscoffee","gregoryscoffee.com","Compare cafe orders","overshadow catering","https://gregoryscoffee.com/"],
 ]) {
   test("turn "+slug+" into a source-linked brief on a tablet", async ({page,context,baseURL}) => {
     await context.addCookies([{name:"tact_analytics_consent",value:"denied",url:baseURL!}]);
