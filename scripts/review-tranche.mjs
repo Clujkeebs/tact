@@ -18,7 +18,7 @@ const groups = new Set();
 const reviews = batch.map(({root, group, record, status, note, reason, sha256: expected}) => {
   if (typeof group !== "string" || typeof root !== "string" || !/^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]\.[a-z]{2,63}$/.test(root) || getDomain(root) !== root ||
       !/^[a-z -]{3,40}$/.test(group) || !(record === root || /^https:\/\/ror\.org\/[a-z0-9]{9}$/.test(record)) ||
-      !Number.isInteger(status) || status < 100 || status > 599) throw Error("Invalid discovery receipt");
+      !Number.isInteger(status) || (status !== 0 && status < 100) || status > 599) throw Error("Invalid discovery receipt");
   const key = root.split(".")[0].replaceAll("-", "");
   if (seen.has(key)) throw Error("Duplicate root or label");
   seen.add(key);
@@ -47,7 +47,8 @@ if (process.argv[4]) {
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
   });
   try {
-    for (const review of reviews.filter(item => item.outcome === "review")) {
+    const pending = reviews.filter(item => item.outcome === "review");
+    async function measureSite(review) {
       const url = "https://www." + review.root + "/";
       const context = await browser.newContext({
         javaScriptEnabled:false, offline:true, serviceWorkers:"block", acceptDownloads:false,
@@ -62,7 +63,8 @@ if (process.argv[4]) {
           const address = req.url();
           if (address === url && req.resourceType() === "document" && !documentServed) {
             documentServed = true;
-            return route.fulfill({contentType:"text/html; charset=utf-8", body:read(join(cache,review.root),1800000)});
+            return route.fulfill({headers:{"Content-Security-Policy":"default-src 'none'; style-src 'self' 'unsafe-inline'"},
+              contentType:"text/html; charset=utf-8", body:read(join(cache,review.root),1800000)});
           }
           if (address.startsWith(url) && req.resourceType() === "stylesheet" && remaining > 0) {
             const digest = createHash("sha256").update(address).digest("hex");
@@ -77,10 +79,11 @@ if (process.argv[4]) {
         if (page.url() !== url) throw Error("Unexpected destination");
         const measure = () => page.evaluate(() => {
           const visible = selector => Array.from(document.querySelectorAll(selector))
-            .filter(el => el.getBoundingClientRect().height && el.getBoundingClientRect().left >= 0);
+            .filter(el => el.getBoundingClientRect().height && el.getBoundingClientRect().left >= 0 && getComputedStyle(el).visibility === "visible" && el.innerText.trim());
           const label = el => el.innerText.trim().replace(/\s+/g," ").slice(0,48);
           return {
-            width:innerWidth, documentWidth:document.documentElement.scrollWidth,
+            canonical:document.querySelector('link[rel=canonical]')?.href ?? null,
+            sheets:document.styleSheets.length, width:innerWidth, documentWidth:document.documentElement.scrollWidth,
             headings:visible("h1,h2").slice(0,5).map(el => ({
               label:label(el), size:getComputedStyle(el).fontSize,
               family:getComputedStyle(el).fontFamily.slice(0,80), x:el.offsetLeft,y:el.offsetTop,
@@ -97,6 +100,10 @@ if (process.argv[4]) {
       } finally {
         await context.close();
       }
+    }
+    // Only overlapping offline work. Each site still gets an isolated context.
+    for (let i=0; i<pending.length; i+=2) {
+      await Promise.all(pending.slice(i,i+2).map(measureSite));
     }
   } finally {
     await browser.close();

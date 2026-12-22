@@ -199,3 +199,22 @@ test("the link directory is opt-in and isolated from study search", async ({page
   }
   expect(outbound).toEqual([]);
 });
+
+test("turn a field study into a source-linked brief on a tablet", async ({page,context,baseURL}) => {
+  await context.addCookies([{name:"tact_analytics_consent",value:"denied",url:baseURL!}]);
+  await context.grantPermissions(["clipboard-read","clipboard-write"]);
+  await page.setViewportSize({width:820,height:1180});
+  await page.goto("/references?origin=direct&q=sfmoma.org");
+  const card = page.locator('main a[href="/references/sfmoma"]');
+  await expect(card).toContainText("Style study");
+  await card.click();
+  await page.getByRole("button",{name:"Calls to action",exact:true}).click();
+  await page.getByLabel("Proposed label").fill("Find an exhibition");
+  await page.getByRole("button",{name:"Copy DESIGN.md"}).click();
+  await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toContain("Find an exhibition");
+  const brief = await page.evaluate(()=>navigator.clipboard.readText());
+  for (const phrase of ["Calls to action /","https://www.sfmoma.org/","Observed with scripts off","Tradeoff","Proof still needed"]) {
+    expect(brief).toContain(phrase);
+  }
+  expect(brief.length).toBeLessThan(1800);
+});
