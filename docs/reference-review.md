@@ -148,3 +148,16 @@ For an approved offline batch, run `node scripts/review-tranche.mjs MANIFEST CAC
 The [action comparisons](../src/data/action-studies.json) contain original labels and rounded CSS boxes in left, top, width, height order. Desktop is 1300px wide and phone is 390px. Bars show horizontal position and relative width only. Vertical spacing is editorial. Keep copied source labels, markup, screenshots and style files out of the published records. Cached style hashes describe candidate styles, without certifying application or font loading.
 
 The first 10 supervised groups yielded 36 studies from 208 screened roots. Among 127 paired measurements, selections covered 18 purchase entries, 10 reservation routes, four group ordering comparisons and four quotation paths. The 58 control pairs include every selected study. Selection required measured widths of 1300 and 390, readable headings on both screens, a matching first-party identity and comparable task controls. Hold uncertainty even when a source returns HTTP success. The offline test at exactly 1,000 entries uses isolated fixtures for ordering, page counts and sitemap membership only.
+
+### Service navigation and recovered sources
+
+[Service decisions](reference-services.json) separate four paths. Start with the exact root from the earlier decision and check it against current domains, aliases and directory links.
+
+- `excluded` records the prior HTTP status. The redirect required a different host, path review or an unavailable check. No destination was approved.
+- `same-root` uses an individually checked HTTPS destination on the bare root or www. Approve the final URL separately, fetch without redirect following, and confirm the content still represents the intended organization. One food candidate now served an unrelated product.
+- `stylesheet` requires the same HTML digest as the earlier hold. Select missing first-party theme styles from that document, cache only bounded same-origin CSS, then repeat the offline review with at most four stylesheets. A cached digest alone cannot establish a corrected layout.
+- `fresh` uses the previously documented discovery pool, with earlier decisions excluded.
+
+For all selections require matching identity, readable content and a 1300px and 390px document at the corresponding viewport widths. Review the heading and link order at both sizes. The proposed steps are adaptations to test. No order, booking or other transaction was submitted. Published visuals are original style studies.
+
+This pass screened 99 prior redirects, 13 earlier pages with additional styles and 105 fresh roots. Of the redirects, 23 stopped before destination replay. The 194 inputs yielded 152 paired measurements and 74 selections (37 same-root, seven stylesheet and 30 fresh). The ten local replay groups took 838 seconds combined, overlapping source preflight and editorial work. The largest hold was overflow on 63 pages. Diagnose missing layout styles before retrying those pages. Keep the 19 new redirects in the fresh queue for separate destination checks.
