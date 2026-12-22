@@ -34,7 +34,9 @@ export interface Dictation {
   limits: string[];
   /** Every sentence that is not an ask, joined: the only place shorthand such as "lock in" sets a mode. */
   around: string;
-  /** Asks said after the last one kept. */
+  /** Asks said after the last job kept, in the user's words. They are held as open asks, so none is lost. */
+  later: string[];
+  /** How many asks were said after the last job kept, the ones in `later` included. */
   dropped: number;
   /** How many words the message has. */
   words: number;
@@ -44,6 +46,8 @@ export interface Dictation {
 
 /** The most asks one message becomes. A mission steps through each, so the list stays workable. */
 export const MAX_JOBS = 12;
+/** Asks past the job list that are still kept word for word. A longer message than this is rare, and says so. */
+export const MAX_LATER = 24;
 const JOB_MAX_CHARS = 240;
 /** Past this many characters in all, long jobs are cut back so the list stays readable. */
 const JOBS_TOTAL_CHARS = 1500;
@@ -62,6 +66,10 @@ const FALSE_START = /^(?:we're|we are|i'm|i am|you're|they're|it's)(?:\s+(?:just
 /** Names and cheers said to the listener, not about the work: "bro", "you got this". */
 const CHEER = /,?\s*\b(?:bro|man|dude|buddy|fam|chief|boss|you(?:'ve)? got this|let's go|come on|c'mon|you can do (?:it|this)|i believe in you)\b/gi;
 
+/** "I've always wanted X (for a while)": a want, said in the past tense. */
+const WANTED = /^(?:i|we)(?:'ve| have)(?: always| long| really| also)? (?:wanted|needed|been wanting|been needing)\s+(?!to\b)(.+?)(?:\s+for (?:a (?:long )?while|ages|a long time|so long|(?:a few |many |several )?(?:days|weeks|months|years))(?: now)?)?$/i;
+/** "I need it now": how soon the ask before it is wanted, not another ask. */
+const URGENCY_ONLY = /^(?:it|this|that|them|these|those|all of (?:it|this|that))(?: (?:done|fixed|working|built|finished|ready|live|shipped))?(?: (now|asap|today|tonight|soon|fast|quickly|right now|right away|immediately|this week|by tomorrow))?$/i;
 const NEED = /^(?:i|we)(?: really| also| still| just| do)*(?: (?:need|want|wanna|require)|(?:'d| would) like)(?: like| some| about| around)? (?!(?:you|u|it|them|this|that|him|her)\s+to\b|to\b)(.+)$/i;
 const DIRECT: RegExp[] = [
   /^(?:i|we)(?: really| also| just)* (?:need|want)(?: for)? (?:you|u) to (not )?(.+)$/i,
@@ -124,6 +132,8 @@ const lowerFirst = (text: string) => (/^(?:[A-Z][a-z]|A )/.test(text) ? text.cha
 /** A complaint keeps its names: "Tact forgets" stays, "The demos are bad" opens as "the demos". */
 const lowerLead = (text: string) => (/^(?:The|They|My|Our|Your|This|That|These|Those|It|Its|A|An|Every|All|Some|No|When|If|In|On|At|There|Constantly|Often|Sometimes)\b/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text);
 const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
+/** "i've", "i need": dictation typed in lower case still reads "I". Leaves "i.e." alone. */
+const LONE_I = /(^|[^A-Za-z0-9'])i(?=$|'|[^A-Za-z0-9.'])/g;
 
 function clip(text: string, max: number): string {
   if (text.length <= max) return text;
@@ -155,6 +165,28 @@ function isRunOn(request: string): boolean {
   const sentences = request.split(/[.!?]+(?:\s|$)|\n+/).filter((part) => part.trim()).length || 1;
   const clauses = request.split(/[.!?;,:]+(?:\s|$)|\n+/).filter((part) => part.trim()).length || 1;
   return words / sentences > RUN_ON_SENTENCE && words / clauses > RUN_ON_CLAUSE;
+}
+
+/** The most characters of one message the reader takes: about 2,000 words, more than ten minutes of talking. */
+export const SPOKEN_MAX_CHARS = 12_000;
+
+/**
+ * Whether a long message is someone talking or typing in sentences, rather than a pasted
+ * document, code, a table or a log. The reader works sentence by sentence, so it is only
+ * handed prose: anything else is left for the caller to review in sections.
+ */
+export function isProse(text: string): boolean {
+  if (text.length > SPOKEN_MAX_CHARS || isRunOn(text)) return false;
+  // Fences, headings, tables, markup and statements of code mark a document.
+  if (/```|~~~|^\s{0,3}#{1,6}\s|^\s*\|.+\|\s*$|<\/?[a-z][a-z0-9]*(?:\s[^>]*)?>|^\s*(?:import|export|const|let|var|function|class|def|select|insert|update|delete|curl|npm|npx|git|sudo)\s+\S+.*[;{(=]\s*$/im.test(text)) return false;
+  const lines = text.split("\n").filter((line) => line.trim());
+  // Speech is a few long paragraphs. Many short lines, or a list, is a document.
+  if (lines.length > Math.max(6, text.length / 160)) return false;
+  if (lines.filter((line) => /^\s*(?:[-*\u2022]|\d{1,2}[.)])\s/.test(line)).length > lines.length / 4) return false;
+  // Sentences are letters and spaces. Data, paths and keys are not.
+  const plain = (text.match(/[A-Za-z\s]/g) ?? []).length;
+  if (plain / text.length < 0.9) return false;
+  return (text.match(/\S{60,}/g) ?? []).length <= 3;
 }
 
 /** "What we really want is X" is "we want X". */
@@ -286,11 +318,11 @@ export function readSpoken(request: string): (Dictation & { asks: number }) | nu
   const repaired = repairSpeech(request);
   const sentences = repaired.text
     .replace(/\r/g, "")
-    .split(/(?<=[.!?])\s+|\n+|\s*,?\s+(?:and|plus|also|but)\s+(?=(?:(?:i|we)\s+(?:also\s+)?(?:need|want)|you(?:'re| are)\s+(?:not\s+)?(?:gonna|going to))\b)|\s*,\s+(?:and|but)\s+(?=(?:don't|do not|never)\s+(?!know|understand|have|get|seem|think|care|remember|see|realize|want|like|need|work)\w+)/i)
+    .split(/(?<=[.!?])(?<!\b(?:i\.e|e\.g|vs|approx|incl)\.)\s+|\n+|\s*,?\s+(?:and|plus|also|but)\s+(?=(?:(?:i|we)\s+(?:also\s+)?(?:need|want)|you(?:'re| are)\s+(?:not\s+)?(?:gonna|going to))\b)|\s*,\s+(?:and|but)\s+(?=(?:don't|do not|never)\s+(?!know|understand|have|get|seem|think|care|remember|see|realize|want|like|need|work)\w+)/i)
     .map((part) => part.trim())
     .filter(Boolean);
   const talk: string[] = [];
-  const out: Dictation = { jobs: [], context: {}, also: {}, fixes: repaired.fixes, details: [], drive: [], definitions: [], scope: [], limits: [], around: "", dropped: 0, words: wordCount(request), chars: request.length };
+  const out: Dictation = { jobs: [], context: {}, also: {}, fixes: repaired.fixes, details: [], drive: [], definitions: [], scope: [], limits: [], around: "", later: [], dropped: 0, words: wordCount(request), chars: request.length };
   const around: string[] = [];
   let actor = "";
   let actorAge = 99;
@@ -302,22 +334,30 @@ export function readSpoken(request: string): (Dictation & { asks: number }) | nu
   const they = (text: string) => (actor && actorAge <= 3 ? text.replace(/^they\b(?!'re|'ve| are| have)/i, actor) : text);
 
   const addJob = (asked: string, raw: string) => {
+    const urgency = URGENCY_ONLY.exec(asked.trim());
+    if (urgency) {
+      if (urgency[1] && out.jobs.length > 0) out.details.push(`Wanted ${urgency[1].toLowerCase()}`);
+      return;
+    }
     const pushed = /,?\s*(?:as well\s+)?(?:and\s+)?(lock(?:ed)? in|keep going|don't stop|do not stop|never stop|work hard(?:er)?)$/i.exec(asked);
     const said = pushed ? asked.slice(0, pushed.index) : asked;
     if (pushed) out.drive.push(capital(pushed[1]));
     const lead = /^(\w+(?: (?:at|into|through|for|up|on|over|of|about|with))?) /.exec(said)?.[1];
     const text = lead && wordCount(lead) === 2 ? said.replace(new RegExp(`,\\s+${escapeRe(lead)}\\s+`, "gi"), ", ") : said;
     const where = place && !text.toLowerCase().includes(place.toLowerCase()) ? ` ${place}` : "";
-    const job = clip(capital(squeeze(`${text}${where}`)), JOB_MAX_CHARS);
+    const job = clip(capital(squeeze(`${text}${where}`)).replace(LONE_I, "$1I"), JOB_MAX_CHARS);
     if (wordCount(job) < 2 || out.jobs.some((seen) => seen.toLowerCase() === job.toLowerCase())) return;
     // "Get me to do it." said again right after the ask that already says it adds nothing.
-    const last = out.jobs[out.jobs.length - 1];
+    const last = out.later[out.later.length - 1] ?? out.jobs[out.jobs.length - 1];
     if (last && wordCount(job) <= 6) {
       const said = new Set(last.toLowerCase().split(/[^a-z0-9']+/));
       if (job.toLowerCase().split(/[^a-z0-9']+/).filter(Boolean).every((word) => said.has(word))) return;
     }
     if (out.jobs.length >= MAX_JOBS) {
+      const kept = clip(job, JOB_SHORT_CHARS);
+      if (out.later.some((seen) => seen.toLowerCase() === kept.toLowerCase())) return;
       out.dropped += 1;
+      if (out.later.length < MAX_LATER) out.later.push(kept);
       return;
     }
     // A job that opens on a bare pronoun is unreadable alone: keep the sentence it points back to.
@@ -347,7 +387,8 @@ export function readSpoken(request: string): (Dictation & { asks: number }) | nu
       return defined[3] && depth < 2 ? classify(defined[3], depth + 1) : "other";
     }
 
-    const need = NEED.exec(text.replace(WANT_IS, "we want "));
+    // "I've wanted a signup form for a while" asks for the form; how long it was wanted is not part of it.
+    const need = NEED.exec(text.replace(WANT_IS, "we want ").replace(WANTED, "we want $1"));
     if (need) {
       const object = need[1].trim();
       if (VAGUE.test(object) || wordCount(object) < 2) {
@@ -586,7 +627,12 @@ export function dictatedPrompt(read: Dictation, project: string, constraints: st
   read.jobs.forEach((job, index) => {
     lines.push(`${index + 1}. ${job}${read.also[index] ? ` (also: ${read.also[index]})` : ""}${read.context[index] ? ` (said after: "${read.context[index]}")` : ""}`);
   });
-  if (read.dropped > 0) lines.push(`${read.dropped} more ${read.dropped === 1 ? "ask was" : "asks were"} said after these: read the original message for them.`);
+  if (read.later.length > 0) {
+    lines.push(`Asked after those (${read.later.length}, kept as open asks: do each once the jobs are done):`);
+    read.later.forEach((ask, index) => lines.push(`${read.jobs.length + index + 1}. ${ask}`));
+  }
+  const unread = read.dropped - read.later.length;
+  if (unread > 0) lines.push(`${unread} more ${unread === 1 ? "ask was" : "asks were"} said after these: read the original message for them.`);
   if (read.scope.length) lines.push(`Scope: ${read.scope.join(" ")}`);
   const limits = [...new Set([...read.limits, ...constraints])];
   if (limits.length) lines.push(`Limits: ${limits.join("; ")}.`);

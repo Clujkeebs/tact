@@ -582,6 +582,9 @@ export function expertTopic(request: string): string | undefined {
   return said?.[1]?.replace(/^(?:a|an|the|to|my|this|it)\s+/, "").split(/\s+/).slice(0, 4).join(" ");
 }
 
+/** Words too general to tie a saved skill level to a later request. */
+const VAGUE_TOPIC = /^(?:something|anything|everything|nothing|someone|anyone|stuff|things?|ways?|better|best|good|great|more|really|realistically|properly|correctly|quickly|easily|work|works|working|make|makes|making|need|needs|want|wants|know|help|start|started|using|used|find|discover|learn|understand|right|well|time|people|agents?|apps?|sites?|pages?|features?|tools?)$/;
+
 export function newcomerTopic(request: string, memories: Memory[] = []): string | undefined {
   const text = request.toLowerCase().replace(/[‘’]/g, "'");
   if (expertTopic(request)) return undefined;
@@ -590,7 +593,8 @@ export function newcomerTopic(request: string, memories: Memory[] = []): string 
   const terms = new Set(topicWords(text));
   const level = (prefix: string) => memories.find((memory) => {
     if (!memory.text.toLowerCase().startsWith(prefix)) return false;
-    const subject = topicWords(memory.text.slice(prefix.length)).filter((word) => !/^(push|build|create|write|set|deploy|install|code|actually)$/.test(word));
+    // Only a word that names the subject counts. "something" or "better" is in every other request.
+    const subject = topicWords(memory.text.slice(prefix.length)).filter((word) => !/^(push|build|create|write|set|deploy|install|code|actually)$/.test(word) && !VAGUE_TOPIC.test(word));
     return subject.some((word) => terms.has(word));
   });
   const expert = level("skill level: expert at ");
@@ -598,7 +602,8 @@ export function newcomerTopic(request: string, memories: Memory[] = []): string 
   const said = /(?:\b(?:how (?:do|can|would) i|i'?m new to|i am new to|we'?re new to|first time (?:using|with|doing)?|i(?:'ve| have)? never (?:used|done)|i don'?t know how to|explain like|beginner)|(?:^|[.?!]\s+)(?:how to|new to|never (?:used|done)))\s+([^.?!,\n]{3,60})/.exec(text);
   const topic = said?.[1]?.replace(/^(?:a|an|the|to|my|this|it)\s+/, "").split(/\s+/).slice(0, 6).join(" ");
   if (expert) return undefined;
-  if (topic) return topic;
+  // "How do I get you to stop" or "how do I find something like that" names no subject to be new to.
+  if (topic && !/\b(?:you|your|yourself|something|anything|everything|nothing|someone|anyone)\b/.test(topic)) return topic;
   // A level saved earlier: "Skill level: new to github" applies whenever the topic comes up again.
   const prefix = "skill level: new to ";
   return level(prefix)?.text.slice(prefix.length);

@@ -48,6 +48,8 @@ const DEFAULT_ORDER = [
   "load_checkpoint",
   "context_budget",
   "open_asks",
+  "tact_guide",
+  "session_check",
   "remember",
   "import_context",
   "recall",
@@ -348,7 +350,7 @@ describe("use", () => {
       expect(namesIn(directory).sort()).toEqual([...expected].sort());
       // Every tool has a need it is listed under; "More" exists only for one that was added without a group.
       expect(Object.keys(directory)).not.toContain("More");
-      expect(Object.keys(directory)).toEqual(["Skills", "Servers, plugins and connectors", "Rules and memory", "Pages and UI", "Code", "Brand", "Studio", "Plans and checks", "Long jobs"]);
+      expect(Object.keys(directory)).toEqual(["What Tact can do", "Skills", "Servers, plugins and connectors", "Rules and memory", "Pages and UI", "Code", "Brand", "Studio", "Plans and checks", "Long jobs"]);
       for (const group of Object.values(directory)) {
         for (const [name, about] of Object.entries(group)) {
           expect(about.length, name).toBeGreaterThan(8);
@@ -1061,12 +1063,19 @@ describe("scoped instructions over MCP", () => {
     const mine = await connect(store, { lean: true });
     try {
       const text = "Never use diagrams in lessons";
+      // Words the agent is not sure the user said are not run or saved.
+      expect((await mine.call("start", { request: text, origin: "uncertain" })).body.reason).toBe("transient_input");
+      expect(await listRuns(store, mine.userId)).toHaveLength(0);
       for (const origin of ["voice", "uncertain"]) {
-        expect((await mine.call("start", { request: text, origin })).body.reason).toBe("transient_input");
         expect((await mine.call("remember", { kind: "rule", text, origin, source: "user" })).body.saved).toBe(false);
         expect((await mine.call("use", { tool: "import_context", input: { text, origin } })).body.saved).toBe(0);
       }
-      expect(await listRuns(store, mine.userId)).toHaveLength(0);
+      // What the user dictated is read and worked on, and nothing in it becomes a standing rule.
+      const dictated = (await mine.call("start", { request: text, origin: "voice" })).body;
+      expect(dictated.run).toBeTruthy();
+      expect(dictated.brief).toMatch(/Dictated: read as said/);
+      expect(dictated.saved).toBeUndefined();
+      expect((await mine.call("use", { tool: "recall", input: {} })).body.total).toBe(0);
       expect((await mine.call("remember", { kind: "permission", text, source: "agent" })).body.saved).toBe(false);
       const started = (await mine.call("start", { request: text, duration: "task" })).body;
       expect(started.run).toBeTruthy();

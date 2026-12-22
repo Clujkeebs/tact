@@ -240,14 +240,48 @@ describe("the proof gate", () => {
     expect(nextStep({ mission: walkTo("feature", "prove"), outcome: "done", evidence: { proof } }).step?.id).toBe("report");
   });
 
-  it("does not count a missing proof as an attempt, however often it happens", () => {
+  it("does not count a missing proof as an attempt, and stops a run that keeps saying done without one", () => {
     let token = walkTo("feature", "prove");
-    for (let n = 0; n < 5; n += 1) {
+    const statuses: string[] = [];
+    for (let n = 0; n < 6; n += 1) {
       const reply = nextStep({ mission: token, outcome: "done" });
-      expect(reply.status).toBe("retry");
+      statuses.push(reply.status);
+      expect(reply.step?.id).toBe("prove");
+      if (reply.status === "needs_user") {
+        expect(reply.ask_user).toMatch(/reported done \d times without the evidence/);
+        expect(reply.ask_user).toContain("evidence.proof");
+      }
       token = reply.mission;
     }
-    expect(nextStep({ mission: token, outcome: "done", evidence: { proof: PROOF } }).status).toBe("in_progress");
+    // Two retries, then the user hears about it, and it stays that way: no loop to burn a session on.
+    expect(statuses).toEqual(["retry", "retry", "needs_user", "needs_user", "needs_user", "needs_user"]);
+    // Not an attempt at the work, so the gate still cannot be skipped.
+    expect(nextStep({ mission: token, outcome: "skipped" }).status).toBe("retry");
+    // The step completes the moment real evidence arrives, and the count does not follow the mission on.
+    const passed = nextStep({ mission: token, outcome: "done", evidence: { proof: PROOF } });
+    expect(passed.status).toBe("in_progress");
+    expect(JSON.parse(Buffer.from(passed.mission.slice(3), "base64url").toString("utf8")).u).toBeUndefined();
+  });
+
+  it.each([
+    ["it works fine now", "claim"],
+    ["probably works", "expect"],
+    ["should be fixed, looks good to me", "expect"],
+    ["tested and verified, all good", "claim"],
+    ["Updated the pricing page copy and the FAQ", "what you changed"],
+    ["npm test: command not found", "did not run"],
+  ])("does not take %j as proof", (proof, reason) => {
+    const reply = nextStep({ mission: walkTo("bugfix", "prove"), outcome: "done", evidence: { proof } });
+    expect(reply.status).toBe("retry");
+    expect(reply.step?.id).toBe("prove");
+    expect(reply.retry_hint).toContain(reason);
+    expect(reply.retry_hint).toContain("evidence.proof");
+  });
+
+  it("takes proof from work that has no test suite", () => {
+    for (const proof of ["Six drafts are in the shared folder and nothing was scheduled", "The user approved the final draft in chat", "opened /pricing: the heading reads 'Plans'"]) {
+      expect(nextStep({ mission: walkTo("bugfix", "prove"), outcome: "done", evidence: { proof } }).step?.id).toBe("report");
+    }
   });
 
   it("accepts a proof given over several lines as one line, and rejects one over the limit", () => {

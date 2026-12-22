@@ -2,11 +2,14 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { readAsks } from "../src/lib/agent/asks";
 import { listCheckpoints, saveCheckpoint } from "../src/lib/agent/context";
 import { readInventory, syncSetup } from "../src/lib/agent/inventory";
 import { readAccountSkillStats, readSkillStats, recordSkillOutcome } from "../src/lib/agent/learning";
 import { readMemories, remember } from "../src/lib/agent/memory";
 import { finishRun, listRuns, startRun } from "../src/lib/agent/run";
+import { noteStart, sessionCheck } from "../src/lib/agent/session";
+import { activeMissions } from "../src/lib/agent/slash";
 import { listUserSkills, saveSkill } from "../src/lib/agent/user-skills";
 import { LocalStore } from "../src/lib/store/local";
 import type { Store } from "../src/lib/store/types";
@@ -334,6 +337,35 @@ describe("account deletion route: what the agent manager kept", () => {
     expect((await readMemories(store, staying.id)).map((memory) => memory.kind).sort()).toEqual(["lesson", "rule"]);
     expect((await listCheckpoints(store, staying.id)).map((entry) => entry.goal)).toEqual(["Ship the quokkafly release"]);
     expect(await kept(store, staying.id)).toEqual({ setups: ["quokkafly-client"], runs: 1, skills: ["my.release-checklist-for-quokkafly"], stats: ["design.contrast-pass"] });
+  });
+
+  it("clears the open asks, the missions and the session links, and nobody else's", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "tact-account-delete-"));
+    dirs.push(dir);
+    const store = new LocalStore(dir);
+    const leaving = await store.upsertUser({ email: "leaving@tact.test" });
+    const staying = await store.upsertUser({ email: "staying@tact.test" });
+    const ask = "Rename the zebracorn plan on the pricing page. Add tests for the zebracorn cart. Write a zebracorn launch post.";
+    for (const account of [leaving, staying]) {
+      const run = await startRun(store, account.id, "pro", { request: ask, project: "shop" }, options);
+      await noteStart(store, account.id, ask, run.run_id, false, options.now);
+      await sessionCheck(store, account.id, { event: "start", session: `session-of-${account.id}`, request: ask }, options.now);
+    }
+    const held = (userId: string) => sessionCheck(store, userId, { event: "stop", session: `session-of-${userId}` }, options.now);
+    expect(await readAsks(store, leaving.id)).toHaveLength(3);
+    expect(await held(leaving.id)).toMatchObject({ decision: "block" });
+
+    mocks.getSessionUser.mockResolvedValue(leaving);
+    mocks.getStore.mockReturnValue(store);
+    expect((await POST(request({ confirm_email: leaving.email }))).status).toBe(200);
+
+    expect(await readAsks(store, leaving.id)).toEqual([]);
+    expect(await activeMissions(store, leaving.id)).toEqual([]);
+    expect((await store.cacheGet(`session:v1:${leaving.id}`))?.output).toEqual({ sessions: [], starts: [] });
+    expect(await held(leaving.id)).toEqual({});
+    expect(await readAsks(store, staying.id)).toHaveLength(3);
+    expect(await activeMissions(store, staying.id)).toHaveLength(1);
+    expect(await held(staying.id)).toMatchObject({ decision: "block" });
   });
 
   it("clears after a finish that was still being recorded, not before it", async () => {

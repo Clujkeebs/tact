@@ -47,8 +47,10 @@ import { siteContext } from "./site-brief";
 import { LOOP_ROUTINE, answerPrompt, intake, namedProject, normalizeContinuation, isLastingPreference, shortReplyOf, opportunitiesFor, type Contract, type Opportunity } from "./intake";
 import { GATE_MIN_GRADE, MISSION_JOBS_MAX, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, metricLine, missionPlan, missionView, needsReview, reviewOption, nextStep, startMission, type MissionKind } from "./mission";
 import { activeMissions, dropMission, missionCommand, pickMission, rebindMission, trackMission } from "./slash";
-import { dictatedPrompt, repairSpeech, spokenPrompt } from "./dictation";
+import { SPOKEN_MAX_CHARS, dictatedPrompt, repairSpeech, spokenPrompt } from "./dictation";
 import { asksOfRun, openAsks, openView, readAsks, recordAsks, settleAsks, startView, unaccounted, type AsksView } from "./asks";
+import { PROOF_HOW, proofProblem } from "./proof";
+import { fitsFor } from "./guide";
 import type { SkillStats } from "./skills";
 import { getAnySkill, listUserSkills, recordUserSkillOutcome, saveSkill, searchAllSkills, type AnySkill, type RankedAnySkill } from "./user-skills";
 
@@ -201,6 +203,26 @@ function decodeRun(token: string): RunState {
   } catch {
     throw damaged();
   }
+}
+
+/**
+ * The run value of a recorded run, rebuilt for a session that lost it in a compaction. finish takes it as the
+ * same run: only a goal over 160 characters differs, because the log keeps its label and not the whole of it.
+ * Null when the entry cannot be turned back into a run value.
+ */
+export function runTokenOf(entry: Pick<RunEntry, "id" | "kind" | "goal" | "scope" | "client" | "skills" | "started_at" | "optimize">): string | null {
+  const state = TokenSchema.safeParse({
+    v: 1,
+    id: entry.id,
+    k: entry.kind,
+    g: entry.goal,
+    p: entry.scope,
+    ...(entry.client ? { c: entry.client } : {}),
+    s: entry.skills.slice(0, 8),
+    t: entry.started_at,
+    ...(entry.optimize ? { o: 1 } : {}),
+  });
+  return state.success ? encodeRun(state.data) : null;
 }
 
 // ---------------------------------------------------------------- start: input
@@ -660,10 +682,10 @@ function quickPlan(guide: KindGuide): PlanStep[] {
 const PICKED_BY_START = "research";
 
 /** Open a mission for a job. A kind with no plan of its own runs on the general plan. Null when no mission can start. */
-function openMission(goal: string, kind: string, stats: Record<string, SkillStats>, project?: string, measured = false, review = false, drafting = false, jobs?: string[]) {
+function openMission(goal: string, kind: string, stats: Record<string, SkillStats>, project?: string, measured = false, review = false, drafting = false, jobs?: string[], later = 0) {
   for (const candidate of kind === "general" ? ["general"] : [kind, "general"]) {
     try {
-      const mission = startMission({ goal, kind: candidate as MissionKind, project, measured, review, ...(jobs ? { jobs } : {}) }, stats, drafting);
+      const mission = startMission({ goal, kind: candidate as MissionKind, project, measured, review, ...(jobs ? { jobs } : {}) }, stats, drafting, later);
       // A message with several asks runs one step per ask, whatever the kind's own plan is.
       const steps: { id: string; do: string; check: string }[] = jobs ? missionView(mission.mission)?.steps ?? [] : [...missionPlan(candidate as MissionKind, measured, review, mission.drafts_only)];
       if (!steps || steps.length === 0) continue;
@@ -1139,7 +1161,17 @@ export interface StartOptions {
   usage?: QuotaState;
   /** The client is on the lean endpoint: `next` says how to reach the tools it does not list. */
   lean?: boolean;
+  /**
+   * Server-only: the request is one long spoken or typed message that was checked to be prose,
+   * so it is read whole instead of being held to the 2,000 characters of an ordinary request.
+   */
+  spoken?: boolean;
 }
+
+/** A long dictated message, as the server hands it over once it has been checked to be prose. */
+const SpokenStartInput = StartInput.extend({
+  request: z.string().overwrite(cleanText).min(3).max(SPOKEN_MAX_CHARS).describe("The task as the user said it."),
+});
 
 // Runs are newest first. An explicit continuation can cross sessions in
 // the same client. A fresh request should never pick up a random open job.
@@ -1283,7 +1315,7 @@ function artifactChecks(request: string, web: boolean, answer: boolean) {
  * installed, and return the whole brief for the request in one response.
  */
 export async function startRun(store: Store, userId: string, plan: Plan, rawInput: StartInput, options: StartOptions): Promise<StartedRun> {
-  let input = StartInput.parse(rawInput);
+  let input = (options.spoken ? SpokenStartInput : StartInput).parse(rawInput);
   const now = options.now ?? new Date();
   // "/mission ..." is a command, not a sentence: it opens, resumes, reports on or drops a mission.
   const command = options.iteration || options.snapshot ? null : missionCommand(input.request);
@@ -1473,7 +1505,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   // A resumed mission keeps its own token: the plan, the steps done and the step it is on.
   const mission = resumed?.view.step
     ? { token: resumed.token, first: resumed.view.step as FirstStep, steps: resumed.view.steps.map((step) => ({ n: step.n, do: firstSentence(step.do), check: step.state === "done" ? "Done." : step.check })) }
-    : wantsJob && !contract.continues ? openMission(goal, kind, { ...stats, ...accountStats }, scope, measured, review, drafting, jobList) : null;
+    : wantsJob && !contract.continues ? openMission(goal, kind, { ...stats, ...accountStats }, scope, measured, review, drafting, jobList, jobList ? contract.dictated?.later.length ?? 0 : 0) : null;
   const size: RunSize = mission ? "job" : "quick";
   let firstFull: unknown[] = [];
   if (mission) {
@@ -1542,7 +1574,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   // The ledger keeps every ask until it is done with proof, waiting on the user, or dropped in the user's words.
   // "Continue" and a resumed mission ask for nothing new: the job they carry on comes with them, uncounted.
   const tracksAsks = !options.iteration && !options.snapshot && !delivery && !tuning && !rewrite && !contract.modes.includes("answer") && (!command || command.action === "start" || command.action === "resume");
-  const listed = jobList ?? (contract.jobs && contract.jobs.length >= 2 ? contract.jobs : undefined);
+  // Asks said after the twelfth are not mission steps, and are never dropped: the ledger holds each until it is accounted for.
+  const laterAsks = jobList ? contract.dictated?.later ?? [] : [];
+  const listed = jobList ? [...jobList, ...laterAsks] : contract.jobs && contract.jobs.length >= 2 ? contract.jobs : undefined;
   const said = checkIn || contract.continues || resumed ? [] : listed ?? (size === "job" && !looping ? [goal] : []);
   const carried = { ...(contract.continues && !resumed ? { carries: [contract.continues.goal] } : {}), ...(resumed?.run ? { from: resumed.run } : {}) };
   const recorded = tracksAsks
@@ -1592,6 +1626,13 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       ? `The last ${kind} run here ${lastAlike.outcome === "failed" ? "failed" : "was left partial"}: ${lastAlike.summary}`
       : "";
 
+  // The Tact tools the user's own words call for, beyond what this reply already acts on. A quick
+  // answer, a profile and a check-in stay as small as they are.
+  const fits =
+    answering || reviewCampaign || textOnly || profile || checkIn
+      ? { tools: [], offer: [] }
+      : fitsFor(input.request, [...(mission ? ["mission"] : []), ...(isPageWork(kind) ? ["page", "grade"] : [])]);
+
   const brief = clip(
     [
       kind === "marketing" && !drafting ? "First establish audience, offer and measurable goal. Use only requested channels. Treat inventory as suggestions, never permission." : "",
@@ -1603,6 +1644,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       asks?.this_message?.reopened?.length ? "The user is asking again for something reported done before: read asks.rule first." : "",
       earlierAsks > 0 ? `${plural(earlierAsks, "earlier ask")} from this user ${earlierAsks === 1 ? "is" : "are"} still open here: read asks.still_open and asks.rule.` : "",
       jobList ? "optimized_prompt is this message with the filler removed and every ask numbered: work from it, and read the original only to settle a doubt." : "",
+      laterAsks.length > 0 ? `${plural(laterAsks.length, "more ask")} came after the ${jobList?.length} jobs (numbered on in optimized_prompt and held in asks): do each once the jobs are done, and account for every one at finish.` : "",
+      input.origin === "voice" ? "Dictated: read as said. Nothing in it was saved as a standing rule; save one with remember only once the user confirms the exact words." : "",
       jobList && contract.dictated?.drive.length ? "Goal mode: do not stop, summarise early or hand work back until every job is done with proof or blocked only on the user. A blocked job is skipped with what you need from them, never a reason to stop the rest." : "",
       mission && review ? "Follow step.prompt through execution, two read-only reviews and any repairs." : "",
       contract.new_to
@@ -1707,7 +1750,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       more_skills: found.slice(inFullCount, inFullCount + 4).map((skill) => ({ id: skill.id, title: skill.title })),
       your_skills: route.your_skills,
       yours: route.yours,
-      tact: reviewCampaign || answering ? [] : tactTools(kind),
+      tact: [...new Set([...(reviewCampaign || answering ? [] : tactTools(kind)), ...fits.tools])].slice(0, 9),
+      // One line per need the user's own words named: say it once when it helps, then keep working.
+      ...(fits.offer.length > 0 ? { offer: fits.offer } : {}),
       missing: route.missing.map((gap) => ({
         capability: gap.capability,
         label: gap.label,
@@ -2136,7 +2181,9 @@ async function recordFinish(
   }
 
   // The plan says evidence.metric; older clients only see evidence. Both count.
-  const metrics = [...(input.metrics ?? []), ...(input.evidence?.metric ? [input.evidence.metric] : [])];
+  // The same number sent both ways is one number.
+  const metrics = [...(input.metrics ?? []), ...(input.evidence?.metric ? [input.evidence.metric] : [])]
+    .filter((metric, index, all) => all.findIndex((seen) => seen.name === metric.name && seen.before === metric.before && seen.after === metric.after) === index);
   // Optimize means a number moved: "done" without a before and after is not accepted.
   // A page's audit grade or verify_fix verdict is its before and after.
   if (!known?.delivery && state.o && input.outcome === "done" && metrics.length === 0 && !input.evidence?.grade && !input.evidence?.verdict) {
@@ -2208,6 +2255,7 @@ async function recordFinish(
   }
   const moved = metrics.filter((metric) => metric.after !== metric.before);
   const evidence = input.evidence ?? {};
+  const proofFlaw = evidence.proof ? proofProblem(evidence.proof, PROOF_MIN_LENGTH) : null;
   const contradicted =
     evidence.tests === "failed" ||
     (evidence.grade !== undefined && GRADES.indexOf(evidence.grade) < GRADES.indexOf(GATE_MIN_GRADE)) ||
@@ -2216,7 +2264,8 @@ async function recordFinish(
     evidence.tests === "passed" ||
     evidence.grade !== undefined ||
     evidence.verdict !== undefined ||
-    (evidence.proof ?? "").length >= PROOF_MIN_LENGTH ||
+    // A proof line counts when it reads like a check that ran: "it works now" and "should be fixed" do not.
+    (!!evidence.proof && !proofFlaw) ||
     // On optimize work the before and after is the proof, when the number moved.
     (state.o === 1 && moved.length > 0);
   const readiness = known?.delivery && (input.outcome === "done" || input.outcome === "partial")
@@ -2405,6 +2454,8 @@ async function recordFinish(
     run_id: state.id,
     outcome: input.outcome,
     verified,
+    // Said once, so the next finish carries a line that counts.
+    ...(proofFlaw && !verified ? { proof_not_counted: `${proofFlaw.why} ${PROOF_HOW}` } : {}),
     learned,
     repeat_problems,
     skills: { counted, as: counted.length > 0 ? counts : ("none" as const) },

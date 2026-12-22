@@ -14,6 +14,7 @@
  */
 import { z } from "zod";
 import type { Store } from "../store/types";
+import { proofProblem, type ProofFlaw } from "./proof";
 
 export type AskState = "open" | "done" | "waiting" | "dropped";
 
@@ -41,8 +42,8 @@ export const ASK_LIMITS = {
   /** Characters kept of an ask and of its note. */
   text: 240,
   note: 240,
-  /** Asks recorded from one message. */
-  perMessage: 12,
+  /** Asks recorded from one message: the job list and the asks said after it. */
+  perMessage: 36,
   /** Open and waiting asks kept per project. */
   perProject: 60,
   /** Asks kept per account, open and closed. */
@@ -62,6 +63,15 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const key = (userId: string) => `asks:v1:${userId}`;
 
 const squeeze = (text: string) => text.replace(/\s+/g, " ").trim();
+
+/** Why a proof line was not taken, in a few words. */
+const FLAW_WORDS: Record<ProofFlaw, string> = {
+  empty: "too short",
+  claim: "it is a claim",
+  hedged: "it is a guess",
+  work_report: "it says what changed, not what was checked",
+  did_not_run: "the check did not run",
+};
 
 function clip(text: string, max: number): string {
   const clean = squeeze(text);
@@ -257,10 +267,12 @@ export interface SettledAsks {
 /** Why an update cannot be applied, or null when it can. */
 function updateProblem(update: AskUpdate): string | null {
   const text = squeeze(update.proof ?? update.note ?? "");
-  if (update.state === "done" && /^(?:it )?(?:is )?(?:done|works?|working|fixed|ok|okay|yes|complete[d]?|finished|tested|verified|shipped|looks good|all good)[.!]*$/i.test(text)) {
-    return "that proof names no check: say what you ran and what it returned";
+  if (update.state === "done" && !text) return "done needs proof: the check you ran and what it returned";
+  if (update.state === "done") {
+    // The same check the mission gate uses: a claim, a hope and a list of changes close nothing.
+    const flaw = proofProblem(text, ASK_LIMITS.proof);
+    if (flaw) return `that proof names no check (${FLAW_WORDS[flaw.flaw]}): say what you ran or looked at and what came back`;
   }
-  if (update.state === "done" && text.length < ASK_LIMITS.proof) return "done needs proof: the check you ran and what it returned";
   if (update.state === "waiting" && text.length < ASK_LIMITS.proof) return "waiting needs a note: exactly what the user must do";
   if (update.state === "dropped" && text.length < 4) return "dropped needs a note: the user's words that dropped it";
   return null;

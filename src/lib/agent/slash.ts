@@ -53,7 +53,7 @@ export interface ActiveMission {
 
 const TTL_SECONDS = 60 * 60 * 24 * 30;
 /** One mission per project, and no more projects than this. */
-const MAX_ACTIVE = 12;
+export const MAX_ACTIVE_MISSIONS = 12;
 const key = (userId: string) => `mission:v1:${userId}`;
 
 export async function activeMissions(store: Store, userId: string): Promise<ActiveMission[]> {
@@ -62,7 +62,7 @@ export async function activeMissions(store: Store, userId: string): Promise<Acti
 }
 
 async function write(store: Store, userId: string, list: ActiveMission[]) {
-  await store.cacheSet({ key: key(userId), tool: "mission", output: list.slice(0, MAX_ACTIVE), ttlSeconds: TTL_SECONDS });
+  await store.cacheSet({ key: key(userId), tool: "mission", output: list.slice(0, MAX_ACTIVE_MISSIONS), ttlSeconds: TTL_SECONDS });
 }
 
 /** The mission "/mission" means: the one saved for this project, or with no project named, the newest anywhere. */

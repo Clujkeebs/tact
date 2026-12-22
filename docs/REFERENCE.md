@@ -102,6 +102,8 @@ Humans only use the website to sign up, pay, create a key, and watch usage.
 | `review_plan`, `start_mission`, `next_step` | Check a plan before work starts; run a goal one checked step at a time |
 | `save_checkpoint`, `load_checkpoint`, `context_budget` | Carry a long job across compactions and sessions |
 | `open_asks` | Everything the user asked for that is not done yet, per project; closes or reopens an ask with a reason |
+| `tact_guide` | The map of Tact: each need, the tools that answer it and the order to call them in |
+| `session_check` | Called by a client's hooks, not by the agent: ties a session to its run, holds a turn while asks are open, reloads them after a compaction |
 | `list_templates`, `create_project`, `remix_site`, `list_projects`, `get_project`, `update_project`, `export_project` | Studio: a page you and your agent edit together |
 
 **Keeping a long job in the right project**

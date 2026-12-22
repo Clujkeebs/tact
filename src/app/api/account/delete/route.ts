@@ -5,6 +5,7 @@ import { clearAccountFromCommons } from "@/lib/agent/commons";
 import { clearCheckpoints } from "@/lib/agent/context";
 import { clearMissions } from "@/lib/agent/slash";
 import { clearAsks } from "@/lib/agent/asks";
+import { clearSessions } from "@/lib/agent/session";
 import { clearInventory } from "@/lib/agent/inventory";
 import { clearAccountSkillStats } from "@/lib/agent/learning";
 import { withAccountLock } from "@/lib/agent/lock";
@@ -126,6 +127,7 @@ export async function POST(request: Request) {
       try {
         await clearMissions(store, user.id);
         await clearAsks(store, user.id);
+        await clearSessions(store, user.id);
       } catch (error) {
         logSuppressed("Mission cleanup", error);
       }

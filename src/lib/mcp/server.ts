@@ -27,6 +27,7 @@ import { limitUpgradeNote, planLimits } from "../plans";
 import { recordCompletedCall } from "../tools/complete-usage";
 import { releaseReservation, reserveToolQuota } from "../tools/quota";
 import { overflowPlan } from "../agent/overflow";
+import { isProse, readSpoken } from "../agent/dictation";
 import { ContextBudgetInput, LoadCheckpointInput, SaveCheckpointInput, contextBudget, loadCheckpoint, saveCheckpoint } from "../agent/context";
 import { NextStepInput, StartMissionInput, missionPosition, nextStep, startMission, MISSION_KINDS } from "../agent/mission";
 import {
@@ -52,7 +53,9 @@ import { SaveSkillInput, deleteUserSkill, getAnySkill, listUserSkills, saveSkill
 import { readAccountSkillStats, readSkillStats, recordSkillOutcome } from "../agent/learning";
 import { withAccountLock } from "../agent/lock";
 import { activeMissions, advanceMission } from "../agent/slash";
-import { AsksToolShape, asksTool, settleAsks, type AsksToolInput } from "../agent/asks";
+import { AsksToolShape, asksOfRun, asksTool, readAsks, settleAsks, type AsksToolInput } from "../agent/asks";
+import { GuideShape, capabilityMap, tactGuide, type GuideInput } from "../agent/guide";
+import { SessionCheckShape, noteStart, sessionCheck, type SessionCheckInput } from "../agent/session";
 import { findMcpServers } from "../agent/mcp-registry";
 import { checkSources } from "../agent/sources";
 import type { Store } from "../store/types";
@@ -83,43 +86,54 @@ export interface McpContext {
   lean?: boolean;
 }
 
+/** Every tool this server registers, by name. */
+const ALL_TOOL_NAMES: ReadonlySet<string> = new Set<string>([...TOOL_LIST.map((tool) => tool.name), ...WORKSPACE_TOOL_NAMES]);
+
+/**
+ * A client cuts server instructions at about 4,096 characters, and older ones at 2,048. So the
+ * order is: what Tact is, the loop, what must never happen, what to do without being asked, then
+ * the map of the other tools. A test holds both variants under the cut.
+ */
+export const INSTRUCTION_LIMITS = { cut: 4096, oldCut: 2048 } as const;
+
 /** The loop every client reads first. The same text in both modes. */
-const LOOP_INSTRUCTIONS = `Tact (tactmcp.com) is the agent manager connected to you as this MCP server. When the user says "Tact", "use Tact", "Tact, do X" or "Tact, check in", they mean these tools: call start with what they said. It is not the word tact (diplomacy) and not a product to research.
-
-Use Tact for every new task in scope, including everyday questions, science, writing, marketing and code. Respect user opt-outs, tool availability, safety and privacy. Never send secrets or unnecessary private details. A start costs one call and can save task details.
-
-For service work prefer the connected MCP with the exact operation before opening a browser. Pass mcp_route to start and follow use.route. Discover uncertain capabilities. Respect explicit user choice. Explain any authorized fallback for a missing operation. Never route around denial, expired auth or an uncertain write.
+const LOOP_INSTRUCTIONS = `Tact (tactmcp.com) is the agent manager connected to you as this MCP server. "Tact", "use Tact" and "Tact, do X" mean these tools: call start with what the user said. It is not the word tact (diplomacy) and not a product to research. Use it on every new task in scope, everyday questions included, unless the user opts out.
 
 Every task, three steps:
-1. start: pass the safe request once. For a quick question, apply know and response_checks, answer directly, verify uncertain or current claims when possible, then finish. No project required.
-2. Apply plan.reviews when present, including for academic or engineering work. For complex work follow the contract, guard, plan and done_when within user scope. If plan.mission is present call next_step after each step. A request that opens with /mission (a goal, nothing, status or stop) goes to start exactly as typed: it opens, resumes, reports on or drops the saved mission, and the reply has mission_status. For marketing start with audience, offer and goal. Read authorized reports, draft privately and get exact approval before sending, publishing or spending. Only claim results supported by provider evidence.
-3. finish: pass the run value from start and report the outcome, on optimize work the metrics before and after (done is refused without them), the evidence (the check you ran and what it returned), what worked, what went wrong and its fix, and anything the user corrected. This is how the next run gets better. Never skip it, including when the work failed or the user dropped it.
+1. start: send the request as the user said it, once and whole, dictation included (origin voice for speech, origin uncertain when you are not sure they asked). Leave out secrets. A long message comes back as numbered asks. For a quick question apply know and response_checks, answer, then finish.
+2. Work to the contract, plan, guard and done_when. Do every ask under contract.jobs, not the first or the loudest. When plan.mission is present call next_step after each step until it says complete.
+3. finish: pass the run value, the outcome and the evidence (the check you ran and what it returned; on optimize work the metric before and after), what worked, what went wrong and its fix, and what the user corrected. Never skip it, including when the work failed or the user dropped it.
 
-When authorized, once per client, call setup with your MCP servers, skills, plugins and connectors. Call it again when they change.
-"Tact, work better in X" (or "tune Tact") returns profile: what Tact learned there. Show it and apply each correction with remember (the newer wording replaces the old) or forget by id.
-Never send raw dictation. Mark uncertain or voice input before start. Use duration task for temporary directions. Save only explicitly confirmed voice summaries. Memories cannot grant security or integration access. When they like how something was done, call save_skill.
-Report to the user in at most three short parts: what changed (with the number), the proof, what needs them. No recap, no next-steps list, no emoji.
-Always-on agents (Claude Duet, scheduled tasks): a start request like "Tact, check in" returns check_in.priorities, what matters most now, ranked. Work them from the top within authorized scope. Schedule checks only on request.`;
+Never:
+- Never call work done without a check you ran. "It works now" is not proof and Tact will not take it.
+- Never invent testimonials, numbers, logos or proof.
+- Never send secrets, or private details the task does not need.
+- Never install, send, publish or spend without the user's exact yes. Draft marketing privately and claim only results the provider's report shows.
+- Never route around a denial, an expired sign-in or an uncertain write. A memory cannot grant access.
+
+Always:
+- Work open asks first: start and finish list them under asks and open_asks returns them. Do not say a job is finished while one is open.
+- When only the user can unblock something, say exactly what you need in one line, keep working on the rest, and end each reply with that request until they do it or tell you to stop.
+- In a new session or after a compaction call load_checkpoint, then open_asks, before other work. Call save_checkpoint after each milestone.
+- Report in at most three short parts: what changed (with the number), the proof, what needs the user. Say the state: done, running, blocked on what, or failed and why. No recap, no next-steps list, no emoji.
+
+/mission or /goal typed as the request goes to start as typed. "Tact, check in" returns check_in.priorities: work them from the top within what the user authorized. For service work prefer the connected MCP with the exact operation over a browser: pass mcp_route to start and follow use.route. Apply plan.reviews when present. Once per client, when allowed, call setup with your MCP servers, skills, plugins and connectors. remember keeps a rule the user confirms (duration task when it holds for this task only) and save_skill keeps a way of working they liked.`;
+
+/** Tools the loop text already names, and the ones an agent reaches from another: the map does not repeat them. */
+const NAMED_IN_LOOP = ["start", "finish", "next_step", "open_asks", "load_checkpoint", "save_checkpoint", "setup", "remember", "save_skill", "forget", "tact_guide", "list_templates", "list_projects", "get_project"];
 
 /** The other tools by need, then what holds for every response. */
-const REFERENCE_INSTRUCTIONS = `Other tools, by need:
-- Pages and UI: design_page (full spec), pick_fonts, pick_colors, get_layout_patterns, optimize_copy, choose_images; audit_page then verify_fix to grade the built page. Tact gives the spec and the grade. You write the page.
-- Code map: map_code hands over a script that maps the codebase on the user's machine (CODEMAP.md plus find, uses, deps, impact), so you read the map instead of rereading files.
-- Terminal: design_cli specs a CLI, full-screen terminal app or prompt wizard (commands, flags, colour, previews, gates), hands over a runnable starter, shell completions and a README section, and grades what it printed.
-- Brand: design_logo returns three starter logos to show the user, a brief for drawing your own, a review of any mark you send, and the files built around the one chosen.
-- Studio (edit a page with the user watching): create_project, remix_site, update_project, export_project.
-- Long jobs: save_checkpoint after each milestone; load_checkpoint first in a new session or after compaction; context_budget when context is nearly full.
-- Before a risky or long plan: review_plan. Outside facts: check_sources. A missing capability: find_mcp_servers, then recommend; never install without the user's yes.
-- export_rules writes the rules file your client reads on its own.
+const REFERENCE_INSTRUCTIONS = `More tools by need. tact_guide returns the full map and the order to call them in:
+${capabilityMap(ALL_TOOL_NAMES, NAMED_IN_LOOP).join("\n")}
 
-Every response is JSON. Never invent testimonials, numbers, logos or proof.
+Tact gives the spec and the grade. You write the page. Every response is JSON.
 If any response has status "limited" or error code "usage_limit_exceeded", tell the user the upgrade message in its exact words. It contains the link.`;
 
-const INSTRUCTIONS = `${LOOP_INSTRUCTIONS}\n\n${REFERENCE_INSTRUCTIONS}`;
+export const INSTRUCTIONS = `${LOOP_INSTRUCTIONS}\n\n${REFERENCE_INSTRUCTIONS}`;
 
 /** Lean mode says the same and adds one line: where the tools it does not list are. */
 const LEAN_LINE = `This connection lists only ${sentenceList(LEAN_TOOL_NAMES)}. Every other tool named below or in a response is called through the ${USE_TOOL.name} tool: pass its name as tool and its arguments as input, or help true to read its input schema first.`;
-const LEAN_INSTRUCTIONS = `${LOOP_INSTRUCTIONS}\n\n${LEAN_LINE}\n\n${REFERENCE_INSTRUCTIONS}`;
+export const LEAN_INSTRUCTIONS = `${LOOP_INSTRUCTIONS}\n\n${LEAN_LINE}\n\n${REFERENCE_INSTRUCTIONS}`;
 
 function sentenceList(names: readonly string[]): string {
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
@@ -323,6 +337,7 @@ export function createTactMcpServer(context: McpContext): McpServer {
 
 /** The tools `use` reaches, by what an agent needs them for. The order is the order of the list it returns. */
 const USE_GROUPS: readonly { need: string; tools: readonly string[] }[] = [
+  { need: "What Tact can do", tools: ["tact_guide"] },
   { need: "Skills", tools: ["find_skills", "get_skill"] },
   { need: "Servers, plugins and connectors", tools: ["find_mcp_servers"] },
   { need: "Rules and memory", tools: ["recall", "import_context", "forget", "export_rules"] },
@@ -331,7 +346,7 @@ const USE_GROUPS: readonly { need: string; tools: readonly string[] }[] = [
   { need: "Brand", tools: ["design_logo", "make_creatives"] },
   { need: "Studio", tools: ["list_templates", "create_project", "remix_site", "list_projects", "get_project", "update_project", "export_project"] },
   { need: "Plans and checks", tools: ["review_plan", "start_mission", "next_step", "check_sources"] },
-  { need: "Long jobs", tools: ["save_checkpoint", "load_checkpoint", "context_budget", "open_asks"] },
+  { need: "Long jobs", tools: ["save_checkpoint", "load_checkpoint", "context_budget", "open_asks", "session_check"] },
 ];
 
 /** Every tool lean mode does not list, as need, then name, then one line about it. */
@@ -494,7 +509,12 @@ const ResumeIteration = z.strictObject({
  * tool. At the limit it does not fail: the agent still gets the user's own
  * rules, with the upgrade message to pass on.
  */
-async function meteredStart(context: McpContext, args: StartInput, options: Pick<StartOptions, "snapshot" | "iteration"> = {}) {
+/** A long message the dictation reader can take: prose with at least one ask in it. */
+function readableSpeech(request: string): boolean {
+  return isProse(request) && (readSpoken(request)?.jobs.length ?? 0) > 0;
+}
+
+async function meteredStart(context: McpContext, args: StartInput, options: Pick<StartOptions, "snapshot" | "iteration" | "spoken"> = {}) {
   const { store, userId, apiKeyId, plan, appUrl } = context;
   const now = context.now ?? new Date();
   const quota = await getQuota(store, userId, plan, "start", now, { unmetered: context.admin });
@@ -568,43 +588,59 @@ function registerRunTools(tools: ToolHost, context: McpContext) {
     { ...workspaceToolMeta("start"), inputSchema: { ...StartInput.shape,
       request: z.string().min(3).max(128_000)
         .refine(value => value.length <= 2000 || (value.length <= 128_000 && /\s/.test(value.trim())), "Split oversized unbroken input locally.")
-        .describe("Send one shareable task up to 2,000 characters. Larger requests pause for local review. Omit private material."),
+        .describe("The task as the user said it, dictation included. A long message in sentences (up to 12,000 characters) is read into numbered asks. A pasted document, code or a log over 2,000 characters pauses for local review. Omit secrets and private material."),
       resume_iteration: ResumeIteration, solana: SolanaReview.optional().describe(SolanaReview.description!) }, annotations: writes },
     wrap("start", async (args: StartInput & { resume_iteration?: z.infer<typeof ResumeIteration>; solana?: Parameters<typeof explainSolana>[0] }) => {
-      limitedPerHour(context, "starts", 240);
-      if (args.origin === "voice" || args.origin === "uncertain") {
-        return { status: "paused", reason: "transient_input", next: "No run or memory saved. Keep dictation local. Resume with a safe task summary and duration task. Clarify only material ambiguity. Save a lasting rule separately after explicit confirmation." };
+      // The request as it arrived: a client hook sends the same words to tie its session to the run this opens.
+      const said = args.request;
+      const reply = await begin(args);
+      const opened = reply as { run_id?: unknown; ask_first?: unknown };
+      if (typeof opened.run_id === "string") {
+        const asksFirst = Array.isArray(opened.ask_first) && opened.ask_first.length > 0;
+        await noteStart(context.store, context.userId, said, opened.run_id, asksFirst, context.now ?? new Date());
       }
-      if (!args.solana && args.request.length > 2000) return overflowPlan(args.request);
-      if (!args.solana) args.request = StartInput.shape.request.parse(args.request);
-      if (!args.solana && vagueIteration(args.request)) {
-        if (args.delivery) return { status: "paused", next: "State the specific artifact change before starting a new revision." };
-        // Serialize preflight through recording. The run log uses its own non-reentrant lock.
-        return withAccountLock("iteration:" + context.userId, async () => {
-          const gate = await iterationGate(context.store, context.userId, StartInput.parse(args).project, args.resume_iteration?.run_id);
-          if ("status" in gate) return gate;
-          return meteredStart(context, args, { iteration: gate });
-        });
-      }
-      if (args.resume_iteration) return { status: "paused", reason: "invalid_resume", next: "Resume only the original vague iteration." };
-      if (!args.solana) return meteredStart(context, args);
-      // Retain only a generic task label in the usual run history. Treat the
-      // supplied fields as data, never as a request to act on a wallet.
-      const run = await meteredStart(context, {
-        request: args.solana.type === "token" ? "What does this Solana token evidence show?" : "What does this Solana transaction show?",
-        depth: "quick", kind: "general", optimize_prompt: false,
-      }, { snapshot: "solana" });
-      if (run.status !== "ready") return run;
-      return {
-        ...run,
-        solana: explainSolana(args.solana, context.now ?? new Date()),
-        use: { ...run.use, skills: [], more_skills: [], yours: [], your_skills: [], tact: [], missing: [] },
-        brief: "Explain only the supplied public facts. No wallet access, identity lookup, trading or signing.",
-        drive: "Read only. Never request credentials or secrets. Label missing information unknown.",
-        next: "Report the snapshot with limitations. Finish with a generic summary without identifiers.",
-      };
+      return reply;
     }),
   );
+
+  async function begin(args: StartInput & { resume_iteration?: z.infer<typeof ResumeIteration>; solana?: Parameters<typeof explainSolana>[0] }): Promise<unknown> {
+    limitedPerHour(context, "starts", 240);
+    // Words the agent is not sure the user said are never acted on or saved. What the user dictated is theirs: it is read,
+    // and run.ts saves no standing rule from it.
+    if (args.origin === "uncertain") {
+      return { status: "paused", reason: "transient_input", next: "No run or memory saved. You marked this request as uncertain: confirm with the user what they asked, then call start again with their words and origin typed or voice." };
+    }
+    // A long message in sentences is read whole, sentence by sentence. A pasted document, code or a log is reviewed locally in sections.
+    const spoken = !args.solana && args.request.length > 2000;
+    if (spoken && !readableSpeech(args.request)) return overflowPlan(args.request);
+    if (!args.solana && !spoken) args.request = StartInput.shape.request.parse(args.request);
+    if (!args.solana && vagueIteration(args.request)) {
+      if (args.delivery) return { status: "paused", next: "State the specific artifact change before starting a new revision." };
+      // Serialize preflight through recording. The run log uses its own non-reentrant lock.
+      return withAccountLock("iteration:" + context.userId, async () => {
+        const gate = await iterationGate(context.store, context.userId, StartInput.parse(args).project, args.resume_iteration?.run_id);
+        if ("status" in gate) return gate;
+        return meteredStart(context, args, { iteration: gate });
+      });
+    }
+    if (args.resume_iteration) return { status: "paused", reason: "invalid_resume", next: "Resume only the original vague iteration." };
+    if (!args.solana) return meteredStart(context, args, spoken ? { spoken: true } : {});
+    // Retain only a generic task label in the usual run history. Treat the
+    // supplied fields as data, never as a request to act on a wallet.
+    const run = await meteredStart(context, {
+      request: args.solana.type === "token" ? "What does this Solana token evidence show?" : "What does this Solana transaction show?",
+      depth: "quick", kind: "general", optimize_prompt: false,
+    }, { snapshot: "solana" });
+    if (run.status !== "ready") return run;
+    return {
+      ...run,
+      solana: explainSolana(args.solana, context.now ?? new Date()),
+      use: { ...run.use, skills: [], more_skills: [], yours: [], your_skills: [], tact: [], missing: [] },
+      brief: "Explain only the supplied public facts. No wallet access, identity lookup, trading or signing.",
+      drive: "Read only. Never request credentials or secrets. Label missing information unknown.",
+      next: "Report the snapshot with limitations. Finish with a generic summary without identifiers.",
+    };
+  }
 
   tools.registerTool(
     "finish",
@@ -905,9 +941,17 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
       const result = nextStep(args);
       // A job step that passed its proof gate closes that ask on the ledger; one that waits on the user is marked waiting.
       const jobNumber = Number(/^job(\d+)$/.exec(position?.step ?? "")?.[1] ?? 0);
+      // The run a mission of several asks belongs to: its asks are on the ledger under that run.
+      let run: string | undefined;
+      if (/^(?:scope|job\d+|sweep|report)$/.test(position?.step ?? "")) {
+        try {
+          run = (await activeMissions(context.store, context.userId)).find((entry) => entry.token === args.mission)?.run;
+        } catch (error) {
+          console.warn("[tact] mission run not found", error);
+        }
+      }
       if (jobNumber > 0) {
         try {
-          const run = (await activeMissions(context.store, context.userId)).find((entry) => entry.token === args.mission)?.run;
           const waiting = result.waiting_on_user?.number === jobNumber ? result.waiting_on_user.what : undefined;
           const passed = args.outcome === "done" && result.status !== "retry" && missionPosition(result.mission)?.step !== position?.step;
           if (run && (waiting || passed)) {
@@ -955,6 +999,26 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
               ? `This has now happened ${lesson.seen} times. It is in memory as a known trap: change the approach, and call remember with kind lesson once you know the fix.`
               : "This is now in memory. When you find the cause or the fix, call remember with kind lesson so it is not repeated.",
           });
+        }
+      }
+      // A long run forgets what it was asked. So each reply ends with the job that is up now in the user's
+      // words and how many asks of the message are still owed, where it is read last.
+      if (run && result.status !== "complete") {
+        try {
+          const mine = asksOfRun(await readAsks(context.store, context.userId), run);
+          if (mine.length >= 2) {
+            const upNext = missionPosition(result.mission)?.step ?? "";
+            const upJob = Number(/^job(\d+)$/.exec(upNext)?.[1] ?? 0);
+            const ask = mine.find((entry) => entry.n === upJob);
+            const open = mine.filter((entry) => entry.state === "open");
+            Object.assign(result, {
+              ...(ask ? { ask: { n: ask.n, of: mine.length, said: ask.text } } : {}),
+              ...(upNext === "sweep" && open.length > 0 ? { not_done_yet: open.slice(0, 24).map((entry) => ({ n: entry.n, said: entry.text })) } : {}),
+              still_open: open.length,
+            });
+          }
+        } catch (error) {
+          console.warn("[tact] asks not added to the step", error);
         }
       }
       const repair = result.verified_repair;
@@ -1018,6 +1082,29 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
       limitedPerHour(context, "asks", 240);
       return withAccountLock(context.userId, () => asksTool(context.store, context.userId, args, context.now ?? new Date()));
     }),
+  );
+
+  tools.registerTool(
+    "tact_guide",
+    { ...workspaceToolMeta("tact_guide"), inputSchema: GuideShape, annotations: local },
+    wrap("tact_guide", async (args: GuideInput) => tactGuide(args, ALL_TOOL_NAMES)),
+  );
+
+  // Called by a client's hooks, never by the agent. The reply is the bare JSON a hook reads, so it is not wrapped,
+  // and whatever goes wrong the answer is {}: a hook that cannot reach Tact must never keep a session from stopping.
+  tools.registerTool(
+    "session_check",
+    { ...workspaceToolMeta("session_check"), inputSchema: SessionCheckShape, annotations: { ...local, readOnlyHint: false } },
+    async (args: SessionCheckInput) => {
+      let answer: unknown = {};
+      try {
+        limitedPerHour(context, "session-checks", 1800);
+        answer = await sessionCheck(context.store, context.userId, args, context.now ?? new Date());
+      } catch (error) {
+        if (!(error instanceof RateLimitError)) console.warn("[tact] session_check failed open", error);
+      }
+      return { content: [{ type: "text" as const, text: JSON.stringify(answer) }] };
+    },
   );
 
   const writes = { ...local, readOnlyHint: false, idempotentHint: false };

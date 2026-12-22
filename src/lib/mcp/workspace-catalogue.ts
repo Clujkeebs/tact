@@ -13,7 +13,7 @@ export const WORKSPACE_TOOL_CATALOGUE = [
     name: "start",
     title: "Start any task or question",
     description:
-      `${TACT_IS} Call this first on every task the user gives you, small or large, before you read files or run anything. Send only shareable details. Report current service operation status in mcp_route. Prefer exact connected MCP tools before a browser. For deliverables pass delivery with audience, entry, environment and source roles. Use delivery.step to pin one large change, exclusions, rough size, check and read limits. For backed service sites use site_goal service_intake and list public capabilities. For corrections supply the full replacement and corrects run ID. Large requests pause for local review. Keep instructions and pending items locally. Use scoped reads and ask before expanding. For quick questions answer in one pass then finish. Use plan.reviews for science, academic and engineering checks. For complex work follow the checked plan. If paused, stop without starting work or another demo. No quota used. Otherwise one call returns the run: a contract (the real goal, the project, the number that says it worked, what only the user can do, and the assumptions made for their shorthand), the user's rules, permissions and lessons from past runs, the skills to follow (theirs and Tact's), which of your installed servers, plugins and skills to use and what is missing, a plan with checks, and the definition of done. Then do the work and call finish. One call from the monthly quota.`,
+      `${TACT_IS} Call this first on every task the user gives you, small or large, before you read files or run anything. Send only shareable details. Report current service operation status in mcp_route. Prefer exact connected MCP tools before a browser. For deliverables pass delivery with audience, entry, environment and source roles. Use delivery.step to pin one large change, exclusions, rough size, check and read limits. For backed service sites use site_goal service_intake and list public capabilities. For corrections supply the full replacement and corrects run ID. Send what the user said as they said it: a long or dictated message is read into numbered asks. A pasted document over 2,000 characters pauses for local review. Use scoped reads and ask before expanding. For quick questions answer in one pass then finish. Use plan.reviews for science, academic and engineering checks. For complex work follow the checked plan. If paused, stop without starting work or another demo. No quota used. Otherwise one call returns the run: a contract (the real goal, the project, the number that says it worked, what only the user can do, and the assumptions made for their shorthand), the user's rules, permissions and lessons from past runs, the skills to follow (theirs and Tact's), which of your installed servers, plugins and skills to use and what is missing, a plan with checks, and the definition of done. Then do the work and call finish. One call from the monthly quota.`,
   },
   {
     name: "finish",
@@ -132,6 +132,18 @@ export const WORKSPACE_TOOL_CATALOGUE = [
     title: "List what the user asked for and has not got",
     description:
       "Everything the user asked for that is not done yet, kept on the server so it survives compaction, a new session and a different app. Call it when the user asks what is still open, right after your context was compacted, before you tell the user a job is finished, and at the start of a session with nothing else to do. Pass updates to close an ask: done with the check you ran and what it returned, waiting with exactly what the user must do, dropped only in the user's own words, or open to reopen one. An ask is never closed without a reason. Free.",
+  },
+  {
+    name: "tact_guide",
+    title: "See what Tact can do and which tool fits",
+    description:
+      "The map of Tact: each thing a user can want, the tools that answer it and the order to call them in, with what to do without being asked and how to keep your context small. Call it when you are not sure which Tact tool fits, when the user asks what Tact can do, or once at the start of a long session. Pass about with a few words on the job to get the tools that fit it first. Read only. Free.",
+  },
+  {
+    name: "session_check",
+    title: "Hold a session to what it was asked (called by hooks)",
+    description:
+      "Called by a client's hooks, not by you. After start it ties the client's session to the run that opened. Before a turn ends it answers with a block, once per turn, while that run still has asks or a mission step open, and names them in the user's words; when the turn does end it shows the user what waits on them. After a compaction it hands back the run value, the open asks and the mission token. It is sent ids and kinds, never the conversation. Every other case, and every failure, answers {}. Free.",
   },
   {
     name: "recall",

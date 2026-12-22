@@ -2,6 +2,7 @@ import { wantsDraft } from "../prompts/optimize";
 import { z } from "zod";
 import { ValidationError } from "../errors";
 import { getSkill, searchSkills, type SkillStats } from "./skills";
+import { proofProblem } from "./proof";
 
 /**
  * Mission mode: Tact plans a job as a short list of concrete steps and hands
@@ -48,6 +49,8 @@ export const PROOF_MAX_LENGTH = 300;
 const GRADE_ORDER = ["F", "D", "C", "B", "A"] as const;
 /** Fix-and-recheck rounds a gate allows before it hands over to the user. */
 export const GATE_ATTEMPTS = 3;
+/** Times a step may be reported done without the evidence its gate asks for, before the mission stops and asks the user. */
+export const UNPROVEN_TRIES = 3;
 
 const RESEARCH_STEP: StepTemplate = {
   id: "research",
@@ -1050,7 +1053,7 @@ export const MISSION_JOB_CHARS = 80;
  * A message with several asks runs one step per ask. Each ask completes only
  * with proof, so none is skipped, summarised away or left for "next time".
  */
-function jobsPlan(jobs: string[]): StepTemplate[] {
+function jobsPlan(jobs: string[], later = 0): StepTemplate[] {
   const total = jobs.length;
   return [
     {
@@ -1072,7 +1075,7 @@ function jobsPlan(jobs: string[]): StepTemplate[] {
     })),
     {
       id: "sweep",
-      do: "Go back through the user's original message sentence by sentence and tick each ask against what you did. Do anything you missed now, however small. Then run the full checks once more (tests, type check, lint and build, or the live check for work that is not code).",
+      do: `Go back through the user's original message sentence by sentence and tick each ask against what you did. Do anything you missed now, however small.${later > 0 ? ` The user asked for ${later} more ${later === 1 ? "thing" : "things"} after the ${jobs.length} jobs (they follow the jobs in optimized_prompt and are held in asks): do each of them now, each with its own check.` : ""} Then run the full checks once more (tests, type check, lint and build, or the live check for work that is not code).`,
       tools: [],
       check: "Every ask is done with proof, or is named as blocked with exactly what the user must do.",
       skills: ["agent.verify", "review.self"],
@@ -1087,9 +1090,9 @@ function jobsPlan(jobs: string[]): StepTemplate[] {
   ];
 }
 
-type PlanOptions = { k: MissionKind; draft?: 1; o?: 1; r?: 1; j?: string[] };
+type PlanOptions = { k: MissionKind; draft?: 1; o?: 1; r?: 1; j?: string[]; l?: number };
 function planOf(state: PlanOptions): StepTemplate[] {
-  const base = state.j?.length ? jobsPlan(state.j) : state.draft ? DRAFT_PLAN : state.o ? METRIC_PLAN : PLANS[state.k];
+  const base = state.j?.length ? jobsPlan(state.j, state.l) : state.draft ? DRAFT_PLAN : state.o ? METRIC_PLAN : PLANS[state.k];
   if (!state.r) return base;
   const report = base.findIndex(step => step.id === "report");
   const at = report < 0 ? base.length : report;
@@ -1149,6 +1152,10 @@ const TokenSchema = z.object({
   j: z.array(z.string().min(1).max(MISSION_JOB_CHARS)).min(2).max(MISSION_JOBS_MAX).optional(),
   /** Job steps the mission moved past because only the user can unblock them. */
   w: z.array(z.string().max(8)).max(MISSION_JOBS_MAX).optional(),
+  /** How many asks the message held after the last job: the closing sweep does each. */
+  l: z.number().int().min(1).max(99).optional(),
+  /** Times the current step was reported done without the evidence its gate asks for. */
+  u: z.number().int().min(1).max(9).optional(),
 });
 type MissionState = z.infer<typeof TokenSchema>;
 
@@ -1335,7 +1342,7 @@ function gateText(gate: NonNullable<StepTemplate["gate"]>): string {
     return "Measured gate: this step completes only with evidence.metric { name, before, after } from the same measurement. An unmoved number is reported as unchanged.";
   }
   if (gate === "proof") {
-    return `Proof gate: this step completes only when you call next_step with evidence.proof, one line (${PROOF_MIN_LENGTH} to ${PROOF_MAX_LENGTH} characters) naming the command you ran and what it printed. A claim without a command does not pass.`;
+    return `Proof gate: this step completes only when you call next_step with evidence.proof, one line (${PROOF_MIN_LENGTH} to ${PROOF_MAX_LENGTH} characters) naming the check you ran and what came back. "It works now", "should be fixed" and a list of what you changed do not pass.`;
   }
   return gate === "grade"
     ? `Quality gate: report evidence.grade from audit_page. ${GATE_MIN_GRADE} or better passes; anything lower sends you back to fix and re-audit.`
@@ -1371,11 +1378,13 @@ function gateProblem(
       missing: true,
       hint: 'The supplied evidence reports that the current test failed. Call next_step with outcome "failed" and what failed, or correct the evidence if the check actually passed.',
     };
-    if (proof.length >= PROOF_MIN_LENGTH) return null;
-    const what = proof ? `evidence.proof "${proof}" is too short to name a command and its result.` : "This step is a proof gate.";
+    // A claim, a hope, a list of what changed and a check that never ran all stop here.
+    const flaw = proofProblem(proof, PROOF_MIN_LENGTH);
+    if (!flaw) return null;
+    const what = proof ? `evidence.proof does not pass this gate. ${flaw.why}` : "This step is a proof gate and no evidence.proof was sent.";
     return {
       missing: true,
-      hint: `${what} Run the check, then call next_step again with outcome "done" and evidence.proof: one line, ${PROOF_MIN_LENGTH} to ${PROOF_MAX_LENGTH} characters, with the command you ran and what it printed, for example evidence: { "proof": "<your test command>: exit code 0, 0 failed" }. Put the command you really ran in place of <your test command>.`,
+      hint: `${what} Run the check, then call next_step again with outcome "done" and evidence.proof: one line, ${PROOF_MIN_LENGTH} to ${PROOF_MAX_LENGTH} characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { "proof": "<your test command>: exit code 0, 0 failed" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome "failed" and say what stopped it.`,
     };
   }
   if (gate === "metric") {
@@ -1440,7 +1449,7 @@ function kindOfJobs(jobs: string[]): MissionKind {
   return built * 2 >= votes.length ? "feature" : "general";
 }
 
-export function startMission(rawInput: StartMissionInput, stats: Record<string, SkillStats> = {}, drafting = false) {
+export function startMission(rawInput: StartMissionInput, stats: Record<string, SkillStats> = {}, drafting = false, later = 0) {
   const input = StartMissionInput.parse(rawInput);
   const kind = input.kind ?? (input.jobs && input.jobs.length >= 2 ? kindOfJobs(input.jobs) : classifyGoal(input.goal));
   const state: MissionState = {
@@ -1456,6 +1465,7 @@ export function startMission(rawInput: StartMissionInput, stats: Record<string, 
     ...(input.measured && !input.jobs ? { o: 1 as const } : {}),
     ...((input.review ?? needsReview(input.goal, kind, !!input.measured)) ? { r: 1 as const } : {}),
     ...(input.jobs ? { j: input.jobs.map((job) => clipJob(job)) } : {}),
+    ...(input.jobs && later > 0 ? { l: Math.min(99, Math.round(later)) } : {}),
   };
   const token = encode(state);
   return {
@@ -1593,8 +1603,16 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
     next.a = 0;
     status = "in_progress";
   } else if (problem && problem.missing) {
-    status = "retry";
-    retryHint = problem.hint;
+    // An unproven "done" is not an attempt at the work, so it never unlocks a skip. It is still
+    // counted: a run that keeps saying done without a check is spinning, and the user should hear it.
+    next.u = Math.min(9, (state.u ?? 0) + 1);
+    if (next.u < UNPROVEN_TRIES) {
+      status = "retry";
+      retryHint = problem.hint;
+    } else {
+      status = "needs_user";
+      question = `Step "${current.id}" has been reported done ${next.u} times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: ${problem.hint}`;
+    }
   } else if (problem) {
     next.a += 1;
     if (next.a < GATE_ATTEMPTS) {
@@ -1653,6 +1671,8 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
     question = input.note ?? `Step "${current.id}" is blocked. Ask the user for what you need.`;
   }
 
+  // The count belongs to one step: it goes when the mission moves on or turns to a repair.
+  if (next.i !== state.i || next.issue !== state.issue) delete next.u;
   const feedback = status === "retry" ? [input.note, retryHint].filter(Boolean).join(" ")
     : next.r && !reviewing && status === "in_progress" ? proofLine(input.evidence?.proof ?? input.note) : undefined;
   const token = encode(next);
