@@ -120,3 +120,14 @@ it("curates both landing and shuffle from a stable, distinct product set", async
   }
   expect(landingOrder("112233445")).not.toEqual(landingOrder("556677889"));
 });
+
+it("stages only sanitized metadata and keeps overlapping site labels out", async () => {
+  const { guideIndex, stage } = await import("../scripts/guide-stage.mjs");
+  const record = { host:"example.org", slug:"example", category:"ai", updated:"2026-01-01", shots:["unused"], description:"ignored" };
+  expect(guideIndex([record])[0]).not.toHaveProperty("shots");
+  expect(() => guideIndex([record, record])).toThrow();
+  for (const host of ["x@y.com","https://example.org","x.org?q=1","x.org/path"])
+    expect(() => guideIndex([{ ...record, host }])).toThrow();
+  expect(stage(guideIndex([record]), ["example.org"], ["example.com"])).toEqual([]);
+  expect(stage(guideIndex([record]), ["example.org"], [])).toMatchObject([{status:"unreviewed"}]);
+});

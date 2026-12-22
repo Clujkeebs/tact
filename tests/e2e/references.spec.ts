@@ -315,3 +315,29 @@ test("product picks open the official site separately from a stable study", asyn
   }
   expect(outbound).toEqual([ikea,ikea]);
 });
+
+test("a selected publisher guide changes the actual comparison prompt and keeps the brand", async ({page,context,baseURL})=>{
+  await context.addCookies([{name:"tact_analytics_consent",value:"denied",url:baseURL!}]);
+  await context.grantPermissions(["clipboard-read","clipboard-write"]);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/references/railway");
+  await page.getByRole("link",{name:"Use in redesign"}).click();
+  const brand = page.getByLabel("Brand",{exact:true});
+  await brand.fill("Example Design");
+  const copy = page.getByRole("button",{name:"Copy three-option prompt"});
+  await copy.click();
+  const first = await page.evaluate(()=>navigator.clipboard.readText());
+  expect(first).toContain("Example Design");
+  expect(first).toContain("https://opendesignmd.com/designs/railway/DESIGN.md");
+  expect(first).not.toContain("ikea.com");
+  await page.getByLabel("Compare another product").selectOption("ikea");
+  await page.getByRole("link",{name:"Add comparison"}).click();
+  await expect(page.getByRole("complementary",{name:"Selected references"})).toContainText("IKEA US");
+  await expect(brand).toHaveValue("Example Design");
+  await copy.click();
+  const second = await page.evaluate(()=>navigator.clipboard.readText());
+  expect(second).toContain("https://www.ikea.com/us/en/");
+  expect(second).toContain("Example Design");
+  expect(second).not.toContain("Use no external references.");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});

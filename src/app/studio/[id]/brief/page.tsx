@@ -1,3 +1,4 @@
+import { selection, changeDesign, selectedDesign } from "@/lib/projects/design-selection";
 import { revalidatePath } from "next/cache";
 import { template, type Plan } from "@/lib/projects/pipeline";
 import { PipelineEditor } from "./pipeline-editor";
@@ -11,16 +12,29 @@ export const dynamic = "force-dynamic";
 
 export default async function BriefPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ conflict?: string }>;
+  searchParams: Promise<{ conflict?: string; refs?: string }>;
 }) {
   const { id } = await params;
   const path = `/studio/${id}/brief`;
-  const user = await requireUser(path);
+  const chosen = selection((await searchParams).refs);
+  const user = await requireUser(path + (chosen ? "?refs=" + chosen.ids : ""));
   const project = await getStore().getProject(user.id, id);
   if (!project) notFound();
   const { approved, pending, revoked_at, pipeline } = splitProject(project).brief;
 
   const version = project.version;
+  const saved = await selectedDesign(getStore(), project);
+  const previous = saved?.ids ?? "";
+  const requested = chosen?.ids;
+  async function saveReferences(form: FormData) {
+    "use server";
+    const owner = await requireUser(path);
+    const next = form.get("action") === "remove" ? "" : requested;
+    if (next === undefined || !await changeDesign(getStore(), owner.id, id, version, previous, next))
+      redirect(path + "?conflict=1");
+    revalidatePath(path);
+    redirect(path);
+  }
   async function saveDraft(steps: Plan) {
     "use server";
     const owner = await requireUser(path);
@@ -61,6 +75,20 @@ export default async function BriefPage({ params, searchParams }: {
     <p>Only the approved brief is available to connected clients on your account when they request this project.
       Check for sensitive details before sharing. Approval grants no permissions.</p>
     {(await searchParams).conflict && <p role="alert">Nothing saved. Review the latest project below before trying again.</p>}
+    {(chosen || saved) && <form action={saveReferences} className="card space-y-3 p-5 [overflow-wrap:anywhere]">
+      <h2 className="font-heading text-xl">Design references</h2>
+      {saved && <p>Shared with this brief · {saved.examples.map(s => s.name).join(" and ")}</p>}
+      {(chosen ?? saved)?.examples.map(s => <div key={s.id}>
+        <Link className="underline" href={"/references/" + s.id}>{s.name}</Link>
+        <p>{s.layout}</p><p>{s.type}</p><p>{s.proposal}</p><p>{s.tradeoff}</p>
+        <p className="text-sm text-muted">{s.provenance}</p>
+      </div>)}
+      {approved ? <>
+        <p>Save public reference IDs for up to 30 days. Connected clients on this account can read the notes with get_project and brief_only. Replacing or revoking the brief stops future reads. Your page stays unchanged.</p>
+        {chosen && chosen.ids !== previous && <button className="btn-primary min-h-12" name="action" value="save">{saved ? "Replace references" : "Save references"}</button>}
+        {saved && <button className="btn-ghost min-h-12" name="action" value="remove">Remove references</button>}
+      </> : <p>Approve a brief first, then return from redesign to save references.</p>}
+    </form>}
     <form action={review} className="space-y-5">
       <input type="hidden" name="version" value={project.version} />
       {pending && <section className="card p-5">

@@ -1,3 +1,4 @@
+import { selection } from "@/lib/projects/design-selection";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteFooter } from "@/components/site-footer";
@@ -16,14 +17,17 @@ import { PAGE_KINDS } from "@/lib/templates/types";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = metadataFor(PAGE_SEO.studio);
 
-export default async function StudioHome() {
-  const user = await requireUser("/studio");
+export default async function StudioHome({searchParams}: {searchParams: Promise<{refs?: string}>}) {
+  const chosen = selection((await searchParams).refs);
+  const suffix = chosen ? "?refs=" + chosen.ids : "";
+  const user = await requireUser("/studio" + suffix);
   const projects = await getStore().listProjects(user.id);
 
   return (
     <>
       <SiteNav variant="minimal" />
       <main id="main-content" tabIndex={-1} className="container-page py-10">
+        {chosen && <p className="card mb-4 p-4">Choose a project brief to review {chosen.examples.map(s=>s.name).join(" and ")}. Nothing saved yet.</p>}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="eyebrow">Studio</p>
@@ -85,7 +89,7 @@ export default async function StudioHome() {
                     </span>
                   </Link>
                   <div className="flex flex-wrap items-center gap-2 p-2">
-                    <Link href={`/studio/${project.id}/brief`} className="btn-ghost min-h-12 text-sm">Project brief</Link>
+                    <Link href={`/studio/${project.id}/brief` + suffix} className="btn-ghost min-h-12 text-sm">Project brief</Link>
                     <Link href={`/studio/${project.id}/handoff`} className="btn-ghost min-h-12 text-sm">Copy for any chat</Link>
                   </div>
                 </li>

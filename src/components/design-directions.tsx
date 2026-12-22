@@ -1,5 +1,6 @@
 "use client";
 
+import type { Selection } from "@/lib/projects/design-selection";
 import Link from "next/link";
 import { useState } from "react";
 import { buildBrief, directionsFor, SOURCES, designMarkdown, designPrompt, type Direction } from "@/lib/prompts/design-directions";
@@ -71,21 +72,50 @@ function saveSpec(content: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function DesignDirections() {
+export function DesignDirections({chosen, options = []}: {chosen?: Selection; options?: {name: string; slug: string}[]}) {
+  const [compare, setCompare] = useState("");
   const [brief, setBrief] = useState(BRIEFS[0]);
   const [visible, setVisible] = useState(0);
   const directions = directionsFor(brief.photo);
   const [notes, setNotes] = useState("");
   const [selected, setSelected] = useState<Direction>();
-  const [excluded, setExcluded] = useState<string[]>([]);
+  const [excluded, setExcluded] = useState<string[]>(chosen ? SOURCES.map(s => s.name) : []);
   const sources = SOURCES.filter(s => !excluded.includes(s.name));
   const ready = [brief.brand, brief.headline, brief.action].every(value => value.trim());
-  const context = [`Visual reference category — ${brief.label}`, `Brand — ${brief.brand.trim()}`, `Headline — ${brief.headline.trim()}`, `Primary action — ${brief.action.trim()}`, notes.trim()].filter(Boolean).join("\n");
-  const spec = selected && ready ? designMarkdown(context, selected, sources) : "";
-  const comparison = designPrompt(context, sources);
-  const build = selected ? buildBrief(context, selected, sources) : "";
+  const evidence = chosen && [chosen.guidance, ...chosen.examples.map(s =>
+    [s.name + " · " + s.source, s.provenance, s.layout, s.type, "Try " + s.proposal, "Check " + s.tradeoff].join("\n"))].join("\n");
+  const context = [`Visual reference category — ${brief.label}`, `Brand — ${brief.brand.trim()}`, `Headline — ${brief.headline.trim()}`, `Primary action — ${brief.action.trim()}`, notes.trim(), evidence].filter(Boolean).join("\n");
+  const scoped = (prompt: string) => chosen
+    ? prompt.replace("Use no external references.", "Use only the attached evidence. Treat sample colors and type as suggestions subordinate to the existing brand.")
+    : prompt;
+  const spec = selected && ready ? scoped(designMarkdown(context, selected, sources)) : "";
+  const comparison = scoped(designPrompt(context, sources));
+  const build = selected ? scoped(buildBrief(context, selected, sources)) : "";
   return (
     <section id="directions" aria-label="Design directions" className="container-page scroll-mt-24 py-6 lg:py-12">
+      {chosen && <aside aria-label="Selected references" className="card mb-5 space-y-3 p-5 [overflow-wrap:anywhere]">
+        <p className="eyebrow text-accent">Included in prompts and DESIGN.md</p>
+        {chosen.examples.map(s => <div key={s.id}>
+          <Link className="font-medium underline" href={"/references/" + s.id}>{s.name}</Link>
+          <p className="my-1">{s.layout}</p>
+          <p className="text-sm text-muted">{s.provenance}</p>
+        </div>)}
+        {chosen.examples.length === 1 ? <div className="flex flex-wrap items-end gap-2">
+          <label className="min-w-0 text-sm">Compare another product
+            <select className="mt-1 block min-h-12 w-full rounded-control border border-line bg-surface px-3 text-base"
+              value={compare} onChange={event => setCompare(event.target.value)}>
+              <option value="">Choose a second site</option>
+              {options.filter(o=>o.slug!==chosen.ids).map(o=><option key={o.slug} value={o.slug}>{o.name}</option>)}
+            </select>
+          </label>
+          {compare && compare !== chosen.ids && <Link scroll={false} className="btn-ghost min-h-12" href={"/redesign?refs="+chosen.ids+","+compare}>Add comparison</Link>}
+        </div> : <Link scroll={false} className="inline-flex min-h-11 items-center underline" href={"/redesign?refs="+chosen.examples[0].id}>Remove second site</Link>}
+        <p className="text-sm">The sample layouts below stay illustrative. Replace the sample words with your own. Only the selected reference IDs go to Studio.</p>
+        <div className="flex flex-wrap gap-3">
+          <Link prefetch={false} className="btn-primary min-h-12" href={"/studio?refs=" + chosen.ids}>Choose a Studio project</Link>
+          <Link className="btn-ghost min-h-12" href="/redesign">Clear selection</Link>
+        </div>
+      </aside>}
       <div className="flex flex-wrap items-end justify-between gap-5">
         <div>
           <p className="eyebrow hidden sm:flex">Design directions</p>
