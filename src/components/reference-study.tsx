@@ -4,6 +4,15 @@ import type { Reference } from "@/lib/design-references";
 // No external images, installed fonts, logos or traced screenshots.
 type Theme = [string,string,string,string,string];
 const themes: Record<string, Theme> = {
+  nokia: ["dial","102061","eaefff","43dbee","Signals"],
+  roche: ["orbit","e6f3ff","0a315d","2576ce","Stories"],
+  fieldmuseum: ["fold","f6d467","252426","14736c","Discover"],
+  lacma: ["tiles","35234c","f8ebe5","f79b76","Events"],
+  unilever: ["index","eaefff","142569","3869d1","Brands"],
+  hopkinsmedicine: ["search","e7f4fa","123553","367fc2","Patients"],
+  mountsinai: ["map","122a4e","f6f8ff","72cfe7","Clinics"],
+  nashville: ["tiles","13253e","f4f7ff","f9bd4c","Services"],
+  cornell: ["folio","f8f1ea","382824","a13225","News"],
   moma: ["tiles","f7f6ef","16161a","ef4325","Exhibit"],
   redcross: ["fold","fff7eb","391c1a","dc2626","Help"],
   wwf: ["orbit","12291f","f4f7e4","b2ed79","Nature"],

@@ -1,0 +1,32 @@
+[
+  {
+    "root": "brown.edu",
+    "name": "Brown University",
+    "purpose": "Compare the campus news and admissions routes.",
+    "checked": "2026-12-22"
+  },
+  {
+    "root": "yale.edu",
+    "name": "Yale University",
+    "purpose": "Find the calendar and campus directory.",
+    "checked": "2026-12-22"
+  },
+  {
+    "root": "care.org",
+    "name": "CARE",
+    "purpose": "Explore humanitarian programs and field stories.",
+    "checked": "2026-12-22"
+  },
+  {
+    "root": "worldvision.org",
+    "name": "World Vision",
+    "purpose": "Compare seasonal campaigns with long-term programs.",
+    "checked": "2026-12-22"
+  },
+  {
+    "root": "minneapolismn.gov",
+    "name": "City of Minneapolis",
+    "purpose": "Find language options and local services.",
+    "checked": "2026-12-22"
+  }
+]

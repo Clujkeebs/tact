@@ -174,3 +174,28 @@ test("first-party studies preserve evidence and a local brief on a tablet", asyn
   await expect(page.locator("main")).not.toContainText("Reported by OpenDesignMD");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
+
+test("the link directory is opt-in and isolated from study search", async ({page,context,baseURL}) => {
+  await context.addCookies([{name:"tact_analytics_consent",value:"denied",url:baseURL!}]);
+  const outbound: string[] = [];
+  page.on("request", req => { if (new URL(req.url()).hostname === "www.brown.edu") outbound.push(req.url()); });
+  for (const width of [390,820]) {
+    await page.setViewportSize({width,height:900});
+    await page.goto("/references?q=brown.edu");
+    await expect(page.getByRole("status").filter({hasText:"No matches"})).toBeVisible();
+    const summary = page.locator("main summary").filter({hasText:"Explore real sites"});
+    if (Date.now() >= Date.parse("2027-01-21")) {
+      await expect(page.locator('a[href="https://www.brown.edu/"]')).toHaveCount(0);
+      continue;
+    }
+    const link = page.getByRole("link",{name:/Brown University/});
+    await expect(link).toBeHidden();
+    await summary.focus();
+    await summary.press("Enter");
+    await expect(link).toHaveAttribute("href","https://www.brown.edu/");
+    await expect(link).toHaveAttribute("rel",/noreferrer/);
+    expect(await link.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1)).toBe(true);
+  }
+  expect(outbound).toEqual([]);
+});
