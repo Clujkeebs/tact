@@ -103,7 +103,9 @@ interface Facts {
   h1: string[];
   h2: string[];
   h3: string[];
-  images: { hasAlt: boolean; hasDimensions: boolean; lazy: boolean }[];
+  images: { hasAlt: boolean; hasDimensions: boolean; lazy: boolean; inline: boolean }[];
+  /** Bytes the document spends on code, styles and pictures written into it, largest first. */
+  weight: { part: string; bytes: number }[];
   /** Pictures marked as decoration in places where a picture usually says something. */
   emptyAltToCheck: string[];
   /** `inMain` is false in menus, headers, footers, dialogs and consent banners. */
@@ -201,6 +203,20 @@ function accessibleName($: cheerio.CheerioAPI, node: cheerio.Cheerio<never>): st
 const FRAME = "nav,header,footer,dialog,[role=navigation],[role=banner],[role=contentinfo],[role=dialog],[role=alertdialog],[role=menu],[aria-modal=true]";
 const CONSENT = /cookie|consent|gdpr|onetrust|privacy-(?:banner|popup)/i;
 
+/** An SVG written into the src attribute can carry its own width and height. */
+function svgHasSize(src: string | undefined): boolean {
+  if (!src || !/^\s*data:image\/svg\+xml/i.test(src)) return false;
+  const [head = "", ...rest] = src.split(",");
+  let svg = rest.join(",");
+  try {
+    svg = /;base64/i.test(head) ? Buffer.from(svg, "base64").toString("utf8") : decodeURIComponent(svg);
+  } catch {
+    return false;
+  }
+  const open = /<svg\b[^>]*>/i.exec(svg)?.[0] ?? "";
+  return /\swidth\s*=/i.test(open) && /\sheight\s*=/i.test(open);
+}
+
 function extractFacts(html: string, meta: { goal: string; path: string; fetched: boolean; ttfbMs: number | null; status: number | null; bytes: number; sheets: Map<string, string> }): Facts {
   const $ = cheerio.load(html);
   const stylesheets = $('link[rel="stylesheet"]').length;
@@ -241,11 +257,20 @@ function extractFacts(html: string, meta: { goal: string; path: string; fetched:
       return {
         // alt="" is an answer: it says the picture is decoration.
         hasAlt: node.attr("alt") !== undefined || /^(?:presentation|none)$/.test(node.attr("role") ?? "") || isHidden(node as never),
-        hasDimensions: Boolean(width && height),
+        hasDimensions: Boolean(width && height) || svgHasSize(node.attr("src")),
         lazy: (node.attr("loading") ?? "").toLowerCase() === "lazy",
+        // A data: picture arrives with the HTML: there is nothing left to load later.
+        inline: /^\s*data:/i.test(node.attr("src") ?? ""),
       };
     })
     .get();
+
+  const total = (parts: string[]) => parts.reduce((sum, part) => sum + Buffer.byteLength(part, "utf8"), 0);
+  const weight = [
+    { part: "inline scripts", bytes: total($("script").map((_, el) => $(el).html() ?? "").get()) },
+    { part: "inline styles", bytes: total($("style").map((_, el) => $(el).html() ?? "").get()) },
+    { part: "inline images", bytes: total($("img").map((_, el) => $(el).attr("src") ?? "").get().filter((src) => /^\s*data:/i.test(src))) + total($("svg").map((_, el) => $.html(el)).get()) },
+  ].sort((a, z) => z.bytes - a.bytes);
 
   const emptyAltToCheck = $("img[alt]")
     .toArray()
@@ -369,6 +394,7 @@ function extractFacts(html: string, meta: { goal: string; path: string; fetched:
     text: bodyText,
     wordCount: words(bodyText),
     bytes: meta.bytes,
+    weight,
     hasFooter: footer,
     hasNav: $("nav, header").length > 0,
     trustSignals,
@@ -711,10 +737,14 @@ const RULES: Rule[] = [
     category: "speed",
     title: "HTML document is heavy",
     ok: "HTML is a reasonable size",
-    fix: "Move markup into components, trim inline data and paginate long lists.",
+    fix: "Start with the largest part the evidence names: send less data into the page, keep large pictures in their own files and split long lists.",
     impact: 3,
     effort: 2,
-    test: (f) => (f.bytes > 500_000 ? `HTML is ${Math.round(f.bytes / 1024)}KB.` : null),
+    test: (f) => {
+      if (f.bytes <= 500_000) return null;
+      const parts = f.weight.filter((entry) => entry.bytes >= 20_000).map((entry) => `${entry.part} ${Math.round(entry.bytes / 1024)}KB`);
+      return `HTML is ${Math.round(f.bytes / 1024)}KB${parts.length > 0 ? `: ${parts.join(", ")}` : ""}.`;
+    },
   },
   {
     id: "scripts-heavy",
@@ -758,8 +788,8 @@ const RULES: Rule[] = [
     impact: 2,
     effort: 1,
     test: (f) => {
-      const lazy = f.images.filter((image) => image.lazy).length;
-      return f.images.length > 3 && lazy === 0 ? `${f.images.length} images, none lazy-loaded.` : null;
+      const files = f.images.filter((image) => !image.inline);
+      return files.length > 3 && !files.some((image) => image.lazy) ? `${files.length} images, none lazy-loaded.` : null;
     },
   },
   {
