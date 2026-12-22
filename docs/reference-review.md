@@ -94,3 +94,13 @@ node scripts/review-tranche.mjs manifest.json /path/to/cache styles.json
 4. Check the actual evidence before writing original observations. Record uncertainty or hold the entry. Verify link-only identities separately. Run check-references.ts before adding studies, then the pilot, registry and gallery browser tests. Confirm the production count independently of any link count.
 
 The 24-root preflight took 7.9 seconds. Eight redirects, one missing title and one denial were held. Fourteen destinations progressed to a limited two-width render. Nine supported a full study, five only a directory link. Initial capture through study preflight took about 142 seconds of elapsed time, with rendering and editing overlapping. This excludes selection, tooling, replay, CI and deployment. The sample deliberately favors known institutions and cannot predict the yield of the full registry. Keep future batches stratified, time each step and reuse unchanged local receipts within a review. Merge multiple reviewed groups into a single release to amortize CI. Preserve evidence gates on each group.
+
+## Combined field review, 22 December 2026
+
+[Decision log](reference-edition.json) · [Published notes](../src/data/references/field.json)
+
+Eleven supervised groups of 24 public institutional roots yielded 113 studies from 264 candidates. Education is overrepresented. The directory remains separate with five links at review time. A hold never becomes a directory link automatically.
+
+Each row identifies the discovery record and group. Status 0 means no usable response within limits. For selected rows the hash covers the original HTML only. Widths and rounded CSS heading sizes are ordered desktop then phone. Heading indexes are zero-based within each viewport's visible heading sample. Navigation observations refer to sampled document order. Static captures omit scripts, external styles, fonts and media, so even a measured overflow is a reason to recheck, not a conclusion about the interactive page. The diagrams use editorial colors. No source pages or styles ship.
+
+The 11 bounded capture runs took 394.3 seconds summed, including 134.6 seconds for initial preflights. Two isolated contexts replay cached pages at a time. Groups 7–11 took 97, 99, 32, 107 and 78 seconds respectively for offline measurement including browser start. Two additional offline groups retried 11 incomplete measurements without repeating network requests. One later incomplete render stayed on hold. Timings exclude authoring, selection, CI and deployment. Reuse the decision log to skip unchanged holds and prioritize reviewing destination changes and incomplete styles separately before requesting another capture.
