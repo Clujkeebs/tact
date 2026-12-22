@@ -1,4 +1,4 @@
-import { PALETTES, type PaletteRoles, type PaletteSeed } from "../../data/palettes";
+import type { PaletteRoles } from "../../data/palettes";
 import {
   adjustForContrast,
   contrastRatio,
@@ -7,7 +7,9 @@ import {
   hslToHex,
   wcagLevel,
 } from "../wcag";
-import { normalize, seededUnit, tokenize } from "../text";
+import { deriveColors, directionById, rankDirections } from "./design-direction";
+import { rankPalettes, type RankedPalette, type Scheme } from "./design-looks";
+import { readSubject, type SubjectReading } from "./design-subject";
 import type { z } from "zod";
 import type { PickColorsInput, PickColorsOutput } from "./schemas";
 
@@ -15,7 +17,8 @@ type Input = z.infer<typeof PickColorsInput>;
 type Output = z.infer<typeof PickColorsOutput>;
 type Roles = PaletteRoles;
 type RoleKey = keyof PaletteRoles;
-type Scheme = "light" | "dark";
+type Palette = Output["palettes"][number];
+type Support = Palette["support"];
 
 const ROLE_ORDER: RoleKey[] = [
   "background",
@@ -38,6 +41,7 @@ const TEXT_PAIRS: { pair: string; fg: RoleKey; bg: RoleKey; target: number }[] =
   { pair: "text on elevated", fg: "text", bg: "elevated", target: 7 },
   { pair: "textMuted on background", fg: "textMuted", bg: "background", target: 4.5 },
   { pair: "textMuted on surface", fg: "textMuted", bg: "surface", target: 4.5 },
+  { pair: "textMuted on elevated", fg: "textMuted", bg: "elevated", target: 4.5 },
   { pair: "accentText on accent", fg: "accentText", bg: "accent", target: 4.5 },
   { pair: "secondary on background", fg: "secondary", bg: "background", target: 4.5 },
   { pair: "success on background", fg: "success", bg: "background", target: 4.5 },
@@ -62,16 +66,25 @@ export function harmonizeRoles(input: Roles): {
     }
   }
 
+  // The accent as text: links, labels and figures. The accent itself may be too
+  // light to read on the page, so the usable shade is returned beside it.
+  const accentInk = deriveColors(roles).accentInk;
+
   const border = ensureUiContrast(roles.border, roles.background);
   if (border.color !== roles.border.toUpperCase()) adjusted = true;
   roles.border = border.color.toUpperCase();
 
-  const contrast = TEXT_PAIRS.map((spec) => {
-    const ratio = contrastRatio(roles[spec.fg], roles[spec.bg]);
+  const measured = [
+    ...TEXT_PAIRS.map((spec) => ({ pair: spec.pair, fg: roles[spec.fg], bg: roles[spec.bg] })),
+    { pair: "accent ink on background", fg: accentInk, bg: roles.background },
+    { pair: "accent ink on surface", fg: accentInk, bg: roles.surface },
+  ];
+  const contrast = measured.map((spec) => {
+    const ratio = contrastRatio(spec.fg, spec.bg);
     return {
       pair: spec.pair,
-      foreground: roles[spec.fg],
-      background: roles[spec.bg],
+      foreground: spec.fg,
+      background: spec.bg,
       ratio,
       level: wcagLevel(ratio),
       passes_aa: ratio >= 4.5,
@@ -92,29 +105,6 @@ export function harmonizeRoles(input: Roles): {
       adjusted,
     },
   };
-}
-
-function scorePalette(seed: PaletteSeed, input: Input): number {
-  const moodTokens = input.mood ? tokenize(input.mood) : [];
-  let score = 0;
-
-  if (input.mood) {
-    const mood = normalize(input.mood);
-    for (const tag of seed.mood) {
-      if (mood.includes(tag)) score += 3;
-      else if (tag.split(" ").some((part) => moodTokens.includes(part))) score += 2;
-    }
-  }
-  if (input.industry) {
-    const industry = normalize(input.industry);
-    const industryTokens = tokenize(input.industry);
-    if (seed.industries.some((entry) => entry === industry || industry.includes(entry) || entry.includes(industry))) {
-      score += 6;
-    } else if (seed.industries.some((entry) => tokenize(entry).some((token) => industryTokens.includes(token)))) {
-      score += 2.5;
-    }
-  }
-  return score;
 }
 
 /** Build a full role set from a single seed colour. */
@@ -139,11 +129,12 @@ function deriveRoles(baseHex: string, scheme: Scheme): Roles {
   };
 }
 
-function cssBlock(roles: Roles, selector = ":root"): string {
+function cssBlock(roles: Roles, support: Support, selector = ":root"): string {
   const lines = ROLE_ORDER.map((role) => {
     const kebab = role.replace(/[A-Z]/g, (char: string) => `-${char.toLowerCase()}`);
     return `  --color-${kebab}: ${roles[role]};`;
   });
+  lines.push(`  --color-hairline: ${support.hairline};`, `  --color-accent-ink: ${support.accent_ink};`);
   return `${selector} {\n${lines.join("\n")}\n}`;
 }
 
@@ -156,84 +147,65 @@ function tailwindConfig(roles: Roles) {
   return { theme: { extend: { colors } } };
 }
 
-function rationaleFor(seed: PaletteSeed | null, matchedMood: string[], input: Input): string {
-  if (seed) {
-    const bits = [seed.origin];
-    if (matchedMood.length > 0) bits.push(`matches ${matchedMood.join(", ")}`);
-    if (input.industry) bits.push(`common in ${input.industry}`);
-    return `${bits.join("; ")}. Text pairs were checked against WCAG 2.2 AA and adjusted where needed.`;
-  }
-  return `Derived from ${input.base_color}: one accent hue, neutral surfaces, and every text pair contrast-checked.`;
+/** Why this palette, tied to the subject and the direction, or an honest "nothing matched". */
+function rationaleFor(entry: RankedPalette, subject: SubjectReading, directionName: string): string {
+  const { seed, moods, fits } = entry;
+  const why =
+    fits && subject.id
+      ? `chosen for ${subject.label}${moods.length > 0 ? `, matching ${moods.join(", ")}` : ""}`
+      : moods.length > 0
+        ? `matches ${moods.join(", ")}`
+        : `a wider option for the ${directionName} direction; no mood word matched it`;
+  return `${seed.name}: ${why}.`;
+}
+
+function build(source: Roles, meta: Pick<Palette, "id" | "name" | "scheme" | "origin" | "rationale">): Palette {
+  const { roles, contrast, wcag } = harmonizeRoles(source);
+  const { hairline, accentInk } = deriveColors(roles);
+  const support = { hairline, accent_ink: accentInk };
+  return { ...meta, roles, support, contrast, wcag, css: cssBlock(roles, support), tailwind: tailwindConfig(roles) };
+}
+
+/** One ranked palette as pick_colors returns it; design_page uses the same function. */
+export function paletteOut(entry: RankedPalette, subject: SubjectReading, directionName: string): Palette {
+  return build((entry.scheme === "light" ? entry.seed.light : entry.seed.dark)!, {
+    id: `${entry.seed.id}-${entry.scheme}`,
+    name: entry.seed.name,
+    scheme: entry.scheme,
+    origin: entry.seed.origin,
+    rationale: rationaleFor(entry, subject, directionName),
+  });
+}
+
+/** A palette derived from the owner's colour. */
+export function derivedPalette(baseColor: string, scheme: Scheme, brand?: string): Palette {
+  const base = (baseColor.startsWith("#") ? baseColor : `#${baseColor}`).toUpperCase();
+  return build(deriveRoles(base, scheme), {
+    id: `derived-${base.slice(1).toLowerCase()}`,
+    name: brand ? `${brand} palette` : `Derived from ${base}`,
+    scheme,
+    origin: `Derived from ${base}`,
+    rationale: `Derived from ${base}: one accent hue on quiet surfaces, every text pair measured.`,
+  });
 }
 
 export function pickColors(input: Input): Output {
-  const wantScheme: Scheme[] =
-    input.scheme === "both" ? ["light", "dark"] : input.scheme === "light" ? ["light"] : ["dark"];
+  const schemes: Scheme[] = input.scheme === "both" ? ["light", "dark"] : [input.scheme];
+  const subject = readSubject({ brief: input.brief, industry: input.industry });
+  const mood = input.mood ?? "";
+  const direction = (input.direction && directionById(input.direction)) || rankDirections(subject, mood)[0]!.direction;
 
-  const seeds = PALETTES.map((seed) => ({
-    seed,
-    score: scorePalette(seed, input),
-    tiebreak: seededUnit(`${seed.id}:${normalize(input.mood ?? "")}:${normalize(input.industry ?? "")}`),
-  })).sort((a, b) => b.score - a.score || a.tiebreak - b.tiebreak);
+  const palettes: Palette[] = [];
+  if (input.base_color) palettes.push(derivedPalette(input.base_color, schemes[0]!, input.brand));
 
-  const candidates: { seed: PaletteSeed; scheme: Scheme; score: number }[] = [];
-  for (const { seed, score } of seeds) {
-    const schemes: Scheme[] =
-      seed.scheme === "both" ? ["light", "dark"] : [seed.scheme === "dark" ? "dark" : "light"];
-    for (const scheme of schemes) {
-      if (!wantScheme.includes(scheme)) continue;
-      if (!seed.light && scheme === "light") continue;
-      if (!seed.dark && scheme === "dark") continue;
-      candidates.push({ seed, scheme, score });
-    }
-  }
-  candidates.sort((a, b) => b.score - a.score);
-  if (candidates.length === 0) candidates.push({ seed: PALETTES[0], scheme: "dark", score: 0 });
-
-  const palettes: Output["palettes"] = [];
-
-  if (input.base_color) {
-    const normalizedBase = input.base_color.startsWith("#") ? input.base_color : `#${input.base_color}`;
-    for (const scheme of wantScheme.slice(0, 1)) {
-      const derived = deriveRoles(normalizedBase, scheme);
-      const harmonized = harmonizeRoles(derived);
-      palettes.push({
-        id: `derived-${normalizedBase.replace("#", "").toLowerCase()}`,
-        name: input.brand ? `${input.brand} palette` : `Derived from ${normalizedBase.toUpperCase()}`,
-        scheme,
-        origin: `Derived from ${normalizedBase.toUpperCase()}`,
-        roles: harmonized.roles,
-        contrast: harmonized.contrast,
-        wcag: harmonized.wcag,
-        css: cssBlock(harmonized.roles),
-        tailwind: tailwindConfig(harmonized.roles),
-        rationale: rationaleFor(null, [], input),
-      });
-    }
-  }
-
-  for (const candidate of candidates) {
+  const ranked = rankPalettes({ vibe: mood, industry: input.industry, subject, direction }, schemes);
+  for (const entry of ranked) {
     if (palettes.length >= input.count) break;
-    const sourceRoles = candidate.scheme === "light" ? candidate.seed.light : candidate.seed.dark;
-    if (!sourceRoles) continue;
-    const harmonized = harmonizeRoles(sourceRoles);
-    const matchedMood = candidate.seed.mood.filter((tag) => normalize(input.mood ?? "").includes(tag));
-    const id = `${candidate.seed.id}-${candidate.scheme}`;
-    palettes.push({
-      id,
-      name: candidate.seed.name,
-      scheme: candidate.scheme,
-      origin: candidate.seed.origin,
-      roles: harmonized.roles,
-      contrast: harmonized.contrast,
-      wcag: harmonized.wcag,
-      css: cssBlock(harmonized.roles),
-      tailwind: tailwindConfig(harmonized.roles),
-      rationale: rationaleFor(candidate.seed, matchedMood, input),
-    });
+    palettes.push(paletteOut(entry, subject, direction.name));
   }
 
-  const top = palettes[0];
+  const top = palettes[0]!;
+  const accentReads = top.support.accent_ink === top.roles.accent.toUpperCase();
   return {
     query: {
       brand: input.brand ?? null,
@@ -245,15 +217,15 @@ export function pickColors(input: Input): Output {
     palettes,
     recommendation: {
       palette_id: top.id,
-      why: `${top.name} is the closest match to "${input.mood ?? "the brief"}"${
-        input.industry ? ` for ${input.industry}` : ""
-      }. Worst text contrast is ${top.wcag.worst_ratio}:1 (AA ${
-        top.wcag.aa_text ? "passed" : "needs review"
-      }), so it is safe to ship.`,
+      why: `${top.rationale} The ${top.contrast.length} listed text pairs measure ${top.wcag.worst_ratio}:1 or better. ${
+        accentReads
+          ? "The accent also reads as text on the page."
+          : `The accent is for fills only: use ${top.support.accent_ink} (--color-accent-ink) for links and small text.`
+      }${subject.id ? "" : " The subject was not recognised, so this rests on the mood alone: pass industry or brief for a closer match."}`,
     },
     next: [
-      "Apply roles to semantic tokens: background for page, surface for cards, elevated for menus",
-      "pick_fonts with the same mood so type and colour share a point of view",
+      "Apply roles to semantic tokens: background for page, surface for cards, elevated for menus, hairline for quiet rules, border for controls",
+      `pick_fonts with the same mood and direction "${direction.id}" so type and colour share a point of view`,
       "audit_page after implementing, to verify hierarchy and colour usage in context",
     ],
   };

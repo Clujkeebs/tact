@@ -229,7 +229,7 @@ export const BLOG_POSTS: BlogPost[] = [
         [
           link("audit_page", "/docs#audit_page"),
           ": point it at the built page. It scores ",
-          "34 checks",
+          "53 checks",
           " across hierarchy, CTA, trust, clarity, mobile and speed, then orders fixes by impact over effort.",
         ],
       ),
@@ -418,8 +418,8 @@ export const BLOG_POSTS: BlogPost[] = [
   "problem": "agents report a page done before anyone has checked it",
   "benefit": "ship pages that pass a check you can read",
   "outcome": "a page that looks designed",
-  "proof": "34 automated CRO checks",
-  "number": 34,
+  "proof": "53 automated page checks",
+  "number": 53,
   "cta_action": "audit",
   "tone": "direct, technical, no hype",
   "count": 4
@@ -448,7 +448,7 @@ export const BLOG_POSTS: BlogPost[] = [
       ),
       h2("Never invent proof"),
       p(
-        "A testimonial from a customer who does not exist is not a growth hack; it is a legal and reputational risk. The tool only uses proof you pass. If you have no number yet, use a concrete product fact instead — “34 checks”, “49 pairings”, “no card required”. Concrete beats impressive.",
+        "A testimonial from a customer who does not exist is not a growth hack; it is a legal and reputational risk. The tool only uses proof you pass. If you have no number yet, use a concrete product fact instead — “53 checks”, “49 pairings”, “no card required”. Concrete beats impressive.",
       ),
       h2("Test the line, then audit the page"),
       p(
@@ -650,7 +650,7 @@ export const BLOG_POSTS: BlogPost[] = [
       ),
       h2("Start from three marks that already pass"),
       p(
-        "Tact's design_logo now opens with three finished marks built from the name and the palette: a signed initial (the letter with a full stop in the second colour), the initial on a tile with one square corner, and a geometric mark of four shapes picked from the name. Each passes all nine gates, and each is shown with the name beside it, so you judge a logo and not a symbol.",
+        "Tact's design_logo now returns three starting points beside its brief: a drawing of the trade, the initial cut from the wordmark's own typeface, and the name alone. Each passes all nine gates, and each is shown with the name beside it, so you judge a logo and not a symbol.",
       ),
       h2("Pick one, get every file"),
       p(

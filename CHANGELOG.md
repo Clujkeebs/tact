@@ -37,6 +37,11 @@ Say several things in one long message and Tact numbers each ask, keeps it on th
 - Navigation, sign-in, the dashboard, pricing and the demos were rebuilt, for phones too. The first prompt to paste is shorter.
 - Voice typing writes Tact as "tagged" or "tack". Agents are now told so up front, and "use tagged to fix this" is read as "use Tact".
 - Tact keeps the dates an account connected, finished its first run, reused a lesson and used Tact, so we can see where people get stuck. Dates only. It is listed on the privacy page and removed with the account.
+- design_page reads what the business is. A yoga studio, a law firm and a crypto wallet now get different art directions, heroes, section orders, typefaces and palettes, each with one signature move and a list of what to avoid. variation returns a different direction for the same brief, and direction, layout, font_pair and palette can be pinned. If the subject is not recognised, it says so.
+- 72 font pairs instead of 49, and 53 palettes. pick_fonts, pick_colors, get_layout_patterns and optimize_copy take a brief and agree with design_page.
+- audit_page runs 53 checks instead of 34. The new ones look for the habits of generated pages: a label above every heading, the same card grid again and again, decorative gradients, numbers and quotes nobody can check, and low contrast. A test page built from those habits went from 100 to 52, and an honest restaurant page from 76 to 99. Missing testimonials no longer cost points, so nothing pushes an agent to invent one.
+- The 3,072 templates are rebuilt around the business. A restaurant opens on its menu, a studio on its timetable and a shop on its shelf; checkouts and dashboards are real layouts, and only software shows a product screen.
+- design_logo starts from the trade: a drawing of it, the initial cut from the wordmark's own typeface, and the name alone. make_creatives composes each size on its own and never cuts your headline: a size it cannot fit is listed instead.
 - One small change is one sitting. A request for one function or one fix, told in a few sentences, gets a three-step plan instead of a six-step mission. Work on a whole app, a list of parts or a system-sized feature still gets the mission. Of the 30 requests in our benchmark, 7 now open one; 25 did before.
 
 ### Fixed

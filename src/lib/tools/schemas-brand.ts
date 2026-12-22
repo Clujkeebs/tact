@@ -12,7 +12,7 @@ const HEX = z.string().regex(/^#?[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/);
 /* design_logo                                                                 */
 /* -------------------------------------------------------------------------- */
 
-/** A mark the caller drew. Tact never supplies one; it only reviews and packages what arrives here. */
+/** A mark to review and package: one the caller drew, or a starter from the first call. */
 const markSvg = (describe: string) =>
   z
     .string()
@@ -24,8 +24,8 @@ const markSvg = (describe: string) =>
     .describe(describe);
 
 /**
- * `style` and `count` are no longer inputs: Tact returns no design of its own
- * to choose between. A caller that still sends them gets no error, because
+ * `style` and `count` are no longer inputs: the first call always returns the
+ * same three starters. A caller that still sends them gets no error, because
  * these are plain (non-strict) objects and unknown keys are dropped.
  */
 export const DesignLogoShape = {
@@ -36,7 +36,7 @@ export const DesignLogoShape = {
   tagline: z.string().trim().max(60).optional().describe("Optional line under the stacked lockup"),
   scheme: z.enum(["light", "dark"]).default("light").describe("The background the logo mostly sits on"),
   mark_svg: markSvg(
-    "The mark you drew from `brief`, as one <svg> element (square viewBox, flat colour, paths only). Tact checks it against the gates, returns `review`, and builds `kit`, the logo files, around it. Omit it to get the brief only",
+    "The mark you drew from `brief`, as one <svg> element (square viewBox, flat colour, paths only). Tact checks it against the gates, returns `review`, and builds `kit`, the logo files, around it. Omit it to get the brief and three starters",
   ),
 };
 export const DesignLogoInput = z.object(DesignLogoShape);
@@ -48,6 +48,8 @@ const LogoSvgSet = z.object({
   app_icon: z.string(),
   favicon: z.string(),
   mono: z.string(),
+  /** The name alone, for a brand whose name is the logo. */
+  wordmark: z.string(),
 });
 
 const LogoBrief = z.object({
@@ -71,10 +73,14 @@ const LogoBrief = z.object({
 });
 
 const LogoReview = z.object({
+  /** Every production check passed: the file is sound. It says nothing about whether the idea is good. */
   passes: z.boolean(),
+  /** The share of production checks passed, out of 100. Not a mark for the design. */
   score: z.number(),
   checks: z.array(z.object({ id: z.string(), rule: z.string(), ok: z.boolean(), detail: z.string() })),
   fixes: z.array(z.string()),
+  /** What the checks cannot judge: anything about the idea that can be seen in the markup, and the questions to ask about the rest. */
+  concept: z.object({ flags: z.array(z.string()), questions: z.array(z.string()) }),
 });
 
 /** One file set, built around the caller's own mark. */
@@ -92,23 +98,24 @@ const LogoKit = z.object({
 });
 
 /**
- * Without `mark_svg`: the brief, and nothing drawn. With a mark Tact can read:
- * the review and one kit. With a mark it cannot read: the review and its fixes,
- * and still nothing drawn. Tact never returns a logo of its own.
+ * A starter: a quick starting point to react to, not a drawing of a direction in the brief. Without
+ * `mark_svg` the answer is the brief and three of these. With a mark Tact can
+ * read: the review and one kit. With one it cannot read: the review and its
+ * fixes, and no files.
  */
 export const LogoStarter = z.object({
-  id: z.enum(["signed", "tile", "geometric"]),
+  id: z.enum(["idea", "letter", "wordmark"]),
   title: z.string(),
   why: z.string(),
   /** The mark alone, 64×64. Send it back as `mark_svg` to get the full kit for it. */
   mark_svg: z.string(),
-  /** The mark with the name set beside it, as it would sit in a header. */
+  /** As it would sit in a header: the mark with the name beside it, or the name alone for `wordmark`. */
   horizontal: z.string(),
   favicon: z.string(),
 });
 
 export const DesignLogoOutput = z.object({
-  /** Three finished marks built from the brand, each passing every gate. Empty once a mark is sent. */
+  /** Three quick starting points. Empty once a mark is sent. */
   starters: z.array(LogoStarter),
   brief: LogoBrief,
   review: LogoReview.nullable(),
@@ -152,12 +159,31 @@ export const MakeCreativesShape = {
     .array(z.enum(CREATIVE_FORMATS))
     .min(1)
     .max(9)
-    .default(["og", "x_post", "instagram_square", "instagram_story", "display_mrec"])
-    .describe("Which sizes to produce"),
+    .default(["og", "instagram_square"])
+    .describe("Which sizes to produce, a link preview and a feed square by default. An answer holds about four; the rest come back in `left_out` to ask for next"),
   vibe: z.string().min(2).max(160).optional().describe("Brand mood, used to pick type and colour"),
   industry: z.string().min(2).max(80).optional(),
   base_color: HEX.optional().describe("Brand hex; the palette is derived from it"),
-  scheme: z.enum(["light", "dark"]).default("dark"),
+  scheme: z.enum(["light", "dark"]).default("light").describe("The background the type sits on"),
+  palette: z
+    .object({ background: HEX, text: HEX, accent: HEX, accent_text: HEX.optional() })
+    .optional()
+    .describe("The brand's own colours, used as given. Text is adjusted only if it would be unreadable. Wins over base_color"),
+  fonts: z
+    .object({ heading: z.string().trim().min(2).max(40), body: z.string().trim().min(2).max(40).optional() })
+    .optional()
+    .describe("The brand's own Google Fonts families, e.g. the ones on its site. Wins over `vibe`"),
+  image: z
+    .object({
+      url: z
+        .string()
+        .trim()
+        .max(2000)
+        .regex(/^https:\/\/[^\s"'<>]+$/, "image.url must be an https address"),
+      focus: z.enum(["center", "top", "bottom", "left", "right"]).default("center").describe("The part of the picture to keep when it is cropped"),
+    })
+    .optional()
+    .describe("A photograph or product shot you have the right to use. It fills its own area; no text is set over it"),
   mark_svg: markSvg(
     "Your own mark as one <svg> element, ideally the one that passed design_logo's review. It goes through the same clean-up and is placed on each creative in one colour. Omit it and the creative carries the product name in type only",
   ),
@@ -195,9 +221,15 @@ export const MakeCreativesOutput = z.object({
       file_name: z.string(),
       svg: z.string(),
       safe_zone: z.string(),
+      /** The headline on this size: `copy.headline`, or another complete sentence of the user's when that cannot fit. */
+      headline: z.string(),
       checks: z.array(z.object({ rule: z.string(), ok: z.boolean(), detail: z.string() })),
     }),
   ),
+  /** Sizes asked for that would have made the answer too long to read. Call again with these in `formats`. */
+  left_out: z.array(z.enum(CREATIVE_FORMATS)),
+  /** Sizes where no headline of the user's can be read. Asking again changes nothing: get a shorter headline first. */
+  needs_headline: z.array(z.enum(CREATIVE_FORMATS)),
   notes: z.array(z.string()),
   next: z.array(z.string()),
 });

@@ -561,7 +561,7 @@ export function AuditRegrade({
           <Bars scores={side.scores} was={applied ? demo.before.scores : undefined} />
           <p className="text-xs leading-relaxed text-muted">
             {applied
-              ? "This is the page after two fix rounds. What is still open needs real customers, and Tact never has an agent make those up."
+              ? "This is the page after two fix rounds. It has no customer quotes: Tact lists missing proof as not scored, so an agent has no reason to invent any. An A means no known faults, not good design."
               : "Two fix rounds: the agent makes the fixes Tact's prompt lists, then the smaller ones from the full list."}
           </p>
         </div>
@@ -616,10 +616,10 @@ export function AuditRegrade({
             <PromptPanel title="What Tact tells the agent" next={first} />
           )}
 
-          <AllFindings
+          {side.findings.length > 0 ? <AllFindings
             label={applied ? `The ${plural(side.findings.length, "finding")} still open` : `All ${plural(side.findings.length, "finding")} on the first draft`}
             findings={side.findings}
-          />
+          /> : null}
         </div>
       </div>
 

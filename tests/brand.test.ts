@@ -40,11 +40,11 @@ describe("the committed brand artifact is generated", () => {
       "Nav",
       "Hero",
       "Proof strip",
-      "Problem → solution",
+      "Problem and solution",
       "Feature ladder",
       "How it works",
-      "Objection handling",
       "Final CTA",
+      "Footer",
     ]);
   });
 
@@ -81,7 +81,8 @@ describe("the committed brand artifact is generated", () => {
   });
 
   it("gives each variation its own pairing and palette, repeatably", () => {
-    const base = { ...BRAND_BRIEF, variation: undefined };
+    // The site pins its own look, so the brief is tried here without the pins.
+    const base = { ...BRAND_BRIEF, variation: undefined, direction: undefined, font_pair: undefined, palette: undefined, layout: undefined };
     const looks = [0, 1, 2, 3, 4].map((variation) => {
       const spec = designPage({ ...base, variation } as never);
       return `${spec.tokens.typography.pair_id}|${spec.tokens.palette.id}`;

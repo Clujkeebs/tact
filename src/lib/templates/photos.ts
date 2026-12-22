@@ -79,44 +79,61 @@ export function packImages(pack: string): PageDoc["images"] {
 
 export const PHOTO_PACKS = Object.keys(HERO);
 
-/** Words that point a business at the nearest library photograph. First match wins, so order is specific to general. */
-const STAND_INS: [RegExp, string][] = [
-  [/\b(coffee|cafe|café|espresso|roast|tea\b|bakery|bake)/, "coffee"],
-  [/\b(restaurant|kitchen|dinner|menu|chef|bar\b|food|catering|pizza|bistro)/, "restaurant"],
-  [/\b(fashion|cloth|apparel|knit|wear|shoe|jewel|bags?\b|boutique)/, "fashion"],
-  [/\b(furniture|tables?\b|chair|wood|interior|home ?ware|decor|ceramic|craft)/, "furniture"],
-  [/\b(real estate|property|home|house|apartment|rent|mortgage|realt)/, "real-estate"],
-  [/\b(travel|trip|tour|hotel|holiday|flight|hostel|adventure)/, "travel"],
-  [/\b(yoga|wellness|meditat|spa|massage|skincare|beauty|salon|sleep)/, "wellness"],
-  [/\b(gym|fitness|coach|training|workout|sport|run|cycling)/, "fitness"],
-  [/\b(photo|portrait|wedding|video|film)/, "photography"],
-  [/\b(solar|energy|ev\b|battery|heat pump|electric)/, "energy"],
-  [/\b(clinic|doctor|dental|dentist|health|medical|therap|physio|vet)/, "clinic"],
-  [/\b(law\b|lawyer|legal|attorney|solicitor|contract)/, "legal"],
-  [/\b(account|bookkeep|tax|invoice|payroll)/, "accounting"],
-  [/\b(budget|bank|saving|invest|finance|money|insurance)/, "budgeting"],
-  [/\b(course|class(es)?\b|lesson|school|learn|tutor|bootcamp|education)/, "course"],
-  [/\b(podcast|audio|radio|music|show\b|newsletter)/, "podcast"],
-  [/\b(charity|non-?profit|donat|volunteer|community)/, "nonprofit"],
-  [/\b(recruit|hiring|talent|job|staffing|hr\b)/, "recruiting"],
-  [/\b(shipping|logistics|delivery|freight|warehouse|courier|fleet)/, "logistics"],
-  [/\b(security|privacy|compliance|password|encrypt)/, "security"],
-  [/\b(analytics|dashboard|metrics|data|report)/, "saas-analytics"],
-  [/\b(ai\b|assistant|chatbot|agent|llm|writing)/, "ai-assistant"],
-  [/\b(agency|studio|design|brand|creative|marketing)/, "studio"],
-  [/\b(developer|software|apps?\b|api\b|code|saas|keyboard|computer|tech|hardware|gaming)/, "devtools"],
-];
+/**
+ * Words that say what a business is, and words that only hint at it. Matched
+ * whole (with a plural), so "report" is not a port and "homepage" is not a home.
+ */
+const STAND_INS: Record<string, { is: string; hints?: string }> = {
+  coffee: { is: "coffee, café, cafe, espresso, roaster, roastery, roasted", hints: "beans, brew, barista, grind" },
+  restaurant: { is: "restaurant, bistro, pizzeria, chef, supper club, trattoria", hints: "kitchen, dinner, menu, dish, table for, bar, food, lunch" },
+  fashion: { is: "fashion, clothing, clothes, apparel, knitwear, sweater, menswear, womenswear", hints: "wear, wool, cotton, boutique, wardrobe" },
+  furniture: { is: "furniture, dining table, joinery, sofa, cabinet maker", hints: "wood, chair, oak, walnut, workshop, interior" },
+  "real-estate": { is: "real estate, estate agent, realtor, letting agent, property", hints: "home, house, apartment, viewing, valuation, listing" },
+  travel: { is: "travel, tours, tour operator, trips, itinerary, holiday, hostel", hints: "guide, hotel, flight, adventure, destination" },
+  wellness: { is: "meditation, mindfulness, yoga, breathwork, wellness", hints: "calm, sleep, breath, relax, session" },
+  fitness: { is: "gym, fitness, personal trainer, crossfit, barbell, strength training", hints: "coach, workout, training, class, membership" },
+  photography: { is: "photographer, photography, portrait, headshot", hints: "photo, shoot, wedding, studio, gallery" },
+  energy: { is: "solar, solar panel, heat pump, ev charger, renewable", hints: "energy, battery, roof, electricity, installer" },
+  clinic: { is: "clinic, doctor, medical practice, gp, physician, paediatric", hints: "patient, appointment, health, insurance, nurse" },
+  legal: { is: "law firm, lawyer, solicitor, attorney, legal advice", hints: "legal, contract, counsel, dispute" },
+  accounting: { is: "accounting, accountant, bookkeeping, bookkeeper", hints: "tax, invoice, payroll, receipt, ledger" },
+  budgeting: { is: "budgeting, budget app, personal finance", hints: "budget, spending, saving, bills" },
+  course: { is: "online course, bootcamp, cohort, syllabus, course", hints: "lesson, learn, student, mentor, curriculum, class" },
+  podcast: { is: "podcast, episodes", hints: "listen, show, interview, host, audio" },
+  nonprofit: { is: "charity, nonprofit, non-profit, food bank, donate, volunteer", hints: "donation, community, families" },
+  recruiting: { is: "recruiting, recruitment, applicant tracking, hiring", hints: "candidate, interview, job, talent" },
+  logistics: { is: "logistics, freight, courier, shipment, shipping software", hints: "carrier, delivery, warehouse, parcel, tracking, fleet" },
+  security: { is: "cybersecurity, cloud security, vulnerability, penetration testing, threat detection", hints: "security, compliance, risk, scan, breach" },
+  "saas-analytics": { is: "product analytics, web analytics, analytics", hints: "funnel, dashboard, event, metric, retention" },
+  "ai-assistant": { is: "ai writer, ai writing, writing assistant, ai assistant", hints: "draft, citation, prompt, document, writing" },
+  studio: { is: "design studio, design agency, branding agency, creative agency, brand identity", hints: "branding, logo, studio, agency, designer" },
+  // A desk at night with a keyboard and two monitors, so it also stands in for the people who make those.
+  devtools: { is: "keyboard, developer tool, pull request, deploy preview, devtools, code review", hints: "developer, repository, api, sdk, engineering, github" },
+};
+
+const phrases = (list = "") => list.split(",").map((phrase) => new RegExp(`(?<![\\p{L}\\p{N}])${phrase.trim()}(?:e?s)?(?![\\p{L}\\p{N}])`, "u"));
+const MATCHERS = Object.entries(STAND_INS).map(([pack, { is, hints }]) => ({ pack, is: phrases(is), hints: phrases(hints) }));
+
+/** How well a description fits a pack: a naming word is worth three, a hint one. Below three it is a guess. */
+function fit(text: string, { is, hints }: { is: RegExp[]; hints: RegExp[] }): number {
+  const count = (list: RegExp[]) => list.filter((pattern) => pattern.test(text)).length;
+  const named = count(is);
+  // Hints alone never decide it: "home", "house" and "listing" also describe a hi-fi shop.
+  return named ? named * 3 + count(hints) : 0;
+}
 
 /**
  * The nearest library photograph for a business described in words, or
- * undefined when nothing fits. It is a stand-in so a new page is not empty:
- * the page keeps a prompt written for the real business, to replace it with.
+ * undefined when nothing clearly fits or two businesses fit equally: a page
+ * without a picture is better than a bank with a coffee pot on it. It is a
+ * stand-in so a new page is not empty: the page keeps a prompt written for the
+ * real business, to replace it with.
  */
 export function standInImages(about: string): PageDoc["images"] {
   const text = about.toLowerCase();
-  const match = STAND_INS.find(([pattern]) => pattern.test(text));
-  if (!match) return undefined;
-  const images = packImages(match[1]);
+  const [first, second] = MATCHERS.map((matcher) => ({ pack: matcher.pack, score: fit(text, matcher) })).sort((a, b) => b.score - a.score);
+  if (first.score < 3 || first.score === second.score) return undefined;
+  const images = packImages(first.pack);
   if (!images) return undefined;
   const mark = (image: PageImage | undefined): PageImage | undefined => (image ? { src: image.src, alt: image.alt, credit: "Stand-in from the Tact library; replace with your own" } : undefined);
   return { hero: mark(images.hero), ...(images.detail ? { detail: mark(images.detail) } : {}) };

@@ -282,7 +282,7 @@ describe("verify_fix execution", () => {
     expect(output.comparison.verdict).toBe("unchanged");
     expect(output.comparison.excluded_findings).toEqual(["slow-ttfb"]);
     expect(output.comparison.delta_basis).toBe("full_audit");
-    expect(output.comparison.summary.startsWith("Unchanged —")).toBe(true);
+    expect(output.comparison.summary.startsWith("Unchanged. ")).toBe(true);
     expect(output.delta.overall).toBeGreaterThan(0);
     expect(output.next[0]).toContain("response-time-only");
   });

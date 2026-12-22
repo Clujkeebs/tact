@@ -1,10 +1,10 @@
 import type { z } from "zod";
 import { contrastRatio, ensureUiContrast, adjustForContrast } from "../wcag";
 import { pickColors } from "./pick-colors";
-import { pickFonts } from "./pick-fonts";
-import { PickColorsInput, PickFontsInput } from "./schemas";
+import { brandFonts, namedColour } from "./brand-type";
+import { PickColorsInput } from "./schemas";
 import type { DesignLogoInput, DesignLogoOutput } from "./schemas-brand";
-import { logoBrief } from "./logo-brief";
+import { conceptQuestions, logoBrief, subjectFor } from "./logo-brief";
 import { starterMarks } from "./logo-starters";
 import { reviewMark, type ReviewedMark } from "./logo-review";
 import { outlineSvg, outlineText } from "./logo-type";
@@ -15,24 +15,23 @@ type Output = z.infer<typeof DesignLogoOutput>;
 type Kit = NonNullable<Output["kit"]>;
 
 /**
- * design_logo: starter logos, a brief, a review, and the files.
+ * design_logo: a brief, three starters, a review, and the files.
  *
- * The first call returns `starters`: three finished marks built from the brand
- * (a signed initial, a tile, a geometric mark), each passing every gate and
- * shown with the name beside it, so the user sees logos straight away. It also
- * returns `brief`: what is particular about the name, three directions, the
- * clichés to avoid, the construction rules and the gates, for an agent that
- * draws its own. The agent sends the chosen or redrawn mark as `mark_svg`; Tact checks it
- * (`review`) and packages it (`kit`): lockups with the name typeset and
- * outlined in the real typeface, an app icon, a favicon and a one-colour
- * version, all built around the agent's own mark.
+ * The first call returns `brief`: what is particular about the name, three
+ * directions, the clichés to avoid, the construction rules and the checks. It
+ * also returns `starters`, three quick starting points, so the user has
+ * something to react to at once. The agent sends its own drawing, or a starter
+ * it has worked on, as `mark_svg`; Tact checks the file (`review.checks`), asks
+ * the questions a check cannot answer (`review.concept`), and packages it
+ * (`kit`): lockups with the name typeset and outlined in the real typeface, an
+ * app icon, a favicon and a one-colour version, all built around that mark.
  *
  * When no mark can be read from what was sent, the response is the brief and
  * the review with its fixes.
  *
  * Deterministic throughout: the same engines as pick_fonts and pick_colors
  * choose the typeface and colours, so the kit matches a design_page spec for
- * the same brief.
+ * the same brief, except where that spec's typeface has no outlines yet.
  */
 
 const DEFAULT_VIBE = "modern, clear, confident";
@@ -43,7 +42,7 @@ function colorsFor(input: Input) {
       brand: input.brand,
       industry: input.industry,
       mood: input.vibe ?? DEFAULT_VIBE,
-      base_color: input.base_color,
+      base_color: input.base_color ?? namedColour(`${input.vibe ?? ""} ${input.industry ?? ""}`),
       scheme: input.scheme,
       count: 1,
     }),
@@ -57,7 +56,7 @@ function colorsFor(input: Input) {
 }
 
 function fontFor(input: Input) {
-  const pair = pickFonts(PickFontsInput.parse({ vibe: input.vibe ?? DEFAULT_VIBE, industry: input.industry, count: 1 })).pairs[0];
+  const pair = brandFonts({ vibe: input.vibe ?? DEFAULT_VIBE, industry: input.industry });
   const heading = pair.heading;
   const weight = heading.weights.includes(700) ? 700 : heading.weights.includes(600) ? 600 : Math.max(...heading.weights);
   // Display serifs read best tight; sans and mono names need a little air.
@@ -94,7 +93,7 @@ function word(text: string, size: number, font: Font): Word {
   };
 }
 
-/** The six files, every one of them the agent's mark plus (where a lockup needs it) the typeset name. */
+/** The files, every one of them the agent's mark plus (where a lockup needs it) the typeset name, and the name alone. */
 function buildSvgs(input: Input, mark: ReviewedMark, colors: Colors, font: Font): Kit["svg"] {
   const { primary, ink, paper } = colors;
   const brand = input.brand;
@@ -113,7 +112,8 @@ function buildSvgs(input: Input, mark: ReviewedMark, colors: Colors, font: Font)
   );
 
   const tagline = input.tagline?.trim();
-  const stackedWidth = Math.max(160, name.width + pad * 4, tagline ? textWidth(tagline, 14) + pad * 2 : 0);
+  const under = tagline ? word(tagline, 14, { ...font, letter_spacing_em: 0 }) : null;
+  const stackedWidth = Math.max(160, name.width + pad * 4, under ? under.width + pad * 2 : 0);
   const stackedHeight = 64 + 24 + 44 + (tagline ? 26 : 0) + pad * 2;
   const stacked = svgDoc(
     stackedWidth,
@@ -121,9 +121,7 @@ function buildSvgs(input: Input, mark: ReviewedMark, colors: Colors, font: Font)
     [
       `<g transform="translate(${n(stackedWidth / 2 - 32)} ${pad})">${own}</g>`,
       name.draw(stackedWidth / 2, pad + 64 + 24 + 34, ink, "middle"),
-      tagline
-        ? `<text x="${n(stackedWidth / 2)}" y="${n(pad + 64 + 24 + 34 + 28)}" text-anchor="middle" font-family="${escapeXml(font.stack)}" font-size="14" fill="${ink}" opacity="0.72">${escapeXml(tagline)}</text>`
-        : "",
+      under ? under.draw(stackedWidth / 2, pad + 64 + 24 + 34 + 28, ink, "middle") : "",
     ].join(""),
     `${brand} logo, stacked`,
   );
@@ -145,6 +143,7 @@ function buildSvgs(input: Input, mark: ReviewedMark, colors: Colors, font: Font)
     app_icon: tile(512, 116, 112),
     favicon: tile(32, 7, 6),
     mono: svgDoc(64, 64, mono, `${brand} mark, one colour`),
+    wordmark: svgDoc(name.width + pad * 2, name.cap + pad * 2, name.draw(pad, pad + name.cap, ink), brand),
   };
 }
 
@@ -183,6 +182,7 @@ const INSTALL: NonNullable<Output["install"]> = {
     { path: "public/logo-mark.svg", from: "kit.svg.mark" },
     { path: "public/favicon.svg", from: "kit.svg.favicon" },
     { path: "public/icon-512.svg", from: "kit.svg.app_icon" },
+    { path: "public/icon-512.png", from: "public/icon-512.svg, rasterised at 512 by 512" },
   ],
   head: '<link rel="icon" href="/favicon.svg" type="image/svg+xml" />\n<link rel="apple-touch-icon" href="/icon-512.png" />',
 };
@@ -204,10 +204,13 @@ export function designLogo(input: Input): Output {
 
   // The loop, in every state: pick or draw, send mark_svg, fix what review says, send again, use the files.
   if (!input.mark_svg) {
-    const starters = starterMarks(input.brand, font.family, colors).map((mark) => {
+    const subject = subjectFor({ brand: input.brand, industry: input.industry, vibe: input.vibe ?? DEFAULT_VIBE }).id;
+    const starters = starterMarks(input.brand, font.family, colors, subject).map((mark) => {
       const reviewed = reviewMark(mark.svg, colors).mark;
       const svg = reviewed ? buildSvgs(input, reviewed, colors, font) : null;
-      return { id: mark.id, title: mark.title, why: mark.why, mark_svg: mark.svg, horizontal: svg?.horizontal ?? mark.svg, favicon: svg?.favicon ?? mark.svg };
+      const simpler = mark.small ? reviewMark(mark.small, colors).mark : null;
+      const small = simpler ? buildSvgs(input, simpler, colors, font).favicon : null;
+      return { id: mark.id, title: mark.title, why: mark.why, mark_svg: mark.svg, horizontal: (mark.nameOnly ? svg?.wordmark : svg?.horizontal) ?? mark.svg, favicon: small ?? svg?.favicon ?? mark.svg };
     });
     return {
       starters,
@@ -216,16 +219,16 @@ export function designLogo(input: Input): Output {
       kit: null,
       install: null,
       next: [
-        `Show the user the ${starters.length} marks in \`starters\` (render each \`horizontal\`) and ask which one they want, or whether you should draw one of your own.`,
-        "Picked one: call design_logo again with the same inputs and that starter's `mark_svg` to get the full kit (lockups, app icon, favicon, one-colour).",
-        "Drawing your own: read `brief.name_notes` and `brief.directions`, draw on the 64 grid in `brief.construction`, and send it as `mark_svg`. Apply `review.fixes` until `review.passes` is true.",
+        "Draw first: read `brief.name_notes` and `brief.directions`, choose the one that could only be this brand, and draw it on the 64 grid in `brief.construction`. `starters` are three quick starting points, not drawings of those directions; use one as a base only if you change it.",
+        "Show the user your drawing beside the starters (render each `horizontal`) and say which you would choose and why.",
+        "Send the mark: call design_logo again with the same inputs and the chosen drawing as `mark_svg`. Apply `review.fixes` until `review.passes` is true, then answer `review.concept.questions` honestly.",
         "Use the files: write `kit.svg` to the paths in `install.files` and add `install.head` to the document head.",
       ],
     };
   }
 
   const reviewed = reviewMark(input.mark_svg, colors);
-  const review = { passes: reviewed.passes, score: reviewed.score, checks: reviewed.checks, fixes: reviewed.fixes };
+  const review = { passes: reviewed.passes, score: reviewed.score, checks: reviewed.checks, fixes: reviewed.fixes, concept: { flags: reviewed.flags, questions: conceptQuestions({ brand: input.brand, industry: input.industry, vibe: input.vibe ?? DEFAULT_VIBE }) } };
 
   if (!reviewed.mark) {
     return {
@@ -252,7 +255,7 @@ export function designLogo(input: Input): Output {
       kit,
       install: INSTALL,
       next: [
-        `Your mark passes ${passed} of ${review.checks.length} gates. Apply every item in \`review.fixes\` to your SVG and call design_logo again with the corrected \`mark_svg\`.`,
+        `Your mark passes ${passed} of ${review.checks.length} production checks. Apply every item in \`review.fixes\` to your SVG and call design_logo again with the corrected \`mark_svg\`.`,
         "If the idea itself fails the simplicity gate, go back to `brief.directions` and draw a different one instead of trimming detail.",
         "`kit` shows this draft in the lockups so you can judge it. Do not show the user or ship a mark that fails a gate.",
         "When `review.passes` is true, use the files: write `kit.svg` to the paths in `install.files` and add `install.head` to the document head.",
@@ -267,9 +270,10 @@ export function designLogo(input: Input): Output {
     kit,
     install: INSTALL,
     next: [
-      `Your mark passes all ${review.checks.length} gates. Show the user the mark and the lockups in \`kit.svg\`, and let them decide before you write files.`,
+      `The file is sound: it passes all ${review.checks.length} production checks. That is not a verdict on the idea. ${review.concept.flags.length ? "Deal with `review.concept.flags` and answer" : "Answer"} \`review.concept.questions\` before you show it.`,
+      "Show the user the mark and the lockups in `kit.svg`, and let them decide before you write files.",
       "Use the files: write `kit.svg` to the paths in `install.files` and add `install.head` to the document head.",
-      "Rasterise icon-512.svg to PNG for apple-touch-icon and app stores (resvg, Sharp or a headless browser).",
+      "Rasterise icon-512.svg to icon-512.png for the apple-touch-icon in `install.head` and for app stores (resvg, Sharp or a headless browser).",
       "Call make_creatives with the same brand, vibe and scheme, and pass this mark as `mark_svg`, to put it on social and ad images.",
       "To change the mark, redraw it and send it again: every file is rebuilt around whatever you send.",
     ],

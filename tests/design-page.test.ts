@@ -42,7 +42,9 @@ describe("design_page", () => {
 
   it("matches pick_fonts, pick_colors and get_layout_patterns for the same brief", () => {
     const output = run();
+    // The same brief goes to every tool, so each reads the same subject.
     const fonts = pickFonts({
+      brief: BASE.brief,
       vibe: BASE.vibe,
       industry: BASE.industry,
       use_case: "landing",
@@ -50,12 +52,14 @@ describe("design_page", () => {
       count: 1,
     });
     const colors = pickColors({
+      brief: BASE.brief,
       industry: BASE.industry,
       mood: BASE.vibe,
       scheme: BASE.scheme,
       count: 1,
     });
     const layout = getLayoutPatterns({
+      brief: BASE.brief,
       page_type: BASE.page_type,
       goal: BASE.goal,
       industry: BASE.industry,
@@ -80,7 +84,7 @@ describe("design_page", () => {
       [...output.tokens.css.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((match) => match[1]!),
     );
     const used = new Set(
-      [...JSON.stringify(output.sections).matchAll(/var\((--[a-z0-9-]+)\)/g)].map(
+      [...JSON.stringify([output.sections, output.tokens.css]).matchAll(/var\((--[a-z0-9-]+)\)/g)].map(
         (match) => match[1]!,
       ),
     );
@@ -117,6 +121,7 @@ describe("design_page", () => {
     expect(Object.keys(colors).every((key) => key === key.toLowerCase())).toBe(true);
     expect(output.tokens.tailwind.theme.extend.fontFamily).toEqual(
       pickFonts({
+        brief: BASE.brief,
         vibe: BASE.vibe,
         industry: BASE.industry,
         use_case: "landing",
@@ -126,29 +131,29 @@ describe("design_page", () => {
     );
   });
 
-  it("gives the hero art direction and leaves the other sections without it", () => {
-    const output = run();
-    const hero = output.sections.find((section) => /hero/i.test(section.name))!;
-    const others = output.sections.filter((section) => !/hero/i.test(section.name));
+  it("gives art direction to every section with room for a photograph, the hero first", () => {
+    const code = run();
+    expect(code.hero.form).toBe("code");
+    expect(code.sections.every((section) => section.imagery === null)).toBe(true);
 
-    expect(hero).toBeDefined();
-    expect(hero.imagery).not.toBeNull();
-    expect(hero.imagery!.section).toBe("hero");
-    expect(hero.imagery!.alt_text.length).toBeGreaterThan(10);
-    expect(new Set(hero.imagery!.searches.map((search) => search.query)).size).toBe(2);
-    expect(hero.imagery!.searches.length).toBeGreaterThanOrEqual(2);
-    expect(hero.imagery!.searches.every((search) => search.url.startsWith("https://"))).toBe(true);
-    expect(hero.imagery!.generation_prompt.length).toBeGreaterThan(10);
-    expect(others.every((section) => section.imagery === null)).toBe(true);
+    const input = { brief: "A neighbourhood yoga studio with drop-in classes", industry: "yoga studio", vibe: "calm", scheme: "light" };
+    const output = run({ ...input, layout: "classes-room-first" });
+    const withPhoto = output.sections.filter((section) => section.imagery !== null);
+    // One shoot: the lead picture is briefed in full, the others say only what differs.
+    expect(withPhoto.length).toBeGreaterThan(1);
+    expect(withPhoto.length).toBeLessThanOrEqual(4);
+    expect(new Set(withPhoto.map((section) => section.imagery!.searches[0]!.query)).size).toBe(withPhoto.length);
+    expect(withPhoto.some((section) => /visit|hours|find us/i.test(section.name))).toBe(false);
+    const imagery = withPhoto[0]!.imagery!;
+    expect(withPhoto[0]!.name).toBe("Hero");
+    expect(imagery.section).toBe("hero");
+    expect(imagery.alt_text.length).toBeGreaterThan(10);
+    expect(imagery.searches.map((search) => search.source).sort()).toEqual(["pexels", "unsplash"]);
+    expect(imagery.searches.every((search) => search.url.startsWith("https://"))).toBe(true);
+    expect(imagery.generation_prompt).toContain("yoga");
 
-    const images = chooseImages({
-      niche: BASE.industry,
-      section: "hero",
-      style: BASE.vibe,
-      orientation: "landscape",
-      count: 2,
-    });
-    expect(hero.imagery!.direction).toEqual(images.direction);
+    const images = chooseImages({ niche: "yoga studio", section: "hero", style: "calm", orientation: "landscape", count: 1 });
+    expect(imagery.direction).toEqual(images.direction);
   });
 
   it("uses page-type-specific shells instead of reusing marketing sections", () => {
@@ -180,7 +185,7 @@ describe("design_page", () => {
     const articleHeader = blog.sections.find((section) => /header/i.test(section.name))!;
     const heroVisual = blog.sections.find((section) => /hero visual/i.test(section.name))!;
     expect(articleHeader.classes.grid).toContain("flex-col");
-    expect(articleHeader.classes.heading).toContain("--text-h1");
+    expect(articleHeader.classes.heading).toBe("ds-h1");
     expect(articleHeader.classes.cta).toBeNull();
     expect(heroVisual.classes.cta).toBeNull();
     expect(heroVisual.imagery).not.toBeNull();
@@ -234,7 +239,7 @@ describe("design_page", () => {
     const sidebar = dashboard.sections.find((section) => /sidebar/i.test(section.name))!;
     const dashboardTop = dashboard.sections.find((section) => /top bar/i.test(section.name))!;
     expect(dashboard.page.layout).toBe("dashboard");
-    expect(sidebar).toMatchObject({ region: "nav", placement: "lg:col-start-1 lg:row-span-2" });
+    expect(sidebar).toMatchObject({ region: "nav", placement: expect.stringContaining(`lg:row-span-${dashboard.sections.length - 1}`) });
     expect(dashboardTop).toMatchObject({ region: "header", placement: "lg:col-start-2" });
 
     const checkout = run({ page_type: "checkout" });
@@ -286,7 +291,8 @@ describe("design_page", () => {
     const statement = waitlist.sections.find((section) => /statement/i.test(section.name))!;
     expect(statement.classes.form).not.toBeNull();
     expect(statement.classes.form!.input).toContain("min-h-11");
-    expect(statement.classes.form!.label.length).toBeGreaterThan(10);
+    expect(statement.classes.form!.label).toBe("ds-label");
+    expect(waitlist.tokens.css).toContain(".ds-label");
     expect(statement.classes.cta).not.toBeNull();
 
     const ai = run({ page_type: "ai_landing" });

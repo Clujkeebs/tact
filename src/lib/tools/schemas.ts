@@ -1,5 +1,6 @@
 import { DiscoveryAudit } from "./discovery";
 import { z } from "zod";
+import { DESIGN_DIRECTION_IDS } from "../../data/design-directions";
 
 /**
  * A page address as people type it: "tactmcp.com" or "www.site.io/pricing" mean https. Returns the
@@ -54,6 +55,12 @@ export const FONT_USE_CASES = [
   "mobile",
 ] as const;
 
+export const DirectionInput = z
+  .enum(DESIGN_DIRECTION_IDS)
+  .optional()
+  .describe("Pin an art direction instead of letting the subject and vibe choose");
+const BriefInput = z.string().min(2).max(300).optional().describe("What the page is about, in plain words. Sharpens the match");
+
 export const PickFontsShape = {
   vibe: z
     .string()
@@ -68,6 +75,8 @@ export const PickFontsShape = {
   tone: z.enum(["light", "dark", "both"]).optional().describe("Surrounding UI tone"),
   count: z.number().int().min(1).max(3).default(2).describe("How many pairings to return"),
   exclude: z.array(z.string()).max(20).optional().describe("Pair ids or font families to avoid"),
+  brief: BriefInput,
+  direction: DirectionInput,
 };
 
 export const PickFontsInput = z.object(PickFontsShape);
@@ -104,6 +113,7 @@ export const PickFontsOutput = z.object({
         body: FontFamilySchema,
         scale: z.array(TypeStepSchema).min(5),
         rationale: z.string(),
+        direction: z.string(),
         best_for: z.array(z.string()),
         avoid_when: z.array(z.string()),
         contrast: z.string(),
@@ -148,6 +158,8 @@ export const PickColorsShape = {
     .describe("Optional seed hex; a palette is derived from it"),
   scheme: z.enum(["light", "dark", "both"]).default("both"),
   count: z.number().int().min(1).max(3).default(2),
+  brief: BriefInput,
+  direction: DirectionInput,
 };
 
 export const PickColorsInput = z.object(PickColorsShape);
@@ -183,6 +195,7 @@ export const PickColorsOutput = z.object({
         scheme: z.enum(["light", "dark"]),
         origin: z.string(),
         roles: PaletteRolesSchema,
+        support: z.object({ hairline: z.string(), accent_ink: z.string() }),
         contrast: z.array(
           z.object({
             pair: z.string(),
@@ -260,6 +273,7 @@ export const OptimizeCopyOutput = z.object({
     )
     .min(1),
   recommendation: z.object({ index: z.number(), why: z.string() }),
+  needs: z.array(z.string()),
   notes: z.array(z.string()),
   model: z.string().nullable(),
 });
@@ -483,10 +497,11 @@ export const GetLayoutPatternsShape = {
     .min(2)
     .max(80)
     .describe(
-      "Page archetype: saas_landing, ai_landing, pricing, ecommerce_pdp, waitlist, docs, blog_post, portfolio, dashboard, about, features, integrations, changelog, careers, checkout, thank_you",
+      "Page type or alias: saas_landing (any landing or home page), shop_home, ai_landing, pricing, ecommerce_pdp, waitlist, docs, blog_post, portfolio, dashboard, about, features, integrations, changelog, careers, checkout, thank_you",
     ),
   goal: z.enum(["signup", "purchase", "waitlist", "demo", "activation", "read"]).optional(),
-  industry: z.string().max(80).optional(),
+  industry: z.string().max(80).optional().describe("Changes the sections and the hero, e.g. 'yoga studio', 'wooden toys'"),
+  brief: BriefInput,
   style: z.string().max(120).optional().describe("e.g. 'technical, minimal, dark'"),
   include_markup: z.boolean().default(true),
   max_sections: z.number().int().min(1).max(16).optional(),
@@ -520,6 +535,7 @@ export const GetLayoutPatternsOutput = z.object({
     markup: z.string().optional(),
     checklist: z.array(z.string()),
   }),
+  hero: z.object({ form: z.string(), concept: z.string() }).optional(),
   alternatives: z.array(z.object({ id: z.string(), page_type: z.string(), name: z.string(), why: z.string() })),
   next: z.array(z.string()),
 });

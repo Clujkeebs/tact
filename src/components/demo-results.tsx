@@ -245,7 +245,7 @@ function starterWhy(why: string, industry?: string): string {
   );
 }
 
-/** Step 1: three finished logos built from the brand. Pick one to get every file built around it. */
+/** Step 1: three starters for the brand. Pick one to get every file built around it. */
 function LogoStarters({
   starters,
   brand,
@@ -575,27 +575,34 @@ export function LogoResult({
 
 /**
  * What a size did to the visitor's headline, or null when it is set as sent.
- * The tool cuts a long headline for a small size, and falls back to the
- * product name when no part of it fits. Its own length check then passes, so
- * the card says what changed and never calls that size all clear.
+ * The tool never cuts a headline. Where the whole of it cannot be read it may
+ * use another complete sentence the visitor wrote, so the card says so and
+ * never calls that size all clear.
  */
 export function headlineChange(sent: string | undefined, drawn: string | undefined): string | null {
   if (!sent || !drawn || sent === drawn) return null;
   const words = (text: string) => ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
   return words(sent).includes(words(drawn))
-    ? `Headline shortened to "${drawn}"`
-    : `Your headline is too long for this size, so the image says "${drawn}" instead. Send a shorter one.`;
+    ? `This size uses one sentence of your headline: "${drawn}"`
+    : `Your headline is too long for this size, so the image uses another of your sentences: "${drawn}"`;
 }
 
 export interface CreativesData {
   copy?: { headline: string; headline_variants: string[] };
+  needs_headline?: string[];
   creatives?: { format: string; platform: string; headline?: string; width: number; height: number; file_name: string; svg: string; checks: { rule: string; ok: boolean; detail: string }[] }[];
 }
 
 export function CreativesResult({ data }: { data: CreativesData }) {
   const creatives = data.creatives ?? [];
+  const unread = data.needs_headline ?? [];
   return (
     <div className="space-y-4">
+      {unread.length > 0 ? (
+        <p className="text-sm leading-relaxed text-warning">
+          Your headline is too long to read at {unread.map((format) => format.replaceAll("_", " ")).join(", ")}, so {unread.length === 1 ? "that size was" : "those sizes were"} not drawn. Send a shorter one.
+        </p>
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
         {creatives.map((creative) => {
           const failed = creative.checks.filter((check) => !check.ok);

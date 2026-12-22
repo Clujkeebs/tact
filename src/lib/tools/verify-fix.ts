@@ -1,5 +1,5 @@
 import { ApiError } from "../errors";
-import { auditPage, URL_ONLY_FINDING_IDS } from "./audit-page";
+import { auditPage, PROOF_UNCHECKED_IDS, URL_ONLY_FINDING_IDS } from "./audit-page";
 import type { z } from "zod";
 import type { VerifyFixInput, VerifyFixOutput } from "./schemas";
 
@@ -127,11 +127,16 @@ export function compareAudits(before: Audit, after: Audit, notes: string[]): Out
 
   const overallDelta = after.scores.overall - before.scores.overall;
   const verdict = findingVerdict(resolved.length, introduced.length);
+  if (introduced.some((finding) => PROOF_UNCHECKED_IDS.has(finding.id))) {
+    allNotes.push("This change added proof that nobody can check. Adding it is not an improvement: link each number and quote to its source, or take it out.");
+  } else if (resolved.some((finding) => PROOF_UNCHECKED_IDS.has(finding.id))) {
+    allNotes.push("Proof that nobody can check is gone or is now sourced. A page without testimonials is not marked down for that.");
+  }
   const grades = before.grade === after.grade ? after.grade : `${before.grade} → ${after.grade}`;
   // The verdict leads: an agent quoting only the score cannot turn a +3 TTFB
   // swing into an "improvement" that the finding diff denies.
   const verdictLabel = verdict.charAt(0).toUpperCase() + verdict.slice(1);
-  const summaryBase = `${verdictLabel} — Overall ${before.scores.overall} → ${after.scores.overall} (${signed(overallDelta)}, ${grades}): ${resolved.length} resolved, ${persisting.length} persisting, ${introduced.length} new.`;
+  const summaryBase = `${verdictLabel}. Overall ${before.scores.overall} → ${after.scores.overall} (${signed(overallDelta)}, ${grades}): ${resolved.length} resolved, ${persisting.length} persisting, ${introduced.length} new.`;
   const summary =
     excludedFindings.length > 0
       ? `${summaryBase} Excluded from the finding diff: ${excludedFindings.join(", ")}; the score still includes ${
@@ -140,9 +145,10 @@ export function compareAudits(before: Audit, after: Audit, notes: string[]): Out
       : summaryBase;
 
   const next: string[] = [];
-  if (introduced.length > 0) {
+  const fixFirst = introduced;
+  if (fixFirst.length > 0) {
     next.push(
-      `Fix the ${introduced.length === 1 ? "new finding" : `${introduced.length} new findings`} first: ${introduced
+      `Fix the ${fixFirst.length === 1 ? "new finding" : `${fixFirst.length} new findings`} first: ${fixFirst
         .slice(0, 3)
         .map((finding) => finding.title)
         .join(", ")}.`,
@@ -150,7 +156,7 @@ export function compareAudits(before: Audit, after: Audit, notes: string[]): Out
   }
   if (persisting.length > 0) {
     next.push(
-      `${introduced.length > 0 ? "Then the" : "The"} highest-impact remaining ${
+      `${fixFirst.length > 0 ? "Then the" : "The"} highest-impact remaining ${
         persisting.length === 1 ? "finding" : "findings"
       }: ${persisting
         .slice(0, 3)

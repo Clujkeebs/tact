@@ -63,6 +63,8 @@ export type DirectionId = (typeof DIRECTION_IDS)[number];
 export interface Feature {
   title: string;
   body: string;
+  /** When an article or an update came out, as the page prints it: "3 June". Lists without dates show none. */
+  date?: string;
 }
 
 export interface Tier {
@@ -88,12 +90,32 @@ export interface PageContent {
   tiers: Tier[];
   /** Product name and price for commerce pages. */
   product: { name: string; price: string; detail: string };
-  /** Short items reused by list-style sections (articles, roles, integrations…). */
+  /**
+   * The page's own list, drawn by whichever list section the page has: kinds of
+   * work on a portfolio, articles on a blog, updates on a changelog, open roles
+   * on a careers page, and otherwise what the business offers (its menu, its
+   * services, the tools it connects to).
+   */
   items: Feature[];
   closing: string;
   /** A real customer's words. The quote section shows only when one is given: a library page never shows a made-up or placeholder quote. */
   quote?: { text: string; name: string };
+  /**
+   * Section headings in the subject's own words ("On the menu", "How a visit
+   * works"). Optional: a page without them gets plain headings, never filler.
+   */
+  labels?: Partial<Record<LabelId, string>>;
+  /**
+   * True when the subject is software, so the page may draw a product screen.
+   * Unset, the page decides from its own words; a page with nothing of the kind
+   * to show leads with its photograph or its type.
+   */
+  screen?: boolean;
 }
+
+/** The section headings a page can name for itself. */
+export const LABEL_IDS = ["features", "steps", "faq", "pricing", "items", "work", "articles", "updates", "roles", "values"] as const;
+export type LabelId = (typeof LABEL_IDS)[number];
 
 export interface PageStyle {
   scheme: "light" | "dark";

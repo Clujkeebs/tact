@@ -1,13 +1,15 @@
 import type { Feature, PageContent, Tier } from "./types";
 
 /**
- * Industry content packs: the words inside the templates.
+ * Industry content packs: the landing copy inside the templates. What each
+ * pack says on its other page kinds (its prices' units, its work, its news,
+ * its open roles) is in `pack-extras`, and what it calls its sections is in
+ * `pack-labels`.
  *
  * Every brand here is fictional and every claim is about the product, not about
- * customers: no invented testimonials, user counts, ratings or logos. Copy
- * follows the same rules the tools enforce — the headline names an outcome for
- * a specific reader, the CTA names what you get, and a risk reducer sits under
- * the action.
+ * customers: no invented testimonials, user counts, ratings or logos. The
+ * headline names an outcome for a specific reader, the call to action names
+ * what you get, and a plain sentence under it says what it costs to try.
  */
 
 export interface ContentPack {
@@ -16,7 +18,7 @@ export interface ContentPack {
   industry: string;
   brand: string;
   tagline: string;
-  /** The pack's own brand mood, used by the "signature" style. */
+  /** The pack's own mood. With its industry it chooses the palette and the typefaces, whatever the art direction. */
   vibe: string;
   scheme: "light" | "dark";
   content: PageContent;
@@ -52,7 +54,7 @@ export const PACKS: ContentPack[] = [
     subhead: "Forgeline builds each branch into a shareable URL, so reviewers click instead of pulling code.",
     cta: "Start free",
     ctaSecondary: "Read the docs",
-    reassurance: "Free for open source · No card required",
+    reassurance: "Free for open source. No card required.",
     features: [
       f("Previews in under a minute", "Incremental builds reuse cached layers, so most branches are live before review starts."),
       f("Comments on the page", "Reviewers pin feedback to the exact element; it lands in the pull request thread."),
@@ -68,7 +70,7 @@ export const PACKS: ContentPack[] = [
       { q: "Can clients see previews?", a: "Yes, with a password-protected link that expires when the branch merges." },
       { q: "What happens when I hit a limit?", a: "New previews queue until an older one closes; nothing is billed by surprise." },
     ],
-    tiers: [tier("Hobby", "$0", "For side projects", ["3 concurrent previews", "Public repositories", "Community support"]), tier("Team", "$29", "For product teams", ["25 concurrent previews", "Private repositories", "Seeded databases"], true), tier("Scale", "$99", "For larger orgs", ["Unlimited previews", "SSO and audit log", "Priority support"])],
+    tiers: [tier("Hobby", "$0", "For side projects", ["A preview on every pull request", "3 concurrent previews", "Public repositories"]), tier("Team", "$29", "For product teams", ["Everything in Hobby", "25 concurrent previews", "Private repositories", "Seeded databases"], true), tier("Scale", "$99", "For larger orgs", ["Everything in Team", "Unlimited previews", "SSO and audit log", "Priority support"])],
     product: { name: "Forgeline Team", price: "$29/month", detail: "25 concurrent previews, private repositories and seeded databases." },
     items: [f("GitHub", "Pull request comments and checks"), f("GitLab", "Merge request previews"), f("Slack", "Preview links in channel"), f("Linear", "Previews on issues"), f("Vercel", "Import existing projects"), f("Docker", "Bring any container")],
     closing: "Give every reviewer a link instead of a checklist.",
@@ -79,7 +81,7 @@ export const PACKS: ContentPack[] = [
     subhead: "Quillo writes from your documents and links every sentence to the passage it came from.",
     cta: "Try Quillo free",
     ctaSecondary: "See how it works",
-    reassurance: "Free plan · Your files are never used for training",
+    reassurance: "Free plan. Your files are never used for training.",
     features: [
       f("Sentence-level citations", "Hover any line to see the source paragraph it was written from."),
       f("Your library, private", "Upload PDFs, docs and notes; they stay in your workspace."),
@@ -94,8 +96,9 @@ export const PACKS: ContentPack[] = [
       { q: "What if there is no source?", a: "Quillo marks the sentence as unsourced instead of inventing one." },
       { q: "Which languages are supported?", a: "English, Spanish, French, German and Portuguese." },
       { q: "Can teams share a library?", a: "Yes, on the Team plan, with per-folder permissions." },
+      { q: "Can I get a refund?", a: "Yes. Ask within 14 days of a payment and we refund it in full." },
     ],
-    tiers: [tier("Free", "$0", "For trying it out", ["10 drafts a month", "50 source files", "Citations"]), tier("Pro", "$18", "For individual writers", ["Unlimited drafts", "1,000 source files", "House style"], true), tier("Team", "$45", "Per seat, for teams", ["Shared libraries", "Team templates", "Admin controls"])],
+    tiers: [tier("Free", "$0", "For trying it out", ["10 drafts a month", "50 source files", "Citations"]), tier("Pro", "$18", "For individual writers", ["Everything in Free", "Unlimited drafts", "1,000 source files", "House style"], true), tier("Team", "$45", "Per seat, for teams", ["Everything in Pro", "Shared libraries", "Team templates", "Admin controls"])],
     product: { name: "Quillo Pro", price: "$18/month", detail: "Unlimited drafts with sentence-level citations." },
     items: [f("Google Docs", "Write and cite in place"), f("Notion", "Sync source pages"), f("Dropbox", "Import a folder"), f("Word", "Export with comments"), f("WordPress", "Publish drafts"), f("Zotero", "Bring your references")],
     closing: "Write faster without losing the thread back to the source.",
@@ -106,7 +109,7 @@ export const PACKS: ContentPack[] = [
     subhead: "Penny & Co turns bills, income and goals into one daily number that updates as you spend.",
     cta: "Start your budget",
     ctaSecondary: "How it works",
-    reassurance: "Free for 30 days · Cancel anytime",
+    reassurance: "Free for 30 days. Cancel anytime.",
     features: [
       f("One daily number", "Bills and savings are set aside first; what is left is yours to spend."),
       f("Bills on autopilot", "Recurring charges are detected and scheduled automatically."),
@@ -121,8 +124,9 @@ export const PACKS: ContentPack[] = [
       { q: "Which banks work?", a: "Most US and UK banks and credit unions through our open-banking partner." },
       { q: "What happens after the trial?", a: "You choose a plan or your data is deleted after 30 days." },
       { q: "Can two people share a budget?", a: "Yes. Each partner chooses which accounts to share." },
+      { q: "Can I get a refund?", a: "Yes. Ask within 30 days of a yearly payment and we refund it in full." },
     ],
-    tiers: [tier("Solo", "$6", "For one person", ["Daily spend number", "Bill detection", "Goals"]), tier("Household", "$10", "For two people", ["Everything in Solo", "Shared budgets", "Partner view"], true), tier("Yearly", "$96", "Two months free", ["Household features", "Billed once a year", "Priority support"])],
+    tiers: [tier("Solo", "$6", "For one person", ["Daily spend number", "Bill detection", "Goals"]), tier("Household", "$10", "For two people", ["Everything in Solo", "Shared budgets", "Partner view"], true), tier("Yearly", "$96", "Two months free", ["Everything in Household", "Billed once a year", "Priority support"])],
     product: { name: "Household plan", price: "$10/month", detail: "Shared budgets for two people, with private accounts kept private." },
     items: [f("Checking", "Daily balance and bills"), f("Savings", "Goal tracking"), f("Credit cards", "Statement planning"), f("Loans", "Payoff timelines"), f("Payroll", "Payday detection"), f("Investments", "Balances at a glance")],
     closing: "One number, every morning. Start with a free month.",
@@ -133,7 +137,7 @@ export const PACKS: ContentPack[] = [
     subhead: "Ledgerly categorises transactions, matches receipts and prepares reports your accountant can file.",
     cta: "Start free trial",
     ctaSecondary: "Talk to us",
-    reassurance: "14-day free trial · No card required",
+    reassurance: "14-day free trial. No card required.",
     features: [
       f("Automatic categories", "Rules learn from your corrections, so the same vendor is never fixed twice."),
       f("Receipt matching", "Forward receipts by email; they attach to the right transaction."),
@@ -149,7 +153,7 @@ export const PACKS: ContentPack[] = [
       { q: "Is my data backed up?", a: "Daily, encrypted, with point-in-time restore." },
       { q: "Do you file taxes for me?", a: "No. We prepare reports; your accountant files." },
     ],
-    tiers: [tier("Starter", "$19", "Up to 100 transactions", ["Bank feeds", "Receipt matching", "Reports"]), tier("Growth", "$49", "Up to 1,000 transactions", ["Everything in Starter", "Multi-currency", "Month-end checklist"], true), tier("Firm", "$129", "For accounting firms", ["Unlimited clients", "Bulk review", "White-label reports"])],
+    tiers: [tier("Starter", "$19", "Up to 100 transactions", ["Bank feeds", "Receipt matching", "Reports"]), tier("Growth", "$49", "Up to 1,000 transactions", ["Everything in Starter", "Multi-currency", "Month-end checklist"], true), tier("Firm", "$129", "For accounting firms", ["Everything in Growth", "Unlimited clients", "Bulk review", "White-label reports"])],
     product: { name: "Ledgerly Growth", price: "$49/month", detail: "Up to 1,000 transactions with multi-currency and month-end checklists." },
     items: [f("Stripe", "Payouts and fees"), f("Shopify", "Orders and refunds"), f("PayPal", "Transfers"), f("Gusto", "Payroll journals"), f("Square", "Point of sale"), f("Expensify", "Expense reports")],
     closing: "Spend the last week of the month on the business, not the books.",
@@ -160,7 +164,7 @@ export const PACKS: ContentPack[] = [
     subhead: "Brightwell Clinic offers same-week appointments, online booking and follow-ups by message.",
     cta: "Book an appointment",
     ctaSecondary: "Our services",
-    reassurance: "Most major insurance accepted · Online booking in two minutes",
+    reassurance: "Most major insurance accepted. Online booking in two minutes.",
     features: [
       f("Same-week visits", "Book online and choose a time that suits you."),
       f("Message your doctor", "Questions after a visit are answered within one working day."),
@@ -175,10 +179,18 @@ export const PACKS: ContentPack[] = [
       { q: "Can I book for my child?", a: "Yes, from a parent or guardian account." },
       { q: "What if I need to cancel?", a: "Cancel online up to two hours before at no charge." },
       { q: "Do you offer video visits?", a: "Yes, for follow-ups and many first visits." },
+      { q: "Are my records private?", a: "Yes. Your records are protected under HIPAA and are never shared without your consent." },
     ],
     tiers: [tier("Visit", "$95", "Self-pay, per visit", ["30-minute appointment", "Follow-up messages", "Prescriptions"]), tier("Membership", "$45", "Per adult", ["Unlimited visits", "Same-week booking", "Annual check-up"], true), tier("Family", "$120", "Up to four people", ["Everything in Membership", "Pediatric care", "One household account"])],
     product: { name: "Annual check-up", price: "$145", detail: "A 45-minute visit with routine bloodwork and a written plan." },
-    items: [f("Check-ups", "Annual physicals"), f("Pediatrics", "Children's care"), f("Vaccinations", "Routine and travel"), f("Women's health", "Screening and care"), f("Chronic care", "Long-term conditions"), f("Lab tests", "On site")],
+    items: [
+      f("Same-week appointment", "20 minutes. New problems, infections, anything that cannot wait. $95"),
+      f("Annual physical", "45 minutes. Exam, blood pressure and a plan for the year. $180"),
+      f("Child check-up", "30 minutes. Growth, vaccines and your questions. $110"),
+      f("Vaccinations", "10 minutes. Routine and travel, given by a nurse. From $35"),
+      f("Women's health", "30 minutes. Screening, contraception and menopause care. $125"),
+      f("Lab tests", "10 minutes. Blood drawn on site, results in your portal. From $25"),
+    ],
     closing: "Book online in two minutes. We'll see you this week.",
   }),
   pack("wellness", "Wellness app", "wellness", "Calma", "Ten quiet minutes a day", "calm, warm, organic", "light", {
@@ -187,7 +199,7 @@ export const PACKS: ContentPack[] = [
     subhead: "Short guided sessions for sleep, focus and stress, chosen for how you feel right now.",
     cta: "Try a free session",
     ctaSecondary: "Browse sessions",
-    reassurance: "7-day free trial · Cancel in two taps",
+    reassurance: "7-day free trial. Cancel in two taps.",
     features: [
       f("Sessions by feeling", "Tell Calma how you feel; it suggests what to try."),
       f("Sleep stories", "Slow, low-light stories that end in silence."),
@@ -202,10 +214,18 @@ export const PACKS: ContentPack[] = [
       { q: "Can I use it offline?", a: "Yes, download sessions to listen anywhere." },
       { q: "How do I cancel?", a: "In your account settings, in two taps." },
       { q: "Is there a family plan?", a: "Yes, for up to five people." },
+      { q: "Can I get a refund?", a: "Yes. Ask within 14 days of a yearly payment and we refund it in full." },
     ],
-    tiers: [tier("Monthly", "$9", "Billed monthly", ["All sessions", "Sleep stories", "Offline downloads"]), tier("Yearly", "$60", "Best value", ["Everything in Monthly", "Billed once a year", "New sessions weekly"], true), tier("Family", "$90", "Per year, up to five", ["Five profiles", "Shared favourites", "Parental controls"])],
+    tiers: [tier("Monthly", "$9", "Billed monthly", ["All sessions", "Sleep stories", "Offline downloads"]), tier("Yearly", "$60", "Best value", ["Everything in Monthly", "Billed once a year", "New sessions weekly"], true), tier("Family", "$90", "Per year, up to five", ["Everything in Yearly", "Five profiles", "Shared favourites", "Parental controls"])],
     product: { name: "Calma yearly", price: "$60/year", detail: "Every session, sleep story and focus timer, billed once a year." },
-    items: [f("Sleep", "Wind down at night"), f("Focus", "Deep-work timers"), f("Stress", "Quick resets"), f("Breathing", "Guided rhythms"), f("Movement", "Gentle stretches"), f("Gratitude", "Evening notes")],
+    items: [
+      f("Evening wind-down", "12 minutes. Slow breathing and a body scan, for the hour before bed."),
+      f("One quiet task", "15 minutes. A bell at the start, a bell at the end, nothing between."),
+      f("Between meetings", "3 minutes. Shoulders, jaw, breath. Works at a desk."),
+      f("Box breathing", "5 minutes. Four counts in, hold, out, hold."),
+      f("Morning stretch", "10 minutes. Gentle movement you can do in socks."),
+      f("Three good things", "4 minutes. A short prompt to write before sleep."),
+    ],
     closing: "Start with one session tonight.",
   }),
   pack("fitness", "Fitness studio", "fitness", "Kinetic Lab", "Strength training in small groups", "bold, energetic, confident", "dark", {
@@ -214,7 +234,7 @@ export const PACKS: ContentPack[] = [
     subhead: "Groups of six, programmes that progress every week, and coaches who correct your form.",
     cta: "Book a free class",
     ctaSecondary: "See the schedule",
-    reassurance: "First class free · No contract",
+    reassurance: "First class free. No contract.",
     features: [
       f("Six people per class", "Enough energy to push you, small enough for real coaching."),
       f("Progressive programmes", "Every week builds on the last, tracked in the app."),
@@ -229,10 +249,24 @@ export const PACKS: ContentPack[] = [
       { q: "Is there a contract?", a: "No. Memberships are monthly and you can pause them." },
       { q: "What should I bring?", a: "Trainers, water and a towel. We have the rest." },
       { q: "Can I freeze my membership?", a: "Yes, for up to two months a year." },
+      { q: "Can I get a refund on a class pack?", a: "Yes. Unused classes are refunded within 30 days of buying the pack." },
     ],
-    tiers: [tier("Two a week", "$89", "Eight classes a month", ["Small-group classes", "Programme tracking", "Form reviews"]), tier("Unlimited", "$139", "Every class", ["Unlimited classes", "Monthly check-in", "Open gym hours"], true), tier("Class pack", "$150", "Ten classes, no expiry", ["Use any time", "Share with a friend", "No membership"])],
+    tiers: [tier("Two a week", "$89", "Eight classes a month", ["Small-group classes", "Programme tracking", "Form reviews"]), tier("Unlimited", "$139", "Every class", ["Everything in Two a week", "Unlimited classes", "Monthly check-in", "Open gym hours"], true), tier("Class pack", "$150", "Ten classes, no expiry", ["Use any time", "Share with a friend", "No membership"])],
     product: { name: "Ten-class pack", price: "$150", detail: "Ten small-group classes, no expiry, shareable with a friend." },
-    items: [f("Strength", "Barbell fundamentals"), f("Conditioning", "Short, hard intervals"), f("Mobility", "Recovery and range"), f("Beginners", "Foundations course"), f("Open gym", "Train on your own"), f("Nutrition", "Coach consults")],
+    items: [
+      f("Monday 06:30", "Strength. Squat and press"),
+      f("Monday 18:00", "Foundations. Your first barbell class"),
+      f("Tuesday 07:00", "Conditioning. Rowers and sleds"),
+      f("Tuesday 18:30", "Strength. Deadlift and pull"),
+      f("Wednesday 06:30", "Mobility. Hips and shoulders"),
+      f("Wednesday 18:00", "Conditioning. Partner intervals"),
+      f("Thursday 07:00", "Strength. Bench and row"),
+      f("Thursday 18:30", "Foundations. Technique night"),
+      f("Friday 06:30", "Conditioning. Short and hard"),
+      f("Friday 17:30", "Open gym. A coach on the floor"),
+      f("Saturday 09:00", "Strength. The long session"),
+      f("Saturday 11:00", "Open gym. Bring a friend"),
+    ],
     closing: "Your first class is free. Bring a friend.",
   }),
   pack("coffee", "Coffee roaster", "food & drink", "Ember Roasters", "Small-batch coffee, roasted to order", "warm, crafted, premium", "light", {
@@ -241,7 +275,7 @@ export const PACKS: ContentPack[] = [
     subhead: "Single-origin beans, roasted in small batches and shipped within 48 hours of roasting.",
     cta: "Shop coffee",
     ctaSecondary: "Start a subscription",
-    reassurance: "Free shipping over $35 · Pause or skip any time",
+    reassurance: "Free shipping over $35. Pause or skip any time.",
     features: [
       f("Roasted to order", "Your beans are roasted after you order, not before."),
       f("Traceable origins", "Each bag names the farm, altitude and harvest."),
@@ -256,10 +290,17 @@ export const PACKS: ContentPack[] = [
       { q: "Can I change my subscription?", a: "Yes, change coffee, size or frequency any time." },
       { q: "Do you ship internationally?", a: "To the US and Canada for now." },
       { q: "What if I don't like it?", a: "Tell us and we'll send a different coffee free." },
+      { q: "What if a bag arrives damaged?", a: "Tell us within a week and we replace it or refund you, whichever you prefer." },
     ],
     tiers: [tier("Taster", "$18", "One 250g bag", ["Roaster's choice", "Monthly", "Free shipping"]), tier("Regular", "$32", "Two 250g bags", ["Choose your origins", "Every two weeks", "Free shipping"], true), tier("Office", "$85", "Four 1kg bags", ["Espresso blends", "Weekly or monthly", "Invoice billing"])],
     product: { name: "Huila, Colombia, washed", price: "$19", detail: "Red apple, panela and cocoa. 250g whole bean, roasted to order." },
-    items: [f("Single origins", "Rotating seasonal lots"), f("Espresso", "House blend"), f("Decaf", "Swiss water process"), f("Gear", "Grinders and brewers"), f("Gift cards", "Any amount"), f("Wholesale", "For cafés and offices")],
+    items: [
+      f("Huila, Colombia", "Red apple, panela, black tea. Washed. $18"),
+      f("Guji, Ethiopia", "Apricot, jasmine, honey. Natural. $20"),
+      f("Santa Ana, El Salvador", "Cocoa, orange peel, almond. Honey process. $19"),
+      f("House espresso", "Dark chocolate and cherry. Built for milk. $17"),
+      f("Swiss water decaf", "Brown sugar and walnut. No solvents. $18"),
+    ],
     closing: "Fresh coffee, on your schedule.",
   }),
   pack("restaurant", "Restaurant", "restaurant", "Olive & Ash", "Wood-fired cooking in the old market", "warm, rustic, inviting", "dark", {
@@ -283,10 +324,20 @@ export const PACKS: ContentPack[] = [
       { q: "Can you cater for allergies?", a: "Yes, tell us when you book." },
       { q: "Is there a set menu?", a: "On Fridays and Saturdays, alongside à la carte." },
       { q: "Do you host events?", a: "Our private room seats twelve." },
+      { q: "Do you take a deposit?", a: "Only for the private room. It is refunded in full if you cancel a week before." },
     ],
-    tiers: [tier("À la carte", "$$", "Order as you like", ["Seasonal plates", "Natural wines", "Bar seating"]), tier("Fire menu", "$75", "Per person, Fri–Sat", ["Six courses", "Chef's selection", "Wine pairing available"], true), tier("Private room", "$900", "Minimum spend", ["Up to twelve guests", "Custom menu", "Dedicated host"])],
+    tiers: [tier("À la carte", "By the plate", "Order as you like", ["Seasonal plates", "Natural wines", "Bar seating"]), tier("Fire menu", "$75", "Friday and Saturday", ["Six courses", "Chef's selection", "Wine pairing available"], true), tier("Private room", "$900", "The room to yourselves", ["Up to twelve guests", "Custom menu", "Dedicated host"])],
     product: { name: "Gift voucher", price: "$100", detail: "Redeemable for dinner, drinks or the fire menu. Valid for a year." },
-    items: [f("Small plates", "To share"), f("From the fire", "Mains"), f("Garden", "Vegetables"), f("Sweet", "Desserts"), f("Wine", "Natural list"), f("Bar", "Cocktails")],
+    items: [
+      f("Charred leeks", "Romesco, toasted hazelnuts. $14"),
+      f("Sourdough from the oven", "Cultured butter, burnt onion. $8"),
+      f("Ember-roast beetroot", "Goat's curd, dill, rye. $13"),
+      f("Whole sea bream", "Fennel, lemon leaf, green sauce. $34"),
+      f("Half chicken over oak", "Garlic, thyme, pan juices. $29"),
+      f("Hispi cabbage", "Miso butter, pickled chilli. $18"),
+      f("Coal-baked potatoes", "Smoked salt, soured cream. $9"),
+      f("Baked cream", "Rhubarb, brown sugar crust. $11"),
+    ],
     closing: "Tables go quickly on weekends. Book yours now.",
   }),
   pack("fashion", "Fashion brand", "fashion", "Northloom", "Wool essentials made to last", "minimal, premium, calm", "light", {
@@ -295,7 +346,7 @@ export const PACKS: ContentPack[] = [
     subhead: "Undyed merino knitwear, made in small runs in Portugal and repaired free for life.",
     cta: "Shop the collection",
     ctaSecondary: "Our materials",
-    reassurance: "Free returns for 60 days · Free repairs for life",
+    reassurance: "Free returns for 60 days. Free repairs for life.",
     features: [
       f("Undyed merino", "Natural colours, no dye baths, softer with every wash."),
       f("Made in Portugal", "Knitted by a family workshop we visit every season."),
@@ -310,10 +361,18 @@ export const PACKS: ContentPack[] = [
       { q: "Is merino itchy?", a: "Ours is 17.5 micron, soft enough to wear on skin." },
       { q: "What do repairs cost?", a: "Nothing, including shipping, for as long as you own it." },
       { q: "Do you ship worldwide?", a: "Yes, with duties included at checkout." },
+      { q: "How do returns work?", a: "Send it back within 60 days, worn or not, for a full refund." },
     ],
     tiers: [tier("Crew", "$140", "Classic crewneck", ["Undyed merino", "Five colours", "Lifetime repairs"]), tier("Cardigan", "$180", "Relaxed fit", ["Horn buttons", "Four colours", "Lifetime repairs"], true), tier("Bundle", "$290", "Crew and beanie", ["Save $30", "Gift wrapped", "Lifetime repairs"])],
     product: { name: "Merino crewneck in oat", price: "$140", detail: "Undyed 17.5-micron merino, knitted in Portugal. Repaired free for life." },
-    items: [f("Knitwear", "Crews and cardigans"), f("Accessories", "Beanies and scarves"), f("Basics", "Merino tees"), f("Kids", "Small sizes"), f("Gift cards", "Any amount"), f("Repairs", "Send it back")],
+    items: [
+      f("The crewneck", "Undyed merino, medium weight. $145"),
+      f("The cardigan", "Merino, corozo buttons. $165"),
+      f("The everyday tee", "Fine merino, wears like cotton. $65"),
+      f("The beanie", "Ribbed, made from offcuts. $38"),
+      f("The scarf", "Brushed lambswool, two metres. $75"),
+      f("Repairs", "Send it back, any year. We darn it. $20"),
+    ],
     closing: "Buy less, wear it longer.",
   }),
   pack("furniture", "Furniture", "home & furniture", "Oakhaus", "Solid wood furniture, built to order", "warm, crafted, minimal", "light", {
@@ -322,7 +381,7 @@ export const PACKS: ContentPack[] = [
     subhead: "Solid oak and walnut furniture, made to your size in our workshop and delivered in six weeks.",
     cta: "Design your table",
     ctaSecondary: "Visit the workshop",
-    reassurance: "Free delivery and assembly · 25-year guarantee",
+    reassurance: "Free delivery and assembly. 25-year guarantee.",
     features: [
       f("Made to your size", "Choose length, width and height to the centimetre."),
       f("Solid hardwood", "No veneers, no particle board."),
@@ -338,9 +397,16 @@ export const PACKS: ContentPack[] = [
       { q: "How do I care for it?", a: "Wipe with a damp cloth; re-oil once a year." },
       { q: "Do you deliver nationwide?", a: "Yes, with assembly included." },
     ],
-    tiers: [tier("Side table", "$420", "Oak or walnut", ["Made to size", "Free delivery", "25-year guarantee"]), tier("Dining table", "$1,950", "Seats six to ten", ["Made to size", "Delivery and assembly", "25-year guarantee"], true), tier("Bench", "$640", "Matches any table", ["Made to size", "Free delivery", "25-year guarantee"])],
+    tiers: [tier("Side table", "$420", "Oak or walnut", ["Made to size", "Delivery and assembly", "25-year guarantee"]), tier("Dining table", "$1,950", "Seats six to ten", ["Made to size", "Delivery and assembly", "25-year guarantee"], true), tier("Bench", "$640", "Matches any table", ["Made to size", "Delivery and assembly", "25-year guarantee"])],
     product: { name: "Fold dining table in oak", price: "$1,950", detail: "Solid European oak, made to your size, delivered and assembled." },
-    items: [f("Tables", "Dining and side"), f("Seating", "Benches and chairs"), f("Storage", "Sideboards"), f("Bedroom", "Beds and dressers"), f("Office", "Desks"), f("Samples", "Free wood samples")],
+    items: [
+      f("Dining table", "Solid oak, seats eight, 220 cm. $1,950"),
+      f("Trestle bench", "Oak, seats three, 180 cm. $620"),
+      f("Spindle chair", "Ash, woven cord seat. $390"),
+      f("Sideboard", "Walnut, four doors, dovetailed drawers. $2,400"),
+      f("Low bed", "Oak, slatted headboard, any size. $1,680"),
+      f("Writing desk", "Ash, one shallow drawer. $1,120"),
+    ],
     closing: "Order free wood samples and see the grain for yourself.",
   }),
   pack("real-estate", "Real estate", "real estate", "Harbor Homes", "Local agents, flat-fee selling", "trustworthy, clean, confident", "light", {
@@ -349,7 +415,7 @@ export const PACKS: ContentPack[] = [
     subhead: "Professional photos, a full listing and an agent who answers the phone, for one fixed price.",
     cta: "Get a free valuation",
     ctaSecondary: "How the fee works",
-    reassurance: "No sale, no fee · Free valuation in 48 hours",
+    reassurance: "No sale, no fee. Free valuation in 48 hours.",
     features: [
       f("One fixed fee", "Know what you'll pay before you list."),
       f("Local agents", "Each agent covers a few neighbourhoods, not a whole state."),
@@ -364,10 +430,18 @@ export const PACKS: ContentPack[] = [
       { q: "Is the valuation free?", a: "Yes, with no obligation to list." },
       { q: "Do you host viewings?", a: "Yes, evenings and weekends included." },
       { q: "Can I switch from my current agent?", a: "Once your current agreement ends, yes." },
+      { q: "What does no sale, no fee mean?", a: "It is a guarantee: if your home does not sell, you pay nothing." },
     ],
     tiers: [tier("Essential", "$4,900", "Flat fee", ["Listing and photos", "Hosted viewings", "Offer negotiation"]), tier("Complete", "$6,900", "Flat fee", ["Everything in Essential", "Staging advice", "Weekly updates"], true), tier("Premium", "$9,900", "Flat fee", ["Everything in Complete", "Video tour", "Dedicated sales manager"])],
     product: { name: "Free home valuation", price: "$0", detail: "A local agent visits, values your home and explains the market." },
-    items: [f("Valuations", "Free and local"), f("Listings", "Photos and plans"), f("Viewings", "Hosted for you"), f("Offers", "Negotiated"), f("Closing", "Managed"), f("Buying", "Find your next home")],
+    items: [
+      f("Valuation", "A visit, recent local sales and a written price range."),
+      f("Photographs and floor plan", "Taken by us in one morning, ready within two days."),
+      f("Listing", "On the main portals and in our window on the high street."),
+      f("Viewings", "Hosted by the agent who valued your home."),
+      f("Offers", "Every offer passed on in writing, the same day."),
+      f("Closing", "One person chasing solicitors until you hand over the keys."),
+    ],
     closing: "Find out what your home is worth this week.",
   }),
   pack("travel", "Travel", "travel", "Wayfare", "Small-group trips, planned for you", "adventurous, warm, bright", "light", {
@@ -376,7 +450,7 @@ export const PACKS: ContentPack[] = [
     subhead: "Walking-pace itineraries with local guides, small hotels and time to wander on your own.",
     cta: "Find a trip",
     ctaSecondary: "How we travel",
-    reassurance: "Free changes up to 60 days before · Deposit from $200",
+    reassurance: "Free changes up to 60 days before. Deposit from $200.",
     features: [
       f("Twelve travellers maximum", "Small enough for family-run hotels and side streets."),
       f("Local guides", "Guides who live where you're visiting."),
@@ -390,11 +464,17 @@ export const PACKS: ContentPack[] = [
       { q: "How fit do I need to be?", a: "Each trip shows walking distances and pace." },
       { q: "Can I travel alone?", a: "Yes; many travellers do, and many trips have no single supplement." },
       { q: "Are flights included?", a: "No, so you can fly from wherever suits you." },
-      { q: "What if I need to cancel?", a: "Free changes up to 60 days before departure." },
+      { q: "What if I need to cancel?", a: "Change dates free up to 60 days before departure. Cancel by then and we refund everything except the deposit." },
     ],
     tiers: [tier("Weekend", "$690", "Three days", ["Two nights", "Guided walks", "Breakfasts"]), tier("Classic", "$2,400", "Ten days", ["Nine nights", "Local guides", "Most meals"], true), tier("Private", "$4,200", "Your own group", ["Choose your dates", "Private guide", "Custom route"])],
     product: { name: "Lisbon to Porto by rail", price: "$2,400", detail: "Ten days, nine nights, small hotels and local guides." },
-    items: [f("Europe", "Rail journeys"), f("Asia", "Food trails"), f("Americas", "National parks"), f("Africa", "Walking safaris"), f("Weekends", "Short breaks"), f("Private", "Your own group")],
+    items: [
+      f("Lisbon to Porto by rail", "10 days, June. Slow trains, tiled towns, one long lunch a day. $2,400"),
+      f("Hanoi street kitchens", "10 days, October. Markets at dawn, four cooking days. $2,480"),
+      f("Utah canyon camps", "7 days, September. Walking, wide skies, camp dinners. $1,890"),
+      f("South Luangwa on foot", "8 days, August. Walking safari with a local guide. $3,950"),
+      f("Dolomites hut to hut", "6 days, July. Five huts, one bag carried ahead. $1,640"),
+    ],
     closing: "Twelve seats per departure. Hold yours with a deposit.",
   }),
   pack("course", "Online course", "education", "Lumen Academy", "Learn data analysis in eight weeks", "clear, encouraging, modern", "light", {
@@ -419,9 +499,18 @@ export const PACKS: ContentPack[] = [
       { q: "Can I get a refund?", a: "Yes, in full during the first two weeks." },
       { q: "Is there a certificate?", a: "Yes, on completing every project." },
     ],
-    tiers: [tier("Self-paced", "$290", "Lessons only", ["All lessons", "Exercises", "Community"]), tier("Cohort", "$890", "With mentor", ["Everything in Self-paced", "Weekly reviews", "Certificate"], true), tier("Team", "$3,600", "Five seats", ["Private cohort", "Manager reports", "Custom datasets"])],
+    tiers: [tier("Self-paced", "$290", "Lessons only", ["All lessons", "Exercises", "Community"]), tier("Cohort", "$890", "With mentor", ["Everything in Self-paced", "Weekly reviews", "Certificate"], true), tier("Team", "$3,600", "Five seats", ["Everything in Cohort", "Private cohort", "Manager reports", "Custom datasets"])],
     product: { name: "Data analysis cohort", price: "$890", detail: "Eight weeks, eight projects, weekly mentor reviews." },
-    items: [f("SQL", "Week 1–3"), f("Spreadsheets", "Week 1"), f("Charts", "Week 4"), f("Statistics", "Week 5–6"), f("Dashboards", "Week 7"), f("Capstone", "Week 8")],
+    items: [
+      f("Spreadsheets, properly", "Week 1. Clean a messy export and explain what you changed."),
+      f("First queries", "Week 2. Select, filter and sort a real sales table."),
+      f("Joins and grouping", "Week 3. Answer a question that needs three tables."),
+      f("Charts people read", "Week 4. Redraw a bad chart, then defend the new one."),
+      f("Averages and doubt", "Week 5. Spread, outliers and when a number is noise."),
+      f("Testing a hunch", "Week 6. Set up a comparison and say what it proves."),
+      f("A dashboard with one job", "Week 7. Build it for a named reader."),
+      f("Capstone", "Week 8. Your data, your question, a panel of mentors."),
+    ],
     closing: "The next cohort starts soon. Thirty seats.",
   }),
   pack("nonprofit", "Nonprofit", "nonprofit", "Open Pantry", "Fresh food for every neighbour", "warm, hopeful, clear", "light", {
@@ -430,7 +519,7 @@ export const PACKS: ContentPack[] = [
     subhead: "Open Pantry collects surplus food from local shops and delivers it to families the same day.",
     cta: "Donate",
     ctaSecondary: "Volunteer",
-    reassurance: "Tax-deductible · Cancel a monthly gift any time",
+    reassurance: "Tax-deductible. Cancel a monthly gift any time.",
     features: [
       f("Same-day delivery", "Food reaches families while it's fresh."),
       f("Local partners", "Shops, farms and bakeries donate what they can't sell."),
@@ -445,10 +534,18 @@ export const PACKS: ContentPack[] = [
       { q: "How can I volunteer?", a: "Sign up for a two-hour shift online." },
       { q: "Can businesses donate food?", a: "Yes, we collect from shops and farms." },
       { q: "Where does the money go?", a: "Our annual report breaks down every category." },
+      { q: "I gave by mistake. Can I get it back?", a: "Yes. Email us within 30 days and we refund the gift." },
     ],
-    tiers: [tier("Friend", "$10", "Monthly", ["Supports deliveries", "Quarterly updates", "Cancel any time"]), tier("Neighbour", "$25", "Monthly", ["Supports deliveries", "Volunteer events", "Annual report"], true), tier("Partner", "$100", "Monthly", ["Sponsor a route", "Named thanks", "Site visit"])],
+    tiers: [tier("Friend", "$10", "A monthly gift", ["Supports deliveries", "Quarterly updates", "Cancel any time"]), tier("Neighbour", "$25", "A monthly gift", ["Supports deliveries", "Volunteer events", "Annual report"], true), tier("Partner", "$100", "For local businesses", ["Sponsor a route", "Named thanks", "Site visit"])],
     product: { name: "Monthly gift", price: "$25/month", detail: "Helps fund deliveries, fuel and storage." },
-    items: [f("Donate", "One-off or monthly"), f("Volunteer", "Two-hour shifts"), f("Partner", "Donate surplus"), f("Refer", "Families in need"), f("Fundraise", "Run an event"), f("Report", "See our impact")],
+    items: [
+      f("Pack crates", "Two hours, any weekday morning. No experience needed."),
+      f("Drive a route", "Three hours, Saturdays. We supply the van."),
+      f("Give surplus food", "Shops, farms and bakeries. We collect the same day."),
+      f("Give money", "Once or monthly. It pays for fuel, fridges and rent."),
+      f("Refer a family", "Schools and clinics can refer someone in two minutes."),
+      f("Host a collection", "We bring the crates and the posters."),
+    ],
     closing: "Every gift goes straight to deliveries.",
   }),
   pack("studio", "Design agency", "agency", "Parallel Studio", "Brand and product design for startups", "bold, editorial, confident", "dark", {
@@ -457,7 +554,7 @@ export const PACKS: ContentPack[] = [
     subhead: "A small studio for early-stage teams: brand identity, websites and product design in focused sprints.",
     cta: "Start a project",
     ctaSecondary: "See our work",
-    reassurance: "Fixed-price sprints · Reply within one working day",
+    reassurance: "Fixed-price sprints. Reply within one working day.",
     features: [
       f("Fixed-price sprints", "Two to six weeks, one price, agreed up front."),
       f("Senior designers only", "The people you meet are the people who design."),
@@ -473,9 +570,15 @@ export const PACKS: ContentPack[] = [
       { q: "What does a sprint cost?", a: "From $12,000 for a two-week brand sprint." },
       { q: "Do you work with remote teams?", a: "Almost all of our clients are remote." },
     ],
-    tiers: [tier("Brand sprint", "$12k", "Two weeks", ["Logo and identity", "Brand guidelines", "Launch assets"]), tier("Website sprint", "$24k", "Four weeks", ["Strategy and copy", "Design and build", "CMS handover"], true), tier("Product sprint", "$36k", "Six weeks", ["UX research", "Product design", "Design system"])],
+    tiers: [tier("Brand sprint", "$12,000", "Two weeks", ["Logo and identity", "Brand guidelines", "Launch assets"]), tier("Website sprint", "$24,000", "Four weeks", ["Strategy and copy", "Design and build", "CMS handover"], true), tier("Product sprint", "$36,000", "Six weeks", ["UX research", "Product design", "Design system"])],
     product: { name: "Brand sprint", price: "$12,000", detail: "Two weeks: identity, guidelines and launch assets." },
-    items: [f("Identity", "Logo and system"), f("Websites", "Strategy to launch"), f("Product", "UX and UI"), f("Design systems", "Components and docs"), f("Pitch decks", "Investor-ready"), f("Illustration", "Custom sets")],
+    items: [
+      f("Identity", "Name, mark, type and colour, tested on real things."),
+      f("Websites", "From positioning to launch."),
+      f("Product design", "The screens people use every day."),
+      f("Design systems", "Components, rules and the docs to keep them alive."),
+      f("Pitch decks", "The story first, slides second."),
+    ],
     closing: "Tell us what needs to change. We reply within a working day.",
   }),
   pack("photography", "Photography", "photography", "Mira Okafor", "Portrait and editorial photographer", "editorial, elegant, minimal", "light", {
@@ -499,10 +602,17 @@ export const PACKS: ContentPack[] = [
       { q: "How many photos do I get?", a: "Depends on the package, from five to thirty edited images." },
       { q: "Can you travel?", a: "Yes, travel is quoted separately." },
       { q: "Who owns the photos?", a: "You get a broad licence; I keep copyright." },
+      { q: "What if I need to cancel?", a: "Cancel up to 48 hours before the session and anything you have paid is refunded." },
     ],
     tiers: [tier("Headshot", "$350", "One hour", ["Five edited photos", "Studio or location", "Web licence"]), tier("Portrait", "$750", "Two hours", ["Fifteen edited photos", "Two locations", "Press licence"], true), tier("Team day", "$2,400", "Up to twenty people", ["Consistent setup", "Two photos each", "Full licence"])],
     product: { name: "Portrait session", price: "$750", detail: "Two hours, two locations, fifteen edited photos." },
-    items: [f("Founders", "Press portraits"), f("Authors", "Book jackets"), f("Teams", "Company pages"), f("Editorial", "Magazine work"), f("Events", "Launch nights"), f("Studio", "Hire by the hour")],
+    items: [
+      f("Founders", "Press portraits, on location or in the studio."),
+      f("Authors", "Jackets, festivals and publicity."),
+      f("Teams", "A whole company in one day, one consistent look."),
+      f("Editorial", "Magazine commissions."),
+      f("Events", "Launch nights, by available light."),
+    ],
     closing: "Dates fill a few weeks ahead. Book yours now.",
   }),
   pack("legal", "Law firm", "legal", "Carver & Hale", "Business law for growing companies", "institutional, trustworthy, calm", "light", {
@@ -511,7 +621,7 @@ export const PACKS: ContentPack[] = [
     subhead: "Contracts, employment and fundraising advice from partners who answer their own email.",
     cta: "Book a consultation",
     ctaSecondary: "Our practice areas",
-    reassurance: "Fixed fees for common work · First call free",
+    reassurance: "Fixed fees for common work. First call free.",
     features: [
       f("Fixed fees", "Common work has a price before we start."),
       f("Partner-led", "A partner handles your matter, not a rotating junior."),
@@ -526,10 +636,18 @@ export const PACKS: ContentPack[] = [
       { q: "Do you charge by the hour?", a: "Only for work that can't be fixed-fee; we tell you up front." },
       { q: "Which jurisdictions do you cover?", a: "New York and Delaware law." },
       { q: "Do you work with startups?", a: "Yes, from incorporation onwards." },
+      { q: "Is a fixed fee really fixed?", a: "Yes, it is a guarantee. If the scope changes we agree a new fee before any more work is done." },
     ],
-    tiers: [tier("Contract review", "$750", "Fixed fee", ["Up to 20 pages", "Mark-up and notes", "One call"]), tier("Retainer", "$2,500", "Monthly", ["Ongoing advice", "Priority turnaround", "Board support"], true), tier("Financing", "Quote", "Per round", ["Term sheet review", "Closing documents", "Investor liaison"])],
+    tiers: [tier("Contract review", "$750", "Fixed fee", ["Up to 20 pages", "Mark-up and notes", "One call"]), tier("Retainer", "$2,500", "For companies that call often", ["Ongoing advice", "Priority turnaround", "Board support"], true), tier("Financing", "Quote", "Per round", ["Term sheet review", "Closing documents", "Investor liaison"])],
     product: { name: "Contract review", price: "$750", detail: "A partner reviews up to 20 pages and explains the risks on a call." },
-    items: [f("Contracts", "Drafting and review"), f("Employment", "Hiring and policies"), f("Fundraising", "Seed to Series B"), f("IP", "Trademarks and licensing"), f("Disputes", "Pre-litigation"), f("Governance", "Boards and equity")],
+    items: [
+      f("Contracts", "Customer terms, supplier agreements, and reviews of what you have been sent."),
+      f("Employment", "Offers, handbooks, option grants and difficult exits."),
+      f("Fundraising", "Term sheets, investment documents and cap table repairs."),
+      f("Intellectual property", "Trademarks, assignments and licensing."),
+      f("Disputes", "Letters before action, and settling early where it makes sense."),
+      f("Governance", "Board papers, shareholder consents and company secretarial work."),
+    ],
     closing: "Book a free thirty-minute call with a partner.",
   }),
   pack("recruiting", "Recruiting / HR", "hr", "Tandem", "Hiring software for small teams", "friendly, clear, modern", "light", {
@@ -538,7 +656,7 @@ export const PACKS: ContentPack[] = [
     subhead: "Job posts, structured interviews and a shared scorecard, so every candidate gets a fair, fast answer.",
     cta: "Post a job free",
     ctaSecondary: "See a demo",
-    reassurance: "First job free · No card required",
+    reassurance: "First job free. No card required.",
     features: [
       f("Post everywhere", "One post goes to the major job boards."),
       f("Structured interviews", "The same questions and scorecard for every candidate."),
@@ -553,6 +671,7 @@ export const PACKS: ContentPack[] = [
       { q: "Does it work for interns?", a: "Yes, any role, any seniority." },
       { q: "Can I import candidates?", a: "Yes, from CSV or email." },
       { q: "Is candidate data secure?", a: "Encrypted, and deleted on request." },
+      { q: "Can I get a refund?", a: "Yes. Ask within 30 days of a payment and we refund it in full." },
     ],
     tiers: [tier("Free", "$0", "One open role", ["Job board posting", "Scorecards", "Email templates"]), tier("Team", "$79", "Five open roles", ["Everything in Free", "Scheduling", "Blind review"], true), tier("Growth", "$199", "Unlimited roles", ["Everything in Team", "Reports", "Integrations"])],
     product: { name: "Tandem Team", price: "$79/month", detail: "Five open roles with scheduling and blind review." },
@@ -565,7 +684,7 @@ export const PACKS: ContentPack[] = [
     subhead: "Bastion scans your cloud accounts and SaaS tools daily and tells you which three fixes matter most.",
     cta: "Run a free scan",
     ctaSecondary: "Read the methodology",
-    reassurance: "Read-only access · Results in 15 minutes",
+    reassurance: "Read-only access. Results in 15 minutes.",
     features: [
       f("Read-only access", "We inspect configuration; we never change it."),
       f("Prioritised fixes", "Ranked by how exploitable and how exposed."),
@@ -581,7 +700,7 @@ export const PACKS: ContentPack[] = [
       { q: "Is the free scan really free?", a: "Yes, one full scan with the top findings." },
       { q: "Do you replace a security team?", a: "No; we help a small team focus." },
     ],
-    tiers: [tier("Scan", "$0", "One-time", ["Full scan", "Top ten findings", "PDF report"]), tier("Monitor", "$299", "Monthly", ["Daily scans", "All findings", "Slack alerts"], true), tier("Comply", "$899", "Monthly", ["Everything in Monitor", "Control mapping", "Auditor exports"])],
+    tiers: [tier("Scan", "$0", "One-time", ["Full scan", "Top ten findings", "PDF report"]), tier("Monitor", "$299", "For teams in production", ["Everything in Scan", "Daily scans", "All findings", "Slack alerts"], true), tier("Comply", "$899", "For audits", ["Everything in Monitor", "Control mapping", "Auditor exports"])],
     product: { name: "Bastion Monitor", price: "$299/month", detail: "Daily scans across cloud and SaaS with prioritised fixes." },
     items: [f("AWS", "IAM, S3, networking"), f("Google Cloud", "Projects and IAM"), f("Azure", "Subscriptions"), f("Workspace", "Sharing and MFA"), f("Microsoft 365", "Tenant settings"), f("GitHub", "Org security")],
     closing: "Run a free scan. Results in 15 minutes.",
@@ -619,7 +738,7 @@ export const PACKS: ContentPack[] = [
     subhead: "A satellite survey, a fixed quote and installation by certified local teams, managed start to finish.",
     cta: "Get my free quote",
     ctaSecondary: "How it works",
-    reassurance: "Free quote · No pressure, no doorstep sales",
+    reassurance: "Free quote. No pressure, no doorstep sales.",
     features: [
       f("Satellite survey", "We size the system from imagery before anyone visits."),
       f("Fixed quote", "The price you see is the price you pay."),
@@ -634,10 +753,18 @@ export const PACKS: ContentPack[] = [
       { q: "Do I need a battery?", a: "No; it's optional and can be added later." },
       { q: "Who handles permits?", a: "We do, including utility approval." },
       { q: "Is financing available?", a: "Yes, through our lending partners." },
+      { q: "What if something goes wrong after installation?", a: "Panels and workmanship carry a 25-year guarantee, and we come back to put it right." },
     ],
-    tiers: [tier("Starter", "$8,900", "4 kW system", ["Panels and inverter", "Installation", "Monitoring"]), tier("Home", "$13,500", "7 kW system", ["Everything in Starter", "Permits handled", "25-year warranty"], true), tier("Home + battery", "$21,000", "7 kW + 10 kWh", ["Everything in Home", "Backup power", "Time-of-use savings"])],
+    tiers: [tier("Starter", "$8,900", "4 kW system", ["Panels and inverter", "Installation", "Permits handled"]), tier("Home", "$13,500", "7 kW system", ["Everything in Starter", "Monitoring", "25-year warranty"], true), tier("Home + battery", "$21,000", "7 kW + 10 kWh", ["Everything in Home", "Backup power", "Time-of-use savings"])],
     product: { name: "7 kW home system", price: "$13,500", detail: "Panels, inverter, installation, permits and a 25-year warranty." },
-    items: [f("Panels", "Tier-one modules"), f("Batteries", "10 kWh storage"), f("EV chargers", "Home charging"), f("Heat pumps", "Coming soon"), f("Monitoring", "Daily app"), f("Financing", "Lending partners")],
+    items: [
+      f("Roof panels", "Black modules on low rails. Sized to your roof and your bills."),
+      f("Home battery", "10 kWh, wall mounted. Stores the day for the evening."),
+      f("Inverter", "Fitted in a loft or garage, away from bedrooms."),
+      f("EV charger", "Charges from the roof first, the grid second."),
+      f("Monitoring", "An app that shows what the roof made and what you used."),
+      f("Paperwork", "Permits, grid connection and warranty registration."),
+    ],
     closing: "Get a fixed quote for your roof in minutes.",
   }),
   pack("podcast", "Podcast / media", "media", "Low Signal", "A weekly show about how things are made", "editorial, warm, curious", "dark", {
@@ -646,7 +773,7 @@ export const PACKS: ContentPack[] = [
     subhead: "Conversations with engineers, chefs and designers about the decisions behind the things you use.",
     cta: "Listen to the latest",
     ctaSecondary: "Browse episodes",
-    reassurance: "Free on every podcast app · New episodes every Tuesday",
+    reassurance: "Free on every podcast app. New episodes every Tuesday.",
     features: [
       f("One maker per episode", "A long conversation, not a panel."),
       f("Transcripts", "Searchable transcripts for every episode."),
@@ -661,10 +788,18 @@ export const PACKS: ContentPack[] = [
       { q: "Are there transcripts?", a: "Yes, for every episode." },
       { q: "How do I support the show?", a: "A membership funds the show and unlocks extras." },
       { q: "Can I suggest a guest?", a: "Yes, through the contact form." },
+      { q: "Can I cancel a membership?", a: "Any time, in two clicks. Ask and we refund the current month." },
     ],
-    tiers: [tier("Listener", "$0", "Free forever", ["Weekly episodes", "Transcripts", "Show notes"]), tier("Member", "$5", "Monthly", ["Ad-free feed", "Bonus episodes", "Community"], true), tier("Patron", "$15", "Monthly", ["Everything in Member", "Live recordings", "Name in credits"])],
+    tiers: [tier("Listener", "$0", "Free forever", ["Weekly episodes", "Transcripts", "Show notes"]), tier("Member", "$5", "Supports the show", ["Everything in Listener", "Ad-free feed", "Bonus episodes", "Community"], true), tier("Patron", "$15", "Backs every episode", ["Everything in Member", "Live recordings", "Name in credits"])],
     product: { name: "Membership", price: "$5/month", detail: "An ad-free feed, bonus episodes and the members' community." },
-    items: [f("Episode 112", "The kitchen at 5am"), f("Episode 111", "Designing a font"), f("Episode 110", "Building a bridge"), f("Episode 109", "The violin maker"), f("Episode 108", "Shipping a game"), f("Episode 107", "Mapping the sea floor")],
+    items: [
+      f("The kitchen at 5am", "Episode 112. A head chef on prep lists, timing and the first hour of the day."),
+      f("Designing a font", "Episode 111. Why the letter S takes longer than the rest of the alphabet."),
+      f("Building a bridge", "Episode 110. An engineer on loads, weather and patience."),
+      f("The violin maker", "Episode 109. Wood, varnish and a year spent on one instrument."),
+      f("Shipping a game", "Episode 108. A small team, a long list and what they cut."),
+      f("Mapping the sea floor", "Episode 107. Sonar, storms and the blank parts of the chart."),
+    ],
     closing: "New episodes every Tuesday.",
   }),
   pack("saas-analytics", "Analytics SaaS", "analytics", "Lantern", "Product analytics without the setup", "clear, technical, confident", "light", {
@@ -673,7 +808,7 @@ export const PACKS: ContentPack[] = [
     subhead: "Lantern captures events automatically and turns questions like 'who churned after onboarding?' into charts.",
     cta: "Start free",
     ctaSecondary: "See a live demo",
-    reassurance: "Free up to 10,000 events a month · No card",
+    reassurance: "Free up to 10,000 events a month. No card.",
     features: [
       f("Autocapture", "Clicks and pageviews tracked without code changes."),
       f("Questions in plain English", "Type a question; get a chart and the query behind it."),
@@ -689,7 +824,7 @@ export const PACKS: ContentPack[] = [
       { q: "What happens over the free limit?", a: "We pause new events, never delete old ones." },
       { q: "Can I export my data?", a: "Yes, to your warehouse or CSV." },
     ],
-    tiers: [tier("Free", "$0", "10k events/month", ["Autocapture", "Funnels", "Three dashboards"]), tier("Team", "$49", "1M events/month", ["Plain-English queries", "Retention", "Unlimited dashboards"], true), tier("Business", "$249", "10M events/month", ["Warehouse sync", "SSO", "Audit log"])],
+    tiers: [tier("Free", "$0", "10,000 events a month", ["Autocapture", "Funnels", "Three dashboards"]), tier("Team", "$49", "1 million events a month", ["Everything in Free", "Plain-English queries", "Retention", "Unlimited dashboards"], true), tier("Business", "$249", "10 million events a month", ["Everything in Team", "Warehouse sync", "SSO", "Audit log"])],
     product: { name: "Lantern Team", price: "$49/month", detail: "One million events with plain-English queries and unlimited dashboards." },
     items: [f("Segment", "Event source"), f("BigQuery", "Warehouse sync"), f("Snowflake", "Warehouse sync"), f("Slack", "Weekly digests"), f("Stripe", "Revenue events"), f("Intercom", "User context")],
     closing: "Ask your first question in five minutes.",

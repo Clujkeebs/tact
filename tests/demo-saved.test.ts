@@ -171,10 +171,11 @@ describe("the saved audit tells the story the demo shows", () => {
     expect(audit.after.scores.overall).toBeGreaterThan(audit.before.scores.overall);
   });
 
-  it("ends on a page without the draft's filler, with only the findings that need real customers still open", () => {
+  it("ends on a page without the draft's filler, with nothing open and no proof made up", () => {
     expect(FIXED_PAGE).not.toMatch(/click here|learn more|read more|have a look around/i);
-    // The panel says what is still open needs real customers.
-    expect([...after].sort()).toEqual(["social-proof-missing", "testimonials-missing"]);
+    expect([...after]).toEqual([]);
+    // The panel says the page has no customer quotes, and that this was not scored.
+    expect(FIXED_PAGE).not.toMatch(/testimonial|blockquote|trusted by/i);
     // The policies are a trust signal and not customer proof, so the tick beside that fix says which it was.
     for (const id of Object.keys(audit.notes)) expect(resolved).toContain(id);
     expect(audit.notes["trust-none"]).toMatch(/no customer proof/i);
@@ -340,7 +341,7 @@ describe("every panel opens on a saved result, with nothing sent", () => {
     expect(count(html, />Still open</g)).toBe(listed.length - fixed);
     expect(page).toContain("What Tact tells the agent next");
     expect(page).toContain(audit.after.reprompt.summary);
-    for (const item of audit.after.reprompt.focus) expect(page).toContain(item.acceptance);
+    for (const item of audit.after.reprompt.focus as { acceptance: string }[]) expect(page).toContain(item.acceptance);
     expect(page).toContain(audit.after.reprompt.stop_rule);
     expect(html).toContain(">Copy next prompt</button>");
     // The button now says what a press does: it takes the visitor back to the first draft.
@@ -404,8 +405,8 @@ describe("a panel never says more than the tool did", () => {
 
   it("says when a size does not carry the headline that was sent", () => {
     expect(headlineChange(long, long)).toBeNull();
-    expect(headlineChange("Send the invoice when the job is done", "Send the invoice")).toBe('Headline shortened to "Send the invoice"');
-    expect(headlineChange(long, `Meet ${DEMO_BUSINESS}`)).toContain(`the image says "Meet ${DEMO_BUSINESS}" instead`);
+    expect(headlineChange("Send the invoice when the job is done", "Send the invoice")).toBe('This size uses one sentence of your headline: "Send the invoice"');
+    expect(headlineChange(long, `Meet ${DEMO_BUSINESS}`)).toContain(`uses another of your sentences: "Meet ${DEMO_BUSINESS}"`);
   });
 
   it("does not call a size all clear when its headline was changed", async () => {
@@ -417,14 +418,15 @@ describe("a panel never says more than the tool did", () => {
       allowLlm: false,
     });
     const data = output as CreativesData;
-    // A size either cuts the headline and says so, or keeps it and fails its length check. Neither is all clear.
+    // A size either uses another of the sentences and says so, keeps it and fails its length check, or is not drawn and named. None is all clear.
     const changed = data.creatives!.filter((creative) => creative.headline && creative.headline !== long);
     const failed = data.creatives!.filter((creative) => creative.checks.some((check) => !check.ok));
     const html = read(renderToStaticMarkup(React.createElement(CreativesResult, { data })));
     const flagged = new Set([...changed, ...failed]);
-    expect(flagged.size).toBeGreaterThan(0);
+    expect(flagged.size + (data.needs_headline?.length ?? 0)).toBeGreaterThan(0);
+    if (data.needs_headline?.length) expect(html).toContain("too long to read at");
     expect(count(html, /all checks pass/g)).toBeLessThanOrEqual(data.creatives!.length - flagged.size);
-    expect(count(html, /Headline shortened to|instead\. Send a shorter one/g)).toBe(changed.length);
+    expect(count(html, /uses one sentence of your headline|uses another of your sentences/g)).toBe(changed.length);
   });
 
   it("shows the headline limits the tool reports", () => {

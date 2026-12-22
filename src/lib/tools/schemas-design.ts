@@ -1,6 +1,6 @@
 import { CanonicalUrl, DiscoveryPlan } from "./discovery";
 import { z } from "zod";
-import { AUDIT_GOALS, FontFamilySchema, PaletteRolesSchema, TypeStepSchema } from "./schemas";
+import { AUDIT_GOALS, DirectionInput, FontFamilySchema, PaletteRolesSchema, TypeStepSchema } from "./schemas";
 
 /**
  * design_page contract.
@@ -22,11 +22,14 @@ export const DesignPageShape = {
     .min(2)
     .max(80)
     .default("saas_landing")
-    .describe("Page archetype or alias: saas_landing, pricing, ecommerce_pdp, docs, blog_post, portfolio, dashboard, waitlist, about, features, integrations, changelog, careers, checkout, thank_you"),
+    .describe("Page type or alias. A landing page is laid out for the subject, whatever it is. saas_landing (any landing or home page), shop_home, pricing, ecommerce_pdp, docs, blog_post, portfolio, dashboard, waitlist, about, features, integrations, changelog, careers, checkout, thank_you"),
   industry: z.string().min(2).max(80).optional().describe("e.g. 'developer tools', 'fintech'"),
   audience: z.string().min(2).max(160).optional().describe("Who the page is written for"),
   vibe: z.string().min(2).max(160).describe("Brand mood, e.g. 'technical, editorial, confident'"),
-  goal: z.enum(AUDIT_GOALS).default("signup").describe("What the page is trying to make happen"),
+  goal: z
+    .enum([...AUDIT_GOALS, "contact", "visit"])
+    .optional()
+    .describe("What the page is trying to make happen. contact: a call or a message. visit: people through the door. Omitted: what this kind of business usually needs"),
   scheme: z.enum(["light", "dark"]).default("light"),
   brand: z
     .string()
@@ -46,8 +49,12 @@ export const DesignPageShape = {
     .max(23)
     .default(0)
     .describe(
-      "Which of the ranked looks to use for this brief. 0 is the best match; each step picks the next font pairing and palette, so the same brief gives a different, still deterministic, look per variation.",
+      "Which design direction to use for this brief. 0 is the best match; 1, 2 and 3 each change the art direction, layout, hero, type and palette together. Same input, same result.",
     ),
+  direction: DirectionInput,
+  layout: z.string().max(60).optional().describe("Pin a layout id from get_layout_patterns or an earlier spec"),
+  font_pair: z.string().max(60).optional().describe("Pin a pair id from pick_fonts"),
+  palette: z.string().max(60).optional().describe("Pin a palette id from pick_colors"),
 };
 
 export const DesignPageInput = z.object(DesignPageShape);
@@ -69,10 +76,13 @@ const SectionClasses = z.object({
   cta: z.string().nullable(),
   card: z.string().nullable(),
   form: SectionForm.nullable(),
+  parts: z.record(z.string(), z.string()).optional(),
 });
 
 const DesignImagery = z.object({
   section: z.string(),
+  /** Width to height of the slot it fills. */
+  aspect: z.string().optional(),
   direction: z.object({
     style: z.string(),
     composition: z.string(),
@@ -105,10 +115,38 @@ export const DesignPageOutput = z.object({
     vibe: z.string(),
     scheme: z.enum(["light", "dark"]),
   }),
+  subject: z.object({
+    id: z.string().nullable(),
+    label: z.string(),
+    /** low: no subject was named, so the kind of business was read from the shape of the words. */
+    confidence: z.enum(["high", "medium", "low", "none"]),
+    matched: z.array(z.string()),
+    /** What it deals with, when that is not what it is: logistics, for an analytics product. */
+    topic: z.string().optional(),
+    /** What sets it apart from others of its kind: "Thai", "family-run". */
+    modifiers: z.array(z.string()).optional(),
+  }),
   direction: z.object({
+    id: z.string(),
+    name: z.string(),
     summary: z.string(),
+    signature: z.string(),
     principles: z.array(z.string()),
     rationale: z.array(z.string()),
+    avoid: z.array(z.string()),
+  }),
+  hero: z.object({
+    /** What the first screen opens on: photo, schedule, menu, code, product, headline and so on. */
+    form: z.string(),
+    concept: z.string(),
+  }),
+  copy: z.object({
+    angle: z.string(),
+    voice: z.string(),
+    primary_action: z.string(),
+    from_brief: z.array(z.string()),
+    vocabulary: z.array(z.string()),
+    facts_needed: z.array(z.string()),
   }),
   tokens: z.object({
     palette: z.object({
@@ -189,7 +227,7 @@ export const DesignPageOutput = z.object({
       components: z.array(z.string()),
       copy_notes: z.string(),
       conversion_tip: z.string(),
-      surface: z.enum(["background", "surface", "elevated"]),
+      surface: z.enum(["background", "surface", "elevated", "inverse", "accent"]),
       layout: z.string(),
       region: z.enum(["header", "nav", "main", "aside", "footer"]),
       placement: z.string().nullable(),

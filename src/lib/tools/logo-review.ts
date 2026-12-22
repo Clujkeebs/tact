@@ -41,6 +41,8 @@ export interface MarkReview {
   score: number;
   checks: MarkCheck[];
   fixes: string[];
+  /** Things about the idea that show in the markup: not failures, but each should be a choice. */
+  flags: string[];
   mark: ReviewedMark | null;
 }
 
@@ -280,6 +282,7 @@ const RULES = new Map(LOGO_GATES.map((gate) => [gate.id, gate.rule]));
 export function reviewMark(svg: string, palette: { paper: string; ink: string; primary: string }): MarkReview {
   const checks: MarkCheck[] = [];
   const add = (id: string, ok: boolean, detail: string) => checks.push({ id, rule: RULES.get(id) ?? id, ok, detail });
+  const flags: string[] = [];
   const finish = (mark: ReviewedMark | null): MarkReview => {
     const passed = checks.filter((check) => check.ok).length;
     return {
@@ -287,6 +290,7 @@ export function reviewMark(svg: string, palette: { paper: string; ink: string; p
       score: Math.round((passed / Math.max(checks.length, 1)) * 100),
       checks,
       fixes: checks.filter((check) => !check.ok).map((check) => check.detail),
+      flags,
       mark,
     };
   };
@@ -527,6 +531,15 @@ export function reviewMark(svg: string, palette: { paper: string; ink: string; p
             : `Spans ${percent(spanX)} × ${percent(spanY)} of the canvas, centred.`,
     );
   }
+
+  // What the markup gives away about the idea. Not a check: a plain shape can be right, but it should be a choice.
+  const covers = (shape: Element) => {
+    const { box: own } = shapeBox(shape);
+    return own !== null && !hasTransform(shape) && own.maxX - own.minX >= size * 0.75 && own.maxY - own.minY >= size * 0.75;
+  };
+  const primitive = (shape: Element) => shape.name === "circle" || shape.name === "ellipse" || shape.name === "rect";
+  if (shapes.length === 1 && primitive(shapes[0])) flags.push("It is one plain shape. On its own it belongs to nobody; make one change to it that comes from the business.");
+  else if (shapes.length === 2 && primitive(shapes[0]) && covers(shapes[0])) flags.push(`It is one shape sitting inside a ${shapes[0].name === "rect" ? "tile" : "circle"}. The app icon already adds a tile, so draw the inner shape alone, or let it break the edge.`);
 
   // 4. The cleaned artwork, fitted to the 64 box Tact's lockups are built on.
   const scale = 64 / size;

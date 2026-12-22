@@ -1,17 +1,25 @@
 import { googleFontsUrl } from "../text";
+import { packPalette } from "./pack-palettes";
+import { AFTERWARDS, saleOfPack } from "./pack-kinds";
 import { pickColors } from "../tools/pick-colors";
 import { pickFonts } from "../tools/pick-fonts";
 import { PickColorsInput, PickFontsInput } from "../tools/schemas";
 import { brandName, isReservedName, pageLayout } from "./identity";
+import { PACK_EXTRAS, type HeadKind, type PackExtra } from "./pack-extras";
 import { getPack, PACKS, type ContentPack } from "./packs";
 import { packImages } from "./photos";
-import { DIRECTION_IDS, LOOK_VARIANTS, PAGE_KINDS, type DirectionId, type PageDoc, type PageKind, type PageStyle, type SectionId } from "./types";
+import { DIRECTION_IDS, LOOK_VARIANTS, PAGE_KINDS, type DirectionId, type Feature, type PageContent, type PageDoc, type PageKind, type PageStyle, type SectionId } from "./types";
 
 /**
- * The template catalogue: every page kind × every content pack × eight art directions.
- * A template is never stored — its slug is enough to rebuild it exactly, from
+ * The template catalogue: every page kind x every content pack x eight art directions.
+ * A template is never stored. Its slug is enough to rebuild it exactly, from
  * the same palette and font engines the API uses. The quality gate
  * (`npm run templates:index`) audits every one and publishes only A/B grades.
+ *
+ * Three things decide a template, and they do not overlap:
+ * the pack (its subject) decides every word, the photograph, and the mood the
+ * palette and typefaces are chosen for; the direction decides composition;
+ * the slug decides the name and which arrangement of the direction it gets.
  */
 
 export const KIND_LABELS: Record<PageKind, string> = {
@@ -35,24 +43,25 @@ export const KIND_LABELS: Record<PageKind, string> = {
 
 export const KIND_SECTIONS: Record<PageKind, SectionId[]> = {
   saas_landing: ["nav", "hero", "pills", "features", "steps", "visual", "quote", "faq", "cta", "footer"],
-  ai_landing: ["nav", "hero_split", "features", "steps", "faq", "cta", "footer"],
+  // The second landing page states its prices on the page.
+  ai_landing: ["nav", "hero_split", "pills", "features", "steps", "pricing", "faq", "cta", "footer"],
   pricing: ["nav", "pricing", "compare", "faq", "cta", "footer"],
   waitlist: ["nav", "hero_form", "features", "faq", "footer"],
   features: ["nav", "hero", "features", "visual", "steps", "cta", "footer"],
-  about: ["nav", "hero", "values", "steps", "cta", "footer"],
-  portfolio: ["nav", "hero", "cases", "steps", "quote", "cta", "footer"],
+  about: ["nav", "hero", "values", "visual", "steps", "cta", "footer"],
+  portfolio: ["nav", "hero", "cases", "visual", "steps", "quote", "cta", "footer"],
   ecommerce_pdp: ["nav", "product", "features", "faq", "cta", "footer"],
   blog: ["nav", "hero", "articles", "cta", "footer"],
-  docs: ["nav", "docs", "footer"],
+  docs: ["nav", "docs", "cta", "footer"],
   changelog: ["nav", "hero", "timeline", "cta", "footer"],
-  careers: ["nav", "hero", "values", "roles", "faq", "cta", "footer"],
+  careers: ["nav", "hero", "roles", "cta", "footer"],
   integrations: ["nav", "hero", "directory", "faq", "cta", "footer"],
   dashboard: ["dashboard"],
   checkout: ["nav", "checkout", "faq", "footer"],
   thank_you: ["nav", "next_steps", "faq", "footer"],
 };
 
-/** A template's style is its art direction: six different compositions, not six colourways. */
+/** A template's style is its art direction: eight different compositions, not eight colourways. */
 export const STYLE_IDS = DIRECTION_IDS;
 export type StyleId = DirectionId;
 
@@ -70,56 +79,112 @@ export const STYLE_LABELS: Record<StyleId, string> = {
 /** Slugs published before art directions existed, so old links still open a template. */
 const LEGACY_STYLES: Record<string, StyleId> = { signature: "product", minimal: "editorial", bold: "kinetic" };
 
+type Face = "serif" | "sans" | "mono";
+
 interface StyleRecipe {
-  mood: (pack: ContentPack) => string;
+  /** Light, or whichever the subject is: a direction never makes a clinic dark. */
   scheme: (pack: ContentPack) => "light" | "dark";
   radius: PageStyle["radius"];
-  /** Which ranked palette / font result to take, so directions differ in colour and type as well as layout. */
-  pick: number;
+  /** Which of the pack's hand-picked palettes, 0 being the closest to its photograph, and where to start among its pairs of typefaces. */
+  turn: number;
+  /** The kind of headline face this composition is built for, when the subject offers one. */
+  face?: Face;
 }
 
+/**
+ * A direction adds no words to the subject's mood. It used to ("technical,
+ * precise" for blueprint), and a restaurant's page then came out in a code
+ * font on a terminal palette. The pack alone chooses colour and type; the
+ * direction only says which of the pack's own typefaces suits its composition.
+ */
 const STYLES: Record<StyleId, StyleRecipe> = {
-  cinematic: { mood: (p) => `${p.vibe}, cinematic, elegant, premium`, scheme: (p) => p.scheme, radius: "sharp", pick: 1 },
-  atelier: { mood: (p) => `${p.vibe}, warm, friendly, crafted`, scheme: () => "light", radius: "round", pick: 2 },
-  editorial: { mood: () => "editorial, elegant, refined, serif", scheme: () => "light", radius: "sharp", pick: 0 },
-  kinetic: { mood: () => "bold, futuristic, vivid, modern", scheme: () => "dark", radius: "soft", pick: 0 },
-  product: { mood: (p) => `${p.vibe}, clean, friendly`, scheme: () => "light", radius: "soft", pick: 1 },
-  poster: { mood: () => "playful, loud, bold, confident", scheme: () => "light", radius: "sharp", pick: 2 },
-  organic: { mood: () => "warm, organic, calm, natural", scheme: () => "light", radius: "round", pick: 0 },
-  blueprint: { mood: () => "technical, precise, engineered", scheme: (p) => p.scheme, radius: "sharp", pick: 1 },
+  cinematic: { scheme: (p) => p.scheme, radius: "sharp", turn: 0, face: "serif" },
+  atelier: { scheme: () => "light", radius: "round", turn: 1 },
+  editorial: { scheme: () => "light", radius: "sharp", turn: 2, face: "serif" },
+  kinetic: { scheme: (p) => p.scheme, radius: "soft", turn: 1, face: "sans" },
+  product: { scheme: () => "light", radius: "soft", turn: 1, face: "sans" },
+  poster: { scheme: () => "light", radius: "sharp", turn: 0 },
+  organic: { scheme: () => "light", radius: "round", turn: 2 },
+  blueprint: { scheme: (p) => p.scheme, radius: "sharp", turn: 0 },
 };
 
-/** Page-specific headline tweaks so a pricing page doesn't repeat the landing hero. */
-function kindCopy(kind: PageKind, pack: ContentPack, brand: string): Partial<PageDoc["content"]> {
+const MONTHS = ["June", "May", "April", "March", "February", "January"];
+
+/**
+ * Sample dates for a blog or a changelog, newest first and about three weeks
+ * apart. A log without dates is not a log; a year would only go stale. They
+ * live in the document, so whoever takes the page over sees and replaces them.
+ */
+function dated(items: Feature[], pack: ContentPack, offset: number): Feature[] {
+  const start = 24 - ((PACKS.indexOf(pack) * 5 + offset) % 14);
+  return items.map((item, index) => {
+    const day = start - index * 23;
+    const month = Math.ceil(-day / 28) + (day <= 0 && day % 28 === 0 ? 1 : 0);
+    const back = day > 0 ? 0 : Math.max(1, month);
+    return { ...item, date: `${day + back * 28 || 28} ${MONTHS[back]}` };
+  });
+}
+
+/** The page kinds that have their own headline in each pack. Landing, product and checkout pages keep the pack's. */
+const HEAD_KINDS: Partial<Record<PageKind, HeadKind>> = {
+  pricing: "pricing",
+  features: "features",
+  about: "about",
+  portfolio: "portfolio",
+  blog: "blog",
+  changelog: "changelog",
+  careers: "careers",
+  integrations: "integrations",
+  docs: "docs",
+  dashboard: "dashboard",
+  thank_you: "thank_you",
+  waitlist: "waitlist",
+};
+
+/** Kinds where the order of the middle sections is free, so two pages of one kind need not match. */
+const FREE_ORDER = new Set<PageKind>(["saas_landing", "ai_landing", "features"]);
+
+/**
+ * The words for one page: the pack's landing copy, made over for the kind.
+ * Each kind takes its headline from the pack, puts its own list (work,
+ * articles, updates, open roles) into `items`, and says what each price is per.
+ */
+function contentFor(kind: PageKind, pack: ContentPack, extra: PackExtra, lead: number): PageContent {
+  const base = pack.content;
+  const head = HEAD_KINDS[kind] ? extra.heads[HEAD_KINDS[kind]!] : undefined;
+  const content: PageContent = {
+    ...base,
+    features: base.features.map((_, index) => base.features[(index + lead) % base.features.length]),
+    tiers: base.tiers.map((tier, index) => ({ ...tier, period: extra.periods[index] ?? "" })),
+    ...(head ? { headline: head[0], subhead: head[1] } : {}),
+  };
   switch (kind) {
-    case "pricing":
-      return { eyebrow: "Pricing", headline: `${brand} pricing: pick the plan that fits` };
-    case "features":
-      return { eyebrow: "Features", headline: `Everything ${brand} does, in one place` };
-    case "about":
-      return { eyebrow: "About us", headline: `Why we built ${brand}` };
+    case "ai_landing":
+      // The second landing page opens with what the business is, in its own short line.
+      return { ...content, headline: pack.tagline };
     case "portfolio":
-      return { eyebrow: "Work", headline: `${brand}: ${pack.tagline}` };
+      return { ...content, items: extra.work };
     case "blog":
-      return { eyebrow: "Guides", headline: `Notes and guides from ${brand}` };
+      return { ...content, items: dated(extra.articles, pack, 0) };
     case "changelog":
-      return { eyebrow: "Changelog", headline: `What's new in ${brand}` };
+      return { ...content, items: dated(extra.updates, pack, 9) };
     case "careers":
       return {
-        eyebrow: "Careers",
-        headline: `Build ${brand} with us`,
+        ...content,
+        items: extra.roles,
         cta: "Get job alerts",
+        ctaSecondary: "See open roles",
         closing: "Not the right role yet? Get an email when one opens.",
-        reassurance: "One email per new role · Unsubscribe any time",
+        reassurance: "One email for each new role. Unsubscribe any time.",
       };
-    case "integrations":
-      return { eyebrow: "Integrations", headline: `${brand} works with the tools you use` };
-    case "docs":
-      return { headline: `Get started with ${brand}` };
     case "waitlist":
-      return { eyebrow: "Coming soon", cta: "Join the waitlist", reassurance: "One email when we launch · No spam, unsubscribe any time" };
+      return { ...content, cta: "Join the waitlist", reassurance: "One email when it opens. Nothing else." };
+    case "ecommerce_pdp":
+      return { ...content, cta: saleOfPack(pack.id)?.buy ?? content.cta };
+    case "thank_you":
+      return { ...content, steps: AFTERWARDS[pack.id]?.map(([title, body]) => ({ title, body })) ?? base.steps.slice(extra.after) };
     default:
-      return {};
+      return content;
   }
 }
 
@@ -261,45 +326,87 @@ function rename<T>(value: T, from: string, to: string): T {
   return value;
 }
 
-/** Rotate the sections between the opening and the close, so pages of one kind are not in one order. */
-function reorder(sections: SectionId[], turns: number): SectionId[] {
-  const tail = new Set<SectionId>(["faq", "cta", "footer"]);
-  const end = sections.findIndex((id, index) => index > 1 && tail.has(id));
-  const stop = end === -1 ? sections.length : end;
-  const middle = sections.slice(2, stop);
-  if (middle.length < 2) return sections;
-  const by = turns % middle.length;
-  return [...sections.slice(0, 2), ...middle.slice(by), ...middle.slice(0, by), ...sections.slice(stop)];
+/** The sections whose order is free. Everything else keeps its place: the strip under the hero, the quote, the prices, the close. */
+const MOVABLE = new Set<SectionId>(["features", "steps", "visual"]);
+
+/**
+ * Put the free sections in one of their possible orders, so pages of one kind
+ * are not all in one order. A picture band never comes first: the hero has
+ * just shown a picture.
+ */
+function reorder(sections: SectionId[], pick: number): SectionId[] {
+  const slots = sections.flatMap((id, index) => (MOVABLE.has(id) ? [index] : []));
+  if (slots.length < 2) return sections;
+  const orders: SectionId[][] = [];
+  const walk = (left: SectionId[], done: SectionId[]) => {
+    if (!left.length) orders.push(done);
+    left.forEach((id, index) => walk([...left.slice(0, index), ...left.slice(index + 1)], [...done, id]));
+  };
+  walk(slots.map((index) => sections[index]), []);
+  const allowed = orders.filter((order) => order[0] !== "visual");
+  const order = allowed[pick % allowed.length];
+  const next = [...sections];
+  slots.forEach((index, at) => (next[index] = order[at]));
+  return next;
+}
+
+/** A headline face's kind, read from the generic family its stack ends in. */
+const faceOf = (stack: string): Face => (/monospace\s*$/.test(stack) ? "mono" : /sans-serif\s*$/.test(stack) ? "sans" : "serif");
+
+const packLooks = new Map<string, PageStyle[]>();
+
+/** A pack's three looks for a scheme, from its own mood and industry. Worked out once. */
+function looksFor(pack: ContentPack, scheme: "light" | "dark"): PageStyle[] {
+  const key = `${pack.id}:${scheme}`;
+  let looks = packLooks.get(key);
+  if (!looks) {
+    looks = [0, 1, 2].map((pick) => styleFor({ mood: pack.vibe, industry: pack.industry, scheme, radius: "soft", pick, seed: pack.brand }));
+    packLooks.set(key, looks);
+  }
+  return looks;
+}
+
+/**
+ * A template's look. The palette is one of the pack's own, picked by hand from
+ * its photograph (`pack-palettes`); the direction says which, so the eight
+ * directions of one pack are not one colourway. The
+ * typefaces are also one of the pack's three pairs: the first, from the same
+ * starting point, whose headline face is the kind the direction is built for.
+ */
+function lookFor(pack: ContentPack, recipe: StyleRecipe): PageStyle {
+  const looks = looksFor(pack, recipe.scheme(pack));
+  const start = (PACKS.indexOf(pack) + recipe.turn) % looks.length;
+  const turned = looks.map((_, index) => looks[(start + index) % looks.length]);
+  const palette = packPalette(pack.id, recipe.scheme(pack), recipe.turn);
+  // A plain sans headline over a serif text face reads as a mistake, so such a pair is used only when a pack has no other.
+  const sound = turned.filter((look) => faceOf(look.fonts.headingStack) !== "sans" || faceOf(look.fonts.bodyStack) !== "serif");
+  const pairs = sound.length ? sound : turned;
+  const type = (recipe.face && pairs.find((look) => faceOf(look.fonts.headingStack) === recipe.face)) || pairs[0];
+  return { ...palette, fonts: type.fonts, radius: recipe.radius };
 }
 
 export function buildTemplate(ref: TemplateRef): PageDoc {
   const pack = getPack(ref.pack)!;
-  const recipe = STYLES[ref.style];
+  const extra = PACK_EXTRAS[pack.id];
   const identity = templateIdentity(ref);
   const layout = pageLayout(identity.seed);
-  const base = rename(pack.content, pack.brand, identity.name);
-  const tagline = rename(pack.tagline, pack.brand, identity.name);
-  // Three honest openings from the pack's own copy; the page kind may still set its own.
-  const headline = [base.headline, tagline, base.closing][layout.headline];
-  const closing = layout.headline === 2 ? base.headline : base.closing;
-  const features = base.features.map((_, index) => base.features[(index + layout.lead) % base.features.length]);
+  const sections = [...KIND_SECTIONS[ref.kind]];
   return {
     version: 1,
     kind: ref.kind,
-    brand: { name: identity.name, tagline, seed: identity.seed },
-    style: { ...styleFor({ mood: recipe.mood(pack), industry: pack.industry, scheme: recipe.scheme(pack), radius: recipe.radius, pick: recipe.pick, seed: pack.brand }), direction: ref.style },
-    sections: reorder([...KIND_SECTIONS[ref.kind]], layout.order),
-    content: { ...base, headline, closing, features, ...kindCopy(ref.kind, pack, identity.name) },
+    brand: { name: identity.name, tagline: rename(pack.tagline, pack.brand, identity.name), seed: identity.seed },
+    style: { ...lookFor(pack, STYLES[ref.style]), direction: ref.style },
+    sections: FREE_ORDER.has(ref.kind) ? reorder(sections, layout.order) : sections,
+    content: rename(contentFor(ref.kind, pack, extra, layout.lead), pack.brand, identity.name),
     images: packImages(pack.id),
   };
 }
 
 export function templateTitle(ref: TemplateRef): string {
   const pack = getPack(ref.pack)!;
-  return `${KIND_LABELS[ref.kind]} · ${pack.label} · ${STYLE_LABELS[ref.style]}`;
+  return `${KIND_LABELS[ref.kind]}, ${pack.label}, ${STYLE_LABELS[ref.style]}`;
 }
 
-/** The audit goal each page kind is judged against. */
 /** Which audit checks apply to a template: a blog is graded as an article, not as a landing page. */
 export function auditKind(kind: PageKind): "landing" | "article" | "docs" | "app" {
   // A thank-you page follows the signup: nothing is being sold, so proof and a hero CTA do not apply.
@@ -309,6 +416,7 @@ export function auditKind(kind: PageKind): "landing" | "article" | "docs" | "app
   return "landing";
 }
 
+/** What a template's page is for, which decides what the audit expects of it. */
 export function auditGoal(kind: PageKind): "signup" | "purchase" | "waitlist" | "read" {
   if (kind === "waitlist") return "waitlist";
   if (kind === "pricing" || kind === "ecommerce_pdp" || kind === "checkout") return "purchase";

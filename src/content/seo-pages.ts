@@ -272,10 +272,10 @@ export const SEO_PAGES: SeoPage[] = [
   {
     slug: "landing-page-audit",
     label: "Landing page audit",
-    title: "Landing page audit: 34 conversion checks",
+    title: "Landing page audit: 53 design and copy checks",
     description:
-      "Audit a landing page for hierarchy, CTA, trust, clarity, mobile and speed. 34 deterministic checks, a 0–100 score and fixes ordered by impact over effort.",
-    h1: "Landing page audit with 34 measurable checks",
+      "Audit a landing page for hierarchy, CTA, trust, clarity, mobile and speed. 53 deterministic checks, a 0–100 score and fixes ordered by impact over effort.",
+    h1: "Landing page audit with 53 measurable checks",
     eyebrow: "Free audit · audit_page",
     intro:
       "Paste HTML or a public URL. Get a 0–100 conversion score across six categories, the evidence behind every finding, and a prioritized list of fixes. No model call, no guesswork — the same page scores the same every time.",
@@ -284,7 +284,7 @@ export const SEO_PAGES: SeoPage[] = [
       title: "What one call returns",
       bullets: [
         "An overall score from 0 to 100 and a per-category breakdown",
-        "34 checks across hierarchy, CTA, trust, clarity, mobile and speed",
+        "53 checks across hierarchy, CTA, trust, clarity, mobile and speed",
         "Pass, warn or fail for each check, with the evidence found in the markup",
         "Prioritized fixes sorted by impact divided by effort",
         "A short summary written to be quoted to the person who owns the page",
@@ -352,7 +352,7 @@ export const SEO_PAGES: SeoPage[] = [
     faqs: [
       {
         q: "How many checks does the audit run?",
-        a: "34 deterministic checks across six categories: hierarchy, CTA, trust, clarity, mobile and speed. Each returns pass, warn or fail with evidence from the markup.",
+        a: "53 deterministic checks across six categories: hierarchy, CTA, trust, clarity, mobile and speed. Each one passes, fails with evidence quoted from the page, or is listed as skipped with the reason.",
       },
       {
         q: "Can I audit a page that is not public yet?",
@@ -380,11 +380,11 @@ export const SEO_PAGES: SeoPage[] = [
     label: "Logo coach",
     title: "Logo coach for AI agents: brief, review and SVG files",
     description:
-      "Tact gives your coding agent three finished logos built from the name, checks any mark against nine gates, and builds the SVG files around the one you pick.",
+      "Tact gives your coding agent three logo starters for the business, checks any mark against nine gates, and builds the SVG files around the one you pick.",
     h1: "Your agent draws the logo. Tact makes sure it is a good one.",
     eyebrow: "Free tool · design_logo",
     intro:
-      "Tact starts with three finished marks built from the name and palette: a signed initial, a tile and a geometric mark, each already passing all nine gates. Pick one, or have your agent draw its own from the brief (what is worth drawing for this name and this business, and what to avoid), and Tact builds the files around it: the name set in a real typeface, the lockups, the app icon and the favicon.",
+      "Tact starts with three quick starting points: a drawing of the trade, the initial cut from the wordmark's own typeface, and the name alone. Each already passes all nine gates. Pick one, or have your agent draw its own from the brief (what is worth drawing for this name and this business, and what to avoid), and Tact builds the files around it: the name set in a real typeface, the lockups, the app icon and the favicon.",
     tool: "design_logo",
     output: {
       title: "What the two calls return",
@@ -392,7 +392,7 @@ export const SEO_PAGES: SeoPage[] = [
         "A brief: notes on the name, three directions to draw, and the clichés to avoid for the industry",
         "Construction rules: a 64 grid, stroke width, corner radius and the colours to use",
         "A review of the mark your agent sends back: nine gates, each pass or fail, with the fix",
-        "Six SVG files built around that mark: mark, horizontal, stacked, 512px app icon, favicon, one-colour",
+        "Seven SVG files built around that mark: mark, horizontal, stacked, the name alone, 512px app icon, favicon, one-colour",
         "The name converted to outlines in a typeface from the font pairing engine",
         "Install paths and <head> tags for the files",
       ],
@@ -423,7 +423,7 @@ export const SEO_PAGES: SeoPage[] = [
         heading: "Why a coach and not a logo maker",
         paragraphs: [
           "A logo is the one asset that has to belong to a single company. A tool that picks from a fixed set of shapes gives a coffee roaster and a keyboard shop the same leaf or the same bracket. A coding agent can draw something specific; what it lacks is an art director telling it what to draw and when to stop.",
-          "So the first call returns a brief and no artwork. It reads the name (its length, its initials, a double letter, the shape of the first letter), offers three directions tied to the business, and lists what everyone else in that field already drew. Until your agent sends a mark that passes, the honest placeholder is the brand name in plain type.",
+          "So the first call leads with a brief, and its three starters are there to compare against, not to settle for. It reads the name (its length, its initials, a double letter, the shape of the first letter), offers three directions tied to the business, and lists what everyone else in that field already drew. Until your agent sends a mark that passes, the honest placeholder is the brand name in plain type.",
         ],
         bullets: [
           "A mark should be recognisable as a silhouette in one colour.",
@@ -460,7 +460,7 @@ export const SEO_PAGES: SeoPage[] = [
     faqs: [
       {
         q: "Does Tact design the logo for me?",
-        a: "It gives you three to start from: finished marks built from your name and palette, each passing every gate. Pick one, or have your agent draw its own from the brief; Tact reviews it and builds the lockups, app icon and favicon around it.",
+        a: "It gives you three to start from: a drawing of your trade, your initial and your name alone, each passing every gate. They are starting points, not a finished identity. Pick one, or have your agent draw its own from the brief; Tact reviews it and builds the lockups, app icon and favicon around it.",
       },
       {
         q: "What does the review check?",

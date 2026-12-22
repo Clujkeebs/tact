@@ -37,9 +37,9 @@ const PAGE_WRAPPER =
 const PAGE_GRID: Record<PageLayout, string> = {
   single_column: "grid grid-cols-1",
   docs: "grid grid-cols-1 lg:grid-cols-[16rem_minmax(0,1fr)_14rem] lg:items-start",
-  dashboard: "grid grid-cols-1 lg:grid-cols-[16rem_minmax(0,1fr)]",
+  dashboard: "grid grid-cols-1 lg:grid-cols-[16rem_minmax(0,1fr)] lg:content-start",
   checkout: "grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start",
-  pdp: "grid grid-cols-1 lg:grid-cols-2 lg:items-start",
+  pdp: "mx-auto grid w-full max-w-[90rem] grid-cols-1 lg:grid-cols-2 lg:items-start",
 };
 
 function layoutFor(pageType: string): PageLayout {
@@ -49,20 +49,25 @@ function layoutFor(pageType: string): PageLayout {
 export function placementFor(
   pageType: string,
   name: string,
+  /** How many sections the page has, so a sidebar can span the rest. */
+  total = 5,
 ): { region: Region; placement: string | null } {
   const n = normalize(name);
   switch (layoutFor(pageType)) {
     case "docs":
       if (/top bar/.test(n)) return { region: "header", placement: "lg:col-span-3" };
       if (/(left nav|sidebar)/.test(n)) {
-        return { region: "nav", placement: "lg:col-start-1 lg:sticky lg:top-[var(--space-5)]" };
+        return { region: "nav", placement: "lg:col-start-1 lg:sticky lg:top-6" };
       }
       if (/(on this page|toc)/.test(n)) {
-        return { region: "aside", placement: "lg:col-start-3 lg:sticky lg:top-[var(--space-5)]" };
+        return { region: "aside", placement: "lg:col-start-3 lg:sticky lg:top-6" };
       }
       return { region: "main", placement: "lg:col-start-2" };
     case "dashboard":
-      if (n.includes("sidebar")) return { region: "nav", placement: "lg:col-start-1 lg:row-span-2" };
+      if (n.includes("sidebar")) return {
+          region: "nav",
+          placement: `lg:col-start-1 lg:row-start-1 lg:row-span-${Math.max(1, Math.min(12, total - 1))} lg:min-h-screen`,
+        };
       if (n.includes("top bar")) return { region: "header", placement: "lg:col-start-2" };
       return { region: "main", placement: "lg:col-start-2" };
     case "checkout":
@@ -70,7 +75,7 @@ export function placementFor(
       if (/(order summary|summary)/.test(n)) {
         return {
           region: "aside",
-          placement: "lg:col-start-2 lg:row-span-2 lg:sticky lg:top-[var(--space-5)]",
+          placement: "lg:col-start-2 lg:row-span-2 lg:sticky lg:top-6",
         };
       }
       return { region: "main", placement: "lg:col-start-1" };

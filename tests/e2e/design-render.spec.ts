@@ -127,7 +127,8 @@ test("dashboard sidebar occupies column one and the rows the contract claims", a
   expect(chart.x).toBeGreaterThan(sidebar.x + sidebar.width - 2);
   expect(Math.abs(sidebar.y - topBar.y)).toBeLessThanOrEqual(1);
   expect(sidebar.height).toBeGreaterThan(topBar.height + 20);
-  expect(Math.abs(sidebar.y + sidebar.height - (kpi.y + kpi.height))).toBeLessThanOrEqual(1);
+  // The sidebar runs down the whole page, not only beside the first row.
+  expect(sidebar.y + sidebar.height).toBeGreaterThanOrEqual(chart.y + chart.height - 1);
 });
 
 test("checkout payment and summary occupy separate columns and the summary stays sticky", async ({ page }) => {

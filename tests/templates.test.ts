@@ -6,6 +6,7 @@ import { allTemplateRefs, auditGoal, auditKind, buildTemplate, parseTemplateSlug
 import { WORDMARK_STYLES } from "../src/lib/templates/identity";
 import { LIBRARY_SIZE, searchLibrary } from "../src/lib/templates/library";
 import { getPack } from "../src/lib/templates/packs";
+import { standInImages } from "../src/lib/templates/photos";
 import { renderPage } from "../src/lib/templates/render";
 import { DIRECTION_IDS } from "../src/lib/templates/types";
 import { auditPage } from "../src/lib/tools/audit-page";
@@ -80,16 +81,50 @@ describe("template catalogue", () => {
     expect(html).toContain("Ana Ruiz, CTO, Field");
   });
 
-  it("gives each art direction its own composition, graphics and motion", () => {
+  it("gives each art direction its own composition, with at most one looping movement", () => {
     const pages = DIRECTION_IDS.map((style) => renderPage(buildTemplate({ slug: "", kind: "saas_landing", pack: "coffee", style })));
-    const heroClass = pages.map((html) => /<section class="([a-z]+-hero)"/.exec(html)?.[1]);
+    const heroClass = pages.map((html) => /<section class="((?:[a-z]+-hero|lo-hero lo-[a-z]+)[^"]*)"/.exec(html)?.[1]);
     expect(new Set(heroClass).size).toBe(DIRECTION_IDS.length);
     for (const html of pages) {
-      expect(html).toMatch(/@keyframes/);
+      // Stillness is the default. One or two directions move, and none has more than one loop
+      // on a page: the only looping rules are for the one hero picture, which is a photograph or a screen.
+      const loops = html.split("}").filter((rule) => /\binfinite\b/.test(rule));
+      expect(loops.filter((rule) => !/\.ki-pic/.test(rule))).toEqual([]);
       expect(html).toContain("prefers-reduced-motion");
       expect(html).not.toMatch(/<script/i);
       expect(html.match(/<h1/g)).toHaveLength(1);
     }
+  });
+
+  it("sets out what each business offers in that business's own form", () => {
+    const page = (slug: string) => renderPage(buildTemplate(parseTemplateSlug(slug)!));
+    const menu = page("saas-landing--restaurant--cinematic");
+    expect(menu).toContain('<ul class="of-menu priced">');
+    expect(menu).toContain('<p class="of-price">$14</p>');
+    const week = page("saas-landing--fitness--poster");
+    for (const day of ["Monday", "Tuesday", "Saturday"]) expect(week).toContain(`<h3>${day}</h3>`);
+    expect(week).toContain('<span class="of-time">06:30</span>');
+    expect(page("saas-landing--course--editorial")).toContain('<p class="of-mark">Week 1</p>');
+    expect(page("saas-landing--coffee--atelier")).toContain('class="of-shelf priced"');
+    // Software keeps a plain strip of what it works with.
+    expect(page("saas-landing--devtools--editorial")).not.toMatch(/<[uo]l class="of-/);
+  });
+
+  it("draws each software product's own screen, marked as sample data, and none for other businesses", () => {
+    const screens = new Set<string>();
+    for (const pack of ["devtools", "ai-assistant", "budgeting", "accounting", "wellness", "recruiting", "security", "logistics", "saas-analytics"]) {
+      const html = renderPage(buildTemplate(parseTemplateSlug(`saas-landing--${pack}--product`)!));
+      const drawn = /<div class="screen sc"[\s\S]*?<div class="sc-body">([\s\S]*?)<\/section>/.exec(html);
+      expect(drawn, pack).not.toBeNull();
+      expect(html, pack).toContain("Sample data");
+      screens.add(drawn![1]);
+    }
+    expect(screens.size).toBe(9);
+    expect(renderPage(buildTemplate(parseTemplateSlug("saas-landing--clinic--product")!))).not.toContain('class="screen');
+    // A project without a template seed never inherits another product's screen.
+    const doc = buildTemplate(parseTemplateSlug("saas-landing--budgeting--product")!);
+    delete doc.brand.seed;
+    expect(renderPage(doc)).not.toContain("Safe to spend");
   });
 
   it("does not put two takes on one brand next to each other when browsing", () => {
@@ -167,6 +202,19 @@ describe("template catalogue", () => {
     expect(plain).not.toContain('<svg class="logo');
     expect(plain).not.toContain('class="logo');
     expect(plain).toContain("<body>");
+  });
+});
+
+describe("library photographs as stand-ins", () => {
+  const picture = (about: string) => standInImages(about)?.hero?.src;
+  it("matches a business by the words that name it", () => {
+    expect(picture("A coffee roaster in Bristol")).toBe("/photos/coffee.webp");
+    expect(picture("Estate agent for period homes")).toBe("/photos/real-estate.webp");
+    expect(picture("Solar panels and home batteries, fitted in a day")).toBe("/photos/energy.webp");
+  });
+  it("shows nothing rather than a wrong picture", () => {
+    // Each of these used to match on a fragment or a hint: homepage, report, contract, "house blend" style words.
+    for (const about of ["Hi-fi speakers for your home and house", "A homepage builder", "Quarterly report templates", "Reruns of old films", "A bank for freelancers"]) expect(picture(about), about).toBeUndefined();
   });
 });
 
