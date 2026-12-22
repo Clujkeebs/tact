@@ -84,6 +84,12 @@ export default async function BriefPage({ params, searchParams }: {
     <section className="space-y-2 border-t border-line pt-5">
       <h2 className="font-heading text-xl">In a connected chat</h2>
       <p>Project ID <code>{id}</code></p>
+      {approved && <details className="rounded-control border border-line px-4">
+        <summary className="min-h-12 cursor-pointer py-3">Continue in another connected client</summary>
+        <p>Ask your current agent to save a Studio handoff for version {version}, revision {approved.revision}. Review the last check, evidence and one next check first. Leave out private data and credentials.</p>
+        <p className="mt-2">Give the returned read arguments to the next client on this account. Check the result again. No permissions transfer. Changes to this project invalidate the receipt.</p>
+        <Link className="inline-block min-h-12 py-3 underline" href="/docs#studio-handoff">See the example and removal steps</Link>
+      </details>}
       <p>{approved ? "Ask the agent to read the current brief with get_project and brief_only set to true. A fresh read is needed after changes."
         : pending ? "Your agent can read the brief once you approve it."
         : "Ask your agent to propose an idea, audience, goal, constraint and proof needed with update_project and brief_proposal. Return here to review it."}</p>
