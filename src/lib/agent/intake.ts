@@ -592,10 +592,12 @@ export function complaintsIn(request: string): string[] {
 export function isLastingPreference(text: string): boolean {
   const said = text.replace(/[‘’]/g, "'").trim();
   if (/\?\s*$/.test(said)) return false;
+  // "The days are wrong. Every report goes by the day in Lisbon" is a rule with a complaint in front of it.
+  const rule = /\b(?:every|each|all)\s+(?!time\b|day\b|of\b)(?:[\w-]+\s+){1,4}?(?:goes?|uses?|must|ha(?:s|ve) to|needs?|should|ends?|starts?)\b/i;
   // A yes to one thing, a remark to the agent or an order for one piece of work is this moment's talk, not a taste.
-  if (/^(?:(?:yes|yep|yeah|ok(?:ay)?|sure|no|cook|go)\b[\s,.!]*)+(?:$|(?:and|cook|yes|push|go|do it)\b)/i.test(said) || /^(?:you see|as you can see|look)\b/i.test(said) || /^(?:make|add|build|create|write|give me|i need|we need) (?:\w+ )?more\b/i.test(said) || /^(?:my|the|our) [\w ]{2,20} (?:don'?t|doesn'?t|do not|does not|can'?t|cannot|won'?t)\b/i.test(said)) return false;
+  if (/^(?:(?:yes|yep|yeah|ok(?:ay)?|sure|no|cook|go)\b[\s,.!]*)+(?:$|(?:and|cook|yes|push|go|do it)\b)/i.test(said) || /^(?:you see|as you can see|look)\b/i.test(said) || /^(?:make|add|build|create|write|give me|i need|we need) (?:\w+ )?more\b/i.test(said) || (/^(?:my|the|our) [\w ]{2,20} (?:don'?t|doesn'?t|do not|does not|can'?t|cannot|won'?t)\b/i.test(said) && !rule.test(said))) return false;
   const complaint = /\b(?:is|are|was|were|keeps?|it'?s|you'?re)\b[^.!?]{0,30}\b(?:not|n't|worse|terrible|awful|broken|hallucinat\w*|useless|bad|wrong|shit)\b|\bnot (?:saving|working|doing|listening)\b|\bgetting worse\b|\bsucks\b/i;
-  return !complaint.test(said) || /\b(always|never|from now on|prefer)\b/i.test(said);
+  return !complaint.test(said) || /\b(always|never|from now on|prefer)\b/i.test(said) || rule.test(said);
 }
 
 export function expertTopic(request: string): string | undefined {

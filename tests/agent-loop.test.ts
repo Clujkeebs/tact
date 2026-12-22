@@ -407,7 +407,7 @@ describe("a week with one agent", () => {
 
   it("words what to tell the user by how the run ended", () => {
     expect(finishes.every((finish) => finish.recorded)).toBe(true);
-    expect(finishes[0].next).toBe("Tell the user what changed and what you verified.");
+    expect(finishes[0].next).toBe("Tell the user what changed and what you verified. If they correct it in this chat, fix it and call finish again with the same run and user_feedback: no new start.");
     expect(finishes[2]).toMatchObject({ outcome: "partial", verified: false });
     expect(finishes[2].next).toContain("Tell the user what is done, what is left and what stopped you.");
     expect(finishes[5].next).toBe("Tell the user what stopped the work and what you tried. Do not call it done.");

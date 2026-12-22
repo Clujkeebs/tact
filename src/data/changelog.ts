@@ -54,6 +54,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       { kind: "improved", text: "Navigation, sign-in, the dashboard, pricing and the demos were rebuilt, for phones too. The first prompt to paste is shorter." },
       { kind: "improved", text: "Voice typing writes Tact as \"tagged\" or \"tack\". Agents are now told so up front, and \"use tagged to fix this\" is read as \"use Tact\"." },
       { kind: "improved", text: "Tact keeps the dates an account connected, finished its first run, reused a lesson and used Tact, so we can see where people get stuck. Dates only. It is listed on the privacy page and removed with the account." },
+      { kind: "improved", text: "One small change is one sitting. A request for one function or one fix, told in a few sentences, gets a three-step plan instead of a six-step mission. Work on a whole app, a list of parts or a system-sized feature still gets the mission. Of the 30 requests in our benchmark, 7 now open one; 25 did before." },
+      { kind: "fixed", text: "A correction made after the work was reported is kept. The agent calls finish again on the same run, the lesson is saved and the run is still counted once. Before, that second call was dropped. A rule that opens with a complaint (\"the days are wrong, every report goes by the day in Lisbon\") is saved too." },
     ],
   },
   {

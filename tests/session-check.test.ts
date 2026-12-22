@@ -216,7 +216,8 @@ describe("a turn does not end with work open", () => {
 
   it("asks for finish when every ask is accounted for and the run was never closed", async () => {
     const store = await fresh();
-    const run = await linked(store, POST);
+    // A mission has steps left even when its one ask waits on the user.
+    const run = await linked(store, "Build a launch page for the new plan and deploy it to staging");
     const mine = (await readAsks(store, "u")).filter((ask) => ask.run === run.run_id);
     await asksTool(store, "u", { updates: [{ id: mine[0].id, state: "waiting", proof: "Approve the launch post draft in docs/launch-post.md before it is posted" }] }, at(1));
     const text = reason(await stop(store, 2));

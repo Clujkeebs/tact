@@ -494,14 +494,27 @@ const PRODUCT_IMPROVE: KindGuide = {
 const ALWAYS_A_JOB = new Set(["build", "redesign", "launch", "marketing", "goal", "brand"]);
 const CHAINED = /\b(?:and|then|also|plus|after that)\b/i;
 const QUICK_UNDER_WORDS = 16;
+/** One function or one fix, told in two or three sentences, is still one sitting. A second thing to do makes it a job. */
+const ONE_CHANGE = new Set(["bugfix", "feature", "refactor", "test", "docs", "improve"]);
+const ONE_CHANGE_WORDS = 45;
+const SECOND_JOB = /(?:\b(?:and|then|also|plus|after that)\s+(?:then\s+|also\s+|please\s+)*|,\s*|[.;]\s+(?:then|also|next)\s+)(?:add|build|create|make|fix|write|update|deploy|test|set up|change|remove|improve|redesign|refactor|document|publish|send|run|check|review|migrate|rename|research|find|launch)\b/i;
+/** Work on everything at once, or a feature the size of a system: never one sitting, however briefly it is asked for. */
+const WIDE = /\b(?:whole|entire|codebase|across (?:the|all|every|my|our)|all (?:the|my|our|of)|every (?:page|file|screen|component|endpoint|route|test|form|view|module)|from scratch|real[- ]?time|offline|dashboard|chat feature|(?:billing|payment|auth\w*|notification|booking|messaging) (?:module|system|flow)|migrat\w+ (?:to|from))\b/i;
+/** Three or more parts in a row: "invite their team, set roles, see an activity log". A list of arguments in brackets is not one. */
+const manyParts = (request: string) => /(?:^|[^,.;:]{4,60}),\s*[^,.;:]{3,45},\s*[^,.;:]{3,}/.test(request.replace(/\([^)]*\)|"[^"]*"|`[^`]*`/g, ""));
+const isOneChange = (request: string, kind: string) =>
+  ONE_CHANGE.has(kind) && wordCount(request) < ONE_CHANGE_WORDS && !SECOND_JOB.test(request) && !WIDE.test(request) && !manyParts(request);
 const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
 /** Outside services a feature has to be wired into. However short the request, that is keys, a callback and a test mode: never one sitting. */
 const WIRED_IN = new Set(["payments", "auth", "database", "email", "storage"]);
 
+/** Long enough to be worth holding the agent to: it is kept as an open ask even when the plan is a short one. */
+const worthTracking = (request: string) => CHAINED.test(request) || wordCount(request) >= QUICK_UNDER_WORDS;
+
 function sizeOf(request: string, kind: string, depth: "auto" | "quick" | "full"): RunSize {
   if (depth === "quick") return "quick";
   if (depth === "full") return "job";
-  if (ALWAYS_A_JOB.has(kind) || CHAINED.test(request) || wordCount(request) >= QUICK_UNDER_WORDS) return "job";
+  if (ALWAYS_A_JOB.has(kind) || (!isOneChange(request, kind) && worthTracking(request))) return "job";
   return kind === "feature" && capabilitiesForGoal(request, kind).some((need) => WIRED_IN.has(need.id)) ? "job" : "quick";
 }
 
@@ -1645,7 +1658,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   // Asks said after the twelfth are not mission steps, and are never dropped: the ledger holds each until it is accounted for.
   const laterAsks = jobList ? contract.dictated?.later ?? [] : [];
   const listed = jobList ? [...jobList, ...laterAsks] : contract.jobs && contract.jobs.length >= 2 ? contract.jobs : undefined;
-  const said = checkIn || contract.continues || resumed ? [] : listed ?? (size === "job" && !looping ? [goal] : []);
+  const said = checkIn || contract.continues || resumed ? [] : listed ?? ((size === "job" || (input.depth !== "quick" && isOneChange(request, kind) && worthTracking(request))) && !looping ? [goal] : []);
   const carried = { ...(contract.continues && !resumed ? { carries: [contract.continues.goal] } : {}), ...(resumed?.run ? { from: resumed.run } : {}) };
   const recorded = tracksAsks
     ? await safely(
@@ -2182,7 +2195,7 @@ export const REPORT_SHAPE =
 /** What to tell the user once the run is recorded. A run that did not finish is never reported as done. */
 function finishNext(outcome: RunOutcome, verified: boolean, unchecked: boolean): string {
   if (outcome === "done") {
-    if (verified) return "Tell the user what changed and what you verified.";
+    if (verified) return "Tell the user what changed and what you verified. If they correct it in this chat, fix it and call finish again with the same run and user_feedback: no new start.";
     return unchecked
       ? "Tell the user what changed and that no check was run. Do not call it verified. Next time pass evidence to finish: the command you ran and what it printed."
       : "Tell the user what changed and which check did not pass. Do not call it verified.";
@@ -2201,6 +2214,59 @@ export async function finishRun(store: Store, userId: string, plan: Plan, rawInp
   const state = decodeRun(input.run);
   // One finish at a time per account: reading the run log, marking the run finished and counting it happen as one step.
   return withAccountLock(userId, () => recordFinish(store, userId, plan, input, state, options));
+}
+
+/** What a finish teaches: problems become lessons, and what the user said becomes a preference. */
+async function learnFrom(
+  store: Store,
+  userId: string,
+  plan: Plan,
+  input: Pick<z.output<typeof FinishInput>, "problems" | "user_feedback" | "feedback_origin">,
+  state: RunState,
+  sourceRun: string | undefined,
+  now: Date,
+  appUrl: string,
+) {
+  const scope = state.p;
+  const learned: Learned[] = [];
+  let lessonsNotKept = false;
+  const repeat_problems: { text: string; seen: number; suggest_rule: string }[] = [];
+  for (const problem of input.problems ?? []) {
+    const lesson = await learnLesson(store, userId, plan, {
+      what: problem.what,
+      cause: problem.cause,
+      fix: problem.fix,
+      scope,
+      now,
+      source: "run",
+      resolved: problem.resolved,
+    });
+    if (lesson.full) lessonsNotKept = true;
+    // A solved problem also goes, scrubbed and without the account, to the lessons every account shares.
+    if (problem.fix) await contributeLesson(store, userId, { text: lesson.text, kind: state.k, now });
+    if (!lesson.id) continue;
+    if (lesson.repeated && !lesson.resolved) {
+      repeat_problems.push({ text: lesson.text, seen: lesson.seen, suggest_rule: ruleFromProblem(problem.what, problem.fix, lesson.text) });
+    } else {
+      learned.push({ type: "lesson", text: lesson.text, id: lesson.id });
+    }
+  }
+
+  let memoryNote = "";
+  for (const feedback of input.feedback_origin && input.feedback_origin !== "typed" ? [] : input.user_feedback ?? []) {
+    // A complaint about this run is not a standing preference: kept, it would be briefed on every later run.
+    if (!isLastingPreference(feedback)) continue;
+    try {
+      const saved = await remember(store, userId, plan, { kind: "preference", text: feedback, scope, source_run: sourceRun }, { source: "user", via: "finish", now, appUrl: appUrl });
+      if (saved.saved && !saved.duplicate && saved.id) learned.push({ type: "preference", text: feedback, id: saved.id });
+      if (!saved.saved) memoryNote = saved.next;
+    } catch (error) {
+      console.warn("[tact] feedback not remembered", error);
+    }
+  }
+  // A lesson that did not fit is said out loud, with the way to make room.
+  if (lessonsNotKept && !memoryNote) memoryNote = memoryFullNote(plan, MEMORY_LIMITS[plan], appUrl);
+  return { learned, repeat_problems, memoryNote };
 }
 
 async function recordFinish(
@@ -2236,13 +2302,25 @@ async function recordFinish(
       const sent = input.asks.map((entry) => ({ ...(entry.id ? { id: entry.id } : {}), ...(entry.n ? { n: entry.n } : {}), state: entry.state, ...(entry.proof ? { proof: entry.proof } : {}) }));
       await safely(() => settleAsks(store, userId, { project: scope, run: state.id, updates: sent }, now), { settled: [], refused: [] });
     }
+    // The user can correct work after it was reported. That is the lesson worth most, so it is kept even though the run is closed.
+    let late: Awaited<ReturnType<typeof learnFrom>> | undefined;
+    if (!iteration && !artifact && !state.id.startsWith(SNAPSHOT_PREFIX) && (input.problems?.length || input.user_feedback?.length)) {
+      // Only a solved problem teaches anything here, and the same finish sent twice must not count it as having happened again.
+      const kept = (await safely(() => readMemories(store, userId), [])).filter((memory) => memory.kind === "lesson").map((memory) => memory.text.toLowerCase());
+      const problems = input.problems?.filter((problem) => problem.fix && !kept.some((text) => text.includes(problem.what.toLowerCase().replace(/[.\s]+$/, ""))));
+      late = await learnFrom(store, userId, plan, { ...input, problems }, state, known.id, now, options.appUrl);
+    }
     return {
       recorded: false as const,
       already: true as const,
       run_id: state.id,
       outcome: known.outcome ?? input.outcome,
+      ...(late && late.learned.length + late.repeat_problems.length > 0 ? { learned: late.learned, repeat_problems: late.repeat_problems } : {}),
       record: runRecord(runs),
-      next: "This run was already recorded. Nothing was counted twice.",
+      next:
+        late && late.learned.length + late.repeat_problems.length > 0
+          ? `Saved for the next task like this one. The run stays recorded once.${late.memoryNote ? ` ${late.memoryNote}` : ""}`
+          : "This run was already recorded. Nothing was counted twice.",
     };
   }
 
@@ -2423,44 +2501,7 @@ async function recordFinish(
   const recount = !again || verified;
   const toolsCounted = toolsUsed.length > 0 && recount ? await recordToolUse(store, userId, state.c, toolsUsed, verified, now, { goal: state.g, kind: state.k, scope: state.p }) : [];
 
-  const learned: Learned[] = [];
-  let lessonsNotKept = false;
-  const repeat_problems: { text: string; seen: number; suggest_rule: string }[] = [];
-  for (const problem of input.problems ?? []) {
-    const lesson = await learnLesson(store, userId, plan, {
-      what: problem.what,
-      cause: problem.cause,
-      fix: problem.fix,
-      scope,
-      now,
-      source: "run",
-      resolved: problem.resolved,
-    });
-    if (lesson.full) lessonsNotKept = true;
-    // A solved problem also goes, scrubbed and without the account, to the lessons every account shares.
-    if (problem.fix) await contributeLesson(store, userId, { text: lesson.text, kind: state.k, now });
-    if (!lesson.id) continue;
-    if (lesson.repeated && !lesson.resolved) {
-      repeat_problems.push({ text: lesson.text, seen: lesson.seen, suggest_rule: ruleFromProblem(problem.what, problem.fix, lesson.text) });
-    } else {
-      learned.push({ type: "lesson", text: lesson.text, id: lesson.id });
-    }
-  }
-
-  let memoryNote = "";
-  for (const feedback of input.feedback_origin && input.feedback_origin !== "typed" ? [] : input.user_feedback ?? []) {
-    // A complaint about this run is not a standing preference: kept, it would be briefed on every later run.
-    if (!isLastingPreference(feedback)) continue;
-    try {
-      const saved = await remember(store, userId, plan, { kind: "preference", text: feedback, scope, source_run: known?.id }, { source: "user", via: "finish", now, appUrl: options.appUrl });
-      if (saved.saved && !saved.duplicate && saved.id) learned.push({ type: "preference", text: feedback, id: saved.id });
-      if (!saved.saved) memoryNote = saved.next;
-    } catch (error) {
-      console.warn("[tact] feedback not remembered", error);
-    }
-  }
-  // A lesson that did not fit is said out loud, with the way to make room.
-  if (lessonsNotKept && !memoryNote) memoryNote = memoryFullNote(plan, MEMORY_LIMITS[plan], options.appUrl);
+  const { learned, repeat_problems, memoryNote } = await learnFrom(store, userId, plan, input, state, known?.id, now, options.appUrl);
 
   // What worked on a verified run is a skill in the making, unless the run was already following one of the user's.
   const worked = (input.worked ?? []).filter((item) => item.length >= 3);

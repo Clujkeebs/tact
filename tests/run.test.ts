@@ -247,7 +247,8 @@ describe("start", () => {
     expect(await size({ request: "fix the typo in the footer" })).toBe("quick");
     expect(await size({ request: "fix the typo in the footer", depth: "full" })).toBe("job");
     expect(await size({ request: "fix the login bug and then add a regression test for it" })).toBe("job");
-    expect(await size({ request: "fix the bug where the settings form loses the saved value after a reload when the user is on the second tab" })).toBe("job");
+    expect(await size({ request: "fix the bug where the settings form loses the saved value after a reload when the user is on the second tab" })).toBe("quick");
+    expect(await size({ request: "fix the bug where the settings form loses the saved value after a reload, write a test for it, and update the changelog" })).toBe("job");
 
     const overridden = await startRun(s, "u1", "pro", { request: "tidy the date helpers", kind: "refactor" }, options);
     expect(overridden.understood.kind).toBe("refactor");
@@ -513,7 +514,7 @@ describe("finish", () => {
       tools: { counted: [] },
       record: { runs: 1, done: 1, partial: 0, failed: 0, done_rate: 1 },
       memory: { count: 0, limit: 300 },
-      next: "Tell the user what changed and what you verified.",
+      next: "Tell the user what changed and what you verified. If they correct it in this chat, fix it and call finish again with the same run and user_feedback: no new start.",
     });
     expect((await readAccountSkillStats(s, "u1"))["debug.cause-first"]).toEqual({ wins: 1, losses: 0 });
     expect((await readSkillStats(s))["debug.cause-first"]).toEqual({ wins: 1, losses: 0 });
@@ -787,7 +788,7 @@ describe("finish", () => {
 
     expect(done.skill_draft).toEqual({ title: "Cut the 2.4 release of the billing API", when: request, steps: worked, check: "gh release view v2.4: published", scope: "billing-api", tools: ["GitHub"] });
     expect(done.skill_saved).toBeUndefined();
-    expect(done.next).toBe("Tell the user what changed and what you verified. This went well: call save_skill with skill_draft so it is reused.");
+    expect(done.next).toBe("Tell the user what changed and what you verified. If they correct it in this chat, fix it and call finish again with the same run and user_feedback: no new start. This went well: call save_skill with skill_draft so it is reused.");
     expect(await listUserSkills(s, "u1")).toEqual([]);
 
     // The draft is exactly what save_skill takes.
@@ -823,7 +824,7 @@ describe("finish", () => {
     expect(done.skill_saved).toMatchObject({ saved: true, id: "my.cut-the-2-4-release-of-the-billing-api", count: 1, limit: 100 });
     expect(done.skill_draft).toBeUndefined();
     expect(done.learned).toEqual([{ type: "skill", text: "Cut the 2.4 release of the billing API", id: "my.cut-the-2-4-release-of-the-billing-api" }]);
-    expect(done.next).toBe("Tell the user what changed and what you verified.");
+    expect(done.next).toBe("Tell the user what changed and what you verified. If they correct it in this chat, fix it and call finish again with the same run and user_feedback: no new start.");
 
     const next = await startRun(s, "u1", "pro", { request: "cut the 2.5 release of the billing API" }, options);
     expect(next.use.skills[0]).toMatchObject({ id: "my.cut-the-2-4-release-of-the-billing-api", source: "yours", steps: worked });
