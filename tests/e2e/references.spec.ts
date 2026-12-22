@@ -296,7 +296,7 @@ test("product picks open the official site separately from a stable study", asyn
     const first = await order();
     await expect(cards.locator("svg,iframe")).toHaveCount(0);
     await expect(cards.locator("img")).toHaveCount(4);
-    await expect.poll(() => cards.locator("img").evaluateAll(images => images.every(img => img.naturalWidth === 1300 && img.naturalHeight === 900))).toBe(true);
+    await expect.poll(() => cards.locator("img").evaluateAll(images => images.every(img => img instanceof HTMLImageElement && img.naturalWidth === 1300 && img.naturalHeight === 900))).toBe(true);
     await page.getByRole("button",{name:"Shuffle"}).click();
     await expect(page).toHaveURL(/seed=/);
     expect(await order()).not.toEqual(first);
