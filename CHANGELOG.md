@@ -26,6 +26,9 @@ Say several things in one long message and Tact numbers each ask, keeps it on th
 - What waits on you is shown as a turn ends in Claude Code, and keeps coming back until it is done or you say to stop asking.
 - After Claude Code compacts a conversation, the plugin hands the session its open asks, its run value and the step its mission is on, so nothing you said is lost. The hooks send ids, task kinds and the same request text start was just given, which Tact turns into a fingerprint and does not store from the hook. The privacy page lists what is kept.
 - A benchmark: 20 coding tasks with nothing, with Claude Code's own memory and with Tact, 240 runs in all. Tact repeated 0 of 27 corrected mistakes and cost 80% more than using nothing. The losses, the tasks and every result are at /benchmark.
+- audit_seo grades a page for search, answer engines and AI citations, and make_seo_files writes robots.txt, sitemap.xml, llms.txt, head tags and JSON-LD from your real facts.
+- plan_post gives your agent a brief to write a blog post from, and grade_post marks the draft line by line: unsourced numbers, stock phrases and a missing answer.
+- plan_site lists the pages a site needs and a setup checklist from the domain to the month after launch, with what only the owner can do.
 - Agents keep on at you until you act. When something needs your approval, sign-in or payment, every reply ends with one line saying so, in later chats too, until you do it. Answer in your own words: done, later or stop. waiting_on_user lists and changes what is waiting.
 
 ### Improved
@@ -43,6 +46,7 @@ Say several things in one long message and Tact numbers each ask, keeps it on th
 - audit_page runs 53 checks instead of 34. The new ones look for the habits of generated pages: a label above every heading, the same card grid again and again, decorative gradients, numbers and quotes nobody can check, and low contrast. A test page built from those habits went from 100 to 52, and an honest restaurant page from 76 to 99. Missing testimonials no longer cost points, so nothing pushes an agent to invent one.
 - Pages in Studio are drawn around the business. A restaurant opens on its menu and a studio on its timetable, checkout and dashboard are real layouts, and the invented activity tables and stock charts are gone. Saved projects keep your words and pick up the new layout.
 - design_logo starts from the trade: a drawing of it, the initial cut from the wordmark's own typeface, and the name alone. make_creatives composes each size on its own and never cuts your headline: a size it cannot fit is listed instead.
+- llms.txt lists its pages as links under sections, the way the format asks.
 - One small change is one sitting. A request for one function or one fix, told in a few sentences, gets a three-step plan instead of a six-step mission. Work on a whole app, a list of parts or a system-sized feature still gets the mission. Of the 30 requests in our benchmark, 7 now open one; 25 did before.
 
 ### Fixed

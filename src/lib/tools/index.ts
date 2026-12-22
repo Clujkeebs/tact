@@ -2,6 +2,10 @@ import { z } from "zod";
 import { CACHE_TTL_SECONDS } from "../env";
 import type { Plan } from "../types";
 import { auditPage } from "./audit-page";
+import { auditSeo, AUDIT_SEO_DESCRIPTION, AUDIT_SEO_EXAMPLE, AUDIT_SEO_TITLE, AuditSeoInput, AuditSeoOutput, AuditSeoShape } from "./audit-seo";
+import { gradePost, GRADE_POST_DESCRIPTION, GRADE_POST_EXAMPLE, GRADE_POST_TITLE, GradePostInput, GradePostOutput, GradePostShape, planPost, PLAN_POST_DESCRIPTION, PLAN_POST_EXAMPLE, PLAN_POST_TITLE, PlanPostInput, PlanPostOutput, PlanPostShape } from "./blog";
+import { planSite, PLAN_SITE_DESCRIPTION, PLAN_SITE_EXAMPLE, PLAN_SITE_TITLE, PlanSiteInput, PlanSiteOutput, PlanSiteShape } from "./plan-site";
+import { makeSeoFiles, MAKE_SEO_FILES_DESCRIPTION, MAKE_SEO_FILES_EXAMPLE, MAKE_SEO_FILES_TITLE, MakeSeoFilesInput, MakeSeoFilesOutput, MakeSeoFilesShape } from "./seo-files";
 import { chooseImages } from "./choose-images";
 import { designCli } from "./design-cli";
 import { mapCode, MapCodeInput, MapCodeOutput, MapCodeShape } from "./map-code";
@@ -66,6 +70,11 @@ export const TOOL_NAMES = [
   "make_creatives",
   "design_cli",
   "map_code",
+  "plan_site",
+  "audit_seo",
+  "make_seo_files",
+  "plan_post",
+  "grade_post",
 ] as const;
 
 export type ToolName = (typeof TOOL_NAMES)[number];
@@ -124,6 +133,81 @@ export function isToolName(value: string): value is ToolName {
 }
 
 export const TOOLS: Record<ToolName, ToolDefinition> = {
+  plan_site: {
+    name: "plan_site",
+    title: PLAN_SITE_TITLE,
+    description: PLAN_SITE_DESCRIPTION,
+    inputSchema: PlanSiteInput,
+    inputShape: PlanSiteShape,
+    outputSchema: PlanSiteOutput,
+    cacheTtlSeconds: CACHE_TTL_SECONDS.plan_site,
+    engine: "deterministic",
+    examples: [PLAN_SITE_EXAMPLE],
+    planGate: { unlimitedFor: [] },
+    rateCost: 1,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (input) => ({ output: planSite(PlanSiteInput.parse(input)), tokensIn: 0, tokensOut: 0, model: null }),
+  },
+  audit_seo: {
+    name: "audit_seo",
+    title: AUDIT_SEO_TITLE,
+    description: AUDIT_SEO_DESCRIPTION,
+    inputSchema: AuditSeoInput,
+    inputShape: AuditSeoShape,
+    outputSchema: AuditSeoOutput,
+    cacheTtlSeconds: CACHE_TTL_SECONDS.audit_seo,
+    engine: "deterministic",
+    examples: [AUDIT_SEO_EXAMPLE],
+    planGate: { unlimitedFor: [] },
+    rateCost: 1,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    run: async (input) => ({ output: await auditSeo(AuditSeoInput.parse(input)), tokensIn: 0, tokensOut: 0, model: null }),
+  },
+  make_seo_files: {
+    name: "make_seo_files",
+    title: MAKE_SEO_FILES_TITLE,
+    description: MAKE_SEO_FILES_DESCRIPTION,
+    inputSchema: MakeSeoFilesInput,
+    inputShape: MakeSeoFilesShape,
+    outputSchema: MakeSeoFilesOutput,
+    cacheTtlSeconds: CACHE_TTL_SECONDS.make_seo_files,
+    engine: "deterministic",
+    examples: [MAKE_SEO_FILES_EXAMPLE],
+    planGate: { unlimitedFor: [] },
+    rateCost: 1,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (input) => ({ output: makeSeoFiles(MakeSeoFilesInput.parse(input)), tokensIn: 0, tokensOut: 0, model: null }),
+  },
+  plan_post: {
+    name: "plan_post",
+    title: PLAN_POST_TITLE,
+    description: PLAN_POST_DESCRIPTION,
+    inputSchema: PlanPostInput,
+    inputShape: PlanPostShape,
+    outputSchema: PlanPostOutput,
+    cacheTtlSeconds: CACHE_TTL_SECONDS.plan_post,
+    engine: "deterministic",
+    examples: [PLAN_POST_EXAMPLE],
+    planGate: { unlimitedFor: [] },
+    rateCost: 1,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (input) => ({ output: planPost(PlanPostInput.parse(input)), tokensIn: 0, tokensOut: 0, model: null }),
+  },
+  grade_post: {
+    name: "grade_post",
+    title: GRADE_POST_TITLE,
+    description: GRADE_POST_DESCRIPTION,
+    inputSchema: GradePostInput,
+    inputShape: GradePostShape,
+    outputSchema: GradePostOutput,
+    cacheTtlSeconds: CACHE_TTL_SECONDS.grade_post,
+    engine: "deterministic",
+    examples: [GRADE_POST_EXAMPLE],
+    planGate: { unlimitedFor: [] },
+    rateCost: 1,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (input) => ({ output: gradePost(GradePostInput.parse(input)), tokensIn: 0, tokensOut: 0, model: null }),
+  },
   pick_fonts: {
     name: "pick_fonts",
     title: "Pick Google Fonts pairings",

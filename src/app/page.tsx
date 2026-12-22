@@ -65,6 +65,7 @@ const GOALS = {
   resume: "Pick up where the last chat stopped",
   skill: "Do the job a proven way",
   design: "Ship pages and a brand that look designed",
+  found: "Get found, and publish posts worth reading",
   studio: "Watch a page being built",
 } as const;
 type Goal = keyof typeof GOALS;
@@ -87,6 +88,10 @@ const FILED: Partial<Record<AnyTool, Goal>> = {
   find_mcp_servers: "skill",
   check_sources: "skill",
   tact_guide: "skill",
+  audit_seo: "found",
+  make_seo_files: "found",
+  plan_post: "found",
+  grade_post: "found",
   create_project: "studio",
   remix_site: "studio",
   list_projects: "studio",

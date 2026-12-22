@@ -50,7 +50,7 @@ import { GATE_MIN_GRADE, MISSION_JOBS_MAX, MISSION_KINDS, PROOF_MIN_LENGTH, clas
 import { markJourney } from "./journey";
 import { activeMissions, closeMissionOfRun, dropMission, missionCommand, pickMission, rebindMission, trackMission, type MissionCommand } from "./slash";
 import { SPOKEN_MAX_CHARS, dictatedPrompt, leftOutOfPrompt, repairSpeech, spokenPrompt } from "./dictation";
-import { followUp, hearOwner, type OwnerAnswer, type Remind } from "./owner-sync";
+import { followUp, hearOwner, quietAsks, type Heard, type OwnerAnswer, type Remind } from "./owner-sync";
 import { asksOfRun, openAsks, openView, readAsks, recordAsks, settleAsks, startView, unaccounted, type AsksView } from "./asks";
 import { PROOF_HOW, proofProblem } from "./proof";
 import { fitsFor } from "./guide";
@@ -1429,7 +1429,12 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     input = { ...input, request: view.goal, kind: view.kind, project: saved.project, depth: "full" };
   }
   // What the speaker corrected while talking is applied to everything read from here on; intake reads the words as said so it can report the correction.
-  const asSaid = input.request;
+  // An answer to what waits on the user is taken out first: "I approved the email. Build a landing page" is one new job, not a loop.
+  const followsUp = !options.iteration && !options.snapshot && !resumed;
+  const heard: Heard = followsUp
+    ? await safely(() => withAccountLock(userId, () => hearOwner(store, userId, input.project, input.request, now)), { answered: [], onlyAnswer: false })
+    : { answered: [], onlyAnswer: false };
+  const asSaid = heard.rest && heard.rest.trim().length >= 3 ? heard.rest : input.request;
   const request = repairSpeech(asSaid).text;
   if (options.iteration) {
     const brief = await iterationBrief(store, userId, input, options, now);
@@ -1667,12 +1672,6 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const listed = jobList ? [...jobList, ...laterAsks] : contract.jobs && contract.jobs.length >= 2 ? contract.jobs : undefined;
   const said = checkIn || contract.continues || resumed ? [] : listed ?? ((size === "job" || (input.depth !== "quick" && isOneChange(request, kind) && worthTracking(request))) && !looping ? [goal] : []);
   const carried = { ...(contract.continues && !resumed ? { carries: [contract.continues.goal] } : {}), ...(resumed?.run ? { from: resumed.run } : {}) };
-  // What waits on the user is said again in every reply, a quick question's too, until they do it or say stop.
-  const followsUp = !options.iteration && !options.snapshot;
-  const heard = followsUp
-    ? await safely(() => withAccountLock(userId, () => hearOwner(store, userId, scope, request, now)), { answered: [], onlyAnswer: false })
-    : { answered: [], onlyAnswer: false };
-  const answered: OwnerAnswer[] = heard.answered;
   const recorded = tracksAsks
     ? await safely(
         () =>
@@ -1685,11 +1684,13 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
         null,
       )
     : null;
-  const remind = followsUp ? await safely(() => withAccountLock(userId, () => followUp(store, userId, scope, now, { run: id, everywhere: Boolean(checkIn) || scope === "global" })), undefined) : undefined;
-  let asks = recorded ? startView(recorded, now) : null;
+  // What waits on the user is said again in every reply, a quick question's too, until they do it or say stop.
+  const remind = options.iteration || options.snapshot ? undefined : (await safely(() => withAccountLock(userId, () => followUp(store, userId, scope, now, { run: id })), undefined))?.remind;
+  const quiet = await safely(() => quietAsks(store, userId, now), () => false);
+  let asks = recorded ? startView({ ...recorded, earlier: recorded.earlier.filter((ask) => !quiet(ask)) }, now) : null;
   // A check-in with no project named looks across every project.
   if (tracksAsks && checkIn && scope === "global") {
-    const everywhere = await safely(() => openAsks(store, userId), []);
+    const everywhere = await safely(() => openAsks(store, userId), []).then((list) => list.filter((ask) => !quiet(ask)));
     if (everywhere.length > 0) {
       const { counts: _counts, ...view } = openView(everywhere, now, true);
       void _counts;
@@ -1888,7 +1889,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     ...(guard.length > 0 ? { guard } : {}),
     ...(gathering ? { gather: { ask: gather.ask } } : {}),
     ...(asks ? { asks } : {}),
-    ...(answered.length > 0 ? { answered } : {}),
+    ...(heard.answered.length > 0 ? { answered: heard.answered } : {}),
     ...(remind ? { remind } : {}),
     done_when: jobList
       ? [`Every one of the ${jobList.length} jobs under contract.jobs is done and its check was run.`, "Anything blocked names exactly what the user must do, asked once.", "The report lists every job once with its proof."]
@@ -2577,7 +2578,11 @@ async function recordFinish(
   if (ledger && input.outcome === "done" && mine.length === 1 && mine[0].state === "open" && !spokenFor) {
     await safely(() => settleAsks(store, userId, { project: scope, run: state.id, trusted: true, updates: [{ id: mine[0].id, state: "done", proof: input.evidence?.proof ?? input.summary }] }, now), { settled: [], refused: [] });
   }
-  const stillOpen = ledger ? await safely(() => openAsks(store, userId, scope), []) : [];
+  // Already inside the account lock: see finishRun.
+  const follow = ledger ? await safely(() => followUp(store, userId, scope, now, { run: state.id }), undefined) : undefined;
+  const remind = follow?.remind;
+  const quiet = await safely(() => quietAsks(store, userId, now), () => false);
+  const stillOpen = ledger ? (await safely(() => openAsks(store, userId, scope), [])).filter((ask) => !quiet(ask)) : [];
   const ownOpen = stillOpen.filter((ask) => ask.run === state.id && ask.state === "open").length;
   // Done with nothing of it left open: its mission is over too, so a later "/mission" does not start the same job again.
   if (ledger && input.outcome === "done" && ownOpen === 0) await safely(() => closeMissionOfRun(store, userId, state.id, now), false);
@@ -2593,8 +2598,6 @@ async function recordFinish(
           ...(openNow.more ? { more: openNow.more } : {}),
         }
       : undefined;
-  // Already inside the account lock: see finishRun.
-  const remind = ledger ? await safely(() => followUp(store, userId, scope, now, { run: state.id }), undefined) : undefined;
   return {
     recorded: true as const,
     ...(asksReply ? { asks: asksReply } : {}),
@@ -2640,6 +2643,8 @@ async function recordFinish(
         ? `${plural(owed, "earlier ask")} from this user ${owed === 1 ? "is" : "are"} still open here (asks.still_open): that is work owed, so start on the next one now instead of listing it.`
         : "",
       remind ? `End your reply with this line, as it is: "${remind.say}"` : "",
+      // A note no reminder can hold (a link with a long id looks like a key) is still said, in plain words.
+      follow?.unkept ? `${plural(follow.unkept, "ask")} ${follow.unkept === 1 ? "waits" : "wait"} on the user (asks.waiting_on_user): tell them exactly what to do, one line each.` : "",
       skill_draft ? "This went well: call save_skill with skill_draft so it is reused." : "",
     ]
       .filter(Boolean)

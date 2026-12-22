@@ -26,6 +26,11 @@ describe("llms.txt generation", () => {
     for (const tool of TOOL_LIST) expect(text).toContain("**" + tool.name + "**");
   });
 
+  it("lists its pages as links under sections, the way the llms.txt format asks", () => {
+    expect(text.match(/^## /gm)!.length).toBeGreaterThan(1);
+    expect(text.match(/^- \[[^\]]+\]\(https:\/\/tact\.example\/[^)]+\): /gm)!.length).toBeGreaterThan(6);
+  });
+
   it("points at REST, MCP, OpenAPI, docs and pricing on the deployment origin", () => {
     expect(text).toContain(`${ORIGIN}/api/v1`);
     expect(text).toContain(`${ORIGIN}/api/mcp`);

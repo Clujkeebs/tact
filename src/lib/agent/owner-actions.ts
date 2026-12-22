@@ -83,6 +83,17 @@ export interface OwnerAction {
   /** The person's words that closed it. */
   closed_by?: string;
   source: "agent" | "mission" | "finish";
+  /** Ids of the asks on the ledger that wait for this. The link is the id, never the wording: a note is reworded and tidied. */
+  asks?: string[];
+}
+
+/** An ask on the ledger that waits on the person. */
+export interface WaitingAsk {
+  id: string;
+  what: string;
+  why?: string;
+  /** When the ask last changed state. A later change than the person's "done" means it did not take. */
+  changed_at: string;
 }
 
 /** One thing to store: what the person must do, what it blocks, and the single step. */
@@ -123,6 +134,8 @@ export interface OwnerReply {
   stop: string[];
   stop_all: boolean;
   said: string;
+  /** What is left of the message without the answers, when it also carries other text. */
+  rest?: string;
 }
 
 export interface WaitingOnUserResult {
@@ -605,6 +618,45 @@ export async function addOwnerActions(
   return outcome.items.map((item) => ({ ...item }));
 }
 
+/** Every item, closed and snoozed ones too. It only reads. */
+export async function allOwnerActions(store: Store, userId: string, now: Date): Promise<OwnerAction[]> {
+  return read(store, userId, now);
+}
+
+/**
+ * Bring a project's items in line with its asks that wait on the person. An item whose asks all moved on is taken
+ * off, not closed as the person's "done". A reworded ask keeps its item and its count. Returns the ids of the asks
+ * that could not be kept (they looked like a credential, or the list is full), so the caller can say them another way.
+ */
+export async function syncOwnerActions(store: Store, userId: string, projectName: string, waiting: WaitingAsk[], options: { run?: string; now: Date }): Promise<string[]> {
+  const project = scopeOf(projectName);
+  const { now } = options;
+  const list = await read(store, userId, now);
+  const before = JSON.stringify(list);
+  const unkept: string[] = [];
+  for (const item of list.filter((entry) => entry.project === project && isLive(entry) && entry.asks)) {
+    item.asks = item.asks?.filter((id) => waiting.some((ask) => ask.id === id));
+    if (item.asks?.length === 0) list.splice(list.indexOf(item), 1);
+  }
+  for (const ask of waiting) {
+    const mine = list.filter((item) => item.asks?.includes(ask.id));
+    const live = mine.find(isLive);
+    const what = tidy(ask.what, WHAT_MAX);
+    if (live) {
+      if (live.what !== what && live.asks?.length === 1 && what.length >= 3 && ![what, tidy(ask.why, DETAIL_MAX)].some(looksLikeCredential)) live.what = what;
+      continue;
+    }
+    // The person answered after the ask last moved: their answer stands. Marked waiting again since, it did not take.
+    if (mine.some((item) => Date.parse(item.updated_at) >= Date.parse(ask.changed_at))) continue;
+    const outcome = addTo(list, userId, project, [{ what: ask.what, ...(ask.why ? { why: ask.why } : {}) }], { source: "finish", run: options.run, now, direct: true });
+    const item = outcome.items[0];
+    if (item) item.asks = [...new Set([...(item.asks ?? []), ask.id])];
+    else if (!list.some((entry) => entry.project === project && entry.state === "stopped" && sameAsk(entry.what, what))) unkept.push(ask.id);
+  }
+  if (JSON.stringify(list) !== before) await write(store, userId, list);
+  return unkept;
+}
+
 /**
  * What is waiting on the person at `now`: open items, and snoozed ones whose time has passed. This project's
  * come first, then other projects', oldest first. It only reads, so it needs no lock.
@@ -692,9 +744,9 @@ function remind(list: OwnerAction[], project: string | undefined, now: Date): { 
  * been asked, and `rule` tells the agent how to use it. It counts a reminder for every item in `items`, at most
  * once in 10 minutes each, so the caller holds the account lock.
  */
-export async function remindOwner(store: Store, userId: string, project: string | undefined, now: Date): Promise<OwnerReminder | null> {
+export async function remindOwner(store: Store, userId: string, project: string | undefined, now: Date, within: (item: OwnerAction) => boolean = () => true): Promise<OwnerReminder | null> {
   const list = await read(store, userId, now);
-  const result = remind(list, project, now);
+  const result = remind(list.filter(within), project, now);
   if (result?.counted) await write(store, userId, list);
   return result?.reminder ?? null;
 }
@@ -706,6 +758,8 @@ export async function remindOwner(store: Store, userId: string, project: string 
 interface Clause {
   /** The clause as the person wrote it. */
   raw: string;
+  /** "The email was approved but the app says pending": a state someone disputes in the next breath reports a bug. */
+  disputed?: boolean;
   tokens: string[];
   question: boolean;
   /** Inside a sentence that opened with a story or a condition: "As a customer, I paid the invoice". */
@@ -769,6 +823,8 @@ const WHEN = wordSet(
 /** Verbs whose past form is the base form. They count as past only after "I" or a form of "is". */
 const SAME_FORM = wordSet("set reset put read cut");
 const ONE_THING = wordSet("it that this");
+/** Words that rename an ask without making it another one: "I approved the email draft". */
+const SAME_THING = wordSet("draft version copy final whole thing stuff bit");
 const EVERY_THING = wordSet("them all everything those these");
 
 /** "Done", "it's done", "did it", "I've done that", "I got it done". Not "I'm done", which is as often about the day as about the ask. */
@@ -782,13 +838,15 @@ const BARE_STOP = /^stop(?: (?:it|that|this))?$/;
  * before every edit" are left alone.
  */
 const STOP_FRAMES = [
+  // The first three can only be about reminders. The rest are said about the work as often: "shut up and fix the build".
+  /^(?:no more|enough|enough of the|enough with the|stop the|stop with the) (?:reminders?|nagging|nags)(?: (?:about|for) (.+))?$/,
   /^(?:stop|quit) (?:reminding|nagging|bugging|bothering|pestering|hounding|pinging) (?:me|us)(?: (?:about|to|for|of) (.+))?$/,
   /^(?:dont|do not|never) (?:remind|nag|bug|bother|ping) (?:me|us)(?: (?:about|to|for|of) (.+))?$/,
   /^(?:shut up|leave me alone)(?: (?:about|with) (.+))?$/,
   /^(?:stop|quit) (?:asking|telling|nagging|reminding)(?: (?:me|us))?(?: (?:about|to|for) (.+))?$/,
   /^(?:dont|do not) ask (?:me|us)(?: (?:about|to|for) (.+))?$/,
-  /^(?:no more|enough|enough of the|enough with the|stop the|stop with the) (?:reminders?|nagging|nags)(?: (?:about|for) (.+))?$/,
 ];
+const ABOUT_REMINDERS = 3;
 /** A refusal. It names one thing: "I'm not doing that", "I won't pay the invoice". */
 const REFUSE_FRAMES = [
   /^(?:(?:im|i am|were|we are) )?not (?:doing|going to do|gonna do|going to|gonna) (.+)$/,
@@ -888,7 +946,8 @@ function clausesOf(request: string): Clause[] {
       if (/^[.!?;]/.test(parts[index - 1] ?? "")) framed = false;
       const first = opening(tokens).words[0];
       subject = SUBJECT.has(first) ? first : joined ? subject : "";
-      clauses.push({ raw, tokens, question, framed });
+      const disputed = /^ but $/.test(parts[index + 1] ?? "") || (parts[index + 1] === "," && /^\s*but\b/i.test(parts[index + 2] ?? ""));
+      clauses.push({ raw, tokens, question, framed, ...(disputed ? { disputed } : {}) });
       framed ||= FRAME.has(first);
     }
   }
@@ -910,7 +969,8 @@ function byVerb(verb: string, object: string[], targets: Target[], lead: boolean
   let best: string[] = [];
   let top = 0;
   for (const candidate of candidates) {
-    if (stems.some((word) => isNumber(word) && !candidate.stems.has(word))) continue;
+    // Every word has to be the item's: "I approved the email from legal" is about another email.
+    if (stems.some((word) => !candidate.stems.has(word) && !SAME_THING.has(word))) continue;
     const score = stems.filter((word) => candidate.stems.has(word)).length;
     if (score > top) [top, best] = [score, [candidate.id]];
     else if (score === top && score > 0) best.push(candidate.id);
@@ -964,7 +1024,7 @@ function byTopic(topic: string[], targets: Target[]): string[] {
  * of a message, "it's paid", "invoice paid" and "sent". A clause with a negation, a plan or a condition never
  * closes ("not done yet", "send it when done", "to be approved").
  */
-function doneIds(tokens: string[], targets: Target[], lead: boolean): string[] {
+function doneIds(tokens: string[], targets: Target[], lead: boolean, disputed = false): string[] {
   if (tokens.some((token) => NEGATION.has(token) || HEDGE.has(token))) return [];
   const words = dropWhen(dropTrail(tokens));
   if (BARE_DONE.test(words.join(" "))) return lead ? onlyOne(targets) : [];
@@ -975,6 +1035,7 @@ function doneIds(tokens: string[], targets: Target[], lead: boolean): string[] {
     const said = verb !== undefined && (isPast(verb) || SAME_FORM.has(verb) || PERFORMATIVE.has(stem(verb)));
     if (said) return byAct(verb, words.slice(at + 1), targets, lead);
   }
+  if (disputed) return [];
   const last = words.length - 1;
   if (last >= 1 && (isPast(words[last]) || SAME_FORM.has(words[last]))) {
     let link = last - 1;
@@ -1094,11 +1155,17 @@ function stopTargets(words: string[], targets: Target[], place: Place): Pointed 
     const offered = place.alone && targets.length === 1 && targets[0].asked >= OFFERS_CHOICES;
     return offered ? { ids: [targets[0].id], all: false } : null;
   }
-  for (const frame of STOP_FRAMES) {
+  for (const [at, frame] of STOP_FRAMES.entries()) {
     const match = frame.exec(clause);
     if (!match) continue;
-    if (match[1] !== undefined) return pointedAt(match[1], targets, place.lead, false);
-    return place.lead ? { ids: [], all: true } : null;
+    if (match[1] !== undefined) {
+      const pointed = pointedAt(match[1], targets, place.lead, false);
+      // "Quit asking for approval" shares only the verb with "Approve the launch email". It is about every question.
+      const stems = objectStems(match[1].split(" "));
+      const onlyVerb = at >= ABOUT_REMINDERS && !place.alone && pointed?.ids.some((id) => stems.every((word) => word === targets.find((target) => target.id === id)?.head));
+      return onlyVerb ? null : pointed;
+    }
+    return (at < ABOUT_REMINDERS ? place.lead : place.alone) ? { ids: [], all: true } : null;
   }
   for (const frame of REFUSE_FRAMES) {
     const match = frame.exec(clause);
@@ -1133,7 +1200,7 @@ function readClause(clause: Clause, targets: Target[], place: Place): Finding | 
   const { words: tokens, request } = opening(clause.tokens);
   // "Done?" asks, it does not tell. "Can you stop reminding me?" is still an order.
   if ((clause.question && !request) || clause.framed) return null;
-  const done = clause.question ? [] : doneIds(tokens, targets, place.lead);
+  const done = clause.question ? [] : doneIds(tokens, targets, place.lead, clause.disputed);
   if (done.length > 0) return { kind: "done", ids: done };
   const wait = takeTime(tokens);
   const words = dropTrail(wait.rest);
@@ -1213,7 +1280,20 @@ export function ownerReply(request: string, open: OwnerAction[]): OwnerReply | n
     stop: order.filter((id) => stop.has(id) && !done.has(id)),
     stop_all: stopAll,
     said: cutText(said.join(". "), SAID_MAX),
+    ...(onlyAnswers ? {} : { rest: withoutAnswers(request, clauses.filter((_, at) => findings[at] !== null)) }),
   };
+}
+
+/** The message without its answers and the joints they leave. Words that cannot be found as they were stay in. */
+function withoutAnswers(request: string, answers: Clause[]): string {
+  let rest = request;
+  for (const { raw } of answers) {
+    const at = rest.indexOf(raw);
+    if (at < 0) continue;
+    const after = rest.slice(at + raw.length).replace(/^[\s.!?;,]+/, "").replace(/^(?:and|but|then|so) /i, "");
+    rest = `${rest.slice(0, at)}${after}`;
+  }
+  return rest.trim() || request;
 }
 
 // ---------------------------------------------------------------------------
@@ -1244,12 +1324,12 @@ const wakeAfter = (now: Date, wait: number) =>
  * snoozed ones and other projects' included. A reply with no words changes nothing: only what the person said
  * closes an item.
  */
-export async function applyOwnerReply(store: Store, userId: string, reply: OwnerReply | null, now: Date): Promise<OwnerChanges> {
+export async function applyOwnerReply(store: Store, userId: string, reply: OwnerReply | null, now: Date, within: (item: OwnerAction) => boolean = () => true): Promise<OwnerChanges> {
   const changed = noChanges();
   if (!reply || cleanText(reply.said) === "") return changed;
   const list = await read(store, userId, now);
   const words = keptWords(reply.said);
-  for (const item of list.filter(isLive)) {
+  for (const item of list.filter((entry) => isLive(entry) && within(entry))) {
     const wait = reply.snooze.find((entry) => entry.id === item.id);
     if (reply.done.includes(item.id)) {
       close(item, "done", words, now);

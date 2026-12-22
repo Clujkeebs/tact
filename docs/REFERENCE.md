@@ -202,6 +202,11 @@ Here `done` means both reviews finished. The second finding triggers a repair. F
 | `choose_images` | Art direction, Unsplash and Pexels search URLs, alt text, generation prompt | Deterministic |
 | `audit_page` | A score from 0 to 100 across six categories, with prioritised fixes | Deterministic |
 | `verify_fix` | Before and after audit diff: score change, resolved, persisting and new findings | Deterministic |
+| `plan_site` | Pages to build, a setup checklist with pass or fail checks, and the owner's part | Deterministic |
+| `audit_seo` | Grade for search, answer engines and AI citations, and what to fix first | Fetches the page, robots.txt and llms.txt when given a URL |
+| `make_seo_files` | robots.txt, sitemap.xml, llms.txt, head tags and JSON-LD from the facts you pass | Deterministic |
+| `plan_post` | A brief for a blog post: format, titles, outline, proof each section needs | Deterministic |
+| `grade_post` | A draft marked line by line, with the first fixes to make | Deterministic |
 | `get_layout_patterns` | Section order for a page type, copy notes, Tailwind markup | Deterministic |
 | `design_page` | One complete page spec: page grid and regions, layout, type scale, WCAG palette, spacing tokens, form and section classes, hero art direction | Deterministic |
 | `design_logo` | A brief for the mark your agent draws, a review of that mark, and the logo files built around it | Deterministic |

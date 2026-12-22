@@ -37,6 +37,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { Store } from "../store/types";
 import { asksOfRun, readAsks, type Ask } from "./asks";
+import { quietAsks } from "./owner-sync";
 import { withAccountLock } from "./lock";
 import { missionView } from "./mission";
 import { listRuns, runTokenOf, type RunEntry } from "./run";
@@ -213,9 +214,10 @@ interface Books {
   missions: ActiveMission[];
 }
 
-async function openBooks(store: Store, userId: string): Promise<Books> {
-  const [runs, ledger, missions] = await Promise.all([listRuns(store, userId, 200), readAsks(store, userId), activeMissions(store, userId)]);
-  return { runs, ledger, missions };
+async function openBooks(store: Store, userId: string, now: Date): Promise<Books> {
+  const [runs, ledger, missions, quiet] = await Promise.all([listRuns(store, userId, 200), readAsks(store, userId), activeMissions(store, userId), quietAsks(store, userId, now)]);
+  // What the user put off or stopped is not shown to them again here.
+  return { runs, ledger: ledger.filter((ask) => !quiet(ask)), missions };
 }
 
 function owedBy(books: Books, id: string): Owed | null {
@@ -393,7 +395,7 @@ function follow(id: string, old: SessionEntry | undefined, note: StartNote, owes
  * start opened no run, and the newest one belongs to another session.
  */
 async function link(store: Store, userId: string, id: string, request: string, now: Date): Promise<void> {
-  const books = await openBooks(store, userId);
+  const books = await openBooks(store, userId, now);
   await withAccountLock(lockKey(userId), async () => {
     const doc = await read(store, userId);
     const age = (note: StartNote) => now.getTime() - Date.parse(note.at);
@@ -485,7 +487,7 @@ async function remind(store: Store, userId: string, session: SessionEntry, owed:
 
 /** May this session end its turn? */
 async function stop(store: Store, userId: string, entry: SessionEntry, input: z.output<typeof SessionCheckInput>, now: Date): Promise<HookAnswer> {
-  const standing = standingOf(await openBooks(store, userId), entry, now);
+  const standing = standingOf(await openBooks(store, userId, now), entry, now);
   if (!standing) return ALLOW;
   const { session, owed } = standing;
   // The session will be woken by work it started: it is paused, not stopping.
@@ -523,7 +525,7 @@ export async function sessionCheck(store: Store, userId: string, rawInput: Sessi
   if (!session) return ALLOW;
   if (input.event === "stop") return stop(store, userId, session, input, now);
   if (input.event === "compact") {
-    const standing = standingOf(await openBooks(store, userId), session, now);
+    const standing = standingOf(await openBooks(store, userId, now), session, now);
     if (!standing || (!hasWork(standing.owed) && standing.owed.waiting.length === 0)) return ALLOW;
     return { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: reloadPacket(standing.owed, standing.before) } };
   }

@@ -54,7 +54,8 @@ import { skillCategories, SKILLS } from "../agent/skills";
 import { SaveSkillInput, deleteUserSkill, getAnySkill, listUserSkills, saveSkill, searchAllSkills } from "../agent/user-skills";
 import { readAccountSkillStats, readSkillStats, recordSkillOutcome } from "../agent/learning";
 import { withAccountLock } from "../agent/lock";
-import { waitingOnUser, WaitingOnUserInput } from "../agent/owner-actions";
+import { WaitingOnUserInput } from "../agent/owner-actions";
+import { waitingOnUserTool } from "../agent/owner-sync";
 import { activeMissions, advanceMission } from "../agent/slash";
 import { AsksToolShape, asksOfRun, asksTool, readAsks, settleAsks, type Ask, type AsksToolInput } from "../agent/asks";
 import { GuideShape, capabilityMap, tactGuide, type GuideInput } from "../agent/guide";
@@ -137,8 +138,8 @@ const NAMED_IN_LOOP = ["start", "finish", "next_step", "open_asks", "load_checkp
 const REFERENCE_INSTRUCTIONS = `More tools by need. tact_guide returns the full map and the order to call them in:
 ${capabilityMap(ALL_TOOL_NAMES, NAMED_IN_LOOP).join("\n")}
 
-Tact gives the spec and the grade. You write the page. Every response is JSON.
-If any response has status "limited" or error code "usage_limit_exceeded", tell the user the upgrade message in its exact words. It contains the link.`;
+Tact gives the spec and the grade. You write the page.
+On status "limited" or error code "usage_limit_exceeded", give the user the upgrade message word for word, link included.`;
 
 export const INSTRUCTIONS = `${LOOP_INSTRUCTIONS}\n\n${REFERENCE_INSTRUCTIONS}`;
 
@@ -355,6 +356,8 @@ const USE_GROUPS: readonly { need: string; tools: readonly string[] }[] = [
   { need: "Rules and memory", tools: ["recall", "import_context", "forget", "export_rules"] },
   { need: "Pages and UI", tools: ["design_page", "pick_fonts", "pick_colors", "get_layout_patterns", "optimize_copy", "choose_images", "audit_page", "verify_fix", "design_cli"] },
   { need: "Code", tools: ["map_code"] },
+  { need: "Websites and search", tools: ["plan_site", "audit_seo", "make_seo_files"] },
+  { need: "Blog posts", tools: ["plan_post", "grade_post"] },
   { need: "Brand", tools: ["design_logo", "make_creatives"] },
   { need: "Studio", tools: ["list_templates", "create_project", "remix_site", "list_projects", "get_project", "update_project", "export_project"] },
   { need: "Plans and checks", tools: ["review_plan", "start_mission", "next_step", "check_sources"] },
@@ -1100,7 +1103,7 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
     { ...workspaceToolMeta("waiting_on_user"), inputSchema: WaitingOnUserInput.shape, annotations: { ...local, readOnlyHint: false } },
     wrap("waiting_on_user", async (args: WaitingOnUserInput) => {
       limitedPerHour(context, "asks", 240);
-      return withAccountLock(context.userId, () => waitingOnUser(context.store, context.userId, args, { now: context.now ?? new Date() }));
+      return withAccountLock(context.userId, () => waitingOnUserTool(context.store, context.userId, args, { now: context.now ?? new Date() }));
     }),
   );
 

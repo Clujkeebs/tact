@@ -292,3 +292,179 @@ export async function safeFetchHtml(rawUrl: string, options: SafeFetchOptions = 
 
   throw new UnsafeUrlError(`Too many redirects (max ${maxRedirects}).`);
 }
+
+/* -------------------------------------------------------------------------- */
+/* Text mode: robots.txt, sitemaps and llms.txt                                */
+/* -------------------------------------------------------------------------- */
+
+/** The hard ceilings of text mode. A caller can lower them, never raise them. */
+const TEXT_MAX_BYTES = 200_000;
+const TEXT_TIMEOUT_MS = 5000;
+
+/** A caller's limit when it is a positive number below the ceiling, otherwise the ceiling. */
+function underCeiling(value: number | undefined, ceiling: number): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.min(value, ceiling) : ceiling;
+}
+
+/** What a site file may come back as. Anything else, HTML included, is refused. */
+const TEXT_CONTENT_TYPES = new Set(["text/plain", "text/markdown", "application/xml", "text/xml"]);
+
+export type SafeTextOptions = Pick<SafeFetchOptions, "timeoutMs" | "maxBytes" | "maxRedirects" | "userAgent">;
+
+export interface SafeTextResult {
+  status: number;
+  finalUrl: string;
+  contentType: string;
+  text: string;
+  bytes: number;
+  /** True when the file was longer than the cap and only its start was read. */
+  truncated: boolean;
+}
+
+/**
+ * A refused status code, kept as a number. A caller needs it to tell a file
+ * that is not there (4xx) from a server that is failing (5xx): crawlers treat
+ * the two differently for robots.txt.
+ */
+export class FetchStatusError extends UnsafeUrlError {
+  constructor(readonly status: number) {
+    super(`The file returned HTTP ${status}.`);
+    this.name = "FetchStatusError";
+  }
+}
+
+/**
+ * Read at most `maxBytes` and stop. A sitemap can be far longer than the part
+ * an audit needs, so the start is kept and marked truncated instead of the
+ * whole read failing.
+ */
+async function readPrefix(response: Response, maxBytes: number): Promise<{ text: string; bytes: number; truncated: boolean }> {
+  if (!response.body) return { text: "", bytes: 0, truncated: false };
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  let truncated = false;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value || value.byteLength === 0) continue;
+    const room = maxBytes - total;
+    if (value.byteLength > room) {
+      if (room > 0) chunks.push(value.subarray(0, room));
+      total = maxBytes;
+      truncated = true;
+      await reader.cancel().catch((error) => logSuppressed("response body cancel", error));
+      break;
+    }
+    chunks.push(value);
+    total += value.byteLength;
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { text: new TextDecoder("utf-8", { fatal: false }).decode(merged), bytes: total, truncated };
+}
+
+/**
+ * SSRF-safe fetch of a plain text or XML file (robots.txt, a sitemap,
+ * llms.txt) for `audit_seo`.
+ *
+ * Every guard of `safeFetchHtml` applies: http(s) only, no credentials, public
+ * addresses only with the resolved address pinned, each redirect hop checked
+ * again, and no https to http downgrade. Text mode differs in three ways. It
+ * accepts text/plain, text/markdown, application/xml and text/xml. One timeout
+ * of at most 5 seconds covers the whole call, redirects and body included. And
+ * the body is streamed up to 200,000 bytes, then cut.
+ */
+export async function safeFetchText(rawUrl: string, options: SafeTextOptions = {}): Promise<SafeTextResult> {
+  const timeoutMs = underCeiling(options.timeoutMs, TEXT_TIMEOUT_MS);
+  const maxBytes = underCeiling(options.maxBytes, TEXT_MAX_BYTES);
+  const maxRedirects = options.maxRedirects ?? 3;
+  const userAgent = options.userAgent ?? "TactAuditBot/1.0 (+https://www.tactmcp.com/docs)";
+
+  let current = normalizeUrl(rawUrl);
+  const startedHttps = current.protocol === "https:";
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const timedOut = () => new UnsafeUrlError(`Timed out after ${timeoutMs}ms fetching ${current.hostname}.`);
+  // A DNS lookup takes no abort signal. Racing it against the deadline keeps a
+  // slow resolver from holding the call past the timeout.
+  const deadline = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener("abort", () => reject(timedOut()), { once: true });
+  });
+  deadline.catch(() => undefined);
+
+  try {
+    for (let hop = 0; hop <= maxRedirects; hop += 1) {
+      let agent: Agent | undefined;
+      if (!isWorkersRuntime) {
+        const pinned = await Promise.race([assertPublicResolution(current.hostname), deadline]);
+        agent = await createPinnedAgent(pinned.address, pinned.family);
+      }
+      const init: RequestInit & { dispatcher?: Agent } = {
+        method: "GET",
+        redirect: "manual",
+        signal: controller.signal,
+        headers: {
+          "user-agent": userAgent,
+          accept: "text/plain,text/markdown,application/xml,text/xml;q=0.9",
+        },
+        // Connect to the address we already validated, not a fresh lookup.
+        ...(agent ? { dispatcher: agent } : {}),
+      };
+
+      try {
+        let response: Response;
+        try {
+          response = await fetch(current, init);
+        } catch (error) {
+          if (controller.signal.aborted) throw timedOut();
+          throw new UnsafeUrlError(`Could not fetch ${current.hostname}: ${(error as Error).message}`);
+        }
+
+        if (response.status >= 300 && response.status < 400) {
+          const location = response.headers.get("location");
+          if (!location) throw new UnsafeUrlError(`Redirect with no Location header from ${current.hostname}.`);
+          let next: URL;
+          try {
+            next = new URL(location, current);
+          } catch {
+            throw new UnsafeUrlError(`Redirect to an invalid address from ${current.hostname}.`);
+          }
+          current = normalizeUrl(next.toString());
+          if (startedHttps && current.protocol !== "https:") {
+            throw new UnsafeUrlError("Refusing to downgrade from https to http.");
+          }
+          continue;
+        }
+
+        if (!response.ok) throw new FetchStatusError(response.status);
+
+        const contentType = response.headers.get("content-type") ?? "";
+        const mediaType = contentType.split(";")[0].trim().toLowerCase();
+        if (!TEXT_CONTENT_TYPES.has(mediaType)) {
+          // The header is the server's text: quote a short, plain form of it only.
+          const named = /^[a-z0-9.+-]{1,40}\/[a-z0-9.+-]{1,40}$/.test(mediaType) ? mediaType : "an unknown content type";
+          throw new UnsafeUrlError(`Expected a text or XML file, got ${named}.`);
+        }
+
+        let body: { text: string; bytes: number; truncated: boolean };
+        try {
+          body = await readPrefix(response, maxBytes);
+        } catch (error) {
+          if (controller.signal.aborted) throw timedOut();
+          throw new UnsafeUrlError(`Could not read ${current.hostname}: ${(error as Error).message}`);
+        }
+        return { status: response.status, finalUrl: current.toString(), contentType, ...body };
+      } finally {
+        agent?.destroy();
+      }
+    }
+    throw new UnsafeUrlError(`Too many redirects (max ${maxRedirects}).`);
+  } finally {
+    clearTimeout(timer);
+  }
+}

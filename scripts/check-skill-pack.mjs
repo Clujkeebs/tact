@@ -19,7 +19,7 @@ const prefixes = prefixArg.split(",");
 /** Every tool a skill may name: the registered tools plus the ones this release adds. */
 const TOOLS = new Set(
   (
-    "pick_fonts pick_colors optimize_copy choose_images audit_page verify_fix get_layout_patterns design_page design_logo make_creatives design_cli map_code " +
+    "pick_fonts pick_colors optimize_copy choose_images audit_page verify_fix get_layout_patterns design_page design_logo make_creatives design_cli map_code plan_site audit_seo make_seo_files plan_post grade_post " +
     "audit_seo make_seo_files plan_post grade_post plan_site " +
     "start finish setup save_skill next_step start_mission review_plan check_sources find_skills get_skill find_mcp_servers recall remember forget import_context export_rules " +
     "save_checkpoint load_checkpoint context_budget create_project remix_site list_projects get_project update_project export_project " +

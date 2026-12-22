@@ -683,6 +683,7 @@ describe("reading the reply: done", () => {
       stop: [],
       stop_all: false,
       said: "I approved the email",
+      rest: "Thanks! Now build the landing page.",
     });
     expect(ownerReply("I paid the invoice and added the DNS record", MANY)).toEqual({
       done: ["dns", "invoice"],
@@ -802,7 +803,6 @@ describe("reading the reply: stop", () => {
     "don't remind me again",
     "can you stop reminding me?",
     "please stop reminding me about all of them",
-    "Shut up and fix the bug",
   ])("%j has no object, so it stops everything", (text) => {
     expect(ownerReply(text, MANY)).toMatchObject({ done: [], snooze: [], stop: EVERY_ID, stop_all: true });
   });
@@ -1277,7 +1277,9 @@ describe("answers a person really types", () => {
     // Half understood is not understood.
     expect(ownerReply("snooze the email and the roadmap for 2 days", MANY)).toBeNull();
     expect(ownerReply("stop reminding me about the email and the header is broken", MANY)).toMatchObject({ stop: ["email"] });
-    expect(ownerReply("shut up and the header is still broken", MANY)).toMatchObject({ stop_all: true });
+    // Beside work it is as likely temper. A wrong stop drops what the person asked for, a missed one costs a line.
+    expect(ownerReply("shut up and the header is still broken", MANY)).toBeNull();
+    expect(ownerReply("Shut up and fix the bug", MANY)).toBeNull();
   });
 
   it("reads \"it\", tonight and the blunter ways to say stop", () => {

@@ -1120,7 +1120,7 @@ function nextSteps(grade: Output["grade"], findings: Finding[], ranked: number, 
 
 const MAX_SHEETS = 6;
 /** Above the 500 KB where "HTML document is heavy" starts, so a heavy page gets that finding and not a refusal. */
-const MAX_PAGE_BYTES = 3_000_000;
+export const MAX_PAGE_BYTES = 3_000_000;
 
 /** The page's own stylesheets, by the href that links them. One that fails or times out is left out, and the rules that need it are skipped. */
 async function loadStylesheets(html: string, pageUrl: string): Promise<Map<string, string>> {
