@@ -44,3 +44,36 @@ The same index now overlaps 374 published roots. The complex, held and ambiguous
 2. Verify the public destination separately. This batch used bounded public HTTPS reads of root HTML with a 64 KiB title window, same-root or www redirects only, public IPv4 checks, a pinned resolution per hop and no cookies or scripts. Reject parking, shutdown, error or challenge pages. Review related organizations even if the root differs. Keep receipts local. A title match establishes neither ownership nor rendered appearance.
 3. For independent entries, inspect the exact first-party URL at 1300px and 390px with scripts off and limited CSS. Record original observations and uncertainty. Keep proposals and tradeoffs separate. Preflight each local group of at most 25 with scripts/check-references.ts before approving any registry changes. No server fetch, scheduler or public import endpoint is needed.
 4. For a full offline replay after staging, append a local receipt file after the page number in the inventory command. Each JSON line is a pair of root and [final HTTPS URL, title]. Failed candidates may have an error string instead. The verifier checks destination identity for the new studies and matches excerpt text, palette and SHA-256 to the local guide. Run registry, sitemap and browser tests. Confirm the deployed count, last page, filters, seeded Shuffle, mobile study dimensions, credit links and handoff before counting anything live.
+
+### Independent discovery, December 22
+
+Two public metadata sources provide leads for independent review. Neither licenses content from the sites it lists.
+
+* [ROR data dump terms](https://ror.readme.io/docs/data-dump) dedicate registry metadata to CC0 1.0. Use the [official 2.17 release, December 14](https://github.com/ror-community/ror-data/blob/a63a96024ffd0f20fb3c8495ca88a36464b29979/v2.17-2026-12-14-ror-data.zip). Select active organizations with a single simple HTTPS homepage and country code.
+* [CISA dotgov-data](https://github.com/cisagov/dotgov-data/blob/d8bc4d68dc88e7e146975069f8f49a77910c4d74/README.md) publishes [current-full.csv](https://github.com/cisagov/dotgov-data/blob/d8bc4d68dc88e7e146975069f8f49a77910c4d74/current-full.csv) under [CC0 1.0](https://github.com/cisagov/dotgov-data/blob/d8bc4d68dc88e7e146975069f8f49a77910c4d74/LICENSE). A registration may have no public page. The script ignores contacts. Never commit the source files or forward them to a client.
+* Excluded [CNCF generated landscape](https://github.com/cncf/landscape/blob/d90a116a2263315b11e11f950784360db12c30fe/README.md#license) from this intake. Its license distinguishes third-party data and logos.
+
+After the locked Node install, run the following locally with the two pinned files. Python 3 uses only standard libraries. No network access, automatic publishing or task scheduling is involved.
+
+```sh
+python3 scripts/test-discover-references.py
+python3 scripts/discover-references.py /path/to/ror.zip /path/to/current-full.csv --country FI --sector nonprofit --page 1
+```
+
+Reports contain at most 25 unverified roots with their source, country code, classification and record ID. Drop filters for global counts. Both SHA-256 checks must pass. Keep the same snapshots and gallery revision while paging. Recalculate after publication. Use the first-party inspection procedure above before drafting any public entry. A pool match is never a license, a screenshot, a verified page, or permission to crawl.
+
+At the 387-site baseline the two snapshots contained 153,858 ROR and 17,294 CISA records. Screening excluded 3,955 inactive, 111,018 complex or incomplete, 6 suffix-only, 238 overlapping the current gallery and 5,534 duplicate records. That left 50,401 discovery candidates across 217 country or territory codes (37,075 ROR and 13,326 CISA). The screen uses the ICANN root plus normalized root labels and organization names. It deliberately skips nested hosts, complex suffixes and ambiguous fields. This biases geographic coverage. Unrelated namesakes can be excluded and aliases or common ownership can still escape detection. Inspect each destination independently. No acceptance rate is implied.
+
+For the first pilot, 24 deliberately selected public homepages from the registry files were considered. Eleven had usable material for original studies. Thirteen were held for blocked or moved pages, uncertain static rendering, canonical differences or organization overlap. Only a small, nonrandom sample was checked. After adding these studies, 50,390 discovery groups remain, including 37,064 from ROR and 13,326 from CISA. Matching propagates across shared labels and organization names before selecting a representative. For example, USA.gov and usa.edu are unrelated, but the first label rule conservatively suppresses the latter. A group is a review bucket, never proof that two institutions are related.
+
+| First-party domain | Discovery record |
+| --- | --- |
+| moma.org | https://ror.org/05d6hsa78 |
+| redcross.fi | https://ror.org/045thge14 |
+| wwf.se | https://ror.org/043798m03 |
+| caltech.edu | https://ror.org/05dxps055 |
+| esa.int | https://ror.org/03wd9za21 |
+| mcgill.ca | https://ror.org/01pxwe438 |
+| harvard.edu | https://ror.org/03vek6s52 |
+| berkeley.edu | https://ror.org/01an7q238 |
+| usa.gov, fda.gov, sba.gov | Respective domain keys in the pinned CISA CSV |

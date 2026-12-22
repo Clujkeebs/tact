@@ -1,0 +1,387 @@
+[
+  {
+    "slug": "moma",
+    "name": "MoMA",
+    "industry": "Museums",
+    "screen": "Exhibitions and ticket access",
+    "canonical": "moma.org",
+    "source": "https://www.moma.org/",
+    "pattern": "tiles",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "Visit planning, exhibitions and the collection sit alongside membership and tickets. Below the welcome, exhibitions come before events and day planning.",
+      "mobile": "Tickets move from the end of the desktop navigation group to the first visible destination after the skip link. The welcome shifts from a 54px inset to 22px.",
+      "type": "The welcome asks for MoMA Sans with Helvetica as a fallback. It drops from 60px to 32px on the narrow screen."
+    },
+    "proposal": {
+      "adapt": "Promote the action someone standing at the door needs most. Leave discovery routes available to people still deciding what to see.",
+      "cost": "A prominent purchase link can distract from free admission information. Test whether a visitor can find the free entry window before buying.",
+      "flow": [
+        "Browse exhibitions",
+        "Plan a visit",
+        "Choose tickets"
+      ]
+    }
+  },
+  {
+    "slug": "redcross",
+    "name": "Finnish Red Cross",
+    "industry": "Humanitarian aid",
+    "screen": "Support and volunteering",
+    "canonical": "redcross.fi",
+    "source": "https://www.redcross.fi/",
+    "pattern": "feature",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "Giving, learning first aid, volunteering and getting help have separate desktop links. The news heading comes after the organization introduction.",
+      "mobile": "The phone view keeps donation beside a menu control. Volunteer, member and donor choices follow the campaign in the visible link order.",
+      "type": "An uppercase organization heading uses Arial at 32px on desktop and 20px on the phone."
+    },
+    "proposal": {
+      "adapt": "Split assistance requests from offers of support. Make the direction of help explicit in each action label.",
+      "cost": "Giving can dominate a compact header. Check whether someone who needs urgent support can locate assistance without opening a donation form.",
+      "flow": [
+        "Choose a need",
+        "Find assistance",
+        "Check eligibility"
+      ]
+    }
+  },
+  {
+    "slug": "wwf",
+    "name": "WWF Sweden",
+    "industry": "Conservation",
+    "screen": "Seasonal giving campaign",
+    "canonical": "wwf.se",
+    "source": "https://www.wwf.se/",
+    "pattern": "story",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "A seasonal gift card leads the page, followed by ways to participate, current issues, opinion pieces and magazine stories.",
+      "mobile": "Gift and search actions remain early on the phone. The seasonal heading moves from an 80px left inset to 24px.",
+      "type": "The capitalized campaign heading requests a custom face with Impact and Charcoal fallbacks. Its size changes from 80px to 38px."
+    },
+    "proposal": {
+      "adapt": "Let a time-limited offer lead while reserving a distinct route for people who want to help year round.",
+      "cost": "A seasonal message can date the whole page. Test the replacement headline and verify the year-round option remains visible after the campaign ends.",
+      "flow": [
+        "View campaign",
+        "Compare giving options",
+        "Choose frequency"
+      ]
+    }
+  },
+  {
+    "slug": "caltech",
+    "name": "Caltech",
+    "industry": "Education",
+    "screen": "Research and campus events",
+    "canonical": "caltech.edu",
+    "source": "https://www.caltech.edu/",
+    "pattern": "columns",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "Research impact occupies the right side of the wide layout. Featured events and campus life follow in the heading order.",
+      "mobile": "The research heading moves from x=1020 to x=87. A menu link takes the place of the early visit, careers and directory links.",
+      "type": "The research heading keeps its 27px Helvetica, Arial and sans-serif stack across both widths even as its position changes."
+    },
+    "proposal": {
+      "adapt": "Use the same short research label when a secondary column moves into a narrow reading sequence.",
+      "cost": "In a single column, a feature can push practical links out of sight. Check that a prospective student can locate the next campus event.",
+      "flow": [
+        "Explore research",
+        "Find an event",
+        "Plan attendance"
+      ]
+    }
+  },
+  {
+    "slug": "esa",
+    "name": "European Space Agency",
+    "industry": "Space",
+    "screen": "Launch and mission features",
+    "canonical": "esa.int",
+    "source": "https://www.esa.int/",
+    "pattern": "story",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "Launch coverage and agency decisions share the same heading position in the static desktop view. Institutional links lead the navigation.",
+      "mobile": "Search and a mission exploration link move forward in the narrow view, ahead of the institutional information in the visible link order.",
+      "type": "The launch heading changes from a 60px NotesEsa request on desktop to 32px Inter on the phone. Both stacks include a sans-serif fallback."
+    },
+    "proposal": {
+      "adapt": "Give a time-sensitive event its own direct route alongside deeper material on the mission.",
+      "cost": "Overlapping feature positions may rely on scripting to distinguish stories. Check keyboard selection and access to the replay after the live event.",
+      "flow": [
+        "Locate event",
+        "Watch or replay",
+        "Explore mission"
+      ]
+    }
+  },
+  {
+    "slug": "mcgill",
+    "name": "McGill University",
+    "industry": "Education",
+    "screen": "Admissions paths",
+    "canonical": "mcgill.ca",
+    "source": "https://www.mcgill.ca/",
+    "pattern": "columns",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "Admissions shares the desktop navigation with research, student life and a guide to Montréal. An invitation to join follows the introductory features.",
+      "mobile": "Undergraduate program discovery and admissions appear immediately after the admissions link on the phone, before the other broad campus topics.",
+      "type": "The university name and opening statement both request McGillSans-Medium at about 57px on desktop. The statement drops to about 37px on mobile."
+    },
+    "proposal": {
+      "adapt": "Pair the decision to apply with a route for visitors who still need to compare programs.",
+      "cost": "Prioritizing undergraduate paths can make postgraduate information harder to locate. Check the route for an applicant seeking a research degree.",
+      "flow": [
+        "Find a program",
+        "Compare requirements",
+        "Check deadlines"
+      ]
+    }
+  },
+  {
+    "slug": "harvard",
+    "name": "Harvard University",
+    "industry": "Education",
+    "screen": "Annual research feature",
+    "canonical": "harvard.edu",
+    "source": "https://www.harvard.edu/",
+    "pattern": "story",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "The opening year in review leads into a smaller retrospective heading and then specific research topics. Search and menu controls sit beside a university notice.",
+      "mobile": "The narrow view adds a notification count before the notice link. The annual headline scales down more sharply than the following heading.",
+      "type": "Canela Deck Web is requested for both editorial levels. The headline changes from about 102px to 52px and the second heading from about 43px to 36px."
+    },
+    "proposal": {
+      "adapt": "Give a retrospective one large headline, then narrow each section to a specific outcome with a route to supporting research.",
+      "cost": "The smaller size difference on mobile can flatten the hierarchy. Ask a reader to identify where the first individual story begins.",
+      "flow": [
+        "Scan summary",
+        "Choose a discovery",
+        "Open supporting research"
+      ]
+    }
+  },
+  {
+    "slug": "berkeley",
+    "name": "UC Berkeley",
+    "industry": "Education",
+    "screen": "Audience navigation and utilities",
+    "canonical": "berkeley.edu",
+    "source": "https://www.berkeley.edu/",
+    "pattern": "index",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "Students, staff, parents and alumni each have a desktop entry point. A large statement about research precedes sections on results and expertise.",
+      "mobile": "A navigation toggle, map and directory move into the first visible links on the phone. An audience heading appears further down the compact layout.",
+      "type": "Inter is the requested family for the 64px desktop research statement and for the much smaller 12px audience label in the phone view."
+    },
+    "proposal": {
+      "adapt": "Promote location and directory shortcuts for visitors arriving on campus while retaining a clear audience selector.",
+      "cost": "Utility shortcuts save steps for visitors on the move. Check whether a parent can still find the appropriate resources from the compact menu.",
+      "flow": [
+        "Choose audience",
+        "Find department",
+        "Locate building"
+      ]
+    }
+  },
+  {
+    "slug": "usa",
+    "name": "USA.gov",
+    "industry": "Public services",
+    "screen": "Common government tasks",
+    "canonical": "usa.gov",
+    "source": "https://www.usa.gov/",
+    "pattern": "search",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "The desktop links include a telephone route and topic browsing. A question-led task section comes before benefits and the complete service index.",
+      "mobile": "A menu control precedes direct links for student aid and passport renewal on the phone. The task heading moves about 150px lower.",
+      "type": "The mission statement requests Merriweather Web at about 31px. The task heading requests Source Sans Pro Web at about 23px across both widths."
+    },
+    "proposal": {
+      "adapt": "Give frequent requests direct verb-led links and keep the full subject index available for visitors with less common needs.",
+      "cost": "Popular requests can bury less common services. Test a task outside the featured group and check whether visitors find the subject index.",
+      "flow": [
+        "Identify task",
+        "Check requirements",
+        "Open service"
+      ]
+    }
+  },
+  {
+    "slug": "fda",
+    "name": "US Food and Drug Administration",
+    "industry": "Health",
+    "screen": "Search and skip destinations",
+    "canonical": "fda.gov",
+    "source": "https://www.fda.gov/",
+    "pattern": "index",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "Four skip links lead to main content, search, section navigation and footer links before the government banner and the lead news feature.",
+      "mobile": "The same four destinations remain first in link order on the phone. The feature heading moves to a 16px inset in the limited render.",
+      "type": "The news heading requests Merriweather with a serif fallback at about 53px on desktop and 32px on the phone."
+    },
+    "proposal": {
+      "adapt": "Give keyboard users a direct way to reach the search field and local navigation without stepping through a long institutional header.",
+      "cost": "Extra jump links add stops before the first action. Tab through them and verify focus actually reaches each named destination on both layouts.",
+      "flow": [
+        "Skip to search",
+        "Find a topic",
+        "Check section navigation"
+      ]
+    }
+  },
+  {
+    "slug": "sba",
+    "name": "US Small Business Administration",
+    "industry": "Business services",
+    "screen": "Business resource discovery",
+    "canonical": "sba.gov",
+    "source": "https://www.sba.gov/",
+    "pattern": "feature",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "An opening statement leads into business resources and a manufacturing feature. Login, loans and disaster links appear early in the link sequence.",
+      "mobile": "The resource heading moves from y=686 to y=1021. With limited styles the document measured 450px across a 390px viewport. Recheck overflow with the complete page.",
+      "type": "The opening and resource headings both request Instrument Serif. The resource label changes from about 39px to 30px."
+    },
+    "proposal": {
+      "adapt": "Pair an introductory statement with a short route directly to the services that small business owners need.",
+      "cost": "Large editorial type can push help below the first screen. Check resource discovery and horizontal scrolling at phone width before adopting it.",
+      "flow": [
+        "Identify service",
+        "Compare loan options",
+        "Review application steps"
+      ]
+    }
+  }
+]

@@ -159,3 +159,18 @@ test("style studies fill every card and Shuffle uses multiple pages of the filte
   await expect(page.locator("main pre")).toContainText("Link and title checked");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
+
+test("first-party studies preserve evidence and a local brief on a tablet", async ({page,context,baseURL}) => {
+  await context.addCookies([{name:"tact_analytics_consent",value:"denied",url:baseURL!}]);
+  await page.setViewportSize({width:820,height:1180});
+  await page.goto("/references?origin=direct&q=redcross.fi");
+  const card = page.locator('main a[href="/references/redcross"]');
+  await expect(card).toContainText("Style study");
+  await card.click();
+  await expect(page.getByRole("link",{name:/Open original/})).toHaveAttribute("href","https://www.redcross.fi/");
+  await expect(page.getByText("Phone layout",{exact:true})).toBeVisible();
+  await expect(page.locator("main pre")).toContainText("Observed with scripts off");
+  await expect(page.locator("main pre")).toContainText("Proof still needed");
+  await expect(page.locator("main")).not.toContainText("Reported by OpenDesignMD");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});
