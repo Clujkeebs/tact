@@ -1,3 +1,4 @@
+import regional from "../data/references/regional.json";
 import field from "../data/references/field.json";
 import institutions from "../data/references/institutions.json";
 import { z } from "zod";
@@ -91,7 +92,7 @@ export function reviewSites(rows: unknown) {
   return entries;
 }
 
-export const sites = reviewSites([...initial, ...expansion, ...institutions, ...field, ...guides, ...studies]);
+export const sites = reviewSites([...initial, ...expansion, ...institutions, ...field, ...regional, ...guides, ...studies]);
 export const directCount = sites.filter(s => "observed" in s).length;
 
 /** Validate a local batch against published sites without modifying the registry. */
