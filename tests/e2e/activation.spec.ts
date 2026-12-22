@@ -303,6 +303,16 @@ test("Studio owner approves and revokes a project brief between fresh MCP reques
   await page.getByRole("button", { name: "Approve and share" }).click();
   await expect(page.getByRole("heading", { name: /Shared goal/ })).toBeVisible();
   expect(await read()).toMatchObject({ brief: { goal: "Book a lesson" } });
+  await page.locator("summary").filter({hasText:"Continue in another connected client"}).click();
+  await expect(page.getByText(/save a Studio handoff for version 3, revision 3/)).toBeVisible();
+  await expect(page.getByRole("link",{name:"See the example and removal steps"})).toHaveAttribute("href","/docs#studio-handoff");
+  const receipt = await invoke("save_checkpoint", {
+    project:project_id, goal:"Studio handoff", handoff:{version:3,revision:3},
+    done:["Desktop booking reached confirmation","Sample record survived refresh"],next:["Check the phone form"],
+  });
+  expect(receipt.saved).toBe(true);
+  const resume = () => invoke("get_project",receipt.read_with_get_project);
+  expect(await resume()).toMatchObject({status:"handoff", reported:{evidence:"Sample record survived refresh"}});
   const editor = page.getByRole("region", { name: "Review pipeline" });
   await expect(editor.getByLabel("Research Input")).toHaveValue("Book a lesson");
   await editor.getByLabel("Research Evidence needed").fill("Two schedule sources");
@@ -327,6 +337,7 @@ test("Studio owner approves and revokes a project brief between fresh MCP reques
   }
   await editor.getByRole("button", { name: "Save private draft" }).click();
   await expect(editor.getByText("Saved draft · v4")).toBeVisible();
+  expect(await resume()).toMatchObject({status:"current_approved_brief_required"});
   await page.reload();
   await expect(editor.getByLabel("Research Evidence needed")).toHaveValue("Two schedule sources");
   await expect(editor.getByRole("status")).toBeEmpty();

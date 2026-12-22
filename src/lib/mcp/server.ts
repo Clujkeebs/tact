@@ -1,3 +1,4 @@
+import { Handoff, Resume, resumeProject, saveHandoff } from "../projects/resume";
 import { TeamPreview, previewTeam } from "../agent/team-preview";
 import { changeBrief, Proposal, readBrief } from "../projects/brief";
 import { broker } from "../portable/broker";
@@ -743,11 +744,15 @@ function registerWorkspaceTools(tools: ToolHost, context: McpContext) {
     "get_project",
     {
       ...workspaceToolMeta("get_project"),
-      inputSchema: { project_id: z.string().uuid(), brief_only: z.boolean().optional(), rehearsal: rehearsal.optional() },
+      inputSchema: { project_id: z.string().uuid(), brief_only: z.boolean().optional(), resume: Resume.optional(), rehearsal: rehearsal.optional() },
       annotations: readOnly,
     },
-    wrap("get_project", async (args: { project_id: string; brief_only?: boolean; rehearsal?: z.output<typeof rehearsal> }) => {
+    wrap("get_project", async (args: { project_id: string; brief_only?: boolean; resume?: z.output<typeof Resume>; rehearsal?: z.output<typeof rehearsal> }) => {
       const project = await requireProject(context.store, context.userId, args.project_id);
+      if (args.resume) {
+        if (!args.brief_only || args.rehearsal) return ok({ status: "separate_brief_read_required" });
+        return ok(await resumeProject(context.store, project, args.resume));
+      }
       if (args.rehearsal) {
         const state = readBrief(project);
         const { project_id, revision, reports } = args.rehearsal;
@@ -947,9 +952,15 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
 
   tools.registerTool(
     "save_checkpoint",
-    { ...workspaceToolMeta("save_checkpoint"), inputSchema: SaveCheckpointInput.shape, annotations: { ...local, readOnlyHint: false } },
-    wrap("save_checkpoint", async (args: SaveCheckpointInput) => {
+    { ...workspaceToolMeta("save_checkpoint"), inputSchema: { ...SaveCheckpointInput.shape, handoff: Handoff.optional() }, annotations: { ...local, readOnlyHint: false } },
+    wrap("save_checkpoint", async (args: SaveCheckpointInput & { handoff?: z.output<typeof Handoff> }) => {
       limitedPerHour(context, "checkpoints", 120);
+      if (args.handoff) {
+        const id = z.string().uuid().safeParse(args.project);
+        if (!id.success) return { saved: false, status: "studio_project_id_required" };
+        const project = await requireProject(context.store, context.userId, id.data);
+        return saveHandoff(context.store, project, args, args.handoff);
+      }
       return saveCheckpoint(context.store, context.userId, args);
     }),
   );

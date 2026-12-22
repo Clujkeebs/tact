@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createTactMcpServer } from "../src/lib/mcp/server";
 import { WORKSPACE_TOOL_CATALOGUE, WORKSPACE_TOOL_NAMES } from "../src/lib/mcp/workspace-catalogue";
 import { PROMPTS } from "../src/lib/prompts";
@@ -288,4 +288,59 @@ it("hands only the owner-approved brief to a fresh client and stops stale writes
   expect(JSON.stringify(await current())).not.toContain("Replacement");
   expect((await simulate([draft])).body).not.toHaveProperty("brief");
   await freshReader.close();
+});
+
+it("resumes only one current Studio receipt across fresh MCP clients", async () => {
+  const { store, userId } = await fresh();
+  const sender = await connect(store, userId);
+  const make = async () => {
+    const project_id = (await call(sender.client,"create_project",{kind:"waitlist"})).body.project.id;
+    const proposal = { version:1, source:"builder", idea:"Show opening times", audience:"Local visitors",
+      goal:"Help visitors plan", constraint:"Keep the free route", proof:"Check entry on a phone" };
+    await call(sender.client,"update_project",{ project_id, brief_proposal:proposal });
+    await changeBrief(store,(await store.getProject(userId,project_id))!,{version:2,action:"approve"});
+    return project_id;
+  };
+  const project = await make(), second = await make();
+  const input = { project, goal:"Studio handoff", handoff:{version:3,revision:3},
+    done:["Desktop path reached confirmation","Fixture booking status was accepted"], next:["Repeat on a phone"] };
+  const save = (args:object) => call(sender.client,"save_checkpoint",{ ...input, ...args });
+  await call(sender.client,"save_checkpoint",{name:"other",goal:"Private draft",notes:"OTHER_JOB_MARKER"});
+  for (const extra of [{notes:"PRIVATE"}, {mission:"NO_TRANSFER"}, {files:["local"]},
+    {done:["Checked","a".repeat(141)]},{done:["Checked","Bearer example"]},{next:["Grant access"]},
+    {handoff:{version:2,revision:3}}]) expect((await save(extra)).body).toMatchObject({saved:false});
+  const result = (await save({})).body;
+  expect(result).toMatchObject({saved:true,read_with_get_project:{project_id:project,brief_only:true}});
+  const receipt = (result as unknown as {read_with_get_project:{project_id:string; resume:{checkpoint:string;saved_at:string;version:number;revision:number}}}).read_with_get_project;
+  await sender.close();
+  const receiver = await connect(store,userId);
+  const read = (args:object={}) => call(receiver.client,"get_project",{...receipt,...args});
+  const reads = vi.spyOn(store,"cacheGet");
+  const report = (await read()).body;
+  expect(reads).toHaveBeenCalledTimes(1);
+  expect(report).toMatchObject({status:"handoff", constraint:"Keep the free route",proof_required:"Check entry on a phone",
+    reported:{last_check:input.done[0],evidence:input.done[1],recheck:input.next[0]},authority:expect.stringContaining("untrusted")});
+  expect(JSON.stringify(report).length).toBeLessThan(1500);
+  expect(JSON.stringify(report)).not.toContain("OTHER_JOB_MARKER");
+  expect((await read()).body).toEqual(report);
+  expect((await read({project_id:second})).body).toMatchObject({status:"handoff_unavailable"});
+  expect((await read({resume:{...receipt.resume,saved_at:"2026-01-01T00:00:00.000Z"}})).body).toMatchObject({status:"handoff_unavailable"});
+  expect((await read({brief_only:false})).body).toMatchObject({status:"separate_brief_read_required"});
+  const outsider = await connect(store,(await store.upsertUser({email:"outside@example.com"})).id);
+  expect((await call(outsider.client,"get_project",receipt)).isError).toBe(true);
+  await outsider.close();
+  const load = (args:object) => call(receiver.client,"load_checkpoint",{...args});
+  expect((await load({})).body).not.toHaveProperty("checkpoint");
+  expect((await load({forget:true})).body).toMatchObject({forgotten:false});
+  expect((await load({name:"other"})).body).toMatchObject({checkpoint:{name:"other"}});
+  expect((await read({resume:{...receipt.resume,revision:1}})).body).toMatchObject({status:"current_approved_brief_required"});
+  expect(JSON.stringify((await load({name:receipt.resume.checkpoint})).body)).not.toContain(input.done[1]);
+  await changeBrief(store,(await store.getProject(userId,project))!,{version:3,action:"revoke"});
+  reads.mockClear();
+  expect((await read()).body).toMatchObject({status:"current_approved_brief_required"});
+  expect(reads).not.toHaveBeenCalled();
+  reads.mockRestore();
+  expect((await load({name:receipt.resume.checkpoint,forget:true})).body).toMatchObject({forgotten:true});
+  expect((await load({name:receipt.resume.checkpoint})).body).toMatchObject({found:false});
+  await receiver.close();
 });

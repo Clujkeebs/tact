@@ -130,6 +130,15 @@ export async function saveCheckpoint(store: Store, userId: string, rawInput: Sav
   };
 }
 
+// Scoped projections must never fall back to the latest entry or enumerate the index.
+export async function readNamedCheckpoint(store: Store, userId: string, name: string): Promise<unknown> {
+  return (await store.cacheGet(key(userId, name)))?.output;
+}
+
+function isStudioReceipt(entry: { name: string; project?: string }) {
+  return /^resume-[a-f0-9]{32}$/.test(entry.name) && /^[a-f0-9-]{36}\/v[1-9]\d*$/.test(entry.project ?? "");
+}
+
 export async function loadCheckpoint(store: Store, userId: string, rawInput: LoadCheckpointInput = {}) {
   const input = LoadCheckpointInput.parse(rawInput);
   const index = await readIndex(store, userId);
@@ -146,10 +155,18 @@ export async function loadCheckpoint(store: Store, userId: string, rawInput: Loa
           : "No checkpoints yet. Call save_checkpoint after your next milestone.",
     };
   }
+  if (input.forget && !input.name && isStudioReceipt(checkpoint)) {
+    return { found: true, forgotten: false, available: [], next: "Provide the exact handoff name to remove it." };
+  }
   if (input.forget) {
     await store.cacheSet({ key: key(userId, checkpoint.name), tool: "context", output: null, ttlSeconds: 1 });
     await writeIndex(store, userId, index.filter((item) => item.name !== checkpoint.name));
   }
+  // A handoff is reported evidence, never a ready-to-run resume prompt.
+  if (isStudioReceipt(checkpoint)) return {
+    found: true, forgotten: input.forget, available: [],
+    next: input.forget ? "Handoff removed." : "Use get_project with the original handoff receipt and current approved brief.",
+  };
   return {
     found: true,
     forgotten: input.forget,

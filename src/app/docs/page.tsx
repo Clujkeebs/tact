@@ -403,6 +403,31 @@ X-Api-Key: tct_live_...   # alternative for clients that cannot set Authorizatio
                 <li>Open Project brief in Studio. Review the wording and approve or dismiss it. A pending idea never replaces a shared goal. If the version changed, reread before submitting again.</li>
                 <li>In a fresh connected chat on the same Tact account, request the approved brief by project ID with <code>brief_only: true</code>. Stop sharing in Studio to clear future reads. Previously retrieved copies may remain.</li>
               </ol>
+              <h3 id="studio-handoff" className="mt-6 scroll-mt-24 font-heading text-xl">Switch clients with a check to repeat</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted">
+                In a connected chat or MCP-capable CLI, ask the sender to save a Studio handoff after you approve the brief.
+                Review the three short lines first. Use only a safe summary of the last check, its evidence and one thing to verify.
+                Omit personal details, links, secrets, commands, permissions and private files. Each line allows up to 140 characters.
+              </p>
+              <details className="mt-3 text-sm">
+                <summary className="min-h-12 cursor-pointer py-3 underline">Example save_checkpoint arguments for a connected client</summary>
+                <p>Replace the example ID, project version and approved brief revision with the current values from get_project. Keep the goal exactly as shown.</p>
+                <pre className="mt-2 overflow-x-auto rounded-control bg-surface p-3 text-xs">{JSON.stringify({
+                  project: "00000000-0000-4000-8000-000000000001", goal: "Studio handoff",
+                  handoff: {version: 4, revision: 3}, done: ["Desktop form reached confirmation", "Sample record appeared after refresh"],
+                  next: ["Repeat with a phone and the keyboard open"],
+                }, null, 2)}</pre>
+              </details>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                When saved, give only <code>read_with_get_project</code> to another compatible client on the same Tact account as
+                the arguments to <code>get_project</code>. It reads one checkpoint and returns a client report with the constraint and required proof.
+                The token count is an estimate. Recheck the result and permissions yourself. No automatic execution or independent verification occurs.
+              </p>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                Project edits or revoked approval invalidate the receipt. Refresh the brief and save a new handoff after review.
+                Checkpoints share the account limit of 20 and last up to 30 days. To remove one earlier, use <code>load_checkpoint</code> with its exact name and <code>forget: true</code>.
+                Removing sharing blocks future project reads but leaves the checkpoint until deletion or expiry.
+              </p>
               <p className="mt-3 text-sm leading-relaxed text-muted">
                 <strong>Try a review pipeline in Studio.</strong> After approval, open Project brief and edit the inputs and evidence for research, drafting and independent review.
                 Run a simulation with missing evidence or a sample verdict. Only the latest private draft is saved when you choose Save private draft.
