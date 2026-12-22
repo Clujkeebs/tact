@@ -55,7 +55,8 @@ describe("workflow prompt library", () => {
     expect(new Set(names).size).toBe(names.length);
     for (const prompt of PROMPTS) {
       expect(prompt.description.length).toBeGreaterThan(40);
-      expect(prompt.arguments.some((arg) => arg.required)).toBe(true);
+      // A bare /mission resumes the saved mission, so its goal is the one optional-only argument.
+      expect(prompt.name === "mission" || prompt.arguments.some((arg) => arg.required)).toBe(true);
       for (const tool of prompt.tools)
         expect(isToolName(tool) || (WORKSPACE_TOOL_NAMES as readonly string[]).includes(tool), `${prompt.name}: ${tool}`).toBe(true);
     }

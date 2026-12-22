@@ -372,6 +372,8 @@ export interface Contract {
   notes?: string[];
   /** The user is fed up with earlier answers: shouting, swearing or "i said". */
   frustrated?: string;
+  /** The request named Tact as the tool ("use Tact MCP to build X"): real_goal is the job itself, and the brief states that, not the sentence around it. */
+  via_tact?: boolean;
   /** How sure intake is of its reading: high with nothing assumed, low when it had to guess the job or the project. */
   sure: "high" | "medium" | "low";
   /** The request carried no job of its own ("work", "continue"): run the project's opportunity list. */
@@ -701,6 +703,18 @@ export function intake(request: string, context: IntakeContext): Contract {
     assumptions.push(`"${word.phrase}" read as: ${word.means}.`);
   }
 
+  // "Tact is mid, please improve. Use Tact MCP to build /mission": Tact is the tool and what follows is the job.
+  // The remark before it is why, not a second job, so it sets no mode of its own.
+  let whole = text;
+  const viaTact = /^(.*?)\b(?:please )?(?:just )?us(?:e|ing) (?:the )?tact(?: mcp)?(?: server| connector)?[,:]? to (?!(?:do|use|run|work|help)\b)(\w.{2,})$/s.exec(text);
+  if (viaTact && !isCheckIn(request)) {
+    text = viaTact[2].trim();
+    const why = viaTact[1].replace(/[\s,.;:!-]+$/, "").trim();
+    // Tact named as the tool does not make Tact the project; named in the remark or the job, it does.
+    whole = `${why} ${text}`;
+    assumptions.push(why ? `"use tact to": the job is what follows it ("${text.slice(0, 80)}"). "${why.slice(0, 80)}" is the reason, not a second job.` : `"use tact to": Tact is the tool; the job is "${text.slice(0, 80)}".`);
+  }
+
   const modes: Mode[] = [];
   const checkIn = isCheckIn(request);
   if (checkIn) modes.push("check_in");
@@ -740,14 +754,14 @@ export function intake(request: string, context: IntakeContext): Contract {
   const plain = text.replace(/[.!?,]+/g, " ").replace(/\s+/g, " ").trim();
   const again = AGAIN.test(plain);
   const bare = BARE_LOOP.test(plain);
-  let project = context.project && context.project !== "global" ? context.project : namedProject(text, projects.map((entry) => entry.name)) ?? "global";
+  let project = context.project && context.project !== "global" ? context.project : namedProject(whole, projects.map((entry) => entry.name)) ?? "global";
   // A check-in looks across every project; a bare "work" picks the most active one.
   if (project === "global" && bare && !checkIn && projects[0]) {
     project = projects[0].name;
     assumptions.push(`No project named: working on ${project}, the most active one.`);
   }
 
-  const ambition = !context.kind ? improvementGoal(raw, project) : undefined;
+  const ambition = !context.kind && !viaTact ? improvementGoal(raw, project) : undefined;
   if (ambition && !modes.includes("optimize")) modes.push("optimize");
   const page = PAGE_HINT.test(text);
   let continues: Contract["continues"];
@@ -790,7 +804,7 @@ export function intake(request: string, context: IntakeContext): Contract {
     realGoal = project === "global" ? "Find the most valuable open work and do it" : `Keep ${project} moving: work its opportunity list from the top`;
     if (!modes.includes("loop")) modes.push("loop");
   } else {
-    const core = tidy(compress(text.replace(/\b(lock(ed)? in( and)?|cook(?: it)? up|cook|keep going|be quick( about it)?|asap)\b|\b(?:just )?use tact\b(?=\s*(?:[.,!]|to\b|$))|\b(?:with|using) tact\b(?=\s*(?:[.,!]|$))/g, " "), 30));
+    const core = tidy(compress(text.replace(/\b(lock(ed)? in( and)?|cook(?: it)? up|cook|keep going|be quick( about it)?|asap)\b|\b(?:just )?use tact(?: mcp)?\b(?=\s*(?:[.,!]|to\b|$))|\b(?:with|using) tact\b(?=\s*(?:[.,!]|$))/g, " "), 30));
     if (context.kind) kind = context.kind;
     else if (/\b(?:add|put|write|move|tick|check off|cross off|remove)\b.{0,40}\b(?:to[- ]?do|todos?)(?: list| file)?\b/.test(text)) {
       kind = "general";
@@ -862,6 +876,7 @@ export function intake(request: string, context: IntakeContext): Contract {
     constraints: [...new Set([...actionLimits, ...constraintsOf(request, modes, project)])],
     only_user_can,
     assumptions: assumptions.slice(0, 4),
+    ...(viaTact && !isCheckIn(request) ? { via_tact: true } : {}),
     ...(shortened ? { original: request } : {}),
     ...(continues ? { continues } : {}),
     ...(jobs.length > 0 ? { jobs } : {}),

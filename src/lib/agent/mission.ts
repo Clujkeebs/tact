@@ -1139,6 +1139,33 @@ export function missionPosition(token: string): { kind: MissionKind; goal: strin
   }
 }
 
+/**
+ * Where a mission stands, read from its token without moving it: the current
+ * step in full, the whole plan as one line per step, and the count done.
+ * Null when the token cannot be read.
+ */
+export function missionView(token: string) {
+  try {
+    const state = decode(token);
+    const plan = planOf(state);
+    const done = state.d.length + state.s.length;
+    const complete = state.i >= plan.length;
+    return {
+      kind: state.k,
+      goal: state.g,
+      ...(state.p ? { project: state.p } : {}),
+      measured: state.o === 1,
+      reviewed: state.r === 1,
+      complete,
+      progress: `${done}/${plan.length}`,
+      steps: plan.map((step, index) => ({ n: index + 1, id: step.id, do: step.do, check: step.check, state: index < state.i ? ("done" as const) : index === state.i ? ("now" as const) : ("todo" as const) })),
+      ...(complete ? {} : { step: stepView(state, state.i) }),
+    };
+  } catch {
+    return null;
+  }
+}
+
 // ---------------------------------------------------------------- responses
 
 export const StartMissionInput = z.object({

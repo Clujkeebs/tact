@@ -20,6 +20,9 @@ Then run `/mcp`, choose `tact` and sign in. No API key is needed. Free accounts 
   makes the rules come back after Claude Code compacts the conversation.
 - `/tact:setup`: tells Tact which MCP servers, skills, plugins and connectors you have, so tasks are routed to them.
 - `/tact:run <task>`: runs one task through Tact by hand.
+- `/tact:mission <goal>`: runs a long job as a mission, one checked step at a time. The mission is saved:
+  `/tact:mission` with nothing after it carries on from the step it reached, in this session or a later one.
+  `/tact:mission status` shows the steps, `/tact:mission stop` drops it.
 
 ## What is sent
 

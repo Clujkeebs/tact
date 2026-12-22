@@ -270,6 +270,50 @@ describe("source checks", () => {
   });
 });
 
+describe("/mission over MCP", () => {
+  it("opens a mission, follows next_step, and resumes at the same step from a second connection", async () => {
+    resetRateLimits();
+    const store = await freshStore();
+    const user = await store.upsertUser({ email: "slash@example.com" });
+    const connect = async () => {
+      const server = createTactMcpServer({ store, userId: user.id, apiKeyId: null, plan: "free", appUrl: "http://localhost:3000" });
+      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+      const client = new Client({ name: "test", version: "1.0.0" });
+      await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+      return { client, server };
+    };
+    const parse = (result: unknown) => JSON.parse((result as { content: { text: string }[] }).content[0].text);
+    const first = await connect();
+    let token = "";
+    let reached = 0;
+    try {
+      expect((await first.client.listPrompts()).prompts.map((prompt) => prompt.name)).toContain("mission");
+      const opened = parse(await first.client.callTool({ name: "start", arguments: { request: "/mission add export to csv", project: "shop" } }));
+      expect(opened.mission_status).toMatchObject({ state: "started", project: "shop" });
+      const moved = parse(await first.client.callTool({ name: "next_step", arguments: { mission: opened.plan.mission, outcome: "done", note: "read the export code and its tests" } }));
+      token = moved.mission;
+      reached = moved.step.number;
+      expect(token).not.toBe(opened.plan.mission);
+    } finally {
+      await first.client.close();
+      await first.server.close();
+    }
+    // A new session knows nothing but the command.
+    const second = await connect();
+    try {
+      const status = parse(await second.client.callTool({ name: "start", arguments: { request: "/mission status" } }));
+      expect(status.mission_status).toMatchObject({ state: "status", goal: "add export to csv" });
+      const resumed = parse(await second.client.callTool({ name: "start", arguments: { request: "/mission" } }));
+      expect(resumed.mission_status.state).toBe("resumed");
+      expect(resumed.plan.mission).toBe(token);
+      expect(resumed.plan.first.number).toBe(reached);
+    } finally {
+      await second.client.close();
+      await second.server.close();
+    }
+  });
+});
+
 describe("mission tools over MCP", () => {
   it("lists the tools and the mission prompt, and runs a mission end to end", async () => {
     resetRateLimits();

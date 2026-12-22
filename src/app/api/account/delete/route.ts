@@ -3,6 +3,7 @@ import { appUrl } from "@/lib/env";
 import { clearReferrals } from "@/lib/referrals";
 import { clearAccountFromCommons } from "@/lib/agent/commons";
 import { clearCheckpoints } from "@/lib/agent/context";
+import { clearMissions } from "@/lib/agent/slash";
 import { clearInventory } from "@/lib/agent/inventory";
 import { clearAccountSkillStats } from "@/lib/agent/learning";
 import { withAccountLock } from "@/lib/agent/lock";
@@ -120,6 +121,11 @@ export async function POST(request: Request) {
         await clearCheckpoints(store, user.id);
       } catch (error) {
         logSuppressed("Checkpoint cleanup", error);
+      }
+      try {
+        await clearMissions(store, user.id);
+      } catch (error) {
+        logSuppressed("Mission cleanup", error);
       }
       try {
         await clearMemory(store, user.id);

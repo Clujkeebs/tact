@@ -123,7 +123,7 @@ export function InstallTabs({
             The same plugin, typed inside Claude Code in a terminal or the desktop app, one line at a time. Then run{" "}
             <Mono>/mcp</Mono>, choose tact and sign in. The plugin also
             installs two hooks that remind the agent to call start on every task and after a compaction, and the{" "}
-            <Mono>/tact:setup</Mono> and <Mono>/tact:run</Mono> skills.
+            <Mono>/tact:setup</Mono>, <Mono>/tact:run</Mono> and <Mono>/tact:mission</Mono> skills.
           </>
         ),
       },

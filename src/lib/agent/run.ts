@@ -45,7 +45,8 @@ import {
 import { DRIVE, FRESH, gatherFor, goalSkillsFor, guardsFor, type Gather } from "./drive";
 import { siteContext } from "./site-brief";
 import { LOOP_ROUTINE, answerPrompt, intake, namedProject, normalizeContinuation, isLastingPreference, shortReplyOf, opportunitiesFor, type Contract, type Opportunity } from "./intake";
-import { GATE_MIN_GRADE, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, metricLine, missionPlan, needsReview, reviewOption, nextStep, startMission, type MissionKind } from "./mission";
+import { GATE_MIN_GRADE, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, metricLine, missionPlan, missionView, needsReview, reviewOption, nextStep, startMission, type MissionKind } from "./mission";
+import { activeMissions, dropMission, missionCommand, pickMission, trackMission } from "./slash";
 import type { SkillStats } from "./skills";
 import { getAnySkill, listUserSkills, recordUserSkillOutcome, saveSkill, searchAllSkills, type AnySkill, type RankedAnySkill } from "./user-skills";
 
@@ -940,9 +941,11 @@ interface StartedRun {
   run: string;
   run_id: string;
   status: "ready";
+  /** The request was the /mission command: what it did, where the mission stands, and one line to tell the user. */
+  mission_status?: MissionStatusView;
   understood: { kind: string; size: RunSize; goal: string };
   /** The request read into a contract: the real goal, project, modes, the number that says it worked, and what only the user can do. */
-  contract: Omit<Contract, "kind" | "page" | "continues" | "original"> & { shortened_from?: string };
+  contract: Omit<Contract, "kind" | "page" | "continues" | "original" | "via_tact"> & { shortened_from?: string };
   design?: { references: readonly Source[]; directions?: readonly Direction[] };
   optimized_prompt?: string;
   response_checks?: string[];
@@ -989,6 +992,55 @@ interface StartedRun {
   record?: { runs: number; done: number; partial: number; failed: number };
   usage?: { plan: Plan; used: number; limit: number; remaining: number; resets_at: string; unlimited?: true; notice?: string };
   next: string;
+}
+
+interface MissionStatusView {
+  command: "/mission";
+  state: "started" | "resumed" | "status" | "stopped" | "none" | "quick";
+  goal?: string;
+  project?: string;
+  progress?: string;
+  /** The step the mission is on. */
+  now?: string;
+  steps?: { n: number; do: string; state: "done" | "now" | "todo" }[];
+  say: string;
+}
+
+const MISSION_HELP = "Type /mission and the goal to open one, for example: /mission add a waitlist page.";
+
+/**
+ * A /mission command that opens no work: status, stop, or nothing saved to
+ * resume. The reply is the report itself, so no plan, skills or memory are
+ * sent and nothing is logged as a run.
+ */
+function commandBrief(view: MissionStatusView, project: string, client: string | undefined, now: Date, options: StartOptions): StartedRun {
+  const id = randomUUID().replace(/-/g, "").slice(0, 8);
+  const goal = `/mission ${view.state === "none" ? "(nothing saved)" : view.state}`;
+  const run = encodeRun({ v: 1, id, k: "general", g: goal, p: project, ...(client ? { c: client } : {}), s: [], t: now.toISOString() });
+  const told = "The user was told where the mission stands.";
+  return {
+    run,
+    run_id: id,
+    status: "ready",
+    mission_status: view,
+    understood: { kind: "general", size: "quick", goal },
+    contract: { real_goal: view.say, project, modes: [], success_metric: told, constraints: [], only_user_can: [], assumptions: [], sure: "high" },
+    brief: view.say,
+    know: {},
+    use: { skills: [], more_skills: [], your_skills: [], yours: [], tact: [], missing: [] },
+    plan: { steps: [{ n: 1, do: "Tell the user what mission_status.say says, with mission_status.steps when present.", check: told }] },
+    ask_first: [],
+    drive: "Report it and stop: this command starts no work.",
+    today: { date: now.toISOString().slice(0, 10), rule: FRESH },
+    done_when: [told],
+    setup: { synced: true, client: client ?? null, items: 0, age_days: null },
+    ...(options.usage ? { usage: usageView(options.usage) } : {}),
+    next: "Tell the user mission_status.say in one or two lines. No finish is needed for this command.",
+  };
+}
+
+function missionSteps(view: NonNullable<ReturnType<typeof missionView>>): MissionStatusView["steps"] {
+  return view.steps.map((step) => ({ n: step.n, do: clip(firstSentence(step.do), 110), state: step.state }));
 }
 
 /** About how long a response may be, in characters of JSON. Rules and permissions are never cut to meet it. */
@@ -1218,8 +1270,31 @@ function artifactChecks(request: string, web: boolean, answer: boolean) {
  * installed, and return the whole brief for the request in one response.
  */
 export async function startRun(store: Store, userId: string, plan: Plan, rawInput: StartInput, options: StartOptions): Promise<StartedRun> {
-  const input = StartInput.parse(rawInput);
+  let input = StartInput.parse(rawInput);
   const now = options.now ?? new Date();
+  // "/mission ..." is a command, not a sentence: it opens, resumes, reports on or drops a mission.
+  const command = options.iteration || options.snapshot ? null : missionCommand(input.request);
+  let resumed: { token: string; view: NonNullable<ReturnType<typeof missionView>> } | undefined;
+  if (command?.action === "start") {
+    input = { ...input, request: command.goal, depth: "full" };
+  } else if (command) {
+    const saved = pickMission(await safely(() => activeMissions(store, userId), []), input.project);
+    const view = saved ? missionView(saved.token) : null;
+    if (!saved || !view || view.complete) {
+      if (saved) await safely(() => withAccountLock(userId, () => dropMission(store, userId, saved.project)), undefined);
+      return commandBrief({ command: "/mission", state: "none", say: `No mission is running${input.project !== "global" ? ` in ${input.project}` : ""}. ${MISSION_HELP}` }, input.project, input.client, now, options);
+    }
+    const where = { goal: view.goal, project: saved.project, progress: view.progress, now: view.step?.id, steps: missionSteps(view) };
+    if (command.action === "stop") {
+      await withAccountLock(userId, () => dropMission(store, userId, saved.project));
+      return commandBrief({ command: "/mission", state: "stopped", ...where, say: `Stopped the mission "${clip(view.goal, 120)}" at ${view.progress} steps. Nothing was undone. ${MISSION_HELP}` }, saved.project, input.client, now, options);
+    }
+    if (command.action === "status") {
+      return commandBrief({ command: "/mission", state: "status", ...where, say: `Mission "${clip(view.goal, 120)}": ${view.progress} steps done, now on step ${view.step?.number} (${view.step?.id}). Type /mission to carry on, or /mission stop to drop it.` }, saved.project, input.client, now, options);
+    }
+    resumed = { token: saved.token, view };
+    input = { ...input, request: view.goal, kind: view.kind, project: saved.project, depth: "full" };
+  }
   const request = input.request;
   if (options.iteration) {
     const brief = await iterationBrief(store, userId, input, options, now);
@@ -1257,14 +1332,14 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   }
   const kind: MissionKind = contract.kind;
   // What the job is about: the clean goal, plus the job a bare "continue" picks back up.
-  const topic = `${contract.original || contract.continues || contract.modes.length > 0 ? contract.real_goal : request}${contract.continues ? ` ${contract.continues.goal}` : ""}`;
+  const topic = `${contract.original || contract.continues || contract.via_tact || contract.modes.length > 0 ? contract.real_goal : request}${contract.continues ? ` ${contract.continues.goal}` : ""}`;
   // A bare "continue" is logged as the job it continues, so the board keeps one line per job.
   const drafting = kind === "marketing" && wantsDraft(request);
   const rewrite = kind === "copy" && wantsPromptRewrite(request);
   const design = contract.design_task;
   const proposals = design === "proposals";
   const textOnly = drafting || rewrite || !!design;
-  const goal = clip(proposals ? request : textOnly ? contract.real_goal : contract.continues ? contract.continues.goal : contract.original ? contract.real_goal : request, 300);
+  const goal = clip(proposals ? request : textOnly ? contract.real_goal : contract.continues ? contract.continues.goal : contract.original || contract.via_tact ? contract.real_goal : request, 300);
   const looping = contract.modes.includes("loop") || contract.modes.includes("check_in");
   const measured = kind === "improve" && !contract.page && (scope !== "global" || contract.modes.includes("optimize") || contract.modes.includes("loop"));
   const reviewCampaign = kind === "marketing" && !drafting && (contract.modes.includes("plan_only") ||
@@ -1377,7 +1452,10 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const review = !contract.modes.includes("plan_only") && (input.review ?? (contract.modes.includes("swarm") || needsReview(request, kind, measured)));
   const evidenceReview = input.depth !== "quick" && guided && (kind === "research" || reviews.some(r => r.focus === "engineering"));
   const wantsJob = !design && !rewrite && !reviewCampaign && !answering && (evidenceReview || sizeOf(request, kind, input.depth) === "job" || ((measured || review) && input.depth !== "quick"));
-  const mission = wantsJob && !contract.continues ? openMission(goal, kind, { ...stats, ...accountStats }, scope, measured, review, drafting) : null;
+  // A resumed mission keeps its own token: the plan, the steps done and the step it is on.
+  const mission = resumed?.view.step
+    ? { token: resumed.token, first: resumed.view.step as FirstStep, steps: resumed.view.steps.map((step) => ({ n: step.n, do: firstSentence(step.do), check: step.state === "done" ? "Done." : step.check })) }
+    : wantsJob && !contract.continues ? openMission(goal, kind, { ...stats, ...accountStats }, scope, measured, review, drafting) : null;
   const size: RunSize = mission ? "job" : "quick";
   let firstFull: unknown[] = [];
   if (mission) {
@@ -1465,8 +1543,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const brief = clip(
     [
       kind === "marketing" && !drafting ? "First establish audience, offer and measurable goal. Use only requested channels. Treat inventory as suggestions, never permission." : "",
+      resumed ? `Resuming the mission at step ${resumed.view.step?.number} of ${resumed.view.steps.length} (${resumed.view.progress} done): do plan.first now. Steps marked "Done." are finished, do not redo them.` : "",
       namedJobs.length > 0 ? `First: call load_checkpoint with ${namedJobs.map((entry) => `"${entry.name}"`).join(" and ")}: the request names that saved job, so read where it stopped before you touch it.` : "",
-      `The job: ${clip(contract.continues || contract.jobs || contract.modes.length > 0 ? contract.real_goal : goal, 240).replace(/[.\s]+$/, "")}.`,
+      `The job: ${clip(contract.continues || contract.jobs || contract.via_tact || contract.modes.length > 0 ? contract.real_goal : goal, 240).replace(/[.\s]+$/, "")}.`,
       contract.jobs ? `${contract.jobs.length} asks in one message: do every one under contract.jobs, in order, and finish once at the end.` : "",
       mission && review ? "Follow step.prompt through execution, two read-only reviews and any repairs." : "",
       contract.new_to
@@ -1526,7 +1605,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   // Explicit requests get the full text. For long dictation the calling agent
   // already has the transcript, so emphasize the goal and late constraints.
   const autoPrompt = !answering && !guided && !reviewCampaign && request.split(/\s+/).length >= 3 && !contract.continues && !looping && !tuning && !checkIn;
-  const prepared = optimizePrompt(textOnly && !design ? contract.real_goal : request, answering ? "brief" : "auto", scope);
+  const prepared = optimizePrompt((textOnly && !design) || contract.via_tact ? contract.real_goal : request, answering ? "brief" : "auto", scope);
   const compact = request.length > 600 && !input.optimize_prompt;
   const limits = [...new Set([...prepared.constraints, ...contract.constraints])].slice(-3);
   const shortPrompt = [clip(contract.real_goal, 145), ...limits.map(limit => clip(limit, 95)), "Check every original requirement."].join(" ");
@@ -1735,6 +1814,17 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     result.next = directive + (blocked ? " Keep this step open until resolved. Report unresolved work as partial." : " " + result.next);
     if (blocked) result.drive = directive;
   }
+  if (command) {
+    const view = mission ? missionView(mission.token) : null;
+    result.mission_status = view
+      ? {
+          command: "/mission", state: resumed ? "resumed" : "started", goal: view.goal, project: scope, progress: view.progress, now: view.step?.id, steps: missionSteps(view),
+          say: resumed
+            ? `Picked the mission back up at step ${view.step?.number} of ${view.steps.length}.`
+            : `Mission opened: ${view.steps.length} steps. It is saved, so /mission in any later session carries on from the step it reached.`,
+        }
+      : { command: "/mission", state: "quick", goal, project: scope, say: "This fits in one sitting, so no mission was opened: do it and finish." };
+  }
   const instructions = JSON.stringify({ drive: result.drive, guard: result.guard, gather: result.gather, check_in: result.check_in, loop: result.loop, contract: result.contract }).length;
   // What sending everything would cost: every picked skill in full, and the first step's skills in full.
   const everything =
@@ -1766,6 +1856,11 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   } catch (error) {
     if (delivery) throw error;
     console.warn("[tact] run not logged", error);
+  }
+  // The newest mission in a project is the one a bare "/mission" picks back up.
+  if (mission && !resumed && !options.snapshot) {
+    const opened = mission.token;
+    await safely(() => withAccountLock(userId, () => trackMission(store, userId, { project: scope, goal, kind, token: opened, run: id }, now)), undefined);
   }
   return fitted;
 }

@@ -16,6 +16,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-22",
+    title: "/mission: long jobs that pick up where they stopped",
+    summary:
+      "Type /mission and a goal and Tact runs it as a plan, one checked step at a time. The mission is saved, so /mission alone carries on from the right step in a new session or after the context was compacted.",
+    changes: [
+      { kind: "added", text: "/mission <goal> opens a mission from any client: the request goes to start as typed, and the reply has mission_status with the steps and one line to tell the user. In Claude Code the plugin adds it as /tact:mission; other clients list it as the mission MCP prompt." },
+      { kind: "added", text: "/mission with nothing after it resumes the saved mission at the step it reached, with the finished steps marked done so they are not repeated. /mission status shows the steps without starting work, and /mission stop drops the mission." },
+      { kind: "improved", text: "Every mission that start opens is now saved per project and follows next_step, so a job is no longer lost when the session ends or the context is compacted." },
+      { kind: "fixed", text: "\"Use Tact MCP to build X\" is read as the job X with Tact as the tool. A remark before it, such as a complaint, is kept as the reason and no longer turns a build request into a measured improvement run with an unrelated metric." },
+    ],
+  },
+  {
     date: "2026-12-20",
     title: "Check an answer against the original request",
     summary:

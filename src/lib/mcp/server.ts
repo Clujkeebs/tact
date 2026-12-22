@@ -51,6 +51,7 @@ import { skillCategories, SKILLS } from "../agent/skills";
 import { SaveSkillInput, deleteUserSkill, getAnySkill, listUserSkills, saveSkill, searchAllSkills } from "../agent/user-skills";
 import { readAccountSkillStats, readSkillStats, recordSkillOutcome } from "../agent/learning";
 import { withAccountLock } from "../agent/lock";
+import { advanceMission } from "../agent/slash";
 import { findMcpServers } from "../agent/mcp-registry";
 import { checkSources } from "../agent/sources";
 import type { Store } from "../store/types";
@@ -90,7 +91,7 @@ For service work prefer the connected MCP with the exact operation before openin
 
 Every task, three steps:
 1. start: pass the safe request once. For a quick question, apply know and response_checks, answer directly, verify uncertain or current claims when possible, then finish. No project required.
-2. Apply plan.reviews when present, including for academic or engineering work. For complex work follow the contract, guard, plan and done_when within user scope. If plan.mission is present call next_step after each step. For marketing start with audience, offer and goal. Read authorized reports, draft privately and get exact approval before sending, publishing or spending. Only claim results supported by provider evidence.
+2. Apply plan.reviews when present, including for academic or engineering work. For complex work follow the contract, guard, plan and done_when within user scope. If plan.mission is present call next_step after each step. A request that opens with /mission (a goal, nothing, status or stop) goes to start exactly as typed: it opens, resumes, reports on or drops the saved mission, and the reply has mission_status. For marketing start with audience, offer and goal. Read authorized reports, draft privately and get exact approval before sending, publishing or spending. Only claim results supported by provider evidence.
 3. finish: pass the run value from start and report the outcome, on optimize work the metrics before and after (done is refused without them), the evidence (the check you ran and what it returned), what worked, what went wrong and its fix, and anything the user corrected. This is how the next run gets better. Never skip it, including when the work failed or the user dropped it.
 
 When authorized, once per client, call setup with your MCP servers, skills, plugins and connectors. Call it again when they change.
@@ -901,6 +902,12 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
     wrap("next_step", async (args: NextStepInput) => {
       const position = missionPosition(args.mission);
       const result = nextStep(args);
+      // The saved copy follows the mission, so "/mission" in a later session resumes at this step, not an earlier one.
+      try {
+        await withAccountLock(context.userId, () => advanceMission(context.store, context.userId, args.mission, result.mission, result.status === "complete", context.now));
+      } catch (error) {
+        console.warn("[tact] saved mission not updated", error);
+      }
       // Learn from mistakes: a failed or blocked step with a reason becomes a lesson in this account's memory.
       // The same failure a second time is counted on that lesson, which makes it a known trap in every later start.
       // Waiting on the user (a sign-in, an account, a key, a yes, a budget) is the plan working, not a mistake to learn from.
