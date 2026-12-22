@@ -208,12 +208,12 @@ test("turn a field study into a source-linked brief on a tablet", async ({page,c
   const card = page.locator('main a[href="/references/sfmoma"]');
   await expect(card).toContainText("Style study");
   await card.click();
-  await page.getByRole("button",{name:"Navigation",exact:true}).click();
+  await page.getByRole("button",{name:"Calls to action",exact:true}).click();
   await page.getByLabel("Proposed label").fill("Find an exhibition");
   await page.getByRole("button",{name:"Copy DESIGN.md"}).click();
   await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toContain("Find an exhibition");
   const brief = await page.evaluate(()=>navigator.clipboard.readText());
-  for (const phrase of ["Navigation /","https://www.sfmoma.org/","Observed with scripts off","Tradeoff","Proof still needed"]) {
+  for (const phrase of ["Calls to action /","https://www.sfmoma.org/","Observed with scripts off","Tradeoff","Proof still needed"]) {
     expect(brief).toContain(phrase);
   }
   expect(brief.length).toBeLessThan(1800);
