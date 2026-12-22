@@ -1,3 +1,4 @@
+import journeys from "../data/references/journeys.json";
 import services from "../data/references/services.json";
 import commerce from "../data/references/commerce.json";
 import navigation from "../data/references/navigation.json";
@@ -96,7 +97,7 @@ export function reviewSites(rows: unknown) {
   return entries;
 }
 
-export const sites = reviewSites([...initial, ...expansion, ...institutions, ...field, ...regional, ...routes, ...navigation, ...commerce, ...services, ...guides, ...studies]);
+export const sites = reviewSites([...initial, ...expansion, ...institutions, ...field, ...regional, ...routes, ...navigation, ...commerce, ...services, ...journeys, ...guides, ...studies]);
 export const directCount = sites.filter(s => "observed" in s).length;
 
 /** Validate a local batch against published sites without modifying the registry. */

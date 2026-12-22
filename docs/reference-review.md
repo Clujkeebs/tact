@@ -161,3 +161,11 @@ The first 10 supervised groups yielded 36 studies from 208 screened roots. Among
 For all selections require matching identity, readable content and a 1300px and 390px document at the corresponding viewport widths. Review the heading and link order at both sizes. The proposed steps are adaptations to test. No order, booking or other transaction was submitted. Published visuals are original style studies.
 
 This pass screened 99 prior redirects, 13 earlier pages with additional styles and 105 fresh roots. Of the redirects, 23 stopped before destination replay. The 194 inputs yielded 152 paired measurements and 74 selections (37 same-root, seven stylesheet and 30 fresh). The ten local replay groups took 838 seconds combined, overlapping source preflight and editorial work. The largest hold was overflow on 63 pages. Diagnose missing layout styles before retrying those pages. Keep the 19 new redirects in the fresh queue for separate destination checks.
+
+### Beyond the first thousand
+
+[Journey decisions](reference-journeys.json) extend the same desktop and phone checks. Nineteen earlier redirects yielded 13 eligible destinations and five selected studies. Six host changes were excluded. Fourteen prior pages with additional same-origin CSS yielded eight more studies against their original HTML digests. Of 399 fresh domains, 109 qualified. Named first-party candidates use the domain as their discovery identifier. Registry-sourced candidates retain the source record ID. A discovery category or country is not proof of the service area.
+
+In total, 426 inputs across 19 offline groups yielded 260 paired measurements and 122 studies. The isolated replays took 1,565 seconds combined on this runner, overlapping editorial review. The largest remaining groups are 100 overflowing layouts and 98 fresh redirects. Recheck destination identity or missing first-party styles before spending more render time on those holds. No screenshots, site code or cached assets are distributed.
+
+Check the live registry count against the sitemap and traverse the final two shuffled pages in both directions. At a page size of 24, entry 1,000 is the sixteenth card on page 42. An additional page begins at 1,009.
