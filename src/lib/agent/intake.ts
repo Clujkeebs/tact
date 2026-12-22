@@ -19,7 +19,7 @@ import { designIntent } from "../prompts/design-directions";
  */
 import { cleanRequest, improvementGoal, wantsDraft, wantsPromptRewrite } from "../prompts/optimize";
 import { checkInFor, isCheckIn } from "./checkin";
-import { dictatedGoal, isJobList, readSpoken, repairSpeech, spokenGoal, type Dictation } from "./dictation";
+import { LONG_REQUEST_CHARS, dictatedGoal, isJobList, readSpoken, repairSpeech, spokenGoal, type Dictation } from "./dictation";
 import { memoriesInScope, words as topicWords, type Memory } from "./memory";
 import { taskReviews } from "./task-reviews";
 import { CODE_KINDS, classifyGoal, withoutApology, type MissionKind } from "./mission";
@@ -137,6 +137,9 @@ function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean
   // A project's key number fits the work it measures: a writing job ("write a post") is held to a
   // reach number (signups, visits) only, and a code number (tests, build, errors) never bars a goal.
   const writing = ["research", "launch", "marketing", "docs", "copy", "brand"].includes(kind);
+  // Public writing can move a reach number the request does not name. A message to one person, a document or research cannot.
+  const publicPiece = ["launch", "marketing"].includes(kind) || /\b(?:post|tweet|thread|ad|ads|announcement|newsletter|landing|campaign|tagline|headline)\b/i.test(text);
+  const toSomeone = /\b(?:send|write|draft|text|message|dm|email|reply)\b.{0,30}\b(?:message|text|dm|email|reply|note)?\s*to (?:my |our |him\b|her\b|them\b|a (?:friend|customer|client|colleague))/i.test(text) || /\b(?:message|text|dm)\b/i.test(text);
   // A run can save a measurement for a single experiment. Prefer a match
   // to this task, breaking ties in the existing newest-first order.
   const projectWords = new Set(topicWords(project ?? ""));
@@ -161,7 +164,10 @@ function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean
     // "Setup" in a long request does not make "team preview configuration fields on setup" its number.
     const matches = hits * 3 >= named.length ? hits : 0;
     const general = /^(?:(?:passing|failing|failed|total|open) )?(?:tests?|defects?|bugs?|errors?)$/i.test(entry.name);
-    if (!matches && !dimension && !writing && !continuing && !(general && !page)) continue;
+    // A reach number is a short name for a count ("signups", "weekly visits"), not a sentence that mentions one
+    // ("signup forms that can leak the email into the URL").
+    const reach = writing && publicPiece && !toSomeone && growth.test(entry.name) && countWords(entry.name) <= 5 && !/\b(?:that|which|can|leak\w*|forms?|fail\w*|broken|missing)\b/i.test(entry.name);
+    if (!matches && !dimension && !reach && !continuing && !(general && !page)) continue;
     const score = matches + 1;
     if (score > best) {
       fits = entry;
@@ -196,7 +202,7 @@ function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean
     marketing: hit?.[1] ?? "signups from each channel",
     goal: hit?.[1] ?? "the number the user set",
   };
-  return { metric: byKind[kind] ?? "done_when holds" };
+  return { metric: byKind[kind] ?? "" };
 }
 
 const NUMBER_WORDS: Record<string, string> = { one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", twenty: "20", fifty: "50" };
@@ -347,6 +353,7 @@ export interface Contract {
   project: string;
   kind: MissionKind;
   modes: Mode[];
+  /** Empty when no number or check fits the request: start then leaves it out. */
   success_metric: string;
   constraints: string[];
   only_user_can: string[];
@@ -406,7 +413,10 @@ const VOICE: { heard: RegExp; as: string }[] = [
   { heard: /\b(?:tagged|tac|tack|tak|tax|tacked|tact's)\s*(?:m\.?\s?c\.?\s?p|mcp|empty|n c p)\b/g, as: "tact mcp" },
   // "tack" and "tagged" are words too: only with the comma of an address ("tack, fix this").
   { heard: /^(?:(?:hey|ok|okay|yo)\s+)?(?:tac\b(?=[,:]?\s)|(?:tack|tak|tagged)\b(?=[,:]\s))/, as: "tact" },
-  { heard: /\b(?:use|ask|with|in|run|open|tell)\s+(?:tac|tack|tagged)\b/g, as: "$USE tact" },
+  { heard: /\b(?:use|ask|with|in|run|open|tell)\s+(?:tac|tack)\b/g, as: "$USE tact" },
+  // "tagged" is what voice typing writes most, and a real word: "use tagged to fix this", never "photos with tagged people".
+  { heard: /\b(?:use|using|ask|with|run|open|tell|call|let|improve|about)\s+tagged(?=\s*(?:[.,!?;:]|$)|\s+(?:to|and|for|on|first|again|now|please|with|about|what|if|how|do|is|handle)\b)/g, as: "$USE tact" },
+  { heard: /^(?:(?:hey|ok|okay|yo)\s+)?tagged(?=\s+(?:can|could|please|check in|improve|fix|build|make|write|find|help|do|is (?:mid|not working|broken|down|shit|bad|ass|trash)|does(?: not|n't) work)\b)/, as: "tact" },
   // "Task is mid": a complaint about Tact that voice typing heard as "task".
   { heard: /^task(?= is (?:just |still |so |really )?(?:mid|shit|buns|trash|garbage|bad|ass|broken|not (?:good|working|it))\b)/, as: "tact" },
 ];
@@ -484,7 +494,15 @@ const NOT_NAMES = new Set(["seo", "aeo", "geo", "all", "new", "more", "the", "ap
 const GENERIC_WORDS = new Set(
   ("key keys main core big major important blog blogs post posts setup context website websites web site sites page pages prompt prompts search payment payments login auth chat voice video videos image images email emails analytics dashboard admin mobile social export import profile profiles checkout cart account accounts content deal deals crypto agent agents memory skill skills tool tools user users page store shop file files data code test tests report reports calendar map maps form forms table tables chart charts graph list lists feed comment comments review reviews invoice invoices order orders product products catalog inventory customer customers support ticket tickets help docs guide guides tutorial course quiz game games level score badge reward referral affiliate coupon discount subscription plan plans trial upgrade security privacy backup sync offline dark light theme themes color colors font fonts logo brand layout template templates component components widget plugin plugins extension integration integrations api webhook sdk cli bot bots model models speech text audio music photo photos camera location weather news finance budget expense health fitness travel delivery local rule rules goal goals task tasks project projects workflow workflows automation feature features level access role roles group groups link links share invite invites notification notifications alert alerts reminder reminders note notes draft drafts document documents folder folders tag tags filter filters sort history log logs audit backup editor preview demo sandbox trading shopping startup business enterprise marketing sales growth launch landing copy story stories quality speed performance accessibility comprehension activeness proactive design designs system systems agentic browser desktop terminal server servers client clients database cache queue storage upload download").split(" "),
 );
+/** Verbs and small words that sit in front of "features" in ordinary speech: "keep features", "not remove features". */
+const COMMON_WORDS = new Set(
+  ("keep keeps kept keeping remove removes removed cut cuts drop drops hide hides show shows move moves want wants need needs like likes love loves hate hates have has had get gets got give gives make makes made build builds built ship ships shipped fix fixes test tests change changes break breaks lose loses miss use uses used add adds put puts pick picks choose chooses see sees think thinks know knows say says said ask asks call calls look looks try tries stop stops start starts do does did done not never no yes only just also even still again too very much many few most least every each both either such same different which what who whose where when why how you your they them their she her him his its our ours mine one two three first second last next old other others another what's would should could can will shall may might must are was were been being and but for with from into onto over under about than then there here now today ideas idea thing things stuff people users nobody anyone everyone someone something nothing everything anything really maybe actually honestly right wrong true false real sure okay well good great nice bad best worst better worse worth fun big small little huge tiny simple easy hard fast slow quick extra missing hidden unused broken working useful useless popular existing current future possible unique killer").split(" "),
+);
 const GENERIC_SHAPE = /(?:ing|tion|sion|ment|ness|ity|ance|ence|ship|ics)$/;
+/** A word that names what the work is about ("webhook"), not one every request can hold ("app", "test", "start"). */
+export const namesSubject = (word: string) => !COMMON_WORDS.has(word) && !EVERYDAY.has(word) && !VAGUE_TOPIC.test(word) && word.length > 3;
+/** Words nearly every job on a product says. "Webhook" and "checkout" are not here: a lesson about one is about it. */
+const EVERYDAY = new Set("code file files test tests testing build built page pages site website user users customer customers product products project projects data error errors fail failed fails failing problem problems issue issues bug bugs message messages text write writes writing send sends sending check checks checked checking read reads local server version running runs live real task tasks request requests reply answer question team name names list lists open opens opened close closed save saves saved turn point part side line lines case cases result results opinion write pay friend friends asking told tell saying launch today tomorrow week month year".split(" "));
 const isGeneric = (word: string) => GENERIC_WORDS.has(word) || GENERIC_SHAPE.test(word);
 
 const NAME_PATTERNS: RegExp[] = [
@@ -508,7 +526,7 @@ export function namesIn(request: string, memories: Memory[]): { name: string; kn
   for (const pattern of NAME_PATTERNS) {
     for (const match of text.matchAll(pattern)) {
       let name = match[1].trim().replace(/^(?:add|adding|use|with|and|plus|also|of)\s+/, "");
-      const parts = name.split(" ").filter((part) => !NOT_NAMES.has(part));
+      const parts = name.split(" ").filter((part) => !NOT_NAMES.has(part) && !COMMON_WORDS.has(part));
       name = parts.join(" ");
       if (name.length < 3 || NOT_NAMES.has(name) || /^(tact|claude code|claude)$/.test(name)) continue;
       // Every word an ordinary one: a kind of feature, not a name. A domain is always a name.
@@ -624,12 +642,18 @@ export function frustrationIn(raw: string): string | undefined {
 /** A standing instruction said inside a request: "from now on, never push to main". */
 const STANDING = /(?:^|[.!?]\s+|,\s*)((?:from now on|going forward|always|never|don'?t ever|do not ever|stop)\b[^.!?\n]{6,180})/gi;
 
+/** "For this email only", "just this time": the direction ends with the job, so it is not a standing rule. */
+const ONE_OFF = /\b(?:(?:for|in|on|with) (?:just |only )?(?:this|these) (?:[\w-]+ ){0,2}only|(?:just|only) (?:for |in |on )?(?:this|these) \w+|(?:just |only )?(?:for )?this (?:time|once)|(?:just |only )?for (?:now|today))\b/i;
+
 export function standingRules(request: string): string[] {
   const out: string[] = [];
   for (const match of request.matchAll(STANDING)) {
     const text = match[1].trim().replace(/^(from now on|going forward),?\s*/i, "");
     // A question or a one-off ("never mind") is not a rule.
     if (/^never mind\b/i.test(text) || /\?$/.test(match[0]) || text.split(/\s+/).length < 3) continue;
+    // Read in its whole sentence: "for this email only, never mention the price".
+    const from = Math.max(...[".", "!", "?", "\n"].map((stop) => request.lastIndexOf(stop, match.index))) + 1;
+    if (ONE_OFF.test(request.slice(from, match.index + match[0].length)) && !/\bfrom now on|going forward\b/i.test(match[1])) continue;
     out.push(text.charAt(0).toUpperCase() + text.slice(1));
   }
   return [...new Set(out)].slice(0, 3);
@@ -681,6 +705,15 @@ export function decisionsIn(request: string, dates: { said: string; date: string
 }
 
 /** Bare go-words: the request names no job, so the job is the project's next move. */
+/** "Do the rest", "carry on with what's left": says to go on and names no job. */
+const CARRY_ON = /^(?:(?:ok(?:ay)?|yes|yeah|alright|yo|hey|tact|please|now|so|and|just|then)\s+)*(?:(?:continue|carry on|keep going|keep working|go on|resume|proceed|finish|do|work)(?: (?:with|on))? (?:the rest|it all|them all|all of (?:it|them|that)|what(?:'s| is) left|the (?:remaining|other) (?:ones|asks|jobs|steps|tasks))|go on|proceed|keep working)(?:\s+(?:please|now|then|tact|of (?:it|them)))*$/;
+
+/** The whole message says to carry on with what is open: "continue", "keep going", "do the rest". */
+export function saysCarryOn(request: string): boolean {
+  const plain = normalizeContinuation(cleanRequest(request).toLowerCase().replace(/[‘’]/g, "'")).replace(/[.!?,]+/g, " ").replace(/\s+/g, " ").trim();
+  return BARE_LOOP.test(plain) || CARRY_ON.test(plain);
+}
+
 const BARE_LOOP = /^(?:(?:ok(?:ay)?|alright|yo|hey|tact|please|now|so|and|just|lets|let's|go|keep|on|it|this|that|the|project|again|more|then)\s+)*(work|continue|cook|keep going|keep cooking|grind|carry on|go|resume|next|keep at it)(?:\s+(?:on|it|this|that|please|now|again|then|tact|go))*$/;
 
 // Repair only a leading instruction. Leave quoted material, filenames and
@@ -758,7 +791,9 @@ export function intake(asSaid: string, context: IntakeContext): Contract {
   if (tune) modes.push("tune");
   // A long message with several asks is read sentence by sentence: the asks are the job list, and
   // shorthand ("lock in", "optimize") sets a mode only where it is said about the work, not inside an ask.
-  const spoken = context.kind || viaTact || checkIn || tune || actionLimits.length ? null : readSpoken(cleanRequest(request));
+  // A short request with a limit on it is that request, whole. A long message is still read for its asks: the limit is one sentence of it.
+  const long = request.length > LONG_REQUEST_CHARS;
+  const spoken = context.kind || viaTact || checkIn || tune || (actionLimits.length > 0 && !long) ? null : readSpoken(cleanRequest(request));
   if (spoken) spoken.fixes = repaired.fixes;
   const dictated = spoken && isJobList(spoken) ? spoken : null;
   // One or two asks in a long message: the goal is the asks themselves, whole.
@@ -909,7 +944,7 @@ export function intake(asSaid: string, context: IntakeContext): Contract {
     realGoal = realGoal.replace(new RegExp(`\\b${date.said}\\b(?! \\()`, "i"), `${date.said} (${date.date})`);
     assumptions.push(`"${date.said}" read as ${date.date}.`);
   }
-  realGoal = actionLimits.length ? request.trim() : realGoal.charAt(0).toUpperCase() + realGoal.slice(1);
+  realGoal = actionLimits.length && !dictated && !plainSpoken ? request.trim() : realGoal.charAt(0).toUpperCase() + realGoal.slice(1);
 
   const saved = project === "global" ? [] : keyNumbers(memories, project);
   const metric: { metric: string; assumed?: string } = dictated

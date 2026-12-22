@@ -6,7 +6,7 @@
  * picks the saved one back up, and "/mission status" and "/mission stop"
  * report on it or drop it.
  *
- * A mission token is stateless, so the newest one per project is kept here:
+ * A mission token is stateless, so the open ones are kept here, newest first:
  * that is what lets a new session, or one whose context was compacted, carry
  * on from the right step with nothing but "/mission".
  */
@@ -47,12 +47,17 @@ export interface ActiveMission {
   run?: string;
   /** The asks of a mission with one step per job, in full: the token keeps a shortened copy. */
   jobs?: string[];
+  /** The step was reported blocked and only the user can move it: what they were asked, and when. */
+  needs_user?: { what: string; at: string };
   started_at: string;
   updated_at: string;
 }
 
-const TTL_SECONDS = 60 * 60 * 24 * 30;
-/** One mission per project, and no more projects than this. */
+/** Days a mission is kept after its last step. */
+export const MISSION_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const TTL_SECONDS = 60 * 60 * 24 * MISSION_DAYS;
+/** Open missions kept per account. */
 export const MAX_ACTIVE_MISSIONS = 12;
 const key = (userId: string) => `mission:v1:${userId}`;
 
@@ -61,8 +66,9 @@ export async function activeMissions(store: Store, userId: string): Promise<Acti
   return Array.isArray(entry?.output) ? [...(entry.output as ActiveMission[])] : [];
 }
 
-async function write(store: Store, userId: string, list: ActiveMission[]) {
-  await store.cacheSet({ key: key(userId), tool: "mission", output: list.slice(0, MAX_ACTIVE_MISSIONS), ttlSeconds: TTL_SECONDS });
+async function write(store: Store, userId: string, list: ActiveMission[], now: Date) {
+  const kept = list.filter((entry) => Date.parse(entry.updated_at) >= now.getTime() - MISSION_DAYS * DAY_MS);
+  await store.cacheSet({ key: key(userId), tool: "mission", output: kept.slice(0, MAX_ACTIVE_MISSIONS), ttlSeconds: TTL_SECONDS });
 }
 
 /** The mission "/mission" means: the one saved for this project, or with no project named, the newest anywhere. */
@@ -70,22 +76,34 @@ export function pickMission(list: ActiveMission[], project?: string): ActiveMiss
   return project && project !== "global" ? list.find((entry) => entry.project === project) : list[0];
 }
 
-/** Keep a newly opened mission as the one "/mission" resumes in its project. */
-export async function trackMission(store: Store, userId: string, mission: Omit<ActiveMission, "started_at" | "updated_at">, now = new Date()) {
+/**
+ * Keep a newly opened mission as the one "/mission" resumes in its project. An older mission there that
+ * carries a list of asks stays saved behind it, because those asks are still owed: "/mission" returns to it
+ * once the new one is finished or stopped. Returns the one kept, if any.
+ */
+export async function trackMission(store: Store, userId: string, mission: Omit<ActiveMission, "started_at" | "updated_at">, now = new Date()): Promise<ActiveMission | undefined> {
   const stamp = now.toISOString();
-  const rest = (await activeMissions(store, userId)).filter((entry) => entry.project !== mission.project);
-  await write(store, userId, [{ ...mission, started_at: stamp, updated_at: stamp }, ...rest]);
+  const replaced = (entry: ActiveMission) => entry.project === mission.project && (!entry.jobs || entry.run === mission.run || entry.goal === mission.goal);
+  const rest = (await activeMissions(store, userId)).filter((entry) => !replaced(entry));
+  await write(store, userId, [{ ...mission, started_at: stamp, updated_at: stamp }, ...rest], now);
+  return rest.find((entry) => entry.project === mission.project);
 }
 
-/** next_step moved a mission: swap the saved token for the new one, or drop the mission once it is complete. True when one was saved. */
-export async function advanceMission(store: Store, userId: string, from: string, to: string, complete: boolean, now = new Date()): Promise<boolean> {
-  if (from === to && !complete) return false;
+/**
+ * next_step moved a mission: swap the saved token for the new one, or drop the mission once it is complete.
+ * `needsUser` is what the user was asked when the step came back blocked: it stays with the mission until the
+ * next call. True when a saved mission was changed.
+ */
+export async function advanceMission(store: Store, userId: string, from: string, to: string, complete: boolean, now = new Date(), needsUser?: string): Promise<boolean> {
   const list = await activeMissions(store, userId);
   const index = list.findIndex((entry) => entry.token === from);
   if (index === -1) return false;
+  const { needs_user: waited, ...entry } = list[index];
+  if (from === to && !complete && !needsUser && !waited) return false;
+  const stamp = now.toISOString();
   if (complete) list.splice(index, 1);
-  else list[index] = { ...list[index], token: to, updated_at: now.toISOString() };
-  await write(store, userId, list);
+  else list[index] = { ...entry, token: to, updated_at: stamp, ...(needsUser ? { needs_user: { what: needsUser.replace(/\s+/g, " ").trim().slice(0, 240), at: stamp } } : {}) };
+  await write(store, userId, list, now);
   return true;
 }
 
@@ -94,17 +112,28 @@ export async function rebindMission(store: Store, userId: string, token: string,
   const list = await activeMissions(store, userId);
   const index = list.findIndex((entry) => entry.token === token);
   if (index === -1 || list[index].run === run) return false;
-  list[index] = { ...list[index], run, updated_at: now.toISOString() };
-  await write(store, userId, list);
+  const { needs_user: _answered, ...entry } = list[index];
+  void _answered;
+  list[index] = { ...entry, run, updated_at: now.toISOString() };
+  await write(store, userId, list, now);
   return true;
 }
 
 /** "/mission stop": forget the saved mission. Returns the one dropped, if any. */
-export async function dropMission(store: Store, userId: string, project?: string): Promise<ActiveMission | undefined> {
+export async function dropMission(store: Store, userId: string, project?: string, now = new Date()): Promise<ActiveMission | undefined> {
   const list = await activeMissions(store, userId);
   const found = pickMission(list, project);
-  if (found) await write(store, userId, list.filter((entry) => entry !== found));
+  if (found) await write(store, userId, list.filter((entry) => entry !== found), now);
   return found;
+}
+
+/** The run a mission belongs to was finished with everything in it done: the mission is over too. True when one was saved. */
+export async function closeMissionOfRun(store: Store, userId: string, run: string, now = new Date()): Promise<boolean> {
+  const list = await activeMissions(store, userId);
+  const rest = list.filter((entry) => entry.run !== run);
+  if (rest.length === list.length) return false;
+  await write(store, userId, rest, now);
+  return true;
 }
 
 /** Remove every saved mission for an account (called on account deletion). */

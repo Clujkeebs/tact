@@ -350,9 +350,10 @@ describe("after a compaction the session gets back what it must not lose", () =>
     const value = text.match(/Run value for finish: (r1\.[\w-]+)/)![1];
     const closed = await finishRun(store, "u", "builder", { run: value, outcome: "partial", summary: "Fixed the double charge; the rest is open", left: ["Five asks"] }, options(4));
     expect(closed).toMatchObject({ recorded: true, run_id: run.run_id });
-    // A finished run has no value to hand back, and its asks are still open.
+    // A partial run can still be finished: its value comes back with the asks that are open.
     const later = packet(await sessionCheck(store, "u", { event: "compact", session: SESSION }, at(5)));
-    expect(later).not.toContain("Run value for finish");
+    const again = later.match(/Run value for finish: (r1\.[\w-]+)/)![1];
+    expect(await finishRun(store, "u", "builder", { run: again, outcome: "abandoned", summary: "The user dropped the rest" }, options(6))).toMatchObject({ recorded: true, run_id: run.run_id });
     expect(later).toContain("Open asks, in the user's words");
   });
 

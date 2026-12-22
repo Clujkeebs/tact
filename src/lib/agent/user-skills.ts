@@ -3,7 +3,7 @@ import { limitUpgradeNote, planLimits } from "../plans";
 import type { Store } from "../store/types";
 import type { Plan } from "../types";
 import { cleanText, cutText, scopeSchema } from "./memory";
-import { getSkill, searchSkills, successRate, type SkillStats } from "./skills";
+import { getSkill, readSkillQuery, scoreSkillText, searchSkills, squeezeLoneMatch, successRate, type SkillStats } from "./skills";
 
 /**
  * Skills the user saved: their own way of doing a job.
@@ -206,18 +206,12 @@ export interface AnySkill {
 export interface RankedAnySkill {
   skill: AnySkill;
   score: number;
+  /** How many different full-weight words of the request the title or the trigger says. */
+  matched: number;
+  /** True when two words typed side by side are side by side in the title or the trigger. */
+  phrase: boolean;
   success_rate: number;
   uses: number;
-}
-
-// The same tokens the built-in search uses (skills.ts), so both libraries score alike.
-const STOP = new Set(["a", "an", "the", "and", "or", "for", "to", "of", "in", "on", "with", "my", "is", "it", "that", "this", "how", "do", "i", "me", "make", "page"]);
-
-function tokens(value: string): string[] {
-  return value
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((token) => token.length > 1 && !STOP.has(token));
 }
 
 const asAnySkill = (skill: UserSkill): AnySkill => ({
@@ -266,12 +260,12 @@ export interface SearchAllOptions {
 
 /**
  * Search the built-in library and the user's saved skills as one list. The
- * user's skills are scored the same way (a title word 3, a prefix 2, a word in
- * the body 1) and then lifted above an equal built-in match.
+ * user's skills are read and scored by the same code and then lifted above an
+ * equal built-in match.
  */
 export function searchAllSkills(query: string, options: SearchAllOptions = {}): RankedAnySkill[] {
   const limit = options.limit ?? 8;
-  const terms = tokens(query);
+  const asked = query.trim() !== "";
   const stats = { ...(options.stats ?? {}), ...(options.accountStats ?? {}) };
 
   const builtIn: RankedAnySkill[] =
@@ -290,37 +284,41 @@ export function searchAllSkills(query: string, options: SearchAllOptions = {}): 
             ...(entry.skill.origin ? { origin: { repo: entry.skill.origin.repo, license: entry.skill.origin.license, url: entry.skill.origin.url } } : {}),
           },
           score: entry.score,
+          matched: entry.matched,
+          phrase: entry.phrase,
           success_rate: entry.success_rate,
           uses: entry.uses,
         }));
 
   const own: RankedAnySkill[] = [];
   // Inside a project its own name says nothing: "a post for tact" must not match every skill titled "tact".
-  const scopeWords = new Set(options.scope && options.scope !== "global" ? tokens(options.scope.replace(/[-_./]+/g, " ")) : []);
-  const ownTerms = terms.filter((term) => !scopeWords.has(term));
+  const request = readSkillQuery(query, options.scope && options.scope !== "global" ? options.scope : "");
+  // One word of substance is the least that counts: sharing only "add" or "new" with the request is not a match.
+  const least = request.terms.some((entry) => entry.weight === 1) ? 1 : 0;
   if (!options.category || options.category === "yours") {
     for (const skill of options.userSkills ?? []) {
       if (options.scope && skill.scope !== "global" && skill.scope !== options.scope) continue;
-      const title = tokens(skill.title);
-      const body = tokens(`${skill.when} ${skill.steps.join(" ")} ${skill.tools.join(" ")} ${skill.id}`);
-      let score = 0;
-      for (const term of ownTerms) {
-        if (title.includes(term)) score += 3;
-        else if (title.some((word) => word.startsWith(term) || term.startsWith(word))) score += 2;
-        if (body.includes(term)) score += 1;
-      }
-      if (ownTerms.length > 0 && score === 0) continue;
-      // With nothing to match, the user's own skills still lead the list.
-      if (terms.length === 0) score = 1;
+      const match = scoreSkillText(request, skill);
+      if (asked && (match.points === 0 || match.points < least)) continue;
+      // With nothing asked, the user's own skills still lead the list.
+      const points = asked ? match.points : 1;
       const rate = successRate(ownStats(skill));
-      own.push({ skill: asAnySkill(skill), score: score * (0.5 + rate) * OWN_SKILL_BOOST, success_rate: Math.round(rate * 100) / 100, uses: skill.uses });
+      own.push({
+        skill: asAnySkill(skill),
+        // Lifted before the squeeze, so a lone shared word stays a weak match here too.
+        score: squeezeLoneMatch(points * (0.5 + rate) * OWN_SKILL_BOOST, request, match),
+        matched: match.matched,
+        phrase: match.phrase,
+        success_rate: Math.round(rate * 100) / 100,
+        uses: skill.uses,
+      });
     }
   }
 
   // The same cut the built-in search makes: a saved skill that shares one incidental word is noise next to a strong match.
   // The built-in list was already cut against its own best, so a user's skill leads those matches and does not hide them.
   const best = Math.max(0, ...own.map((entry) => entry.score / OWN_SKILL_BOOST), ...builtIn.map((entry) => entry.score));
-  const floor = terms.length > 0 ? best * 0.4 : 0;
+  const floor = asked ? best * 0.4 : 0;
   return [...own.filter((entry) => entry.score >= floor), ...builtIn]
     // Stable sort: ties keep the built-in search's own order.
     .sort((a, b) => b.score - a.score)

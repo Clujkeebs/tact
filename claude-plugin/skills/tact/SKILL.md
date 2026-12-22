@@ -1,6 +1,6 @@
 ---
 name: tact
-description: Tact is the user's agent manager (tactmcp.com), connected as the Tact MCP connector. Use this whenever the user says "Tact", "use Tact", "Tact, do X" or "Tact, check in", and at the start of any task, including everyday questions, science, writing, marketing, code or an authorized scheduled check. It is not the word tact (diplomacy) and not something to research.
+description: Tact is the user's agent manager (tactmcp.com), connected as the Tact MCP connector. Use this whenever the user says "Tact", "use Tact", "Tact, do X" or "Tact, check in", or voice typing wrote it as "tagged" or "tack" ("use tagged"), and at the start of any task, including everyday questions, science, writing, marketing, code or an authorized scheduled check. It is not the word tact (diplomacy) and not something to research.
 ---
 
 # Tact

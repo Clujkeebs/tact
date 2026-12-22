@@ -136,14 +136,14 @@ describe("the server instructions fit where clients cut them", () => {
     const rules = [...INSTRUCTIONS.matchAll(/^- Never .+$/gm)];
     expect(rules.length).toBeGreaterThanOrEqual(5);
     for (const rule of rules) expect((rule.index ?? 0) + rule[0].length, rule[0]).toBeLessThan(INSTRUCTION_LIMITS.oldCut);
-    for (const needed of ["1. start:", "3. finish:", "Never skip it, including when the work failed", "Never invent testimonials, numbers, logos or proof", "without the user's exact yes"]) {
+    for (const needed of ["1. start:", "3. finish:", "Never skip it, even when the work failed", "Never invent testimonials, numbers, logos or proof", "without the user's exact yes"]) {
       expect(INSTRUCTIONS.indexOf(needed), needed).toBeGreaterThan(-1);
       expect(INSTRUCTIONS.indexOf(needed), needed).toBeLessThan(INSTRUCTION_LIMITS.oldCut);
     }
   });
 
   it("tells an agent what to do without being asked, and that voice goes in as said", () => {
-    for (const duty of ["Work open asks first", "end each reply with that request until they do it or tell you to stop", "load_checkpoint, then open_asks", "origin voice for speech", "tact_guide"]) {
+    for (const duty of ["work the ones still open from before", "end each reply with it until they do it or say stop", "call start before you answer", 'read "use tagged" as "use Tact"', "load_checkpoint, then open_asks", "origin voice for speech", "tact_guide"]) {
       expect(INSTRUCTIONS, duty).toContain(duty);
     }
     // The old gate told agents to keep dictation away from Tact. It is gone.

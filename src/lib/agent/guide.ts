@@ -190,7 +190,7 @@ export const CAPABILITIES: readonly Capability[] = [
     how: "Not for you to call. The Tact plugin's hooks call session_check after start, before a turn ends and after a compaction. If a turn is held, the reason lists the asks still open in the user's words: do them, or close them through finish or open_asks.",
     // Hooks call it, so no word in a request selects it.
     when: /(?!)/,
-    offer: "With the Tact plugin, Claude Code cannot end a turn while your asks are still open.",
+    offer: "I can have Claude Code go back to your open asks when it tries to stop early, once the Tact plugin is installed.",
   },
   {
     id: "check-in",

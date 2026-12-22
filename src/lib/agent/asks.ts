@@ -36,6 +36,8 @@ export interface Ask {
   closed_at?: string;
   /** Asked again after it was reported done, this many times. */
   reopened?: number;
+  /** When its state was last changed by hand or by a finish. */
+  changed_at?: string;
 }
 
 export const ASK_LIMITS = {
@@ -50,15 +52,16 @@ export const ASK_LIMITS = {
   total: 300,
   /** Lines of earlier asks one reply shows. */
   shown: 8,
-  /** Days a closed ask is kept for the record. */
+  /** Days a closed ask is kept for the record, and an open one nobody has said or moved again. */
   closedDays: 30,
+  openDays: 180,
   /** Days after "done" in which the same ask said again reopens it. */
   reopenDays: 21,
   /** Characters a proof must have to close an ask as done. */
   proof: 8,
 } as const;
 
-const TTL_SECONDS = 60 * 60 * 24 * 180;
+const TTL_SECONDS = 60 * 60 * 24 * ASK_LIMITS.openDays;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const key = (userId: string) => `asks:v1:${userId}`;
 
@@ -85,7 +88,7 @@ const STOP = new Set([
   "make", "get", "also", "then", "them", "they", "you", "are", "was", "its", "it's", "fix", "please", "just", "about", "what", "when", "how", "not", "but",
 ]);
 
-/** The words of an ask that carry its meaning. */
+/** The words of an ask that carry its meaning. A number always does: "fix issue 12" is not "fix issue 15". */
 function content(text: string): Set<string> {
   return new Set(
     text
@@ -93,21 +96,36 @@ function content(text: string): Set<string> {
       .replace(/[^a-z0-9 ]+/g, " ")
       .split(" ")
       .map((word) => word.replace(/(?:ing|ed|es|s)$/, ""))
-      .filter((word) => word.length > 2 && !STOP.has(word)),
+      .filter((word) => (word.length > 2 || /\d/.test(word)) && !STOP.has(word)),
   );
 }
 
-/**
- * Two asks are the same when most of the words of each are in the other.
- * A short ask inside a long one is not the same ask: "add tests" is not
- * "add tests, a dark mode and a pricing page".
- */
-export function sameAsk(a: string, b: string): boolean {
+const plain = (text: string) => squeeze(text).toLowerCase();
+
+/** The words of two asks and how many they share. */
+function overlap(a: string, b: string) {
   const left = content(a);
   const right = content(b);
-  if (left.size === 0 || right.size === 0) return squeeze(a).toLowerCase() === squeeze(b).toLowerCase();
-  const shared = [...left].filter((word) => right.has(word)).length;
-  return shared / Math.min(left.size, right.size) >= 0.75 && shared / Math.max(left.size, right.size) >= 0.5;
+  return { left: left.size, right: right.size, shared: [...left].filter((word) => right.has(word)).length };
+}
+
+/**
+ * Two asks are the same when one says nothing the other does not, and covers at least half of it.
+ * "Write a post about pricing" and "write a post about security" each name something the other
+ * lacks, so they are two asks. A short ask inside a long one is not the same ask either: "add
+ * tests" is not "add tests, a dark mode and a pricing page".
+ */
+export function sameAsk(a: string, b: string): boolean {
+  const { left, right, shared } = overlap(a, b);
+  if (left === 0 || right === 0) return plain(a) === plain(b);
+  return shared === Math.min(left, right) && shared / Math.max(left, right) >= 0.5;
+}
+
+/** Looser: for a job carried on by name, which reaches the ledger cut short and may end mid-word. */
+function closeTo(a: string, b: string): boolean {
+  const { left, right, shared } = overlap(a, b);
+  if (left === 0 || right === 0) return plain(a) === plain(b);
+  return shared / Math.min(left, right) >= 0.75 && shared / Math.max(left, right) >= 0.5;
 }
 
 /** A short stable id: the same ask in the same project at the same moment always gets the same one. */
@@ -132,12 +150,17 @@ async function writeAsks(store: Store, userId: string, list: Ask[]) {
 }
 
 /**
- * Keep the ledger inside its limits. Closed asks go first, oldest first. An open ask is
- * never removed silently: past the per-project cap the oldest is closed as dropped with a note saying why.
+ * Keep the ledger inside its limits. Closed asks go first, oldest first. An open ask goes when nobody
+ * has said it or moved it for months. It is never removed silently before that: past the per-project
+ * cap the oldest is closed as dropped with a note saying why.
  */
 function prune(list: Ask[], now: Date): { kept: Ask[]; capped: Ask[] } {
-  const cutoff = now.getTime() - ASK_LIMITS.closedDays * DAY_MS;
-  let kept = list.filter((ask) => isOpen(ask) || !ask.closed_at || Date.parse(ask.closed_at) >= cutoff);
+  const since = (days: number) => now.getTime() - days * DAY_MS;
+  let kept = list.filter((ask) =>
+    isOpen(ask)
+      ? Math.max(Date.parse(ask.last_said_at), ask.changed_at ? Date.parse(ask.changed_at) : 0) >= since(ASK_LIMITS.openDays)
+      : !ask.closed_at || Date.parse(ask.closed_at) >= since(ASK_LIMITS.closedDays),
+  );
   const capped: Ask[] = [];
   const projects = new Set(kept.map((ask) => ask.project));
   for (const project of projects) {
@@ -196,22 +219,25 @@ export async function recordAsks(
     }
   }
   for (const raw of input.carries ?? []) {
-    const match = kept.find((ask) => ask.project === input.project && ask.state === "open" && !mine.includes(ask) && sameAsk(ask.text, raw));
+    const match = kept.find((ask) => ask.project === input.project && ask.state === "open" && !mine.includes(ask) && closeTo(ask.text, raw));
     if (!match) continue;
     match.run = input.run;
     match.n = mine.length + 1;
     mine.push(match);
   }
-  input.asks.slice(0, ASK_LIMITS.perMessage).forEach((raw) => {
+  // The number is the ask's place in the list, whatever is left out of it: a mission closes ask 5 with the proof of job 5.
+  const first = mine.length + 1;
+  const taken = new Set<string>();
+  input.asks.slice(0, ASK_LIMITS.perMessage).forEach((raw, index) => {
     const text = clip(raw.replace(/^fix:\s*/i, "Fix: "), ASK_LIMITS.text);
-    if (text.length < 3 || mine.some((ask) => sameAsk(ask.text, text))) return;
-    const n = mine.length + 1;
-    const match = kept.find(
-      (ask) =>
-        ask.project === input.project &&
-        (isOpen(ask) || (ask.state === "done" && !!ask.closed_at && Date.parse(ask.closed_at) >= reopenFrom)) &&
-        sameAsk(ask.text, text),
+    // Within one message only the same words are the same ask: the user listed the rest one by one.
+    if (text.length < 3 || taken.has(plain(text))) return;
+    taken.add(plain(text));
+    const n = first + index;
+    const known = kept.filter(
+      (ask) => ask.project === input.project && !mine.includes(ask) && (isOpen(ask) || (ask.state === "done" && !!ask.closed_at && Date.parse(ask.closed_at) >= reopenFrom)),
     );
+    const match = known.find((ask) => plain(ask.text) === plain(text)) ?? known.find((ask) => sameAsk(ask.text, text));
     if (!match) {
       const ask: Ask = { id: askId(input.project, text, stamp, n), project: input.project, text, state: "open", run: input.run, n, said_at: stamp, last_said_at: stamp, times: 1 };
       kept.push(ask);
@@ -221,6 +247,8 @@ export async function recordAsks(
     // The same run starting twice (a retry) does not count as the user asking again.
     const again = match.run !== input.run;
     if (again) match.times += 1;
+    // Said again with more in it: the fuller wording is the ask now.
+    if (content(text).size > content(match.text).size) match.text = text;
     match.last_said_at = stamp;
     match.run = input.run;
     match.n = n;
@@ -304,6 +332,8 @@ export async function settleAsks(
       refused.push({ ...where, why: "no ask with that id or number: use the ids start returned under asks" });
       continue;
     }
+    // The user dropped this one. A step that reports on it later does not bring it back.
+    if (input.trusted && ask.state === "dropped") continue;
     const problem = input.trusted ? null : updateProblem(update);
     if (problem) {
       refused.push({ ...where, why: problem });
@@ -311,6 +341,7 @@ export async function settleAsks(
     }
     const note = clip(update.proof ?? update.note ?? "", ASK_LIMITS.note);
     ask.state = update.state;
+    ask.changed_at = now.toISOString();
     if (note) ask.note = note;
     if (update.state === "done" || update.state === "dropped") ask.closed_at = now.toISOString();
     else delete ask.closed_at;

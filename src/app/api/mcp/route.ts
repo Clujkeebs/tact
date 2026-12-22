@@ -1,3 +1,4 @@
+import { markJourney } from "@/lib/agent/journey";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { loadAccount } from "@/lib/account";
 import { authenticateApiRequest, CORS_HEADERS, json, preflight, type AuthResult } from "@/lib/api/http";
@@ -156,6 +157,7 @@ async function handle(request: Request): Promise<Response> {
   const bounded = await boundedRequest(request);
   if (!bounded) return withCors(json({ error: "Request exceeds 4 MiB. Select one smaller task locally." }, 413), request);
   request = bounded;
+  if (request.method === "POST") await markJourney(store, auth.user.id, ["connected"]);
   const server = createTactMcpServer({
     store,
     userId: auth.user.id,

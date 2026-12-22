@@ -41,13 +41,15 @@ import {
   type Memory,
   type MemoryKind,
   conflicts,
+  words as topicWords,
 } from "./memory";
 import { DRIVE, FRESH, gatherFor, goalSkillsFor, guardsFor, type Gather } from "./drive";
 import { siteContext } from "./site-brief";
-import { LOOP_ROUTINE, answerPrompt, intake, namedProject, normalizeContinuation, isLastingPreference, shortReplyOf, opportunitiesFor, type Contract, type Opportunity } from "./intake";
+import { LOOP_ROUTINE, answerPrompt, intake, namedProject, namesSubject, normalizeContinuation, isLastingPreference, saysCarryOn, shortReplyOf, opportunitiesFor, type Contract, type Opportunity } from "./intake";
 import { GATE_MIN_GRADE, MISSION_JOBS_MAX, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, metricLine, missionPlan, missionView, needsReview, reviewOption, nextStep, startMission, type MissionKind } from "./mission";
-import { activeMissions, dropMission, missionCommand, pickMission, rebindMission, trackMission } from "./slash";
-import { SPOKEN_MAX_CHARS, dictatedPrompt, repairSpeech, spokenPrompt } from "./dictation";
+import { markJourney } from "./journey";
+import { activeMissions, closeMissionOfRun, dropMission, missionCommand, pickMission, rebindMission, trackMission, type MissionCommand } from "./slash";
+import { SPOKEN_MAX_CHARS, dictatedPrompt, leftOutOfPrompt, repairSpeech, spokenPrompt } from "./dictation";
 import { asksOfRun, openAsks, openView, readAsks, recordAsks, settleAsks, startView, unaccounted, type AsksView } from "./asks";
 import { PROOF_HOW, proofProblem } from "./proof";
 import { fitsFor } from "./guide";
@@ -554,13 +556,28 @@ const FILL: { kind: MemoryKind; most: number }[] = [
   { kind: "preference", most: 6 },
   { kind: "stack", most: 3 },
   { kind: "brand", most: 2 },
-  { kind: "lesson", most: 1 },
   { kind: "fact", most: 2 },
 ];
 
 const isStandingOrder = (memory: Memory) => memory.kind === "rule" || memory.kind === "permission";
 const trapText = (memory: Memory) => `${cleanText(memory.text)} (seen ${memory.seen ?? 2} times)`;
 const mostSeenFirst = (memories: Memory[]) => [...memories].sort((a, b) => (b.seen ?? 1) - (a.seen ?? 1));
+
+/**
+ * Whether a lesson is about the work asked for. One shared everyday word ("app", "test", "start") is chance:
+ * it takes a word that names the subject, or two of the everyday ones. A lesson about something else teaches
+ * the agent to skip the lessons.
+ */
+function lessonFits(query: string, project: string): (text: string) => boolean {
+  const own = new Set(topicWords(project));
+  const asked = [...new Set(topicWords(query))].filter((word) => !own.has(word));
+  if (asked.length === 0) return () => true;
+  return (text) => {
+    const said = new Set(topicWords(text));
+    const shared = asked.filter((word) => said.has(word));
+    return shared.some(namesSubject) || shared.length >= 2;
+  };
+}
 
 /**
  * What the agent must know for this request. The user's rules and permissions
@@ -605,7 +622,9 @@ function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = [], p
     room -= 1;
   };
 
-  for (const memory of mostSeenFirst(inScope.filter(isTrap))) take(memory, "traps", trapText(memory));
+  // With no subject in the request ("keep going"), any trap of the project can come up. Otherwise only one about this work.
+  const fits = lessonFits(query, project);
+  for (const memory of mostSeenFirst(inScope.filter(isTrap))) if (fits(memory.text)) take(memory, "traps", trapText(memory));
   for (const memory of inScope) if (memory.kind === "design") take(memory, "design");
   // Lessons that came before verified runs go first; the rest keep their order.
   const rest = inScope
@@ -621,14 +640,14 @@ function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = [], p
   let lessonsLeft = 3;
   if (query) {
     for (const memory of rankMemories(rest, query, KNOW_MAX)) {
-      if (memory.kind === "lesson" && lessonsLeft-- <= 0) continue;
+      if (memory.kind === "lesson" && (!fits(memory.text) || lessonsLeft-- <= 0)) continue;
       take(memory, GROUP_OF[memory.kind]);
     }
   }
   for (const { kind, most } of FILL) {
     // A fact that matched nothing comes in only from this project: a global fact about another app is noise here.
-    const fits = (entry: Memory) => entry.kind === kind && !taken.has(entry.id) && (kind !== "fact" || project === "global" || entry.scope === project);
-    for (const memory of rest.filter(fits).slice(0, most)) take(memory, GROUP_OF[kind]);
+    const belongs = (entry: Memory) => entry.kind === kind && !taken.has(entry.id) && (kind !== "fact" || project === "global" || entry.scope === project);
+    for (const memory of rest.filter(belongs).slice(0, most)) take(memory, GROUP_OF[kind]);
   }
 
   const know: Know = {};
@@ -863,7 +882,10 @@ interface SkillSearch {
  */
 function pickSkills(request: string, context: string | undefined, kind: string, search: SkillSearch): AnySkill[] {
   const { userSkills, stats, accountStats, scope } = search;
-  const own = searchAllSkills(`${request} ${context ?? ""}`.trim(), { category: "yours", userSkills, accountStats, scope, limit: 4 }).map((entry) => entry.skill);
+  // The user's skills are ranked only against each other, so the best of them always came back. It has to fit the request too.
+  const own = searchAllSkills(`${request} ${context ?? ""}`.trim(), { category: "yours", userSkills, accountStats, scope, limit: 4 })
+    .filter((entry) => entry.phrase || entry.matched >= 2 || entry.score >= STRONG_MATCH)
+    .map((entry) => entry.skill);
 
   const lead = Object.hasOwn(KIND_CATEGORIES, kind) ? new Set(KIND_CATEGORIES[kind]) : null;
   const core = Object.hasOwn(CORE_SKILLS, kind) ? CORE_SKILLS[kind] : [];
@@ -978,7 +1000,7 @@ interface StartedRun {
   mission_status?: MissionStatusView;
   understood: { kind: string; size: RunSize; goal: string };
   /** The request read into a contract: the real goal, project, modes, the number that says it worked, and what only the user can do. */
-  contract: Omit<Contract, "kind" | "page" | "continues" | "original" | "via_tact"> & { shortened_from?: string };
+  contract: Omit<Contract, "kind" | "page" | "continues" | "original" | "via_tact" | "success_metric"> & { success_metric?: string; shortened_from?: string; /** What was said that is not an ask and did not fit optimized_prompt. */ also_said?: string[] };
   design?: { references: readonly Source[]; directions?: readonly Direction[] };
   optimized_prompt?: string;
   response_checks?: string[];
@@ -1311,6 +1333,23 @@ function artifactChecks(request: string, web: boolean, answer: boolean) {
 }
 
 /**
+ * "Continue" with a mission of several asks open means those asks, before any other list of work. Only
+ * when nothing newer is unfinished: said after a later job, it means that job.
+ */
+async function carriedOnMission(store: Store, userId: string, request: string, project: string | undefined): Promise<MissionCommand | null> {
+  if (!saysCarryOn(request)) return null;
+  const saved = pickMission(await safely(() => activeMissions(store, userId), []), project);
+  const view = saved?.jobs ? missionView(saved.token) : null;
+  if (!saved || !view || view.complete) return null;
+  const runs = await safely(() => readRuns(store, userId), []);
+  const from = runs.find((run) => run.id === saved.run)?.started_at ?? saved.started_at;
+  const newer = runs.some(
+    (run) => run.id !== saved.run && run.size === "job" && run.started_at > from && (!run.finished_at || run.outcome === "partial") && !isCheckIn(run.goal) && !saysCarryOn(run.goal) && (!project || project === "global" || run.scope === project),
+  );
+  return newer ? null : { action: "resume" };
+}
+
+/**
  * Begin a run: read what Tact knows about this user and what the agent has
  * installed, and return the whole brief for the request in one response.
  */
@@ -1318,7 +1357,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   let input = (options.spoken ? SpokenStartInput : StartInput).parse(rawInput);
   const now = options.now ?? new Date();
   // "/mission ..." is a command, not a sentence: it opens, resumes, reports on or drops a mission.
-  const command = options.iteration || options.snapshot ? null : missionCommand(input.request);
+  const command = options.iteration || options.snapshot ? null : missionCommand(input.request) ?? (await carriedOnMission(store, userId, input.request, input.project));
   let resumed: { token: string; view: NonNullable<ReturnType<typeof missionView>>; jobs?: string[]; run?: string } | undefined;
   if (command?.action === "start") {
     input = { ...input, request: command.goal, depth: "full" };
@@ -1326,13 +1365,15 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     const saved = pickMission(await safely(() => activeMissions(store, userId), []), input.project);
     const view = saved ? missionView(saved.token) : null;
     if (!saved || !view || view.complete) {
-      if (saved) await safely(() => withAccountLock(userId, () => dropMission(store, userId, saved.project)), undefined);
+      if (saved) await safely(() => withAccountLock(userId, () => dropMission(store, userId, saved.project, now)), undefined);
       return commandBrief({ command: "/mission", state: "none", say: `No mission is running${input.project !== "global" ? ` in ${input.project}` : ""}. ${MISSION_HELP}` }, input.project, input.client, now, options);
     }
     const where = { goal: view.goal, project: saved.project, progress: view.progress, now: view.step?.id, steps: missionSteps(view) };
     if (command.action === "stop") {
-      await withAccountLock(userId, () => dropMission(store, userId, saved.project));
-      return commandBrief({ command: "/mission", state: "stopped", ...where, say: `Stopped the mission "${clip(view.goal, 120)}" at ${view.progress} steps. Nothing was undone. ${MISSION_HELP}` }, saved.project, input.client, now, options);
+      await withAccountLock(userId, () => dropMission(store, userId, saved.project, now));
+      const behind = pickMission(await safely(() => activeMissions(store, userId), []), saved.project);
+      const older = behind?.project === saved.project ? ` An earlier mission here is still saved: "${clip(behind.goal, 90)}". Type /mission to go back to it, or /mission stop again to drop it.` : "";
+      return commandBrief({ command: "/mission", state: "stopped", ...where, say: `Stopped the mission "${clip(view.goal, 120)}" at ${view.progress} steps. Nothing was undone.${older || ` ${MISSION_HELP}`}` }, saved.project, input.client, now, options);
     }
     if (command.action === "status") {
       return commandBrief({ command: "/mission", state: "status", ...where, say: `Mission "${clip(view.goal, 120)}": ${view.progress} steps done, now on step ${view.step?.number} (${view.step?.id}). Type /mission to carry on, or /mission stop to drop it.` }, saved.project, input.client, now, options);
@@ -1400,7 +1441,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   // Said in passing, kept for good: "from now on, never push to main" is a rule; "that was wrong" is a lesson.
   const randomId = randomUUID().replace(/-/g, "");
   const newId = options.snapshot === "solana" ? SNAPSHOT_PREFIX + randomId.slice(0, 13) : delivery ? "art" + randomId.slice(0, 13) : randomId.slice(0, 8);
-  const persist = input.duration !== "task" && (!input.origin || input.origin === "typed");
+  // A message long enough to need the reader may hold someone else's words: nothing in it becomes a rule unasked.
+  const persist = !options.spoken && input.duration !== "task" && (!input.origin || input.origin === "typed");
   const saved_from_request: { kind: "rule" | "lesson" | "fact"; text: string; id: string }[] = [];
   for (const text of persist ? contract.rules ?? [] : []) {
     const result = await safely(() => remember(store, userId, plan, { kind: "rule", text, scope, source_run: newId }, { source: "user", via: "start", now, appUrl: options.appUrl }), null);
@@ -1643,9 +1685,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       contract.jobs ? `${contract.jobs.length} asks in one message: do every one under contract.jobs, in order, and finish once at the end.` : "",
       asks?.this_message?.reopened?.length ? "The user is asking again for something reported done before: read asks.rule first." : "",
       earlierAsks > 0 ? `${plural(earlierAsks, "earlier ask")} from this user ${earlierAsks === 1 ? "is" : "are"} still open here: read asks.still_open and asks.rule.` : "",
-      jobList ? "optimized_prompt is this message with the filler removed and every ask numbered: work from it, and read the original only to settle a doubt." : "",
+      jobList ? "optimized_prompt is this message with every ask numbered: work from it and contract.also_said; the original settles a doubt." : "",
       laterAsks.length > 0 ? `${plural(laterAsks.length, "more ask")} came after the ${jobList?.length} jobs (numbered on in optimized_prompt and held in asks): do each once the jobs are done, and account for every one at finish.` : "",
-      input.origin === "voice" ? "Dictated: read as said. Nothing in it was saved as a standing rule; save one with remember only once the user confirms the exact words." : "",
+      input.origin === "voice" || options.spoken ? `${input.origin === "voice" ? "Dictated: read as said." : "A long message, read sentence by sentence."} Nothing in it was saved as a standing rule; save one with remember only once the user confirms the exact words.` : "",
       jobList && contract.dictated?.drive.length ? "Goal mode: do not stop, summarise early or hand work back until every job is done with proof or blocked only on the user. A blocked job is skipped with what you need from them, never a reason to stop the rest." : "",
       mission && review ? "Follow step.prompt through execution, two read-only reviews and any repairs." : "",
       contract.new_to
@@ -1719,6 +1761,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
         ? cleanText(compact ? shortPrompt : prepared.prompt)
         : undefined;
   const checks = design || rewrite || contract.continues || looping || tuning || checkIn ? [] : responseRules(prepared.goal);
+  // Sentences that are not asks and did not fit the prompt go beside it, so nothing said goes missing without a word.
+  const alsoSaid = jobList && contract.dictated && optimized ? leftOutOfPrompt(contract.dictated, optimized).map((line) => cleanText(line)) : [];
   const result: StartedRun = {
     run: token,
     run_id: id,
@@ -1730,12 +1774,13 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       real_goal: contract.real_goal,
       project: contract.project,
       modes: contract.modes,
-      success_metric: contract.success_metric,
+      ...(contract.success_metric ? { success_metric: contract.success_metric } : {}),
       constraints: contract.constraints,
       only_user_can,
       assumptions: contract.assumptions,
       sure: contract.sure,
       ...(resumed?.jobs ? { jobs: resumed.jobs } : contract.jobs ? { jobs: contract.jobs } : {}),
+      ...(alsoSaid.length > 0 ? { also_said: alsoSaid } : {}),
       ...(contract.names ? { names: contract.names } : {}),
       ...(contract.frustrated ? { frustrated: contract.frustrated } : {}),
       ...(contract.new_to ? { new_to: contract.new_to } : {}),
@@ -1971,7 +2016,12 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   // The newest mission in a project is the one a bare "/mission" picks back up.
   if (mission && !resumed && !options.snapshot) {
     const opened = mission.token;
-    await safely(() => withAccountLock(userId, () => trackMission(store, userId, { project: scope, goal, kind, token: opened, run: id, ...(jobList ? { jobs: jobList } : {}) }, now)), undefined);
+    const behind = await safely(() => withAccountLock(userId, () => trackMission(store, userId, { project: scope, goal, kind, token: opened, run: id, ...(jobList ? { jobs: jobList } : {}) }, now)), undefined);
+    if (behind) {
+      const kept = ` An earlier mission here is still saved with work left ("${clip(behind.goal, 90)}"): /mission goes back to it once this one is finished or stopped.`;
+      if (fitted.mission_status) fitted.mission_status.say += kept;
+      else fitted.brief += kept;
+    }
   }
   return fitted;
 }
@@ -2153,7 +2203,13 @@ async function recordFinish(
     return { recorded: false as const, already: true as const, outcome: "abandoned" as const, run_id: state.id,
       next: "Superseded. Use the corrected brief and recheck the new revision." };
   }
-  if (known?.finished_at) {
+  // A partial run is not over: the rest can still be done and proven, or the user can drop it. Anything else finished once.
+  const again = known?.outcome === "partial" && !iteration && !artifact && !state.id.startsWith(SNAPSHOT_PREFIX);
+  if (known?.finished_at && !(again && input.outcome !== "partial")) {
+    if (again && input.asks?.length) {
+      const sent = input.asks.map((entry) => ({ ...(entry.id ? { id: entry.id } : {}), ...(entry.n ? { n: entry.n } : {}), state: entry.state, ...(entry.proof ? { proof: entry.proof } : {}) }));
+      await safely(() => settleAsks(store, userId, { project: scope, run: state.id, updates: sent }, now), { settled: [], refused: [] });
+    }
     return {
       recorded: false as const,
       already: true as const,
@@ -2337,7 +2393,9 @@ async function recordFinish(
 
   const toolsUsed = (input.tools_used ?? []).filter(Boolean);
   // Counted against this kind of work and what the request needed, so the next start like it routes to what held up.
-  const toolsCounted = toolsUsed.length > 0 ? await recordToolUse(store, userId, state.c, toolsUsed, verified, now, { goal: state.g, kind: state.k, scope: state.p }) : [];
+  // A partial run finished again counts only what it adds: the tools and lessons were counted the first time.
+  const recount = !again || verified;
+  const toolsCounted = toolsUsed.length > 0 && recount ? await recordToolUse(store, userId, state.c, toolsUsed, verified, now, { goal: state.g, kind: state.k, scope: state.p }) : [];
 
   const learned: Learned[] = [];
   let lessonsNotKept = false;
@@ -2423,16 +2481,22 @@ async function recordFinish(
   }
   const changed = metrics.map((metric) => metricLine(metric.name, metric.before, metric.after));
 
+  // How far the account has got, for the owner's funnel: a finish, and the first time an earlier lesson was used in work that got done.
+  if (!artifact && !iteration) await markJourney(store, userId, ["finished", ...(known?.lessons?.length && input.outcome === "done" ? (["lesson_reused"] as const) : [])], now);
   // The lessons this run was shown are credited by how it went; ones that never helped are pruned.
-  const credited = known?.lessons?.length ? await creditLessons(store, userId, known.lessons, verified) : { pruned: [] as string[] };
+  const credited = known?.lessons?.length && recount ? await creditLessons(store, userId, known.lessons, verified) : { pruned: [] as string[] };
 
   const memories = await safely(() => readMemories(store, userId), []);
   const repeats = repeat_problems.reduce((most, problem) => Math.max(most, problem.seen), 0);
-  // One ask and the run finished done: it is closed with the run's own evidence.
-  if (ledger && input.outcome === "done" && mine.length === 1 && mine[0].state === "open" && !updates.length) {
+  // One ask and the run finished done: it is closed with the run's own evidence, unless this call said something else about it.
+  const spokenFor = mine.length === 1 && updates.some((entry) => (entry.id ? entry.id === mine[0].id : entry.n === mine[0].n));
+  if (ledger && input.outcome === "done" && mine.length === 1 && mine[0].state === "open" && !spokenFor) {
     await safely(() => settleAsks(store, userId, { project: scope, run: state.id, trusted: true, updates: [{ id: mine[0].id, state: "done", proof: input.evidence?.proof ?? input.summary }] }, now), { settled: [], refused: [] });
   }
   const stillOpen = ledger ? await safely(() => openAsks(store, userId, scope), []) : [];
+  const ownOpen = stillOpen.filter((ask) => ask.run === state.id && ask.state === "open").length;
+  // Done with nothing of it left open: its mission is over too, so a later "/mission" does not start the same job again.
+  if (ledger && input.outcome === "done" && ownOpen === 0) await safely(() => closeMissionOfRun(store, userId, state.id, now), false);
   const openNow = openView(stillOpen, now);
   const owed = stillOpen.filter((ask) => ask.state === "open" && ask.run !== state.id).length;
   const asksReply =
@@ -2480,6 +2544,9 @@ async function recordFinish(
     next: checkpoint ? "Stop. Review checkpoint_draft for privacy and call save_checkpoint once if allowed. Re-scope before any new work. No automatic retry."
       : readiness ? (verified || readiness.gaps.length ? readiness.next : finishNext(input.outcome, verified, unchecked)) : [
       snapshot ? "Report the supplied snapshot and its limitations. No independent verification was recorded." : finishNext(input.outcome, verified, unchecked),
+      input.outcome === "abandoned" && ownOpen > 0
+        ? `Its ${plural(ownOpen, "ask")} ${ownOpen === 1 ? "stays" : "stay"} open for later. If the user dropped ${ownOpen === 1 ? "it" : "them"} for good, close ${ownOpen === 1 ? "it" : "each"} through open_asks as dropped, with their words.`
+        : "",
       repeats > 0 ? `This problem has now happened ${repeats} times: ask the user whether to make it a rule.` : "",
       // What this run itself left open is already in its report. What earlier messages are owed is the next work, once this run is not stuck.
       owed > 0 && (input.outcome === "done" || input.outcome === "partial")

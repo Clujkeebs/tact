@@ -1364,7 +1364,7 @@ function reportsCurrentTestFailure(proof: string): boolean {
   const result = /^(?:npm|pnpm|yarn|bun|npx|vitest|pytest|jest|cargo test|go test|dotnet test)\b[^;]*?:\s+(.+)$/i.exec(proof)?.[1];
   if (!result) return false;
   if (/^exit (?:code )?[1-9]\d*(?=$|[\s,.;])/i.test(result)) return true;
-  return /^(?:exit (?:code )?0[,;]\s*)?(?:\d+\s+(?:passed|skipped)[,;]\s*)*[1-9]\d*\s+(?:failed|failures?|errors?)\b(?!\s+(?:expected|previously|earlier|in (?:a |the )?(?:prior|previous) run)\b)/i.test(result);
+  return /^(?:exit (?:code )?0[,;]\s*)?(?:\d+\s+(?:passed|skipped)[,;]\s*)*[1-9]\d*\s+(?:failed|failures?|errors?)\b(?!\s+(?:expected|previously|earlier|before|in (?:a |the )?(?:prior|previous) run)\b)/i.test(result);
 }
 
 /** Why a gated step cannot complete yet, or null when its evidence passes. */
@@ -1502,7 +1502,12 @@ export interface NextStepResult {
   verified_repair?: { finding: string; fix: string };
   /** A job the mission moved past because only the user can unblock it: what they must do. */
   waiting_on_user?: { job: string; number: number; what: string };
+  /** A job the mission moved past because the user took it back, and their words. */
+  dropped?: { number: number; why: string };
 }
+
+/** "The user dropped this one: forget the headline": the note says who took the ask back. "Not needed" does not. */
+const DROPPED_BY_USER = /\b(?:the )?user\b[^.]{0,60}\b(?:dropped|cancell?ed|scrapped|took (?:it |this |that )?back|does(?:n't| not) want|no longer wants?|said (?:to )?(?:drop|skip|forget|cancel|scrap|leave)|told me to (?:drop|skip|forget|cancel|scrap|leave))\b/i;
 
 /** Failed attempts allowed on one step when each failure is different. The same failure twice stops at two. */
 const FAILURE_ATTEMPTS = 3;
@@ -1511,7 +1516,7 @@ function failureFingerprint(note: string): string {
   return note.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 60);
 }
 
-export function nextStep(rawInput: NextStepInput): NextStepResult {
+export function nextStep(rawInput: NextStepInput, ledger: { dropped?: boolean } = {}): NextStepResult {
   const input = NextStepInput.parse(rawInput);
   const state = decode(input.mission);
   const plan = planOf(state);
@@ -1542,11 +1547,22 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
   const duplicate = paired
     ? failureFingerprint(paired.requirements.note) === failureFingerprint(paired.regressions.note)
     : current === REVIEW_STEPS[1] && state.firstCheck === failureFingerprint(note);
-  const badProof = state.r && current.gate === "proof" && input.outcome === "done" &&
-    /\b(?:[1-9]\d* (?:failed|failures?|errors?)|exit (?:code )?[1-9]\d*)\b/i.test(input.evidence?.proof ?? "");
   const job = state.j && !state.issue ? /^job(\d+)$/.exec(current.id) : null;
+  // One job's proof that also names an earlier failure is judged by its own gate, on its own step.
+  const badProof = state.r && !job && current.gate === "proof" && input.outcome === "done" &&
+    /\b(?:[1-9]\d* (?:failed|failures?|errors?)|exit (?:code )?[1-9]\d*)\b/i.test(input.evidence?.proof ?? "");
+  // The user took this ask back: Tact's ledger has it as dropped, or the note says so in their words.
+  const droppedByUser = !!job && (input.outcome === "skipped" || input.outcome === "blocked") && (ledger.dropped === true || DROPPED_BY_USER.test(input.note ?? ""));
   let waiting: NextStepResult["waiting_on_user"];
-  if (job && input.outcome === "blocked" && (input.note ?? "").trim().length < 10) {
+  let dropped: NextStepResult["dropped"];
+  if (job && droppedByUser) {
+    next.s.push(current.id);
+    next.i += 1;
+    next.a = 0;
+    delete next.f;
+    dropped = { number: Number(job[1]), why: (input.note ?? "").trim() };
+    status = next.i >= plan.length ? "complete" : "in_progress";
+  } else if (job && input.outcome === "blocked" && (input.note ?? "").trim().length < 10) {
     status = "retry";
     retryHint = `Say in note exactly what the user must do to unblock job ${job[1]} (the login, payment, approval or decision), then call next_step again with outcome "blocked".`;
   } else if (job && input.outcome === "blocked") {
@@ -1560,7 +1576,7 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
     status = next.i >= plan.length ? "complete" : "in_progress";
   } else if (job && input.outcome === "skipped") {
     status = "retry";
-    retryHint = `Job ${job[1]} is one of the user's asks, so it is not skipped. Do it, or cut it to the smallest version that still does what was asked and say what you left out. If only the user can unblock it, report outcome "blocked" with exactly what they must do.`;
+    retryHint = `Job ${job[1]} is one of the user's asks, so it is not skipped. Do it, or cut it to the smallest version that still does what was asked and say what you left out. If only the user can unblock it, report outcome "blocked" with exactly what they must do. If the user dropped it, skip it with their words in note: "The user dropped it: ...".`;
   } else if (state.r && input.outcome === "skipped" && (reviewing || state.issue || current.gate)) {
     status = "retry";
     retryHint = "This check belongs to a reviewed mission. Run it or report the blocker with outcome blocked.";
@@ -1581,7 +1597,8 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
       // the old result and must be run again, even if one already passed.
       const reviewAt = plan.indexOf(REVIEW_STEPS[0]);
       const gate = plan.slice(0, reviewAt).map(step => !!step.gate).lastIndexOf(true);
-      next.i = gate < 0 ? reviewAt : gate;
+      // Back to the last gate, never forward past work that has not been done.
+      next.i = gate < 0 ? reviewAt : Math.min(gate, state.i);
       const keep = new Set(plan.slice(0, next.i).map(step => step.id));
       next.d = next.d.filter(id => keep.has(id));
       next.s = next.s.filter(id => keep.has(id));
@@ -1662,9 +1679,11 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
       retryHint = `A different failure this time, so the new approach got further. One more attempt: fix "${input.note}" specifically. ${current.fallback}`;
     } else {
       status = "needs_user";
+      // One of the user's asks is not skipped: it waits on them, and the rest goes on.
+      const moveOn = job ? 'call next_step with outcome "blocked" and a note saying exactly what the user must do or decide, to go on with the next job' : 'call next_step with outcome "skipped" to move on';
       question = sameAsBefore
-        ? `Step "${current.id}" failed the same way twice (${input.note}): the approach did not change. Tell the user what you tried and ask how to proceed, or call next_step with outcome "skipped" to move on.`
-        : `Step "${current.id}" failed ${next.a} times (last: ${input.note}). Tell the user what you tried and ask how to proceed, or call next_step with outcome "skipped" to move on.`;
+        ? `Step "${current.id}" failed the same way twice (${input.note}): the approach did not change. Tell the user what you tried and ask how to proceed, or ${moveOn}.`
+        : `Step "${current.id}" failed ${next.a} times (last: ${input.note}). Tell the user what you tried and ask how to proceed, or ${moveOn}.`;
     }
   } else {
     status = "needs_user";
@@ -1685,6 +1704,7 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
     ...(repair ? { verified_repair: repair } : {}),
     ...(question ? { ask_user: question } : {}),
     ...(waiting ? { waiting_on_user: waiting } : {}),
+    ...(dropped ? { dropped } : {}),
     rules: status === "complete" ? undefined : MISSION_RULES,
     next: (next.r && (status === "retry" || status === "in_progress") ? "Follow step.prompt. " : "") + instruction(status, token),
     learning: { outcome: findings?.length || badProof ? "failed" : input.outcome, skills: input.skills_used ?? [] },

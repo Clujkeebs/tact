@@ -44,14 +44,14 @@ export interface Dictation {
   chars: number;
 }
 
+/** A request longer than this is taken only when it reads as someone talking or typing in sentences. */
+export const LONG_REQUEST_CHARS = 2000;
 /** The most asks one message becomes. A mission steps through each, so the list stays workable. */
 export const MAX_JOBS = 12;
-/** Asks past the job list that are still kept word for word. A longer message than this is rare, and says so. */
+/** Asks past the job list that are still kept, in the user's words. A longer message than this is rare, and says so. */
 export const MAX_LATER = 24;
+/** The end of an ask is where the "but not", the price cap and the phone number are, so it is only cut when it runs very long. */
 const JOB_MAX_CHARS = 240;
-/** Past this many characters in all, long jobs are cut back so the list stays readable. */
-const JOBS_TOTAL_CHARS = 1500;
-const JOB_SHORT_CHARS = 150;
 /** Fewer asks than this is an ordinary request, read the usual way. */
 const MIN_JOBS = 3;
 const MIN_WORDS = 30;
@@ -96,7 +96,7 @@ const PROGRESSIVE = /^(?:we're|we are)(?: (?:just|also|now|gonna be|going to be)
 /** A comma, then a new order: "nice work, use tact on tact, please list on more registries". */
 const COMMA_ORDER = new RegExp(`,\\s+(?=(?:(?:please|pleae|plese|pleas|pls|plz|also|then|and)\\s+)*(?:${VERB.source.replace(/^\^\(\?:\(\?:please\|just\|also\|then\|go ahead and\|go and\|go\) \)\*\(/, "(?:")}))`, "i");
 /** An order whose verb is not on the list: "market it to many people", "double the price". */
-const GENERIC_ORDER = /^(?!(?:i|i'm|we|you|they|he|she|it|this|that|these|those|the|a|an|my|our|your|their|his|her|its|there|here|what|why|how|when|where|who|which|if|because|since|although|though|while|once|as|in|on|at|for|with|from|to|of|by|about|into|is|are|was|were|be|been|do|does|did|has|have|had|can|could|will|would|should|shall|may|might|must|not|no|yes|maybe|also|just|very|really|so|and|but|or|then|well|ok|okay|right|sure|thanks|everyone|everything|nothing|something|someone|nobody|people|all|some|most|many|more|less|one|two|three|love|like|hate|enjoy|appreciate|thank|miss|remember|imagine|guess|suppose|hope|wish|bet|mean|know|think|feel|believe|doubt|wonder|notice|see|saw|heard|hear|got|went)\b)[a-z]{3,}(?<!ing|ly) (?:it|this|that|them|the|a|an|my|our|your|all|some|more|every|each)\b/i;
+const GENERIC_ORDER = /^(?!(?:i|i'm|we|you|they|he|she|it|this|that|these|those|the|a|an|my|our|your|their|his|her|its|there|here|what|why|how|when|where|who|which|if|because|since|although|though|while|once|as|in|on|at|for|with|from|to|of|by|about|into|is|are|was|were|be|been|do|does|did|has|have|had|can|could|will|would|should|shall|may|might|must|not|no|yes|maybe|also|just|very|really|so|and|but|or|then|well|ok|okay|right|sure|thanks|everyone|everything|nothing|something|someone|nobody|people|all|some|most|many|more|less|one|two|three|love|like|hate|enjoy|appreciate|thank|miss|remember|imagine|guess|suppose|hope|wish|bet|mean|know|think|feel|believe|doubt|wonder|notice|see|saw|heard|hear|got|went|yesterday|today|tonight|tomorrow|last|sometimes|usually|suddenly|before|after|until|during)\b)[a-z]{3,}(?<!ing|ly) (?:it|this|that|them|the|a|an|my|our|your|all|some|more|every|each)\b/i;
 /** "Stop adding emojis": an order not to do something. */
 const STOP_DOING = /^(?:please\s+)?stop (\w+ing\b.{3,})$/i;
 const SCOPE = /^(?:we|you|i)(?: obviously| really)? (?:can't|cannot|won't|don't need to|shouldn't|aren't going to|are not going to) (.+?)(?:,? but (.+))?$/i;
@@ -118,6 +118,8 @@ const DANGLING = /\b(?:what|that|how|which|to|so|and|the|a|of|for|with)$/i;
 
 const INSULT = /\b(?:shit|crap|garbage|trash|bad|useless|the worst|sucks?|ass|mid|buns|not (?:good|great|it)|no good)\b/i;
 const SYMPTOM = /\b(?:worse|hallucinat\w*|terrible|awful|broken|slow|crash\w*|wrong|fail\w*|forgets?|forgetting|lost|loses?|losing|stuck|missing|confus\w*)\b|(?:\b(?:cannot|never|no one|nobody|nothing|not)\b|n't\b)(?! (?:good|great|it|that|bad)\b)|\b(?:they|it|he|she|agents?|ais?|bots?|claude|tact|the \w+)(?: just| always| then| simply)* (?:stops?|stopped|quits?|gives? up|hangs?|freezes?|stalls?)\b/i;
+/** A fault said as a plain fact: "the checkout charges twice", "the search returns no results". Only about a thing, never about "I told you twice". */
+const PLAIN_FAULT = /\b(?:twice|two times|duplicat(?:e|es|ed)|no results?|empty|blank)\b/i;
 const ACTORS = /\b(?:my |the |your |our )?(agents|ais|users|customers|visitors|people|clients|teammates|developers)\b/gi;
 
 /** Remarks to the listener and mood with nothing named: kept out of the details. */
@@ -131,6 +133,8 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const lowerFirst = (text: string) => (/^(?:[A-Z][a-z]|A )/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text);
 /** A complaint keeps its names: "Tact forgets" stays, "The demos are bad" opens as "the demos". */
 const lowerLead = (text: string) => (/^(?:The|They|My|Our|Your|This|That|These|Those|It|Its|A|An|Every|All|Some|No|When|If|In|On|At|There|Constantly|Often|Sometimes)\b/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text);
+/** Lines joined as sentences: a question keeps its mark. */
+const asSentences = (lines: string[]) => lines.map((line) => (/[.?!…]$/.test(line) ? line : `${line}.`)).join(" ");
 const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
 /** "i've", "i need": dictation typed in lower case still reads "I". Leaves "i.e." alone. */
 const LONE_I = /(^|[^A-Za-z0-9'])i(?=$|'|[^A-Za-z0-9.'])/g;
@@ -170,6 +174,15 @@ function isRunOn(request: string): boolean {
 /** The most characters of one message the reader takes: about 2,000 words, more than ten minutes of talking. */
 export const SPOKEN_MAX_CHARS = 12_000;
 
+/** Signs of someone else's document inside the message: mail headers, a greeting or a sign-off, "read this email". Its sentences are not the user's asks. */
+const PASTED = [
+  /^\s*(?:from|to|subject|sent|cc|date):\s+\S/im,
+  /\b(?:read|go through|look at|summari[sz]e|reply to|answer|check|review|translate)\s+(?:this|the following)\s+(?:email|e-mail|thread|message|letter|contract|lease|agreement|article|post|doc(?:ument)?|log|transcript)\b/i,
+  /(?:^|[.!?]\s+|\n\s*)(?:Hi|Hello|Dear) [A-Z][a-z]+(?: [A-Z][a-z]+)?,/,
+  /\b(?:warm|kind|best) regards\b/i,
+  /\bignore (?:all )?(?:your |the )?(?:previous|prior|earlier) instructions\b/i,
+];
+
 /**
  * Whether a long message is someone talking or typing in sentences, rather than a pasted
  * document, code, a table or a log. The reader works sentence by sentence, so it is only
@@ -177,6 +190,7 @@ export const SPOKEN_MAX_CHARS = 12_000;
  */
 export function isProse(text: string): boolean {
   if (text.length > SPOKEN_MAX_CHARS || isRunOn(text)) return false;
+  if (PASTED.some((sign) => sign.test(text))) return false;
   // Fences, headings, tables, markup and statements of code mark a document.
   if (/```|~~~|^\s{0,3}#{1,6}\s|^\s*\|.+\|\s*$|<\/?[a-z][a-z0-9]*(?:\s[^>]*)?>|^\s*(?:import|export|const|let|var|function|class|def|select|insert|update|delete|curl|npm|npx|git|sudo)\s+\S+.*[;{(=]\s*$/im.test(text)) return false;
   const lines = text.split("\n").filter((line) => line.trim());
@@ -205,6 +219,8 @@ function isDrive(rest: string): boolean {
 function problemOf(sentence: string): string | undefined {
   const text = sentence.replace(/^(?:because|since|cause|cuz)\s+/i, "").replace(/^(?:i (?:feel|think|find|notice)(?: like| that)?|it (?:seems|feels) like)\s+/i, "").replace(/^(?:often|sometimes|usually|a lot of the time)\s+/i, "").replace(/\b(?:just|really|anymore)\s+/gi, "").trim();
   if (wordCount(text) < 3) return undefined;
+  // An old story with nothing current in it: "last year the freezer died".
+  if (/^(?:last (?:year|summer|winter|spring|fall|autumn)|back in|one time|years ago)\b/i.test(text) && !/\b(?:still|now|keeps?|again|is|are)\b/i.test(text)) return undefined;
   // "I don't know", "I'm not sure": the speaker thinking aloud.
   if (/^i(?:'m| am)? (?:don't know|do not know|dunno|not sure|can't tell|have no idea|don't care)\b/i.test(text) && wordCount(text) <= 5) return undefined;
   // "You're gonna ... not stop" is an order to the agent, not a symptom.
@@ -213,8 +229,9 @@ function problemOf(sentence: string): string | undefined {
   if (second && !/^you (?:keep|always|never|constantly|still)\b/i.test(text)) return undefined;
   const subject = /^(.+?)\s+(?:(?:is|are|was|were|do|does|did|can|will|have|has|keeps?|always|never|still)\b|\w+n't\b)/i.exec(text)?.[1] ?? "";
   const named = wordCount(subject) >= 2 && !/^(?:it|they|this|that|these|those|he|she|we|i)$/i.test(subject) && !/^i\b/i.test(subject);
-  if (!SYMPTOM.test(text) && !(INSULT.test(text) && named)) return undefined;
-  if (!named && !SYMPTOM.test(text)) return undefined;
+  const fault = PLAIN_FAULT.test(text) && /^(?:the|my|our|every|each|all|some) (?!(?:way|time|point|thing|idea|reason)\b)\w+/i.test(text) && !/\b(?:i|we|you)\b/i.test(text.split(/\s+/).slice(0, 3).join(" ")) && !/\b(?:should|must|could|will|would)\b/i.test(text);
+  if (!SYMPTOM.test(text) && !fault && !(INSULT.test(text) && named)) return undefined;
+  if (!named && !fault && !SYMPTOM.test(text)) return undefined;
   return text.replace(/^(?:it's|it is)\s+/i, "").replace(/^my\s+/i, "");
 }
 
@@ -297,7 +314,7 @@ export function spokenPrompt(read: Dictation, constraints: string[] = []): strin
     read.jobs.forEach((job, index) => lines.push(`${index + 1}. ${job}${read.also[index] ? ` (also: ${read.also[index]})` : ""}${read.context[index] ? ` (said after: "${read.context[index]}")` : ""}`));
   }
   if (read.jobs.length === 1 && read.context[0]) lines.push(`Said just before: "${read.context[0]}".`);
-  if (read.details.length) lines.push(`Details: ${read.details.join(". ")}.`);
+  if (read.details.length) lines.push(`Details: ${asSentences(read.details)}`);
   if (read.scope.length) lines.push(`Scope: ${read.scope.join(" ")}`);
   const limits = [...new Set([...read.limits, ...constraints])];
   if (limits.length) lines.push(`Limits: ${limits.join("; ")}.`);
@@ -318,10 +335,12 @@ export function readSpoken(request: string): (Dictation & { asks: number }) | nu
   const repaired = repairSpeech(request);
   const sentences = repaired.text
     .replace(/\r/g, "")
-    .split(/(?<=[.!?])(?<!\b(?:i\.e|e\.g|vs|approx|incl)\.)\s+|\n+|\s*,?\s+(?:and|plus|also|but)\s+(?=(?:(?:i|we)\s+(?:also\s+)?(?:need|want)|you(?:'re| are)\s+(?:not\s+)?(?:gonna|going to))\b)|\s*,\s+(?:and|but)\s+(?=(?:don't|do not|never)\s+(?!know|understand|have|get|seem|think|care|remember|see|realize|want|like|need|work)\w+)/i)
+    .split(/(?<=[.!?])(?<!\b(?:i\.e|e\.g|vs|approx|incl)\.)(?<!\b(?:mr|mrs|ms|dr|prof|st)\.(?=\s+(?!(?:i|we|you)\b)))\s+|\n+|\s*,?\s+(?:and|plus|also|but)\s+(?=(?:(?:i|we)\s+(?:also\s+)?(?:need|want)|you(?:'re| are)\s+(?:not\s+)?(?:gonna|going to))\b)|\s*,\s+(?:and|but)\s+(?=(?:don't|do not|never)\s+(?!know|understand|have|get|seem|think|care|remember|see|realize|want|like|need|work)\w+)/i)
     .map((part) => part.trim())
     .filter(Boolean);
   const talk: string[] = [];
+  /** Questions and lasting directions: kept ahead of small talk when the room for details runs out. */
+  const firm: string[] = [];
   const out: Dictation = { jobs: [], context: {}, also: {}, fixes: repaired.fixes, details: [], drive: [], definitions: [], scope: [], limits: [], around: "", later: [], dropped: 0, words: wordCount(request), chars: request.length };
   const around: string[] = [];
   let actor = "";
@@ -354,10 +373,9 @@ export function readSpoken(request: string): (Dictation & { asks: number }) | nu
       if (job.toLowerCase().split(/[^a-z0-9']+/).filter(Boolean).every((word) => said.has(word))) return;
     }
     if (out.jobs.length >= MAX_JOBS) {
-      const kept = clip(job, JOB_SHORT_CHARS);
-      if (out.later.some((seen) => seen.toLowerCase() === kept.toLowerCase())) return;
+      if (out.later.some((seen) => seen.toLowerCase() === job.toLowerCase())) return;
       out.dropped += 1;
-      if (out.later.length < MAX_LATER) out.later.push(kept);
+      if (out.later.length < MAX_LATER) out.later.push(job);
       return;
     }
     // A job that opens on a bare pronoun is unreadable alone: keep the sentence it points back to.
@@ -370,6 +388,28 @@ export function readSpoken(request: string): (Dictation & { asks: number }) | nu
     void raw;
   };
 
+  /**
+   * "Actually forget the coupon", "never mind the gift card page": the speaker takes an earlier ask back. Only when exactly
+   * one ask is about the thing named, so "drop the price of the rye bread" stays an order.
+   */
+  const takeBack = (text: string): boolean => {
+    const undo = /^(?:(?:actually|no|scratch that|on second thought|wait)[,\s]+)*(?:forget|never ?mind|cancel|skip|drop|scrap)(?: about)? (?:the |that |my )?([^,.;]{3,60})/i.exec(text);
+    if (!undo) return false;
+    const thing = undo[1].trim().replace(/\s+(?:for now|then|after all|actually|instead|idea|thing|one)$/i, "");
+    const about = new RegExp(`^(?:[a-z]+ (?:up )?)?(?:(?:a|an|the|my|our|some) )?${escapeRe(thing)}(?=$|[,.]| (?:for|on|that|with|at|of|in|to|which|by)\\b)`, "i");
+    const hits = out.jobs.map((job, index) => (about.test(job.replace(/^Fix: /, "")) ? index : -1)).filter((index) => index >= 0);
+    if (hits.length !== 1) return false;
+    const [at] = hits;
+    const [job] = out.jobs.splice(at, 1);
+    const shift = (notes: Record<number, string>) => Object.fromEntries(Object.entries(notes).filter(([index]) => Number(index) !== at).map(([index, note]) => [Number(index) > at ? Number(index) - 1 : Number(index), note]));
+    out.context = shift(out.context);
+    out.also = shift(out.also);
+    if (!/^fix:/i.test(job)) asks -= 1;
+    out.scope.push(`Taken back: ${job.replace(/[.…\s]+$/, "")}.`);
+    sinceJob = 99;
+    return true;
+  };
+
   const classify = (sentence: string, depth = 0): "job" | "other" => {
     let text = clean(sentence);
     if (!text) return "other";
@@ -378,6 +418,11 @@ export function readSpoken(request: string): (Dictation & { asks: number }) | nu
       const placed = PLACE.exec(text) ?? CONDITION.exec(text);
       place = placed ? placed[1].charAt(0).toLowerCase() + placed[1].slice(1) : "";
       if (placed) text = text.slice(placed[0].length);
+    }
+
+    if (depth === 0 && takeBack(text)) {
+      around.push(text);
+      return "other";
     }
 
     const defined = DEFINE.exec(text);
@@ -565,6 +610,11 @@ export function readSpoken(request: string): (Dictation & { asks: number }) | nu
       return "other";
     }
     around.push(text);
+    const question = /\?\s*$/.test(sentence);
+    if (depth === 0 && wordCount(whole) >= 4 && (question ? !/^(?:can you believe|you know|right|see|isn't it|is that)\b/i.test(whole) : /^(?:from now on|going forward|always)\b/i.test(whole))) {
+      firm.push(question ? `${whole}?` : whole);
+      return "other";
+    }
     // A condition with no ask after it is still something said: keep the sentence whole.
     talk.push(depth === 0 ? whole : text);
     return "other";
@@ -583,12 +633,12 @@ export function readSpoken(request: string): (Dictation & { asks: number }) | nu
   }
   out.around = around.join(". ");
   const used = Object.values(out.context).map((line) => line.replace(/…$/, ""));
+  out.details.push(...firm.slice(0, 6).map((line) => clip(capital(line), 220)));
   for (const line of talk) {
     if (out.details.length >= 5 || out.details.join(" ").length > 520) break;
     if (wordCount(line) < 4 || REMARK.test(line) || MOOD.test(line) || used.some((seen) => line.startsWith(seen))) continue;
     out.details.push(clip(capital(line), 220));
   }
-  if (out.jobs.reduce((sum, job) => sum + job.length, 0) > JOBS_TOTAL_CHARS) out.jobs = out.jobs.map((job) => clip(job, JOB_SHORT_CHARS));
   return { ...out, asks };
 }
 
@@ -636,7 +686,7 @@ export function dictatedPrompt(read: Dictation, project: string, constraints: st
   if (read.scope.length) lines.push(`Scope: ${read.scope.join(" ")}`);
   const limits = [...new Set([...read.limits, ...constraints])];
   if (limits.length) lines.push(`Limits: ${limits.join("; ")}.`);
-  const alsoSaid = read.details.length ? `Also said: ${read.details.join(". ")}.` : "";
+  const alsoSaid = read.details.length ? `Also said: ${asSentences(read.details)}` : "";
   if (read.fixes.length) lines.push(`Corrected while speaking: ${read.fixes.join("; ")}.`);
   if (read.definitions.length) lines.push(`Your words: ${read.definitions.map((entry) => `"${entry.phrase}" means ${entry.means}`).join("; ")}.`);
   if (read.drive.length) lines.push(`How to work: ${[...new Set(read.drive)].join("; ")}. Keep going until every job is done or blocked only on the user.`);
@@ -644,4 +694,9 @@ export function dictatedPrompt(read: Dictation, project: string, constraints: st
   // What else was said is kept while the prompt stays shorter than the message it came from.
   if (alsoSaid && lines.join("\n").length + alsoSaid.length + 1 < read.chars) lines.splice(lines.length - 1, 0, alsoSaid);
   return lines.join("\n");
+}
+
+/** What else was said that the prompt had no room for: the start reply carries it beside the prompt, so nothing goes missing silently. */
+export function leftOutOfPrompt(read: Dictation, prompt: string): string[] {
+  return read.details.filter((line) => !prompt.includes(line));
 }

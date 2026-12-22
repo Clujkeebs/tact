@@ -29,17 +29,24 @@ export const PROOF_HOW =
 
 /** What a check gives back: a number, pass or fail, a status, or the words that were seen. */
 const RESULT =
-  /\d|\b(?:pass(?:ed|es|ing)?|fail(?:ed|s|ing|ures?)?|succe(?:ss|eded|eds)|errors?|exit(?:ed)?|http|status|green|red|true|false|grade [a-f]|no (?:errors?|failures?|warnings?|output|diff|changes?|findings?|regressions?)|nothing (?:printed|returned|changed|failed)|printed nothing|clean)\b|"[^"]{2,}"|'[^']{3,}'|`[^`]{2,}`|\u201c[^\u201d]{2,}\u201d/i;
+  /\d|\b(?:pass(?:ed|es|ing)?|fail(?:ed|s|ing|ures?)?|succe(?:ss|eded|eds)|errors?|exit(?:ed)?|http|status|green|red|true|false|grade [a-f]|no (?:errors?|failures?|warnings?|output|diff|changes?|findings?|regressions?)|nothing (?:printed|returned|changed|failed)|printed nothing|clean|verify_fix\b[^.;]*\b(?:improved|unchanged))\b|"[^"]{2,}"|'[^']{3,}'|`[^`]{2,}`|\u201c[^\u201d]{2,}\u201d/i;
 
 /** A result nobody can hope into being: a number, or the words that were seen. */
 const HARD_RESULT = /\d|"[^"]{2,}"|'[^']{3,}'|`[^`]{2,}`|\u201c[^\u201d]{2,}\u201d/;
 
 /** Verbs that report what came back or how things stand, as opposed to what was done or believed. */
 const OBSERVED =
-  /\b(?:return(?:s|ed)?|print(?:s|ed)?|show(?:s|ed|ing)?|display(?:s|ed)?|render(?:s|ed)?|reads?|says?|said|list(?:s|ed)?|contain(?:s|ed)?|include(?:s|d)?|match(?:es|ed)?|found|saw|seen|received|got|gave|answer(?:s|ed)?|respond(?:s|ed)?|repl(?:ies|ied)|approv(?:es|ed)|confirm(?:s|ed)|redirect(?:s|ed)?|exists?|resolv(?:es|ed)|sent|arrived|landed|accept(?:s|ed)|reject(?:s|ed)|refus(?:es|ed)|has|have|comes?|came|(?:is|are|was|were)(?! (?:now |all |fully |finally |also |still )?(?:working|fixed|done|fine|good|ok|okay|complete|completed|finished|resolved|solved|ready|correct|right|great|perfect|live|sorted|handled|addressed)\b))\b/i;
+  /\b(?:finds?|visible|reconciles?|opens|loads|appears|tie(?:s|d)? out|no longer|in place|(?:run|build|workflow|pipeline|deployment) (?:finished|completed) successfully|return(?:s|ed)?|print(?:s|ed)?|show(?:s|ed|ing)?|display(?:s|ed)?|render(?:s|ed)?|reads?|says?|said|list(?:s|ed)?|contain(?:s|ed)?|include(?:s|d)?|match(?:es|ed)?|found|saw|seen|received|got|gave|answer(?:s|ed)?|respond(?:s|ed)?|repl(?:ies|ied)|approv(?:es|ed)|confirm(?:s|ed)|redirect(?:s|ed)?|exists?|resolv(?:es|ed)|sent|arrived|landed|accept(?:s|ed)|reject(?:s|ed)|refus(?:es|ed)|has|have|comes?|came|(?:is|are|was|were)(?! (?:now |all |fully |finally |also |still )?(?:working|fixed|done|fine|good|ok|okay|complete|completed|finished|resolved|solved|ready|correct|right|great|perfect|live|sorted|handled|addressed)\b))\b/i;
 
 /** Words that hope rather than report. */
 const HEDGE = /\b(?:should|probably|presumably|hopefully|likely|i think|i believe|i guess|i assume|seems?|seemed|appears? to|looks like it|might|may have|ought to|in theory|as far as i can tell)\b/i;
+
+/** What a check is expected to return, said before it ran: "should return 200 now", "I think all 12 tests pass". */
+const EXPECTED =
+  /^(?:i (?:think|believe|guess|assume)|probably|presumably|hopefully)\b[^:;]*$|\b(?:should|ought to|might) (?:now )?(?:return|show|print|pass|be|give|say)\b[^:;,]*$/i;
+
+/** Quoted words are what was seen, whatever they say. */
+const unquoted = (text: string) => text.replace(/"[^"]*"|\u201c[^\u201d]*\u201d|`[^`]*`/g, '""');
 
 /** A check that never ran. */
 const DID_NOT_RUN = new RegExp(
@@ -54,13 +61,45 @@ const DID_NOT_RUN = new RegExp(
     String.raw`\buntested\b`,
     String.raw`\bskipped (?:the )?(?:tests?|checks?|build)\b`,
     String.raw`\btimed out before\b`,
+    String.raw`\b(?:tests?|checks?|suite|build) (?:(?:was|were) )?not (?:been )?(?:run|executed)\b`,
+    String.raw`\b(?:tests?|checks?|suite|build) (?:was|were)n't (?:run|executed)\b`,
+    String.raw`(?:^|\b(?:i|we|it|this) )(?:have|has)(?: not|n't) (?:yet )?(?:been )?(?:run|tested|checked|verified|executed)\b`,
+    String.raw`\bno (?:tests?|checks?|verification) (?:were|was) (?:executed|done|made)\b`,
+    String.raw`\bnot yet (?:tested|checked|verified|run)\b`,
+    String.raw`^(?:verification|tests?|testing) (?:is |are |still )*pending\b`,
+    String.raw`^(?:(?:i|we) )?will (?:run|test|check|verify)\b`,
   ].join("|"),
   "i",
 );
 
+/** Tests that passed, counted. */
+const COUNTED_PASS = /\b[1-9]\d* (?:tests? |specs? )?pass(?:ed|es|ing)?\b/i;
+/** Looking for a file that was meant to be gone. */
+const LOOKED_FOR = /^(?:ls|cat|stat|test|find|file|head)\b.*\bno such file\b.*\b(?:gone|removed|deleted|as intended|as expected)\b/i;
+
+/**
+ * Something did come back, beside the words for a check that did not run: "48 passed, 2 skipped tests
+ * need Docker", "returned 401, so guests cannot run the export". Refusing those would teach an agent
+ * to leave the honest half of the line out.
+ */
+function cameBack(text: string): boolean {
+  if (LOOKED_FOR.test(text) || /\b(?:returns?|returned|gets?|got) [1-5]\d\d\b/i.test(text) || /\breads? ["'\u201c][^"'\u201d]*["'\u201d]/i.test(text)) return true;
+  return text.split(/[,;]\s+|\.\s+/).some((part) => COUNTED_PASS.test(part) && !DID_NOT_RUN.test(part));
+}
+
 /** Verbs that say what was changed. On their own they report work, not a check. */
 const WORK =
   /\b(?:implemented|added|updated|refactored|rewrote|rewritten|wrote|written|changed|created|built|fixed|removed|deleted|cleaned|moved|renamed|installed|configured|deployed|pushed|merged|shipped|made|edited|tweaked|adjusted|improved|optimi[sz]ed|migrated|upgraded|patched|wired|hooked|set up)\b/gi;
+
+/** "Has been fixed", "is now deployed": the helper verb belongs to the work, and reports nothing seen. */
+const WORK_DONE_TO =
+  /\b(?:has|have|had|is|are|was|were)(?: (?:now|all|just|also|been|being|successfully))* (?=(?:implemented|added|updated|refactored|rewritten|written|changed|created|built|fixed|removed|deleted|moved|renamed|installed|configured|deployed|pushed|merged|shipped|made|edited|improved|completed?|finished|done)\b)/gi;
+
+/** How much was changed, which is not what was checked: "in 3 files". */
+const HOW_MUCH_WORK = /\b(?:in|across|over) \d+ (?:files?|places?|lines?|commits?|components?|modules?)\b/gi;
+
+/** "Everything passes" names no check. */
+const ALL_PASS = /^(?:everything|all|it|they|this|that)(?: (?:now|all|just))* pass(?:es|ed|ing)?\W*$/i;
 
 /** The phrases a claim is made with. Beside a result they are fine; alone they report no check. */
 const CLAIM_PHRASE =
@@ -68,9 +107,13 @@ const CLAIM_PHRASE =
 
 /** Words a claim is made of. A line with nothing else in it reports no check. */
 const CLAIM_WORD =
-  /^(?:it|its|it's|this|that|these|those|everything|all|the|a|an|is|are|was|were|be|been|has|have|had|now|just|so|and|also|then|too|really|very|pretty|quite|totally|fully|completely|done|works?|working|worked|fixed|ok|okay|yes|yep|complete|completed|finished|tested|verified|checked|confirmed|shipped|deployed|merged|pushed|live|passing|good|fine|great|perfect|correct|correctly|properly|right|well|ready|set|looks?|to|me|as|expected|should|probably|think|i|we|believe|seems?|again|here|there|job|step|task|change|changes|fix|feature|code|page|work|implemented|added|updated|built|created|made|resolved|solved|handled|addressed|sorted|in|on|of|for|with|up|out|no|problems?|issues?)$/i;
+  /^(?:it|its|it's|this|that|these|those|everything|all|the|a|an|is|are|was|were|be|been|has|have|had|now|just|so|and|also|then|too|really|very|pretty|quite|totally|fully|completely|done|works?|working|worked|fixed|ok|okay|yes|yep|complete|completed|finished|tested|verified|checked|confirmed|shipped|deployed|merged|pushed|live|passing|successfully|good|fine|great|perfect|correct|correctly|properly|right|well|ready|set|looks?|to|me|as|expected|should|probably|think|i|we|believe|seems?|again|here|there|job|step|task|change|changes|fix|feature|code|page|work|implemented|added|updated|built|created|made|resolved|solved|handled|addressed|sorted|in|on|of|for|with|up|out|no|problems?|issues?)$/i;
 
 const squeeze = (text: string) => text.replace(/\s+/g, " ").trim();
+
+/** Chinese, Japanese and Korean say in one character what English says in two or three. */
+const DENSE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu;
+const lengthOf = (text: string) => text.length + (text.match(DENSE)?.length ?? 0);
 
 /**
  * Why a line does not count as proof, or null when it does.
@@ -78,26 +121,28 @@ const squeeze = (text: string) => text.replace(/\s+/g, " ").trim();
  */
 export function proofProblem(raw: string | undefined | null, min = 8): ProofProblem | null {
   const text = squeeze(raw ?? "");
-  if (text.length < min) {
+  if (lengthOf(text) < min) {
     return { flaw: "empty", why: text ? `"${text}" is too short to name a check and its result.` : "No proof was sent." };
   }
-  if (DID_NOT_RUN.test(text)) {
+  if (DID_NOT_RUN.test(text) && !cameBack(text)) {
     return { flaw: "did_not_run", why: "That line says the check did not run, so it proves nothing." };
   }
-  const result = RESULT.test(text);
-  // "Should be passing" has a result word in it and is still a hope.
-  if (HEDGE.test(text) && !HARD_RESULT.test(text)) {
+  const starts = text.search(WORK);
+  const result = RESULT.test(starts >= 0 && starts <= 8 ? text.replace(HOW_MUCH_WORK, " ") : text);
+  // "Should be passing" has a result word in it and is still a hope. So is "should return 200 now".
+  if ((HEDGE.test(text) && !HARD_RESULT.test(text)) || EXPECTED.test(unquoted(text))) {
     return { flaw: "hedged", why: "That line says what you expect, not what a check returned." };
   }
   // A number beside nothing but claim words ("100% done") is still a claim: a check has a name.
-  const words = text.toLowerCase().split(/[^a-z0-9']+/).filter(Boolean);
-  if (words.every((word) => /^\d+$/.test(word) || CLAIM_WORD.test(word.replace(/'+$/, "")))) {
+  // Words in every script count: a line in Japanese or Russian is a line, not an empty one.
+  const words = text.toLowerCase().split(/[^\p{L}\p{M}\p{N}']+/u).filter(Boolean);
+  if (ALL_PASS.test(text) || words.every((word) => /^\d+$/.test(word) || CLAIM_WORD.test(word.replace(/'+$/, "")))) {
     return { flaw: "claim", why: "That line is a claim, with no check and no result in it." };
   }
   if (result) return null;
-  const seen = OBSERVED.test(text.replace(WORK, " "));
+  const seen = OBSERVED.test(text.replace(WORK_DONE_TO, " ").replace(WORK, " "));
   // "Updated the pricing page copy" says what changed. Proof says what was seen afterwards.
-  if (text.search(WORK) >= 0 && !seen) {
+  if (starts >= 0 && !seen) {
     return { flaw: "work_report", why: "That line says what you changed, not what you checked." };
   }
   // "The login flow works now" names the thing and still reports no check.

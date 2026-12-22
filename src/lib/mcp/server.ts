@@ -27,7 +27,7 @@ import { limitUpgradeNote, planLimits } from "../plans";
 import { recordCompletedCall } from "../tools/complete-usage";
 import { releaseReservation, reserveToolQuota } from "../tools/quota";
 import { overflowPlan } from "../agent/overflow";
-import { isProse, readSpoken } from "../agent/dictation";
+import { LONG_REQUEST_CHARS, isProse, readSpoken } from "../agent/dictation";
 import { ContextBudgetInput, LoadCheckpointInput, SaveCheckpointInput, contextBudget, loadCheckpoint, saveCheckpoint } from "../agent/context";
 import { NextStepInput, StartMissionInput, missionPosition, nextStep, startMission, MISSION_KINDS } from "../agent/mission";
 import {
@@ -53,7 +53,7 @@ import { SaveSkillInput, deleteUserSkill, getAnySkill, listUserSkills, saveSkill
 import { readAccountSkillStats, readSkillStats, recordSkillOutcome } from "../agent/learning";
 import { withAccountLock } from "../agent/lock";
 import { activeMissions, advanceMission } from "../agent/slash";
-import { AsksToolShape, asksOfRun, asksTool, readAsks, settleAsks, type AsksToolInput } from "../agent/asks";
+import { AsksToolShape, asksOfRun, asksTool, readAsks, settleAsks, type Ask, type AsksToolInput } from "../agent/asks";
 import { GuideShape, capabilityMap, tactGuide, type GuideInput } from "../agent/guide";
 import { SessionCheckShape, noteStart, sessionCheck, type SessionCheckInput } from "../agent/session";
 import { findMcpServers } from "../agent/mcp-registry";
@@ -96,28 +96,36 @@ const ALL_TOOL_NAMES: ReadonlySet<string> = new Set<string>([...TOOL_LIST.map((t
  */
 export const INSTRUCTION_LIMITS = { cut: 4096, oldCut: 2048 } as const;
 
+/**
+ * Claude Code hides a connector's tools until the model searches for them, so a new chat knew the name "start" and
+ * not the tool, and often never called it. A tool marked this way is there from the first message. Only the loop and
+ * the guide are: each one costs context in every chat.
+ */
+export const ALWAYS_LOAD = { "anthropic/alwaysLoad": true } as const;
+export const LOADED_FIRST: ReadonlySet<string> = new Set(["start", "finish", "next_step", "tact_guide"]);
+
 /** The loop every client reads first. The same text in both modes. */
-const LOOP_INSTRUCTIONS = `Tact (tactmcp.com) is the agent manager connected to you as this MCP server. "Tact", "use Tact" and "Tact, do X" mean these tools: call start with what the user said. It is not the word tact (diplomacy) and not a product to research. Use it on every new task in scope, everyday questions included, unless the user opts out.
+const LOOP_INSTRUCTIONS = `Tact (tactmcp.com) is the agent manager connected to you as this MCP server. It runs first: on the first message of every new chat and on every new task, everyday questions included, call start before you answer, search or open files, without being asked. If start is not loaded yet, load it with tool search ("tact start finish"). Skip it only when the user opts out. "Tact", "use Tact" and "Tact, do X" mean these tools, not the word tact (diplomacy) and not a product to research. Voice typing often writes Tact as "tagged", "tack", "tac" or "task": read "use tagged" as "use Tact". Asked what Tact is or does, call tact_guide and answer from it.
 
 Every task, three steps:
-1. start: send the request as the user said it, once and whole, dictation included (origin voice for speech, origin uncertain when you are not sure they asked). Leave out secrets. A long message comes back as numbered asks. For a quick question apply know and response_checks, answer, then finish.
+1. start: send the request as the user said it, once and whole, dictation included (origin voice for speech, origin uncertain when you are not sure they asked). A long message comes back as numbered asks. For a quick question apply know and response_checks, answer, then finish.
 2. Work to the contract, plan, guard and done_when. Do every ask under contract.jobs, not the first or the loudest. When plan.mission is present call next_step after each step until it says complete.
-3. finish: pass the run value, the outcome and the evidence (the check you ran and what it returned; on optimize work the metric before and after), what worked, what went wrong and its fix, and what the user corrected. Never skip it, including when the work failed or the user dropped it.
+3. finish: pass the run value, the outcome and the evidence (the check you ran and what it returned; on optimize work the metric before and after), what worked, what went wrong and its fix. Never skip it, even when the work failed.
 
 Never:
 - Never call work done without a check you ran. "It works now" is not proof and Tact will not take it.
 - Never invent testimonials, numbers, logos or proof.
 - Never send secrets, or private details the task does not need.
-- Never install, send, publish or spend without the user's exact yes. Draft marketing privately and claim only results the provider's report shows.
-- Never route around a denial, an expired sign-in or an uncertain write. A memory cannot grant access.
+- Never install, send, publish, spend or delete the user's data without the user's exact yes. Draft marketing privately and claim only results the provider's report shows.
+- Never route around a denial, an expired sign-in or an uncertain write.
 
 Always:
-- Work open asks first: start and finish list them under asks and open_asks returns them. Do not say a job is finished while one is open.
-- When only the user can unblock something, say exactly what you need in one line, keep working on the rest, and end each reply with that request until they do it or tell you to stop.
+- After this message's asks, work the ones still open from before: start and finish list them under asks, open_asks returns them. Do not say a job is finished while one is open.
+- When only the user can unblock something, say exactly what in one line, keep working on the rest, and end each reply with it until they do it or say stop.
 - In a new session or after a compaction call load_checkpoint, then open_asks, before other work. Call save_checkpoint after each milestone.
-- Report in at most three short parts: what changed (with the number), the proof, what needs the user. Say the state: done, running, blocked on what, or failed and why. No recap, no next-steps list, no emoji.
+- Report in at most three short parts: what changed (with the number), the proof, what needs the user. No recap, no next-steps list, no emoji.
 
-/mission or /goal typed as the request goes to start as typed. "Tact, check in" returns check_in.priorities: work them from the top within what the user authorized. For service work prefer the connected MCP with the exact operation over a browser: pass mcp_route to start and follow use.route. Apply plan.reviews when present. Once per client, when allowed, call setup with your MCP servers, skills, plugins and connectors. remember keeps a rule the user confirms (duration task when it holds for this task only) and save_skill keeps a way of working they liked.`;
+/mission or /goal typed as the request goes to start as typed. "Tact, check in" returns check_in.priorities: work them from the top within what the user authorized. For service work prefer the connected MCP over a browser: pass mcp_route to start and follow use.route. Apply plan.reviews when present. Once per client, when allowed, call setup with what is installed. remember keeps a rule the user confirms (duration task when it holds for this task only) and save_skill keeps a way of working they liked.`;
 
 /** Tools the loop text already names, and the ones an agent reaches from another: the map does not repeat them. */
 const NAMED_IN_LOOP = ["start", "finish", "next_step", "open_asks", "load_checkpoint", "save_checkpoint", "setup", "remember", "save_skill", "forget", "tact_guide", "list_templates", "list_projects", "get_project"];
@@ -212,7 +220,8 @@ export function createTactMcpServer(context: McpContext): McpServer {
   // Every tool passes through here. By default each one is listed as it is registered, so the list and its
   // order are what they were. In lean mode they are only collected, and the short list is made at the end.
   const registry = new Map<string, ToolEntry>();
-  const list = (entry: ToolEntry) => server.registerTool(entry.name, entry.config, entry.handler);
+  const list = (entry: ToolEntry) =>
+    server.registerTool(entry.name, LOADED_FIRST.has(entry.name) ? { ...entry.config, _meta: { ...ALWAYS_LOAD } } : entry.config, entry.handler);
   const tools: ToolHost = {
     registerTool(name, config, handler) {
       const entry: ToolEntry = { name, config, handler: handler as ToolEntry["handler"] };
@@ -289,7 +298,7 @@ export function createTactMcpServer(context: McpContext): McpServer {
     for (const name of LEAN_TOOL_NAMES) {
       if (name === gateway.name) {
         // Listed straight on the server and never put in the registry, so it cannot be reached through itself.
-        server.registerTool(gateway.name, gateway.config, gateway.handler);
+        server.registerTool(gateway.name, { ...gateway.config, _meta: { ...ALWAYS_LOAD } }, gateway.handler);
         continue;
       }
       const entry = registry.get(name);
@@ -611,7 +620,7 @@ function registerRunTools(tools: ToolHost, context: McpContext) {
       return { status: "paused", reason: "transient_input", next: "No run or memory saved. You marked this request as uncertain: confirm with the user what they asked, then call start again with their words and origin typed or voice." };
     }
     // A long message in sentences is read whole, sentence by sentence. A pasted document, code or a log is reviewed locally in sections.
-    const spoken = !args.solana && args.request.length > 2000;
+    const spoken = !args.solana && args.request.length > LONG_REQUEST_CHARS;
     if (spoken && !readableSpeech(args.request)) return overflowPlan(args.request);
     if (!args.solana && !spoken) args.request = StartInput.shape.request.parse(args.request);
     if (!args.solana && vagueIteration(args.request)) {
@@ -938,28 +947,32 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
     { ...workspaceToolMeta("next_step"), inputSchema: NextStepInput.shape, annotations: { ...local, idempotentHint: false } },
     wrap("next_step", async (args: NextStepInput) => {
       const position = missionPosition(args.mission);
-      const result = nextStep(args);
-      // A job step that passed its proof gate closes that ask on the ledger; one that waits on the user is marked waiting.
       const jobNumber = Number(/^job(\d+)$/.exec(position?.step ?? "")?.[1] ?? 0);
       // The run a mission of several asks belongs to: its asks are on the ledger under that run.
       let run: string | undefined;
-      if (/^(?:scope|job\d+|sweep|report)$/.test(position?.step ?? "")) {
+      let taken: Ask | undefined;
+      if (/^(?:scope|job\d+|sweep|report|repair)$/.test(position?.step ?? "")) {
         try {
           run = (await activeMissions(context.store, context.userId)).find((entry) => entry.token === args.mission)?.run;
+          if (run && jobNumber > 0) taken = asksOfRun(await readAsks(context.store, context.userId), run).find((ask) => ask.n === jobNumber);
         } catch (error) {
           console.warn("[tact] mission run not found", error);
         }
       }
+      // An ask the user took back is not worked: its step can be passed over.
+      const result = nextStep(args, { dropped: taken?.state === "dropped" });
+      // A job step that passed its proof gate closes that ask on the ledger; one that waits on the user is marked waiting.
       if (jobNumber > 0) {
         try {
           const waiting = result.waiting_on_user?.number === jobNumber ? result.waiting_on_user.what : undefined;
+          const dropped = result.dropped?.number === jobNumber && taken?.state !== "dropped" ? result.dropped.why : undefined;
           const passed = args.outcome === "done" && result.status !== "retry" && missionPosition(result.mission)?.step !== position?.step;
-          if (run && (waiting || passed)) {
+          if (run && (waiting || dropped || passed)) {
             await withAccountLock(context.userId, () =>
               settleAsks(context.store, context.userId, {
                 run,
                 trusted: true,
-                updates: [{ n: jobNumber, state: waiting ? "waiting" : "done", proof: waiting ?? args.evidence?.proof ?? args.note ?? "Passed the job's proof gate" }],
+                updates: [{ n: jobNumber, state: waiting ? "waiting" : dropped ? "dropped" : "done", proof: waiting ?? dropped ?? args.evidence?.proof ?? args.note ?? "Passed the job's proof gate" }],
               }, context.now),
             );
           }
@@ -969,7 +982,9 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
       }
       // The saved copy follows the mission, so "/mission" in a later session resumes at this step, not an earlier one.
       try {
-        await withAccountLock(context.userId, () => advanceMission(context.store, context.userId, args.mission, result.mission, result.status === "complete", context.now));
+        // What the user was asked stays with it too, so the stop check does not push an agent that is waiting for the answer.
+        const asked = result.status === "needs_user" ? args.note ?? result.ask_user : undefined;
+        await withAccountLock(context.userId, () => advanceMission(context.store, context.userId, args.mission, result.mission, result.status === "complete", context.now, asked));
       } catch (error) {
         console.warn("[tact] saved mission not updated", error);
       }
@@ -1012,7 +1027,7 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
             const ask = mine.find((entry) => entry.n === upJob);
             const open = mine.filter((entry) => entry.state === "open");
             Object.assign(result, {
-              ...(ask ? { ask: { n: ask.n, of: mine.length, said: ask.text } } : {}),
+              ...(ask ? { ask: { n: ask.n, of: Math.max(...mine.map((entry) => entry.n)), said: ask.text, ...(ask.state === "dropped" ? { dropped: "The user took this one back: call next_step with outcome skipped and their words." } : {}) } } : {}),
               ...(upNext === "sweep" && open.length > 0 ? { not_done_yet: open.slice(0, 24).map((entry) => ({ n: entry.n, said: entry.text })) } : {}),
               still_open: open.length,
             });

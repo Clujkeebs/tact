@@ -1,3 +1,4 @@
+import { JOURNEY_LIMITS } from "@/lib/agent/journey";
 import { GA4_ID } from "@/lib/ga4-config";
 import { X_PIXEL_ENABLED } from "@/lib/x-pixel-config";
 import type { Metadata } from "next";
@@ -99,22 +100,29 @@ const AGENT_DATA = [
     // src/lib/agent/asks.ts
     name: "Open asks",
     stored:
-      "Each thing you asked for in a message with several asks, in your words and trimmed to 240 characters, with its project, its state (open, waiting on you, done or dropped), how often you have asked for it and the line that closed it. Kept for 180 days after the last change; a closed ask is removed after 30 days.",
+      "Each thing you asked for, in your words and trimmed to 240 characters, with its project, its state (open, waiting on you, done or dropped), how often you have asked for it, what it waits on you for and the line that closed it. An open ask is removed 180 days after it was last said or changed and a closed one after 30 days, each the next time the list is saved.",
     limit: `${ASK_LIMITS.total} asks, ${ASK_LIMITS.perProject} open per project`,
   },
   {
     // src/lib/agent/slash.ts
     name: "Missions",
     stored:
-      "For each long job: its goal, its steps, which step it reached and the project it belongs to, so a later session can carry on. Kept for 30 days after the last step.",
+      "For each long job: its goal, your asks in your words, its steps, which step it reached, what it asked you for and the project it belongs to, so a later session can carry on. Removed 30 days after the last step, the next time the list is saved.",
     limit: `${MAX_ACTIVE_MISSIONS} missions, one per project`,
   },
   {
     // src/lib/agent/session.ts
     name: "Session links",
     stored:
-      "Only when the hooks of the Claude Code plugin are on: the client's session id, the run that session opened, and how often Tact held or reminded it. A one-way fingerprint of the request ties the two together; the hooks do not send your messages, Claude's replies, file paths or commands. Kept for 7 days.",
+      "For every start, from any client: a one-way fingerprint of the request and the run it opened, for 10 minutes. With the hooks of the Claude Code plugin on: the client's session id, the runs that session opened, and how often Tact held or reminded it, for 7 days. The hooks send the request start was just given, to make the same fingerprint; it is not stored from there. They do not send your other messages, Claude's replies, file paths or commands.",
     limit: `${SESSION_LIMITS.sessions} sessions`,
+  },
+  {
+    // src/lib/agent/journey.ts
+    name: "Account milestones",
+    stored:
+      "The dates this account first connected a client, finished a run and had an earlier lesson used again, and the days it started or finished a run. Dates only, used to see where people get stuck, counted across accounts. Kept for 400 days after the last one.",
+    limit: `${JOURNEY_LIMITS.days} days`,
   },
   {
     // src/lib/agent/user-skills.ts
@@ -447,7 +455,7 @@ export default function PrivacyPage() {
               Account and usage data are kept while the account is active. Cache entries for design tool output expire
               on their own, between one hour and 30 days depending on the tool. Checkpoints are kept for 30 days.
               Memories, the setup, the run log, saved skills and your skill counts are kept for one year from their
-              last write, open asks for 180 days, missions for 30 days and session links for 7. If an account is deleted, all of those are removed, along with its keys, subscription
+              last write, open asks for 180 days, missions for 30 days, session links for 7 and account milestones for 400. If an account is deleted, all of those are removed, along with its keys, subscription
               record, usage rows, saved prompts, Studio projects, connected apps, campaign attribution and any waitlist or contact
               entries under its email. Analytics events are retained without the account link
               (the schema sets the user id to null), so aggregate funnel counts stay correct; they contain no email,

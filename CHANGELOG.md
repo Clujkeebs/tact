@@ -18,25 +18,29 @@ Say several things in one long message and Tact numbers each ask, keeps it on th
 - /goal is the same command as /mission.
 - /mission <goal> opens a mission from any client: the request goes to start as typed, and the reply has mission_status with the steps and one line to tell the user. In Claude Code the plugin adds it as /tact:mission; other clients list it as the mission MCP prompt.
 - /mission with nothing after it resumes the saved mission at the step it reached, with the finished steps marked done so they are not repeated. /mission status shows the steps without starting work, and /mission stop drops the mission.
-- A long message is read whole, up to 12,000 characters, when it is sentences and not a pasted document, code or a log. The first twelve asks become mission steps and every ask after them is kept word for word, numbered on in the prompt and held as an open ask, so none is dropped.
+- A long message is read whole, up to 12,000 characters, when it is sentences and not a pasted document, code or a log. The first twelve asks become mission steps and up to 24 more are kept in your words, numbered on in the prompt and held as open asks.
 - Proof has to look like proof. A mission step, an ask and a finished run now close only on a line that names a check and what came back. "It works fine now", "should be fixed", a list of what was changed and "no tests found" are refused, and the reply says which of those the line was. Work with no test suite still passes on what was looked at and how it stands.
 - Every mission step of a long message ends with the job that is up now in your own words and how many of your asks are still open, so a long run does not drift from what you said.
 - tact_guide: the map of Tact. Each thing you can want, the tools that answer it and the order to call them in. start also names the Tact tools your own words call for and gives the agent one line to offer you.
-- Claude Code plugin 1.3: a stop check. When Claude ends a turn while something you asked for is still open, Tact sends it back once with the list in your words. If nothing has moved when it stops again, the turn ends. It never holds a turn while background work is running, after a task was reported failed or dropped, or when Tact cannot be reached. Update the plugin to get it.
+- Claude Code plugin 1.3: a stop check. When Claude ends a turn while something you asked for is still open, Tact sends it back once with the list in your words. If nothing has moved when it stops again, the turn ends. It never holds a turn while a background agent or workflow is running, after a task was reported failed or dropped, or when Tact cannot be reached. A background shell command does not count as background work. Update the plugin to get it.
 - What waits on you is shown as a turn ends in Claude Code, and keeps coming back until it is done or you say to stop asking.
-- After Claude Code compacts a conversation, the plugin hands the session its open asks, its run value and the step its mission is on, so nothing you said is lost. The hooks send ids and task kinds, never your messages. The privacy page lists what is kept.
+- After Claude Code compacts a conversation, the plugin hands the session its open asks, its run value and the step its mission is on, so nothing you said is lost. The hooks send ids, task kinds and the same request text start was just given, which Tact turns into a fingerprint and does not store from the hook. The privacy page lists what is kept.
 
 ### Improved
 
 - Every mission that start opens is now saved per project and follows next_step, so a job is no longer lost when the session ends or the context is compacted.
 - Dictation goes straight in. A request marked origin voice is read like any other and nothing said by voice is saved as a standing rule; only a request marked uncertain still pauses. Before, voice input was paused and agents were told not to send it.
 - The instructions every agent reads on connecting are rewritten to fit inside the 4,096 characters a client keeps. The loop and the never-rules come first, then what an agent does without being asked: work open asks first, keep asking you for what only you can give until you do it or say stop, and reload the open asks after a compaction.
+- Voice typing writes Tact as "tagged" or "tack". Agents are now told so up front, and "use tagged to fix this" is read as "use Tact".
+- Tact keeps the dates an account connected, finished its first run, reused a lesson and used Tact, so we can see where people get stuck. Dates only. It is listed on the privacy page and removed with the account.
 
 ### Fixed
 
 - A request to build features, skills or tools is no longer treated as live trading or spending because of the subjects it names, and a mission's kind is read from its jobs instead of from one summary sentence.
 - "Use Tact MCP to build X" is read as the job X with Tact as the tool. A remark before it, such as a complaint, is kept as the reason and no longer turns a build request into a measured improvement run with an unrelated metric.
 - A mission step reported done without evidence could be retried without limit. After the third time the mission stops and tells the agent to say so to you, and it still completes the moment real evidence arrives.
+- Tact is there from the first message of a new chat. Claude Code hides a connector's tools until the model searches for them, so agents often never called start. The loop is now marked to load up front, and the first line of the instructions says to call it before answering. On five fresh chats the old version was used in none and the new one in all five.
+- start only brings what fits the request. A saved number, skill or past lesson about something else is left out instead of filling the space, and an ordinary word such as "keep" is no longer reported as a name to look up.
 
 ## 2026-12-20: Check an answer against the original request
 

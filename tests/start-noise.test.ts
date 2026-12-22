@@ -1,0 +1,80 @@
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { namesIn, newcomerTopic } from "../src/lib/agent/intake";
+import { learnLesson, remember } from "../src/lib/agent/memory";
+import { startRun } from "../src/lib/agent/run";
+import { saveSkill } from "../src/lib/agent/user-skills";
+import { LocalStore } from "../src/lib/store/local";
+
+/**
+ * What start got wrong for a real account on 2026-12-22, project tact-mcp. A start result that carries an
+ * unrelated number, lesson or skill teaches people to ignore the whole reply: with nothing that fits, it says nothing.
+ */
+const NOW = new Date("2026-12-22T12:00:00.000Z");
+const PROJECT = "tact-mcp";
+const LEAK = "signup forms that can leak the email into the URL";
+
+async function account() {
+  const store = new LocalStore(await mkdtemp(join(tmpdir(), "tact-noise-")));
+  await remember(store, "u", "builder", { kind: "fact", scope: PROJECT, text: `Key number: ${LEAK} = 0` }, { now: NOW });
+  await saveSkill(store, "u", "builder", {
+    title: "Ship a local helper script",
+    when: "The user needs a local script or helper that runs on their own machine",
+    steps: ["Write the script with no dependencies", "Run it on a sample project and read the message it prints", "Send it with a one-line install"],
+    check: "The script runs on a clean machine and prints the expected product",
+    scope: PROJECT,
+  }, { appUrl: "https://www.tactmcp.com", now: NOW });
+  await learnLesson(store, "u", "builder", { what: "A local next start served the old build", cause: "an earlier next-server still held the port", fix: "check the port before starting", scope: PROJECT, now: NOW });
+  await learnLesson(store, "u", "builder", { what: "The checkout webhook charged twice", cause: "no idempotency key", fix: "store the event id and skip repeats", scope: PROJECT, now: NOW });
+  return store;
+}
+
+const start = async (request: string) => startRun(await account(), "u", "builder", { request, project: PROJECT }, { appUrl: "https://www.tactmcp.com", now: NOW });
+
+const UNRELATED = [
+  "What do you honestly think of this product? Would you pay for it?",
+  "Give me your opinion on Tact as a product and what you would keep",
+  "Send a message to Sam saying the launch moved to Sunday",
+  "Write a message to my friend asking if they want to test the app",
+];
+
+describe("start returns only what fits the request", () => {
+  it.each(UNRELATED)("sends no unrelated number, skill or lesson: %s", async (request) => {
+    const run = await start(request);
+    if (run.status !== "ready") throw new Error("expected a ready run");
+    expect(JSON.stringify(run)).not.toContain(LEAK);
+    expect(run.use.skills.map((skill) => skill.title)).not.toContain("Ship a local helper script");
+    expect([...(run.know.lessons ?? []), ...(run.know.traps ?? [])]).toEqual([]);
+  });
+
+  it("still brings each one when the request is about it", async () => {
+    const forms = await start("Audit the signup forms so none can leak the email into the URL");
+    expect(forms.status === "ready" && forms.contract.success_metric).toContain(LEAK);
+    const script = await start("Write a local helper script that renames my photos");
+    expect(script.status === "ready" && script.use.skills.map((skill) => skill.title)).toContain("Ship a local helper script");
+    const webhook = await start("Fix the checkout webhook, it charged a customer twice again");
+    const lessons = webhook.status === "ready" ? webhook.know.lessons ?? [] : [];
+    expect(lessons.join(" ")).toContain("webhook charged twice");
+    expect(lessons.join(" ")).not.toContain("next-server");
+  });
+
+  it("does not take an ordinary word for a name to look up", () => {
+    for (const request of [
+      "Which would you keep features wise?",
+      "Do not remove features. Change what people see first",
+      "keep features simple",
+      "Tell me what to keep. What is keep?",
+      "cut features nobody uses",
+      "We need to hide features people ignore",
+    ]) expect(namesIn(request, []), request).toEqual([]);
+    expect(namesIn("add grokbot features", []).map((entry) => entry.name)).toEqual(["grokbot"]);
+    expect(namesIn("what is glama?", []).map((entry) => entry.name)).toEqual(["glama"]);
+  });
+
+  it("does not call the user new to a scrap of an earlier sentence", () => {
+    const memory = { id: "m", kind: "fact", scope: "global", text: "Skill level: new to discover something with you realistically", source: "run", created_at: NOW.toISOString() } as never;
+    expect(newcomerTopic("Turn Tact into something strangers pay for", [memory])).toBeUndefined();
+  });
+});
