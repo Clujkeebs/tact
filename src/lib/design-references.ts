@@ -1,3 +1,4 @@
+import institutions from "../data/references/institutions.json";
 import { z } from "zod";
 import { contrastRatio } from "./wcag";
 import studies from "../data/references/studies.json";
@@ -89,7 +90,7 @@ export function reviewSites(rows: unknown) {
   return entries;
 }
 
-export const sites = reviewSites([...initial, ...expansion, ...guides, ...studies]);
+export const sites = reviewSites([...initial, ...expansion, ...institutions, ...guides, ...studies]);
 export const directCount = sites.filter(s => "observed" in s).length;
 
 /** Validate a local batch against published sites without modifying the registry. */
