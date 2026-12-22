@@ -205,8 +205,8 @@ describe("verify_fix execution", () => {
     });
 
     expect(mocks.safeFetchHtml).toHaveBeenCalledTimes(2);
-    expect(mocks.safeFetchHtml).toHaveBeenCalledWith("https://before.example.com");
-    expect(mocks.safeFetchHtml).toHaveBeenCalledWith("https://after.example.com");
+    expect(mocks.safeFetchHtml).toHaveBeenCalledWith("https://before.example.com", { maxBytes: 3_000_000 });
+    expect(mocks.safeFetchHtml).toHaveBeenCalledWith("https://after.example.com", { maxBytes: 3_000_000 });
     expect(output.before.source).toBe("url");
     expect(output.before.status).toBe(200);
     expect(output.before.ttfb_ms).toBe(42);

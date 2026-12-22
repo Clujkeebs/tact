@@ -170,7 +170,7 @@ export const CAPABILITIES: readonly Capability[] = [
     label: "Context",
     need: "The context window is filling up, or a new session has to carry on",
     tools: ["context_budget", "save_checkpoint", "load_checkpoint", "open_asks"],
-    how: "save_checkpoint after each milestone. When the window is filling, context_budget says what to drop first. In a new session or after a compaction call load_checkpoint, then open_asks, before anything else.",
+    how: "save_checkpoint after each milestone. When the window is filling, context_budget says what to drop first. After a compaction call load_checkpoint, then open_asks, before anything else. In a new session start brings both.",
     when: /\b(?:context (?:window|limit|is full|filling)|compact\w*|out of context|new (?:session|chat)|lost (?:the )?(?:thread|context)|pick (?:this|it) (?:back )?up|carry on from)\b/,
     offer: "I can save the state of this job so a new session picks it up exactly here.",
   },

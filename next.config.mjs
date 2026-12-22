@@ -32,8 +32,10 @@ function bareDomainRedirects() {
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  // Inline the (Tailwind, ~50 KB) stylesheet: most visitors are first-time
+  // Inline the stylesheet (108 KB, 20 KB compressed): most visitors are first-time
   // visitors from links and ads, and this removes the render-blocking request.
+  // It doubles the HTML, and is still right. Measured 2026-12-22 on a throttled
+  // phone (150 ms, 1.6 Mbit/s): first paint 0.68 s inlined, 1.30 s linked.
   experimental: { inlineCss: true },
   serverExternalPackages: ["cheerio", "@modelcontextprotocol/sdk"],
   // `pg` loads its Workers socket (pg-cloudflare) through a `workerd` export

@@ -16,8 +16,10 @@ describe("start is enough to begin", () => {
   it("does not send a new chat to load what start returns", () => {
     const text = INSTRUCTIONS;
     expect(text).not.toMatch(/in a new session[^.]*call load_checkpoint/i);
-    expect(text).toMatch(/after a compaction call load_checkpoint, then open_asks/i);
-    expect(text).toContain("start already brings");
+    expect(text).toMatch(/only after a compaction load_checkpoint, then open_asks/i);
+    // 22 of 54 benchmark chats loaded open_asks before start, because the every-task rules named it.
+    expect(text.match(/open_asks/g)).toHaveLength(1);
+    expect(text).toContain("start and finish are all a task needs");
   });
 
   it("says that what it left out does not fit, so nobody goes looking", async () => {

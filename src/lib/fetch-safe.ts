@@ -215,7 +215,7 @@ export async function safeFetchHtml(rawUrl: string, options: SafeFetchOptions = 
   const timeoutMs = options.timeoutMs ?? 8000;
   const maxBytes = options.maxBytes ?? 600_000;
   const maxRedirects = options.maxRedirects ?? 3;
-  const userAgent = options.userAgent ?? "TactAuditBot/1.0 (+https://tact.dev/docs/audit)";
+  const userAgent = options.userAgent ?? "TactAuditBot/1.0 (+https://www.tactmcp.com/docs)";
 
   let current = normalizeUrl(rawUrl);
   const started = Date.now();

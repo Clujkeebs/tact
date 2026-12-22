@@ -56,6 +56,7 @@ Say several things in one long message and Tact numbers each ask, keeps it on th
 - A question that says "you keep" is no longer read as a complaint. A message to one person is not held to a test count, and gets no skill or fact when none fits. Passing remarks saved as preferences stay out of the reply.
 - A page that is broken is a bug. Requests like "the export button saves an empty file" or "the login page throws a 500" were planned as design work with an audit grade to reach. They now get a bug plan: reproduce it, fix the cause, show the failing case passing.
 - start no longer sends agents on lookups it has already done. In 54 benchmark chats 24 made an extra tool search, mostly to load open asks or memories that start had already checked. It now says what was left out and why.
+- audit_page grades heavy pages. It refused any page over 586 KB, so the pages that most needed the finding about heavy HTML never got a grade. The limit is now 3 MB.
 - Names in your code keep their capitals in the goal: deleteCustomer and LoginForm.tsx, not deletecustomer and loginform.tsx.
 - A correction made after the work was reported is kept. The agent calls finish again on the same run, the lesson is saved and the run is still counted once. Before, that second call was dropped. A rule that opens with a complaint ("the days are wrong, every report goes by the day in Lisbon") is saved too.
 
