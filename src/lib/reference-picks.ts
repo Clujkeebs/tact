@@ -4,6 +4,7 @@ import { referenceOrder } from "./reference-order";
 // The first group rotates through the opening slots. Choose by the product decision
 // a visitor can examine, never by domain availability or directory membership.
 export const picks = [
+  "tact", "tcg", "semver", "choose", "flutter-dev", "gleam-run", "dlang-org", "buildkite",
   // Hardware launches, developer onboarding, search and local shopping.
   "teenage-engineering", "railway", "apple", "groq", "nothing-tech", "github-docs",
   "typst-app", "raspberrypi", "tella", "tldraw-dev", "ikea", "kagi",
@@ -23,6 +24,6 @@ export const picks = [
 const bySlug = new Map(sites.map(site => [site.slug, site]));
 export const featured = picks.flatMap(slug => bySlug.get(slug) ?? []);
 export function landingOrder(seed: string) {
-  const lead = referenceOrder(featured.slice(0, 12), seed).slice(0, 4);
+  const lead = referenceOrder(featured.slice(0, 4), seed);
   return [...lead, ...referenceOrder(featured.filter(site => !lead.includes(site)), seed)];
 }

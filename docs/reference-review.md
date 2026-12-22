@@ -177,3 +177,26 @@ Start at a study and choose **Use in redesign**. Compare up to two reviewed site
 Choose a Studio project and review the evidence before saving it to an approved brief. The account, project and approved revision scope the cached IDs for up to 30 days. Remove them from the brief or stop sharing. Replacing or revoking a brief makes earlier picks unavailable through the project. Already delivered copies cannot be retracted. A compatible agent reads the approved goal and the selected evidence with `get_project` and `brief_only: true`. This grants no authority to edit or publish.
 
 For a private staging pass use the official [index](https://opendesignmd.com/api/designs.json), pinned trees and existing first-party title receipts described above. Replace the numeric page in the inventory command with `--stage`. It rechecks published guide bytes when the cache path is supplied, strips remote assets and prose from the index, and returns up to 25 unreviewed metadata rows prioritized by product category. No catalog changes follow automatically. Check individual rights, source, identity, evidence, currency and attribution before admitting new records. Retain [the full MIT notice](../public/reference-notice.txt). No screenshots, brand files or font licenses transfer with these notes.
+
+### Browser captures · 2026-12-22
+
+The notes registry covers the prose only. A separate permission list in
+`reference-captures.ts` binds each exact source and date to two local WebPs.
+Check both file digests against `tests/captures.sha256` and review rights again
+before replacing any file. No gallery imagery or OpenDesignMD image rights are used.
+
+- [Tact](https://www.tactmcp.com/) and [TCG Speed Shipper](https://tcgspeedshipper.com/) are owner-authorized public homepages.
+- [Semantic Versioning 2.0.0](https://semver.org/#license) by Tom Preston-Werner and
+  [Choose a License](https://choosealicense.com/) by GitHub, Inc. and contributors
+  identify [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) in the specification and site footer respectively.
+  Attribution accompanies the captures. No endorsement or trademark rights implied.
+
+Chromium rendered public HTML with scripts disabled and first-party resources only,
+at 1300 × 900 and 390 × 844, scale 1. Screenshots are unedited viewport captures.
+These views cannot establish that interactions work. No orders, uploads or sign-ins.
+
+The separate tech-guides batch adapts only layout and typography from the Flutter,
+Gleam, D and Buildkite guides. The [index](https://opendesignmd.com/api/designs.json)
+SHA-256 was fcc4013c0d702b8d1843fc643ec0d7402a93c08dad87ae6b87586d162f9f7f65.
+The per-file hashes and update dates are in tech-guides.json. Retain
+[the MIT notice](../public/reference-notice.txt) and the individual source links.

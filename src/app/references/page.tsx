@@ -1,3 +1,5 @@
+import { captureFor } from "@/lib/reference-captures";
+import { ReferenceCapture } from "@/components/reference-capture";
 import { currentLinks } from "@/lib/explore-sites";
 import Link from "next/link";
 import { SiteNav } from "@/components/site-nav";
@@ -22,9 +24,9 @@ export default async function References({ searchParams }: { searchParams: Promi
   const collection = archive ? sites : featured;
   const industries = [...new Set(collection.map(site => site.industry))].sort();
   const industry = industries.includes(params.industry ?? "") ? params.industry! : "";
-  const origin = params.origin === "direct" || params.origin === "publisher" ? params.origin : "";
+  const origin = params.origin === "capture" || params.origin === "direct" || params.origin === "publisher" ? params.origin : "";
   const matches = collection.filter(site => (!industry || site.industry === industry) &&
-    (!origin || (origin === "publisher") === ("reported" in site)) &&
+    (origin === "capture" ? captureFor(site) : !origin || (origin === "publisher") === ("reported" in site)) &&
     searchText.get(site)!.includes(q.toLowerCase()));
   const pages = Math.ceil(matches.length / 24);
   const page = Math.max(1, Math.min(pages, Math.floor(Number(params.page)) || 1));
@@ -56,7 +58,7 @@ export default async function References({ searchParams }: { searchParams: Promi
           <option value="">All industries</option>{industries.map(name => <option key={name}>{name}</option>)}
         </select></label>
         <label className="text-sm">Source<select name="origin" defaultValue={origin} className="mt-2 block w-full min-h-12 rounded-control border border-line bg-surface px-3 text-base">
-          <option value="">All sources</option><option value="direct">Tact inspection</option><option value="publisher">Publisher study</option>
+          <option value="">All sources</option><option value="capture">Screenshots ({collection.filter(captureFor).length})</option><option value="direct">Tact inspection</option><option value="publisher">Publisher study</option>
         </select></label>
         <div className="col-span-2 flex items-center gap-3 md:col-span-3 xl:col-span-1">
           <button className="btn-ghost min-h-12">Filter</button>
@@ -86,6 +88,7 @@ export default async function References({ searchParams }: { searchParams: Promi
       {!archive && q && <Link className="link-underline mb-4 inline-flex min-h-11 items-center text-sm" href={{pathname:"/references", query:{collection:"all", q}}}>Search all studies for “{q}”</Link>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {visible.map(site => <article key={site.slug} className="card flex min-w-0 flex-col overflow-hidden hover:border-accent">
+          <ReferenceCapture site={site} />
           <a href={site.source} target="_blank" rel="noopener noreferrer" className="group flex flex-1 flex-col p-5 focus-visible:outline-offset-[-3px]">
             <span className="text-sm text-muted [overflow-wrap:anywhere]">{site.canonical}</span>
             <h2 className="mt-2 font-heading text-2xl leading-tight group-hover:text-accent [overflow-wrap:anywhere]">{site.name}</h2>
