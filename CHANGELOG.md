@@ -41,6 +41,8 @@ Say several things in one long message and Tact numbers each ask, keeps it on th
 - A mission step reported done without evidence could be retried without limit. After the third time the mission stops and tells the agent to say so to you, and it still completes the moment real evidence arrives.
 - Tact is there from the first message of a new chat. Claude Code hides a connector's tools until the model searches for them, so agents often never called start. The loop is now marked to load up front, and the first line of the instructions says to call it before answering. On five fresh chats the old version was used in none and the new one in all five.
 - start only brings what fits the request. A saved number, skill or past lesson about something else is left out instead of filling the space, and an ordinary word such as "keep" is no longer reported as a name to look up.
+- A lesson learned about the login now also warns a job about the signup, and the same for payments, deploys and email. How your project is worked on, such as its tests or its changelog, comes back on any coding job there and stays out of questions and messages.
+- An account that moves to a smaller plan keeps every lesson it learned. Before, the next lesson saved could remove the older ones.
 
 ## 2026-12-20: Check an answer against the original request
 

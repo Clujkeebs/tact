@@ -642,6 +642,7 @@ function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = [], p
   const rest = inScope
     // Intake already chose the relevant metric and skill level for the contract.
     // Backfilling others here would give the agent conflicting instructions.
+    .filter((memory) => memory.kind !== "preference" || memory.source === "user" || isLastingPreference(memory.text))
     .filter((memory) => memory.kind !== "fact" || !/^(key number|skill level):/i.test(memory.text))
     // A lesson fixed for good in the code is history, not a warning: recall still finds it.
     .filter((memory) => !taken.has(memory.id) && !isStandingOrder(memory) && memory.kind !== "design" && !(memory.kind === "lesson" && memory.resolved_at))
@@ -664,10 +665,12 @@ function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = [], p
       take(memory, GROUP_OF.lesson);
     }
   }
-  for (const { kind, most } of FILL) {
+  for (const { kind: fill, most } of FILL) {
     // A fact that matched nothing comes in only from this project: a global fact about another app is noise here.
-    const belongs = (entry: Memory) => entry.kind === kind && !taken.has(entry.id) && (kind !== "fact" || project === "global" || entry.scope === project);
-    for (const memory of rest.filter(belongs).slice(0, most)) take(memory, GROUP_OF[kind]);
+    const belongs = (entry: Memory) => entry.kind === fill && !taken.has(entry.id) && (fill !== "fact" || project === "global" || entry.scope === project);
+    // Nothing in a loose fact is about a message or a question. Work on the project can use its newest ones.
+    if (fill === "fact" && !HANDS_ON.has(kind)) continue;
+    for (const memory of rest.filter(belongs).slice(0, most)) take(memory, GROUP_OF[fill]);
   }
 
   const know: Know = {};
@@ -803,7 +806,8 @@ export const CORE_SKILLS: Record<string, string[]> = {
   goal: ["goal.research-sweep", "goal.consensus", "goal.strategy-rules", "goal.run-log", "goal.review-adjust"],
   marketing: ["marketing.channel-access", "marketing.positioning", "marketing.social-posts", "marketing.batch-approval", "marketing.utm-links", "marketing.follow-up"],
   research: ["research.compare-tools", "research.sources", "research.version-check"],
-  general: ["agent.small-steps", "agent.verify", "agent.scope"],
+  // Not known what kind of work it is: a working habit is not a skill for the job, so none is sent for its own sake.
+  general: [],
 };
 
 /** The skill for wiring in an outside service, by the capability the request needs. */
@@ -913,8 +917,10 @@ function pickSkills(request: string, context: string | undefined, kind: string, 
   const subject = subjectOf(request, kind);
   const matched: RankedAnySkill[] = subject
     ? searchAllSkills(subject, { stats, accountStats, limit: 24 }).filter(
-        ({ skill }) =>
+        ({ skill, phrase, score }) =>
           skill.source === "tact" &&
+          // With no kind of work to go by, a couple of shared words ("write", "message") are no reason to send a skill.
+          (kind !== "general" || phrase || score >= STRONG_MATCH) &&
           fitsKind(skill, kind) &&
           (lead ? lead.has(skill.category) : fitsPage(skill, requestWords)) &&
           // A skill about test tooling leads only when the request is about tests.

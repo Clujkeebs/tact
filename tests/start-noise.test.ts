@@ -94,6 +94,39 @@ describe("start returns only what fits the request", () => {
   });
 });
 
+describe("what the live account still got wrong after the first fix", () => {
+  async function owner() {
+    const store = await account();
+    await remember(store, "u", "builder", { kind: "fact", scope: PROJECT, text: "Key number: failing tests = 0" }, { now: NOW });
+    await remember(store, "u", "builder", { kind: "fact", scope: PROJECT, text: "Drafted posts are ready in the drafts folder" }, { now: NOW });
+    for (const text of ["yes yes yes, cook and yes push", "my agents dont get what this is", "make more features where the ai can look at images", "you see how i think of all these ideas", "Keep replies short and direct"])
+      await remember(store, "u", "builder", { kind: "preference", scope: "global", text }, { now: NOW, source: "run" } as never);
+    return store;
+  }
+  const from = async (request: string) => {
+    const run = await startRun(await owner(), "u", "builder", { request, project: PROJECT }, { appUrl: "https://www.tactmcp.com", now: NOW });
+    if (run.status !== "ready") throw new Error("expected a ready run");
+    return run;
+  };
+
+  it("does not hear a complaint in an ordinary question", async () => {
+    expect((await from("What do you honestly think of this product, and what would you keep?")).contract).not.toHaveProperty("frustrated");
+    expect((await from("Fix the export, you keep breaking it")).contract.frustrated).toBeTruthy();
+  });
+
+  it("holds a message to no code number, no working habit and no loose fact", async () => {
+    const run = await from("Write a message to a friend asking if they want to try the app");
+    expect(run.contract.success_metric ?? "").not.toContain("failing tests");
+    expect([...run.use.skills, ...run.use.more_skills].map((skill) => skill.id)).toEqual([]);
+    expect(run.know.facts).toBeUndefined();
+    expect((await from("Fix the failing tests in the parser")).contract.success_metric).toBeTruthy();
+  });
+
+  it("gives back what the user wants, not scraps of chat", async () => {
+    expect((await from("Fix the export")).know.preferences).toEqual(["Keep replies short and direct"]);
+  });
+});
+
 describe("moving to a smaller plan", () => {
   it("keeps what the account learned: one lesson goes for each new one, never the rest", async () => {
     const store = new LocalStore(await mkdtemp(join(tmpdir(), "tact-smaller-")));

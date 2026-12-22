@@ -167,7 +167,9 @@ function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean
     // A reach number is a short name for a count ("signups", "weekly visits"), not a sentence that mentions one
     // ("signup forms that can leak the email into the URL").
     const reach = writing && publicPiece && !toSomeone && growth.test(entry.name) && countWords(entry.name) <= 5 && !/\b(?:that|which|can|leak\w*|forms?|fail\w*|broken|missing)\b/i.test(entry.name);
-    if (!matches && !dimension && !reach && !continuing && !(general && !page)) continue;
+    // A count of tests or errors stands for any work on the code, and for nothing else.
+    const onCode = general && !page && (kind === "improve" || modes.includes("optimize") || (CODE_KINDS as readonly string[]).includes(kind));
+    if (!matches && !dimension && !reach && !continuing && !onCode) continue;
     const score = matches + 1;
     if (score > best) {
       fits = entry;
@@ -590,6 +592,8 @@ export function complaintsIn(request: string): string[] {
 export function isLastingPreference(text: string): boolean {
   const said = text.replace(/[‘’]/g, "'").trim();
   if (/\?\s*$/.test(said)) return false;
+  // A yes to one thing, a remark to the agent or an order for one piece of work is this moment's talk, not a taste.
+  if (/^(?:(?:yes|yep|yeah|ok(?:ay)?|sure|no|cook|go)\b[\s,.!]*)+(?:$|(?:and|cook|yes|push|go|do it)\b)/i.test(said) || /^(?:you see|as you can see|look)\b/i.test(said) || /^(?:make|add|build|create|write|give me|i need|we need) (?:\w+ )?more\b/i.test(said) || /^(?:my|the|our) [\w ]{2,20} (?:don'?t|doesn'?t|do not|does not|can'?t|cannot|won'?t)\b/i.test(said)) return false;
   const complaint = /\b(?:is|are|was|were|keeps?|it'?s|you'?re)\b[^.!?]{0,30}\b(?:not|n't|worse|terrible|awful|broken|hallucinat\w*|useless|bad|wrong|shit)\b|\bnot (?:saving|working|doing|listening)\b|\bgetting worse\b|\bsucks\b/i;
   return !complaint.test(said) || /\b(always|never|from now on|prefer)\b/i.test(said);
 }
@@ -634,7 +638,7 @@ export function frustrationIn(raw: string): string | undefined {
   // A capitalized heading or a couple of acronyms can introduce an ordinary request.
   const mostlyCaps = letters.replace(/[a-z]/g, "").length > letters.length / 2;
   const caps = mostlyCaps && letters.length >= 12 && (request.match(/\b[A-Z]{4,}\b/g) ?? []).length >= 2;
-  const said = /\b(i (?:already )?(?:said|told you|asked)|how many times|again\?|not what i (?:asked|want|wanted|meant)|you (?:keep|always|never|constantly)|stop (?:doing|making|saying)|yell\w*|messing up|wtf|what the fuck|fuck (?:you|this|that|off)|(?:this|that|it|you|your \w+)(?:'s| is| are)? (?:still |just |so )?(?:shit|buns|mid|trash|garbage)\b|(?:is|are|looks?) (?:still |just |so )?(?:shit|buns|mid|trash|garbage)\b)/i.exec(request);
+  const said = /\b(i (?:already )?(?:said|told you|asked)|how many times|again\?|not what i (?:asked|want|wanted|meant)|(?<!\b(?:would|do|did|should|could|can|will|what|if|when) )you (?:keep (?:\w+ing|on)\b|always|never|constantly)|stop (?:doing|making|saying)|yell\w*|messing up|wtf|what the fuck|fuck (?:you|this|that|off)|(?:this|that|it|you|your \w+)(?:'s| is| are)? (?:still |just |so )?(?:shit|buns|mid|trash|garbage)\b|(?:is|are|looks?) (?:still |just |so )?(?:shit|buns|mid|trash|garbage)\b)/i.exec(request);
   if (!caps && !said && !/[!?]{3,}/.test(request)) return undefined;
   return said ? `"${said[0]}"` : caps ? "writing in capitals" : "repeated punctuation";
 }

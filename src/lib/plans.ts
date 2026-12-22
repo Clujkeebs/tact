@@ -89,6 +89,15 @@ export const PLANS: Record<Plan, PlanLimits> = {
 
 export const PLAN_ORDER: Plan[] = ["free", "pro", "builder"];
 
+/** True once the 14-day trial has been switched on, by a date in TRIAL_STARTS_AT. Unset or unreadable means off. */
+export function trialIsLive(now: Date = new Date()): boolean {
+  const from = Date.parse(process.env.TRIAL_STARTS_AT?.trim() ?? "");
+  return Number.isFinite(from) && from <= now.getTime();
+}
+
+/** Plans a new buyer can choose. With the trial on there is one price: Pro stays for whoever already has it. */
+export const forSale = (plan: Plan, now?: Date): boolean => plan !== "free" && !(plan === "pro" && trialIsLive(now));
+
 export function planLimits(plan: Plan): PlanLimits {
   return PLANS[plan] ?? PLANS.free;
 }
@@ -111,7 +120,7 @@ export interface UpgradePlanOption {
 
 export function upgradeOptions(current: Plan): UpgradePlanOption[] {
   const startIndex = PLAN_ORDER.indexOf(current);
-  return PLAN_ORDER.filter((p) => PLAN_ORDER.indexOf(p) > startIndex).map((p) => {
+  return PLAN_ORDER.filter((p) => PLAN_ORDER.indexOf(p) > startIndex && forSale(p)).map((p) => {
     const limits = planLimits(p);
     return {
       plan: p,
