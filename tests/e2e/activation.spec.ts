@@ -443,3 +443,20 @@ test("the signed-in entry header returns to the account without exposing its ide
   await page.getByRole("banner").getByRole("link", { name: "Account", exact: true }).click();
   await expect(page).toHaveURL(ORIGIN + "/dashboard");
 });
+
+test("signed-out redesign carries only reviewed IDs through login to Studio", async ({page, context, baseURL}) => {
+  await context.addCookies([{name:"tact_analytics_consent",value:"denied",url:baseURL!}]);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/redesign?refs=railway,ikea&next=https://example.org&extra=ignored");
+  const choose = page.getByRole("link",{name:"Choose a Studio project"});
+  const target = "/studio?refs=railway,ikea";
+  await expect(choose).toHaveAttribute("href","/login?next="+encodeURIComponent(target));
+  await choose.click();
+  await expect(page).toHaveURL(ORIGIN+"/login?next="+encodeURIComponent(target));
+  await page.locator('input[type="email"]').fill(`picks-${Date.now()}@example.com`);
+  await page.getByRole("button",{name:"Sign in"}).click();
+  await expect(page).toHaveURL(ORIGIN+target);
+  await expect(page.getByText(/Choose a project brief to review railway.com and IKEA US/)).toBeVisible();
+  await page.goto("/redesign?refs=ikea,https://example.org");
+  await expect(choose).toHaveCount(0);
+});

@@ -112,7 +112,8 @@ export function DesignDirections({chosen, options = []}: {chosen?: Selection; op
         </div> : <Link scroll={false} className="inline-flex min-h-11 items-center underline" href={"/redesign?refs="+chosen.examples[0].id}>Remove second site</Link>}
         <p className="text-sm">The sample layouts below stay illustrative. Replace the sample words with your own. Only the selected reference IDs go to Studio.</p>
         <div className="flex flex-wrap gap-3">
-          <Link prefetch={false} className="btn-primary min-h-12" href={"/studio?refs=" + chosen.ids}>Choose a Studio project</Link>
+          {/* The signed-out Studio gate strips queries. Build a same-site return from reviewed IDs only. */}
+          <Link prefetch={false} className="btn-primary min-h-12" href={"/login?next=" + encodeURIComponent("/studio?refs=" + chosen.ids)}>Choose a Studio project</Link>
           <Link className="btn-ghost min-h-12" href="/redesign">Clear selection</Link>
         </div>
       </aside>}
