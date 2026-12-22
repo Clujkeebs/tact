@@ -47,6 +47,8 @@ import {
 import { listCheckpoints } from "../agent/context";
 import { SetupInput, clearInventory, syncSetup } from "../agent/inventory";
 import { SolanaReview, explainSolana } from "../agent/solana-review";
+import { Acceptance, Intent } from "../agent/readiness";
+import { ACCEPTANCE_FIELD, DELIVERY_FIELD, SOLANA_FIELD, shortField } from "./short-field";
 import { FinishInput, StartInput, finishRun, limitedRun, listRuns, runRecord, startRun, vagueIteration, iterationGate, type StartOptions } from "../agent/run";
 import { skillCategories, SKILLS } from "../agent/skills";
 import { SaveSkillInput, deleteUserSkill, getAnySkill, listUserSkills, saveSkill, searchAllSkills } from "../agent/user-skills";
@@ -598,7 +600,7 @@ function registerRunTools(tools: ToolHost, context: McpContext) {
       request: z.string().min(3).max(128_000)
         .refine(value => value.length <= 2000 || (value.length <= 128_000 && /\s/.test(value.trim())), "Split oversized unbroken input locally.")
         .describe("The task as the user said it, dictation included. A long message in sentences (up to 12,000 characters) is read into numbered asks. A pasted document, code or a log over 2,000 characters pauses for local review. Omit secrets and private material."),
-      resume_iteration: ResumeIteration, solana: SolanaReview.optional().describe(SolanaReview.description!) }, annotations: writes },
+      resume_iteration: ResumeIteration, delivery: shortField(Intent, DELIVERY_FIELD), solana: shortField(SolanaReview, SOLANA_FIELD) }, annotations: writes },
     wrap("start", async (args: StartInput & { resume_iteration?: z.infer<typeof ResumeIteration>; solana?: Parameters<typeof explainSolana>[0] }) => {
       // The request as it arrived: a client hook sends the same words to tie its session to the run this opens.
       const said = args.request;
@@ -651,9 +653,11 @@ function registerRunTools(tools: ToolHost, context: McpContext) {
     };
   }
 
+  const evidence = FinishInput.shape.evidence.unwrap().extend({ acceptance: shortField(Acceptance, ACCEPTANCE_FIELD) }).optional()
+    .describe(FinishInput.shape.evidence.description!);
   tools.registerTool(
     "finish",
-    { ...workspaceToolMeta("finish"), inputSchema: FinishInput.shape, annotations: { ...writes, idempotentHint: true } },
+    { ...workspaceToolMeta("finish"), inputSchema: { ...FinishInput.shape, evidence }, annotations: { ...writes, idempotentHint: true } },
     wrap("finish", async (args: FinishInput) => {
       limitedPerHour(context, "finishes", 240);
       return finishRun(context.store, context.userId, context.plan, args, { appUrl: context.appUrl, now: context.now });

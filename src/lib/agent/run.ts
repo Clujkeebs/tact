@@ -642,7 +642,7 @@ function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = [], p
   const rest = inScope
     // Intake already chose the relevant metric and skill level for the contract.
     // Backfilling others here would give the agent conflicting instructions.
-    .filter((memory) => memory.kind !== "preference" || memory.source === "user" || isLastingPreference(memory.text))
+    .filter((memory) => memory.kind !== "preference" || isLastingPreference(memory.text))
     .filter((memory) => memory.kind !== "fact" || !/^(key number|skill level):/i.test(memory.text))
     // A lesson fixed for good in the code is history, not a warning: recall still finds it.
     .filter((memory) => !taken.has(memory.id) && !isStandingOrder(memory) && memory.kind !== "design" && !(memory.kind === "lesson" && memory.resolved_at))

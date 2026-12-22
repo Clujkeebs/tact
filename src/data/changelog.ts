@@ -46,6 +46,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       { kind: "fixed", text: "start only brings what fits the request. A saved number, skill or past lesson about something else is left out instead of filling the space, and an ordinary word such as \"keep\" is no longer reported as a name to look up." },
       { kind: "fixed", text: "A lesson learned about the login now also warns a job about the signup, and the same for payments, deploys and email. How your project is worked on, such as its tests or its changelog, comes back on any coding job there and stays out of questions and messages." },
       { kind: "fixed", text: "An account that moves to a smaller plan keeps every lesson it learned. Before, the next lesson saved could remove the older ones." },
+      { kind: "improved", text: "The tool definitions your client sends with every message are 37% shorter: 17,500 characters instead of 27,800. Every field still works and is checked the same way." },
+      { kind: "fixed", text: "A question that says \"you keep\" is no longer read as a complaint. A message to one person is not held to a test count, and gets no skill or fact when none fits. Passing remarks saved as preferences stay out of the reply." },
       { kind: "improved", text: "Voice typing writes Tact as \"tagged\" or \"tack\". Agents are now told so up front, and \"use tagged to fix this\" is read as \"use Tact\"." },
       { kind: "improved", text: "Tact keeps the dates an account connected, finished its first run, reused a lesson and used Tact, so we can see where people get stuck. Dates only. It is listed on the privacy page and removed with the account." },
     ],

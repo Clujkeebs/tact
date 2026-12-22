@@ -31,6 +31,7 @@ Say several things in one long message and Tact numbers each ask, keeps it on th
 - Every mission that start opens is now saved per project and follows next_step, so a job is no longer lost when the session ends or the context is compacted.
 - Dictation goes straight in. A request marked origin voice is read like any other and nothing said by voice is saved as a standing rule; only a request marked uncertain still pauses. Before, voice input was paused and agents were told not to send it.
 - The instructions every agent reads on connecting are rewritten to fit inside the 4,096 characters a client keeps. The loop and the never-rules come first, then what an agent does without being asked: work open asks first, keep asking you for what only you can give until you do it or say stop, and reload the open asks after a compaction.
+- The tool definitions your client sends with every message are 37% shorter: 17,500 characters instead of 27,800. Every field still works and is checked the same way.
 - Voice typing writes Tact as "tagged" or "tack". Agents are now told so up front, and "use tagged to fix this" is read as "use Tact".
 - Tact keeps the dates an account connected, finished its first run, reused a lesson and used Tact, so we can see where people get stuck. Dates only. It is listed on the privacy page and removed with the account.
 
@@ -43,6 +44,7 @@ Say several things in one long message and Tact numbers each ask, keeps it on th
 - start only brings what fits the request. A saved number, skill or past lesson about something else is left out instead of filling the space, and an ordinary word such as "keep" is no longer reported as a name to look up.
 - A lesson learned about the login now also warns a job about the signup, and the same for payments, deploys and email. How your project is worked on, such as its tests or its changelog, comes back on any coding job there and stays out of questions and messages.
 - An account that moves to a smaller plan keeps every lesson it learned. Before, the next lesson saved could remove the older ones.
+- A question that says "you keep" is no longer read as a complaint. A message to one person is not held to a test count, and gets no skill or fact when none fits. Passing remarks saved as preferences stay out of the reply.
 
 ## 2026-12-20: Check an answer against the original request
 

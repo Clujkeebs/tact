@@ -100,7 +100,7 @@ describe("what the live account still got wrong after the first fix", () => {
     await remember(store, "u", "builder", { kind: "fact", scope: PROJECT, text: "Key number: failing tests = 0" }, { now: NOW });
     await remember(store, "u", "builder", { kind: "fact", scope: PROJECT, text: "Drafted posts are ready in the drafts folder" }, { now: NOW });
     for (const text of ["yes yes yes, cook and yes push", "my agents dont get what this is", "make more features where the ai can look at images", "you see how i think of all these ideas", "Keep replies short and direct"])
-      await remember(store, "u", "builder", { kind: "preference", scope: "global", text }, { now: NOW, source: "run" } as never);
+      await remember(store, "u", "builder", { kind: "preference", scope: "global", text }, { now: NOW });
     return store;
   }
   const from = async (request: string) => {
