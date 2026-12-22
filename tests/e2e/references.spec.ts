@@ -14,7 +14,7 @@ test("browse real references, compare a mobile pattern and hand off without tran
     await page.getByRole("button", {name:"Filter", exact:true}).click();
     await expect(page.getByRole("status").filter({hasText:"Showing 1 of"})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    await page.getByRole("link",{name:/Apple.*iPhone Duo/}).click();
+    await page.getByRole("link",{name:/Study & agent brief for Apple/}).click();
     await expect(page.getByRole("link",{name:/Open original site/})).toHaveAttribute("href","https://www.apple.com/newsroom/2026/09/apple-unveils-iphone-duo/");
     await expect(page.getByText("Phone layout", {exact:true})).toBeVisible();
     await expect(page.locator("main pre")).toContainText("measures");
@@ -70,12 +70,13 @@ test("source evidence stays separate from proposals across search and direct vis
   for (const [width,height] of [[375,812],[820,1180]]) {
     await page.setViewportSize({width,height});
     await page.goto("/references");
+    await page.getByRole("link",{name:/All studies/}).click();
     const all = await page.locator('main a[href^="/references/"]').count();
     expect(all).toBeGreaterThanOrEqual(14);
     await page.getByRole("search").getByRole("textbox").fill("metmuseum.org");
     await page.getByRole("button", {name:"Filter",exact:true}).click();
     await expect(page.getByRole("status").filter({hasText:"Showing 1 of"})).toBeVisible();
-    await page.getByRole("link",{name:/Metropolitan Museum/}).click();
+    await page.getByRole("link",{name:/Study & agent brief for .*Metropolitan Museum/}).click();
     await expect(page).toHaveURL(/references\/met$/);
     await expect(page.getByRole("link",{name:/Open original/})).toHaveAttribute("href","https://www.metmuseum.org/");
     await expect(page.getByText("Editorial proposal · untested")).toBeVisible();
@@ -93,7 +94,7 @@ test("publisher studies keep source filters, attribution and limits on mobile", 
   await context.grantPermissions(["clipboard-read","clipboard-write"]);
   for (const width of [375,820,1280]) {
     await page.setViewportSize({width,height:900});
-    await page.goto("/references");
+    await page.goto("/references?collection=all");
     await page.locator('select[name="origin"]').selectOption("publisher");
     await page.getByRole("button", {name:"Filter",exact:true}).click();
     await page.getByRole("link",{name:"Next",exact:true}).click();
@@ -114,18 +115,19 @@ test("publisher studies keep source filters, attribution and limits on mobile", 
   }
 });
 
-test("style studies fill every card and Shuffle uses multiple pages of the filtered set", async ({page,context,baseURL}) => {
+test("live links lead every card and Shuffle uses multiple pages of the filtered set", async ({page,context,baseURL}) => {
   await context.addCookies([{name:"tact_analytics_consent",value:"denied",url:baseURL!}]);
   const cards = page.locator('main a[href^="/references/"]');
   const links = () => cards.evaluateAll(els=>els.map(el=>el.getAttribute("href")!));
   for (const [width,height] of [[390,844],[820,1180],[1180,820]]) {
     await page.setViewportSize({width,height});
-    await page.goto("/references?origin=publisher");
+    await page.goto("/references?collection=all&origin=publisher");
     await cards.last().scrollIntoViewIfNeeded();
     expect(await cards.evaluateAll(els=>els.every(el=>{
-      const svg = el.querySelector("svg");
-      return el.textContent?.includes("Style study") && !el.querySelector("img, image") &&
-        svg && svg.getBBox().width > 100 && svg.getBoundingClientRect().height > 90;
+      const card = el.closest("article");
+      const live = card?.querySelector("a");
+      return live?.href.startsWith("https://") && live.textContent?.includes("Open live site") &&
+        !card?.querySelector("img, svg, iframe, image") && el.getBoundingClientRect().height >= 44;
     }))).toBe(true);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     await expect(page.locator('main a[href="#suggest"]')).toBeVisible();
@@ -153,7 +155,7 @@ test("style studies fill every card and Shuffle uses multiple pages of the filte
   expect(new Set(shuffled).size).toBe(48);
   expect(shuffled.some(url => !all.includes(url))).toBe(true);
   await page.setViewportSize({width:390,height:844});
-  await page.goto("/references?origin=publisher&q=evilmartians.com");
+  await page.goto("/references?collection=all&origin=publisher&q=evilmartians.com");
   await page.locator('main a[href="/references/evilmartians"]').click();
   await expect(page.locator("main")).toContainText("Automated selection");
   await expect(page.locator("main pre")).toContainText("Link and title checked");
@@ -163,9 +165,9 @@ test("style studies fill every card and Shuffle uses multiple pages of the filte
 test("first-party studies preserve evidence and a local brief on a tablet", async ({page,context,baseURL}) => {
   await context.addCookies([{name:"tact_analytics_consent",value:"denied",url:baseURL!}]);
   await page.setViewportSize({width:820,height:1180});
-  await page.goto("/references?origin=direct&q=redcross.fi");
+  await page.goto("/references?collection=all&origin=direct&q=redcross.fi");
   const card = page.locator('main a[href="/references/redcross"]');
-  await expect(card).toContainText("Style study");
+  await expect(card).toContainText("Study & agent brief");
   await card.click();
   await expect(page.getByRole("link",{name:/Open original/})).toHaveAttribute("href","https://www.redcross.fi/");
   await expect(page.getByText("Phone layout",{exact:true})).toBeVisible();
@@ -181,7 +183,7 @@ test("the link directory is opt-in and isolated from study search", async ({page
   page.on("request", req => { if (new URL(req.url()).hostname === "www.brown.edu") outbound.push(req.url()); });
   for (const width of [390,820]) {
     await page.setViewportSize({width,height:900});
-    await page.goto("/references?q=brown.edu");
+    await page.goto("/references?collection=all&q=brown.edu");
     await expect(page.getByRole("status").filter({hasText:"No matches"})).toBeVisible();
     const summary = page.locator("main summary").filter({hasText:"Explore real sites"});
     if (Date.now() >= Date.parse("2027-01-21")) {
@@ -216,9 +218,9 @@ for (const [slug,domain,action,tradeoff,source] of [
     await context.addCookies([{name:"tact_analytics_consent",value:"denied",url:baseURL!}]);
     await context.grantPermissions(["clipboard-read","clipboard-write"]);
     await page.setViewportSize({width:820,height:1180});
-    await page.goto("/references?origin=direct&q="+domain);
+    await page.goto("/references?collection=all&origin=direct&q="+domain);
     const card = page.locator('main a[href="/references/'+slug+'"]');
-    await expect(card).toContainText("Style study");
+    await expect(card).toContainText("Study & agent brief");
     await card.click();
     await page.getByRole("button",{name:"Calls to action",exact:true}).click();
     await page.getByLabel("Proposed label").fill(action);
@@ -260,7 +262,7 @@ test("the live catalog's final shuffled page agrees with sitemap membership", as
   expect(new Set(paths).size).toBe(paths.length);
   const last = Math.ceil(paths.length / 24);
   expect(last).toBeGreaterThan(1);
-  await page.goto("/references?seed=731324&page="+(last-1));
+  await page.goto("/references?collection=all&seed=731324&page="+(last-1));
   const cards = page.locator('main a[href^="/references/"]');
   const links = () => cards.evaluateAll(els=>els.map(el=>el.getAttribute("href")!));
   const previous = await links();
@@ -276,4 +278,40 @@ test("the live catalog's final shuffled page agrees with sitemap membership", as
   for (const link of unique) expect(paths).toContain(link);
   await page.getByRole("link",{name:"Previous",exact:true}).click();
   await expect.poll(links).toEqual(previous);
+});
+
+test("product picks open the official site separately from a stable study", async ({page,context}) => {
+  const ikea = "https://www.ikea.com/us/en/";
+  const outbound: string[] = [];
+  await context.route("https://www.ikea.com/**", route => {
+    outbound.push(route.request().url());
+    return route.fulfill({contentType:"text/plain",body:"Fixture only"});
+  });
+  for (const width of [390,820]) {
+    await page.setViewportSize({width,height:1000});
+    await page.goto("/references");
+    const cards = page.locator("main article");
+    await expect(cards).toHaveCount(24);
+    const order = () => cards.locator('a[target="_blank"]').evaluateAll(els=>els.map(el=>el.getAttribute("href")));
+    const first = await order();
+    await expect(cards.locator("img,svg,iframe")).toHaveCount(0);
+    await page.getByRole("button",{name:"Shuffle"}).click();
+    await expect(page).toHaveURL(/seed=/);
+    expect(await order()).not.toEqual(first);
+    await page.getByRole("search").getByRole("textbox").fill("ikea.com");
+    await page.getByRole("button",{name:"Filter",exact:true}).click();
+    await expect(cards).toHaveCount(1);
+    const primary = cards.getByRole("link",{name:/Open live site/});
+    await expect(primary).toHaveAttribute("href",ikea);
+    await expect(primary).toHaveAttribute("rel",/noreferrer/);
+    await expect(cards.getByRole("link",{name:/Study & agent brief/})).toHaveAttribute("href","/references/ikea");
+    const popup = context.waitForEvent("page");
+    await cards.getByRole("heading").click();
+    await (await popup).close();
+    await cards.getByRole("link",{name:/Study & agent brief/}).click();
+    await expect(page).toHaveURL(/references\/ikea$/);
+    await expect(page.locator("main pre")).toContainText(ikea);
+    await expect(page.getByText("Style study",{exact:true})).toHaveCount(0);
+  }
+  expect(outbound).toEqual([ikea,ikea]);
 });
