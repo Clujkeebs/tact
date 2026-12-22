@@ -58,6 +58,10 @@ it("preflights cached roots only, rejects drift and holds failed destinations", 
     const first = {root:"example.org",record:"example.org",group:"education",status:200};
     const second = {root:"sample.com",record:"sample.com",group:"company",status:301};
     writeFileSync(join(cache,first.root),"<title>Example</title>");
+    expect(run([first,second])[0]).toMatchObject({outcome:"hold",reason:"No static heading candidate"});
+    writeFileSync(join(cache,first.root),"<title>無効なURLです</title><h1>Error</h1>");
+    expect(run([first,second])[0]).toMatchObject({outcome:"hold",reason:"Empty or uncertain identity"});
+    writeFileSync(join(cache,first.root),"<title>Example</title><H2 class='sample'>Heading</H2>");
     const reviews = run([first,second]);
     expect(reviews.map((r:{outcome:string})=>r.outcome)).toEqual(["review","hold"]);
     writeFileSync(join(cache,first.root),"<title>Changed</title>");

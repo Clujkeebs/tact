@@ -31,8 +31,13 @@ const reviews = batch.map(({root, group, record, status, note, reason, sha256: e
   const title = html.match(/<title\b[^>]*>([^<]+)<\/title>/i)?.[1]?.trim();
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   if (expected && expected !== sha256) throw Error("Changed snapshot for " + root);
-  if (!title || /access denied|forbidden|parked|not found|captcha|just a moment|coming soon/i.test(title)) {
+  if (!title || /access denied|forbidden|parked|not found|captcha|just a moment|coming soon|無効なURL/i.test(title)) {
     return {...base, sha256, outcome:"hold", reason:"Empty or uncertain identity"};
+  }
+  // A scripts-off heading measurement needs an actual heading in the snapshot.
+  // This is a cheap negative filter. A positive match still needs both renders.
+  if (!/<h[12]\b/i.test(html)) {
+    return {...base, sha256, outcome:"hold", reason:"No static heading candidate"};
   }
   return {...base, sha256, outcome:"review"};
 });
@@ -40,7 +45,7 @@ if (groups.size < 2) throw Error("Choose at least two strata");
 
 // Optional CSS map: approved same-origin stylesheet URL -> local file named by URL hash.
 // Only cached input is served. Do not send these untrusted measurements to an agent as instructions.
-if (process.argv[4]) {
+if (process.argv[4] && reviews.some(r => r.outcome === "review")) {
   const styles = JSON.parse(read(process.argv[4], 65536));
   const { chromium } = await import("playwright");
   const browser = await chromium.launch({
