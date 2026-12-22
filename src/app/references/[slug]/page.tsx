@@ -1,3 +1,4 @@
+import { ReferenceCapture } from "@/components/reference-capture";
 import { ActionStudy } from "@/components/action-study";
 import controls from "@/data/action-studies.json";
 import Link from "next/link";
@@ -31,6 +32,7 @@ export default async function Detail(props: Props) {
       <h1 className="text-h1 mt-6 [overflow-wrap:anywhere]">{site.name}</h1>
       <p className="my-4 text-lg text-muted">{site.screen} · {site.industry} · {"reported" in site ? "Guide reviewed" : "Site reviewed"} {site.checked}</p>
       <Link className="btn-primary mb-6 min-h-12" href={"/redesign?refs=" + site.slug}>Use in redesign</Link>
+      <ReferenceCapture detail site={site} />
       <div className="grid gap-8 lg:grid-cols-2">
         <div>
           {"reported" in site ? <aside className="card mb-5 space-y-4 p-6">

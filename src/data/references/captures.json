@@ -1,0 +1,142 @@
+[
+  {
+    "slug": "tact",
+    "name": "Tact",
+    "canonical": "tactmcp.com",
+    "source": "https://www.tactmcp.com/",
+    "aliases": [],
+    "industry": "Developer tools",
+    "screen": "Agent setup and a sample task",
+    "checked": "2026-12-22",
+    "rights": "original-notes-only",
+    "pattern": "columns",
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "viewport-capture",
+      "externalAssets": "none"
+    },
+    "observed": {
+      "layout": "The headline and trial links sit beside a worked example that contrasts a short request with a more detailed assignment.",
+      "mobile": "The example drops below the trial links and the navigation contracts into a menu beside the setup action.",
+      "type": "The headline requests Newsreader with a serif fallback and steps from about 72 to 48 CSS pixels."
+    },
+    "proposal": {
+      "adapt": "Pair one sample input with the exact improvement a visitor can expect to see on their first task.",
+      "cost": "A long example can hide the benefit below the fold on phones. Keep the first comparison short.",
+      "flow": [
+        "Read the promise",
+        "Inspect the task",
+        "Try a first call"
+      ]
+    }
+  },
+  {
+    "slug": "tcg",
+    "name": "TCG Speed Shipper",
+    "canonical": "tcgspeedshipper.com",
+    "source": "https://tcgspeedshipper.com/",
+    "aliases": [],
+    "industry": "Commerce",
+    "screen": "Order upload and sample data",
+    "checked": "2026-12-22",
+    "rights": "original-notes-only",
+    "pattern": "tiles",
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "viewport-capture",
+      "externalAssets": "none"
+    },
+    "observed": {
+      "layout": "A centered shipping promise leads to the green upload control beside a quieter sample option. Compact capability cards follow.",
+      "mobile": "Upload and sample actions stack above an explanation, with a two-column row of features further down.",
+      "type": "The display heading calls for DM Serif Display at 38 pixels on desktop and 28 on the narrow screen."
+    },
+    "proposal": {
+      "adapt": "Offer a sample file next to the upload control so a merchant can evaluate the workflow before sharing an order.",
+      "cost": "The quieter trial action risks being overlooked when surrounded by dense file instructions.",
+      "flow": [
+        "Check input format",
+        "Try sample orders",
+        "Review label options"
+      ]
+    }
+  },
+  {
+    "slug": "semver",
+    "name": "Semantic Versioning",
+    "canonical": "semver.org",
+    "source": "https://semver.org/",
+    "aliases": [],
+    "industry": "Developer tools",
+    "screen": "Reading a version specification",
+    "checked": "2026-12-22",
+    "rights": "original-notes-only",
+    "pattern": "index",
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "viewport-capture",
+      "externalAssets": "none"
+    },
+    "observed": {
+      "layout": "A centered version title opens a narrow article. A numbered summary sets up the longer introduction beneath it.",
+      "mobile": "The title breaks into three centered lines. The summary still uses left-aligned numbered rules beneath its heading.",
+      "type": "The heading requests Helvetica or Arial at 43 pixels at both widths, with smaller 24 pixel section titles."
+    },
+    "proposal": {
+      "adapt": "Put the three most frequent decisions ahead of the full specification and link exceptions to the relevant section.",
+      "cost": "A large fixed title pushes the most useful rule out of the initial phone view when translations wrap.",
+      "flow": [
+        "Identify version",
+        "Scan summary",
+        "Consult full rule"
+      ]
+    }
+  },
+  {
+    "slug": "choose",
+    "name": "Choose a License",
+    "canonical": "choosealicense.com",
+    "source": "https://choosealicense.com/",
+    "aliases": [],
+    "industry": "Developer tools",
+    "screen": "Choosing a license by situation",
+    "checked": "2026-12-22",
+    "rights": "original-notes-only",
+    "pattern": "columns",
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "viewport-capture",
+      "externalAssets": "none"
+    },
+    "observed": {
+      "layout": "Three illustrated situations line up under a central question, followed by a second set of less common options.",
+      "mobile": "The options become a single column with each symbol above a centered scenario and its explanation.",
+      "type": "Chivo heads the CSS stack. The main heading contracts from 60 to 33 pixels while the question shrinks to 17."
+    },
+    "proposal": {
+      "adapt": "Describe each route using the decision the visitor faces before introducing technical option names.",
+      "cost": "Equal weight can imply that the common routes cover every case. Make exceptions easy to find.",
+      "flow": [
+        "Identify situation",
+        "Compare choices",
+        "Check exceptions"
+      ]
+    }
+  }
+]

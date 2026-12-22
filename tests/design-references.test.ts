@@ -131,3 +131,21 @@ it("stages only sanitized metadata and keeps overlapping site labels out", async
   expect(stage(guideIndex([record]), ["example.org"], ["example.com"])).toEqual([]);
   expect(stage(guideIndex([record]), ["example.org"], [])).toMatchObject([{status:"unreviewed"}]);
 });
+
+it("binds approved screenshot bytes to the reviewed pages and dates", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { createHash } = await import("node:crypto");
+  const { captureFor } = await import("../src/lib/reference-captures");
+  const approved = sites.filter(captureFor);
+  expect(approved.map(s=>s.slug)).toEqual(["tact","tcg","semver","choose"]);
+  const manifest = readFileSync("tests/captures.sha256","utf8").trim().split("\n");
+  for (const site of approved) {
+    const shot = captureFor(site)!;
+    expect(captureFor({...site,source:site.source+"other"})).toBeUndefined();
+    expect(captureFor({...site,checked:"2026-01-01"})).toBeUndefined();
+    for (const path of [shot.desktop,shot.phone]) {
+      const digest = createHash("sha256").update(readFileSync("public"+path)).digest("hex");
+      expect(manifest).toContain(digest+"  public"+path);
+    }
+  }
+});

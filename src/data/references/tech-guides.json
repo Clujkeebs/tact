@@ -1,0 +1,122 @@
+[
+  {
+    "slug": "flutter-dev",
+    "name": "Flutter",
+    "canonical": "flutter.dev",
+    "source": "https://flutter.dev/",
+    "aliases": [],
+    "industry": "Developer tools",
+    "screen": "Framework introduction",
+    "checked": "2026-12-22",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "updated": "2026-08-10",
+      "sha256": "f0a68c7e4a3eb5f5907682e9287a659ca3254882a6c72d87748bbfa09ad3f328",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "The guide describes centered sections with an approximate 1200 pixel ceiling and inset text that stays away from the edges.",
+      "type": "The guide identifies Google Sans for interface and display roles and Roboto for continuous reading."
+    },
+    "proposal": {
+      "adapt": "Constrain the introduction separately from wide example media so the reader can scan the key promise.",
+      "cost": "Broad gutters cost space for code examples. Verify line wrapping in the smallest supported frame.",
+      "flow": [
+        "Understand framework",
+        "Inspect example",
+        "Choose platform"
+      ]
+    }
+  },
+  {
+    "slug": "dlang-org",
+    "name": "D language",
+    "canonical": "dlang.org",
+    "source": "https://dlang.org/",
+    "aliases": [],
+    "industry": "Developer tools",
+    "screen": "Language documentation",
+    "checked": "2026-12-22",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "updated": "2026-08-08",
+      "sha256": "e480d7ac8ffac9126c7c2d9436a1dba06c2fd1ac8c46b7d761c8181c1c31911a",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "The guide places a broad masthead above a slim reading column with substantial margins around the main text.",
+      "type": "A slab serif carries navigation and prose while fixed-width letterforms distinguish source examples in the guide."
+    },
+    "proposal": {
+      "adapt": "Keep explanations in a book-like measure and give code a separate horizontal scroll area when needed.",
+      "cost": "A narrow measure is tiring if every example must scroll. Test realistic line lengths before committing.",
+      "flow": [
+        "Find topic",
+        "Read explanation",
+        "Compare example"
+      ]
+    }
+  },
+  {
+    "slug": "gleam-run",
+    "name": "Gleam",
+    "canonical": "gleam.run",
+    "source": "https://gleam.run/",
+    "aliases": [],
+    "industry": "Developer tools",
+    "screen": "Language feature tour",
+    "checked": "2026-12-22",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "updated": "2026-08-10",
+      "sha256": "cf537e5130d2d9783debb6c9ce265afc0fb2f16b8f8f7e66eedf08af72ccf617",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "The guide describes a linear reading path where broad background bands distinguish successive topics around one centered column.",
+      "type": "The publisher pairs rounded Lexend headings with Outfit for the body, labels and navigation."
+    },
+    "proposal": {
+      "adapt": "Use background changes to signal a shift from an explanation to a runnable example in the same reading path.",
+      "cost": "Too many strong bands compete with code syntax colors. Reserve the strongest transition for the key example.",
+      "flow": [
+        "Scan language features",
+        "Inspect syntax",
+        "Find learning path"
+      ]
+    }
+  },
+  {
+    "slug": "buildkite",
+    "name": "Buildkite",
+    "canonical": "buildkite.com",
+    "source": "https://buildkite.com/",
+    "aliases": [],
+    "industry": "Developer tools",
+    "screen": "Developer product navigation",
+    "checked": "2026-12-22",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "updated": "2026-08-10",
+      "sha256": "2ae568473b37fd28e9a599442eda4119b755f87cdeac287873aad5ce887f0d14",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "The publisher describes a wide navigation strip and a single inset reading column with terminal-like margins.",
+      "type": "The guide reports fixed-width type across headings and navigation as well as body text, aligning information by character."
+    },
+    "proposal": {
+      "adapt": "Try a character grid for a compact build status list while preserving your own navigation and product language.",
+      "cost": "Fixed-width labels consume space quickly. Check long branch names on a phone before adopting this treatment.",
+      "flow": [
+        "Locate product",
+        "Inspect build status",
+        "Choose next action"
+      ]
+    }
+  }
+]

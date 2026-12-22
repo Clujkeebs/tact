@@ -1,3 +1,6 @@
+import { captureFor } from "./reference-captures";
+import captures from "../data/references/captures.json";
+import tech from "../data/references/tech-guides.json";
 import journeys from "../data/references/journeys.json";
 import services from "../data/references/services.json";
 import commerce from "../data/references/commerce.json";
@@ -36,7 +39,7 @@ const direct = z.strictObject({
   evidence: z.strictObject({
     method: z.literal("chromium-static"),
     widths: z.tuple([z.literal(1300), z.literal(390)]),
-    assets: z.literal("original-schematic"),
+    assets: z.enum(["original-schematic","viewport-capture"]),
     externalAssets: z.literal("none"),
   }),
   observed: z.strictObject({ layout: note, mobile: note, type: note }),
@@ -77,6 +80,7 @@ export function reviewSites(rows: unknown) {
   const entries = z.array(site).min(1).parse(rows);
   const seen = new Map<string, string>();
   for (const entry of entries) {
+    if ("observed" in entry && entry.evidence.assets === "viewport-capture" && !captureFor(entry)) throw new Error("Unapproved capture");
     const host = new URL(entry.source).hostname;
     if (host !== entry.canonical && !host.endsWith("." + entry.canonical)) {
       throw new Error("Check first-party source for " + entry.slug);
@@ -97,7 +101,7 @@ export function reviewSites(rows: unknown) {
   return entries;
 }
 
-export const sites = reviewSites([...initial, ...expansion, ...institutions, ...field, ...regional, ...routes, ...navigation, ...commerce, ...services, ...journeys, ...guides, ...studies]);
+export const sites = reviewSites([...initial, ...expansion, ...institutions, ...field, ...regional, ...routes, ...navigation, ...commerce, ...services, ...journeys, ...guides, ...studies, ...captures, ...tech]);
 export const directCount = sites.filter(s => "observed" in s).length;
 
 /** Validate a local batch against published sites without modifying the registry. */

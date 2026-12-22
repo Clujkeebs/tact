@@ -31,8 +31,8 @@ for (const [file, sha] of [
 
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 const registry = key => JSON.parse(read("src/data/references/" + key + ".json"));
-const direct = [...registry("initial"), ...registry("public-services-and-commerce"), ...registry("institutions"), ...registry("field"), ...registry("regional"), ...registry("routes"), ...registry("navigation"), ...registry("commerce"), ...registry("services"), ...registry("journeys")];
-const published = [...registry("opendesignmd"), ...registry("studies")];
+const direct = [...registry("initial"), ...registry("public-services-and-commerce"), ...registry("institutions"), ...registry("field"), ...registry("regional"), ...registry("routes"), ...registry("navigation"), ...registry("commerce"), ...registry("services"), ...registry("journeys"), ...registry("captures")];
+const published = [...registry("opendesignmd"), ...registry("studies"), ...registry("tech-guides")];
 const occupied = new Set([...direct, ...published].flatMap(row => [
   getDomain(new URL(row.source).hostname), ...row.aliases,
 ]));
