@@ -29,20 +29,19 @@
 .preview strong { display: block; font-weight: 400; letter-spacing: -.04em; text-wrap: balance; }
 .photo, .backdrop { display: block; background-position: center; background-size: cover; }
 .caption, .preview small { font: 400 2.3cqw/1.2 "JetBrains Mono", monospace; letter-spacing: .04em; text-transform: uppercase; }
-.folio .nav { border-bottom: 1px solid #27261966; padding-bottom: 2.5cqw; }
+.folio .nav { border-bottom: 1px solid color-mix(in srgb, currentColor 40%, transparent); padding-bottom: 2.5cqw; }
 .folio .nav b { font-family: var(--font-heading); font-size: 6cqw; }
 .spread { flex: 1; display: grid; grid-template-columns: 42fr 58fr; gap: 2cqw; padding: 3cqw 0; min-height: 0; }
 .spread > span:first-child { align-self: center; }
 .spread strong { margin: 2.3cqw 0 3cqw; font: 400 8.5cqw/.96 var(--font-heading); }
-.folio .caption i { flex: 1; border-bottom: 1px solid #27261966; }
+.folio .caption i { flex: 1; border-bottom: 1px solid color-mix(in srgb, currentColor 40%, transparent); }
 .index .nav { font-family: "JetBrains Mono", monospace; }
 .index strong { margin: auto 0; max-width: 86%; font-size: 9.6cqw; line-height: .98; font-weight: 500; }
 .directory { display: grid; grid-template-columns: 57fr 43fr; gap: 5cqw; }
 .directory > span:first-child > span {
   display: flex; align-items: center; gap: 2.5cqw; height: 8.6cqw;
-  border-top: 1px solid #f4f7e948; font-size: 3.35cqw;
+  border-top: 1px solid color-mix(in srgb, currentColor 28%, transparent); font-size: 3.35cqw;
 }
-.directory > span:first-child > span span { margin-left: auto; }
 .directory .photo { background-blend-mode: luminosity; background-color: color-mix(in srgb, currentColor 54%, #111); }
 .scene { isolation: isolate; overflow: hidden; text-align: center; align-items: center; justify-content: center; }
 .scene .nav { position: absolute; top: 5cqw; left: 5cqw; right: 5cqw; text-align: left; }
@@ -51,17 +50,10 @@
 .scene::before { content: ""; position: absolute; inset: 0; background: linear-gradient(#0f112199, #0f11217a, #0f1121b5); z-index: -1; }
 .scene strong { font: italic 10.4cqw/1.02 Georgia, serif; max-width: 84%; margin: 3cqw 0 4cqw; }
 .scene .cta { border-radius: 99px; padding-inline: 4cqw; }
-.scene .caption { position: absolute; bottom: 4cqw; }
+.scene .caption { position: absolute; bottom: 4cqw; gap: 5cqw; }
 .long .spread strong { font-size: 5.4cqw; }
 .long .index strong { font-size: 6.2cqw; max-width: 100%; }
 .long .scene strong { font-size: 7cqw; }
-@media (min-width: 620px) and (max-width: 1023px) {
-  .preview { aspect-ratio: 1.68; }
-  .folio, .index, .scene { padding: 3.5cqw; }
-  .directory > span:first-child > span { height: 7cqw; }
-  .index strong { font-size: 7.4cqw; max-width: 100%; }
-  .long .index strong { font-size: 5.7cqw; }
-}
 @media (prefers-reduced-motion: no-preference) {
   .backdrop { transition: transform 500ms ease-out; }
   .option:is(:hover,:focus-visible) .backdrop { transform: scale(1.045); }
@@ -71,3 +63,39 @@
   .option:is(:hover,:focus-visible) .index .photo { background-color: transparent; }
 }
 .mark { display: inline-block; width: .8em; height: .72em; background: repeating-linear-gradient(90deg,currentColor 0 20%,transparent 20% 40%); }
+
+/* The three directions sit side by side on a wide screen. Below that they
+   become a rail to swipe: the first card rests at the left edge, the last at
+   the right, and the next one always shows at the side. The rail keeps its
+   own overflow, so the page never scrolls sideways. */
+.rail {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(86%, 31rem);
+  gap: 12px;
+  margin: -4px;
+  padding: 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 4px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.rail::-webkit-scrollbar { display: none; }
+.rail > * { min-width: 0; scroll-snap-align: center; }
+.rail > :first-child { scroll-snap-align: start; }
+.rail > :last-child { scroll-snap-align: end; }
+.jump { display: flex; gap: 8px; }
+.slide { margin: 0; }
+.slide .preview { border-radius: 12px; border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent); }
+@media (min-width: 1024px) {
+  .rail {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+  .jump { display: none; }
+}

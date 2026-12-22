@@ -25,7 +25,8 @@ const SECURITY_HEADERS = {
   "x-frame-options": "DENY",
   "content-security-policy": "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
   "strict-transport-security": "max-age=63072000; includeSubDomains",
-  "permissions-policy": "camera=(), microphone=(), geolocation=()",
+  // What the home page sends: its hero has a Speak button, so the page may ask for its own microphone.
+  "permissions-policy": "camera=(), microphone=(self), geolocation=()",
 };
 
 const HEALTH_OK = {

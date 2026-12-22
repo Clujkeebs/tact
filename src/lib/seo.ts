@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { appUrl } from "./env";
-import { PLANS, PLAN_ORDER } from "./plans";
+import { PLANS, plansShown, TRIAL_DAYS, trialIsLive } from "./plans";
 import { X_HANDLE, X_URL } from "./support";
 
 /**
@@ -36,13 +36,17 @@ export interface PageSeo {
 export const PAGE_SEO = {
   home: {
     path: "/",
-    title: SITE_TITLE,
-    description: SITE_DESCRIPTION,
+    title: "Tact: your AI stops making the same mistake twice",
+    description: `Tact gives Claude Code, Cursor or any MCP client your rules and past lessons before each task, and keeps what went wrong after it. ${calls("free")} calls a month free.`,
   },
   pricing: {
     path: "/pricing",
-    title: `Pricing: ${calls("free")} calls a month free, then $${PLANS.pro.priceMonthly} a month`,
-    description: `Free: ${calls("free")} calls a month. Pro: $${PLANS.pro.priceMonthly} a month for ${calls("pro")} calls. Builder: $${PLANS.builder.priceMonthly} a month for ${calls("builder")} calls. A run is one call.`,
+    title: trialIsLive()
+      ? `Pricing: ${TRIAL_DAYS} days free, then $${PLANS.builder.priceMonthly} a month`
+      : `Pricing: ${calls("free")} calls a month free, then $${PLANS.pro.priceMonthly} a month`,
+    description: trialIsLive()
+      ? `Every tool free for ${TRIAL_DAYS} days, no card. Then $${PLANS.builder.priceMonthly} a month for ${calls("builder")} calls, or stay on Free with ${calls("free")}. A run is one call.`
+      : `Free: ${calls("free")} calls a month. Pro: $${PLANS.pro.priceMonthly} a month for ${calls("pro")} calls. Builder: $${PLANS.builder.priceMonthly} a month for ${calls("builder")} calls. A run is one call.`,
   },
   agents: {
     path: "/agents",
@@ -83,6 +87,12 @@ export const PAGE_SEO = {
     title: "Compare: Tact and the alternatives, by category",
     description:
       "When Tact is the right tool and when a component library, a rules file, an AI website builder, a design system server or a designer is the better choice.",
+  },
+  benchmark: {
+    path: "/benchmark",
+    title: "Benchmark: 20 tasks with and without Tact",
+    description:
+      "Does an agent repeat a mistake it was corrected on? The same 20 coding tasks with nothing, with Claude Code's own memory and with Tact, with time, tokens and losses.",
   },
   terms: {
     path: "/terms",
@@ -192,6 +202,7 @@ export const SITEMAP_PAGE_KEYS = [
   "blog",
   "answers",
   "compare",
+  "benchmark",
   "about",
   "contact",
   "security",
@@ -408,7 +419,7 @@ export function organizationSchema() {
  * never quote a price the pricing page does not charge.
  */
 export function planOffers() {
-  return PLAN_ORDER.map((id) => {
+  return plansShown().map((id) => {
     const plan = PLANS[id];
     return {
       "@type": "Offer",
@@ -450,7 +461,7 @@ export function softwareApplicationSchema() {
 
 /** Product and offers for the pricing page. */
 export function pricingSchema() {
-  const prices = PLAN_ORDER.map((id) => PLANS[id].priceMonthly);
+  const prices = plansShown().map((id) => PLANS[id].priceMonthly);
   return {
     "@context": "https://schema.org",
     "@type": "Product",

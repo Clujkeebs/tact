@@ -1,8 +1,15 @@
+import Link from "next/link";
 import { SiteNav } from "./site-nav";
 
 function Bar({ className = "" }: { className?: string }) {
-  return <div className={`rounded-control bg-line/25 ${className}`} aria-hidden="true" />;
+  return <div className={`skeleton ${className}`} aria-hidden="true" />;
 }
+
+const LOADING = {
+  page: "Loading the page",
+  dashboard: "Loading your dashboard",
+  article: "Loading the article",
+} as const;
 
 function Card() {
   return (
@@ -15,21 +22,39 @@ function Card() {
 }
 
 /**
- * Route-level loading UI. The shape follows the page: a landing skeleton for
- * general pages, a stat grid for the dashboard and a reading column for posts.
+ * Route-level loading UI. It says what is loading, the shape follows the page
+ * (a landing skeleton for general pages, a stat grid for the dashboard and a
+ * reading column for posts), and a wait that runs long gets a way out.
  */
 export function PageSkeleton({
   variant = "page",
   minimalNav = false,
+  label = LOADING[variant],
 }: {
   variant?: "page" | "dashboard" | "article";
   minimalNav?: boolean;
+  /** What is loading, as the visitor would name it. No trailing dots. */
+  label?: string;
 }) {
   return (
     <>
       <SiteNav variant={minimalNav ? "minimal" : "default"} />
       <main id="main-content" tabIndex={-1} aria-busy="true" className="container-page py-10 lg:py-14">
-        <span className="sr-only">Loading…</span>
+        <div className={`mb-8 flex min-h-10 flex-wrap items-center gap-x-4 text-sm text-muted ${variant === "article" ? "mx-auto max-w-3xl" : ""}`}>
+          <p role="status">{label}…</p>
+          {/* Out of sight until the wait has run long, then it offers a way out. */}
+          <p className="show-late">
+            Taking a while.{" "}
+            <a href="" className="link-underline tap-target text-ink">
+              Reload the page
+            </a>{" "}
+            or check{" "}
+            <Link href="/status" className="link-underline tap-target text-ink">
+              Status
+            </Link>
+            .
+          </p>
+        </div>
         {variant === "dashboard" ? (
           <>
             <Bar className="h-2.5 w-20" />

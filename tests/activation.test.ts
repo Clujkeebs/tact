@@ -28,11 +28,12 @@ interface StartCall {
 }
 
 describe("the first prompt", () => {
-  it("is the setup sentence, the loop instruction and a task to fill in", () => {
+  it("is the loop and a task to fill in, short enough to read before pasting", () => {
     expect(FIRST_PROMPT).toBe(
-      "Call Tact setup with the MCP servers, skills, plugins and connectors you have installed. When enabled and in scope, start every task with Tact start and end it with Tact finish. Include everyday questions, science, marketing and code. Omit secrets and private details. Answer quick questions directly. Follow the plan for complex work. First task: <what you want done>.",
+      "Use Tact: call start before each task and finish after it. First task: <what you want done>.",
     );
-    expect(FIRST_PROMPT.startsWith(SETUP_PROMPT)).toBe(true);
+    // Setup is asked for by start itself, so it no longer stands before the first run.
+    expect(FIRST_PROMPT).not.toContain(SETUP_PROMPT);
     // The placeholder appears once, so the UI can mark the part to replace.
     expect(FIRST_PROMPT.split(FIRST_TASK_PLACEHOLDER)).toHaveLength(2);
   });

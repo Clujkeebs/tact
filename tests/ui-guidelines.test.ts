@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -26,7 +28,7 @@ import { formatDate, formatDateTime, formatShortDate, formatTime, formatUsd } fr
 import { AgentFirstPrompt } from "../src/components/agent-first-prompt";
 import { InstallTabs } from "../src/components/install-tabs";
 import { LoginForm } from "../src/components/login-form";
-import { SiteNav } from "../src/components/site-nav";
+import { NAV_GROUPS, NAV_LINKS, SiteNav } from "../src/components/site-nav";
 
 const SNIPPETS = buildActivationSnippets({ baseUrl: "http://localhost:3001", apiKey: null });
 
@@ -105,7 +107,7 @@ describe("install tabs", () => {
   it("opens on the Claude app with a one-click Add to Claude link and no key", () => {
     const html = renderToStaticMarkup(React.createElement(InstallTabs, { snippets: SNIPPETS }));
     const names = Array.from(html.matchAll(/<button[^>]*role="tab"[^>]*>([^<]+)</g)).map((match) => match[1]);
-    expect(names).toEqual(["Claude app", "Claude Code", "Codex", "Grok Build", "Freebuff", "Other clients", "curl"]);
+    expect(names).toEqual(["Claude app", "Claude Code", "Codex", "Cursor (Grok Build)", "Freebuff", "Other clients", "curl"]);
 
     const panel = html.slice(html.indexOf('role="tabpanel"'), html.indexOf("Watching your context?"));
     expect(panel).toContain(">Add to Claude<");
@@ -144,8 +146,39 @@ describe("site navigation", () => {
     expect(html).toContain('aria-expanded="false"');
     expect(html).toContain('aria-controls="');
     expect(html).toContain('hidden=""');
-    for (const label of ["Docs", "Blog", "Tools", "Pricing", "MCP", "Sign in"]) {
+    // The bar is grouped: Product, Library and Docs open a list, Pricing is a link.
+    // "MCP" is now "For agents", the name of the page it opens.
+    for (const label of ["Product", "Library", "Docs", "Pricing", "Blog", "Tools", "For agents", "References", "Sign in"]) {
       expect(html).toContain(`>${label}<`);
     }
+  });
+
+  it("still links every page the flat bar had", () => {
+    const html = renderToStaticMarkup(React.createElement(SiteNav));
+
+    const flatBar = ["/go", "/redesign", "/docs", "/skills", "/#tools", "/agents", "/prompts", "/references", "/pricing", "/blog"];
+    for (const href of flatBar) {
+      expect(html, href).toContain(`href="${href}"`);
+    }
+  });
+
+  it("lists no page that does not exist", () => {
+    // The header is on every page, so one dead entry is a click away from everywhere.
+    for (const item of [...NAV_GROUPS.flatMap((group) => group.items), ...NAV_LINKS]) {
+      const [path, id] = item.href.split("#");
+      const file = join(process.cwd(), "src/app", path, "page.tsx");
+      expect(existsSync(file), `${item.label}: ${item.href}`).toBe(true);
+      if (id) expect(readFileSync(file, "utf8"), item.href).toContain(`id="${id}"`);
+    }
+  });
+
+  it("gives every page in a list one line on what it is", () => {
+    for (const item of [...NAV_GROUPS.flatMap((group) => group.items), ...NAV_LINKS]) {
+      expect(item.blurb.trim().length, item.label).toBeGreaterThan(0);
+      // No dashes, no trailing full stop: one plain line.
+      expect(item.blurb, item.label).not.toMatch(/[\u2013\u2014]|\.$/);
+    }
+    // Five entries at most in the bar: the groups, the plain links and Sign in.
+    expect(NAV_GROUPS.length + NAV_LINKS.length + 1).toBeLessThanOrEqual(5);
   });
 });

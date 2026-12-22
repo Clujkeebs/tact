@@ -1,21 +1,15 @@
 "use client";
 
 import { useId, useState } from "react";
-import { chatgptLink, claudeCodeCommand, claudeLink, GO_MAX, goPrompt } from "@/lib/go";
-import { optimizePrompt } from "@/lib/prompts/optimize";
+import { chatgptLink, claudeCodeCommand, claudeLink, GO_EXAMPLES, GO_MAX, goPrompt, standalonePrompt } from "@/lib/go";
 import { Dictation } from "./dictation";
 import { CopyButton } from "./copy-button";
 
-const EXAMPLES = [
-  "Get my first 100 paying customers for my app",
-  "Compare SQLite and Postgres for a small offline app",
-  "Do the marketing for my launch on X, LinkedIn and Reddit",
-];
-
-export function GoComposer({ examples = EXAMPLES, label }: { examples?: readonly string[]; label?: string } = {}) {
+export function GoComposer({ examples = GO_EXAMPLES, label }: { examples?: readonly string[]; label?: string } = {}) {
   const id = useId();
   const [goal, setGoal] = useState("");
-  const preview = optimizePrompt(goal);
+  // The version for an agent without Tact: a goal about customers or marketing gets a plan for that, not a coding recipe.
+  const standalone = standalonePrompt(goal);
   const ready = goal.trim().length >= 3;
   const prompt = goPrompt(goal);
 
@@ -40,11 +34,11 @@ export function GoComposer({ examples = EXAMPLES, label }: { examples?: readonly
       </div>
       {ready && (
         <details className="mt-5 text-sm text-muted">
-          <summary className="cursor-pointer py-2 text-accent">Preview what goes to your agent</summary>
+          <summary className="min-h-10 cursor-pointer py-2.5 text-accent">Preview what goes to your agent</summary>
           <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{prompt}</p>
           <p className="mb-2 mt-4 text-ink">Use the optimized version without a connector</p>
-          <p className="mb-3 whitespace-pre-wrap [overflow-wrap:anywhere]">{preview.prompt}</p>
-          <CopyButton key={preview.prompt} label="Copy optimized prompt" value={preview.prompt} />
+          <p className="mb-3 whitespace-pre-wrap [overflow-wrap:anywhere]">{standalone}</p>
+          <CopyButton key={standalone} label="Copy optimized prompt" value={standalone} />
         </details>
       )}
 
@@ -69,8 +63,16 @@ export function GoComposer({ examples = EXAMPLES, label }: { examples?: readonly
           >
             Run in ChatGPT
           </a>
-          <CopyButton value={ready ? claudeCodeCommand(prompt) : ""} label="Copy for Claude Code" className="btn-ghost" />
+          {/* With no task there is nothing to copy, and copying nothing would empty the visitor's clipboard. */}
+          {ready ? (
+            <CopyButton value={claudeCodeCommand(prompt)} label="Copy for Claude Code" className="btn-ghost" />
+          ) : (
+            <button type="button" disabled className="btn-ghost opacity-50">
+              Copy for Claude Code
+            </button>
+          )}
         </div>
+        {ready ? null : <p className="mt-3 text-sm text-muted">Type a task first, or pick one below.</p>}
         <p className="mt-3 text-xs text-muted">
           Connect Tact in your chosen app first. Opening a chat puts the request in its URL and may save it in browser history. Leave out sensitive information.
         </p>
@@ -81,7 +83,7 @@ export function GoComposer({ examples = EXAMPLES, label }: { examples?: readonly
         <ul className="mt-2 flex flex-wrap gap-2">
           {examples.map((example) => (
             <li key={example}>
-              <button type="button" onClick={() => setGoal(example)} className="rounded-full border border-line px-3 py-1.5 text-sm text-muted transition hover:text-ink">
+              <button type="button" onClick={() => setGoal(example)} className="min-h-10 rounded-full border border-line px-4 py-2 text-left text-sm text-muted transition hover:text-ink">
                 {example}
               </button>
             </li>

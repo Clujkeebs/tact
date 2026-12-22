@@ -4,8 +4,8 @@ const ORIGIN = "http://127.0.0.1:3101";
 
 const ROUTES = [
   { path: "/agents", h1: /How does an agent use Tact/i },
-  { path: "/demos", h1: /Try a tool call/i },
-  { path: "/", h1: /Turn rough prompts into checked work/i },
+  { path: "/demos", h1: /See Tact grade a page, then fix it/i },
+  { path: "/", h1: /^Your AI stops making the same mistake twice\.$/ },
   { path: "/pricing", h1: /Pay for calls/i },
   { path: "/docs", h1: /The loop, then every tool/i },
   { path: "/blog", h1: /How to get better work from your coding agent/i },
@@ -100,8 +100,14 @@ test("blog posts and SEO pages expose a visible breadcrumb and a matching Breadc
 });
 
 test("blog posts link into SEO pages and the SEO pages link back", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Blog" }).click();
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  // The bar's lists open on a press, so wait until the page is interactive.
+  await expect(page.getByLabel("Analytics consent")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  // Blog sits in the Docs list of the grouped bar: open the list, then follow the link.
+  const main = page.getByRole("navigation", { name: "Main" });
+  await main.getByRole("button", { name: "Docs", exact: true }).click();
+  await main.getByRole("link", { name: "Blog", exact: true }).click();
   await expect(page).toHaveURL(/\/blog$/);
 
   await page.getByRole("link", { name: /MCP call sequence/i }).first().click();
@@ -191,7 +197,7 @@ test("signed-out or forged dashboard requests get a real 307", async ({ request 
 test("status page renders the live health contract and setup gaps", async ({ page }) => {
   const response = await page.goto("/status", { waitUntil: "domcontentloaded" });
   expect(response?.status()).toBe(200);
-  await expect(page.locator("h1")).toHaveText(/What this deployment has, and what it still needs/i);
+  await expect(page.locator("h1")).toHaveText(/Is Tact working right now/i);
   await expect(page.getByText("Needs configuration", { exact: true })).toBeVisible();
   await expect(page.getByText(/ALLOW_DEV_AUTH is enabled in production/i)).toBeVisible();
   await expect(page.getByText("Production database", { exact: true })).toBeVisible();
@@ -301,6 +307,7 @@ test("homepage preview carries an edited request into the optimizer privately an
   const sent: string[] = [];
   page.on("request", r => { if ((r.url() + r.postData()).includes("HOME_ONLY")) sent.push(r.url()); });
   await page.goto("/", { waitUntil: "networkidle" });
+  await page.getByText("A rambling message, read into a job list").click();
   const preview = page.getByRole("group", { name: "Try the prompt optimizer" });
   await preview.getByRole("button", { name: "Quick question" }).click();
   await expect(preview).toContainText("deciding tradeoff");
@@ -344,10 +351,11 @@ test("a missed requirement leads to a specific follow-up and a measured revision
 
 test("dictation replaces the example, keeps speech corrections editable and handles denial", async ({ page, request, context }) => {
   await context.addCookies([{ name: "tact_analytics_consent", value: "denied", url: ORIGIN }]);
-  for (const path of ["/", "/prompts", "/go", "/redesign", "/login"]) {
+  // Only the pages with a Speak button may ask for their own microphone: every other page stays blocked.
+  for (const path of ["/", "/prompts", "/go", "/redesign", "/login", "/pricing"]) {
     const response = await request.get(path);
     expect(response.headers()["permissions-policy"]).toContain(
-      ["/prompts", "/go", "/redesign"].includes(path) ? "microphone=(self)" : "microphone=()"
+      ["/", "/prompts", "/go", "/redesign"].includes(path) ? "microphone=(self)" : "microphone=()"
     );
   }
   await page.addInitScript(() => {
@@ -383,14 +391,14 @@ test("keyboard visitors can explore a sample before opening an account at phone 
   for (const width of [375, 768]) {
     await page.setViewportSize({ width, height: 1024 });
     await page.goto("/", { waitUntil: "networkidle" });
-    await page.getByRole("link", { name: "Try Tact", exact: true }).press("Enter");
+    await page.getByRole("link", { name: "See what your agent gets back", exact: true }).press("Enter");
     await expect(page.locator("#try-tact")).toBeFocused();
     await page.keyboard.press("Tab");
     const tabs = page.getByRole("tablist", { name: "Sample requests" }).getByRole("tab");
     await expect(tabs.first()).toBeFocused();
     await page.keyboard.press("ArrowRight");
     await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
-    await page.getByRole("link", { name: "Connect your own agent" }).press("Enter");
+    await page.getByRole("link", { name: "Create free account" }).first().press("Enter");
     await expect(page.getByRole("heading", { name: "Connect your agent to Tact" })).toBeVisible();
     await expect(page.getByLabel("Email", { exact: true })).toHaveValue("");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
@@ -472,13 +480,21 @@ test("entry links work without JavaScript and demos wait for a deliberate call",
   await expect(page.getByText("Nothing sent yet.")).toBeVisible();
   expect(calls).toBe(0);
   await page.route("**/api/demo/audit_page", route => route.fulfill({ status: 429, json: { error: { message: "Sample limit reached" } } }));
-  await page.getByRole("button", { name: "Run audit" }).click();
+  // The audit opens on a saved grade. A visitor's own page is sent only when they ask.
+  await page.getByLabel("Page address").fill("example.com");
+  await page.getByRole("button", { name: "Grade my page" }).click();
   await expect(page.getByText("Sample limit reached")).toBeVisible();
   await page.getByRole("tab", { name: "Colour" }).click();
+  // The saved result already answers the example, so a press spends no call on it. A changed field does.
+  await page.getByRole("button", { name: "Run colour" }).click();
+  await expect(page.getByText("No call was used.")).toBeVisible();
+  expect(calls).toBe(1);
+  await page.getByLabel("Brand", { exact: true }).fill("Harbour");
   await page.getByRole("button", { name: "Run colour" }).click();
   await expect(page.getByText(/result ready below/i)).toBeVisible();
   expect(calls).toBe(2);
-  await expect(page.getByText("Sample limit reached")).toHaveCount(0);
+  // The audit keeps its place behind the open tab, so its message is off screen and not gone.
+  await expect(page.getByText("Sample limit reached")).toBeHidden();
   for (const width of [375, 820, 1280]) {
     await page.setViewportSize({ width, height: 1000 });
     for (const path of ["/demos", "/agents"]) {

@@ -3,10 +3,12 @@ import { clientIp, errorResponse, json, preflight, readJson } from "@/lib/api/ht
 import { appUrl, demoDailyLimit } from "@/lib/env";
 import { PLANS } from "@/lib/plans";
 import { NotFoundError } from "@/lib/errors";
+import { DEMO_BODY_LIMIT } from "@/lib/demo-tools";
 import { getStore } from "@/lib/store";
 import { buildReprompt } from "@/lib/prompts/reprompt";
 import { executeTool } from "@/lib/tools/execute";
-import { TOOL_NAMES, TOOL_VERSION, type ToolName } from "@/lib/tools";
+import { hashInput } from "@/lib/keys";
+import { TOOL_NAMES, TOOL_VERSION, TOOLS, type ToolName } from "@/lib/tools";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,9 +21,12 @@ export const maxDuration = 30;
  * cached by the same cache as the paid API. This is the best conversion surface on
  * the site: the visitor sees the exact JSON their agent will get.
  *
- * An answer served from cache does not count towards the day's calls: the home
- * page opens on one, and a visitor who only looked should still have every call
- * left. A per-minute ceiling covers cached and uncached calls alike.
+ * An answer served from cache does not count towards the day's calls, so a
+ * visitor who repeats a call someone already made still has every call left,
+ * and gets the answer even after the day's calls are used. A request the tool
+ * cannot read is answered with what is wrong with it, and does not count.
+ * The pages open on saved results and call nothing until a visitor asks. A
+ * per-minute ceiling covers cached and uncached calls alike.
  */
 const DEMO_CALLS_PER_MINUTE = 30;
 
@@ -73,15 +78,24 @@ export async function POST(request: Request, context: { params: Promise<{ tool: 
         { "Retry-After": String(burst.retryAfterSeconds) },
       );
     }
+
+    const body = await readJson(request, DEMO_BODY_LIMIT);
+    const store = getStore();
+    const parsed = TOOLS[tool as ToolName].inputSchema.safeParse(body);
+    const saved = parsed.success && (await store.cacheGet(hashInput({ tool, version: TOOL_VERSION, input: parsed.data })));
+
     const dayKey = `demo:${ip}:${day}`;
     const rate = checkRateLimit(dayKey, limit, millisecondsUntilUtcMidnight(now), now.getTime());
-    if (!rate.allowed) {
+    // Unreadable input goes on to executeTool, which says what is wrong with it.
+    if (!parsed.success) refundRateLimit(dayKey, now.getTime());
+    if (!rate.allowed && parsed.success && !saved) {
       return json(
         {
           ok: false,
           error: {
             code: "demo_limit_reached",
-            message: `That is ${limit} demo calls today. Create a free API key for ${PLANS.free.callsPerMonth} calls a month: ${appUrl()}/login`,
+            message: `That is ${limit} demo calls today. A free API key gives ${PLANS.free.callsPerMonth} calls a month, no card.`,
+            upgrade: `${appUrl()}/login`,
           },
         },
         429,
@@ -89,8 +103,6 @@ export async function POST(request: Request, context: { params: Promise<{ tool: 
       );
     }
 
-    const body = await readJson(request, 64_000);
-    const store = getStore();
     const result = await executeTool({
       tool: tool as ToolName,
       input: body,
@@ -119,7 +131,7 @@ export async function POST(request: Request, context: { params: Promise<{ tool: 
             ? { reprompt: buildReprompt({ result: result.output }) }
             : {}),
           demo: {
-            calls_remaining_today: Math.min(limit, rate.remaining + (result.cached ? 1 : 0)),
+            calls_remaining_today: Math.min(limit, rate.remaining + (result.cached && rate.allowed ? 1 : 0)),
             calls_limit_per_day: limit,
             upgrade: `${appUrl()}/login`,
           },

@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 
-/** Empty state for panels whose data can legitimately be zero. */
+/**
+ * Empty state for panels whose data can legitimately be zero. The title says
+ * what is missing, the body says how it gets there, and the action starts it.
+ */
 export function EmptyState({
   title,
   body,
@@ -25,8 +28,8 @@ export function EmptyState({
         <span className="rounded bg-accent/60" />
       </span>
       <div>
-        <p className="font-heading text-sm font-medium text-ink">{title}</p>
-        <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-muted">{body}</p>
+        <p className="text-[15px] font-medium leading-snug text-ink">{title}</p>
+        <p className="mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-muted">{body}</p>
       </div>
       {action ? <div className="mt-1">{action}</div> : null}
     </div>

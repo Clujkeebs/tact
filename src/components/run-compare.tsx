@@ -1,24 +1,7 @@
-import { Knows, SheetGroup, Uses, type StartOutput } from "./run-sheet-parts";
+import { countWord, Knows, ordinalWord, SheetGroup, tally, Uses, type StartOutput } from "./run-sheet-parts";
 
-const SMALL = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
-const ORDINAL = ["zeroth", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"];
-
-/** "ten" for 10. Past twelve, the digits. */
-export const countWord = (count: number) => SMALL[count] ?? String(count);
-/** "eleventh" for 11. Past twelve, the digits. */
-export const ordinalWord = (count: number) => ORDINAL[count] ?? `${count}th`;
-
-/** "8 done, 1 partial, 1 failed", leaving out what did not happen. */
-function tally(record: NonNullable<StartOutput["record"]>): string {
-  return [
-    [record.done, "done"],
-    [record.partial, "partial"],
-    [record.failed, "failed"],
-  ]
-    .filter(([count]) => Number(count) > 0)
-    .map(([count, label]) => `${count} ${label}`)
-    .join(", ");
-}
+// The home page imports the number words from here.
+export { countWord, ordinalWord };
 
 /**
  * The same request started twice by the same account: before any run was

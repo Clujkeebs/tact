@@ -25,6 +25,7 @@ Say several things in one long message and Tact numbers each ask, keeps it on th
 - Claude Code plugin 1.3: a stop check. When Claude ends a turn while something you asked for is still open, Tact sends it back once with the list in your words. If nothing has moved when it stops again, the turn ends. It never holds a turn while a background agent or workflow is running, after a task was reported failed or dropped, or when Tact cannot be reached. A background shell command does not count as background work. Update the plugin to get it.
 - What waits on you is shown as a turn ends in Claude Code, and keeps coming back until it is done or you say to stop asking.
 - After Claude Code compacts a conversation, the plugin hands the session its open asks, its run value and the step its mission is on, so nothing you said is lost. The hooks send ids, task kinds and the same request text start was just given, which Tact turns into a fingerprint and does not store from the hook. The privacy page lists what is kept.
+- A benchmark: 20 coding tasks with nothing, with Claude Code's own memory and with Tact, 240 runs in all. Tact repeated 0 of 27 corrected mistakes and cost 80% more than using nothing. The losses, the tasks and every result are at /benchmark.
 
 ### Improved
 
@@ -32,6 +33,8 @@ Say several things in one long message and Tact numbers each ask, keeps it on th
 - Dictation goes straight in. A request marked origin voice is read like any other and nothing said by voice is saved as a standing rule; only a request marked uncertain still pauses. Before, voice input was paused and agents were told not to send it.
 - The instructions every agent reads on connecting are rewritten to fit inside the 4,096 characters a client keeps. The loop and the never-rules come first, then what an agent does without being asked: work open asks first, keep asking you for what only you can give until you do it or say stop, and reload the open asks after a compaction.
 - The tool definitions your client sends with every message are 37% shorter: 17,500 characters instead of 27,800. Every field still works and is checked the same way.
+- The home page now shows the core loop first: a lesson saved by finish and handed back by start. The design tools, logos, code map and Solana review are further down, under Also included.
+- Navigation, sign-in, the dashboard, pricing and the demos were rebuilt, for phones too. The first prompt to paste is shorter.
 - Voice typing writes Tact as "tagged" or "tack". Agents are now told so up front, and "use tagged to fix this" is read as "use Tact".
 - Tact keeps the dates an account connected, finished its first run, reused a lesson and used Tact, so we can see where people get stuck. Dates only. It is listed on the privacy page and removed with the account.
 

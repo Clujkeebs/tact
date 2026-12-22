@@ -33,7 +33,7 @@ describe("dashboard work focus", () => {
     expect(runFocusView(runs, "unfinished", undefined).rows.map(({ id }) => id)).toEqual(["still-failed", "other-project-failed"]);
     expect(runFocusView(runs, "done", undefined).rows.map(({ id }) => id)).toEqual(["later-done"]);
     const html = renderToStaticMarkup(createElement(DashboardWorkFocus, { runs }));
-    expect(html).toContain("Failed attempt · review or retry");
+    expect(html).toContain("Failed attempt, review or retry");
     expect(html).not.toContain("No finish recorded");
   });
 

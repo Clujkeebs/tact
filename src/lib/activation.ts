@@ -40,8 +40,11 @@ export const SETUP_PROMPT = "Call Tact setup with the MCP servers, skills, plugi
 /** The part of the first prompt the user replaces with their own task. */
 export const FIRST_TASK_PLACEHOLDER = "<what you want done>";
 
-/** The first thing to paste into a connected agent: setup once, then the loop on every task. */
-export const FIRST_PROMPT = `${SETUP_PROMPT} When enabled and in scope, start every task with Tact start and end it with Tact finish. Include everyday questions, science, marketing and code. Omit secrets and private details. Answer quick questions directly. Follow the plan for complex work. First task: ${FIRST_TASK_PLACEHOLDER}.`;
+/**
+ * The first thing to paste into a connected agent: one real task through the loop. Setup waits, because `start`
+ * asks for it when it is missing: listing every server first put minutes between a new user and their first run.
+ */
+export const FIRST_PROMPT = `Use Tact: call start before each task and finish after it. First task: ${FIRST_TASK_PLACEHOLDER}.`;
 
 /** What a user pastes to state a rule. The agent saves it with `remember`; `start` hands it back. */
 export const RULE_PROMPT = "Remember this rule with Tact: <one thing you always or never want done>.";

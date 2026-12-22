@@ -28,7 +28,16 @@ const fontSize = brand.font.scale.reduce<Record<string, FontSizeStep>>((scale, s
 }, {});
 
 export default {
-  content: ["./src/**/*.{ts,tsx,mdx}"],
+  content: {
+    files: ["./src/**/*.{ts,tsx,mdx}"],
+    // A class name with a `${...}` in it is built at run time and can never be
+    // one of the classes compiled here. Read as written, one inside square
+    // brackets (`py-[var(--space-${step})]`) became a rule with the `${...}`
+    // still in its value: CSS that does not parse, which takes every page
+    // down with it. A space before each `${` ends the class name there, so the
+    // scanner drops it. No whole class name is lost: none can contain `${`.
+    transform: (source: string) => source.replace(/\$\{/g, " ${"),
+  },
   theme: {
     extend: {
       colors: {
@@ -62,6 +71,14 @@ export default {
       maxWidth: {
         prose: "68ch",
         page: `${brand.design.spacing.container_px}px`,
+        // The longest comfortable line of running text (globals.css).
+        measure: "var(--measure)",
+      },
+      // Shell measures from globals.css as spacing steps, so a page can write
+      // h-nav, top-nav, scroll-mt-nav or py-section instead of a typed rem.
+      spacing: {
+        nav: "var(--nav-h)",
+        section: "var(--section-y)",
       },
       keyframes: {
         // Movement only, no fade: text that starts at opacity 0 never counts as

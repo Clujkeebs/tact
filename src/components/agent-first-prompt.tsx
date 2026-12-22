@@ -51,17 +51,17 @@ export function AgentPrompt({
 }
 
 /**
- * The first thing to paste into a connected agent: report the setup once, then
- * run every task through start and finish. Shown under the install tabs, in
+ * The first thing to paste into a connected agent: one real task
+ * through start and finish. Shown under the install tabs, in
  * the activation panel and on the dashboard.
  */
-export function AgentFirstPrompt({ className = "" }: { className?: string }) {
+export function AgentFirstPrompt({ className = "", label = "First prompt" }: { className?: string; label?: string }) {
   return (
     <AgentPrompt
       className={className}
-      label="First prompt"
+      label={label}
       text={FIRST_PROMPT}
-      note="Put your own task where the placeholder is. The agent reports what it has installed once, then starts and finishes every task through Tact."
+      note="Put your own task where the placeholder is. The agent then starts and finishes every task through Tact."
     />
   );
 }

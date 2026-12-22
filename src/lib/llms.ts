@@ -5,7 +5,7 @@ import { COMPARISONS } from "../content/comparisons";
 import { fillOrigin, guidePath } from "../content/guides";
 import { SEO_PAGES, seoPath } from "../content/seo-pages";
 import { formatUsd } from "./format";
-import { PLANS, PLAN_ORDER } from "./plans";
+import { PLANS, plansShown, trialSentence } from "./plans";
 import { unlimitedToolsFor } from "./tool-plans";
 import { PROMPTS } from "./prompts/library";
 import { SITE_DESCRIPTION } from "./seo";
@@ -218,9 +218,10 @@ export function buildLlmsFullTxt(baseUrl: string): string {
     "",
     "Prices are in US dollars per month. A run is one call, and so is each design tool call. finish, setup and saved skills are free. Every plan includes every tool.",
     "",
+    ...(trialSentence() ? [trialSentence()!, ""] : []),
   );
 
-  for (const id of PLAN_ORDER) {
+  for (const id of plansShown()) {
     const plan = PLANS[id];
     const unlimited = unlimitedToolsFor(id);
     lines.push(
@@ -276,7 +277,7 @@ export function buildLlmsFullTxt(baseUrl: string): string {
     "",
     "### How much does Tact cost?",
     "",
-    `${PLAN_ORDER.map((id) => `${PLANS[id].name} is ${formatUsd(PLANS[id].priceMonthly)} a month for ${PLANS[id].callsPerMonth.toLocaleString("en-US")} calls`).join(". ")}. A run is one call. The ${free.name.toLowerCase()} plan needs no card.`,
+    `${plansShown().map((id) => `${PLANS[id].name} is ${formatUsd(PLANS[id].priceMonthly)} a month for ${PLANS[id].callsPerMonth.toLocaleString("en-US")} calls`).join(". ")}. A run is one call. The ${free.name.toLowerCase()} plan needs no card.`,
     "",
     "## Comparisons",
     "",

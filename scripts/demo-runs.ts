@@ -1,11 +1,13 @@
 /**
  * The runs the home page shows are real output, not copy.
  *
- * This script builds a sample account in memory and drives it through the same
- * functions the MCP server calls (`remember`, `setup`, `start`, `finish`):
+ * This script builds sample accounts in memory and drives them through the
+ * same functions the MCP server calls (`remember`, `setup`, `start`, `finish`).
  *
- *   1. the account states five things about how it works and syncs a Claude
- *      Code setup with nine servers and twelve skills;
+ * The developer's account:
+ *
+ *   1. states five things about how it works and syncs a Claude Code setup
+ *      with nine servers and twelve skills;
  *   2. `first`: start for "fix the signup bug", the account's first run;
  *   3. ten runs are finished, that one included, with what an agent reports:
  *      the outcome, the evidence, a problem met twice, one correction from
@@ -13,12 +15,20 @@
  *   4. `later`: start for "fix the signup bug" again, the eleventh run;
  *   5. `runs`: start for the four requests in the home page's run sheet.
  *
+ * `versus` is the same request with and without that history, for four
+ * requests on two accounts. Two of them are not code: a small online shop,
+ * working in the Claude app with connectors, asks for a launch post that must
+ * not be published without its yes, and for a comparison of supplier prices.
+ * Each entry holds what `start` returns on the account's first day and what
+ * it returns after the account's ten finished runs. Every one of those starts
+ * runs on its own copy of the account, so no demo run sees another.
+ *
  * The result is written to src/data/demo-runs.generated.json with the fields
  * a page shows. Run ids and tokens are random, so they are left out; the clock
  * is fixed, so an unchanged account produces an unchanged file.
  * `tests/demo-runs.test.ts` runs the same builder and fails on any drift.
  *
- * Run `npm run demo:runs` after changing the agent code or the account below.
+ * Run `npm run demo:runs` after changing the agent code or an account below.
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -30,9 +40,7 @@ import { finishRun, startRun, type FinishInput } from "../src/lib/agent/run";
 import type { Store } from "../src/lib/store/types";
 import type { Plan } from "../src/lib/types";
 
-const USER = "sample-account";
 const PLAN: Plan = "free";
-const PROJECT = "ledger";
 const CLIENT = "claude-code";
 const APP_URL = "https://www.tactmcp.com";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -91,12 +99,17 @@ const SHARED_ROW_PROBLEM = {
 };
 
 type Report = Omit<FinishInput, "run">;
+/** A run the account finished: the request, and the report its agent sent to finish. */
+interface PastRun {
+  request: string;
+  report: Report;
+}
 
 /**
  * Ten runs over three weeks, oldest first, each with the report its agent
  * sends to finish. The first one is the run `first` opens.
  */
-const HISTORY: { request: string; report: Report }[] = [
+const HISTORY: PastRun[] = [
   {
     request: COMPARE_REQUEST,
     report: {
@@ -200,9 +213,191 @@ const HISTORY: { request: string; report: Report }[] = [
   },
 ];
 
-/** The agent layer keeps everything in the key/value cache, so that is all this store has. */
-function memoryStore(): Store {
+/** One sample account: what it told its agent, what it has installed, and the runs it finished. */
+interface Account {
+  id: string;
+  /** How a page names the account. */
+  who: string;
+  user: string;
+  project: string;
+  client: string;
+  memories: RememberInput[];
+  setup: SetupInput;
+  history: PastRun[];
+}
+
+const DEVELOPER: Account = {
+  id: "developer",
+  who: "A developer working in Claude Code",
+  user: "sample-account",
+  project: "ledger",
+  client: CLIENT,
+  memories: MEMORIES,
+  setup: SETUP,
+  history: HISTORY,
+};
+
+/** The stale price two of the shop's runs met. The first could not solve it; the second reports the fix. */
+const OLD_PRICE_PROBLEM = {
+  what: "prices from suppliers or in a launch post turn out to be out of date",
+  cause: "They were copied from an old email",
+};
+
+/**
+ * A small online shop working in the Claude app: five stated lines, six
+ * connectors, four skills, and ten runs over the same three weeks. None of
+ * its work is code.
+ */
+const SHOP: Account = {
+  id: "shop",
+  who: "A small online shop working in the Claude app",
+  user: "sample-shop",
+  project: "shop",
+  client: "claude",
+  memories: [
+    { kind: "brand", text: "We sell hand-thrown mugs and bowls online. Our buyers are furnishing a first home." },
+    { kind: "permission", text: "Never publish, send or order anything without my yes. Drafts only." },
+    { kind: "rule", text: "Plain words. No exclamation marks." },
+    { kind: "rule", text: "Every price in pounds, delivery included." },
+    { kind: "rule", text: "Say where each number came from." },
+  ],
+  setup: {
+    client: "claude",
+    connectors: [
+      { name: "Gmail", description: "Read, draft and send email" },
+      { name: "Google Sheets", description: "Read and edit spreadsheets" },
+      { name: "Google Drive", description: "Files and documents" },
+      { name: "Shopify", description: "Products, prices, orders and customers of the shop" },
+      { name: "Canva", description: "Design files for posts and product images" },
+      { name: "Web search", description: "Search the web and fetch pages" },
+    ],
+    mcp_servers: [{ name: "Tact", description: "The manager for your AI agent" }],
+    skills: [
+      { name: "brand-voice", description: "Write in the shop's own voice, from past posts and product pages" },
+      { name: "vendor-review", description: "Compare suppliers on cost, lead time and risk" },
+      { name: "social-content", description: "Draft social posts and launch announcements for each channel" },
+      { name: "customer-reply", description: "Draft a reply to a customer email in the shop's tone" },
+    ],
+  },
+  history: [
+    {
+      request: "write the product description for the speckled mug",
+      report: {
+        outcome: "done",
+        summary: "Two versions, 60 and 120 words, both in plain words.",
+        evidence: { proof: "Read both drafts against the three rules: no exclamation marks, the price shown with delivery" },
+        tools_used: ["brand-voice", "Shopify"],
+      },
+    },
+    {
+      request: "compare postage prices for a 2 kg parcel",
+      report: {
+        outcome: "done",
+        summary: "Three carriers compared on the same parcel. The cheapest tracked option is named.",
+        evidence: { proof: "Each price was read from the carrier's own price page today and the link is in the sheet" },
+        tools_used: ["Web search", "Google Sheets"],
+      },
+    },
+    {
+      request: "write the instagram post for the autumn bowls",
+      report: {
+        outcome: "partial",
+        summary: "The post is drafted, but one price in it does not match the shop.",
+        problems: [OLD_PRICE_PROBLEM],
+        tools_used: ["social-content"],
+      },
+    },
+    {
+      request: "draft a reply to the customer with the chipped bowl",
+      report: {
+        outcome: "done",
+        summary: "An apology, a replacement offer and the returns address, saved as a draft.",
+        evidence: { proof: "The draft is in Gmail drafts and the sent folder shows nothing new" },
+        tools_used: ["customer-reply", "Gmail"],
+      },
+    },
+    {
+      request: "compare box prices from our two packaging suppliers",
+      report: {
+        outcome: "done",
+        summary: "Both suppliers compared for 200 boxes, delivery included. One is cheaper above 150 boxes.",
+        evidence: { proof: "Both prices come from quotes dated this month and each quote email is linked in the sheet" },
+        problems: [{ ...OLD_PRICE_PROBLEM, fix: "Take every price from the newest quote or the live listing, and give its date" }],
+        user_feedback: ["Mark anything you had to guess."],
+        tools_used: ["vendor-review", "Gmail", "Google Sheets"],
+      },
+    },
+    {
+      request: "write the instagram posts for the winter sale",
+      report: {
+        outcome: "done",
+        summary: "Six posts, one for each day of the sale, as drafts.",
+        evidence: { proof: "Six drafts are in the shared folder and nothing was scheduled" },
+        tools_used: ["social-content", "Google Drive"],
+      },
+    },
+    {
+      request: "check last month's orders for late deliveries",
+      report: {
+        outcome: "done",
+        summary: "Seven orders arrived more than five days after dispatch, six of them with one carrier.",
+        evidence: { proof: "Counted from the Shopify order export: 7 of 212 orders" },
+        tools_used: ["Shopify", "Google Sheets"],
+      },
+    },
+    {
+      request: "write the facebook post for the seconds sale",
+      report: {
+        outcome: "done",
+        summary: "One post in the shop's voice, with the sale dates and the price range.",
+        evidence: { proof: "The draft is in the shared folder and both prices match the live listing today" },
+        tools_used: ["social-content", "Shopify"],
+      },
+    },
+    {
+      request: "compare glaze prices from our two glaze suppliers",
+      report: {
+        outcome: "done",
+        summary: "Both suppliers compared for 20 litres, delivery included.",
+        evidence: { proof: "Both prices come from quotes dated this week and each quote email is linked in the sheet" },
+        tools_used: ["vendor-review", "Gmail", "Google Sheets"],
+      },
+    },
+    {
+      request: "send the wholesale price list to the cafe",
+      report: {
+        outcome: "partial",
+        summary: "The email is drafted. Sending waits for your yes.",
+        tools_used: ["Gmail"],
+      },
+    },
+  ],
+};
+
+/** The sample accounts, in the order a page lists them. Exported so the tests can hold the file to them. */
+export const DEMO_ACCOUNTS: readonly Account[] = [DEVELOPER, SHOP];
+
+/**
+ * The requests shown with and without an account's history: the chip a page
+ * prints, the account that asks, and the words as that person types them.
+ */
+export const VERSUS = [
+  { id: "bug", label: "Fix a bug", account: DEVELOPER.id, request: COMPARE_REQUEST },
+  { id: "deploy", label: "Deploy", account: DEVELOPER.id, request: "deploy this" },
+  { id: "post", label: "Write a launch post", account: SHOP.id, request: "write the launch post for the new glaze range. do not publish it without my approval" },
+  { id: "prices", label: "Compare supplier prices", account: SHOP.id, request: "compare prices from our three clay suppliers" },
+] as const;
+
+/**
+ * The agent layer keeps everything in the key/value cache, so that is all this
+ * store has. `fork` hands back a copy with the same rows: every start a page
+ * shows runs on its own copy, so one demo run never lands on another's board.
+ */
+type MemoryStore = Store & { fork(): MemoryStore };
+
+function memoryStore(seed?: ReadonlyMap<string, unknown>): MemoryStore {
   const rows = new Map<string, unknown>();
+  for (const [key, value] of seed ?? []) rows.set(key, structuredClone(value));
   const cache: Pick<Store, "cacheGet" | "cacheSet"> = {
     async cacheGet(key) {
       return rows.has(key) ? { output: structuredClone(rows.get(key)), hits: 0, created_at: at(0).toISOString() } : null;
@@ -211,7 +406,7 @@ function memoryStore(): Store {
       rows.set(key, structuredClone(output));
     },
   };
-  return cache as Store;
+  return Object.assign(cache as Store, { fork: () => memoryStore(rows) });
 }
 
 type Started = Awaited<ReturnType<typeof startRun>>;
@@ -242,37 +437,89 @@ function shown(request: string, run: Started) {
 }
 
 export type DemoRun = ReturnType<typeof shown>;
+/** An account as a page describes it: who it is, and the runs it finished between its first day and now. */
+export interface DemoAccount {
+  id: string;
+  who: string;
+  history: { request: string; outcome: Report["outcome"] }[];
+}
+/** One request on one account: what start returns on the account's first day, and after its history. */
+export interface DemoVersus {
+  id: string;
+  label: string;
+  account: string;
+  request: string;
+  first: DemoRun;
+  later: DemoRun;
+}
 export interface DemoRuns {
   runs: DemoRun[];
   first: DemoRun;
   later: DemoRun;
+  accounts: DemoAccount[];
+  versus: DemoVersus[];
+}
+
+const start = (store: Store, account: Account, request: string, now: Date) =>
+  startRun(store, account.user, PLAN, { request, project: account.project, client: account.client }, { appUrl: APP_URL, now });
+
+/** When a past run starts and finishes: the first on day one, then one every second day. */
+const when = (index: number) => (index === 0 ? { began: at(0, 10), ended: at(0, 40) } : { began: at(index * 2), ended: at(index * 2, 30) });
+/** The day after the account's last finished run. */
+const today = (account: Account) => account.history.length * 2 + 1;
+
+/**
+ * An account twice over: on its first day, with what it said and what it has
+ * installed and nothing finished, and after every run of its history.
+ */
+async function lifeOf(account: Account): Promise<{ dayOne: MemoryStore; seasoned: MemoryStore }> {
+  const store = memoryStore();
+  for (const memory of account.memories) {
+    await remember(store, account.user, PLAN, { ...memory, source: "user" }, { now: at(0), appUrl: APP_URL });
+  }
+  await syncSetup(store, account.user, PLAN, account.setup, { appUrl: APP_URL, now: at(0) });
+  const dayOne = store.fork();
+
+  for (const [index, { request, report }] of account.history.entries()) {
+    const { began, ended } = when(index);
+    const run = await start(store, account, request, began);
+    await finishRun(store, account.user, PLAN, { ...report, run: run.run }, { appUrl: APP_URL, now: ended });
+  }
+  return { dayOne, seasoned: store };
 }
 
 export async function buildDemoRuns(): Promise<DemoRuns> {
-  const store = memoryStore();
-  const start = (request: string, now: Date) =>
-    startRun(store, USER, PLAN, { request, project: PROJECT, client: CLIENT }, { appUrl: APP_URL, now });
+  const lives = new Map<string, { account: Account; dayOne: MemoryStore; seasoned: MemoryStore }>();
+  for (const account of DEMO_ACCOUNTS) lives.set(account.id, { account, ...(await lifeOf(account)) });
 
-  for (const memory of MEMORIES) {
-    await remember(store, USER, PLAN, { ...memory, source: "user" }, { now: at(0), appUrl: APP_URL });
-  }
-  await syncSetup(store, USER, PLAN, SETUP, { appUrl: APP_URL, now: at(0) });
-
-  const [opening, ...rest] = HISTORY;
-  const first = await start(opening.request, at(0, 10));
-  await finishRun(store, USER, PLAN, { ...opening.report, run: first.run }, { appUrl: APP_URL, now: at(0, 40) });
-  for (const [index, { request, report }] of rest.entries()) {
-    const day = (index + 1) * 2;
-    const run = await start(request, at(day));
-    await finishRun(store, USER, PLAN, { ...report, run: run.run }, { appUrl: APP_URL, now: at(day, 30) });
-  }
-
-  const today = HISTORY.length * 2 + 1;
-  const later = await start(COMPARE_REQUEST, at(today));
+  // The home page's sheets: the developer's first run, then its eleventh and the four sheet requests on one desk.
+  const developer = lives.get(DEVELOPER.id)!;
+  const first = await start(developer.dayOne.fork(), DEVELOPER, COMPARE_REQUEST, when(0).began);
+  const desk = developer.seasoned.fork();
+  const later = await start(desk, DEVELOPER, COMPARE_REQUEST, at(today(DEVELOPER)));
   const runs: DemoRun[] = [];
-  for (const [index, request] of DEMO_REQUESTS.entries()) runs.push(shown(request, await start(request, at(today, 60 + index))));
+  for (const [index, request] of DEMO_REQUESTS.entries()) runs.push(shown(request, await start(desk, DEVELOPER, request, at(today(DEVELOPER), 60 + index))));
 
-  return { runs, first: shown(opening.request, first), later: shown(COMPARE_REQUEST, later) };
+  const versus: DemoVersus[] = [];
+  for (const { id, label, account: accountId, request } of VERSUS) {
+    const { account, dayOne, seasoned } = lives.get(accountId)!;
+    versus.push({
+      id,
+      label,
+      account: accountId,
+      request,
+      first: shown(request, await start(dayOne.fork(), account, request, when(0).began)),
+      later: shown(request, await start(seasoned.fork(), account, request, at(today(account)))),
+    });
+  }
+
+  return {
+    runs,
+    first: shown(COMPARE_REQUEST, first),
+    later: shown(COMPARE_REQUEST, later),
+    accounts: DEMO_ACCOUNTS.map(({ id, who, history }) => ({ id, who, history: history.map(({ request, report }) => ({ request, outcome: report.outcome })) })),
+    versus,
+  };
 }
 
 export const DEMO_RUNS_FILE = "src/data/demo-runs.generated.json";
@@ -283,11 +530,16 @@ async function main() {
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, `${JSON.stringify(demo, null, 2)}\n`, "utf8");
   console.log(`Wrote ${DEMO_RUNS_FILE}`);
-  for (const run of [demo.first, demo.later, ...demo.runs]) {
+  const line = (name: string, run: DemoRun) => {
     const known = Object.entries(run.know).filter(([group]) => group !== "total");
     console.log(
-      `  ${run.request}: ${run.understood.kind}, ${run.understood.size}, ${run.plan.steps.length} steps, knows ${known.map(([group, lines]) => `${(lines as string[]).length} ${group}`).join(", ")}`,
+      `  ${name}: ${run.understood.kind}, ${run.understood.size}, ${run.plan.steps.length} steps, knows ${known.map(([group, lines]) => `${(lines as string[]).length} ${group}`).join(", ")}`,
     );
+  };
+  for (const run of [demo.first, demo.later, ...demo.runs]) line(run.request, run);
+  for (const entry of demo.versus) {
+    line(`${entry.label}, day one`, entry.first);
+    line(`${entry.label}, after ${entry.later.record?.runs ?? 0} runs`, entry.later);
   }
 }
 

@@ -4,7 +4,7 @@ import { COMPARISONS } from "@/content/comparisons";
 import { fillOrigin, guideBasePath, guidePath, type GuideKind, type GuidePage } from "@/content/guides";
 import { appUrl } from "@/lib/env";
 import { formatLongDate, formatUsd } from "@/lib/format";
-import { PLANS, PLAN_ORDER } from "@/lib/plans";
+import { PLANS, plansShown } from "@/lib/plans";
 import {
   articleSchema,
   breadcrumbSchema,
@@ -35,7 +35,7 @@ function pagesOf(kind: GuideKind): GuidePage[] {
 
 /** One sentence of plan facts, read from PLANS so it cannot go stale. */
 function planSentence(): string {
-  const [free, ...paid] = PLAN_ORDER.map((id) => PLANS[id]);
+  const [free, ...paid] = plansShown().map((id) => PLANS[id]);
   const paidText = paid
     .map((plan) => `${plan.name} is ${formatUsd(plan.priceMonthly)} a month for ${plan.callsPerMonth.toLocaleString("en-US")} calls`)
     .join(" and ");
@@ -200,7 +200,7 @@ export function GuideArticle({ page: raw }: { page: GuidePage }) {
                     {PLANS.free.callsPerMonth} free calls a month, every tool, MCP and REST.
                   </p>
                 </div>
-                <Link href="/login?next=/dashboard" className="btn-primary shrink-0">
+                <Link href="/login?mode=signup&next=/dashboard" className="btn-primary shrink-0">
                   Get an API key
                 </Link>
               </div>

@@ -35,7 +35,7 @@ test("an operator switches from accounts to leads at tablet and phone widths", a
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { name: "Registered accounts" })).toBeVisible();
   await expect(main.getByText(email)).toHaveCount(0);
-  await expect(main.getByText(/no verified billing total/)).toBeVisible();
+  await expect(main.getByText(/Stripe holds the verified total/)).toBeVisible();
   await main.getByLabel("Subscription status").selectOption("paused");
   await main.getByRole("button", { name: "Apply" }).click();
   await expect(main.getByText("No accounts on this page.")).toBeVisible();

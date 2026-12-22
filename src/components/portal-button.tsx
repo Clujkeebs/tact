@@ -30,11 +30,15 @@ export function PortalButton({ disabled }: { disabled?: boolean }) {
         type="button"
         onClick={open}
         disabled={loading || disabled}
-        className="w-full rounded-full border border-line/60 py-2.5 text-sm text-ink transition hover:border-ink/40 hover:bg-elevated/60 disabled:opacity-50"
+        className="btn-ghost w-full disabled:opacity-50 sm:w-auto"
       >
         {loading ? "Opening…" : "Manage billing"}
       </button>
-      {error ? <p className="mt-2 text-[11px] leading-snug text-muted">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="mt-2 text-sm leading-snug text-danger">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

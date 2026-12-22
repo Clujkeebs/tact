@@ -24,7 +24,7 @@ export function DevPlanSwitch({ current }: { current: Plan }) {
   }
 
   return (
-    <div className="rounded-card border border-dashed border-warning/40 bg-warning/5 p-3">
+    <div className="rounded-control border border-dashed border-warning/40 bg-warning/5 p-3">
       <p className="text-xs font-medium text-warning">Dev only</p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {(["free", "pro", "builder"] as Plan[]).map((plan) => (
@@ -33,9 +33,10 @@ export function DevPlanSwitch({ current }: { current: Plan }) {
             type="button"
             onClick={() => setPlan(plan)}
             disabled={loading !== null}
-            className={`rounded-full px-3 py-1 text-xs capitalize transition ${
+            aria-pressed={current === plan}
+            className={`inline-flex min-h-10 min-w-16 items-center justify-center rounded-control px-3 text-[13px] capitalize transition ${
               current === plan
-                ? "bg-warning text-background"
+                ? "bg-warning font-medium text-background"
                 : "border border-line/50 text-muted hover:text-ink"
             } disabled:opacity-60`}
           >
@@ -43,7 +44,7 @@ export function DevPlanSwitch({ current }: { current: Plan }) {
           </button>
         ))}
       </div>
-      <p className="mt-2 text-[10px] leading-snug text-muted">Switches the stored plan locally. Disabled in production.</p>
+      <p className="mt-2 text-xs leading-snug text-muted">Switches the stored plan locally. Disabled in production.</p>
     </div>
   );
 }

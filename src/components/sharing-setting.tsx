@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { AccountRow } from "./account-row";
 
 /**
  * Shared lessons on or off. On: this account's solved problems are added, scrubbed and without the
@@ -34,42 +35,56 @@ export function SharingSetting({ initial }: { initial: boolean }) {
   }
 
   return (
-    <section aria-labelledby="sharing-heading" className="card p-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="max-w-2xl">
-          <p className="text-xs font-medium text-muted">
-            New: privacy policy updated 16 December 2026 to add this.
-          </p>
-          <h2 id="sharing-heading" className="mt-1 font-heading text-lg tracking-tight">
-            Shared lessons
-          </h2>
-          <p className="mt-1 text-sm leading-relaxed text-muted">
-            When your agent reports a problem it fixed, a scrubbed copy (no emails, links, paths, keys or project names, and
-            nothing that names your account) helps other Tact users, and your agent gets the fixes they found. A lesson is
-            only shown to others once at least two accounts hit the same problem.{" "}
-            <Link href="/privacy#shared-lessons" className="text-ink link-underline">
-              What is shared
-            </Link>
-            .
-          </p>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={sharing}
-          aria-labelledby="sharing-heading"
-          onClick={toggle}
-          disabled={saving}
-          className="min-h-10 rounded-full border border-line/60 px-4 py-2 text-xs font-medium text-ink transition hover:bg-ink/5 disabled:opacity-60"
+    <AccountRow
+      id="sharing-heading"
+      title="Shared lessons"
+      about={
+        <>
+          When your agent reports a problem it fixed, a scrubbed copy helps other Tact users, and your agent gets the
+          fixes they found.
+        </>
+      }
+    >
+      <button
+        type="button"
+        role="switch"
+        aria-checked={sharing}
+        aria-labelledby="sharing-heading"
+        onClick={toggle}
+        disabled={saving}
+        className="group inline-flex min-h-10 items-center gap-3 rounded-control text-sm font-medium text-ink disabled:opacity-60"
+      >
+        {/* The thumb moves when the setting changes: the one motion here, and it follows the press. */}
+        <span
+          aria-hidden="true"
+          className={`relative h-6 w-11 shrink-0 rounded-full border transition-colors ${
+            sharing ? "border-accent bg-accent" : "border-line bg-background"
+          }`}
         >
-          {sharing ? "On" : "Off"}
-        </button>
-      </div>
+          <span
+            className={`absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full transition-[left] ${
+              sharing ? "left-[22px] bg-accent-ink" : "left-[3px] bg-muted"
+            }`}
+          />
+        </span>
+        {sharing ? "On" : "Off"}
+      </button>
+      <ul className="mt-3 max-w-prose list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-muted marker:text-line">
+        <li>The copy carries no emails, links, paths, keys or project names, and nothing that names your account.</li>
+        <li>A lesson is shown to others only once at least two accounts hit the same problem.</li>
+        <li>Off means your agent stops adding lessons and stops being shown them.</li>
+      </ul>
+      <p className="mt-3 max-w-prose text-xs leading-relaxed text-muted">
+        The privacy policy was updated on 16 December 2026 to add this.{" "}
+        <Link href="/privacy#shared-lessons" className="text-ink link-underline">
+          What is shared
+        </Link>
+      </p>
       {error ? (
-        <p role="alert" className="mt-3 text-xs text-danger">
+        <p role="alert" className="mt-3 text-sm text-danger">
           {error}
         </p>
       ) : null}
-    </section>
+    </AccountRow>
   );
 }

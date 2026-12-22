@@ -37,9 +37,24 @@ test("the small-screen menu dismisses on an outside click, and Escape restores f
   await menu.click();
   await expect(menu).toHaveAttribute("aria-expanded", "true");
 
-  // A raw pointer event outside the header: the open panel covers much of the
-  // hero at 375px, so an element click could be intercepted by the panel itself.
-  await page.mouse.click(8, 600);
+  // The open menu is a sheet that fills the screen below the header, so the
+  // only place left outside it is the bar: a press on its empty top edge,
+  // above the logo and the buttons, must dismiss the menu.
+  await page.getByRole("banner").click({ position: { x: 150, y: 4 } });
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+
+  // The sheet is as wide as the bar and runs from the bar's bottom edge to the
+  // bottom of the screen, and the button that opened it also closes it.
+  await menu.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  const sheetBox = await page.locator(`[id="${await menu.getAttribute("aria-controls")}"]`).boundingBox();
+  const barBox = await page.getByRole("banner").boundingBox();
+  expect(sheetBox).not.toBeNull();
+  expect(barBox).not.toBeNull();
+  expect(sheetBox!.width).toBe(barBox!.width);
+  expect(Math.abs(sheetBox!.y - (barBox!.y + barBox!.height))).toBeLessThanOrEqual(2);
+  expect(Math.round(sheetBox!.y + sheetBox!.height)).toBe(812);
+  await menu.click();
   await expect(menu).toHaveAttribute("aria-expanded", "false");
 
   await menu.click();
@@ -62,24 +77,29 @@ test("the small-screen menu dismisses on an outside click, and Escape restores f
   await expect(menu).toHaveAttribute("aria-expanded", "false");
 });
 
-test("the menu stays above the consent card and a link is clickable on a short viewport", async ({ page }) => {
+test("the consent bar never covers the header, and a menu link is clickable on a short viewport", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 320 });
   await openHydrated(page);
 
   const consent = page.getByLabel("Analytics consent");
   await expect(consent).toBeVisible();
   const box = await consent.boundingBox();
+  const header = await page.getByRole("banner").boundingBox();
   expect(box).not.toBeNull();
-  // The card is bounded so it cannot grow over the 64px header.
-  expect(box!.y).toBeGreaterThan(64);
+  expect(header).not.toBeNull();
+  // The bar is a row of its own above the header: it ends where the header
+  // starts, so it cannot sit over the logo, the menu button or the page.
+  expect(box!.y + box!.height).toBeLessThanOrEqual(header!.y + 0.5);
+  // One slim row, not a card: it leaves most of a 320px screen to the page.
+  expect(box!.height).toBeLessThanOrEqual(96);
 
   const menu = page.getByRole("button", { name: "Menu", exact: true });
   await menu.click();
   await expect(menu).toHaveAttribute("aria-expanded", "true");
 
-  // The panel overlaps the consent card at this height. It must be the layer
-  // that receives the click, or the menu would open onto dead links.
-  await page.getByRole("link", { name: "Docs", exact: true }).click();
+  // The sheet opens below the header and scrolls on its own at this height.
+  // A link far down the list must scroll into reach and take the click.
+  await page.getByRole("banner").getByRole("link", { name: "Documentation", exact: true }).click();
   await expect(page).toHaveURL(/\/docs$/);
 });
 

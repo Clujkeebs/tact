@@ -74,6 +74,15 @@ describe("POST /api/leads", () => {
     expect(status).toBe(429);
   });
 
+  it("does not count a mistyped form against the limit on real messages, but still stops a flood of them", async () => {
+    const typo = () => submit(post({ kind: "waitlist", email: "not-an-email" }));
+    for (let i = 0; i < 6; i += 1) expect((await typo()).status).toBe(400);
+    expect((await submit(post({ kind: "waitlist", email: "fixed@example.com" }))).status).toBe(200);
+    let status = 0;
+    for (let i = 0; i < 30; i += 1) status = (await typo()).status;
+    expect(status).toBe(429);
+  });
+
   it("removes a deleted account's leads", async () => {
     await submit(post({ kind: "waitlist", email: "owner@leads.test" }));
     await store.deleteAccount(owner.id);

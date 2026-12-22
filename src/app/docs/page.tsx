@@ -238,7 +238,7 @@ export default async function DocsPage() {
                 The MCP endpoint is <code className="font-mono text-ink [overflow-wrap:anywhere]">{snippets.mcpUrl}</code>, using
                 Streamable HTTP in stateless mode. There is nothing to install or run. Claude, Claude Code and the Codex CLI
                 support sign-in through OAuth. Choose Codex below for the terminal command and an optional API key fallback.
-                Grok Build (the app that was Cursor until 30 November 2026) and raw requests use an API key.
+                Cursor (now called Grok Build) and raw requests use an API key.
               </p>
               <div className="mt-5">
                 <InstallTabs snippets={snippets} />

@@ -1,6 +1,6 @@
 import { optionalEnv } from "../env";
-import { trialIsLive } from "../plans";
-import type { Plan, SubscriptionRecord, UserRecord } from "../types";
+import { TRIAL_DAYS, trialIsLive } from "../plans";
+import type { SubscriptionRecord, UserRecord } from "../types";
 
 /**
  * The 14-day trial: every tool, no card, at the limits of TRIAL_PLAN, whose monthly calls are the fair-use cap.
@@ -9,8 +9,7 @@ import type { Plan, SubscriptionRecord, UserRecord } from "../types";
  * the day it signed up, or from that date when it is older, so nobody who came early misses it. Nothing is stored:
  * the dates decide. After it the account is on Free again and keeps everything it learned.
  */
-export const TRIAL_DAYS = 14;
-export const TRIAL_PLAN: Plan = "pro";
+export { TRIAL_DAYS, TRIAL_PLAN } from "../plans";
 const DAY_MS = 86_400_000;
 const LIVE = new Set(["active", "trialing", "past_due"]);
 

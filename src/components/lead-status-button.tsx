@@ -29,7 +29,7 @@ export function LeadStatusButton({ id, initial }: { id: string; initial: "new" |
         status === "new" ? "border-accent/50 text-accent" : "border-line/50 text-muted"
       }`}
     >
-      {status === "new" ? "New · Mark done" : "Done · Reopen"}
+      {status === "new" ? "New. Mark done" : "Done. Reopen"}
     </button>
   );
 }

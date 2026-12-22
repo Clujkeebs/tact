@@ -8,10 +8,12 @@ const FILTERS = [
   { id: "done", label: "Reported done" },
 ] as const satisfies { id: RunFocusFilter; label: string }[];
 
+const finishedAt = (run: RunEntry) => Number.isFinite(Date.parse(run.finished_at ?? ""));
+
 // Only render facts from this row. A client can report a simulation as its task,
 // and the dashboard cannot infer execution or authenticate an external result.
 function RunReceipt({ run }: { run: RunEntry }) {
-  const finished = Number.isFinite(Date.parse(run.finished_at ?? "")) &&
+  const finished = finishedAt(run) &&
     (run.outcome === "done" || run.outcome === "partial" || run.outcome === "failed");
   const proof = hasRecordedEvidence(run);
   const required = [
@@ -28,15 +30,26 @@ function RunReceipt({ run }: { run: RunEntry }) {
     : run.outcome === "partial" ? "Client reported partial work. Confirm what remains before continuing."
     : proof ? "Client-reported evidence only. Confirm external results at their source."
     : "No qualifying proof on record. Check the result before relying on it.";
+  const facts: Array<[string, string]> = [
+    ["Start", Number.isFinite(Date.parse(run.started_at)) ? "Recorded" : "Unknown"],
+    ["Finish", finished ? "Recorded" : "Unknown"],
+    ["Evidence recorded", proof ? "Client report accepted" : "No qualifying record"],
+  ];
   return (
-    <div role="group" aria-label="Run receipt" className="min-w-0 rounded-control bg-background p-3 text-sm sm:col-span-2">
-      <dl className="grid gap-2 sm:grid-cols-3">
-        <div><dt className="text-xs text-muted">Start</dt><dd>{Number.isFinite(Date.parse(run.started_at)) ? "Recorded" : "Unknown"}</dd></div>
-        <div><dt className="text-xs text-muted">Finish</dt><dd>{finished ? "Recorded" : "Unknown"}</dd></div>
-        <div><dt className="text-xs text-muted">Evidence recorded</dt><dd>{proof ? "Client report accepted" : "No qualifying record"}</dd></div>
+    <div role="group" aria-label="Run receipt" className="mt-3 min-w-0 border-l-2 border-accent/50 pl-3 text-sm sm:pl-4">
+      {/* What waits on the reader comes first; the record it rests on follows. */}
+      <p className="font-medium leading-relaxed text-ink">{next}</p>
+      <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-xs leading-relaxed">
+        {facts.map(([term, value]) => (
+          <div key={term} className="flex gap-1.5">
+            <dt className="text-muted">{term}</dt>
+            <dd className="text-ink">{value}</dd>
+          </div>
+        ))}
       </dl>
-      <p className="mt-3 text-muted"><span className="font-medium text-ink">Evidence required</span> · {required}</p>
-      <p className="mt-1 font-medium">{next}</p>
+      <p className="mt-1 text-xs leading-relaxed text-muted">
+        <span className="text-ink">Evidence required</span>: {required}
+      </p>
     </div>
   );
 }
@@ -46,11 +59,11 @@ export function DashboardWorkFocus({
 }: { runs: RunEntry[]; filter?: RunFocusQuery; page?: RunFocusQuery }) {
   const view = runFocusView(runs, filter, page);
   return (
-    <section id="work-focus" className="card scroll-mt-24 p-5" aria-labelledby="work-focus-title">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="work-focus-title" className="font-heading text-lg tracking-tight">Work to revisit</h2>
-          <p className="mt-1 max-w-lg text-sm leading-relaxed text-muted">
+    <section id="work-focus" className="card scroll-mt-24 p-5 sm:p-6" aria-labelledby="work-focus-title">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <h2 id="work-focus-title" className="font-heading text-xl tracking-tight">Work to revisit</h2>
+          <p className="mt-1 max-w-prose text-sm leading-relaxed text-muted">
             Receipts show what Tact recorded. Studio simulations do not create runs. Activity outside Tact is unknown.
           </p>
         </div>
@@ -58,8 +71,8 @@ export function DashboardWorkFocus({
           {FILTERS.map(({ id, label }) => (
             <Link key={id} href={runFocusLink(id)} prefetch={false}
               aria-current={view.filter === id ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm transition hover:text-ink ${view.filter === id ? "border-accent/60 bg-accent/10 text-ink" : "border-line/40 text-muted"}`}>
-              {label} <span className="font-mono text-xs">{view.counts[id]}</span>
+              className={`inline-flex min-h-10 items-center gap-2 rounded-control border px-3 text-sm transition hover:text-ink ${view.filter === id ? "border-line/70 bg-elevated text-ink" : "border-line/40 text-muted"}`}>
+              {label} <span className="tabular-nums text-xs">{view.counts[id]}</span>
             </Link>
           ))}
         </nav>
@@ -71,31 +84,37 @@ export function DashboardWorkFocus({
         </p>
       ) : (
         <ul className="mt-4 divide-y divide-line/30 border-t border-line/30">
-          {view.rows.map((run) => (
-            <li key={run.id} className="grid gap-2 py-3 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto]">
-              <div className="min-w-0">
-                <p className="break-words text-sm font-medium text-ink"><bdi>{run.goal}</bdi></p>
+          {view.rows.map((run) => {
+            const open = !finishedAt(run);
+            const status = open ? "No finish recorded" : view.filter === "done" ? "Reported done" : run.outcome === "failed" ? "Failed attempt, review or retry" : "Partly done";
+            const dot = open ? "bg-line" : view.filter === "done" ? "bg-success" : run.outcome === "failed" ? "bg-danger" : "bg-warning";
+            return (
+              <li key={run.id} className="py-4 last:pb-0">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                  <p className="min-w-0 break-words text-[15px] font-medium leading-snug text-ink"><bdi>{run.goal}</bdi></p>
+                  <p className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs text-muted">
+                    <span className="inline-flex items-baseline gap-1.5 text-ink">
+                      <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 -translate-y-px rounded-full ${dot}`} />
+                      {status}
+                    </span>
+                    <span>Started {formatDateTime(run.started_at)}</span>
+                  </p>
+                </div>
                 {run.finished_at && run.outcome === "partial" && run.remaining?.length ? (
-                  <ul className="mt-1 list-disc space-y-1 pl-4 text-xs leading-relaxed text-muted">
+                  <ul className="mt-2 list-disc space-y-1 pl-4 text-sm leading-relaxed text-muted">
                     {run.remaining.map((step, index) => <li key={index} className="break-words"><bdi>{step}</bdi></li>)}
                   </ul>
                 ) : null}
-              </div>
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted sm:justify-end">
-                <span>
-                  {!Number.isFinite(Date.parse(run.finished_at ?? "")) ? "No finish recorded" : view.filter === "done" ? "Reported done" : run.outcome === "failed" ? "Failed attempt · review or retry" : "Partly done"}
-                </span>
-                <span className="text-[11px]">Started {formatDateTime(run.started_at)}</span>
-              </div>
-              <RunReceipt run={run} />
-            </li>
-          ))}
+                <RunReceipt run={run} />
+              </li>
+            );
+          })}
         </ul>
       )}
 
       {view.pages > 1 ? (
         <nav aria-label="Saved run pages" className="mt-4 flex flex-wrap items-center gap-4 border-t border-line/30 pt-2 text-xs text-muted">
-          <span>{view.offset + 1}–{view.offset + view.rows.length} of {view.count}</span>
+          <span>{view.offset + 1} to {view.offset + view.rows.length} of {view.count}</span>
           {view.page > 1 ? <Link className="inline-flex min-h-11 items-center link-underline" prefetch={false} href={runFocusLink(view.filter, view.page - 1)}>Newer runs</Link> : null}
           {view.page < view.pages ? <Link className="inline-flex min-h-11 items-center link-underline" prefetch={false} href={runFocusLink(view.filter, view.page + 1)}>Older runs</Link> : null}
         </nav>

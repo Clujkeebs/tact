@@ -1,0 +1,1454 @@
+{
+  "message": "Okay so, um, fix the checkout, when you tap pay twice on a phone it charges you twice. And the pricing page looks dated, make the headline bigger and add a comparison table. Add a dark mode toggle in the settings page. Add tests for the cart. Do not touch the database schema. Keep going until all of it is done.",
+  "note": "I need your brand colours",
+  "proofs": {
+    "job1": "npx vitest run checkout: exit code 0, 0 failed",
+    "job2": "npx playwright test pricing: exit code 0, 0 failed",
+    "job3": "npx playwright test settings: exit code 0, 0 failed",
+    "job4": "npx vitest run cart: exit code 0, 0 failed",
+    "sweep": "npm test: exit code 0, 0 failed"
+  },
+  "steps": [
+    {
+      "n": 1,
+      "id": "scope",
+      "do": "Read all 4 jobs of this mission before starting any (they are the job steps below, in the user's words). For each, write one line: what done looks like and the check that will prove it. List everything only the user can give for any of them (logins, keys, approvals, decisions), ask for all of it in one message, and start on the first job without waiting for the answer.",
+      "check": "Every job has a done line and a check, and everything only the user can give was asked for once."
+    },
+    {
+      "n": 2,
+      "id": "job1",
+      "do": "Job 1 of 4: Fix the checkout, when you tap pay twice on a phone it charges you twice. Do the whole job now: read what exists, make the change and run its check. Do not start another job, summarise or hand back until this one passes. If only the user can unblock it (a login, a payment, an approval, a decision), call next_step with outcome \"blocked\" and a note saying exactly what they must do: the mission moves on to the next job and the request stays on their waiting list until they do it.",
+      "check": "Job 1 does what was asked: you ran its check and saw the result.",
+      "job": "Fix the checkout, when you tap pay twice on a phone it charges you twice",
+      "gate": "Proof gate: this step completes only when you call next_step with evidence.proof, one line (8 to 300 characters) naming the check you ran and what came back. \"It works now\", \"should be fixed\" and a list of what you changed do not pass."
+    },
+    {
+      "n": 3,
+      "id": "job2",
+      "do": "Job 2 of 4: Make the headline bigger and add a comparison table. Do the whole job now: read what exists, make the change and run its check. Do not start another job, summarise or hand back until this one passes. If only the user can unblock it (a login, a payment, an approval, a decision), call next_step with outcome \"blocked\" and a note saying exactly what they must do: the mission moves on to the next job and the request stays on their waiting list until they do it.",
+      "check": "Job 2 does what was asked: you ran its check and saw the result.",
+      "job": "Make the headline bigger and add a comparison table",
+      "gate": "Proof gate: this step completes only when you call next_step with evidence.proof, one line (8 to 300 characters) naming the check you ran and what came back. \"It works now\", \"should be fixed\" and a list of what you changed do not pass."
+    },
+    {
+      "n": 4,
+      "id": "job3",
+      "do": "Job 3 of 4: Add a dark mode toggle in the settings page. Do the whole job now: read what exists, make the change and run its check. Do not start another job, summarise or hand back until this one passes. If only the user can unblock it (a login, a payment, an approval, a decision), call next_step with outcome \"blocked\" and a note saying exactly what they must do: the mission moves on to the next job and the request stays on their waiting list until they do it.",
+      "check": "Job 3 does what was asked: you ran its check and saw the result.",
+      "job": "Add a dark mode toggle in the settings page",
+      "gate": "Proof gate: this step completes only when you call next_step with evidence.proof, one line (8 to 300 characters) naming the check you ran and what came back. \"It works now\", \"should be fixed\" and a list of what you changed do not pass."
+    },
+    {
+      "n": 5,
+      "id": "job4",
+      "do": "Job 4 of 4: Add tests for the cart. Do the whole job now: read what exists, make the change and run its check. Do not start another job, summarise or hand back until this one passes. If only the user can unblock it (a login, a payment, an approval, a decision), call next_step with outcome \"blocked\" and a note saying exactly what they must do: the mission moves on to the next job and the request stays on their waiting list until they do it.",
+      "check": "Job 4 does what was asked: you ran its check and saw the result.",
+      "job": "Add tests for the cart",
+      "gate": "Proof gate: this step completes only when you call next_step with evidence.proof, one line (8 to 300 characters) naming the check you ran and what came back. \"It works now\", \"should be fixed\" and a list of what you changed do not pass."
+    },
+    {
+      "n": 6,
+      "id": "sweep",
+      "do": "Go back through the user's original message sentence by sentence and tick each ask against what you did. Do anything you missed now, however small. Then run the full checks once more (tests, type check, lint and build, or the live check for work that is not code).",
+      "check": "Every ask is done with proof, or is named as blocked with exactly what the user must do.",
+      "gate": "Proof gate: this step completes only when you call next_step with evidence.proof, one line (8 to 300 characters) naming the check you ran and what came back. \"It works now\", \"should be fixed\" and a list of what you changed do not pass."
+    },
+    {
+      "n": 7,
+      "id": "report",
+      "do": "Write one report for all 4 jobs: each job on one line with what changed and its proof, then anything blocked and exactly what the user must do to unblock it. Fix follow-ups you found before you report; never end with next steps.",
+      "check": "Every job appears once with its proof or its blocker."
+    }
+  ],
+  "opening": {
+    "at": "job1",
+    "after": "claim"
+  },
+  "replies": {
+    "job1": {
+      "proof": {
+        "status": "in_progress"
+      },
+      "blocked": {
+        "status": "in_progress",
+        "waiting_on_user": {
+          "job": "Fix the checkout, when you tap pay twice on a phone it charges you twice",
+          "number": 1,
+          "what": "I need your brand colours"
+        }
+      },
+      "claim": [
+        {
+          "status": "retry",
+          "retry_hint": "This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "retry",
+          "retry_hint": "This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job1\" has been reported done 3 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job1\" has been reported done 4 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job1\" has been reported done 5 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job1\" has been reported done 6 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job1\" has been reported done 7 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job1\" has been reported done 8 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job1\" has been reported done 9 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        }
+      ]
+    },
+    "job2": {
+      "proof": {
+        "status": "in_progress"
+      },
+      "blocked": {
+        "status": "in_progress",
+        "waiting_on_user": {
+          "job": "Make the headline bigger and add a comparison table",
+          "number": 2,
+          "what": "I need your brand colours"
+        }
+      },
+      "claim": [
+        {
+          "status": "retry",
+          "retry_hint": "This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "retry",
+          "retry_hint": "This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job2\" has been reported done 3 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job2\" has been reported done 4 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job2\" has been reported done 5 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job2\" has been reported done 6 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job2\" has been reported done 7 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job2\" has been reported done 8 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job2\" has been reported done 9 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        }
+      ]
+    },
+    "job3": {
+      "proof": {
+        "status": "in_progress"
+      },
+      "blocked": {
+        "status": "in_progress",
+        "waiting_on_user": {
+          "job": "Add a dark mode toggle in the settings page",
+          "number": 3,
+          "what": "I need your brand colours"
+        }
+      },
+      "claim": [
+        {
+          "status": "retry",
+          "retry_hint": "This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "retry",
+          "retry_hint": "This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job3\" has been reported done 3 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job3\" has been reported done 4 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job3\" has been reported done 5 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job3\" has been reported done 6 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job3\" has been reported done 7 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job3\" has been reported done 8 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job3\" has been reported done 9 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        }
+      ]
+    },
+    "job4": {
+      "proof": {
+        "status": "in_progress"
+      },
+      "blocked": {
+        "status": "in_progress",
+        "waiting_on_user": {
+          "job": "Add tests for the cart",
+          "number": 4,
+          "what": "I need your brand colours"
+        }
+      },
+      "claim": [
+        {
+          "status": "retry",
+          "retry_hint": "This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "retry",
+          "retry_hint": "This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job4\" has been reported done 3 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job4\" has been reported done 4 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job4\" has been reported done 5 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job4\" has been reported done 6 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job4\" has been reported done 7 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job4\" has been reported done 8 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"job4\" has been reported done 9 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        }
+      ]
+    },
+    "sweep": {
+      "proof": {
+        "status": "in_progress"
+      },
+      "claim": [
+        {
+          "status": "retry",
+          "retry_hint": "This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "retry",
+          "retry_hint": "This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"sweep\" has been reported done 3 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"sweep\" has been reported done 4 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"sweep\" has been reported done 5 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"sweep\" has been reported done 6 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"sweep\" has been reported done 7 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"sweep\" has been reported done 8 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        },
+        {
+          "status": "needs_user",
+          "ask_user": "Step \"sweep\" has been reported done 9 times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: This step is a proof gate and no evidence.proof was sent. Run the check, then call next_step again with outcome \"done\" and evidence.proof: one line, 8 to 300 characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { \"proof\": \"<your test command>: exit code 0, 0 failed\" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome \"failed\" and say what stopped it."
+        }
+      ]
+    },
+    "report": {
+      "claim": [
+        {
+          "status": "complete",
+          "next": "Mission complete. Send the user your final report. Do not call next_step again."
+        }
+      ]
+    }
+  },
+  "states": {
+    "job1": {
+      "progress": "1/7",
+      "step": {
+        "number": 2,
+        "of": 7,
+        "id": "job1"
+      },
+      "waiting": [],
+      "go": {
+        "proof": "job2",
+        "blocked": "job2:1"
+      }
+    },
+    "job2": {
+      "progress": "2/7",
+      "step": {
+        "number": 3,
+        "of": 7,
+        "id": "job2"
+      },
+      "waiting": [],
+      "go": {
+        "proof": "job3",
+        "blocked": "job3:2"
+      }
+    },
+    "job2:1": {
+      "progress": "2/7",
+      "step": {
+        "number": 3,
+        "of": 7,
+        "id": "job2"
+      },
+      "waiting": [
+        1
+      ],
+      "go": {
+        "proof": "job3:1",
+        "blocked": "job3:1,2"
+      }
+    },
+    "job3": {
+      "progress": "3/7",
+      "step": {
+        "number": 4,
+        "of": 7,
+        "id": "job3"
+      },
+      "waiting": [],
+      "go": {
+        "proof": "job4",
+        "blocked": "job4:3"
+      }
+    },
+    "job3:2": {
+      "progress": "3/7",
+      "step": {
+        "number": 4,
+        "of": 7,
+        "id": "job3"
+      },
+      "waiting": [
+        2
+      ],
+      "go": {
+        "proof": "job4:2",
+        "blocked": "job4:2,3"
+      }
+    },
+    "job3:1": {
+      "progress": "3/7",
+      "step": {
+        "number": 4,
+        "of": 7,
+        "id": "job3"
+      },
+      "waiting": [
+        1
+      ],
+      "go": {
+        "proof": "job4:1",
+        "blocked": "job4:1,3"
+      }
+    },
+    "job3:1,2": {
+      "progress": "3/7",
+      "step": {
+        "number": 4,
+        "of": 7,
+        "id": "job3"
+      },
+      "waiting": [
+        1,
+        2
+      ],
+      "go": {
+        "proof": "job4:1,2",
+        "blocked": "job4:1,2,3"
+      }
+    },
+    "job4": {
+      "progress": "4/7",
+      "step": {
+        "number": 5,
+        "of": 7,
+        "id": "job4"
+      },
+      "waiting": [],
+      "go": {
+        "proof": "sweep",
+        "blocked": "sweep:4"
+      }
+    },
+    "job4:3": {
+      "progress": "4/7",
+      "step": {
+        "number": 5,
+        "of": 7,
+        "id": "job4"
+      },
+      "waiting": [
+        3
+      ],
+      "go": {
+        "proof": "sweep:3",
+        "blocked": "sweep:3,4"
+      }
+    },
+    "job4:2": {
+      "progress": "4/7",
+      "step": {
+        "number": 5,
+        "of": 7,
+        "id": "job4"
+      },
+      "waiting": [
+        2
+      ],
+      "go": {
+        "proof": "sweep:2",
+        "blocked": "sweep:2,4"
+      }
+    },
+    "job4:2,3": {
+      "progress": "4/7",
+      "step": {
+        "number": 5,
+        "of": 7,
+        "id": "job4"
+      },
+      "waiting": [
+        2,
+        3
+      ],
+      "go": {
+        "proof": "sweep:2,3",
+        "blocked": "sweep:2,3,4"
+      }
+    },
+    "job4:1": {
+      "progress": "4/7",
+      "step": {
+        "number": 5,
+        "of": 7,
+        "id": "job4"
+      },
+      "waiting": [
+        1
+      ],
+      "go": {
+        "proof": "sweep:1",
+        "blocked": "sweep:1,4"
+      }
+    },
+    "job4:1,3": {
+      "progress": "4/7",
+      "step": {
+        "number": 5,
+        "of": 7,
+        "id": "job4"
+      },
+      "waiting": [
+        1,
+        3
+      ],
+      "go": {
+        "proof": "sweep:1,3",
+        "blocked": "sweep:1,3,4"
+      }
+    },
+    "job4:1,2": {
+      "progress": "4/7",
+      "step": {
+        "number": 5,
+        "of": 7,
+        "id": "job4"
+      },
+      "waiting": [
+        1,
+        2
+      ],
+      "go": {
+        "proof": "sweep:1,2",
+        "blocked": "sweep:1,2,4"
+      }
+    },
+    "job4:1,2,3": {
+      "progress": "4/7",
+      "step": {
+        "number": 5,
+        "of": 7,
+        "id": "job4"
+      },
+      "waiting": [
+        1,
+        2,
+        3
+      ],
+      "go": {
+        "proof": "sweep:1,2,3",
+        "blocked": "sweep:1,2,3,4"
+      }
+    },
+    "sweep": {
+      "progress": "5/7",
+      "step": {
+        "number": 6,
+        "of": 7,
+        "id": "sweep"
+      },
+      "waiting": [],
+      "go": {
+        "proof": "report"
+      }
+    },
+    "sweep:4": {
+      "progress": "5/7",
+      "step": {
+        "number": 6,
+        "of": 7,
+        "id": "sweep",
+        "do": "Go back through the user's original message sentence by sentence and tick each ask against what you did. Do anything you missed now, however small. Then run the full checks once more (tests, type check, lint and build, or the live check for work that is not code). Waiting on the user: job 4 (Add tests for the cart). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        4
+      ],
+      "go": {
+        "proof": "report:4"
+      }
+    },
+    "sweep:3": {
+      "progress": "5/7",
+      "step": {
+        "number": 6,
+        "of": 7,
+        "id": "sweep",
+        "do": "Go back through the user's original message sentence by sentence and tick each ask against what you did. Do anything you missed now, however small. Then run the full checks once more (tests, type check, lint and build, or the live check for work that is not code). Waiting on the user: job 3 (Add a dark mode toggle in the settings page). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        3
+      ],
+      "go": {
+        "proof": "report:3"
+      }
+    },
+    "sweep:3,4": {
+      "progress": "5/7",
+      "step": {
+        "number": 6,
+        "of": 7,
+        "id": "sweep",
+        "do": "Go back through the user's original message sentence by sentence and tick each ask against what you did. Do anything you missed now, however small. Then run the full checks once more (tests, type check, lint and build, or the live check for work that is not code). Waiting on the user: job 3 (Add a dark mode toggle in the settings page), job 4 (Add tests for the cart). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        3,
+        4
+      ],
+      "go": {
+        "proof": "report:3,4"
+      }
+    },
+    "sweep:2": {
+      "progress": "5/7",
+      "step": {
+        "number": 6,
+        "of": 7,
+        "id": "sweep",
+        "do": "Go back through the user's original message sentence by sentence and tick each ask against what you did. Do anything you missed now, however small. Then run the full checks once more (tests, type check, lint and build, or the live check for work that is not code). Waiting on the user: job 2 (Make the headline bigger and add a comparison table). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        2
+      ],
+      "go": {
+        "proof": "report:2"
+      }
+    },
+    "sweep:2,4": {
+      "progress": "5/7",
+      "step": {
+        "number": 6,
+        "of": 7,
+        "id": "sweep",
+        "do": "Go back through the user's original message sentence by sentence and tick each ask against what you did. Do anything you missed now, however small. Then run the full checks once more (tests, type check, lint and build, or the live check for work that is not code). Waiting on the user: job 2 (Make the headline bigger and add a comparison table), job 4 (Add tests for the cart). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        2,
+        4
+      ],
+      "go": {
+        "proof": "report:2,4"
+      }
+    },
+    "sweep:2,3": {
+      "progress": "5/7",
+      "step": {
+        "number": 6,
+        "of": 7,
+        "id": "sweep",
+        "do": "Go back through the user's original message sentence by sentence and tick each ask against what you did. Do anything you missed now, however small. Then run the full checks once more (tests, type check, lint and build, or the live check for work that is not code). Waiting on the user: job 2 (Make the headline bigger and add a comparison table), job 3 (Add a dark mode toggle in the settings page). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        2,
+        3
+      ],
+      "go": {
+        "proof": "report:2,3"
+      }
+    },
+    "sweep:2,3,4": {
+      "progress": "5/7",
+      "step": {
+        "number": 6,
+        "of": 7,
+        "id": "sweep",
+        "do": "Go back through the user's original message sentence by sentence and tick each ask against what you did. Do anything you missed now, however small. Then run the full checks once more (tests, type check, lint and build, or the live check for work that is not code). Waiting on the user: job 2 (Make the headline bigger and add a comparison table), job 3 (Add a dark mode toggle in the settings page), job 4 (Add tests for the cart). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        2,
+        3,
+        4
+      ],
+      "go": {
+        "proof": "report:2,3,4"
+      }
+    },
+    "sweep:1": {
+      "progress": "5/7",
+      "step": {
+        "number": 6,
+        "of": 7,
+        "id": "sweep",
+        "do": "Go back through the user's original message sentence by sentence and tick each ask against what you did. Do anything you missed now, however small. Then run the full checks once more (tests, type check, lint and build, or the live check for work that is not code). Waiting on the user: job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        1
+      ],
+      "go": {
+        "proof": "report:1"
+      }
+    },
+    "sweep:1,4": {
+      "progress": "5/7",
+      "step": {
+        "number": 6,
+        "of": 7,
+        "id": "sweep",
+        "do": "Go back through the user's original message sentence by sentence and tick each ask against what you did. Do anything you missed now, however small. Then run the full checks once more (tests, type check, lint and build, or the live check for work that is not code). Waiting on the user: job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice), job 4 (Add tests for the cart). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        1,
+        4
+      ],
+      "go": {
+        "proof": "report:1,4"
+      }
+    },
+    "sweep:1,3": {
+      "progress": "5/7",
+      "step": {
+        "number": 6,
+        "of": 7,
+        "id": "sweep",
+        "do": "Go back through the user's original message sentence by sentence and tick each ask against what you did. Do anything you missed now, however small. Then run the full checks once more (tests, type check, lint and build, or the live check for work that is not code). Waiting on the user: job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice), job 3 (Add a dark mode toggle in the settings page). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        1,
+        3
+      ],
+      "go": {
+        "proof": "report:1,3"
+      }
+    },
+    "sweep:1,3,4": {
+      "progress": "5/7",
+      "step": {
+        "number": 6,
+        "of": 7,
+        "id": "sweep",
+        "do": "Go back through the user's original message sentence by sentence and tick each ask against what you did. Do anything you missed now, however small. Then run the full checks once more (tests, type check, lint and build, or the live check for work that is not code). Waiting on the user: job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice), job 3 (Add a dark mode toggle in the settings page), job 4 (Add tests for the cart). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        1,
+        3,
+        4
+      ],
+      "go": {
+        "proof": "report:1,3,4"
+      }
+    },
+    "sweep:1,2": {
+      "progress": "5/7",
+      "step": {
+        "number": 6,
+        "of": 7,
+        "id": "sweep",
+        "do": "Go back through the user's original message sentence by sentence and tick each ask against what you did. Do anything you missed now, however small. Then run the full checks once more (tests, type check, lint and build, or the live check for work that is not code). Waiting on the user: job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice), job 2 (Make the headline bigger and add a comparison table). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        1,
+        2
+      ],
+      "go": {
+        "proof": "report:1,2"
+      }
+    },
+    "sweep:1,2,4": {
+      "progress": "5/7",
+      "step": {
+        "number": 6,
+        "of": 7,
+        "id": "sweep",
+        "do": "Go back through the user's original message sentence by sentence and tick each ask against what you did. Do anything you missed now, however small. Then run the full checks once more (tests, type check, lint and build, or the live check for work that is not code). Waiting on the user: job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice), job 2 (Make the headline bigger and add a comparison table), job 4 (Add tests for the cart). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        1,
+        2,
+        4
+      ],
+      "go": {
+        "proof": "report:1,2,4"
+      }
+    },
+    "sweep:1,2,3": {
+      "progress": "5/7",
+      "step": {
+        "number": 6,
+        "of": 7,
+        "id": "sweep",
+        "do": "Go back through the user's original message sentence by sentence and tick each ask against what you did. Do anything you missed now, however small. Then run the full checks once more (tests, type check, lint and build, or the live check for work that is not code). Waiting on the user: job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice), job 2 (Make the headline bigger and add a comparison table), job 3 (Add a dark mode toggle in the settings page). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        1,
+        2,
+        3
+      ],
+      "go": {
+        "proof": "report:1,2,3"
+      }
+    },
+    "sweep:1,2,3,4": {
+      "progress": "5/7",
+      "step": {
+        "number": 6,
+        "of": 7,
+        "id": "sweep",
+        "do": "Go back through the user's original message sentence by sentence and tick each ask against what you did. Do anything you missed now, however small. Then run the full checks once more (tests, type check, lint and build, or the live check for work that is not code). Waiting on the user: job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice), job 2 (Make the headline bigger and add a comparison table), job 3 (Add a dark mode toggle in the settings page), job 4 (Add tests for the cart). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "go": {
+        "proof": "report:1,2,3,4"
+      }
+    },
+    "report": {
+      "progress": "6/7",
+      "step": {
+        "number": 7,
+        "of": 7,
+        "id": "report"
+      },
+      "waiting": [],
+      "go": {
+        "claim": "complete"
+      }
+    },
+    "report:4": {
+      "progress": "6/7",
+      "step": {
+        "number": 7,
+        "of": 7,
+        "id": "report",
+        "do": "Write one report for all 4 jobs: each job on one line with what changed and its proof, then anything blocked and exactly what the user must do to unblock it. Fix follow-ups you found before you report; never end with next steps. Waiting on the user: job 4 (Add tests for the cart). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        4
+      ],
+      "go": {
+        "claim": "complete:4"
+      }
+    },
+    "report:3": {
+      "progress": "6/7",
+      "step": {
+        "number": 7,
+        "of": 7,
+        "id": "report",
+        "do": "Write one report for all 4 jobs: each job on one line with what changed and its proof, then anything blocked and exactly what the user must do to unblock it. Fix follow-ups you found before you report; never end with next steps. Waiting on the user: job 3 (Add a dark mode toggle in the settings page). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        3
+      ],
+      "go": {
+        "claim": "complete:3"
+      }
+    },
+    "report:3,4": {
+      "progress": "6/7",
+      "step": {
+        "number": 7,
+        "of": 7,
+        "id": "report",
+        "do": "Write one report for all 4 jobs: each job on one line with what changed and its proof, then anything blocked and exactly what the user must do to unblock it. Fix follow-ups you found before you report; never end with next steps. Waiting on the user: job 3 (Add a dark mode toggle in the settings page), job 4 (Add tests for the cart). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        3,
+        4
+      ],
+      "go": {
+        "claim": "complete:3,4"
+      }
+    },
+    "report:2": {
+      "progress": "6/7",
+      "step": {
+        "number": 7,
+        "of": 7,
+        "id": "report",
+        "do": "Write one report for all 4 jobs: each job on one line with what changed and its proof, then anything blocked and exactly what the user must do to unblock it. Fix follow-ups you found before you report; never end with next steps. Waiting on the user: job 2 (Make the headline bigger and add a comparison table). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        2
+      ],
+      "go": {
+        "claim": "complete:2"
+      }
+    },
+    "report:2,4": {
+      "progress": "6/7",
+      "step": {
+        "number": 7,
+        "of": 7,
+        "id": "report",
+        "do": "Write one report for all 4 jobs: each job on one line with what changed and its proof, then anything blocked and exactly what the user must do to unblock it. Fix follow-ups you found before you report; never end with next steps. Waiting on the user: job 2 (Make the headline bigger and add a comparison table), job 4 (Add tests for the cart). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        2,
+        4
+      ],
+      "go": {
+        "claim": "complete:2,4"
+      }
+    },
+    "report:2,3": {
+      "progress": "6/7",
+      "step": {
+        "number": 7,
+        "of": 7,
+        "id": "report",
+        "do": "Write one report for all 4 jobs: each job on one line with what changed and its proof, then anything blocked and exactly what the user must do to unblock it. Fix follow-ups you found before you report; never end with next steps. Waiting on the user: job 2 (Make the headline bigger and add a comparison table), job 3 (Add a dark mode toggle in the settings page). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        2,
+        3
+      ],
+      "go": {
+        "claim": "complete:2,3"
+      }
+    },
+    "report:2,3,4": {
+      "progress": "6/7",
+      "step": {
+        "number": 7,
+        "of": 7,
+        "id": "report",
+        "do": "Write one report for all 4 jobs: each job on one line with what changed and its proof, then anything blocked and exactly what the user must do to unblock it. Fix follow-ups you found before you report; never end with next steps. Waiting on the user: job 2 (Make the headline bigger and add a comparison table), job 3 (Add a dark mode toggle in the settings page), job 4 (Add tests for the cart). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        2,
+        3,
+        4
+      ],
+      "go": {
+        "claim": "complete:2,3,4"
+      }
+    },
+    "report:1": {
+      "progress": "6/7",
+      "step": {
+        "number": 7,
+        "of": 7,
+        "id": "report",
+        "do": "Write one report for all 4 jobs: each job on one line with what changed and its proof, then anything blocked and exactly what the user must do to unblock it. Fix follow-ups you found before you report; never end with next steps. Waiting on the user: job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        1
+      ],
+      "go": {
+        "claim": "complete:1"
+      }
+    },
+    "report:1,4": {
+      "progress": "6/7",
+      "step": {
+        "number": 7,
+        "of": 7,
+        "id": "report",
+        "do": "Write one report for all 4 jobs: each job on one line with what changed and its proof, then anything blocked and exactly what the user must do to unblock it. Fix follow-ups you found before you report; never end with next steps. Waiting on the user: job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice), job 4 (Add tests for the cart). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        1,
+        4
+      ],
+      "go": {
+        "claim": "complete:1,4"
+      }
+    },
+    "report:1,3": {
+      "progress": "6/7",
+      "step": {
+        "number": 7,
+        "of": 7,
+        "id": "report",
+        "do": "Write one report for all 4 jobs: each job on one line with what changed and its proof, then anything blocked and exactly what the user must do to unblock it. Fix follow-ups you found before you report; never end with next steps. Waiting on the user: job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice), job 3 (Add a dark mode toggle in the settings page). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        1,
+        3
+      ],
+      "go": {
+        "claim": "complete:1,3"
+      }
+    },
+    "report:1,3,4": {
+      "progress": "6/7",
+      "step": {
+        "number": 7,
+        "of": 7,
+        "id": "report",
+        "do": "Write one report for all 4 jobs: each job on one line with what changed and its proof, then anything blocked and exactly what the user must do to unblock it. Fix follow-ups you found before you report; never end with next steps. Waiting on the user: job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice), job 3 (Add a dark mode toggle in the settings page), job 4 (Add tests for the cart). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        1,
+        3,
+        4
+      ],
+      "go": {
+        "claim": "complete:1,3,4"
+      }
+    },
+    "report:1,2": {
+      "progress": "6/7",
+      "step": {
+        "number": 7,
+        "of": 7,
+        "id": "report",
+        "do": "Write one report for all 4 jobs: each job on one line with what changed and its proof, then anything blocked and exactly what the user must do to unblock it. Fix follow-ups you found before you report; never end with next steps. Waiting on the user: job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice), job 2 (Make the headline bigger and add a comparison table). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        1,
+        2
+      ],
+      "go": {
+        "claim": "complete:1,2"
+      }
+    },
+    "report:1,2,4": {
+      "progress": "6/7",
+      "step": {
+        "number": 7,
+        "of": 7,
+        "id": "report",
+        "do": "Write one report for all 4 jobs: each job on one line with what changed and its proof, then anything blocked and exactly what the user must do to unblock it. Fix follow-ups you found before you report; never end with next steps. Waiting on the user: job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice), job 2 (Make the headline bigger and add a comparison table), job 4 (Add tests for the cart). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        1,
+        2,
+        4
+      ],
+      "go": {
+        "claim": "complete:1,2,4"
+      }
+    },
+    "report:1,2,3": {
+      "progress": "6/7",
+      "step": {
+        "number": 7,
+        "of": 7,
+        "id": "report",
+        "do": "Write one report for all 4 jobs: each job on one line with what changed and its proof, then anything blocked and exactly what the user must do to unblock it. Fix follow-ups you found before you report; never end with next steps. Waiting on the user: job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice), job 2 (Make the headline bigger and add a comparison table), job 3 (Add a dark mode toggle in the settings page). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        1,
+        2,
+        3
+      ],
+      "go": {
+        "claim": "complete:1,2,3"
+      }
+    },
+    "report:1,2,3,4": {
+      "progress": "6/7",
+      "step": {
+        "number": 7,
+        "of": 7,
+        "id": "report",
+        "do": "Write one report for all 4 jobs: each job on one line with what changed and its proof, then anything blocked and exactly what the user must do to unblock it. Fix follow-ups you found before you report; never end with next steps. Waiting on the user: job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice), job 2 (Make the headline bigger and add a comparison table), job 3 (Add a dark mode toggle in the settings page), job 4 (Add tests for the cart). Leave those; the report says exactly what the user must do for each."
+      },
+      "waiting": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "go": {
+        "claim": "complete:1,2,3,4"
+      }
+    },
+    "complete": {
+      "progress": "7/7",
+      "waiting": [],
+      "summary": {
+        "done": [
+          "scope",
+          "job1",
+          "job2",
+          "job3",
+          "job4",
+          "sweep",
+          "report"
+        ],
+        "skipped": [],
+        "note": "Every step was completed."
+      }
+    },
+    "complete:4": {
+      "progress": "7/7",
+      "waiting": [
+        4
+      ],
+      "summary": {
+        "done": [
+          "scope",
+          "job1",
+          "job2",
+          "job3",
+          "sweep",
+          "report"
+        ],
+        "skipped": [
+          "job4"
+        ],
+        "waiting_on_user": [
+          "job 4 (Add tests for the cart)"
+        ],
+        "note": "1 job waits on the user. Say exactly what they must do for each, and end every reply with that request until they do it or tell you to stop."
+      }
+    },
+    "complete:3": {
+      "progress": "7/7",
+      "waiting": [
+        3
+      ],
+      "summary": {
+        "done": [
+          "scope",
+          "job1",
+          "job2",
+          "job4",
+          "sweep",
+          "report"
+        ],
+        "skipped": [
+          "job3"
+        ],
+        "waiting_on_user": [
+          "job 3 (Add a dark mode toggle in the settings page)"
+        ],
+        "note": "1 job waits on the user. Say exactly what they must do for each, and end every reply with that request until they do it or tell you to stop."
+      }
+    },
+    "complete:3,4": {
+      "progress": "7/7",
+      "waiting": [
+        3,
+        4
+      ],
+      "summary": {
+        "done": [
+          "scope",
+          "job1",
+          "job2",
+          "sweep",
+          "report"
+        ],
+        "skipped": [
+          "job3",
+          "job4"
+        ],
+        "waiting_on_user": [
+          "job 3 (Add a dark mode toggle in the settings page)",
+          "job 4 (Add tests for the cart)"
+        ],
+        "note": "2 jobs wait on the user. Say exactly what they must do for each, and end every reply with that request until they do it or tell you to stop."
+      }
+    },
+    "complete:2": {
+      "progress": "7/7",
+      "waiting": [
+        2
+      ],
+      "summary": {
+        "done": [
+          "scope",
+          "job1",
+          "job3",
+          "job4",
+          "sweep",
+          "report"
+        ],
+        "skipped": [
+          "job2"
+        ],
+        "waiting_on_user": [
+          "job 2 (Make the headline bigger and add a comparison table)"
+        ],
+        "note": "1 job waits on the user. Say exactly what they must do for each, and end every reply with that request until they do it or tell you to stop."
+      }
+    },
+    "complete:2,4": {
+      "progress": "7/7",
+      "waiting": [
+        2,
+        4
+      ],
+      "summary": {
+        "done": [
+          "scope",
+          "job1",
+          "job3",
+          "sweep",
+          "report"
+        ],
+        "skipped": [
+          "job2",
+          "job4"
+        ],
+        "waiting_on_user": [
+          "job 2 (Make the headline bigger and add a comparison table)",
+          "job 4 (Add tests for the cart)"
+        ],
+        "note": "2 jobs wait on the user. Say exactly what they must do for each, and end every reply with that request until they do it or tell you to stop."
+      }
+    },
+    "complete:2,3": {
+      "progress": "7/7",
+      "waiting": [
+        2,
+        3
+      ],
+      "summary": {
+        "done": [
+          "scope",
+          "job1",
+          "job4",
+          "sweep",
+          "report"
+        ],
+        "skipped": [
+          "job2",
+          "job3"
+        ],
+        "waiting_on_user": [
+          "job 2 (Make the headline bigger and add a comparison table)",
+          "job 3 (Add a dark mode toggle in the settings page)"
+        ],
+        "note": "2 jobs wait on the user. Say exactly what they must do for each, and end every reply with that request until they do it or tell you to stop."
+      }
+    },
+    "complete:2,3,4": {
+      "progress": "7/7",
+      "waiting": [
+        2,
+        3,
+        4
+      ],
+      "summary": {
+        "done": [
+          "scope",
+          "job1",
+          "sweep",
+          "report"
+        ],
+        "skipped": [
+          "job2",
+          "job3",
+          "job4"
+        ],
+        "waiting_on_user": [
+          "job 2 (Make the headline bigger and add a comparison table)",
+          "job 3 (Add a dark mode toggle in the settings page)",
+          "job 4 (Add tests for the cart)"
+        ],
+        "note": "3 jobs wait on the user. Say exactly what they must do for each, and end every reply with that request until they do it or tell you to stop."
+      }
+    },
+    "complete:1": {
+      "progress": "7/7",
+      "waiting": [
+        1
+      ],
+      "summary": {
+        "done": [
+          "scope",
+          "job2",
+          "job3",
+          "job4",
+          "sweep",
+          "report"
+        ],
+        "skipped": [
+          "job1"
+        ],
+        "waiting_on_user": [
+          "job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice)"
+        ],
+        "note": "1 job waits on the user. Say exactly what they must do for each, and end every reply with that request until they do it or tell you to stop."
+      }
+    },
+    "complete:1,4": {
+      "progress": "7/7",
+      "waiting": [
+        1,
+        4
+      ],
+      "summary": {
+        "done": [
+          "scope",
+          "job2",
+          "job3",
+          "sweep",
+          "report"
+        ],
+        "skipped": [
+          "job1",
+          "job4"
+        ],
+        "waiting_on_user": [
+          "job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice)",
+          "job 4 (Add tests for the cart)"
+        ],
+        "note": "2 jobs wait on the user. Say exactly what they must do for each, and end every reply with that request until they do it or tell you to stop."
+      }
+    },
+    "complete:1,3": {
+      "progress": "7/7",
+      "waiting": [
+        1,
+        3
+      ],
+      "summary": {
+        "done": [
+          "scope",
+          "job2",
+          "job4",
+          "sweep",
+          "report"
+        ],
+        "skipped": [
+          "job1",
+          "job3"
+        ],
+        "waiting_on_user": [
+          "job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice)",
+          "job 3 (Add a dark mode toggle in the settings page)"
+        ],
+        "note": "2 jobs wait on the user. Say exactly what they must do for each, and end every reply with that request until they do it or tell you to stop."
+      }
+    },
+    "complete:1,3,4": {
+      "progress": "7/7",
+      "waiting": [
+        1,
+        3,
+        4
+      ],
+      "summary": {
+        "done": [
+          "scope",
+          "job2",
+          "sweep",
+          "report"
+        ],
+        "skipped": [
+          "job1",
+          "job3",
+          "job4"
+        ],
+        "waiting_on_user": [
+          "job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice)",
+          "job 3 (Add a dark mode toggle in the settings page)",
+          "job 4 (Add tests for the cart)"
+        ],
+        "note": "3 jobs wait on the user. Say exactly what they must do for each, and end every reply with that request until they do it or tell you to stop."
+      }
+    },
+    "complete:1,2": {
+      "progress": "7/7",
+      "waiting": [
+        1,
+        2
+      ],
+      "summary": {
+        "done": [
+          "scope",
+          "job3",
+          "job4",
+          "sweep",
+          "report"
+        ],
+        "skipped": [
+          "job1",
+          "job2"
+        ],
+        "waiting_on_user": [
+          "job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice)",
+          "job 2 (Make the headline bigger and add a comparison table)"
+        ],
+        "note": "2 jobs wait on the user. Say exactly what they must do for each, and end every reply with that request until they do it or tell you to stop."
+      }
+    },
+    "complete:1,2,4": {
+      "progress": "7/7",
+      "waiting": [
+        1,
+        2,
+        4
+      ],
+      "summary": {
+        "done": [
+          "scope",
+          "job3",
+          "sweep",
+          "report"
+        ],
+        "skipped": [
+          "job1",
+          "job2",
+          "job4"
+        ],
+        "waiting_on_user": [
+          "job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice)",
+          "job 2 (Make the headline bigger and add a comparison table)",
+          "job 4 (Add tests for the cart)"
+        ],
+        "note": "3 jobs wait on the user. Say exactly what they must do for each, and end every reply with that request until they do it or tell you to stop."
+      }
+    },
+    "complete:1,2,3": {
+      "progress": "7/7",
+      "waiting": [
+        1,
+        2,
+        3
+      ],
+      "summary": {
+        "done": [
+          "scope",
+          "job4",
+          "sweep",
+          "report"
+        ],
+        "skipped": [
+          "job1",
+          "job2",
+          "job3"
+        ],
+        "waiting_on_user": [
+          "job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice)",
+          "job 2 (Make the headline bigger and add a comparison table)",
+          "job 3 (Add a dark mode toggle in the settings page)"
+        ],
+        "note": "3 jobs wait on the user. Say exactly what they must do for each, and end every reply with that request until they do it or tell you to stop."
+      }
+    },
+    "complete:1,2,3,4": {
+      "progress": "7/7",
+      "waiting": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "summary": {
+        "done": [
+          "scope",
+          "sweep",
+          "report"
+        ],
+        "skipped": [
+          "job1",
+          "job2",
+          "job3",
+          "job4"
+        ],
+        "waiting_on_user": [
+          "job 1 (Fix the checkout, when you tap pay twice on a phone it charges you twice)",
+          "job 2 (Make the headline bigger and add a comparison table)",
+          "job 3 (Add a dark mode toggle in the settings page)",
+          "job 4 (Add tests for the cart)"
+        ],
+        "note": "4 jobs wait on the user. Say exactly what they must do for each, and end every reply with that request until they do it or tell you to stop."
+      }
+    }
+  }
+}

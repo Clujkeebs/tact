@@ -1,0 +1,242 @@
+{
+  "business": "Northwind",
+  "goal": "signup",
+  "rules": 34,
+  "before": {
+    "label": "First draft",
+    "caption": "A greeting where the promise should be, three links that name nothing and no way to sign up.",
+    "html": "<!doctype html>\n<html>\n<head>\n<title>Home</title>\n<style>\n*{box-sizing:border-box}\nbody{margin:0;font:17px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;color:#1c1917;background:#fff}\n.wrap{max-width:620px;margin:0 auto;padding:20px 24px 40px}\nnav{display:flex;justify-content:space-between;align-items:center;font-size:15px}\nnav a{color:#44403c;text-decoration:none}\n.brand{font-weight:700;color:#1c1917}\nh1,.big{font-size:32px;line-height:1.15;font-weight:700;margin:34px 0 12px}\nh2{font-size:20px;line-height:1.3;margin:26px 0 6px}\np{margin:0 0 12px}\n.lead{font-size:18px;color:#44403c}\nform{margin:20px 0 24px}\nlabel{display:block;font-size:14px;font-weight:600;margin-bottom:6px}\n.row{display:flex;gap:8px}\ninput{flex:1;min-width:0;font:inherit;padding:10px 12px;border:1px solid #a8a29e;border-radius:8px}\nbutton,.button{display:inline-block;font:inherit;font-weight:600;color:#fff;background:#1d4ed8;border:0;border-radius:8px;padding:10px 18px;text-decoration:none}\na{color:#1d4ed8}\nfooter{display:flex;gap:16px;margin-top:40px;padding-top:16px;border-top:1px solid #e7e5e4;font-size:14px;color:#57534e}\nfooter a{color:#57534e}\n</style>\n</head>\n<body>\n<div class=\"wrap\">\n<div class=\"brand\">Northwind</div>\n<div class=\"big\">Welcome to our website</div>\n<p>We make software for invoices. It has many features and works for all kinds of businesses.</p>\n<p>Have a look around to find out more about what we do.</p>\n<p><a href=\"/features\">Click here</a> <a href=\"/about\">Learn more</a> <a href=\"/blog\">Read more</a></p>\n<footer>Northwind</footer>\n</div>\n</body>\n</html>",
+    "grade": "F",
+    "scores": {
+      "overall": 51,
+      "hierarchy": 60,
+      "cta": 28,
+      "trust": 25,
+      "clarity": 70,
+      "mobile": 60,
+      "speed": 100
+    },
+    "findings": [
+      {
+        "id": "h1-missing",
+        "severity": "critical",
+        "title": "No H1",
+        "evidence": "The document contains no <h1> element.",
+        "fix": "Add one H1 that states the page's single promise, and nothing else."
+      },
+      {
+        "id": "viewport-missing",
+        "severity": "critical",
+        "title": "Not mobile-ready",
+        "evidence": "viewport is \"(missing)\".",
+        "fix": "Add <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">."
+      },
+      {
+        "id": "cta-missing",
+        "severity": "critical",
+        "title": "No identifiable call to action",
+        "evidence": "No link, button or submit input matches a CTA pattern.",
+        "fix": "Add one primary CTA with an outcome-led label, repeated in the hero and at the end."
+      },
+      {
+        "id": "trust-none",
+        "severity": "critical",
+        "title": "No trust signals",
+        "evidence": "No testimonials, customer counts, badges, guarantees or policy links detected.",
+        "fix": "Add one concrete proof element: customer logos, a number, a named testimonial, or a security badge."
+      },
+      {
+        "id": "form-missing",
+        "severity": "high",
+        "title": "No conversion form",
+        "evidence": "Goal is signup but the page has no form.",
+        "fix": "Add an inline email capture or signup form above the fold; one field is enough to start."
+      },
+      {
+        "id": "social-proof-missing",
+        "severity": "medium",
+        "title": "No quantifiable proof",
+        "evidence": "No 'X customers/users/teams' style proof found.",
+        "fix": "State one real number with units and a date: '12,400 pages audited in November'."
+      },
+      {
+        "id": "testimonials-missing",
+        "severity": "medium",
+        "title": "No customer voice",
+        "evidence": "No testimonial, review or 'trusted by' section detected.",
+        "fix": "Add one testimonial with a full name, role, company and a specific result."
+      },
+      {
+        "id": "thin-content",
+        "severity": "medium",
+        "title": "Not enough content to evaluate",
+        "evidence": "Only 40 words of visible copy.",
+        "fix": "Explain the offer in at least 150 words: who it is for, what changes, and what it costs."
+      },
+      {
+        "id": "contact-missing",
+        "severity": "low",
+        "title": "No way to reach a human",
+        "evidence": "No mailto:, tel: or contact link detected.",
+        "fix": "Add a contact link (mailto or /contact) in the header or footer."
+      },
+      {
+        "id": "meta-description",
+        "severity": "low",
+        "title": "Meta description missing or weak",
+        "evidence": "No meta description.",
+        "fix": "Write a 120-155 character description with the outcome and the audience."
+      },
+      {
+        "id": "risk-reducer-missing",
+        "severity": "low",
+        "title": "No risk reducer near the action",
+        "evidence": "No risk-reducing language found anywhere on the page.",
+        "fix": "Add 'no card', 'free forever', 'cancel anytime' or a refund line directly under the CTA."
+      },
+      {
+        "id": "title-length",
+        "severity": "low",
+        "title": "Title length is off",
+        "evidence": "Title is 4 characters: \"Home\".",
+        "fix": "Keep the title between 30 and 65 characters so it is not truncated in search results."
+      },
+      {
+        "id": "lang-missing",
+        "severity": "low",
+        "title": "No language attribute",
+        "evidence": "The <html> element has no lang attribute.",
+        "fix": "Set lang=\"en\" (or the correct locale) on the <html> element."
+      },
+      {
+        "id": "social-meta-missing",
+        "severity": "low",
+        "title": "No canonical or social metadata",
+        "evidence": "canonical: false, og tags: 0.",
+        "fix": "Add rel=canonical and OG/Twitter tags so shares and duplicates resolve correctly."
+      }
+    ],
+    "skipped": 0,
+    "reprompt": {
+      "status": "retry",
+      "summary": "The page is at grade F (51/100) with 5 critical or high findings. Fix the top 5, redeploy, then verify.",
+      "focus": [
+        {
+          "finding_id": "h1-missing",
+          "title": "No H1",
+          "severity": "critical",
+          "fix": "Add one H1 that states the page's single promise, and nothing else.",
+          "acceptance": "\"No H1\" no longer appears when the deployed page is audited again."
+        },
+        {
+          "finding_id": "viewport-missing",
+          "title": "Not mobile-ready",
+          "severity": "critical",
+          "fix": "Add <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">.",
+          "acceptance": "No horizontal scroll at 375px, tap targets are at least 44px, and \"Not mobile-ready\" no longer appears in a fresh audit."
+        },
+        {
+          "finding_id": "cta-missing",
+          "title": "No identifiable call to action",
+          "severity": "critical",
+          "fix": "Add one primary CTA with an outcome-led label, repeated in the hero and at the end.",
+          "acceptance": "The primary call to action is visible without scrolling at 375px and 1440px, and \"No identifiable call to action\" no longer appears in a fresh audit."
+        },
+        {
+          "finding_id": "trust-none",
+          "title": "No trust signals",
+          "severity": "critical",
+          "fix": "Add one concrete proof element: customer logos, a number, a named testimonial, or a security badge.",
+          "acceptance": "Every proof element uses only facts the user supplied, and \"No trust signals\" no longer appears in a fresh audit."
+        },
+        {
+          "finding_id": "form-missing",
+          "title": "No conversion form",
+          "severity": "high",
+          "fix": "Add an inline email capture or signup form above the fold; one field is enough to start.",
+          "acceptance": "The primary call to action is visible without scrolling at 375px and 1440px, and \"No conversion form\" no longer appears in a fresh audit."
+        }
+      ],
+      "stop_rule": "Make at most 3 fix-and-verify rounds. If a round does not resolve at least one listed finding, or this is round 3, stop editing and report to the user instead."
+    }
+  },
+  "after": {
+    "label": "After two fix rounds",
+    "caption": "One promise in an H1, a sign-up form with one field, a button that names the action, and what it does, who it is for and where to ask.",
+    "html": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Northwind: send the invoice the moment the job is done</title>\n<meta name=\"description\" content=\"Northwind drafts the invoice when you finish a job. Check it on your phone, send it before you leave and see who still owes you.\">\n<meta property=\"og:title\" content=\"Send the invoice the moment the job is done\">\n<meta property=\"og:description\" content=\"Northwind drafts the invoice when you finish a job. You check it and send it.\">\n<style>\n*{box-sizing:border-box}\nbody{margin:0;font:17px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;color:#1c1917;background:#fff}\n.wrap{max-width:620px;margin:0 auto;padding:20px 24px 40px}\nnav{display:flex;justify-content:space-between;align-items:center;font-size:15px}\nnav a{color:#44403c;text-decoration:none}\n.brand{font-weight:700;color:#1c1917}\nh1,.big{font-size:32px;line-height:1.15;font-weight:700;margin:34px 0 12px}\nh2{font-size:20px;line-height:1.3;margin:26px 0 6px}\np{margin:0 0 12px}\n.lead{font-size:18px;color:#44403c}\nform{margin:20px 0 24px}\nlabel{display:block;font-size:14px;font-weight:600;margin-bottom:6px}\n.row{display:flex;gap:8px}\ninput{flex:1;min-width:0;font:inherit;padding:10px 12px;border:1px solid #a8a29e;border-radius:8px}\nbutton,.button{display:inline-block;font:inherit;font-weight:600;color:#fff;background:#1d4ed8;border:0;border-radius:8px;padding:10px 18px;text-decoration:none}\na{color:#1d4ed8}\nfooter{display:flex;gap:16px;margin-top:40px;padding-top:16px;border-top:1px solid #e7e5e4;font-size:14px;color:#57534e}\nfooter a{color:#57534e}\n</style>\n</head>\n<body>\n<div class=\"wrap\">\n<header><nav><a class=\"brand\" href=\"/\">Northwind</a> <a href=\"/signup\">Create account</a></nav></header>\n<main>\n<h1>Send the invoice the moment the job is done</h1>\n<p class=\"lead\">Northwind drafts the invoice when you finish a job. Check it, send it and get back to work.</p>\n<form action=\"/signup\" method=\"post\">\n<label for=\"email\">Work email</label>\n<div class=\"row\"><input id=\"email\" name=\"email\" type=\"email\" autocomplete=\"email\" required> <button type=\"submit\">Create account</button></div>\n</form>\n<p>Free for your first three invoices. No card needed.</p>\n<h2>How it works</h2>\n<p>Mark the job as done on your phone. Northwind fills in the customer, the hours and the materials you logged, and adds the tax for your country. You read it once, change what you like and press send. Your customer gets a link they can pay from.</p>\n<h2>Who it is for</h2>\n<p>Plumbers, electricians, gardeners and anyone else who finishes the work first and does the paperwork at night. If you send fewer than five invoices a year, a template will do.</p>\n<h2>When a customer pays late</h2>\n<p>Northwind shows what is overdue and drafts a polite reminder. Nothing goes out until you press send.</p>\n<p><a class=\"button\" href=\"/signup\">Create account</a></p>\n</main>\n<footer><a href=\"/privacy\">Privacy policy</a> <a href=\"/terms\">Terms of service</a> <a href=\"/contact\">Contact us</a></footer>\n</div>\n</body>\n</html>",
+    "grade": "A",
+    "scores": {
+      "overall": 94,
+      "hierarchy": 100,
+      "cta": 100,
+      "trust": 71,
+      "clarity": 100,
+      "mobile": 100,
+      "speed": 100
+    },
+    "findings": [
+      {
+        "id": "social-proof-missing",
+        "severity": "medium",
+        "title": "No quantifiable proof",
+        "evidence": "No 'X customers/users/teams' style proof found.",
+        "fix": "State one real number with units and a date: '12,400 pages audited in November'."
+      },
+      {
+        "id": "testimonials-missing",
+        "severity": "medium",
+        "title": "No customer voice",
+        "evidence": "No testimonial, review or 'trusted by' section detected.",
+        "fix": "Add one testimonial with a full name, role, company and a specific result."
+      }
+    ],
+    "skipped": 0,
+    "reprompt": {
+      "status": "done",
+      "summary": "The page passes: grade A (94/100) with no critical or high findings.",
+      "focus": [
+        {
+          "finding_id": "social-proof-missing",
+          "title": "No quantifiable proof",
+          "severity": "medium",
+          "fix": "State one real number with units and a date: '12,400 pages audited in November'.",
+          "acceptance": "Every proof element uses only facts the user supplied, and \"No quantifiable proof\" no longer appears in a fresh audit."
+        },
+        {
+          "finding_id": "testimonials-missing",
+          "title": "No customer voice",
+          "severity": "medium",
+          "fix": "Add one testimonial with a full name, role, company and a specific result.",
+          "acceptance": "Every proof element uses only facts the user supplied, and \"No customer voice\" no longer appears in a fresh audit."
+        }
+      ],
+      "stop_rule": "Done. Optional polish only; do not start another audit loop for it."
+    }
+  },
+  "verify": {
+    "verdict": "improved",
+    "resolved": [
+      "h1-missing",
+      "viewport-missing",
+      "cta-missing",
+      "trust-none",
+      "form-missing",
+      "thin-content",
+      "contact-missing",
+      "meta-description",
+      "risk-reducer-missing",
+      "title-length",
+      "lang-missing",
+      "social-meta-missing"
+    ],
+    "persisting": [
+      "social-proof-missing",
+      "testimonials-missing"
+    ],
+    "introduced": []
+  },
+  "notes": {
+    "trust-none": "policy links added, no customer proof yet"
+  },
+  "next_prompt": "## Ship it\n\nThe page passes: grade A (94/100) with no critical or high findings. Two optional polish items are listed; apply them only if they are quick.\n\n### Fix these, in order\n1. **No quantifiable proof** (medium, `social-proof-missing`)\n   - Fix: State one real number with units and a date: '12,400 pages audited in November'.\n   - Done when: Every proof element uses only facts the user supplied, and \"No quantifiable proof\" no longer appears in a fresh audit.\n2. **No customer voice** (medium, `testimonials-missing`)\n   - Fix: Add one testimonial with a full name, role, company and a specific result.\n   - Done when: Every proof element uses only facts the user supplied, and \"No customer voice\" no longer appears in a fresh audit.\n\n### Then\n1. Tell the user the page is ready and summarise the scores.\n\n### Rules\n- Fix the findings in the order listed, one at a time; do not redesign sections that are not listed.\n- Do not invent testimonials, customer logos, metrics or awards. If a fix needs proof the user has not supplied, leave a clearly marked TODO and ask.\n- Keep the existing brand tokens (fonts, colours, spacing) unless a finding names them.\n- Do not run another audit loop for optional polish."
+}

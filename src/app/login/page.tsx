@@ -1,35 +1,134 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
 import { LoginForm } from "@/components/login-form";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
 import { safeNextPath } from "@/lib/auth/next-path";
+import { PASSWORD_MIN_LENGTH } from "@/lib/auth/password";
 import { getSessionUser } from "@/lib/auth/server";
-import { authMode } from "@/lib/env";
-import { PLANS } from "@/lib/plans";
+import { SESSION_MAX_AGE_SECONDS } from "@/lib/auth/session";
+import { authMode, sessionSecret, stripeReadiness } from "@/lib/env";
+import { formatUsd } from "@/lib/format";
+import { parseAuthorize } from "@/lib/oauth";
+import { isPlan, PLANS } from "@/lib/plans";
 import { metadataFor, PAGE_SEO } from "@/lib/seo";
 import { supportEmail } from "@/lib/support";
+import type { Plan } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = metadataFor(PAGE_SEO.login);
 
-/** What happens between signing in and the first managed task. A sequence, so it is numbered. */
-const NEXT_STEPS = [
-  {
-    title: "Connect your client",
-    body: "Claude Code, Grok Build (the app that was Cursor until 30 November 2026), Codex or any MCP client. Claude, Claude Code and the Codex CLI support sign-in without a key.",
-  },
-  {
-    title: "Paste the first prompt",
-    body: "Ask your agent to call start, answer a simple question and call finish with what it checked.",
-  },
-  {
-    title: "Watch the first run arrive",
-    body: "Check your dashboard for the start and the result reported by your agent.",
-  },
-];
+/** Keeps a line of small text under 80 characters. */
+const MEASURE = "max-w-[54ch]";
+
+const count = (value: number) => value.toLocaleString("en-US");
+
+/** Why the visitor is here, read from where sign-in sends them afterwards. */
+type Flow =
+  | { kind: "dashboard" }
+  | { kind: "app"; name: string | null }
+  | { kind: "plan"; plan: Exclude<Plan, "free"> }
+  | { kind: "page" };
+
+function flowFor(next: string): Flow {
+  let url: URL;
+  try {
+    url = new URL(next, "http://tact.invalid");
+  } catch {
+    return { kind: "page" };
+  }
+  if (url.pathname === "/dashboard") return { kind: "dashboard" };
+  if (url.pathname === "/oauth/authorize") {
+    try {
+      return { kind: "app", name: parseAuthorize(url.searchParams, sessionSecret()).client.name };
+    } catch {
+      // The approval page explains what is wrong with the request; here it is only "an app".
+      return { kind: "app", name: null };
+    }
+  }
+  if (url.pathname === "/pricing") {
+    const asked = url.searchParams.get("buy") ?? url.searchParams.get("plan");
+    if (isPlan(asked) && asked !== "free") return { kind: "plan", plan: asked };
+  }
+  return { kind: "page" };
+}
+
+type Mode = ReturnType<typeof authMode>;
+
+const SIGN_IN_STEP: Record<Mode, string> = {
+  supabase: "Your email, then the one-time code we send to it.",
+  access: "Your email, then the access code you were given.",
+  password: "Your email first, then a password.",
+  dev: "Your email is enough on this local copy.",
+  unconfigured: "Sign-in is switched off on this copy.",
+};
+
+interface Step {
+  title: string;
+  body: ReactNode;
+}
+
+/** What follows this page, in order. The first step is the one the visitor is on. */
+function stepsFor(flow: Flow, mode: Mode, billingEnabled: boolean, creating: boolean): Step[] {
+  const signIn: Step = { title: creating ? "Create your account" : "Sign in", body: SIGN_IN_STEP[mode] };
+  if (flow.kind === "app") {
+    return [
+      signIn,
+      {
+        title: "Decide what the app may do",
+        body: "The next page lists what it can and cannot do with your account. Nothing is shared until you press Allow access.",
+      },
+      {
+        title: "Go back to the app",
+        body: "Tact returns you to it whichever you choose. You can disconnect it later under Connected apps on your dashboard.",
+      },
+    ];
+  }
+  if (flow.kind === "plan") {
+    const plan = PLANS[flow.plan];
+    if (!billingEnabled) {
+      return [
+        signIn,
+        {
+          title: "Go back to pricing",
+          body: `${plan.name} is not open yet, so nothing is charged. You can join the waitlist there.`,
+        },
+      ];
+    }
+    return [
+      signIn,
+      {
+        title: "Pay on Stripe's checkout page",
+        body: `${plan.name} is ${formatUsd(plan.priceMonthly)} a month for ${count(plan.callsPerMonth)} calls. Nothing is charged before you confirm there. If you already pay for a plan, it switches at once instead and Stripe prorates the difference.`,
+      },
+      {
+        title: "Land on your dashboard",
+        body: "Stripe sends you back to it. Your plan and the calls you have left are shown there.",
+      },
+    ];
+  }
+  if (flow.kind === "page") {
+    return [signIn, { title: "Go back to where you were", body: "Tact returns you to the page that asked you to sign in." }];
+  }
+  return [
+    signIn,
+    {
+      title: "Connect your client",
+      body: "Claude Code, Cursor (Grok Build), Codex or any MCP client. Claude, Claude Code and the Codex CLI connect by signing in, with no key to copy.",
+    },
+    {
+      title: "Paste the first prompt",
+      body: "It works as pasted. Your agent reports what it has installed, asks you for one thing it should always or never do, and saves that with Tact.",
+    },
+    {
+      title: "Watch the first run arrive",
+      body: "Your dashboard shows the start and the result your agent reported.",
+    },
+  ];
+}
 
 export default async function LoginPage({
   searchParams,
@@ -43,82 +142,160 @@ export default async function LoginPage({
   if (user) redirect(next);
 
   const mode = authMode();
+  // Only a password account is made by a separate choice; elsewhere the first sign-in makes it.
+  const creating = mode === "password" && params.mode === "signup";
+  const flow = flowFor(next);
+  const billingEnabled = stripeReadiness().ready;
+  const steps = stepsFor(flow, mode, billingEnabled, creating);
+  const freeCalls = count(PLANS.free.callsPerMonth);
+  const sessionDays = Math.round(SESSION_MAX_AGE_SECONDS / 86_400);
+  const newAccount = `No account yet? This form makes a free one: ${freeCalls} calls a month, no card.`;
 
   return (
     <>
       <SiteNav variant="minimal" />
-      {/* Three blocks: the pitch, the form, what happens next. On a phone the
-          form comes second, so signing in never sits below a screen of text; on
-          a wide screen it takes the right column beside the other two. */}
+      {/* Three blocks: why you are here, the form, what happens next. On a phone
+          the form comes second, so signing in never sits below a screen of text;
+          on a wide screen it takes the right column beside the other two. */}
       <main
         id="main-content"
         tabIndex={-1}
-        className="container-page grid min-h-[calc(100vh-5rem)] gap-x-12 gap-y-10 py-10 sm:py-14 lg:grid-cols-2 lg:content-center"
+        className="container-page grid min-h-[calc(100dvh-var(--nav-h,4rem))] content-start gap-x-16 gap-y-8 py-10 sm:py-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:gap-y-10 lg:py-20"
       >
-        <div className="max-w-lg lg:col-start-1 lg:row-start-1">
-          <h1 className="font-heading text-4xl tracking-tight sm:text-5xl">
-            Connect your agent to Tact
-          </h1>
-          <p className="mt-5 text-muted">
-            Tact is one MCP server that manages your AI agent: your rules, skills, plugins and connectors on every
-            task, a plan with checks, and the lessons from last time.
+        <div className="max-w-xl lg:col-start-1 lg:row-start-1">
+          <h1 className="font-heading text-4xl tracking-tight sm:text-5xl">Connect your agent to Tact</h1>
+          <p className={`mt-4 leading-relaxed text-muted ${MEASURE}`}>
+            {flow.kind === "app" ? (
+              <>
+                {flow.name ? (
+                  <>
+                    An app named <bdi className="break-words text-ink">{flow.name}</bdi> asked to use your Tact account.
+                  </>
+                ) : (
+                  "An app asked to use your Tact account."
+                )}{" "}
+                Sign in, then decide on the next page. Nothing is shared before that.
+              </>
+            ) : flow.kind === "plan" ? (
+              billingEnabled ? (
+                <>
+                  Sign in to start {PLANS[flow.plan].name}, {formatUsd(PLANS[flow.plan].priceMonthly)} a month. You pay
+                  on Stripe&apos;s checkout page, after this step.
+                </>
+              ) : (
+                <>Sign in to go back to pricing. {PLANS[flow.plan].name} is not open yet, so nothing is charged.</>
+              )
+            ) : flow.kind === "page" ? (
+              "Sign in to go back to where you were."
+            ) : (
+              <>
+                {creating ? "Create an account" : "Sign in"} to reach your dashboard, where your agent gets connected. A free account has {freeCalls} calls a
+                month and needs no card.
+              </>
+            )}
           </p>
-          <p className="mt-3 text-sm text-muted">
-            Free: {PLANS.free.callsPerMonth.toLocaleString("en-US")} calls a month. No card.
-          </p>
+          {flow.kind === "dashboard" ? null : <p className={`mt-2 text-sm leading-relaxed text-muted ${MEASURE}`}>{newAccount}</p>}
         </div>
 
-        <div className="w-full max-w-md justify-self-start lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center lg:justify-self-end">
+        <div className="w-full max-w-md lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:justify-self-end">
           <div className="card p-6 sm:p-8">
             <h2 className="font-heading text-xl tracking-tight">{mode === "password" ? "Create an account or sign in" : "Sign in"}</h2>
-            <p className="mt-1 text-sm text-muted">
+            <p className="mt-1 text-sm leading-relaxed text-muted">
               {mode === "supabase"
-                ? "We email a one-time code. No password."
+                ? "We email you a one-time code. There is no password, and a first sign-in creates your account."
                 : mode === "access"
-                  ? "Private preview: enter your email and the access code."
+                  ? "Private preview: enter your email, then the access code you were given."
                   : mode === "password"
-                    ? "Choose how to continue. We check your email before asking for a password."
-                  : mode === "dev"
-                    ? "Local development: email only, no verification."
-                    : "Configure Supabase to enable sign-in."}
+                    ? "Choose one and enter your email. The password comes next."
+                    : mode === "dev"
+                      ? "Local development: email only, no verification."
+                      : "Configure Supabase to enable sign-in."}
             </p>
             <div className="mt-6">
-              <LoginForm signup={params.mode === "signup"} mode={mode} next={next} supportEmail={supportEmail()} />
+              <LoginForm
+                signup={params.mode === "signup"}
+                mode={mode}
+                next={next}
+                supportEmail={supportEmail()}
+                passwordMinLength={PASSWORD_MIN_LENGTH}
+              />
             </div>
-            <p className="mt-6 border-t border-line/30 pt-4 text-xs leading-relaxed text-muted">
-              By continuing you agree to use Tact within the plan limits. Limits are enforced per account and
-              returned inside tool responses so your agent can explain them. See{" "}
-              <Link href="/docs#limits" className="text-ink link-underline">
-                limits
-              </Link>
-              .
-            </p>
+            <div className="mt-6 border-t border-line/30 pt-4 text-[13px] leading-relaxed text-muted">
+              <p>By continuing you agree to use Tact within your plan&apos;s limits.</p>
+              {/* Each link is its own 40px row or cell: links stacked inside a sentence overlap under a thumb. */}
+              <ul role="list" className="flex flex-wrap gap-x-5">
+                {[
+                  ["/docs#limits", "Plan limits"],
+                  ["/terms", "Terms of service"],
+                  ["/privacy", "Privacy policy"],
+                ].map(([href, label]) => (
+                  <li key={href}>
+                    <Link href={href} className="inline-flex min-h-10 items-center text-ink link-underline">
+                      {label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         </div>
 
-        <div className="max-w-lg lg:col-start-1 lg:row-start-2">
-          <h2 className="border-t border-line/30 pt-6 font-body text-sm font-medium text-ink">
-            After you sign in
-          </h2>
-          <ol role="list" className="mt-4 space-y-4 text-sm leading-relaxed">
-            {NEXT_STEPS.map((step, index) => (
-              <li key={step.title} className="flex gap-4">
-                <span className="w-4 shrink-0 font-mono text-xs leading-6 tabular-nums text-accent" aria-hidden="true">
+        <div className="max-w-xl lg:col-start-1 lg:row-start-2">
+          <h2 className="border-t border-line/30 pt-6 font-body text-sm font-medium text-ink">What happens next</h2>
+          {/* A sequence, so it is numbered. The first step is this page. */}
+          <ol role="list" className="mt-4 text-sm leading-relaxed">
+            {steps.map((step, index) => (
+              <li
+                key={step.title}
+                aria-current={index === 0 ? "step" : undefined}
+                className="relative flex gap-4 pb-5 last:pb-0"
+              >
+                {index < steps.length - 1 ? (
+                  <span aria-hidden="true" className="absolute bottom-0 left-[11px] top-7 w-px bg-line/40" />
+                ) : null}
+                <span
+                  aria-hidden="true"
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs tabular-nums ${
+                    index === 0 ? "border-accent bg-accent text-accent-ink" : "border-line/60 text-muted"
+                  }`}
+                >
                   {index + 1}
                 </span>
-                <p className="text-muted">
-                  <span className="font-medium text-ink">{step.title}.</span> {step.body}
+                <p className={`text-muted ${MEASURE}`}>
+                  <span className="font-medium text-ink">{step.title}.</span>{" "}
+                  {index === 0 ? <span className="text-ink">You are here. </span> : null}
+                  {step.body}
                 </p>
               </li>
             ))}
           </ol>
 
-          <p className="mt-8 text-xs leading-relaxed text-muted">
-            Lost an API key? Sign in with the same email and rotate it from the dashboard. The old key is revoked at
-            once.
-          </p>
+          <dl className="mt-8 grid gap-y-4 border-t border-line/30 pt-6 text-sm leading-relaxed">
+            {flow.kind === "dashboard" ? null : (
+              <div>
+                <dt className="font-medium text-ink">What Tact is</dt>
+                <dd className={`text-muted ${MEASURE}`}>
+                  It hands your AI agent your rules, your skills and a checked plan before each task, and records how
+                  the task went so the next one goes better.
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt className="font-medium text-ink">What Tact keeps</dt>
+              <dd className={`text-muted ${MEASURE}`}>
+                Your email address and your plan
+                {mode === "password" ? ", and your password as a one-way digest, never as text" : ""}. One cookie keeps
+                you signed in on this browser for {sessionDays} days.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-medium text-ink">Lost an API key?</dt>
+              <dd className={`text-muted ${MEASURE}`}>
+                Sign in with the same email and rotate it from the dashboard. The old key is revoked at once.
+              </dd>
+            </div>
+          </dl>
         </div>
-
       </main>
       <SiteFooter />
     </>

@@ -1,11 +1,21 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { LeadForm } from "../src/components/lead-form";
+import { PricingCards } from "../src/components/pricing-cards";
 import { loadAccount } from "../src/lib/account";
 import { trialFor } from "../src/lib/billing/trial";
-import { PLANS, forSale, upgradeMessage, upgradeOptions } from "../src/lib/plans";
+import { PLANS, forSale, plansShown, trialSentence, upgradeMessage, upgradeOptions } from "../src/lib/plans";
 import { LocalStore } from "../src/lib/store/local";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => {}, refresh: () => {} }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/pricing",
+}));
 
 const at = (day: string) => new Date(`2027-${day}T12:00:00.000Z`);
 const joined = (day: string) => ({ created_at: at(day).toISOString() });
@@ -56,6 +66,23 @@ describe("the trial once it is on", () => {
     const store = new LocalStore(await mkdtemp(join(tmpdir(), "tact-trial-")));
     const account = await loadAccount(store, await store.upsertUser({ email: "new@mail.dev" }));
     expect(account).toMatchObject({ plan: "pro", trial: { active: true, days_left: 14 } });
+  });
+
+  it("changes the pricing page only while it is on", () => {
+    const text = () => renderToStaticMarkup(createElement(PricingCards, { billingEnabled: true })).replace(/<[^>]+>/g, " ");
+    expect(text()).toContain("$7");
+    expect(trialSentence()).toBeNull();
+    live();
+    expect(text()).not.toContain("$7");
+    for (const said of ["$19", "14 days of everything", "2,000 calls a month and 300 memories", "never a bill"]) expect(text()).toContain(said);
+    expect(plansShown("pro")).toEqual(["free", "pro", "builder"]);
+  });
+
+  it("offers only the plans on sale on the waitlist", () => {
+    const form = (plans?: ("pro" | "builder")[]) => renderToStaticMarkup(createElement(LeadForm, { mode: "waitlist", source: "pricing", defaultPlan: "pro", plans }));
+    expect(form()).toContain("Pro, $7 a month");
+    expect(form(["builder"])).not.toContain("$7");
+    expect(form(["builder"])).toContain("Builder, $19 a month");
   });
 
   it("runs at a cap no one person reaches by hand", () => expect(PLANS.pro.callsPerMonth).toBe(2000));

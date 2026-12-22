@@ -37,7 +37,7 @@ test("a new account goes from connecting a client to its first run without a rel
   await expect(page.getByRole("button", { name: "Copy prompt" }).first()).toBeVisible();
 
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.locator("summary").filter({ hasText: "API key for Grok Build, Freebuff, Codex and raw requests" }).click();
+  await page.locator("summary").filter({ hasText: "API key for Cursor (Grok Build), Freebuff, Codex and raw requests" }).click();
   await expect(page.getByText("No active key yet.")).toBeVisible();
   await page.getByRole("button", { name: "Create API key" }).click();
   // Wait for the key itself: reading the text of a node that is not there yet would return nothing.
@@ -66,7 +66,7 @@ test("a new account goes from connecting a client to its first run without a rel
   await expect(keyless).toContainText("/mcp");
   await expect(keyless).not.toContainText("/api/mcp");
   await expect(keyless).not.toContainText(key);
-  await page.getByRole("tab", { name: "Grok Build" }).click();
+  await page.getByRole("tab", { name: "Cursor (Grok Build)" }).click();
   const config = page.locator("pre").filter({ hasText: "mcpServers" });
   await expect(config).toContainText(key);
   await expect(config).toContainText("/mcp");
@@ -194,7 +194,11 @@ test("GitHub connection is protected and stays disabled without provider setup",
   await expect(page).toHaveURL(/\/login\?next=/);
   await signIn(page, `connections-${Date.now()}@example.com`);
   await page.setViewportSize({ width: 820, height: 1180 });
-  await page.getByRole("link", { name: /GitHub branch check/ }).click();
+  // Nothing to set up without a provider, so the dashboard does not offer it.
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { name: "Connected apps" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /GitHub branch check/ })).toHaveCount(0);
+  await page.goto("/dashboard/connections");
   await expect(page.getByRole("heading", { name: "Connections", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "GitHub · Public branch" }).click();
   await expect(page.getByText("Who can use it")).toBeVisible();
@@ -275,7 +279,7 @@ test("the QA preview drops stale checks and resets the disposable fixture", asyn
 test("Studio owner approves and revokes a project brief between fresh MCP requests", async ({ page, request }) => {
   await page.setViewportSize({ width: 820, height: 1180 });
   await signIn(page, `brief-${Date.now()}@example.com`);
-  await page.locator("summary").filter({ hasText: "API key for Grok Build" }).click();
+  await page.locator("summary").filter({ hasText: "API key for Cursor (Grok Build)" }).click();
   await page.getByRole("button", { name: "Create API key" }).click();
   const output = page.locator("p.break-all").first();
   await expect(output).toHaveText(/^tct_live_[A-Za-z0-9_-]+$/);
@@ -380,7 +384,7 @@ test("Codex selection survives same-site signup and signed-in setup without crea
   await expect(page).toHaveURL(ORIGIN + target);
   await expect(codex).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("Waiting for your agent's first start call…")).toBeVisible();
-  await page.locator("summary").filter({ hasText: "API key for Grok Build" }).click();
+  await page.locator("summary").filter({ hasText: "API key for Cursor (Grok Build)" }).click();
   await expect(page.getByText("No active key yet.")).toBeVisible();
 
   await page.goto("/dashboard?client=unknown");

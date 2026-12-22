@@ -8,6 +8,7 @@ import { PromptComposer } from "@/components/prompt-composer";
 import { RepromptPlayground } from "@/components/reprompt-playground";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
+import { MAX_JOBS } from "@/lib/agent/dictation";
 import { appUrl } from "@/lib/env";
 import { describePrompt, PROMPTS } from "@/lib/prompts/library";
 import { DEFAULT_MAX_ATTEMPTS } from "@/lib/prompts/reprompt";
@@ -75,17 +76,23 @@ curl ${base}/api/v1/reprompt \\
               <p className="mt-4 text-lg leading-relaxed text-muted">
                 Type or dictate a request, then paste the answer back to catch missed limits and get a follow-up prompt. Free, with no sign-in.
               </p>
+              {/* The list's limit is read from the reader, so this line cannot drift from what it does. */}
+              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">
+                Put each ask in its own sentence and a long message comes back as a numbered job list, in the order you
+                said them, with your limits kept apart. The list holds up to {MAX_JOBS} jobs and counts any asks said after
+                that. Read it against what you meant before you copy the prompt.
+              </p>
             </div>
             <PromptOptimizer />
-            <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3 text-sm text-accent">
-              <a href="/redesign" className="link-underline">Compare three website designs</a>
-              <a href="/prompt-optimizer.mp4" className="link-underline">Watch the demo</a>
-              <Link href="/blog/rough-prompt-to-regression-test" className="link-underline">See a worked example</Link>
-              <Link href="/docs" className="link-underline">Connect Tact to your agent</Link>
+            <div className="mt-5 flex flex-wrap gap-x-6 text-sm text-accent">
+              <a href="/redesign" className="link-underline inline-flex min-h-10 items-center">Compare three website designs</a>
+              <a href="/prompt-optimizer.mp4" className="link-underline inline-flex min-h-10 items-center">Watch the demo</a>
+              <Link href="/blog/rough-prompt-to-regression-test" className="link-underline inline-flex min-h-10 items-center">See a worked example</Link>
+              <Link href="/docs" className="link-underline inline-flex min-h-10 items-center">Connect Tact to your agent</Link>
             </div>
             <ol className="mt-10 grid max-w-4xl gap-4 sm:grid-cols-3">
               {[
-                ["1. Optimize", "Enter a request and review the limits Tact kept. Copy the prompt into your AI chat."],
+                ["1. Optimize", "Enter a request and review the asks and limits Tact kept. Copy the prompt into your AI chat."],
                 ["2. Check the answer", "Paste the reply under Check answer. Look for missed limits and add feedback about meaning or accuracy."],
                 ["3. Compare revisions", "Send the follow-up in the same chat. Choose Check a revision to see which issues the new answer fixed."],
               ].map(([title, body]) => (

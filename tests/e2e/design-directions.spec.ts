@@ -51,10 +51,19 @@ test("a mobile user can compare and choose a layout without horizontal scrolling
   const view = page.locator("#directions");
   await view.getByRole("button", { name: "Coffee", exact: true }).click();
   const tabs = view.getByRole("group", { name: "Preview a layout" });
+  // The three layouts sit in one row that is swiped. A tab brings its layout fully into the row's
+  // visible width and is marked as the one on show; the other two stay out of the way to its sides.
+  const onShow = () => view.getByRole("button", { name: /^Choose / }).evaluateAll(cards => cards.filter(card => {
+    const row = card.parentElement!.getBoundingClientRect();
+    const box = card.getBoundingClientRect();
+    return box.left >= row.left - 1 && box.right <= row.right + 1;
+  }).map(card => card.getAttribute("aria-label")));
   for (const name of ["Index", "Editorial", "Cinema"]) {
     await tabs.getByRole("button", { name }).click();
     await expect(view.getByRole("button", { name: "Choose " + name })).toBeVisible();
-    await expect(view.getByRole("button", { name: /^Choose / })).toHaveCount(1);
+    await expect(view.getByRole("button", { name: /^Choose / })).toHaveCount(3);
+    await expect.poll(onShow).toEqual(["Choose " + name]);
+    await expect(tabs.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
   }
   await view.getByRole("button", { name: "Choose Cinema" }).click();

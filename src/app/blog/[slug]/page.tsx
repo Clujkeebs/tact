@@ -86,7 +86,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                   <p className="font-heading text-lg tracking-tight">Run the examples yourself.</p>
                   <p className="mt-1 text-sm text-muted">50 free calls, every tool, REST and MCP.</p>
                 </div>
-                <Link href="/login?next=/dashboard" className="btn-primary shrink-0">
+                <Link href="/login?mode=signup&next=/dashboard" className="btn-primary shrink-0">
                   Get an API key
                 </Link>
               </div>

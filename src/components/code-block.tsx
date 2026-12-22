@@ -1,5 +1,9 @@
 import { CopyButton } from "./copy-button";
 
+/**
+ * Code with a title row and a copy button. The frame, title row and code area
+ * are the code-frame classes in globals.css, so a hand-built block can match.
+ */
 export function CodeBlock({
   code,
   title,
@@ -12,14 +16,12 @@ export function CodeBlock({
   className?: string;
 }) {
   return (
-    <div className={`min-w-0 overflow-hidden rounded-card border border-line/40 bg-background/60 ${className}`}>
-      <div className="flex items-center justify-between gap-3 border-b border-line/30 py-1.5 pl-4 pr-1.5">
-        <span className="min-w-0 text-[13px] font-medium leading-snug text-muted">
-          {title ?? language ?? "Code"}
-        </span>
+    <div className={`code-frame min-w-0 ${className}`}>
+      <div className="code-frame-head">
+        <span className="code-frame-title">{title ?? language ?? "Code"}</span>
         <CopyButton value={code} />
       </div>
-      <pre tabIndex={0} className="max-h-[520px] overflow-auto p-4 font-mono text-[12px] leading-relaxed text-ink/85">
+      <pre tabIndex={0} className="code-frame-body max-h-[520px]">
         <code>{code}</code>
       </pre>
     </div>

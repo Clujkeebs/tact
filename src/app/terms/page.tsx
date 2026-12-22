@@ -4,7 +4,7 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { JsonLd } from "@/components/json-ld";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
-import { PLANS } from "@/lib/plans";
+import { PLANS, TRIAL_DAYS, TRIAL_PLAN, trialIsLive } from "@/lib/plans";
 import { breadcrumbSchema, breadcrumbs, metadataFor, PAGE_SEO } from "@/lib/seo";
 import { supportEmail } from "@/lib/support";
 
@@ -84,7 +84,10 @@ export default function TermsPage() {
 
             <h2>3. Plans, billing and renewal</h2>
             <p>
-              The free plan includes {free.callsPerMonth} calls a month and needs no card. {pro.name} is $
+              The free plan includes {free.callsPerMonth} calls a month and needs no card.{" "}
+              {trialIsLive()
+                ? `Accounts without a paid plan first have ${TRIAL_DAYS} days with every tool and up to ${PLANS[TRIAL_PLAN].callsPerMonth.toLocaleString("en-US")} calls a month. The trial needs no card and never turns into a charge. ${pro.name}, for accounts that already have it, is $`
+                : `${pro.name} is $`}
               {pro.priceMonthly}/month for {pro.callsPerMonth.toLocaleString("en-US")} calls. {builder.name} is $
               {builder.priceMonthly}/month for {builder.callsPerMonth.toLocaleString("en-US")} calls. Every plan
               includes every tool over both REST and MCP.
