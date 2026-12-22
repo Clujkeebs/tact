@@ -4,8 +4,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
-import { ReferenceStudy } from "@/components/reference-study";
-import { ReferenceSketch } from "@/components/reference-sketch";
 import { ReferenceWorkbench } from "@/components/reference-workbench";
 import { notice, creator, analysisUrl } from "@/lib/reference-credit";
 import { sites } from "@/lib/design-references";
@@ -35,7 +33,6 @@ export default async function Detail(props: Props) {
       <div className="grid gap-8 lg:grid-cols-2">
         <div>
           {"reported" in site ? <aside className="card mb-5 space-y-4 p-6">
-            <ReferenceStudy site={site}/>
             <p className="eyebrow text-accent">Publisher study</p>
             <h2 className="text-h3">{site.screen}</h2>
             <p>Adapted and condensed from <a className="link-underline" href={creator} rel="noreferrer">OpenDesignMD</a> under the <a className="link-underline" href={notice} rel="noreferrer">MIT license</a>.</p>
@@ -43,10 +40,7 @@ export default async function Detail(props: Props) {
             <p className="text-sm">Publisher update · {site.evidence.updated}</p>
             <details className="text-sm"><summary className="cursor-pointer py-2">Reviewed file SHA-256</summary><code className="break-all">{site.evidence.sha256}</code></details>
             <p className="text-sm text-muted">{site.evidence.titleChecked ? "Automated selection of guide excerpts and colors. Only the original link and page title were checked on " + site.evidence.titleChecked + "." : "Tact reviewed the guide."} The current site, capture date and mobile behavior are unverified. No brand assets, fonts or screenshots are included.</p>
-          </aside> : study ? <div className="mb-5"><ActionStudy study={study}/></div> : <>
-          <div className="overflow-hidden rounded-card"><ReferenceSketch pattern={site.pattern}/></div>
-          <p className="my-3 text-sm text-muted">Original Tact schematic. No third-party assets included. No affiliation or reuse rights implied.</p>
-          </>}
+          </aside> : study ? <div className="mb-5"><ActionStudy study={study}/></div> : null}
           <a className="btn-ghost" href={site.source} rel="noreferrer" target="_blank">Open original site ↗</a>
           <h2 className="mt-6 font-medium">Suggested path to inspect</h2>
           <ol className="mt-3 flex flex-wrap gap-3 text-sm">{site.proposal.flow.map((item,i)=><li className="rounded-control bg-surface p-3" key={item}>{i+1} · {item}</li>)}</ol>

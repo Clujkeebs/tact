@@ -104,3 +104,19 @@ it("keeps indexed excerpts tied to a checked title and legible local study", () 
   const original = sites[0];
   expect(() => reviewSites([original, {...sites[1],canonical:"app-le.org",source:"https://app-le.org/"}])).toThrow(/Duplicate/);
 });
+
+it("curates both landing and shuffle from a stable, distinct product set", async () => {
+  const { featured, picks, landingOrder } = await import("../src/lib/reference-picks");
+  const { referenceOrder } = await import("../src/lib/reference-order");
+  expect(featured.map(s=>s.slug)).toEqual(picks);
+  expect(new Set(picks).size).toBe(picks.length);
+  expect(picks).toEqual(expect.arrayContaining(["ikea","railway","apple","teenage-engineering","github-docs","groq"]));
+  for (const seed of ["112233445","556677889","122334455"]) {
+    for (const list of [landingOrder(seed), referenceOrder(featured,seed)]) {
+      expect(new Set(list)).toEqual(new Set(featured));
+      expect(list.some(s=>/\.gov$|foundation|regulatory/i.test(s.canonical+" "+s.name) || s.canonical.endsWith(".gov"))).toBe(false);
+    }
+    expect(landingOrder(seed)).toEqual(landingOrder(seed));
+  }
+  expect(landingOrder("112233445")).not.toEqual(landingOrder("556677889"));
+});

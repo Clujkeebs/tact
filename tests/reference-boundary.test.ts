@@ -11,7 +11,7 @@ vi.mock("@/components/reference-study", () => ({ ReferenceStudy: () => null }));
 vi.mock("@/lib/design-references", () => ({
   directCount: 1000,
   sites: Array.from({length:1000}, (_,i) => ({
-    slug:"fixture-"+i, name:"Sample "+i, screen:"Test", industry:"Test",
+    source:"https://sample-"+i+".invalid/", slug:"fixture-"+i, name:"Sample "+i, screen:"Test", industry:"Test",
     canonical:"sample-"+i+".invalid", aliases:[], checked:"2026-01-01", observed:{}, proposal:{flow:[]},
   })),
 }));
@@ -22,7 +22,7 @@ it("includes the thousandth detail once and reaches it through deep shuffled pag
   expect(urls).toHaveLength(1000);
   expect(new Set(urls).size).toBe(1000);
   const page = async (n:number,seed="") => renderToStaticMarkup(await gallery({
-    searchParams:Promise.resolve({page:String(n),seed}),
+    searchParams:Promise.resolve({collection:"all",page:String(n),seed}),
   }));
   const links = (html:string) => [...html.matchAll(/href="(\/references\/fixture-\d+)"/g)].map(m=>m[1]);
   const last = await page(43);
