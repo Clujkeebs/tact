@@ -1,3 +1,5 @@
+import journeys from "../src/data/references/journeys.json";
+import intake from "../docs/reference-journeys.json";
 import services from "../src/data/references/services.json";
 import reviews from "../docs/reference-services.json";
 import visits from "../docs/reference-commerce.json";
@@ -17,6 +19,7 @@ import { sites } from "../src/lib/design-references";
 import { referenceOrder } from "../src/lib/reference-order";
 
 it.each([
+  { name:"journeys", receipts:intake, published:journeys },
   { name:"services", receipts:reviews, published:services },
   { name:"commerce", receipts:visits, published:commerce },
   { name:"navigation", receipts:evidence, published:navigation },
@@ -142,5 +145,25 @@ it("ties recovered service pages to prior holds and new two-width checks",()=>{
       expect(row.cachedStyleHashes?.length).toBeLessThanOrEqual(4);
       for (const digest of row.cachedStyleHashes ?? []) expect(digest).toMatch(/^[a-f0-9]{64}$/);
     }
+  }
+});
+
+it("accounts for the service redirect queue and rejects recycled sources",()=>{
+  const pending = reviews.filter(r=>r.review==="fresh" && [301,302,307,308].includes(r.status));
+  const handled = intake.filter(r=>r.review==="excluded" || r.review==="same-root");
+  expect(handled.map(r=>r.root).sort()).toEqual(pending.map(r=>r.root).sort());
+  const previous = new Set([...reviews,...visits,...evidence,...destinations,...regionalDecisions,...decisions].map(r=>r.root));
+  for (const row of intake) {
+    if (row.review==="fresh") expect(previous.has(row.root)).toBe(false);
+    if (row.review==="stylesheet") {
+      expect(row.sha256).toBeTruthy();
+      expect(reviews.some(r=>r.hold && r.root===row.root && r.sha256===row.sha256)).toBe(true);
+      if (row.slug) expect(row.cachedStyleHashes?.length).toBeGreaterThan(0);
+    }
+    if (row.review==="excluded") expect(row.hold).toBeTruthy();
+    if (!row.slug) continue;
+    expect(row.documentWidths).toEqual([1300,390]);
+    expect(row.cachedStyleHashes?.length).toBeLessThanOrEqual(4);
+    for (const digest of row.cachedStyleHashes ?? []) expect(digest).toMatch(/^[a-f0-9]{64}$/);
   }
 });

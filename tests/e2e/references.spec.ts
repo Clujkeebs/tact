@@ -210,6 +210,7 @@ for (const [slug,domain,action,tradeoff,source] of [
   ["chipotle","chipotle.com","Compare group options","who pays","https://www.chipotle.com/"],
   ["protolabs","protolabs.com","Compare quote routes","production quantity","https://www.protolabs.com/"],
   ["gregoryscoffee","gregoryscoffee.com","Compare cafe orders","overshadow catering","https://gregoryscoffee.com/"],
+  ["nordicmuseum","nordicmuseum.org","Plan museum admission","increasing text size","https://nordicmuseum.org/"],
 ]) {
   test("turn "+slug+" into a source-linked brief on a tablet", async ({page,context,baseURL}) => {
     await context.addCookies([{name:"tact_analytics_consent",value:"denied",url:baseURL!}]);
@@ -249,4 +250,30 @@ test("compare catering actions on a phone and a tablet without opening the provi
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   }
   expect(requests).toEqual([]);
+});
+
+test("the live catalog's final shuffled page agrees with sitemap membership", async ({page,context,baseURL,request}) => {
+  await context.addCookies([{name:"tact_analytics_consent",value:"denied",url:baseURL!}]);
+  await page.setViewportSize({width:820,height:1180});
+  const xml = await (await request.get("/sitemap.xml")).text();
+  const paths = [...xml.matchAll(/<loc>[^<]*(\/references\/[a-z0-9-]+)<\/loc>/g)].map(m=>m[1]);
+  expect(new Set(paths).size).toBe(paths.length);
+  const last = Math.ceil(paths.length / 24);
+  expect(last).toBeGreaterThan(1);
+  await page.goto("/references?seed=731324&page="+(last-1));
+  const cards = page.locator('main a[href^="/references/"]');
+  const links = () => cards.evaluateAll(els=>els.map(el=>el.getAttribute("href")!));
+  const previous = await links();
+  expect(previous).toHaveLength(24);
+  const next = page.getByRole("link",{name:"Next",exact:true});
+  await next.click();
+  await expect(page).toHaveURL(url=>url.searchParams.get("page")===String(last) && url.searchParams.get("seed")==="731324");
+  await expect(next).toHaveCount(0);
+  const end = await links();
+  expect(end).toHaveLength(paths.length-24*(last-1));
+  const unique = new Set([...previous,...end]);
+  expect(unique.size).toBe(24+end.length);
+  for (const link of unique) expect(paths).toContain(link);
+  await page.getByRole("link",{name:"Previous",exact:true}).click();
+  await expect.poll(links).toEqual(previous);
 });
