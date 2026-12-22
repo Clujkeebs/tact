@@ -9,6 +9,11 @@ function read(path) {
   return readFileSync(path);
 }
 const [indexFile, voltFile, duplyFile, guideDir] = process.argv.slice(2);
+// Optional, offline first-party reachability receipts: one [root,[final URL,title]] per line.
+// No fetching or rendering, and a matching title is not a visual inspection.
+const receipts = process.argv[7] ? new Map(read(process.argv[7]).toString("utf8")
+  .trim().split(/\r?\n/).map(line => JSON.parse(line))) : null;
+const compact = s => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 const indexBytes = read(indexFile);
 const index = JSON.parse(indexBytes);
 const held = new Set();
@@ -26,7 +31,7 @@ for (const [file, sha] of [
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 const registry = key => JSON.parse(read("src/data/references/" + key + ".json"));
 const direct = [...registry("initial"), ...registry("public-services-and-commerce")];
-const published = registry("opendesignmd");
+const published = [...registry("opendesignmd"), ...registry("studies")];
 const occupied = new Set([...direct, ...published].flatMap(row => [
   getDomain(new URL(row.source).hostname), ...row.aliases,
 ]));
@@ -43,9 +48,28 @@ for (const row of published) {
   if (entry?.host !== row.canonical || entry.updated !== row.evidence.updated || held.has(row.slug)) {
     throw Error("Review publisher identity or date for " + row.slug);
   }
+  if (!/^[a-z0-9-]+$/.test(row.slug)) throw Error("Invalid guide path");
+  if (receipts && row.evidence.titleChecked) {
+    const [url, title] = receipts.get(row.canonical) ?? [];
+    const u = new URL(url);
+    if (u.protocol !== "https:" || u.port || u.username || u.password || u.search || u.hash ||
+        ![row.canonical, "www." + row.canonical].includes(u.hostname) ||
+        !compact(title).includes(compact(row.canonical.split(".")[0])) ||
+        /shut down|not found|for sale|access denied|captcha|parked|suspended|coming soon|no longer available/i.test(title))
+      throw Error("Recheck destination for " + row.slug);
+  }
   if (guideDir) {
     const bytes = read(guideDir + "/" + row.slug);
     const text = bytes.toString("utf8");
+    if (row.evidence.palette) {
+      const prose = text.replaceAll("**", "");
+      const excerpts = [row.reported.type, row.reported.layout,
+        row.proposal.adapt.replace(/^Pattern to consider: /, ""), row.proposal.cost.replace(/^Risk to check: /, ""),
+        ...row.proposal.flow];
+      if (!excerpts.every(note => prose.toLowerCase().includes(note.toLowerCase().replace(/\.$/, ""))) ||
+          !row.evidence.palette.every(hex => text.toLowerCase().includes("#" + hex)))
+        throw Error("Recheck excerpt or palette for " + row.slug);
+    }
     if (sha256(bytes) !== row.evidence.sha256 || !text.includes(row.canonical) ||
         !text.includes("<!-- MIT licensed. Copyright and license: https://opendesignmd.com/licenses/ -->") ||
         /getdesign\.md|duply\.ai|^license:|^source:|all rights reserved/im.test(text)) {

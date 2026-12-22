@@ -27,7 +27,7 @@ export default async function Detail(props: Props) {
     <SiteNav signedIn={Boolean(await getSessionUser())} />
     <main id="main-content" tabIndex={-1} className="container-page py-12">
       <Link className="link-underline text-accent" href="/references">All design references</Link>
-      <h1 className="text-h1 mt-6">{site.name}</h1>
+      <h1 className="text-h1 mt-6 [overflow-wrap:anywhere]">{site.name}</h1>
       <p className="my-4 text-lg text-muted">{site.screen} · {site.industry} · {"reported" in site ? "Guide reviewed" : "Site reviewed"} {site.checked}</p>
       <div className="grid gap-8 lg:grid-cols-2">
         <div>
@@ -39,7 +39,7 @@ export default async function Detail(props: Props) {
             <a className="link-underline block" href={analysisUrl(site.slug)} rel="noreferrer">Read the source guide ↗</a>
             <p className="text-sm">Publisher update · {site.evidence.updated}</p>
             <details className="text-sm"><summary className="cursor-pointer py-2">Reviewed file SHA-256</summary><code className="break-all">{site.evidence.sha256}</code></details>
-            <p className="text-sm text-muted">Tact reviewed the guide. The current site, capture date and mobile behavior are unverified. No brand assets, fonts or screenshots are included.</p>
+            <p className="text-sm text-muted">{site.evidence.titleChecked ? "Automated selection of guide excerpts and colors. Only the original link and page title were checked on " + site.evidence.titleChecked + "." : "Tact reviewed the guide."} The current site, capture date and mobile behavior are unverified. No brand assets, fonts or screenshots are included.</p>
           </aside> : <>
           <div className="overflow-hidden rounded-card"><ReferenceSketch pattern={site.pattern}/></div>
           <p className="my-3 text-sm text-muted">Original Tact schematic. No third-party assets included. No affiliation or reuse rights implied.</p>

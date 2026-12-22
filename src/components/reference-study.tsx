@@ -4,6 +4,9 @@ import type { Reference } from "@/lib/design-references";
 // No external images, installed fonts, logos or traced screenshots.
 type Theme = [string,string,string,string,string];
 const themes: Record<string, Theme> = {
+  archives: ["search","efe4ce","222637","7e4120","Records"],
+  energy: ["orbit","102940","effdf4","57dd99","Power"],
+  weather: ["map","11274b","f9fcff","83caff","Forecast"],
   apple:["fold","f5f4f2","15161b","859edd","Unfold"],
   amazon:["tiles","162439","fff7ed","ffa143","The news"],
   "teenage-engineering":["dial","dddcd5","20201f","ff5215","Sound"],
@@ -49,7 +52,15 @@ export function ReferenceStudy({site}: {site: Reference}) {
   const notes = "reported" in site ? site.reported : site.observed;
   const fallback: Theme = [/search/i.test(notes.layout) ? "search" : /card|grid/i.test(notes.layout) ? "tiles" : "folio",
     "e6dfd2","242422","a05130", site.industry.slice(0,12)];
-  const [shape,bg,fg,hue,title] = themes[site.slug] ?? fallback;
+  const palette = "reported" in site && site.evidence.palette;
+  const layout = notes.layout;
+  const motif = /search/i.test(layout) ? "search" : /grid|card|tile/i.test(layout) ? "tiles"
+    : /columns?|article|reading/i.test(layout) ? "folio" : /list|rows?|rail/i.test(layout) ? "index"
+    : /split|panel/i.test(layout) ? "fold" : /center/i.test(layout) ? "orbit" : "dial";
+  const name = site.canonical.split(".")[0];
+  const caption = name.length <= 10 ? name : site.screen.split(" ").find(word => word.length >= 4 && word.length <= 10) ?? "Study";
+  const study: Theme = palette ? [motif, ...palette, caption] : fallback;
+  const [shape,bg,fg,hue,title] = Object.hasOwn(themes,site.slug) ? themes[site.slug] : study;
   const ink = "#" + fg, colour = "#" + hue;
   const serif = shape === "folio" || shape === "orbit";
   const id = "wash-" + site.slug;

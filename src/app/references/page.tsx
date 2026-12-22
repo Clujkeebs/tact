@@ -11,6 +11,8 @@ import { metadataFor, PAGE_SEO } from "@/lib/seo";
 export const metadata = metadataFor(PAGE_SEO.references);
 export const dynamic = "force-dynamic";
 
+const searchText = new Map(sites.map(site => [site, [site.name, site.canonical, site.industry, site.screen, ...Object.values("reported" in site ? site.reported : site.observed), ...site.proposal.flow].join(" ").toLowerCase()]));
+
 export default async function References({ searchParams }: { searchParams: Promise<{ q?: string; industry?: string; page?: string; origin?: string; seed?: string }> }) {
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.trim().slice(0,64) : "";
@@ -19,7 +21,7 @@ export default async function References({ searchParams }: { searchParams: Promi
   const origin = params.origin === "direct" || params.origin === "publisher" ? params.origin : "";
   const matches = sites.filter(site => (!industry || site.industry === industry) &&
     (!origin || (origin === "publisher") === ("reported" in site)) &&
-    [site.name, site.canonical, site.industry, site.screen, ...Object.values("reported" in site ? site.reported : site.observed), ...site.proposal.flow].join(" ").toLowerCase().includes(q.toLowerCase()));
+    searchText.get(site)!.includes(q.toLowerCase()));
   const pages = Math.ceil(matches.length / 24);
   const page = Math.max(1, Math.min(pages, Math.floor(Number(params.page)) || 1));
   const start = (page - 1) * 24;
@@ -59,7 +61,7 @@ export default async function References({ searchParams }: { searchParams: Promi
           <ReferenceStudy site={site}/>
           <div className="p-4">
             <div className="flex items-start justify-between gap-3">
-              <h2 className="font-heading text-2xl leading-tight group-hover:text-accent">{site.name}</h2>
+              <h2 className="min-w-0 break-words font-heading text-2xl leading-tight group-hover:text-accent">{site.name}</h2>
               <span aria-hidden="true" className="mt-2 mr-1 block h-2.5 w-2.5 shrink-0 rotate-45 border-t-2 border-r-2 border-accent" />
             </div>
             <p className="mt-1 text-sm text-muted">{site.screen} · {site.industry}</p>

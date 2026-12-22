@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { contrastRatio } from "./wcag";
+import studies from "../data/references/studies.json";
 import guides from "../data/references/opendesignmd.json";
 import initial from "../data/references/initial.json";
 import expansion from "../data/references/public-services-and-commerce.json";
@@ -38,16 +40,24 @@ const direct = z.strictObject({
 });
 
 // Keep reported findings separate. No invented viewport, asset or observation date.
+const swatch = z.string().regex(/^[0-9a-f]{6}$/);
 const publisher = direct.omit({pattern:true, observed:true}).extend({
   rights: z.literal("opendesignmd-mit"),
   evidence: z.strictObject({
     method: z.literal("publisher"),
     sha256: z.string().regex(/^[a-f0-9]{64}$/),
     updated: z.iso.date(),
+    titleChecked: z.iso.date().optional(),
+    palette: z.tuple([swatch, swatch, swatch]).optional(),
     externalAssets: z.literal("none"),
   }),
   reported: z.strictObject({layout:note, type:note}),
 }).refine(row => {
+  const { palette, titleChecked } = row.evidence;
+  if (palette || titleChecked) {
+    if (!palette || titleChecked !== row.checked || new Set(palette).size !== 3 ||
+        contrastRatio(palette[0], palette[1]) < 4.5) return false;
+  }
   const data = JSON.stringify(row);
   return row.evidence.updated <= row.checked && (row.slug === row.canonical.split(".")[0] || row.slug === row.canonical.replace(".", "-")) && row.source === "https://" + row.canonical + "/" &&
     !/[`<>$\\]|!\[|\]\(|https?:\/\//i.test(data.replace(row.source, ""));
@@ -68,6 +78,7 @@ export function reviewSites(rows: unknown) {
       seen.set(key, entry.slug);
     }
     for (const d of [entry.canonical, ...entry.aliases]) reserve("domain/" + d);
+    reserve("root-name/" + normalize(entry.canonical.split(".")[0]));
     reserve("slug/" + entry.slug);
     reserve("name/" + normalize(entry.name));
     const { adapt, cost } = entry.proposal;
@@ -78,7 +89,7 @@ export function reviewSites(rows: unknown) {
   return entries;
 }
 
-export const sites = reviewSites([...initial, ...expansion, ...guides]);
+export const sites = reviewSites([...initial, ...expansion, ...guides, ...studies]);
 export const directCount = sites.filter(s => "observed" in s).length;
 
 /** Validate a local batch against published sites without modifying the registry. */
