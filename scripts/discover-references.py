@@ -110,11 +110,13 @@ def main():
         parser.error("page must be positive")
     live = [row for f in sorted((ROOT / 'src/data/references').glob('*.json'))
             for row in json.loads(f.read_text(encoding='utf8'))]
-    counts, pool = screen(read_rows(args.ror, args.gov), live)
+    links = json.loads((ROOT / 'src/data/explore-sites.json').read_text(encoding='utf8'))
+    reserved = [dict(name=item['name'], canonical=item['root'], aliases=[]) for item in links]
+    counts, pool = screen(read_rows(args.ror, args.gov), live + reserved)
     selected = [r for r in pool if (not args.country or r[2] == args.country)
                 and (not args.sector or r[3] == args.sector)]
     start = (args.page - 1) * 25
-    print(json.dumps(dict(counts=counts, live=len(live), discovery_only=len(pool),
+    print(json.dumps(dict(counts=counts, live=len(live), link_reservations=len(links), discovery_only=len(pool),
                           countries=len({r[2] for r in pool}), by_source=Counter(r[1] for r in pool),
                           sectors=Counter(r[3] for r in pool).most_common(12),
                           matching=len(selected), unverified=selected[start:start+25])))

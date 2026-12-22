@@ -1,3 +1,4 @@
+import { currentLinks } from "@/lib/explore-sites";
 import Link from "next/link";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
@@ -14,6 +15,7 @@ export const dynamic = "force-dynamic";
 const searchText = new Map(sites.map(site => [site, [site.name, site.canonical, site.industry, site.screen, ...Object.values("reported" in site ? site.reported : site.observed), ...site.proposal.flow].join(" ").toLowerCase()]));
 
 export default async function References({ searchParams }: { searchParams: Promise<{ q?: string; industry?: string; page?: string; origin?: string; seed?: string }> }) {
+  const links = currentLinks(new Date().getTime());
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.trim().slice(0,64) : "";
   const industries = [...new Set(sites.map(site => site.industry))].sort();
@@ -55,6 +57,21 @@ export default async function References({ searchParams }: { searchParams: Promi
           <Link className="link-underline inline-flex min-h-12 items-center text-sm" href="/references">Reset</Link>
         </div>
       </form>
+      {links.length > 0 && <details className="mb-3 rounded-control border border-line">
+        <summary className="cursor-pointer px-4 py-3 text-accent">Explore real sites · {links.length} links only</summary>
+        <div className="px-4 pb-3 text-sm">
+          <p className="mb-2 max-w-[64ch] text-muted">Open a public site in a new tab. We checked these links and haven’t reviewed their designs. Search, Shuffle and briefs cover the studies below.</p>
+          <ul className="divide-y divide-line">
+            {links.map(link => <li key={link.root} className="py-2 sm:flex sm:items-center sm:justify-between sm:gap-6">
+              <div>
+                <a href={"https://www." + link.root + "/"} className="link-underline inline-flex min-h-11 items-center font-medium" target="_blank" rel="noopener noreferrer">{link.name} ↗</a>
+                <p>{link.purpose}</p>
+              </div>
+              <p className="mt-1 break-words text-xs text-muted">{link.root} · Checked {link.checked}</p>
+            </li>)}
+          </ul>
+        </div>
+      </details>}
       <p role="status" className="mb-4 text-sm text-muted">{seed && matches.length > 1 ? "Shuffled · " : ""}{matches.length ? `Showing ${visible.length} of ${matches.length} sites` : "No matches. Try a broader term or reset the filters."}{pages > 1 && ` · Page ${page} of ${pages}`}</p>
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
         {visible.map(site => <Link key={site.slug} href={"/references/" + site.slug} className="card group overflow-hidden hover:border-accent">

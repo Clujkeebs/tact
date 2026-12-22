@@ -383,5 +383,320 @@
         "Review application steps"
       ]
     }
+  },
+  {
+    "slug": "nokia",
+    "name": "Nokia",
+    "industry": "Telecommunications",
+    "screen": "Investor update and solutions",
+    "canonical": "nokia.com",
+    "source": "https://www.nokia.com/",
+    "pattern": "columns",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "Solutions, innovation and partnerships lead the wide link sequence. The financial update has a larger headline than the connectivity feature.",
+      "mobile": "The first navigation subjects retain their order. Both feature headings keep a 16px left offset while their heights and vertical positions change.",
+      "type": "The financial update requests nokiaPureHeadline at 60px on desktop and 32px on mobile. The connectivity headline changes from 48px to 24px."
+    },
+    "proposal": {
+      "adapt": "Give a timely announcement its own typographic level while preserving a stable way into enduring product categories.",
+      "cost": "A financial headline may compete with the main product message. Ask a buyer to find a relevant solution and an investor to locate the latest report.",
+      "flow": [
+        "Choose an audience",
+        "Browse solutions",
+        "Check supporting material"
+      ]
+    }
+  },
+  {
+    "slug": "roche",
+    "name": "Roche",
+    "industry": "Health",
+    "screen": "Company stories and investor paths",
+    "canonical": "roche.com",
+    "source": "https://www.roche.com/",
+    "pattern": "feature",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "The wide header offers stories, careers and contact before company information. The introduction leads to a spotlight section and then investor information.",
+      "mobile": "An editorial link moves into the leading phone actions. The introduction keeps its 40px horizontal offset while its top position moves from 120px to 40px.",
+      "type": "The introduction and spotlight use the same roche-sans request at 40px on desktop and 30px on mobile."
+    },
+    "proposal": {
+      "adapt": "Let one story explain the organization, with a short separate path for readers looking for financial information.",
+      "cost": "Equal heading sizes give the two sections comparable weight. Check whether readers can distinguish the introduction from the current story on a phone.",
+      "flow": [
+        "Read introduction",
+        "Browse stories",
+        "Locate financial updates"
+      ]
+    }
+  },
+  {
+    "slug": "fieldmuseum",
+    "name": "Field Museum",
+    "industry": "Museums",
+    "screen": "Planning a museum day",
+    "canonical": "fieldmuseum.org",
+    "source": "https://www.fieldmuseum.org/",
+    "pattern": "story",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "Tickets precede membership, shopping and member login. A welcome and current events section come before the day planning material.",
+      "mobile": "Visit planning appears earlier in the phone link order. The welcome heading sits about 892px down the page, below the initial 844px view.",
+      "type": "The Switzer request steps from 60px to 36px for the welcome and from 48px to 30px for the current events heading."
+    },
+    "proposal": {
+      "adapt": "Keep ticket access available before a large opening feature and give people still comparing exhibits an early planning route.",
+      "cost": "The opening feature may delay orientation. Check that visitors can find hours and entry conditions before choosing a ticket.",
+      "flow": [
+        "Check hours",
+        "Choose exhibition",
+        "Review admission"
+      ]
+    }
+  },
+  {
+    "slug": "lacma",
+    "name": "LACMA",
+    "industry": "Museums",
+    "screen": "Events and collection stories",
+    "canonical": "lacma.org",
+    "source": "https://www.lacma.org/",
+    "pattern": "tiles",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "Visit, art and learning destinations lead into event coverage. A weekend program, museum blog and collection selections form distinct editorial subjects.",
+      "mobile": "The narrow link sequence puts tickets just after the museum name. The event heading moves from a 40px left inset to 20px.",
+      "type": "The institution heading requests LACMA-Bold with Helvetica and Arial fallbacks. It drops from 32px to 24px while the event title stays at 20px."
+    },
+    "proposal": {
+      "adapt": "Keep event titles readable while the institutional heading shrinks. Pair the next event with a separate route into collection stories.",
+      "cost": "The smaller difference between headings can blur the separation between site identity and programming. Test whether readers can identify the featured event.",
+      "flow": [
+        "Find a program",
+        "Check dates",
+        "Review tickets"
+      ]
+    }
+  },
+  {
+    "slug": "unilever",
+    "name": "Unilever",
+    "industry": "Consumer goods",
+    "screen": "Portfolio categories",
+    "canonical": "unilever.com",
+    "source": "https://www.unilever.com/",
+    "pattern": "index",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "Beauty, personal care, home care and food appear as parallel menu subjects. An overview of the portfolio comes before social content.",
+      "mobile": "The same categories remain early in phone link order. The portfolio statement moves from a 48px inset to 24px without reducing the requested size.",
+      "type": "The portfolio statement requests UnileverDesire with Century Gothic as a fallback at 28px in both views."
+    },
+    "proposal": {
+      "adapt": "Organize a large portfolio by the needs people recognize before asking them to remember individual product names.",
+      "cost": "A category can span several uses. Test whether shoppers can locate an unfamiliar product without knowing the internal brand grouping.",
+      "flow": [
+        "Pick a category",
+        "Compare brands",
+        "Locate product information"
+      ]
+    }
+  },
+  {
+    "slug": "hopkinsmedicine",
+    "name": "Johns Hopkins Medicine",
+    "industry": "Health",
+    "screen": "Patient account and billing navigation",
+    "canonical": "hopkinsmedicine.org",
+    "source": "https://www.hopkinsmedicine.org/",
+    "pattern": "search",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "Search, the patient portal, doctors and locations precede a billing assistance heading. Patient information is separate from news features.",
+      "mobile": "The portal label shortens on mobile. The billing heading moves from about 603px down the wide page to 2212px in the narrow static view.",
+      "type": "Noto Serif is requested for both headings. The institution name shrinks from about 37px to 16px while the billing heading retains about 28px."
+    },
+    "proposal": {
+      "adapt": "Offer separate routes for portal sign-in and public help so readers can locate support before entering account details.",
+      "cost": "Billing help can be difficult to discover far below the opening screen. Test whether a visitor can reach assistance without signing in.",
+      "flow": [
+        "Locate public help",
+        "Find billing assistance",
+        "Review available support"
+      ]
+    }
+  },
+  {
+    "slug": "mountsinai",
+    "name": "Mount Sinai Health System",
+    "industry": "Health",
+    "screen": "Provider and location finder",
+    "canonical": "mountsinai.org",
+    "source": "https://www.mountsinai.org/",
+    "pattern": "columns",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "The first desktop choices distinguish a doctor search, locations and patient care. Telephone and location headings follow in the document.",
+      "mobile": "Menu and search toggles come first on mobile. A direct care action and online booking move ahead of the longer navigation list.",
+      "type": "The telephone heading requests Mount Sinai Sans at 30px on desktop and 20px on the phone. The location heading is just under 20px on mobile."
+    },
+    "proposal": {
+      "adapt": "Offer one route by provider and another by location. Describe what happens after choosing either route before requesting information.",
+      "cost": "A single prominent action saves space but can hide the distinction between searching and booking. Test both paths up to the first form.",
+      "flow": [
+        "Compare locations",
+        "Inspect providers",
+        "Review booking options"
+      ]
+    }
+  },
+  {
+    "slug": "nashville",
+    "name": "Metro Nashville",
+    "industry": "Public services",
+    "screen": "Resident service shortcuts",
+    "canonical": "nashville.gov",
+    "source": "https://www.nashville.gov/",
+    "pattern": "tiles",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "Payment, service and government destinations lead the desktop navigation. Popular services precede city news and a transport feature.",
+      "mobile": "A menu toggle replaces the early desktop destinations. The services heading moves from y=254 to y=432 while retaining a 32px inset.",
+      "type": "Public Sans Bold is requested for both headings. The welcome drops from 48px to 40px while popular services stays at 32px."
+    },
+    "proposal": {
+      "adapt": "Prioritize the most frequent resident actions before news and give them enough weight to compete with the welcome on small screens.",
+      "cost": "Prominent shortcuts may crowd out uncommon tasks. Ask someone to locate a service outside the popular list using only the compact navigation.",
+      "flow": [
+        "Choose service",
+        "Check requirements",
+        "Locate payment route"
+      ]
+    }
+  },
+  {
+    "slug": "cornell",
+    "name": "Cornell University",
+    "industry": "Education",
+    "screen": "News and campus directories",
+    "canonical": "cornell.edu",
+    "source": "https://www.cornell.edu/",
+    "pattern": "headlines",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "Admissions, academics and research share the desktop navigation. A university news heading and a separate dates label mark different reading tasks.",
+      "mobile": "Search and a menu control move forward on mobile. The news heading shifts from a 54px inset to 18px. The static document measured 406px in a 390px viewport.",
+      "type": "The news heading requests a Freight text family at 26px and 18px. The small dates and destination labels request a separate Freight sans family."
+    },
+    "proposal": {
+      "adapt": "Distinguish news from administrative shortcuts with separate type treatments and a predictable search control.",
+      "cost": "Small labels can disappear next to editorial text. Verify the dates route at increased text size and check narrow screens for horizontal scrolling.",
+      "flow": [
+        "Scan headlines",
+        "Open campus search",
+        "Find important dates"
+      ]
+    }
   }
 ]

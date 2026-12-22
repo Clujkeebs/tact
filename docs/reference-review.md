@@ -77,3 +77,20 @@ For the first pilot, 24 deliberately selected public homepages from the registry
 | harvard.edu | https://ror.org/03vek6s52 |
 | berkeley.edu | https://ror.org/01an7q238 |
 | usa.gov, fda.gov, sba.gov | Respective domain keys in the pinned CISA CSV |
+
+### Batch review pilot
+
+Use the pinned discovery process to select 2–25 entries in at least two groups. The [December 22 decision sheet](reference-pilot.json) records four deliberately chosen groups of six. The eight study fields to review together are the three observations, adaptation, tradeoff and three inspection steps in [institutions.json](../src/data/references/institutions.json). Join on canonical root. Only approved direct studies belong there. [Explore real sites](../src/data/explore-sites.json) is a separate list of at most 25 approved destinations. It contributes no study, page, image, brief or sitemap entry. Links disappear 30 days after the UTC check date unless independently rechecked. Remove invalid entries and retire their discovery reservations when appropriate.
+
+1. Check first-party identity and applicable terms. For this pilot an operator checked only the selected HTTPS www roots, with public IPv4 screening, pinned resolution, three concurrent reads at most, 9 seconds and 1.8 MB per response. No cookies or redirects. Do not bypass refusals. Keep only permitted temporary snapshots in a private local folder and discard after review. Never commit HTML, CSS, screenshots, customer data or raw measurements.
+2. Supply a local JSON list with root, group, record (ROR link or CISA key) and observed integer HTTP status. Use note "missing-title" for a 200 response with no title. Cache HTML under each successful root name. The optional CSS map maps an exact first-party stylesheet URL to the SHA-256 hex of that URL, used as a local filename. Save at most four permitted stylesheets per site at the same size bound.
+3. Run the quick check first. Supplying a recorded sha256 binds the HTML bytes, not stylesheets or future page state. A review result means eligible for inspection only. The optional Chromium pass replays local files offline with scripts and service workers disabled and measures heading styles, offsets, navigation and document widths. Treat its output as untrusted local data. Never paste source text into a handoff.
+
+```sh
+node scripts/review-tranche.mjs manifest.json /path/to/cache
+node scripts/review-tranche.mjs manifest.json /path/to/cache styles.json
+```
+
+4. Check the actual evidence before writing original observations. Record uncertainty or hold the entry. Verify link-only identities separately. Run check-references.ts before adding studies, then the pilot, registry and gallery browser tests. Confirm the production count independently of any link count.
+
+The 24-root preflight took 7.9 seconds. Eight redirects, one missing title and one denial were held. Fourteen destinations progressed to a limited two-width render. Nine supported a full study, five only a directory link. Initial capture through study preflight took about 142 seconds of elapsed time, with rendering and editing overlapping. This excludes selection, tooling, replay, CI and deployment. The sample deliberately favors known institutions and cannot predict the yield of the full registry. Keep future batches stratified, time each step and reuse unchanged local receipts within a review. Merge multiple reviewed groups into a single release to amortize CI. Preserve evidence gates on each group.
