@@ -1699,7 +1699,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const fits =
     answering || reviewCampaign || textOnly || profile || checkIn
       ? { tools: [], offer: [] }
-      : fitsFor(input.request, [...(mission ? ["mission"] : []), ...(isPageWork(kind) ? ["page", "grade"] : [])]);
+      : fitsFor(input.request, [...(mission ? ["mission"] : []), ...(isPageWork(kind) || kind === "bugfix" ? ["page", "grade"] : [])]);
 
   const brief = clip(
     [

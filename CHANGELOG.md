@@ -45,6 +45,7 @@ Say several things in one long message and Tact numbers each ask, keeps it on th
 - A lesson learned about the login now also warns a job about the signup, and the same for payments, deploys and email. How your project is worked on, such as its tests or its changelog, comes back on any coding job there and stays out of questions and messages.
 - An account that moves to a smaller plan keeps every lesson it learned. Before, the next lesson saved could remove the older ones.
 - A question that says "you keep" is no longer read as a complaint. A message to one person is not held to a test count, and gets no skill or fact when none fits. Passing remarks saved as preferences stay out of the reply.
+- A page that is broken is a bug. Requests like "the export button saves an empty file" or "the login page throws a 500" were planned as design work with an audit grade to reach. They now get a bug plan: reproduce it, fix the cause, show the failing case passing.
 
 ## 2026-12-20: Check an answer against the original request
 

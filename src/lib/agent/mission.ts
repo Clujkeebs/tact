@@ -793,6 +793,17 @@ const BUG_HARD = anyOf(
   /\b(getting|gives?|giving|returns?|returning|throws?|throwing|raises?|seeing)\s+(?:\w+\s+){0,3}?(errors?|exceptions?)\b/,
   /\b\w*(error|exception):/,
 );
+/** What a person sees when something is broken. Naming the page it happens on does not make it design work. */
+const BUG_SEEN = anyOf(
+  /\b(does|do|did) nothing\b|\bnothing happens\b|\bstuck (on|at|in|loading)\b/,
+  /\b(throws?|throwing|returns?|returning|gives?|giving|shows?|showing|getting)\s+(me\s+)?(an?\s+)?((http\s+)?[45]\d\d\b|blank\b|empty (page|screen|file|list|response)\b)/,
+  /\b(saves?|downloads?|exports?|sends?|creates?)\s+an?\s+(empty|blank|corrupt\w*|broken)\b/,
+  /\b(doesn'?t|does not|won'?t|will not) (open|close|save|submit|send|show up|appear|respond|update|download|upload|play|scroll|log (me |us )?in)\b/,
+  /\b(isn'?t|is not|aren'?t|are not) (sending|saving|loading|showing( up)?|appearing|responding|updating|submitting|opening)\b/,
+  /\b(images?|buttons?|links?|forms?|pages?|emails?|videos?|fonts?|icons?|menus?|tabs?|notifications?)\b[^.!?]{0,40}\bdon'?t (load|work|open|save|send|show|appear|play|arrive|respond)\b/,
+);
+/** "Add a retry when the page returns a 500" asks for a new thing. */
+const ASKS_FOR_NEW = /^\W*(?:(?:please|can you|could you)\s+)?(?:add|build|create|make|write|design|implement|generate)\b/;
 /** Softer signs: a defect only when the request is not about how a page looks or reads. */
 const BUG_SOFT =
   /\b(fix(es|ed|ing)?|broken|breaks|errors?|exceptions?|regressions?|failed|failures?|flaky|hangs?|hanging|freez\w+|time(s|d)? ?out|timeouts?|timing out|leak\w*|slow|wrong|incorrect|unexpected\w*|troubleshoot\w*|diagnos\w+|repair)\b/;
@@ -865,6 +876,7 @@ const KIND_KEYWORDS: KindRule[] = [
   { kind: "feature", lead: true, when: LEAD_MAKE, and: [CODE_OBJECTS], unless: DESIGN_OR_MCP },
   { kind: "feature", lead: true, when: LEAD_CHANGE, and: [CODE_WORDS], unless: DESIGN_WORDS },
   { kind: "bugfix", when: BUG_HARD },
+  { kind: "bugfix", when: BUG_SEEN, unless: ASKS_FOR_NEW },
   // "Make it so I can use X in Claude Duet": a capability to add to the product, not a page to audit.
   { kind: "feature", when: /\b(make it so|so (that )?(i|we|you|people|users) can (use|run)|(work|works|run|runs) (perfectly |right )?(in|inside|with) (claude|chatgpt|cursor|duet|codex|windsurf))\b/, unless: anyOf(DESIGN_WORDS, SCREEN_WORDS) },
   // "Make it so tact mcp can design cli things": a capability for the product, even when it names design or MCP. A named page stays a page job.

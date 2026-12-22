@@ -48,6 +48,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       { kind: "fixed", text: "An account that moves to a smaller plan keeps every lesson it learned. Before, the next lesson saved could remove the older ones." },
       { kind: "improved", text: "The tool definitions your client sends with every message are 37% shorter: 17,500 characters instead of 27,800. Every field still works and is checked the same way." },
       { kind: "fixed", text: "A question that says \"you keep\" is no longer read as a complaint. A message to one person is not held to a test count, and gets no skill or fact when none fits. Passing remarks saved as preferences stay out of the reply." },
+      { kind: "fixed", text: "A page that is broken is a bug. Requests like \"the export button saves an empty file\" or \"the login page throws a 500\" were planned as design work with an audit grade to reach. They now get a bug plan: reproduce it, fix the cause, show the failing case passing." },
       { kind: "improved", text: "Voice typing writes Tact as \"tagged\" or \"tack\". Agents are now told so up front, and \"use tagged to fix this\" is read as \"use Tact\"." },
       { kind: "improved", text: "Tact keeps the dates an account connected, finished its first run, reused a lesson and used Tact, so we can see where people get stuck. Dates only. It is listed on the privacy page and removed with the account." },
     ],
