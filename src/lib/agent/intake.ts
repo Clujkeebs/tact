@@ -584,6 +584,32 @@ export function complaintsIn(request: string): string[] {
   return out.slice(0, 6);
 }
 
+/** The goal is worked out in lower case. Names go back to how the user wrote them: deleteCustomer, LoginForm.tsx, OAuth. */
+function keepCapitals(goal: string, request: string): string {
+  // Someone shouting is not naming things.
+  const spoken = request.match(/[A-Za-z]\w{2,}/g) ?? [];
+  if (spoken.filter((word) => word === word.toUpperCase()).length > spoken.length / 2) return goal;
+  const names = new Map<string, string>();
+  const openers = new Set<string>();
+  // "Google Ads" and "the draft ads" in one message: the word is written both ways, so neither is put on the other.
+  const plain = new Set(request.match(/(?<![\w$./-])[a-z][\w$]*(?:[./-][\w$]+)*/g) ?? []);
+  for (const match of request.matchAll(/[A-Za-z][\w$]*(?:[./-][\w$]+)*/g)) {
+    const word = match[0];
+    if (word === word.toLowerCase()) continue;
+    // CSV and STRIPE_KEY are names. "BUILD it" is a raised voice.
+    if (/^[A-Z]{5,}$/.test(word) || plain.has(word.toLowerCase())) continue;
+    const opens = /(?:^|[.!?:\n]\s*|["'(]\s*)$/.test(request.slice(0, match.index)) && /^[A-Z][a-z']*$/.test(word);
+    if (opens) openers.add(word.toLowerCase());
+    else if (!names.has(word.toLowerCase())) names.set(word.toLowerCase(), word);
+  }
+  return goal.replace(/[A-Za-z][\w$]*(?:[./-][\w$]+)*/g, (word, at: number) => {
+    const key = word.toLowerCase();
+    const name = names.get(key);
+    if (name && (at > 0 || /[A-Z]/.test(name.slice(1)) || /^[A-Z]/.test(name))) return name;
+    return openers.has(key) && /[.!?]\s+$/.test(goal.slice(0, at)) ? word.charAt(0).toUpperCase() + word.slice(1) : word;
+  });
+}
+
 /**
  * Whether something the user said is worth keeping for every later run: an
  * instruction or a taste ("always run the tests", "I like short replies"), not
@@ -951,6 +977,8 @@ export function intake(asSaid: string, context: IntakeContext): Contract {
     assumptions.push(`"${date.said}" read as ${date.date}.`);
   }
   realGoal = actionLimits.length && !dictated && !plainSpoken ? request.trim() : realGoal.charAt(0).toUpperCase() + realGoal.slice(1);
+
+  realGoal = keepCapitals(realGoal, request);
 
   const saved = project === "global" ? [] : keyNumbers(memories, project);
   const metric: { metric: string; assumed?: string } = dictated

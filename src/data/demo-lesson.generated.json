@@ -51,7 +51,8 @@
     "client": "cursor",
     "request": "fix the typo in the footer",
     "know": {
-      "total": 1
+      "total": 1,
+      "left_out": "Saved lines about other work were left out. No need to look them up."
     },
     "record": {
       "runs": 1,

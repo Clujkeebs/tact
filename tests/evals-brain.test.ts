@@ -280,7 +280,7 @@ describe("dogfood: a real voice prompt read right", () => {
   const contract = intake(prompt, { project: "tact", memories: [], runs: [], now });
 
   it("drops the filler and the mode words from the goal", () => {
-    expect(contract.real_goal).toBe("Improve tact; move launch to saturday (2026-12-19)");
+    expect(contract.real_goal).toBe("Improve tact; move launch to Saturday (2026-12-19)");
     expect(contract.real_goal).not.toMatch(/okay|let's try|lock|, /i);
   });
 
@@ -305,7 +305,7 @@ describe("dogfood: a real voice prompt read right", () => {
 describe("dogfood: the run for a spoken improve request", () => {
   it("briefs the clean goal and routes it as code work, not a page", async () => {
     const started = await startRun(await fresh(), "u", "builder", { request: "Okay, let's try this. Lock in, use tact. To improve tact. We're going to move launch to Saturday.", project: "tact" }, at("2026-12-16T18:00:00Z"));
-    expect(started.brief).toContain("The job: Improve tact; move launch to saturday (2026-12-19).");
+    expect(started.brief).toContain("The job: Improve tact; move launch to Saturday (2026-12-19).");
     expect(JSON.stringify(started.use)).not.toMatch(/redis-lock|page design/);
     expect(started.saved?.some((entry) => entry.kind === "fact" && /2026-12-19/.test(entry.text))).toBe(true);
     expect(JSON.stringify(started.plan)).not.toMatch(/audit_page|the page/);
@@ -328,7 +328,7 @@ describe("dogfood 2: 'let's try again', a yes, and asks joined by commas", () =>
 
   it("reads three clean jobs and a dated decision", () => {
     expect(contract.jobs).toEqual(["Improve tact", "Submit it for sunday", "Add my x @samuel_hustles"]);
-    expect(contract.real_goal).toBe("Improve tact; submit it for sunday (2026-12-20); add my x @samuel_hustles");
+    expect(contract.real_goal).toBe("Improve tact; submit it for Sunday (2026-12-20); add my x @samuel_hustles");
     expect(contract.decisions).toEqual(["Decided: Submit it for Sunday (2026-12-20)"]);
   });
 

@@ -543,7 +543,7 @@ function askFirst(request: string, kind: string, inScope: Memory[], context?: st
 
 const KNOW_GROUPS = ["rules", "permissions", "traps", "lessons", "from_others", "design", "preferences", "stack", "brand", "facts"] as const;
 type KnowGroup = (typeof KNOW_GROUPS)[number];
-type Know = Partial<Record<KnowGroup, string[]>> & { total?: number };
+type Know = Partial<Record<KnowGroup, string[]>> & { total?: number; left_out?: string };
 
 const GROUP_OF: Record<MemoryKind, KnowGroup> = {
   rule: "rules",
@@ -689,6 +689,8 @@ function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = [], p
   const know: Know = {};
   for (const group of KNOW_GROUPS) if (groups[group].length > 0) know[group] = groups[group];
   know.total = inScope.length;
+  // A bare "total: 9" beside five lines sent agents to recall for the other four.
+  if (inScope.some((memory) => !taken.has(memory.id))) know.left_out = "Saved lines about other work were left out. No need to look them up.";
   return know;
 }
 
@@ -1999,7 +2001,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const tracked = relevant.filter(m => m.provenance?.authority === "confirmed" || m.provenance?.replaces || m.provenance?.run_id);
   if (disputes.length || tracked.length) result.memory_review = {
     sources: tracked.slice(0, 4).map(m => explainMemory(m, now)), conflicts: disputes,
-    next: "Use recall by ID to review exact wording. Current user corrections take priority within scope. No memory grants access or overrides security or integration permissions.",
+    next: `${disputes.length ? "Use recall by ID to review exact wording. " : ""}Current user corrections take priority within scope. No memory grants access or overrides security or integration permissions.`,
   };
   if (operation) {
     result.use.route = operation;

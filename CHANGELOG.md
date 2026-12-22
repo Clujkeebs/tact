@@ -40,7 +40,7 @@ Say several things in one long message and Tact numbers each ask, keeps it on th
 - design_page reads what the business is. A yoga studio, a law firm and a crypto wallet now get different art directions, heroes, section orders, typefaces and palettes, each with one signature move and a list of what to avoid. variation returns a different direction for the same brief, and direction, layout, font_pair and palette can be pinned. If the subject is not recognised, it says so.
 - 72 font pairs instead of 49, and 53 palettes. pick_fonts, pick_colors, get_layout_patterns and optimize_copy take a brief and agree with design_page.
 - audit_page runs 53 checks instead of 34. The new ones look for the habits of generated pages: a label above every heading, the same card grid again and again, decorative gradients, numbers and quotes nobody can check, and low contrast. A test page built from those habits went from 100 to 52, and an honest restaurant page from 76 to 99. Missing testimonials no longer cost points, so nothing pushes an agent to invent one.
-- The 3,072 templates are rebuilt around the business. A restaurant opens on its menu, a studio on its timetable and a shop on its shelf; checkouts and dashboards are real layouts, and only software shows a product screen.
+- Pages in Studio are drawn around the business. A restaurant opens on its menu and a studio on its timetable, checkout and dashboard are real layouts, and the invented activity tables and stock charts are gone. Saved projects keep your words and pick up the new layout.
 - design_logo starts from the trade: a drawing of it, the initial cut from the wordmark's own typeface, and the name alone. make_creatives composes each size on its own and never cuts your headline: a size it cannot fit is listed instead.
 - One small change is one sitting. A request for one function or one fix, told in a few sentences, gets a three-step plan instead of a six-step mission. Work on a whole app, a list of parts or a system-sized feature still gets the mission. Of the 30 requests in our benchmark, 7 now open one; 25 did before.
 
@@ -55,6 +55,8 @@ Say several things in one long message and Tact numbers each ask, keeps it on th
 - An account that moves to a smaller plan keeps every lesson it learned. Before, the next lesson saved could remove the older ones.
 - A question that says "you keep" is no longer read as a complaint. A message to one person is not held to a test count, and gets no skill or fact when none fits. Passing remarks saved as preferences stay out of the reply.
 - A page that is broken is a bug. Requests like "the export button saves an empty file" or "the login page throws a 500" were planned as design work with an audit grade to reach. They now get a bug plan: reproduce it, fix the cause, show the failing case passing.
+- start no longer sends agents on lookups it has already done. In 54 benchmark chats 24 made an extra tool search, mostly to load open asks or memories that start had already checked. It now says what was left out and why.
+- Names in your code keep their capitals in the goal: deleteCustomer and LoginForm.tsx, not deletecustomer and loginform.tsx.
 - A correction made after the work was reported is kept. The agent calls finish again on the same run, the lesson is saved and the run is still counted once. Before, that second call was dropped. A rule that opens with a complaint ("the days are wrong, every report goes by the day in Lisbon") is saved too.
 
 ## 2026-12-20: Check an answer against the original request

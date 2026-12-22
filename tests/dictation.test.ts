@@ -119,7 +119,7 @@ describe("start turns the dictation into a contract, a prompt and a mission", ()
     const memory = { id: "m1", kind: "fact", text: "Key number: Team preview configuration fields on setup = 1", scope: "tact", created_at: NOW.toISOString(), updated_at: NOW.toISOString() };
     const contract = intake(DICTATED, { project: "tact", memories: [memory as never], runs: [], now: NOW });
     expect(contract.jobs).toEqual(JOBS);
-    expect(contract.real_goal).toMatch(/^Make tact the ultimate AI app: more prompt optimization; SEO, AEO, GEO features; /);
+    expect(contract.real_goal).toMatch(/^Make Tact the ultimate AI app: more prompt optimization; SEO, AEO, GEO features; /);
     expect(contract.real_goal).not.toMatch(/Fix what the user reports/);
     expect(contract.success_metric).toBe("jobs done with a passing check, out of 11 (0 now)");
     expect(contract.modes).toEqual(expect.arrayContaining(["loop", "lock_in"]));
