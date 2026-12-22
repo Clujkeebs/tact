@@ -110,6 +110,9 @@ test("publisher studies keep source filters, attribution and limits on mobile", 
     await page.getByRole("button",{name:"Copy DESIGN.md"}).click();
     await expect(page.getByRole("button",{name:"Copied",exact:true})).toBeVisible();
     const text = await page.evaluate(()=>navigator.clipboard.readText());
+    const download = page.getByRole("link",{name:"Download brief"});
+    await expect(download).toHaveAttribute("download","kagi-DESIGN.txt");
+    expect(await download.getAttribute("href")).toBe("data:text/plain;charset=utf-8,"+encodeURIComponent(text));
     for (const part of ["https://opendesignmd.com","https://www.tactmcp.com/reference-notice.txt","/kagi/DESIGN.md","not rechecked","Tradeoff","Proof still needed"]) expect(text).toContain(part);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   }
@@ -295,7 +298,9 @@ test("product picks open the official site separately from a stable study", asyn
     const order = () => cards.getByRole("link",{name:/Open live site/}).evaluateAll(els=>els.map(el=>el.getAttribute("href")));
     const first = await order();
     await expect(cards.locator("svg,iframe")).toHaveCount(0);
-    await expect(cards.locator("img")).toHaveCount(4);
+    await expect(cards.locator("img")).toHaveCount(7);
+    await expect(cards.nth(7)).toContainText("Live link only");
+    await expect(page.getByRole("link",{name:"Screenshots (7)"})).toHaveAttribute("href","/references?origin=capture");
     await expect.poll(() => cards.locator("img").evaluateAll(images => images.every(img => img instanceof HTMLImageElement && img.naturalWidth === 1300 && img.naturalHeight === 900))).toBe(true);
     await page.getByRole("button",{name:"Shuffle"}).click();
     await expect(page).toHaveURL(/seed=/);

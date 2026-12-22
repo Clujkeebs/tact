@@ -133,17 +133,26 @@ it("stages only sanitized metadata and keeps overlapping site labels out", async
 });
 
 it("binds approved screenshot bytes to the reviewed pages and dates", async () => {
-  const { readFileSync } = await import("node:fs");
+  const { readFileSync, readdirSync } = await import("node:fs");
   const { createHash } = await import("node:crypto");
   const { captureFor } = await import("../src/lib/reference-captures");
   const approved = sites.filter(captureFor);
-  expect(approved.map(s=>s.slug)).toEqual(["tact","tcg","semver","choose"]);
+  expect(approved.map(s=>s.slug)).toEqual(["tact","tcg","semver","choose","commits","comments","oss"]);
+  const { landingOrder } = await import("../src/lib/reference-picks");
+  for (const seed of ["112233445","334455667"]) {
+    expect(new Set(landingOrder(seed).slice(0,approved.length))).toEqual(new Set(approved));
+  }
+  expect(captureFor(approved.at(-1)!)?.license).toBe("4.0");
   const manifest = readFileSync("tests/captures.sha256","utf8").trim().split("\n");
+  expect(manifest).toHaveLength(approved.length * 2);
+  expect(readdirSync("public/captures")).toHaveLength(manifest.length);
+  expect(new Set(manifest.map(line => line.slice(0,64))).size).toBe(manifest.length);
   for (const site of approved) {
     const shot = captureFor(site)!;
     expect(captureFor({...site,source:site.source+"other"})).toBeUndefined();
     expect(captureFor({...site,checked:"2026-01-01"})).toBeUndefined();
     for (const path of [shot.desktop,shot.phone]) {
+      expect(readFileSync("public"+path).length).toBeLessThan(120 * 1024);
       const digest = createHash("sha256").update(readFileSync("public"+path)).digest("hex");
       expect(manifest).toContain(digest+"  public"+path);
     }

@@ -26,7 +26,7 @@ body:
     id: rights
     attributes:
       label: Rights and attribution
-      description: Link any public reuse terms or write unknown. Identify applicable credit. A public link alone gives no permission to copy assets.
+      description: Link any public reuse terms or write unknown. Identify applicable credit. A public link alone gives no permission to copy assets. For a screenshot offer, link a first-party grant, list exclusions and confirm you can authorize Tact to capture and publicly display the named page at desktop and phone sizes. No files.
     validations:
       required: true
   - type: checkboxes

@@ -45,8 +45,9 @@ export default async function References({ searchParams }: { searchParams: Promi
       </div>
       <h1 className="text-h1 mb-2">Design references</h1>
       <p className="text-sm text-muted">Open the live site in a new tab, or explore a study and copy a brief for your agent.</p>
-      <nav aria-label="Reference collection" className="mt-3 flex gap-5 border-b border-line text-sm">
-        <Link aria-current={!archive ? "page" : undefined} href="/references" className="inline-flex min-h-12 items-center border-b-2 border-transparent aria-[current=page]:border-accent aria-[current=page]:text-accent">Tech &amp; products</Link>
+      <nav aria-label="Reference collection" className="mt-3 flex flex-wrap gap-x-4 border-b border-line text-sm">
+        <Link aria-current={!archive && origin !== "capture" ? "page" : undefined} href="/references" className="inline-flex min-h-12 items-center border-b-2 border-transparent aria-[current=page]:border-accent aria-[current=page]:text-accent">Tech &amp; products</Link>
+        <Link aria-current={origin === "capture" && !archive ? "page" : undefined} href="/references?origin=capture" className="inline-flex min-h-12 items-center border-b-2 border-transparent text-accent aria-[current=page]:border-accent">Screenshots ({featured.filter(captureFor).length})</Link>
         <Link aria-current={archive ? "page" : undefined} href="/references?collection=all" className="inline-flex min-h-12 items-center border-b-2 border-transparent aria-[current=page]:border-accent aria-[current=page]:text-accent">All studies ({sites.length})</Link>
       </nav>
       <form role="search" action="/references" className="my-5 grid grid-cols-2 items-end gap-3 md:grid-cols-[minmax(0,1fr)_auto_auto] xl:grid-cols-[minmax(180px,1fr)_auto_auto_auto]">
@@ -88,7 +89,8 @@ export default async function References({ searchParams }: { searchParams: Promi
       {!archive && q && <Link className="link-underline mb-4 inline-flex min-h-11 items-center text-sm" href={{pathname:"/references", query:{collection:"all", q}}}>Search all studies for “{q}”</Link>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {visible.map(site => <article key={site.slug} className="card flex min-w-0 flex-col overflow-hidden hover:border-accent">
-          <ReferenceCapture site={site} />
+          {captureFor(site) ? <ReferenceCapture site={site} /> :
+            <span className="px-5 pt-4 text-xs text-muted">Live link only · {"reported" in site ? "Publisher guide" : "Site notes"}</span>}
           <a href={site.source} target="_blank" rel="noopener noreferrer" className="group flex flex-1 flex-col p-5 focus-visible:outline-offset-[-3px]">
             <span className="text-sm text-muted [overflow-wrap:anywhere]">{site.canonical}</span>
             <h2 className="mt-2 font-heading text-2xl leading-tight group-hover:text-accent [overflow-wrap:anywhere]">{site.name}</h2>
@@ -107,6 +109,7 @@ export default async function References({ searchParams }: { searchParams: Promi
         <h2 className="text-h3">Suggest a real site</h2>
         <p className="my-4 text-muted">Share a public first-party link, your observations and any reuse terms. We review sources and rights before adding a site.</p>
         <p className="mb-5 text-sm">GitHub issues are public. Your identity and answers will be visible after submission. Leave out attachments and private work. This opens a blank form. Review it before submitting.</p>
+        <p className="mb-4 text-sm">Own the page? Include a public permission link and credit in the rights field to offer a screenshot for review. We verify the grant and capture the page ourselves. No automatic publication.</p>
         <a href="https://github.com/Clujkeebs/tact/issues/new?template=reference.yml" className="btn-ghost min-h-12" rel="noreferrer">Suggest on GitHub</a>
       </section>
     </main>

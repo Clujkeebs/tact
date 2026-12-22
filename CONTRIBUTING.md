@@ -38,3 +38,11 @@ Tact is under the [Functional Source License](LICENSE.md). By opening a pull req
 ## Security problems
 
 Don't open a public issue. See [SECURITY.md](SECURITY.md).
+
+### Offer permission for a site capture
+
+Use the existing real-site form. In the rights field, identify the page you control,
+link public terms allowing Tact to capture and display the page at phone and desktop
+sizes, and list the credit and exclusions. No uploads. Maintainers review the terms
+and both views before publishing. Without permission the site can still be considered
+for a link and original notes.
