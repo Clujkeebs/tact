@@ -64,6 +64,14 @@ it("preflights cached roots only, rejects drift and holds failed destinations", 
     writeFileSync(join(cache,first.root),"<title>Example</title><H2 class='sample'>Heading</H2>");
     const reviews = run([first,second]);
     expect(reviews.map((r:{outcome:string})=>r.outcome)).toEqual(["review","hold"]);
+    for (const destination of ["https://example.org/", "https://www.example.org/en/visit"]) {
+      expect(run([{...first,destination},second])[0]).toMatchObject({destination,outcome:"review"});
+    }
+    for (const destination of [
+      "http://example.org/", "https://example.org.other.org/", "https://cdn.example.org/",
+      "https://other.org@example.org/", "https://example.org/start?next=elsewhere",
+      "https://example.org/../visit", "https://example.org:8000/",
+    ]) expect(()=>run([{...first,destination},second])).toThrow();
     writeFileSync(join(cache,first.root),"<title>Changed</title>");
     expect(()=>run(reviews)).toThrow();
     expect(()=>run([first,first,second])).toThrow();
@@ -72,4 +80,4 @@ it("preflights cached roots only, rejects drift and holds failed destinations", 
   } finally {
     rmSync(cache,{recursive:true,force:true});
   }
-},15000);
+},30000);

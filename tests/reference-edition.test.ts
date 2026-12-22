@@ -3,11 +3,14 @@ import decisions from "../docs/reference-edition.json";
 import edition from "../src/data/references/field.json";
 import regionalDecisions from "../docs/reference-regional.json";
 import regional from "../src/data/references/regional.json";
+import destinations from "../docs/reference-routes.json";
+import routes from "../src/data/references/routes.json";
 import links from "../src/data/explore-sites.json";
 import { sites } from "../src/lib/design-references";
 import { referenceOrder } from "../src/lib/reference-order";
 
 it.each([
+  { name:"destinations", receipts:destinations, published:routes },
   { name:"field", receipts:decisions, published:edition },
   { name:"regional", receipts:regionalDecisions, published:regional },
 ])("accounts for every $name decision without counting unavailable pages as studies",({receipts,published})=>{
@@ -32,13 +35,16 @@ it.each([
     expect(item.headingIndexes).toHaveLength(2);
     expect(item.sizes).toHaveLength(2);
     expect(entry?.slug).toBe(item.slug);
-    expect(entry?.source).toBe("https://www."+item.root+"/");
+    const source = "destination" in item ? item.destination : "https://www."+item.root+"/";
+    expect(entry?.source).toBe(source);
+    expect([item.root, "www."+item.root]).toContain(new URL(entry!.source).hostname);
     for(const size of item.sizes ?? []) expect(entry?.observed.type).toContain(size);
     expect(links.some(l=>l.root === item.root)).toBe(false);
     selected.add(item.root);
   }
   expect(selected.size).toBe(published.length);
   for(const [number, buckets] of groups){
+    if (number === 0) continue; // Excluded before replay
     expect(buckets.size).toBeGreaterThan(1);
     expect(receipts.filter(d=>d.batch===number).length).toBeLessThanOrEqual(25);
   }
@@ -50,4 +56,15 @@ it.each([
   }
   expect(seen.size).toBe(direct.length);
   expect([...selected].every(root=>seen.has(root))).toBe(true);
+});
+
+it("reconciles prior redirects without promoting holds or duplicating the fresh intake",()=>{
+  const prior = regionalDecisions.filter(d=>[301,302,307,308].includes(d.status)).map(d=>d.root);
+  const revisited = destinations.filter(d=>d.viaRedirect).map(d=>d.root);
+  expect(revisited.sort()).toEqual(prior.sort());
+  for (const row of destinations) {
+    if (row.batch === 0) expect(row.hold).toBeTruthy();
+    if (!row.viaRedirect) expect(regionalDecisions.some(d=>d.root===row.root)).toBe(false);
+    if (row.hold) expect(sites.some(d=>d.canonical===row.root)).toBe(false);
+  }
 });
