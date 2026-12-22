@@ -41,7 +41,7 @@ const reviews = batch.map(({root, group, record, status, destination, note, reas
   const title = html.match(/<title\b[^>]*>([^<]+)<\/title>/i)?.[1]?.trim();
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   if (expected && expected !== sha256) throw Error("Changed snapshot for " + root);
-  if (!title || /access denied|forbidden|parked|not found|captcha|just a moment|coming soon|無効なURL/i.test(title)) {
+  if (!title || /access denied|forbidden|parked|not found|captcha|human verification|verify you are human|just a moment|coming soon|無効なURL/i.test(title)) {
     return {...base, sha256, outcome:"hold", reason:"Empty or uncertain identity"};
   }
   // A scripts-off heading measurement needs an actual heading in the snapshot.

@@ -1,3 +1,5 @@
+import evidence from "../docs/reference-navigation.json";
+import navigation from "../src/data/references/navigation.json";
 import {expect,it} from "vitest";
 import decisions from "../docs/reference-edition.json";
 import edition from "../src/data/references/field.json";
@@ -10,6 +12,7 @@ import { sites } from "../src/lib/design-references";
 import { referenceOrder } from "../src/lib/reference-order";
 
 it.each([
+  { name:"navigation", receipts:evidence, published:navigation },
   { name:"destinations", receipts:destinations, published:routes },
   { name:"field", receipts:decisions, published:edition },
   { name:"regional", receipts:regionalDecisions, published:regional },
@@ -65,6 +68,26 @@ it("reconciles prior redirects without promoting holds or duplicating the fresh 
   for (const row of destinations) {
     if (row.batch === 0) expect(row.hold).toBeTruthy();
     if (!row.viaRedirect) expect(regionalDecisions.some(d=>d.root===row.root)).toBe(false);
-    if (row.hold) expect(sites.some(d=>d.canonical===row.root)).toBe(false);
+    if (row.hold && !evidence.some(d=>d.root===row.root && d.slug)) expect(sites.some(d=>d.canonical===row.root)).toBe(false);
+  }
+});
+
+it("requires matching prior HTML and new two-width evidence for stylesheet reviews",()=>{
+  for (const receipt of evidence) {
+    if ("slug" in receipt && receipt.slug) {
+      expect(receipt.documentWidths).toEqual([1300,390]);
+      expect(receipt.cachedStyleHashes?.length).toBeLessThanOrEqual(4);
+      for (const hash of receipt.cachedStyleHashes ?? []) expect(hash).toMatch(/^[a-f0-9]{64}$/);
+    }
+    const earlier = destinations.find(d=>d.root===receipt.root);
+    if (!earlier) {
+      expect(receipt.priorWidth).toBeUndefined();
+      continue;
+    }
+    expect(earlier.hold).toBe("Excess horizontal overflow");
+    expect(receipt.sha256).toBe(earlier.sha256);
+    expect(receipt.priorWidth).toBe(earlier.documentWidths?.[1]);
+    expect(receipt.documentWidths).toHaveLength(2);
+    if (!receipt.hold) expect(receipt.documentWidths?.[1]).toBeLessThanOrEqual(390);
   }
 });
