@@ -88,3 +88,19 @@ it("shuffles before pagination and keeps the full filtered set reproducible", as
   expect(referenceOrder(entries, "invalid")).toBe(entries);
   expect(entries[0]).toBe(0);
 });
+
+it("keeps indexed excerpts tied to a checked title and legible local study", () => {
+  const batch = sites.filter(s => "reported" in s && s.evidence.titleChecked);
+  expect(batch.length).toBeGreaterThan(300);
+  for (const row of batch) {
+    expect(row).not.toHaveProperty("observed");
+    expect(row.evidence).toMatchObject({titleChecked:row.checked, externalAssets:"none"});
+  }
+  const sample = batch[0];
+  for (const patch of [
+    {palette:undefined}, {titleChecked:undefined}, {titleChecked:"1990-01-01"},
+    {palette:["000000","000001","ff0000"]}, {palette:["url(x)","ffffff","111111"]},
+  ]) expect(() => reviewSites([{...sample,evidence:{...sample.evidence,...patch}}])).toThrow();
+  const original = sites[0];
+  expect(() => reviewSites([original, {...sites[1],canonical:"app-le.org",source:"https://app-le.org/"}])).toThrow(/Duplicate/);
+});

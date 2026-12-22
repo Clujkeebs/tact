@@ -208,5 +208,110 @@
         "Topic search"
       ]
     }
+  },
+  {
+    "slug": "weather",
+    "name": "National Weather Service",
+    "industry": "Weather",
+    "screen": "Forecast and safety navigation",
+    "canonical": "weather.gov",
+    "source": "https://www.weather.gov/",
+    "pattern": "index",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "Forecast, past weather and safety share a row of destinations above a prominent storm headline.",
+      "mobile": "At 390px the forecast and safety links remain early in the list. The storm heading starts about 170px from the left, leaving a tight space for the warning.",
+      "type": "The weather headline requests Arial, Helvetica and Geneva at about 14.7px at both widths."
+    },
+    "proposal": {
+      "adapt": "Group actions by when someone needs them. Put current alerts within reach before asking for a location.",
+      "cost": "Compact headlines leave space for forecast controls. Check whether a hurried reader can still spot the warning on a narrow screen.",
+      "flow": [
+        "Current warning",
+        "Local forecast",
+        "Safety guidance"
+      ]
+    }
+  },
+  {
+    "slug": "energy",
+    "name": "US Department of Energy",
+    "industry": "Public services",
+    "screen": "Policy and news navigation",
+    "canonical": "energy.gov",
+    "source": "https://www.energy.gov/",
+    "pattern": "headlines",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "Policy, leadership, topics, news and funding appear early in the desktop link order. A mission statement leads the heading sequence.",
+      "mobile": "At phone width the first visible links after the government banner lead to individual stories instead of those policy categories.",
+      "type": "The opening statement requests Figtree with a generic sans-serif fallback at roughly 47px in both views."
+    },
+    "proposal": {
+      "adapt": "Surface timely updates near the top of a compact view while keeping a route back to evergreen resources.",
+      "cost": "Timely headlines help returning visitors but may hide funding routes. Ask a first-time applicant to find opportunities on a phone.",
+      "flow": [
+        "Latest update",
+        "Topic index",
+        "Funding opportunities"
+      ]
+    }
+  },
+  {
+    "slug": "archives",
+    "name": "US National Archives",
+    "industry": "Archives",
+    "screen": "Records and research paths",
+    "canonical": "archives.gov",
+    "source": "https://www.archives.gov/",
+    "pattern": "search",
+    "checked": "2026-12-22",
+    "aliases": [],
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "original-schematic",
+      "externalAssets": "none"
+    },
+    "rights": "original-notes-only",
+    "observed": {
+      "layout": "An archive search field accompanies dedicated paths for research, veterans’ records and educator resources. Feature stories precede archive news.",
+      "mobile": "On the narrow view the first feature heading moves about 90px lower. Contact and citizen participation links remain early in the document.",
+      "type": "The offscreen home heading computes to Times New Roman at 32px with limited styles. This does not establish the visible display face."
+    },
+    "proposal": {
+      "adapt": "Offer task-specific record requests alongside a broad archive search so visitors can start without knowing an index term.",
+      "cost": "Named audience routes can leave an occasional researcher unsure which path applies. Test discovery of a record without a category.",
+      "flow": [
+        "Research options",
+        "Search records",
+        "Request a record"
+      ]
+    }
   }
 ]

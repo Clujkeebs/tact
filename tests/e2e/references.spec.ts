@@ -114,7 +114,7 @@ test("publisher studies keep source filters, attribution and limits on mobile", 
   }
 });
 
-test("style studies fill every card and Shuffle uses both pages of the filtered set", async ({page,context,baseURL}) => {
+test("style studies fill every card and Shuffle uses multiple pages of the filtered set", async ({page,context,baseURL}) => {
   await context.addCookies([{name:"tact_analytics_consent",value:"denied",url:baseURL!}]);
   const cards = page.locator('main a[href^="/references/"]');
   const links = () => cards.evaluateAll(els=>els.map(el=>el.getAttribute("href")!));
@@ -149,5 +149,13 @@ test("style studies fill every card and Shuffle uses both pages of the filtered 
   await page.getByRole("link",{name:"Next",exact:true}).click();
   await expect(page).toHaveURL(/page=2/);
   expect(new URL(page.url()).searchParams.get("seed")).toBe(seed);
-  expect([...first,...await links()].sort()).toEqual(all.sort());
+  const shuffled = [...first,...await links()];
+  expect(new Set(shuffled).size).toBe(48);
+  expect(shuffled.some(url => !all.includes(url))).toBe(true);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/references?origin=publisher&q=evilmartians.com");
+  await page.locator('main a[href="/references/evilmartians"]').click();
+  await expect(page.locator("main")).toContainText("Automated selection");
+  await expect(page.locator("main pre")).toContainText("Link and title checked");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
