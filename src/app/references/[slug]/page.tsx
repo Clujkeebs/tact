@@ -1,3 +1,5 @@
+import { ActionStudy } from "@/components/action-study";
+import controls from "@/data/action-studies.json";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteNav } from "@/components/site-nav";
@@ -23,6 +25,7 @@ export async function generateMetadata(props: Props) {
 
 export default async function Detail(props: Props) {
   const site = await resolveSite(props);
+  const study = controls.find(row => row.slug === site.slug);
   return <>
     <SiteNav signedIn={Boolean(await getSessionUser())} />
     <main id="main-content" tabIndex={-1} className="container-page py-12">
@@ -40,7 +43,7 @@ export default async function Detail(props: Props) {
             <p className="text-sm">Publisher update · {site.evidence.updated}</p>
             <details className="text-sm"><summary className="cursor-pointer py-2">Reviewed file SHA-256</summary><code className="break-all">{site.evidence.sha256}</code></details>
             <p className="text-sm text-muted">{site.evidence.titleChecked ? "Automated selection of guide excerpts and colors. Only the original link and page title were checked on " + site.evidence.titleChecked + "." : "Tact reviewed the guide."} The current site, capture date and mobile behavior are unverified. No brand assets, fonts or screenshots are included.</p>
-          </aside> : <>
+          </aside> : study ? <div className="mb-5"><ActionStudy study={study}/></div> : <>
           <div className="overflow-hidden rounded-card"><ReferenceSketch pattern={site.pattern}/></div>
           <p className="my-3 text-sm text-muted">Original Tact schematic. No third-party assets included. No affiliation or reuse rights implied.</p>
           </>}
