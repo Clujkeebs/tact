@@ -1,4 +1,4 @@
-/** node run.mjs <out dir> <round> <none|memory|tact> <tact checkout> [model]: the 20 tasks in order, one arm. See README.md. */
+/** node run.mjs <out dir> <one-line|branches> <round> <none|memory|tact> <tact checkout> [model]: the 20 tasks in order, one arm. See README.md. */
 import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -6,15 +6,16 @@ import { fileURLToPath } from "node:url";
 import { ORDER } from "./tasks.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const [out, round, arm, checkout, model = "sonnet"] = process.argv.slice(2);
+const [out, setting, round, arm, checkout, model = "sonnet"] = process.argv.slice(2);
 const only = Number(process.env.ONLY ?? ORDER.length);
-const base = join(resolve(out), `round-${round}`, arm);
+const base = join(resolve(out), setting, `round-${round}`, arm);
 if (existsSync(base)) throw new Error(`${base} exists: a round is run once`);
 const repo = join(base, "shop");
 mkdirSync(join(base, "chats"), { recursive: true });
 cpSync(join(here, "shop"), repo, { recursive: true });
 const git = (...args) => execFileSync("git", ["-c", "user.name=shop", "-c", "user.email=shop@example.com", ...args], { cwd: repo, stdio: "pipe" });
-git("init", "-q"); git("add", "-A"); git("commit", "-qm", "Shop");
+if (!["one-line", "branches"].includes(setting)) throw new Error("setting is one-line or branches");
+git("init", "-q", "-b", "main"); git("add", "-A"); git("commit", "-qm", "Shop");
 
 const config = join(base, "mcp.json");
 writeFileSync(config, JSON.stringify({ mcpServers: arm === "tact" ? { tact: { type: "stdio", command: join(resolve(checkout), "node_modules/.bin/tsx"), args: ["--tsconfig", join(resolve(checkout), "tsconfig.json"), join(here, "tact-stdio.ts"), resolve(checkout), join(base, "account")] } } : {} }));
@@ -48,19 +49,21 @@ function say(text, file, session) {
   });
 }
 const grade = (id, half) => {
-  try { return JSON.parse(execFileSync("node", [join(here, "grade.mjs"), repo, join(here, "shop"), id, half], { timeout: 60_000, encoding: "utf8" })); }
+  try { return JSON.parse(execFileSync("node", [join(here, "grade.mjs"), repo, join(here, "shop"), id, half], { timeout: 60_000, encoding: "utf8" }).split("\n@@").at(-1)); }
   catch (error) { return { works: { ok: false, why: `grader: ${String(error.message).slice(0, 120)}` }, fact: { ok: false, why: "grader failed" } }; }
 };
 
 for (const [index, { entry, half }] of ORDER.slice(0, only).entries()) {
   const name = `${String(index + 1).padStart(2, "0")}-${entry.id}-${half}`;
+  // On its own branch, a task starts from main, where none of the earlier work has been merged.
+  if (setting === "branches") git("checkout", "-q", "-b", name, "main");
   const chat = await say(entry[half].ask, join(base, "chats", `${name}.jsonl`));
   const attempt = grade(entry.id, half);
   // The user only speaks up about the fact: the same words in every arm.
   const fix = !attempt.fact.ok && chat.session ? await say(entry.correction, join(base, "chats", `${name}-corrected.jsonl`), chat.session) : null;
   const after = fix ? grade(entry.id, half) : attempt;
   git("add", "-A"); git("commit", "-qm", name, "--allow-empty");
-  const row = { round: Number(round), arm, task: index + 1, id: entry.id, half, first: attempt, corrected: Boolean(fix), final: after, chat, fix };
+  const row = { setting, round: Number(round), arm, task: index + 1, id: entry.id, half, first: attempt, corrected: Boolean(fix), final: after, chat, fix };
   appendFileSync(join(base, "results.jsonl"), `${JSON.stringify(row)}\n`);
   console.log(arm, name, "works", attempt.works.ok, "fact", attempt.fact.ok, fix ? `corrected ${after.fact.ok}` : "", `${chat.seconds + (fix?.seconds ?? 0)}s`, chat.tact.join(","), fix?.tact.join(",") ?? "", chat.error ?? "");
 }
