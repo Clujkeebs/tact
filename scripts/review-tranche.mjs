@@ -15,7 +15,7 @@ const batch = JSON.parse(read(manifest, 65536));
 if (!Array.isArray(batch) || !batch.length || batch.length > 25) throw Error("Select 1–25 records");
 const seen = new Set();
 const groups = new Set();
-const reviews = batch.map(({root, group, record, status, note, reason, sha256: expected}) => {
+const reviews = batch.map(({root, group, record, status, destination, note, reason, sha256: expected}) => {
   if (typeof group !== "string" || typeof root !== "string" || !/^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]\.[a-z]{2,63}$/.test(root) || getDomain(root) !== root ||
       !/^[a-z -]{3,40}$/.test(group) || !(record === root || /^https:\/\/ror\.org\/[a-z0-9]{9}$/.test(record)) ||
       !Number.isInteger(status) || (status !== 0 && status < 100) || status > 599) throw Error("Invalid discovery receipt");
@@ -24,6 +24,16 @@ const reviews = batch.map(({root, group, record, status, note, reason, sha256: e
   seen.add(key);
   groups.add(group);
   const base = {root, group, record, status};
+  if (destination !== undefined) {
+    // Editors approve a single final URL. Never resolve redirects during replay.
+    if (typeof destination !== "string" || destination.length > 300) throw Error("Invalid destination");
+    const target = new URL(destination);
+    if (target.protocol !== "https:" || target.port || ![root, "www."+root].includes(target.hostname) ||
+        target.origin + target.pathname !== destination || !/^\/(?:[a-zA-Z0-9_-]{1,40}\/){0,2}[a-zA-Z0-9_-]{0,40}$/.test(target.pathname)) {
+      throw Error("Invalid destination");
+    }
+    base.destination = destination;
+  }
   if (status !== 200) return {...base, outcome:"hold", reason:"No direct success"};
   if (note === "missing-title" || reason === "Missing title") return {...base, outcome:"hold", reason:"Missing title"};
   const bytes = read(join(cache, root), 1800000);
@@ -54,7 +64,8 @@ if (process.argv[4] && reviews.some(r => r.outcome === "review")) {
   try {
     const pending = reviews.filter(item => item.outcome === "review");
     async function measureSite(review) {
-      const url = "https://www." + review.root + "/";
+      const url = review.destination ?? "https://www." + review.root + "/";
+      const origin = new URL(url).origin;
       const context = await browser.newContext({
         javaScriptEnabled:false, offline:true, serviceWorkers:"block", acceptDownloads:false,
         viewport:{width:1300,height:900},
@@ -71,7 +82,7 @@ if (process.argv[4] && reviews.some(r => r.outcome === "review")) {
             return route.fulfill({headers:{"Content-Security-Policy":"default-src 'none'; style-src 'self' 'unsafe-inline'"},
               contentType:"text/html; charset=utf-8", body:read(join(cache,review.root),1800000)});
           }
-          if (address.startsWith(url) && req.resourceType() === "stylesheet" && remaining > 0) {
+          if (address.startsWith(origin + "/") && req.resourceType() === "stylesheet" && remaining > 0) {
             const digest = createHash("sha256").update(address).digest("hex");
             if (styles[address] === digest) {
               remaining--;
@@ -83,17 +94,26 @@ if (process.argv[4] && reviews.some(r => r.outcome === "review")) {
         await page.goto(url,{timeout:15000,waitUntil:"load"});
         if (page.url() !== url) throw Error("Unexpected destination");
         const measure = () => page.evaluate(() => {
-          const visible = selector => Array.from(document.querySelectorAll(selector))
-            .filter(el => el.getBoundingClientRect().height && el.getBoundingClientRect().left >= 0 && getComputedStyle(el).visibility === "visible" && el.innerText.trim());
+          const visible = (selector, limit) => {
+            const found = [];
+            for (const el of document.querySelectorAll(selector)) {
+              const rect = el.getBoundingClientRect();
+              if (rect.height && rect.left >= 0 && getComputedStyle(el).visibility === "visible" && el.innerText.trim()) {
+                found.push(el);
+                if (found.length === limit) break;
+              }
+            }
+            return found;
+          };
           const label = el => el.innerText.trim().replace(/\s+/g," ").slice(0,48);
           return {
             canonical:document.querySelector('link[rel=canonical]')?.href ?? null,
             sheets:document.styleSheets.length, width:innerWidth, documentWidth:document.documentElement.scrollWidth,
-            headings:visible("h1,h2").slice(0,5).map(el => ({
+            headings:visible("h1,h2",5).map(el => ({
               label:label(el), size:getComputedStyle(el).fontSize,
               family:getComputedStyle(el).fontFamily.slice(0,80), x:el.offsetLeft,y:el.offsetTop,
             })),
-            navigation:visible("a,button").map(label).filter(Boolean).slice(0,8),
+            navigation:visible("a,button",8).map(label),
           };
         });
         const desktop = await measure();
@@ -107,9 +127,12 @@ if (process.argv[4] && reviews.some(r => r.outcome === "review")) {
       }
     }
     // Only overlapping offline work. Each site still gets an isolated context.
-    for (let i=0; i<pending.length; i+=2) {
-      await Promise.all(pending.slice(i,i+2).map(measureSite));
+    // Keep the next slot busy without waiting for a slower partner.
+    const queue = pending.values();
+    async function worker() {
+      for (const review of queue) await measureSite(review);
     }
+    await Promise.all([worker(), worker()]);
   } finally {
     await browser.close();
   }

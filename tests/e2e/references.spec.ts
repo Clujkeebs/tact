@@ -200,9 +200,11 @@ test("the link directory is opt-in and isolated from study search", async ({page
   expect(outbound).toEqual([]);
 });
 
-for (const [slug,domain,action,tradeoff] of [
-  ["sfmoma","sfmoma.org","Find an exhibition","returning members"],
-  ["wellways","wellways.org","Find a local service","contact the service team"],
+for (const [slug,domain,action,tradeoff,source] of [
+  ["sfmoma","sfmoma.org","Find an exhibition","returning members","https://www.sfmoma.org/"],
+  ["wellways","wellways.org","Find a local service","contact the service team","https://www.wellways.org/"],
+  ["marintransit","marintransit.gov","Check route alerts","live arrival","https://marintransit.gov/"],
+  ["enapter","enapter.com","Compare models","suitable model","https://enapter.com/en/"],
 ]) {
   test("turn "+slug+" into a source-linked brief on a tablet", async ({page,context,baseURL}) => {
     await context.addCookies([{name:"tact_analytics_consent",value:"denied",url:baseURL!}]);
@@ -217,7 +219,7 @@ for (const [slug,domain,action,tradeoff] of [
     await page.getByRole("button",{name:"Copy DESIGN.md"}).click();
     await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toContain(action);
     const brief = await page.evaluate(()=>navigator.clipboard.readText());
-    for (const phrase of ["Calls to action /","https://www."+domain+"/","Observed with scripts off","Tradeoff",tradeoff,"Proof still needed","No approval to deploy"]) {
+    for (const phrase of ["Calls to action /",source,"Observed with scripts off","Tradeoff",tradeoff,"Proof still needed","No approval to deploy"]) {
       expect(brief).toContain(phrase);
     }
     expect(brief.length).toBeLessThan(1800);
