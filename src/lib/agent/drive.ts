@@ -149,7 +149,7 @@ export function gatherFor(request: string, kind: string, inventory: Inventory, c
   const installed = (setup?.items ?? []).map((item) => `${item.name} ${item.description ?? ""}`);
   const stack = memories.filter((memory) => memory.kind === "stack").map((memory) => memory.text);
   const gather: Gather = { ask: [], have: [] };
-  if (CODE_KINDS.has(kind) && !OPERATE.test(request)) return gather;
+  if ((CODE_KINDS.has(kind) || /\b(?:think of|come up with|brainstorm|add|build|write|create|make|design|list|more)\b[^.!?]{0,200}\b(?:features?|skills?|skill packs?|tools?|templates?|ideas|guides?|prompts?|rules)\b/i.test(request)) && !OPERATE.test(request)) return gather;
   for (const need of NEEDS) {
     if (!need.when.test(request) && !need.kinds?.includes(kind)) continue;
     const tool = setup?.items.find((item) => need.covered.test(`${item.name} ${item.description ?? ""}`));
@@ -223,9 +223,12 @@ export function placesTrades(text: string): boolean {
 }
 
 /** The guardrails that apply to this request, as plain rules. Empty when nothing risky is touched. */
+/** Inventing features, skills or guides about trading or outreach is not trading or reaching out. */
+const MAKING_THINGS = /\b(?:think of|come up with|brainstorm|add|build|write|create|make|design|list|more)\b[^.!?]{0,200}\b(?:features?|skills?|skill packs?|tools?|templates?|ideas|guides?|prompts?|rules)\b/i;
+
 export function guardsFor(request: string, kind: string): string[] {
   // Editing code about trades or emails is not trading or emailing anyone.
-  if (CODE_KINDS.has(kind) && !OPERATE.test(request)) return [];
+  if ((CODE_KINDS.has(kind) || MAKING_THINGS.test(request)) && !OPERATE.test(request)) return [];
   return GUARDS.filter((guard) => guard.when.test(request)).flatMap((guard) => guard.rules);
 }
 

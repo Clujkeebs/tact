@@ -51,7 +51,8 @@ import { skillCategories, SKILLS } from "../agent/skills";
 import { SaveSkillInput, deleteUserSkill, getAnySkill, listUserSkills, saveSkill, searchAllSkills } from "../agent/user-skills";
 import { readAccountSkillStats, readSkillStats, recordSkillOutcome } from "../agent/learning";
 import { withAccountLock } from "../agent/lock";
-import { advanceMission } from "../agent/slash";
+import { activeMissions, advanceMission } from "../agent/slash";
+import { AsksToolShape, asksTool, settleAsks, type AsksToolInput } from "../agent/asks";
 import { findMcpServers } from "../agent/mcp-registry";
 import { checkSources } from "../agent/sources";
 import type { Store } from "../store/types";
@@ -330,7 +331,7 @@ const USE_GROUPS: readonly { need: string; tools: readonly string[] }[] = [
   { need: "Brand", tools: ["design_logo", "make_creatives"] },
   { need: "Studio", tools: ["list_templates", "create_project", "remix_site", "list_projects", "get_project", "update_project", "export_project"] },
   { need: "Plans and checks", tools: ["review_plan", "start_mission", "next_step", "check_sources"] },
-  { need: "Long jobs", tools: ["save_checkpoint", "load_checkpoint", "context_budget"] },
+  { need: "Long jobs", tools: ["save_checkpoint", "load_checkpoint", "context_budget", "open_asks"] },
 ];
 
 /** Every tool lean mode does not list, as need, then name, then one line about it. */
@@ -902,6 +903,26 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
     wrap("next_step", async (args: NextStepInput) => {
       const position = missionPosition(args.mission);
       const result = nextStep(args);
+      // A job step that passed its proof gate closes that ask on the ledger; one that waits on the user is marked waiting.
+      const jobNumber = Number(/^job(\d+)$/.exec(position?.step ?? "")?.[1] ?? 0);
+      if (jobNumber > 0) {
+        try {
+          const run = (await activeMissions(context.store, context.userId)).find((entry) => entry.token === args.mission)?.run;
+          const waiting = result.waiting_on_user?.number === jobNumber ? result.waiting_on_user.what : undefined;
+          const passed = args.outcome === "done" && result.status !== "retry" && missionPosition(result.mission)?.step !== position?.step;
+          if (run && (waiting || passed)) {
+            await withAccountLock(context.userId, () =>
+              settleAsks(context.store, context.userId, {
+                run,
+                trusted: true,
+                updates: [{ n: jobNumber, state: waiting ? "waiting" : "done", proof: waiting ?? args.evidence?.proof ?? args.note ?? "Passed the job's proof gate" }],
+              }, context.now),
+            );
+          }
+        } catch (error) {
+          console.warn("[tact] ask not settled", error);
+        }
+      }
       // The saved copy follows the mission, so "/mission" in a later session resumes at this step, not an earlier one.
       try {
         await withAccountLock(context.userId, () => advanceMission(context.store, context.userId, args.mission, result.mission, result.status === "complete", context.now));
@@ -988,6 +1009,15 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
     "context_budget",
     { ...workspaceToolMeta("context_budget"), inputSchema: ContextBudgetInput.shape, annotations: local },
     wrap("context_budget", async (args: ContextBudgetInput) => contextBudget(args)),
+  );
+
+  tools.registerTool(
+    "open_asks",
+    { ...workspaceToolMeta("open_asks"), inputSchema: AsksToolShape, annotations: { ...local, readOnlyHint: false, idempotentHint: true } },
+    wrap("open_asks", async (args: AsksToolInput) => {
+      limitedPerHour(context, "asks", 240);
+      return withAccountLock(context.userId, () => asksTool(context.store, context.userId, args, context.now ?? new Date()));
+    }),
   );
 
   const writes = { ...local, readOnlyHint: false, idempotentHint: false };

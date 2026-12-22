@@ -4,12 +4,18 @@
 
 Product changes to Tact, newest first. Also at /changelog and /changelog.xml.
 
-## 2026-12-22: /mission: long jobs that pick up where they stopped
+## 2026-12-22: Tact keeps every ask until it is done, and /mission runs long jobs
 
-Type /mission and a goal and Tact runs it as a plan, one checked step at a time. The mission is saved, so /mission alone carries on from the right step in a new session or after the context was compacted.
+Say several things in one long message and Tact numbers each ask, keeps it on the server and will not take "done" until every one is accounted for. Type /mission and a goal and Tact runs it as a plan, one checked step at a time, and carries on from the right step in a new session.
 
 ### Added
 
+- A long or dictated message is read sentence by sentence. Every ask is kept in your words and numbered under contract.jobs, the talk around it is dropped, and a correction made while speaking ("not that, my bad, this") is applied before anything is read. The same reading powers the prompt optimizer on the site.
+- A message with several asks opens a mission with one checked step per ask, then a sweep and one report. An ask that needs you is marked waiting and the rest carry on.
+- The asks ledger: Tact keeps everything you asked for, per project, until it is done with proof, waiting on you, or dropped in your own words. start shows what is still open from earlier messages, most repeated first. An ask that was reported done and asked for again is reopened and flagged.
+- finish takes asks, one entry per ask with its state and proof. A run whose message had several asks is not accepted as done while one is unaccounted for, and the reply names the ones missing.
+- open_asks lists what is still open in a project or everywhere, and closes or reopens an ask with a reason. Agents call it after a compaction, before saying a job is finished, or when you ask what is left.
+- /goal is the same command as /mission.
 - /mission <goal> opens a mission from any client: the request goes to start as typed, and the reply has mission_status with the steps and one line to tell the user. In Claude Code the plugin adds it as /tact:mission; other clients list it as the mission MCP prompt.
 - /mission with nothing after it resumes the saved mission at the step it reached, with the finished steps marked done so they are not repeated. /mission status shows the steps without starting work, and /mission stop drops the mission.
 
@@ -19,6 +25,7 @@ Type /mission and a goal and Tact runs it as a plan, one checked step at a time.
 
 ### Fixed
 
+- A request to build features, skills or tools is no longer treated as live trading or spending because of the subjects it names, and a mission's kind is read from its jobs instead of from one summary sentence.
 - "Use Tact MCP to build X" is read as the job X with Tact as the tool. A remark before it, such as a complaint, is kept as the reason and no longer turns a build request into a measured improvement run with an unrelated metric.
 
 ## 2026-12-20: Check an answer against the original request

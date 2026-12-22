@@ -314,7 +314,7 @@
         "size": "quick",
         "goal": "deploy this"
       },
-      "brief": "The job: deploy this. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. The last run of this kind here did not finish: read watch_out. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. First: say what will change and how to undo it before running anything.",
+      "brief": "The job: deploy this. 1 earlier ask from this user is still open here: read asks.still_open and asks.rule. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. The last run of this kind here did not finish: read watch_out. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. First: say what will change and how to undo it before running anything.",
       "know": {
         "rules": [
           "Never commit straight to main. Open a pull request.",

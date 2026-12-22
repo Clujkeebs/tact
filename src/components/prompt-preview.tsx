@@ -13,7 +13,8 @@ const SAMPLES = [
 export function PromptPreview() {
   const [request, setRequest] = useState(SAMPLES[0][1]);
   const result = optimizePrompt(request);
-  const added = result.prompt.slice(result.goal.length).trim();
+  // A short request comes back as itself plus the method and the check. A long one is rebuilt, so all of it is shown.
+  const added = (result.prompt.startsWith(result.goal) ? result.prompt.slice(result.goal.length) : result.prompt).trim();
   return (
     <div className="relative isolate min-w-0" role="group" aria-label="Try the prompt optimizer">
       <div aria-hidden="true" className="absolute inset-1 -z-10 rotate-[2deg] rounded-2xl border border-line/70 bg-elevated" />

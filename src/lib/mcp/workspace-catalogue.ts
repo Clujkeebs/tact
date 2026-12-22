@@ -128,6 +128,12 @@ export const WORKSPACE_TOOL_CATALOGUE = [
       "List what is in your context window (files, tool outputs, logs, conversation) with rough sizes and get back how full it is, a status (ok, watch, compact_now, unknown) and an ordered plan of what to drop or condense first and how. Host counts and estimates (~4 characters per token) are separate. Missing sizes are unknown. Preflight one bounded read with reference_read using cumulative counts. No access granted. Free.",
   },
   {
+    name: "open_asks",
+    title: "List what the user asked for and has not got",
+    description:
+      "Everything the user asked for that is not done yet, kept on the server so it survives compaction, a new session and a different app. Call it when the user asks what is still open, right after your context was compacted, before you tell the user a job is finished, and at the start of a session with nothing else to do. Pass updates to close an ask: done with the check you ran and what it returned, waiting with exactly what the user must do, dropped only in the user's own words, or open to reopen one. An ask is never closed without a reason. Free.",
+  },
+  {
     name: "recall",
     title: "Read what Tact knows about the user",
     description:
