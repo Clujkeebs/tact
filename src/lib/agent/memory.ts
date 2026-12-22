@@ -307,21 +307,16 @@ export async function readMemories(store: Store, userId: string): Promise<Memory
  * on its own (from a mission step or a finished run) that have not come back
  * are dropped, oldest first. What the user or the agent chose to save, and any
  * known trap, is never dropped. False when nothing can go.
+ *
+ * One goes for each one that comes. An account that moved to a smaller plan holds more than its limit, and
+ * keeps it: cutting it down to size here would throw away what it learned the first time it learned something.
  */
 function makeRoom(memories: Memory[], limit: number): boolean {
-  while (memories.length >= limit) {
-    let index = -1;
-    // Stored newest first, so the oldest is the last one that qualifies.
-    for (let i = memories.length - 1; i >= 0; i -= 1) {
-      const memory = memories[i];
-      if (memory.kind === "lesson" && (memory.source === "mission" || memory.source === "run") && !isTrap(memory)) {
-        index = i;
-        break;
-      }
-    }
-    if (index === -1) return false;
-    memories.splice(index, 1);
-  }
+  if (memories.length < limit) return true;
+  // Stored newest first, so the oldest is the last one that qualifies.
+  const index = memories.findLastIndex((memory) => memory.kind === "lesson" && (memory.source === "mission" || memory.source === "run") && !isTrap(memory));
+  if (index === -1) return false;
+  memories.splice(index, 1);
   return true;
 }
 

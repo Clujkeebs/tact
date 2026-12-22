@@ -243,8 +243,8 @@ describe("start over MCP", () => {
       const run = await mine.call("start", { request, project: "shop" });
       expect(performance.now() - began).toBeLessThan(4000);
       expect(run.status).toBe("ready");
-      // The message repeats its eighteen asks: an ask said again is the same ask, kept once.
-      expect(run.asks.this_message.ids).toHaveLength(18);
+      // Each ask past the eighteenth carries its own number, so it is its own ask, up to the most one message holds.
+      expect(run.asks.this_message.ids).toHaveLength(36);
       expect(JSON.stringify(run).length).toBeLessThan(24_000);
     } finally {
       await mine.close();

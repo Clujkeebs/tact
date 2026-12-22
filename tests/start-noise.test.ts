@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { namesIn, newcomerTopic } from "../src/lib/agent/intake";
-import { learnLesson, remember } from "../src/lib/agent/memory";
+import { learnLesson, readMemories, remember } from "../src/lib/agent/memory";
 import { startRun } from "../src/lib/agent/run";
 import { saveSkill } from "../src/lib/agent/user-skills";
 import { LocalStore } from "../src/lib/store/local";
@@ -60,6 +60,21 @@ describe("start returns only what fits the request", () => {
     expect(lessons.join(" ")).not.toContain("next-server");
   });
 
+  it("knows a lesson by its subject, and how the project is worked on by the kind of job", async () => {
+    const store = await account();
+    await learnLesson(store, "u", "builder", { what: "Login redirects back to the sign-in page", cause: "the cookie has no Secure flag", fix: "set it", scope: PROJECT, now: NOW });
+    await learnLesson(store, "u", "builder", { what: "Left the changelog out", cause: "it is not in the readme", fix: "add a line under Unreleased", scope: PROJECT, now: NOW });
+    const lessons = async (request: string) => {
+      const run = await startRun(store, "u", "builder", { request, project: PROJECT }, { appUrl: "https://www.tactmcp.com", now: NOW });
+      return [...(run.know.lessons ?? []), ...(run.know.traps ?? [])].join(" ");
+    };
+    expect(await lessons("Fix the signup bug")).toContain("Secure flag");
+    const rename = await lessons("Add a function that lets customers change the name on their account");
+    expect(rename).toContain("changelog");
+    expect(rename).not.toContain("webhook");
+    for (const request of UNRELATED) expect(await lessons(request), request).toBe("");
+  });
+
   it("does not take an ordinary word for a name to look up", () => {
     for (const request of [
       "Which would you keep features wise?",
@@ -76,5 +91,17 @@ describe("start returns only what fits the request", () => {
   it("does not call the user new to a scrap of an earlier sentence", () => {
     const memory = { id: "m", kind: "fact", scope: "global", text: "Skill level: new to discover something with you realistically", source: "run", created_at: NOW.toISOString() } as never;
     expect(newcomerTopic("Turn Tact into something strangers pay for", [memory])).toBeUndefined();
+  });
+});
+
+describe("moving to a smaller plan", () => {
+  it("keeps what the account learned: one lesson goes for each new one, never the rest", async () => {
+    const store = new LocalStore(await mkdtemp(join(tmpdir(), "tact-smaller-")));
+    for (let index = 0; index < 60; index += 1) await learnLesson(store, "u", "pro", { what: `alpha${index} beta${index} gamma${index}`, fix: `delta${index} epsilon${index}`, now: NOW });
+    expect(await readMemories(store, "u")).toHaveLength(60);
+    await learnLesson(store, "u", "free", { what: "The map tiles load twice", fix: "cache them", now: NOW });
+    const left = await readMemories(store, "u");
+    expect(left).toHaveLength(60);
+    expect(left[0].text).toContain("map tiles");
   });
 });

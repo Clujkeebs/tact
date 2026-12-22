@@ -566,13 +566,25 @@ const mostSeenFirst = (memories: Memory[]) => [...memories].sort((a, b) => (b.se
 /**
  * Whether a lesson is about the work asked for. One shared everyday word ("app", "test", "start") is chance:
  * it takes a word that names the subject, or two of the everyday ones. A lesson about something else teaches
- * the agent to skip the lessons.
+ * the agent to skip the lessons. Words for one subject count as each other: what broke the login can break
+ * the signup.
  */
-function lessonFits(query: string, project: string): (text: string) => boolean {
+const ONE_SUBJECT = [
+  /\b(?:log[- ]?ins?|sign(?:ed|ing)?[- ]?(?:in|up|out|ups|ins)|log(?:ged|ging)?[- ](?:in|out)|logout|auth\w*|passwords?|sessions?|oauth)\b/i,
+  /\b(?:payments?|checkouts?|stripe|billing|invoices?|subscriptions?|refunds?|charg(?:e|es|ed|ing))\b/i,
+  /\b(?:deploy\w*|releases?|rollbacks?|railway|vercel)\b/i,
+  /\b(?:e-?mails?|smtp|newsletters?|inbox)\b/i,
+];
+/** What a lesson about how a codebase is worked on says. It fits any coding job there, whatever the job is about. */
+const HOW_WE_WORK = /\b(?:tests?|suite|specs?|compil\w+|type ?check\w*|lint\w*|commits?|branch(?:es)?|merges?|migrations?|changelog|ci)\b/i;
+const HANDS_ON = new Set<string>(["bugfix", "feature", "refactor", "test", "ops", "docs", "build", "improve", "redesign"]);
+function lessonFits(query: string, project: string, kind: string): (text: string) => boolean {
   const own = new Set(topicWords(project));
   const asked = [...new Set(topicWords(query))].filter((word) => !own.has(word));
   if (asked.length === 0) return () => true;
+  const subjects = ONE_SUBJECT.filter((subject) => subject.test(query));
   return (text) => {
+    if (subjects.some((subject) => subject.test(text)) || (HANDS_ON.has(kind) && HOW_WE_WORK.test(text))) return true;
     const said = new Set(topicWords(text));
     const shared = asked.filter((word) => said.has(word));
     return shared.some(namesSubject) || shared.length >= 2;
@@ -585,7 +597,7 @@ function lessonFits(query: string, project: string): (text: string) => boolean {
  * known traps, then the project's design system, then whatever matches the
  * request, then the newest of the rest.
  */
-function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = [], project = "global"): Know {
+function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = [], project = "global", kind = "general"): Know {
   const groups = Object.fromEntries(KNOW_GROUPS.map((group) => [group, [] as string[]])) as Record<KnowGroup, string[]>;
   const taken = new Set<string>();
   let room = Math.max(KNOW_FLOOR, KNOW_MAX - inScope.filter(isStandingOrder).length);
@@ -623,7 +635,7 @@ function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = [], p
   };
 
   // With no subject in the request ("keep going"), any trap of the project can come up. Otherwise only one about this work.
-  const fits = lessonFits(query, project);
+  const fits = lessonFits(query, project, kind);
   for (const memory of mostSeenFirst(inScope.filter(isTrap))) if (fits(memory.text)) take(memory, "traps", trapText(memory));
   for (const memory of inScope) if (memory.kind === "design") take(memory, "design");
   // Lessons that came before verified runs go first; the rest keep their order.
@@ -642,6 +654,14 @@ function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = [], p
     for (const memory of rankMemories(rest, query, KNOW_MAX)) {
       if (memory.kind === "lesson" && (!fits(memory.text) || lessonsLeft-- <= 0)) continue;
       take(memory, GROUP_OF[memory.kind]);
+    }
+  }
+  // The same subject in other words, and how the codebase is worked on: no word of the request finds these.
+  if (!fits("")) {
+    for (const memory of rest) {
+      if (memory.kind !== "lesson" || taken.has(memory.id) || !fits(memory.text) || lessonsLeft <= 0) continue;
+      lessonsLeft -= 1;
+      take(memory, GROUP_OF.lesson);
     }
   }
   for (const { kind, most } of FILL) {
@@ -1494,7 +1514,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const inScope = memoriesInScope(memories, scope);
   // Matched on what the request is about. "Fix" and "bug" are in every lesson, so they pick none out.
   const lessonIds: string[] = [];
-  const know = buildKnow(inScope, `${subjectOf(topic, kind)} ${input.context ?? ""}`.trim(), lessonIds, scope);
+  const know = buildKnow(inScope, `${subjectOf(topic, kind)} ${input.context ?? ""}`.trim(), lessonIds, scope, kind);
   // What other accounts' agents learned on the same kind of problem, once at least two of them hit it.
   const fromOthers = site ? [] : await sharedLessonsFor(store, userId, `${topic} ${input.context ?? ""}`, kind);
   if (fromOthers.length > 0) know.from_others = fromOthers;

@@ -282,9 +282,9 @@ const names = (list: { name: string }[]) => list.map((item) => item.name);
 describe("a week with one agent", () => {
   it("puts the run loop first and says to finish a run that failed", () => {
     expect(toolNames.slice(0, 4)).toEqual(["start", "finish", "setup", "save_skill"]);
-    expect(toolText).toContain("Call this first on every task");
+    expect(toolText).toContain("Call this first on the first message of a new chat and on every task");
     expect(toolText).toContain("also when it failed");
-    expect(instructions).toContain("Never skip it, including when the work failed");
+    expect(instructions).toContain("Never skip it, even when the work failed");
     expect(`${toolText}\n${instructions}`).not.toMatch(DASHES);
   });
 
