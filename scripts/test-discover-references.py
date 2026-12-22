@@ -26,6 +26,14 @@ class Discovery(unittest.TestCase):
         self.assertEqual(counts['inactive'], 1)
         self.assertEqual(counts['suffix'], 1)
 
+    def test_style_review(self):
+        shortlist = runpy.run_path(str(Path(__file__).with_name("reference-styles.py")))["shortlist"]
+        paths = ["icons.css?theme=layout", "plugin.css", "cookie.css", "global.css",
+                 "layout.css", "theme/style.css", "global.css", "base.css"]
+        self.assertEqual(shortlist(paths), ["base.css", "global.css", "layout.css", "theme/style.css"])
+        self.assertEqual(shortlist(reversed(paths)), shortlist(paths))
+        self.assertEqual(shortlist([]), [])
+
     def test_changed_source(self):
         with self.assertRaisesRegex(ValueError, 'Source changed'):
             module['pinned'](Path(__file__), 'wrong', 10000)

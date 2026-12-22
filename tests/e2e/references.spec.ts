@@ -205,6 +205,8 @@ for (const [slug,domain,action,tradeoff,source] of [
   ["wellways","wellways.org","Find a local service","contact the service team","https://www.wellways.org/"],
   ["marintransit","marintransit.gov","Check route alerts","live arrival","https://marintransit.gov/"],
   ["enapter","enapter.com","Compare models","suitable model","https://enapter.com/en/"],
+  ["nspower","nspower.ca","Check outage status","reporting one","https://www.nspower.ca/"],
+  ["macba","macba.cat","Compare tours","different dates","https://www.macba.cat/ca/"],
 ]) {
   test("turn "+slug+" into a source-linked brief on a tablet", async ({page,context,baseURL}) => {
     await context.addCookies([{name:"tact_analytics_consent",value:"denied",url:baseURL!}]);
