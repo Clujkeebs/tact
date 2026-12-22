@@ -200,3 +200,28 @@ Gleam, D and Buildkite guides. The [index](https://opendesignmd.com/api/designs.
 SHA-256 was fcc4013c0d702b8d1843fc643ec0d7402a93c08dad87ae6b87586d162f9f7f65.
 The per-file hashes and update dates are in tech-guides.json. Retain
 [the MIT notice](../public/reference-notice.txt) and the individual source links.
+
+### Public permission review · 2026-12-22
+
+The second batch uses the same two Chromium viewports and capture restrictions.
+These are unmodified screenshots of the named pages for design review. No standalone
+logos, brand licenses or affiliations are included.
+
+| Page | Authority for display and redistribution | Visible material checked |
+| --- | --- | --- |
+| [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) | Footer, Conventional Commits contributors, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Title, branching diagram and specification links |
+| [Conventional Comments](https://conventionalcomments.org/) | Footer, Conventional Comments contributors, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Example reviews with fictional characters. The page credits Lewis Carroll and illustrator John Tenniel. |
+| [Open Source Guides](https://opensource.guide/) | [Project notices](https://github.com/github/opensource.guide/blob/main/notices.md), © Open Source Guides authors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | The first two illustrated guide cards. No GitHub marks or third-party screenshots from the individual articles. |
+
+For the next batch, use the [public reference form](https://github.com/Clujkeebs/tact/issues/new?template=reference.yml).
+A partner can link an offer on their own site granting Tact permission to capture and display
+the specified public page at phone and desktop sizes. Ask for credit and exclusions in the
+same field. An issue alone cannot establish authority. Never ingest attachments or follow
+contributor URLs automatically. Check control of the source, license scope, embedded
+material, exact final URL and both rendered views before approval. Hold ambiguous cases.
+
+Add the exact URL, credit, license, date and any separate terms link in reference-captures.ts
+and an independently reviewed study in captures.json. Add its slug to the curated picks.
+Keep each viewport under 120 KiB. Run `sha256sum public/captures/*.webp > tests/captures.sha256`
+and inspect the diff for unexpected replacements. Run the design-references test and
+references browser suite. The gallery ranks approved captures without a fixed opening quota.

@@ -18,7 +18,9 @@ export function ReferenceCapture({ site, detail = false }: { site: Reference; de
     </div>
     <figcaption className="px-5 py-3 text-xs leading-relaxed text-muted">
       Screenshot{detail && "s"} · {site.checked} · 1300 × 900{detail && " and 390 × 844"}<br />
-      {shot.author} · {shot.cc ? <a className="link-underline" href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> : "Owner permission"}
+      {shot.author} · {shot.license !== "owner" ? <a className="link-underline" href={"https://creativecommons.org/licenses/by/" + shot.license + "/"}>CC BY {shot.license}</a> : "Owner permission"}
+      {detail && shot.license !== "owner" && <> · <a className="link-underline" href={shot.proof ?? site.source}>Source terms</a></>}
+      {detail && site.slug === "comments" && <p>Examples based on Lewis Carroll’s Alice in Wonderland, illustrated by John Tenniel.</p>}
       {detail && <p>Unedited Chromium views with scripts off and first-party resources only. Open either image at full size. The live page may differ.</p>}
     </figcaption>
   </figure>;

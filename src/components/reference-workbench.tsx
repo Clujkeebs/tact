@@ -84,7 +84,9 @@ export function ReferenceWorkbench({ site }: { site: Reference }) {
         </div>
       </div>
       <div className="card min-w-0 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3"><h3>For your agent</h3><CopyButton label="Copy DESIGN.md" value={brief} /></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><h3>For your agent</h3><CopyButton label="Copy DESIGN.md" value={brief} />
+          <a className="link-underline inline-flex min-h-11 items-center text-sm" download={site.slug + "-DESIGN.txt"}
+            href={"data:text/plain;charset=utf-8," + encodeURIComponent(brief)}>Download brief</a></div>
         <pre className="mt-4 whitespace-pre-wrap break-words text-xs leading-relaxed text-muted">{brief}</pre>
       </div>
     </div>
