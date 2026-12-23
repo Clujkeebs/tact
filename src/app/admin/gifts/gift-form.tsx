@@ -41,7 +41,7 @@ export function GiftForm() {
   const revoke = receipt?.revocable;
   return <div className="space-y-5">
     <p>One three-month gift per Free account. No card, charge or paid renewal. Independent subscriptions and trials keep their own terms.</p>
-    <form className="space-y-3" onSubmit={e => { e.preventDefault(); void submit("check"); }}>
+    <form method="post" className="space-y-3" onSubmit={e => { e.preventDefault(); void submit("check"); }}>
       <label>Exact signup email
         <input className="mt-2 block min-h-12 w-full rounded-control border border-line bg-surface px-3" type="email"
           autoComplete="off" maxLength={254} required value={email} disabled={busy}
