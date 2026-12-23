@@ -1625,3 +1625,52 @@ it("round-trips the published Claude Code memory example without closing the ope
     await Promise.all([writer.close(), reader.close(), stranger.close()]);
   }
 });
+
+// A deterministic client-side discovery benchmark, not an LLM or directory score.
+// Use only what a compact client gets before asking for full help. Ties abstain.
+it("distinguishes common tool choices from MCP directory titles", async () => {
+  const cases = [
+    ["start", "Start a task to fix checkout"],
+    ["start", "New question about the phases of ice"],
+    ["start_mission", "Open a standalone mission for a release rehearsal"],
+    ["start_mission", "Start a separate mission without a task run"],
+    ["finish", "Report the final outcome for this run token"],
+    ["finish", "Finish my task with partial evidence"],
+    ["next_step", "Report a blocked mission step"],
+    ["next_step", "Get the next step with my mission token"],
+    ["double_check", "Check the claims in my draft reply"],
+    ["double_check", "Check an action before sending it"],
+    ["review_plan", "Review the proposed plan for missing checks"],
+    ["review_plan", "Challenge these planned steps before implementation"],
+    ["review_diff", "Review a git diff for removed tests"],
+    ["review_diff", "Inspect the code changes in my patch"],
+    ["digest_text", "Read a saved document section by doc_id"],
+    ["digest_text", "Search a saved source for one quote"],
+    ["save_checkpoint", "Save a checkpoint of decisions and next steps"],
+    ["load_checkpoint", "Resume from a named checkpoint after compaction"],
+  ];
+  const store = await freshStore();
+  const full = await shown(store);
+  const lean = await connect(store, { lean: true });
+  try {
+    const directory = (await lean.call("use", { help: true })).body.tools;
+    const titles = Object.assign({}, ...Object.values(directory));
+    for (const tool of (await lean.client.listTools()).tools) if (tool.name !== "use") titles[tool.name] = tool.title;
+    expect(titles).toEqual(Object.fromEntries(full.tools.map(tool => [tool.name, tool.title])));
+    const words = (text: string) => new Set((text.toLowerCase().match(/[a-z_]+/g) ?? [])
+      .filter(word => word.length > 2 && !["the", "for", "and", "from", "with", "one", "before", "this", "after"].includes(word))
+      .map(word => word.replace(/s$/, "")));
+    const misses = [];
+    for (const [expected, request] of cases) {
+      const query = words(request);
+      const scores = Object.entries(titles as Record<string, string>).map(([name, title]) =>
+        ({ name, score: [...words(title)].filter(word => query.has(word)).length })).sort((a, b) => b.score - a.score);
+      const picked = scores[0].score > scores[1].score ? scores[0].name : "unclear";
+      if (picked !== expected) misses.push({request, expected, picked});
+    }
+    console.info("MCP title retrieval", cases.length - misses.length, "/", cases.length, misses);
+    expect(misses).toEqual([]);
+  } finally {
+    await lean.close();
+  }
+});

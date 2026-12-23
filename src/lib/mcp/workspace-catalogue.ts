@@ -12,15 +12,15 @@ import { TACT_IS } from "../tact-identity";
 export const WORKSPACE_TOOL_CATALOGUE = [
   {
     name: "start",
-    title: "Start any task or question",
+    title: "Start a new task or question",
     description:
-      `${TACT_IS} Call this first on the first message of a new chat and on every task the user gives you, small or large, before you answer, read files or run anything. Send only shareable details. Report current service operation status in mcp_route. Prefer exact connected MCP tools before a browser. For deliverables pass delivery with audience, entry, environment and source roles. Use delivery.step to pin one large change, exclusions, rough size, check and read limits. For backed service sites use site_goal service_intake and list public capabilities. For corrections supply the full replacement and corrects run ID. Send what the user said as they said it: a long or dictated message is read into numbered asks. A pasted document over 2,000 characters pauses for local review. Use scoped reads and ask before expanding. For quick questions answer in one pass then finish. Use plan.reviews for science, academic and engineering checks. For complex work follow the checked plan. If paused, stop without starting work or another demo. No quota used. Otherwise one call returns the run: a contract (the real goal, the project, the number that says it worked, what only the user can do, and the assumptions made for their shorthand), the user's rules, permissions and lessons from past runs, the skills to follow (theirs and Tact's), which of your installed servers, plugins and skills to use and what is missing, a plan with checks, and the definition of done. Then do the work and call finish. One call from the monthly quota.`,
+      `${TACT_IS} Call this first on the first message of a new chat and on every task before answering or using tools. Reuse any mission returned here. Send only shareable details. Report current service operation status in mcp_route. Prefer exact connected MCP tools before a browser. For deliverables pass delivery with audience, entry, environment and source roles. Use delivery.step to pin one large change, exclusions, rough size, check and read limits. For backed service sites use site_goal service_intake and list public capabilities. For corrections supply the full replacement and corrects run ID. Send what the user said as they said it: a long or dictated message is read into numbered asks. A pasted document over 2,000 characters pauses for local review. Use scoped reads and ask before expanding. For quick questions answer in one pass then finish. Use plan.reviews for science, academic and engineering checks. For complex work follow the checked plan. If paused, stop without starting work or another demo. No quota used. Returns a run token, goal, project, success metric, owner blockers, assumptions, rules, permissions, lessons, applicable skills, available or missing tools, plan and checks. Do the work and call finish. One call from the monthly quota.`,
   },
   {
     name: "finish",
-    title: "Finish a task",
+    title: "Finish a task run with outcome and evidence",
     description:
-      "When start returns delivery, include evidence.acceptance for that revision and report missing checks as partial. For quick answers give a short safe summary and outcome. Never invent evidence. Call this last on every run that start opened: when the work is done, and also when it failed, stopped part way or the user dropped it. Pass the run value from start, the outcome, on optimize work the key number before and after (metrics), the evidence (the check you ran and what it returned), what worked, what went wrong and its fix, and anything the user corrected. A done run with no evidence is recorded as unchecked and credits nothing. Report failures too: Tact keeps the problem and its fix, so the next start warns you before you repeat it. When start gives response_checks, optional response_text checks a non-sensitive draft and requests a revision on failure. Free.",
+      "Report the final outcome with the run token from start, also when it failed, stopped part way or was dropped. Use next_step for a mission step. Include a safe summary, observed evidence, fixes and corrections. Never invent proof. Without evidence a done run is unchecked. For delivery include evidence.acceptance for that revision and mark missing checks partial. For optimization include before and after metrics. With response_checks, optional response_text checks a non-sensitive draft and can request revision. Free.",
   },
   {
     name: "setup",
@@ -77,15 +77,15 @@ export const WORKSPACE_TOOL_CATALOGUE = [
   },
   {
     name: "start_mission",
-    title: "Start mission mode",
+    title: "Start a standalone mission with a separate goal",
     description:
-      "Turn a goal (\"build a waitlist page for my coffee app\", \"find an MCP for Postgres\") into a short plan of concrete steps and get the first one, with the tools to call, the skills to follow and a check. Then do the step and call next_step: every reply is your next instruction, so you keep going until the mission is complete. start opens a mission for you when a task needs one; call this only to run a mission on its own. Free.",
+      "Only for a standalone mission. For ordinary requests use start and reuse any mission it returns. Pass a goal to get the first step, tools, skills and check. Report each result with next_step. Free.",
   },
   {
     name: "next_step",
-    title: "Report a step and get the next one",
+    title: "Report a mission step and get the next step",
     description:
-      "Pass the mission token, the outcome (done, failed, blocked, skipped), a one-line note, the skill ids you used and, on gated steps, evidence: the audit_page grade or verify_fix verdict on page work, and on coding work proof (one line: the command you ran and what it printed). Gated steps complete only at grade B or better, with no regression, or with that proof; below the bar you get the fixes and go again. Returns the next step, a retry with a different approach after a failure, a question for the user when blocked, or the final summary. Reported outcomes train skill ranking. Free.",
+      "Pass the mission token, step outcome (done, failed, blocked, skipped), note and skill IDs. Gated steps need a page grade of B or better with no regression, or code proof with command and result. Returns the next step, retry, blocker or summary. Reports inform skill ranking. Use finish for the overall run. Free.",
   },
   {
     name: "find_skills",
@@ -112,15 +112,15 @@ export const WORKSPACE_TOOL_CATALOGUE = [
   },
   {
     name: "save_checkpoint",
-    title: "Save the job's state",
+    title: "Save a checkpoint of decisions and next steps",
     description:
-      "Save a compact state of the job (goal, what is done, decisions, what is next, key files, open questions and the mission token) under a short name. Call it after each milestone and before your context fills up, so a compaction or a new session never loses the thread. Private to the account, kept 30 days. Free. For an explicitly requested Studio handoff use project = Studio project ID, handoff = {version, revision}, goal = Studio handoff, done = [last check, evidence], next = [recheck]. Omit name. No secrets, permissions, notes or extra fields. Use up to 140 characters per line. Give read_with_get_project to the next client.",
+      "For resumable work, use a checkpoint name. For source passages use digest_text. Save a compact state of the job (goal, what is done, decisions, what is next, key files, open questions and the mission token) under a short name. Call it after each milestone and before your context fills up, so a compaction or a new session never loses the thread. Private to the account, kept 30 days. Free. For an explicitly requested Studio handoff use project = Studio project ID, handoff = {version, revision}, goal = Studio handoff, done = [last check, evidence], next = [recheck]. Omit name. No secrets, permissions, notes or extra fields. Use up to 140 characters per line. Give read_with_get_project to the next client.",
   },
   {
     name: "load_checkpoint",
-    title: "Resume from a saved state",
+    title: "Resume work from a named checkpoint",
     description:
-      "Load a saved checkpoint (the most recent one by default) as a resume prompt you can follow with no other context: what is done, what was decided, what to do next and how to continue the mission. Call it first in a new session or right after your context was compacted. Studio handoffs require get_project with the receipt. Use the exact name and forget to remove one. Free.",
+      "For saved source text with a doc_id use digest_text. Load a saved checkpoint (the most recent one by default) as a resume prompt you can follow with no other context: what is done, what was decided, what to do next and how to continue the mission. Call it first in a new session or right after your context was compacted. Studio handoffs require get_project with the receipt. Use the exact name and forget to remove one. Free.",
   },
   {
     name: "context_budget",
@@ -160,15 +160,15 @@ export const WORKSPACE_TOOL_CATALOGUE = [
   },
   {
     name: "double_check",
-    title: "Check your own work before it costs the user",
+    title: "Check a request, action or draft reply",
     description:
-      "Catch your own mistakes at three moments. before_work: pass the user's exact words as request and your reading as restatement (goal, asks, limits), and see which asks, numbers or limits you dropped or invented. before_action: pass action, one sentence on what you are about to send, publish, buy, deploy or delete, and see which of the user's rules apply and whether you need their yes first. before_reply: pass the draft, the evidence and asks_done, and see the claims with no check behind them. Returns a verdict (go, fix_first or ask_user) and what to fix. It compares English text, so go is not proof that the work is right. Nothing you pass is stored. Free.",
+      "Check interpretation, permission or unsupported claims. For ordered steps use review_plan and for code changes use review_diff. before_work: pass the user's exact words as request and your reading as restatement (goal, asks, limits), and see which asks, numbers or limits you dropped or invented. before_action: pass action, one sentence on what you are about to send, publish, buy, deploy or delete, and see which of the user's rules apply and whether you need their yes first. before_reply: pass the draft, the evidence and asks_done, and see the claims with no check behind them. Returns a verdict (go, fix_first or ask_user) and what to fix. It compares English text, so go is not proof that the work is right. Nothing you pass is stored. Free.",
   },
   {
     name: "digest_text",
-    title: "Make a long paste small and read it by section",
+    title: "Outline a document or search a saved source by section",
     description:
-      "For a long document, transcript, thread, log, test run, JSON or diff, up to 400,000 characters. A document or transcript comes back as an outline with its asks, requirements, numbers, dates, decisions and open questions, each with its section. A log or test run comes back as its errors, repeats counted and the pass or fail counts, JSON as its shape, a diff as its files and the hunks that matter. Documents and transcripts are kept privately for 24 hours, 8 at most: pass doc_id with section to read one word for word or with find to search. keep false stores nothing. What Tact recognizes as a key or password is removed first; it can miss one, so take secrets out yourself. Free.",
+      "Read source passages by doc_id. To resume work by checkpoint name use load_checkpoint. For a long document, transcript, thread, log, test run, JSON or diff, up to 400,000 characters. A document or transcript comes back as an outline with its asks, requirements, numbers, dates, decisions and open questions, each with its section. A log or test run comes back as its errors, repeats counted and the pass or fail counts, JSON as its shape, a diff as its files and the hunks that matter. Documents and transcripts are kept privately for 24 hours, 8 at most: pass doc_id with section to read one word for word or with find to search. keep false stores nothing. What Tact recognizes as a key or password is removed first; it can miss one, so take secrets out yourself. Free.",
   },
   {
     name: MARKETING_TOOL_NAME,
@@ -189,9 +189,9 @@ export const WORKSPACE_TOOL_CATALOGUE = [
   },
   {
     name: "import_context",
-    title: "Upload all of your context at once",
+    title: "Import approved notes and rules into memory",
     description:
-      "Paste a whole CLAUDE.md, AGENTS.md, .cursor/rules file, a memory export from another assistant, or plain notes. Each line is saved as the right kind of memory (rules, preferences, stack, brand facts, permissions, lessons), skipping code blocks and anything already known. Use it when the user wants Tact to start from what they already wrote down instead of re-explaining. Free.",
+      "For durable memory only. To inspect a document without importing rules use digest_text. Remove secrets first. Paste a whole CLAUDE.md, AGENTS.md, .cursor/rules file, a memory export from another assistant, or plain notes. Each line is saved as the right kind of memory (rules, preferences, stack, brand facts, permissions, lessons), skipping code blocks and anything already known. Use it when the user wants Tact to start from what they already wrote down instead of re-explaining. Free.",
   },
   {
     name: "forget",
@@ -201,9 +201,9 @@ export const WORKSPACE_TOOL_CATALOGUE = [
   },
   {
     name: "review_plan",
-    title: "Challenge a plan before starting",
+    title: "Review a proposed plan and challenge its steps",
     description:
-      "Pass the goal and your plan as steps. Returns a verdict (ready, ready_with_notes, revise), the gaps to fix (no check that proves the work, deletes or deploys or messages or payments with nothing guarding them, secrets without a home, too many steps for one context, interface work with no graded audit), the user's rules and past mistakes that apply to this plan, and questions that push past the literal ask. Fix must_fix gaps, then start. Free.",
+      "For a proposed sequence before implementation, pass the goal and your plan as steps. For a draft reply use double_check. Returns a verdict (ready, ready_with_notes, revise), the gaps to fix (no check that proves the work, deletes or deploys or messages or payments with nothing guarding them, secrets without a home, too many steps for one context, interface work with no graded audit), the user's rules and past mistakes that apply to this plan, and questions that push past the literal ask. Fix must_fix gaps, then start. Free.",
   },
   {
     name: "export_rules",
