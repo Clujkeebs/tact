@@ -508,3 +508,21 @@ test("entry links work without JavaScript and demos wait for a deliberate call",
     }
   }
 });
+
+test("a phone opens on the one-button install, a computer on the terminal line, and a pick is kept", async ({ browser }) => {
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await phone.newPage();
+  await page.goto("/");
+  const install = page.locator("#install");
+  await expect(install.getByRole("tab", { name: "Claude app" })).toHaveAttribute("aria-selected", "true");
+  await expect(install.getByRole("link", { name: "Add to Claude" })).toBeVisible();
+  await install.getByRole("tab", { name: "Codex" }).click();
+  await expect(install.getByRole("tab", { name: "Codex" })).toHaveAttribute("aria-selected", "true");
+  await phone.close();
+
+  const desk = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const wide = await desk.newPage();
+  await wide.goto("/");
+  await expect(wide.locator("#install").getByRole("tab", { name: "Claude Code" })).toHaveAttribute("aria-selected", "true");
+  await desk.close();
+});

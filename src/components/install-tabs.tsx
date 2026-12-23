@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Choice } from "./install-choice";
 import { installClients, installDashboard, type InstallClient } from "@/lib/install-client";
-import { Fragment, useContext, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useContext, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ACTIVATION_KEY_ENV, ACTIVATION_KEY_PLACEHOLDER, LEAN_TOOLS } from "@/lib/activation";
 import { CopyButton } from "./copy-button";
 
@@ -83,14 +83,25 @@ function Code({ text, secret, shown }: { text: string; secret?: string | null; s
  * Show sign-in first where supported. The snippets are built once in
  * lib/activation so this component does not copy endpoint URLs.
  */
+/** A phone has no terminal to paste a command into. */
+const PHONE = "(max-width: 640px) and (pointer: coarse)";
+const onPhoneChange = (changed: () => void) => {
+  const query = window.matchMedia(PHONE);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+};
+
 export function InstallTabs({
   snippets,
   onNeedKey,
   initialClient,
+  phoneClient,
   secret = null,
   secretShown = true,
 }: {
   initialClient?: InstallClient;
+  /** The tab a phone opens on, until the visitor picks one. */
+  phoneClient?: InstallClient;
   snippets: InstallSnippets;
   /**
    * On the dashboard the key is on the same page: the "your API key" link
@@ -103,7 +114,9 @@ export function InstallTabs({
   secretShown?: boolean;
 }) {
   const choice = useContext(Choice);
-  const [tab, select] = useState<InstallClient>(initialClient ?? "claude");
+  const [picked, select] = useState<InstallClient | null>(null);
+  const phone = useSyncExternalStore(onPhoneChange, () => window.matchMedia(PHONE).matches, () => false);
+  const tab = picked ?? (phone && phoneClient ? phoneClient : (initialClient ?? "claude"));
   function setTab(value: InstallClient) {
     select(value);
     choice?.select(value);
