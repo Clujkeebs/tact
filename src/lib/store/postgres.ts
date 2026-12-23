@@ -771,14 +771,34 @@ export class PostgresStore implements Store {
     return rows.map(toUsage);
   }
 
-  async cacheGet(key: string): Promise<{ output: unknown; hits: number; created_at: string } | null> {
+  // Only the authenticated account's saved-skill document. Compare the body as
+  // well as the revision since pre-migration clients did not update the latter.
+  async compareAndSetSkills(userId: string, expected: { output: unknown; skillRevision?: string | null } | null,
+    skills: unknown[], ttlSeconds: number): Promise<boolean> {
+    const values = ["uskill:v1:" + userId, JSON.stringify(skills), ttlSeconds];
+    if (!expected) {
+      return !!await this.one(
+        `insert into cache (key, tool, output, expires_at, skill_revision)
+         values ($1, 'user_skills', $2::jsonb, now() + make_interval(secs => $3), gen_random_uuid())
+         on conflict (key) do nothing returning key`, values);
+    }
+    return !!await this.one(
+      `update cache set output = $2::jsonb, created_at = now(),
+         expires_at = now() + make_interval(secs => $3), skill_revision = gen_random_uuid()
+       where key = $1 and tool = 'user_skills' and expires_at > now()
+         and skill_revision is not distinct from $4::uuid and output = $5::jsonb
+       returning key`, [...values, expected.skillRevision ?? null, JSON.stringify(expected.output)]);
+  }
+
+  async cacheGet(key: string): Promise<{ skillRevision?: string | null; output: unknown; hits: number; created_at: string } | null> {
+    const skills = key.startsWith("uskill:v1:");
     const row = await this.one(
       `update cache set hits = hits + 1
        where key = $1 and expires_at > now()
-       returning output, hits, created_at`,
+       returning output, hits, created_at${skills ? ", skill_revision" : ""}`,
       [key],
     );
-    if (row) return { output: row.output, hits: Number(row.hits), created_at: iso(row.created_at) };
+    if (row) return { ...(skills ? { skillRevision: row.skill_revision as string | null } : {}), output: row.output, hits: Number(row.hits), created_at: iso(row.created_at) };
     await this.sql.query("delete from cache where key = $1 and expires_at <= now()", [key]);
     return null;
   }

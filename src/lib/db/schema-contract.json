@@ -108,7 +108,12 @@
         "created_at",
         "expires_at"
       ],
-      "addedColumns": []
+      "addedColumns": [
+        {
+          "name": "skill_revision",
+          "migration": "0015_saved_skill_revision.sql"
+        }
+      ]
     },
     {
       "name": "stripe_events",
@@ -202,6 +207,7 @@
     }
   ],
   "functions": [
+    { "name": "guard_saved_skill_write", "args": [], "kind": "trigger", "migration": "0016_saved_skill_fence.sql" },
     {
       "name": "touch_updated_at",
       "args": [],

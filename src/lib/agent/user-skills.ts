@@ -1,3 +1,4 @@
+import { ApiError } from "../errors";
 import { z } from "zod";
 import { limitUpgradeNote, planLimits } from "../plans";
 import type { Store } from "../store/types";
@@ -66,8 +67,25 @@ async function read(store: Store, userId: string): Promise<UserSkill[]> {
   return Array.isArray(entry?.output) ? [...(entry.output as UserSkill[])] : [];
 }
 
-async function write(store: Store, userId: string, skills: UserSkill[]) {
-  await store.cacheSet({ key: key(userId), tool: "user_skills", output: skills, ttlSeconds: TTL_SECONDS });
+// Replay only pure document transformations, never a tool call or a side effect.
+// Explicit edits and deletes need a fresh review on conflict.
+async function mutate<T>(store: Store, userId: string, retry: boolean,
+  change: (skills: UserSkill[], commit: (next: UserSkill[]) => void) => T): Promise<T> {
+  for (let attempt = 0; attempt < (retry ? 4 : 1); attempt++) {
+    const snapshot = await store.cacheGet(key(userId));
+    if (snapshot && !Array.isArray(snapshot.output)) throw new ApiError(409, "invalid_skills", "Saved skills could not be read safely.");
+    const skills = snapshot ? [...(snapshot.output as UserSkill[])] : [];
+    let next: UserSkill[] | undefined;
+    const result = change(skills, updated => { next = updated; });
+    if (!next) return result;
+    if (store.compareAndSetSkills) {
+      if (!await store.compareAndSetSkills(userId, snapshot, next, TTL_SECONDS)) continue;
+    } else {
+      await store.cacheSet({ key: key(userId), tool: "user_skills", output: next, ttlSeconds: TTL_SECONDS });
+    }
+    return result;
+  }
+  throw new ApiError(409, "skills_changed", "Saved skills changed. Read the latest version before trying again.");
 }
 
 function slug(value: string): string {
@@ -93,53 +111,54 @@ export async function saveSkill(
   const input = SaveSkillInput.parse(rawInput);
   const now = (options.now ?? new Date()).toISOString();
   const limit = planLimits(plan).agent.savedSkills;
-  const skills = await read(store, userId);
-  const fields = { title: input.title, when: input.when, steps: input.steps, check: input.check, tools: input.tools ?? [], scope: input.scope };
+  return mutate(store, userId, !input.id, (skills, commit) => {
+    const fields = { title: input.title, when: input.when, steps: input.steps, check: input.check, tools: input.tools ?? [], scope: input.scope };
 
-  const target = input.id ? skills.find((skill) => skill.id === input.id) : undefined;
-  if (target) {
-    const updated: UserSkill = { ...target, ...fields, updated_at: now };
-    skills[skills.indexOf(target)] = updated;
-    await write(store, userId, skills);
-    return { saved: true, updated: true, id: updated.id, skill: updated, count: skills.length, limit, next: "Updated. start will hand back the new version." };
-  }
+    const target = input.id ? skills.find((skill) => skill.id === input.id) : undefined;
+    if (target) {
+      const updated: UserSkill = { ...target, ...fields, updated_at: now };
+      skills[skills.indexOf(target)] = updated;
+      commit(skills);
+      return { saved: true, updated: true, id: updated.id, skill: updated, count: skills.length, limit, next: "Updated. start will hand back the new version." };
+    }
 
-  // Saving the same thing twice (the same title and steps) is not a second skill.
-  const twin = skills.find(
-    (skill) => skill.scope === input.scope && sameWords(skill.title, input.title) && sameWords(skill.steps.join(" "), input.steps.join(" ")),
-  );
-  if (twin) {
-    return { saved: true, updated: false, duplicate: true, id: twin.id, skill: twin, count: skills.length, limit, next: "Already saved. Carry on." };
-  }
+    // Saving the same thing twice (the same title and steps) is not a second skill.
+    const twin = skills.find(
+      (skill) => skill.scope === input.scope && sameWords(skill.title, input.title) && sameWords(skill.steps.join(" "), input.steps.join(" ")),
+    );
+    if (twin) {
+      return { saved: true, updated: false, duplicate: true, id: twin.id, skill: twin, count: skills.length, limit, next: "Already saved. Carry on." };
+    }
 
-  if (skills.length >= limit) {
-    const upgrade = limitUpgradeNote(plan, options.appUrl, (next) => `keeps ${next.agent.savedSkills} saved skills`);
+    if (skills.length >= limit) {
+      const upgrade = limitUpgradeNote(plan, options.appUrl, (next) => `keeps ${next.agent.savedSkills} saved skills`);
+      return {
+        saved: false,
+        count: skills.length,
+        limit,
+        next: `Not saved: this plan keeps ${limit} saved ${limit === 1 ? "skill" : "skills"}. Update one by passing its id, or delete one with forget (skill).${upgrade ? ` ${upgrade}` : ""}`,
+      };
+    }
+
+    const taken = new Set(skills.map((skill) => skill.id));
+    const base = input.id ?? `my.${slug(input.title)}`;
+    let id = base;
+    for (let suffix = 2; taken.has(id); suffix += 1) id = `${base}-${suffix}`;
+
+    const skill: UserSkill = { id, ...fields, created_at: now, updated_at: now, uses: 0, wins: 0 };
+    skills.unshift(skill);
+    commit(skills);
     return {
-      saved: false,
+      saved: true,
+      updated: false,
+      id,
+      skill,
       count: skills.length,
       limit,
-      next: `Not saved: this plan keeps ${limit} saved ${limit === 1 ? "skill" : "skills"}. Update one by passing its id, or delete one with forget (skill).${upgrade ? ` ${upgrade}` : ""}`,
+      // The id is built from the title the agent wrote, so it stays in its own field and out of this instruction.
+      next: "Saved. start will hand it back when this kind of job comes up again. To change it, call save_skill with the id in this reply.",
     };
-  }
-
-  const taken = new Set(skills.map((skill) => skill.id));
-  const base = input.id ?? `my.${slug(input.title)}`;
-  let id = base;
-  for (let suffix = 2; taken.has(id); suffix += 1) id = `${base}-${suffix}`;
-
-  const skill: UserSkill = { id, ...fields, created_at: now, updated_at: now, uses: 0, wins: 0 };
-  skills.unshift(skill);
-  await write(store, userId, skills);
-  return {
-    saved: true,
-    updated: false,
-    id,
-    skill,
-    count: skills.length,
-    limit,
-    // The id is built from the title the agent wrote, so it stays in its own field and out of this instruction.
-    next: "Saved. start will hand it back when this kind of job comes up again. To change it, call save_skill with the id in this reply.",
-  };
+  });
 }
 
 /** The account's saved skills, newest first. */
@@ -153,17 +172,19 @@ export async function listUserSkills(store: Store, userId: string): Promise<User
 }
 
 export async function deleteUserSkill(store: Store, userId: string, id: string) {
-  const skills = await read(store, userId);
-  const kept = skills.filter((skill) => skill.id !== id.trim().toLowerCase());
-  if (kept.length !== skills.length) await write(store, userId, kept);
-  return { deleted: skills.length - kept.length, remaining: kept.length };
+  return mutate(store, userId, false, (skills, commit) => {
+    const kept = skills.filter((skill) => skill.id !== id.trim().toLowerCase());
+    if (kept.length !== skills.length) commit(kept);
+    return { deleted: skills.length - kept.length, remaining: kept.length };
+  });
 }
 
 /** Remove every saved skill for an account (called on account deletion). */
 export async function clearUserSkills(store: Store, userId: string): Promise<number> {
-  const skills = await read(store, userId);
-  await write(store, userId, []);
-  return skills.length;
+  return mutate(store, userId, true, (skills, commit) => {
+    commit([]);
+    return skills.length;
+  });
 }
 
 /** Count a finished run for the saved skills it used. Returns the ids that were counted. Never throws. */
@@ -171,15 +192,16 @@ export async function recordUserSkillOutcome(store: Store, userId: string, ids: 
   try {
     const wanted = new Set(ids.map((id) => id.trim().toLowerCase()).filter((id) => id.startsWith("my.")));
     if (wanted.size === 0) return [];
-    const skills = await read(store, userId);
-    const counted: string[] = [];
-    const next = skills.map((skill) => {
-      if (!wanted.has(skill.id)) return skill;
-      counted.push(skill.id);
-      return { ...skill, uses: skill.uses + 1, wins: skill.wins + (success ? 1 : 0) };
+    return await mutate(store, userId, true, (skills, commit) => {
+      const counted: string[] = [];
+      const next = skills.map((skill) => {
+        if (!wanted.has(skill.id)) return skill;
+        counted.push(skill.id);
+        return { ...skill, uses: skill.uses + 1, wins: skill.wins + (success ? 1 : 0) };
+      });
+      if (counted.length > 0) commit(next);
+      return counted;
     });
-    if (counted.length > 0) await write(store, userId, next);
-    return counted;
   } catch (error) {
     console.warn("[tact] saved skill outcome not recorded", error);
     return [];

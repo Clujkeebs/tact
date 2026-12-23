@@ -94,7 +94,9 @@ export interface Store {
   /** Completed calls only, newest first. A reservation is never returned. */
   recentUsage(userId: string, limit: number): Promise<UsageRecord[]>;
 
-  cacheGet(key: string): Promise<{ output: unknown; hits: number; created_at: string } | null>;
+  compareAndSetSkills?(userId: string, expected: { output: unknown; skillRevision?: string | null } | null,
+    skills: unknown[], ttlSeconds: number): Promise<boolean>;
+  cacheGet(key: string): Promise<{ skillRevision?: string | null; output: unknown; hits: number; created_at: string } | null>;
   cacheSet(input: { key: string; tool: string; output: unknown; ttlSeconds: number }): Promise<void>;
   purgeExpiredCache(now?: Date): Promise<number>;
 
