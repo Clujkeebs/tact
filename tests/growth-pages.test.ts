@@ -71,7 +71,7 @@ describe("while the offer is off", () => {
       expect(await render(page)).not.toMatch(OFFER);
     }
     expect(words(await render(TermsPage()))).toContain("Effective 5 December 2026");
-    expect(words(await render(PrivacyPage()))).toContain("Effective 22 December 2026");
+    expect(words(await render(PrivacyPage()))).toContain("Effective 23 December 2026");
   });
 
   it("has no invite page, not even for a real link", async () => {

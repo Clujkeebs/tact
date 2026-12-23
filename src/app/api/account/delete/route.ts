@@ -10,6 +10,8 @@ import { clearOwnerActions } from "@/lib/agent/owner-actions";
 import { clearSessions } from "@/lib/agent/session";
 import { clearJourney } from "@/lib/agent/journey";
 import { clearAccountImprovement } from "@/lib/agent/improve";
+import { clearDigests } from "@/lib/agent/digest";
+import { clearMarketing } from "@/lib/agent/marketing";
 import { clearInventory } from "@/lib/agent/inventory";
 import { clearAccountSkillStats } from "@/lib/agent/learning";
 import { withAccountLock } from "@/lib/agent/lock";
@@ -176,6 +178,16 @@ export async function POST(request: Request) {
         await clearTraining(store, user.id);
       } catch (error) {
         logSuppressed("Training cleanup", error);
+      }
+      try {
+        await clearDigests(store, user.id);
+      } catch (error) {
+        logSuppressed("Kept document cleanup", error);
+      }
+      try {
+        await clearMarketing(store, user.id);
+      } catch (error) {
+        logSuppressed("Marketing plan cleanup", error);
       }
       try {
         await clearAccountFromCommons(store, user.id);

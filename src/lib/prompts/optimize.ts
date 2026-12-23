@@ -1,4 +1,5 @@
 import { dictatedGoal, dictatedPrompt, isJobList, readSpoken, repairSpeech, spokenGoal, spokenPrompt, type Dictation } from "../agent/dictation";
+import { keepsVerbatim, polishPrompt } from "./polish";
 import { designIntent, DESIGN_COMPARE, DESIGN_RESEARCH, DESIGN_STOP, SOURCE_RULE, sourceBrief, sourcesFor, usesDesignReferences } from "./design-directions";
 /** Stateless and browser safe. Never send the text in the playground to an API. */
 export function wantsDraft(text: string) {
@@ -147,7 +148,12 @@ export function optimizePrompt(request: string, detail: "auto" | "brief" | "revi
     const prompt = [spokenPrompt(plain), ...(detail === "brief" ? [] : [profiles[kind][0], check])].join("\n\n");
     return { kind, goal: spokenGoal(plain), constraints: [...plain.limits, ...plain.scope], prompt, vague: false, check, ...(plain.jobs.length >= 2 ? { jobs: plain.jobs } : {}), reading: readingOf(plain) };
   }
-  const goal = improvementGoal(cleaned, project) ?? cleaned;
+  // An ordinary request loses its filler, shouting and withdrawn words. The two paths above already drop the talk
+  // around each ask, and a prompt, a design brief and a mission command stay exactly as they were written.
+  // When polishing would drop a name, version, number, path or quote, even one the user seems to take back, the request stays as said.
+  const tidied = verbatim || cleaned.startsWith("/") ? cleaned : polishPrompt(cleaned).text.trim();
+  const polished = tidied && !keepsVerbatim(cleaned, tidied).length ? tidied : cleaned;
+  const goal = improvementGoal(polished, project) ?? polished;
   const [approach, defaultCheck] = profiles[kind];
   const method = kind === "Question" && /\b(compare|versus|vs|better|or)\b/i.test(goal)
     ? "Lead with a recommendation for this situation. Explain the deciding tradeoff and when the other option would win."

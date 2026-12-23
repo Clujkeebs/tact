@@ -1,3 +1,4 @@
+import { MARKETING_TOOL_DESCRIPTION, MARKETING_TOOL_NAME, MARKETING_TOOL_TITLE } from "../agent/marketing";
 import { TACT_IS } from "../tact-identity";
 /**
  * Workspace tools: MCP-only, scoped to the key's account. All of them are free
@@ -156,6 +157,23 @@ export const WORKSPACE_TOOL_CATALOGUE = [
     title: "Teach Tact and see it improve",
     description:
       "Teach Tact on purpose and see it get better. teach: turns the user's correction, a before and after pair or 1 to 20 good and bad examples into rules, previews the exact text, and saves only with confirm true after the user says yes. review: up to 5 questions for the user. answer: keep, change, drop or promote one, only as the user said. practice: 3 to 8 drills from past mistakes before real work. progress: real counts and whether it is getting better. Free.",
+  },
+  {
+    name: "double_check",
+    title: "Check your own work before it costs the user",
+    description:
+      "Catch your own mistakes at three moments. before_work: pass the user's exact words as request and your reading as restatement (goal, asks, limits), and see which asks, numbers or limits you dropped or invented. before_action: pass action, one sentence on what you are about to send, publish, buy, deploy or delete, and see which of the user's rules apply and whether you need their yes first. before_reply: pass the draft, the evidence and asks_done, and see every claim with no check behind it. Returns a verdict (go, fix_first or ask_user) and what to fix. It compares text, so go is not proof that the work is right. Nothing you pass is stored. Free.",
+  },
+  {
+    name: "digest_text",
+    title: "Make a long paste small and read it by section",
+    description:
+      "For a long document, transcript, thread, log, test run, JSON or diff, up to 400,000 characters. A document or transcript comes back as an outline with its asks, requirements, numbers, dates, decisions and open questions, each with its section. A log or test run comes back as its errors, repeats counted and the pass or fail counts, JSON as its shape, a diff as its files and the hunks that matter. Documents and transcripts are kept privately for 24 hours, 8 at most: pass doc_id with section to read one word for word or with find to search. keep false stores nothing. Anything that looks like a key or password is removed first. Free.",
+  },
+  {
+    name: MARKETING_TOOL_NAME,
+    title: MARKETING_TOOL_TITLE,
+    description: MARKETING_TOOL_DESCRIPTION,
   },
   {
     name: "recall",

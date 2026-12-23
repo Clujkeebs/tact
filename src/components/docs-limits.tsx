@@ -1,3 +1,4 @@
+import { DIGEST_TTL_SECONDS, DIGESTS_PER_HOUR, MAX_DIGESTS, MAX_TEXT_CHARS } from "@/lib/agent/digest";
 import { CodeBlock } from "@/components/code-block";
 import { formatUsd } from "@/lib/format";
 import { forSale, PLANS, PLAN_ORDER } from "@/lib/plans";
@@ -57,6 +58,11 @@ export function DocsLimits({ base }: { base: string }) {
         A run is one call: the <code className="font-mono text-ink">start</code> that opens it. Each design tool call is
         one call too. <code className="font-mono text-ink">finish</code>, <code className="font-mono text-ink">setup</code>,
         saved skills and the other agent tools are free.
+      </p>
+      <p className="mt-3 text-sm leading-relaxed text-muted">
+        <code className="font-mono text-ink">digest_text</code> takes up to {MAX_TEXT_CHARS.toLocaleString("en-US")} characters,
+        over MCP or REST, and {DIGESTS_PER_HOUR} calls an hour. It keeps up to {MAX_DIGESTS} documents or transcripts per
+        account for {DIGEST_TTL_SECONDS / 3600} hours, and none with <code className="font-mono text-ink">keep: false</code>.
       </p>
       <p className="mt-3 text-sm leading-relaxed text-muted">
         Two limits apply: a per-minute request ceiling that stops runaway loops, and a monthly quota that stops surprise

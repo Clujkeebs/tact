@@ -307,10 +307,12 @@ function normalizeIp(value: string): string {
 /**
  * Outer JSON body cap by tool. `audit_page` needs room for one 1MB HTML
  * document; `verify_fix` needs two 250KB UTF-8 snapshots plus JSON escaping.
+ * `digest_text` takes 400,000 characters, at up to six bytes each once escaped.
  * MCP already allows 4MB for every tool.
  */
 export function maxJsonBodyBytes(tool: string): number {
-  return tool === "verify_fix" ? 4_000_000 : 1_100_000;
+  if (tool === "verify_fix") return 4_000_000;
+  return tool === "digest_text" ? 2_500_000 : 1_100_000;
 }
 
 /** Read a JSON body with a size cap and a useful error on malformed input. */

@@ -23,7 +23,7 @@ const TOOLS = new Set(
     "audit_seo make_seo_files plan_post grade_post plan_site " +
     "start finish setup save_skill next_step start_mission review_plan check_sources find_skills get_skill find_mcp_servers recall remember forget import_context export_rules " +
     "save_checkpoint load_checkpoint context_budget create_project remix_site list_projects get_project update_project export_project " +
-    "waiting_on_user digest_text double_check tact_guide"
+    "waiting_on_user digest_text double_check marketing_plan train open_asks tact_guide"
   ).split(" "),
 );
 const HYPE = /seamless|revolutionary|next-gen|cutting-edge|game-chang|world-class|best-in-class|award-winning|trusted by/i;

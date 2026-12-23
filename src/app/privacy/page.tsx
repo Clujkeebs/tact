@@ -1,3 +1,5 @@
+import { DIGEST_TTL_SECONDS, MAX_DIGESTS } from "@/lib/agent/digest";
+import { MARKETING_LIMITS } from "@/lib/agent/marketing";
 import { IMPROVE_LIMITS } from "@/lib/agent/improve";
 import { effectiveDate, growthState } from "@/lib/growth/offer";
 import { JOURNEY_LIMITS } from "@/lib/agent/journey";
@@ -152,6 +154,20 @@ const AGENT_DATA = [
     limit: "60 corrections, 1,000 run ids, 300 answers and 200 drill results",
   },
   {
+    // src/lib/agent/marketing.ts
+    name: "Marketing plan",
+    stored:
+      "What your agent sends to marketing_plan: the product, audience, offer, proof, voice, goal and channels; each campaign with its budget and link; each draft with the exact text you approved; and the results you log, such as spend, clicks and signups. Tact does not connect to an ad account and never posts or spends.",
+    limit: `${MARKETING_LIMITS.projects} plans with ${MARKETING_LIMITS.campaigns} campaigns each; ${MARKETING_LIMITS.creatives} drafts and ${MARKETING_LIMITS.results} result rows per campaign`,
+  },
+  {
+    // src/lib/agent/digest.ts
+    name: "Long documents",
+    stored:
+      "When your agent sends a document or transcript to digest_text: its text, so a section can be read word for word later, with anything that looks like a key or password removed first. Logs, test runs, JSON and diffs are read once and not kept, and nothing is kept when your agent passes keep false.",
+    limit: `${MAX_DIGESTS} documents, ${DIGEST_TTL_SECONDS / 3600} hours each`,
+  },
+  {
     // src/lib/agent/learning.ts
     name: "Skill win counts",
     stored:
@@ -197,7 +213,7 @@ export default function PrivacyPage() {
                 and without your account, so other users&apos; agents avoid it too; you can turn that off. Analytics is
                 four first-party product events{GA4_ID ? " plus optional Google Analytics page views" : ""}, and off until you allow it.
               </p>
-              <p className="mt-4 text-sm text-muted">Effective {effectiveDate("2026-12-22")}</p>
+              <p className="mt-4 text-sm text-muted">Effective {effectiveDate("2026-12-23")}</p>
             </div>
           </div>
         </section>
@@ -348,7 +364,7 @@ export default function PrivacyPage() {
               and shared lessons, which carry scrubbed lesson text and no account. Your agent can remove a memory,
               every memory, a saved skill or a client&apos;s setup with the forget tool, and close an open ask or a mission
               when you say to drop it. Deleting your account removes the memories, the setup, the run log, the open
-              asks, the missions, the session links, the saved skills, the training data, your own skill and offer counts and your code from every
+              asks, the missions, the session links, the saved skills, the training data, the marketing plans, the long documents, your own skill and offer counts and your code from every
               shared lesson; a shared lesson only your account reported is deleted with it. The shared skill and offer counts
               stay, because nothing in them points to you.
             </p>
@@ -507,8 +523,8 @@ export default function PrivacyPage() {
             <p>
               Account and usage data are kept while the account is active. Cache entries for design tool output expire
               on their own, between one hour and 30 days depending on the tool. Checkpoints are kept for 30 days.
-              Memories, the setup, the run log, saved skills, training data and your skill and offer counts are kept for one year from their
-              last write, the shared weekly counts for 14 weeks, open asks and what waits on you for 180 days, missions for 30 days, session links for 7 and account milestones for 400. If an account is deleted, all of those are removed, along with its keys, subscription
+              Memories, the setup, the run log, saved skills, training data, marketing plans and your skill and offer counts are kept for one year from their
+              last write, long documents for 24 hours, the shared weekly counts for 14 weeks, open asks and what waits on you for 180 days, missions for 30 days, session links for 7 and account milestones for 400. If an account is deleted, all of those are removed, along with its keys, subscription
               record, usage rows, saved prompts, Studio projects, connected apps, campaign attribution and any waitlist or contact
               entries under its email. Analytics events are retained without the account link
               (the schema sets the user id to null), so aggregate funnel counts stay correct; they contain no email,

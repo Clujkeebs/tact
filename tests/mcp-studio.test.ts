@@ -95,7 +95,7 @@ describe("Studio tools over MCP", () => {
         expect(tool?.title).toBe(entry.title);
         expect(tool?.description).toBe(entry.description);
       }
-      expect(WORKSPACE_TOOL_NAMES).toHaveLength(31);
+      expect(WORKSPACE_TOOL_NAMES).toHaveLength(34);
       // The run tools lead the list so an agent meets start and finish first.
       expect(listed.tools.slice(0, 4).map((tool) => tool.name)).toEqual(["start", "finish", "setup", "save_skill"]);
     } finally {

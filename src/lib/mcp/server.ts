@@ -57,6 +57,9 @@ import { rankOffers, readImprovement } from "../agent/improve";
 import { readAccountSkillStats, readSkillStats, recordSkillOutcome } from "../agent/learning";
 import { withAccountLock } from "../agent/lock";
 import { TrainInput, forgetTrainingText, noteStartOffer, train } from "../agent/training";
+import { DIGESTS_PER_HOUR, DigestTextInput, digestText } from "../agent/digest";
+import { DoubleCheckInput, doubleCheck } from "../agent/double-check";
+import { MarketingShape, marketingPlan, type MarketingArgs } from "../agent/marketing";
 import { WaitingOnUserInput } from "../agent/owner-actions";
 import { followUp, waitingOnUserTool } from "../agent/owner-sync";
 import { activeMissions, advanceMission } from "../agent/slash";
@@ -140,7 +143,7 @@ Always:
 const NAMED_IN_LOOP = ["start", "finish", "next_step", "open_asks", "load_checkpoint", "save_checkpoint", "setup", "remember", "save_skill", "forget", "tact_guide", "list_templates", "list_projects", "get_project"];
 
 /** The other tools by need, then what holds for every response. */
-const REFERENCE_INSTRUCTIONS = `More tools by need (tact_guide has the map and the order):
+const REFERENCE_INSTRUCTIONS = `More tools by need (tact_guide has the order):
 ${capabilityMap(ALL_TOOL_NAMES, NAMED_IN_LOOP).join("\n")}
 
 Tact gives the spec; you write the page.
@@ -367,9 +370,10 @@ const USE_GROUPS: readonly { need: string; tools: readonly string[] }[] = [
   { need: "Images and games", tools: ["make_image_prompt", "plan_game"] },
   { need: "Shopping", tools: ["compare_products"] },
   { need: "Brand", tools: ["design_logo", "make_creatives"] },
+  { need: "Marketing", tools: ["marketing_plan"] },
   { need: "Studio", tools: ["list_templates", "create_project", "remix_site", "list_projects", "get_project", "update_project", "export_project"] },
-  { need: "Plans and checks", tools: ["review_plan", "start_mission", "next_step", "check_sources"] },
-  { need: "Long jobs", tools: ["save_checkpoint", "load_checkpoint", "context_budget", "open_asks", "waiting_on_user", "session_check"] },
+  { need: "Plans and checks", tools: ["review_plan", "start_mission", "next_step", "check_sources", "double_check"] },
+  { need: "Long jobs", tools: ["save_checkpoint", "load_checkpoint", "context_budget", "digest_text", "open_asks", "waiting_on_user", "session_check"] },
 ];
 
 /** Every tool lean mode does not list, as need, then name, then one line about it. */
@@ -1206,6 +1210,36 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
     wrap("train", async (args: TrainInput) => {
       limitedPerHour(context, "training calls", 120);
       return withAccountLock(context.userId, () => train(context.store, context.userId, context.plan, args, { appUrl: context.appUrl, now: context.now }));
+    }),
+  );
+
+  tools.registerTool(
+    "double_check",
+    { ...workspaceToolMeta("double_check"), inputSchema: DoubleCheckInput.shape, annotations: local },
+    wrap("double_check", async (args: DoubleCheckInput) => {
+      limitedPerHour(context, "double checks", 600);
+      return doubleCheck(context.store, context.userId, args, { now: context.now ?? new Date() });
+    }),
+  );
+
+  tools.registerTool(
+    "digest_text",
+    { ...workspaceToolMeta("digest_text"), inputSchema: DigestTextInput.shape, annotations: { ...local, readOnlyHint: false } },
+    wrap("digest_text", async (args: DigestTextInput) => {
+      limitedPerHour(context, "digests", DIGESTS_PER_HOUR);
+      // Keeping a document rewrites the account's list of them, so two at once queue.
+      return withAccountLock(context.userId, () => digestText(context.store, context.userId, args, { now: context.now ?? new Date() }));
+    }),
+  );
+
+  tools.registerTool(
+    "marketing_plan",
+    { ...workspaceToolMeta("marketing_plan"), inputSchema: MarketingShape, annotations: { ...writes, destructiveHint: true, idempotentHint: true } },
+    wrap("marketing_plan", async (args: MarketingArgs) => {
+      limitedPerHour(context, "marketing calls", 240);
+      const result = await withAccountLock(context.userId, () => marketingPlan(context.store, context.userId, args, context.now ?? new Date()));
+      // A refused write says so in ok as well as in status, so no client reads it as saved.
+      return result.status === "invalid" ? { ok: false, ...result } : result;
     }),
   );
 

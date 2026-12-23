@@ -97,6 +97,9 @@ Humans only use the website to sign up, pay, create a key, and watch usage.
 | `setup` | Records the servers, skills, plugins and connectors a client has installed, once per client |
 | `save_skill` | Keeps a way of doing a job so start hands it back for the same kind of job |
 | `remember`, `recall`, `forget`, `export_rules` | The account's memory, and the rules file written from it |
+| `marketing_plan` | One marketing plan every connected assistant follows: product, offer, campaigns, drafts, the user's approvals and results. It never posts or spends |
+| `double_check` | Compares the agent's reading of a request, a risky action or a draft reply with the user's words, rules and the evidence. Stores nothing |
+| `digest_text` | Cuts a long document, transcript, log, test run, JSON or diff down to what matters, with sections readable word for word |
 | `find_skills`, `get_skill` | The skills library: yours and the built-in ones |
 | `find_mcp_servers`, `check_sources` | Search the official MCP Registry; confirm a quote is on the page it is cited from |
 | `review_plan`, `start_mission`, `next_step` | Check a plan before work starts; run a goal one checked step at a time |
@@ -106,6 +109,15 @@ Humans only use the website to sign up, pay, create a key, and watch usage.
 | `tact_guide` | The map of Tact: each need, the tools that answer it and the order to call them in |
 | `session_check` | Called by a client's hooks, not by the agent: ties a session to its run, holds a turn while asks are open, reloads them after a compaction |
 | `list_templates`, `create_project`, `remix_site`, `list_projects`, `get_project`, `update_project`, `export_project` | Studio: a page you and your agent edit together |
+
+**Digesting a long text over REST**
+
+`digest_text` is also at `POST /api/v1/digest_text` with an API key, so a script can send a log or document without an agent. It is free. The body takes the same fields as the MCP tool, with up to 400,000 characters of `text`. Documents and transcripts are kept for 24 hours, 8 per account. Send `"keep": false` to store nothing. An account can make 240 digest calls an hour over MCP and REST together. Every other endpoint keeps its own smaller body limit.
+
+```sh
+jq -Rs '{text: ., purpose: "why the build failed"}' build.log | curl https://www.tactmcp.com/api/v1/digest_text \
+  -H "Authorization: Bearer $TACT_API_KEY" -H 'Content-Type: application/json' -d @-
+```
 
 **Keeping a long job in the right project**
 

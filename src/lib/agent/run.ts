@@ -20,6 +20,7 @@ import { clientSchema, readInventory, recordToolUse, routeForGoal } from "./inve
 import { gapDomains, pickSharedLessons, rankOffers, readImprovement, recordFinishSignal, type GapDomain } from "./improve";
 import { readAccountSkillStats, readSkillStats, recordSkillOutcome } from "./learning";
 import { withAccountLock } from "./lock";
+import { marketingBrief, type MarketingBrief } from "./marketing";
 import { noteCorrections } from "./training";
 import {
   MEMORY_LIMITS,
@@ -1009,7 +1010,8 @@ function tactTools(kind: string): string[] {
   // Marketing is not page work, but its copy and images come from Tact's page tools.
   if (!isPageWork(kind) && kind !== "marketing" && kind !== "goal") return [];
   const steps = safePlan(kind);
-  return [...new Set(steps.flatMap((step) => step.tools))].filter((tool) => !NOT_PAGE_TOOLS.has(tool));
+  const tools = steps.flatMap((step) => step.tools);
+  return [...new Set(kind === "marketing" ? ["marketing_plan", ...tools] : tools)].filter((tool) => !NOT_PAGE_TOOLS.has(tool));
 }
 
 function safePlan(kind: string) {
@@ -1061,6 +1063,8 @@ interface StartedRun {
   design?: { references: readonly Source[]; directions?: readonly Direction[] };
   optimized_prompt?: string;
   response_checks?: string[];
+  /** Marketing work with a saved plan: where it stands, what is next and which drafts wait on the user. */
+  marketing?: MarketingBrief & { how: string };
   site_brief?: NonNullable<ReturnType<typeof siteContext>>["brief"];
   brief: string;
   know: Know;
@@ -1171,6 +1175,11 @@ const TRIM_ORDER: KnowGroup[] = ["from_others", "facts", "brand", "stack", "pref
 /** Make the response one step smaller. False when nothing is left to cut. */
 function trimOnce(run: StartedRun): boolean {
   const { use, plan, know, resume } = run;
+  // The plan itself is one marketing_plan call away, so the drafts quoted from it go before anything the user taught.
+  if (run.marketing && run.marketing.waiting.length > 1) {
+    run.marketing.waiting = run.marketing.waiting.slice(0, 1);
+    return true;
+  }
   // The mission step's own skills can be read with get_skill; the ones under use were picked for this request.
   if (plan.first?.skills.some((skill) => skill.steps || skill.check)) {
     plan.first = { ...plan.first, skills: plan.first.skills.map((skill) => ({ id: skill.id, title: skill.title })) };
@@ -1223,6 +1232,8 @@ function usageView(quota: QuotaState): StartedRun["usage"] {
   };
 }
 
+const MARKETING_HOW =
+  "Call marketing_plan with action get before you draft: it has the offer, proof, voice, rules and budgets. Save each draft with action creative. Nothing is posted, sent or spent without the user's yes to the exact text.";
 const NEXT_QUICK = "Do the work, prove it with the check, then call finish with run, outcome and what you learned.";
 const NEXT_JOB = "Do plan.first. After each step call next_step with plan.mission. When the mission is complete, call finish with run.";
 const NEXT_SETUP = "Once per client, call setup with your MCP servers, skills, plugins and connectors so start can route to them.";
@@ -1851,6 +1862,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const checks = design || rewrite || contract.continues || looping || tuning || checkIn ? [] : responseRules(prepared.goal);
   // Sentences that are not asks and did not fit the prompt go beside it, so nothing said goes missing without a word.
   const alsoSaid = jobList && contract.dictated && optimized ? leftOutOfPrompt(contract.dictated, optimized).map((line) => cleanText(line)) : [];
+  // The plan every assistant shares, so a draft here starts from the same offer, proof and budget as one made elsewhere.
+  const plannedMarketing = kind === "marketing" && !rewrite ? await safely(() => marketingBrief(store, userId, scope, now), null) : null;
   const result: StartedRun = {
     run: token,
     run_id: id,
@@ -1877,13 +1890,14 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       ...(contract.original ? { shortened_from: `${contract.original.split(/\s+/).length} words` } : {}),
     },
     brief,
+    ...(plannedMarketing ? { marketing: { ...plannedMarketing, waiting: plannedMarketing.waiting.slice(0, 2), how: MARKETING_HOW } } : {}),
     know,
     use: {
       skills,
       more_skills: found.slice(inFullCount, inFullCount + 4).map((skill) => ({ id: skill.id, title: skill.title })),
       your_skills: route.your_skills,
       yours: route.yours,
-      tact: [...new Set([...(reviewCampaign || answering ? [] : tactTools(kind)), ...fits.tools])].slice(0, 9),
+      tact: [...new Set([...(answering ? [] : reviewCampaign ? ["marketing_plan"] : tactTools(kind)), ...fits.tools])].slice(0, 9),
       // One line per need the user's own words named: say it once when it helps, then keep working.
       ...(fits.offer.length > 0 ? { offer: fits.offer } : {}),
       missing: route.missing.map((gap) => ({

@@ -4,6 +4,8 @@ import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { readAsks } from "../src/lib/agent/asks";
 import { addOwnerActions, openOwnerActions } from "../src/lib/agent/owner-actions";
+import { digestText } from "../src/lib/agent/digest";
+import { marketingBrief, marketingPlan } from "../src/lib/agent/marketing";
 import { listCheckpoints, saveCheckpoint } from "../src/lib/agent/context";
 import { readInventory, syncSetup } from "../src/lib/agent/inventory";
 import { readAccountSkillStats, readSkillStats, recordSkillOutcome } from "../src/lib/agent/learning";
@@ -302,6 +304,8 @@ describe("account deletion route: what the agent manager kept", () => {
       await saveSkill(store, userId, "pro", { ...SKILL, title: `Release checklist for ${word}` }, options);
       // The name is part of the cache key, which outlives its content by a second, so it carries no word of the account's.
       await saveCheckpoint(store, userId, { name: "release-job", goal: `Ship the ${word} release`, done: [`Tagged ${word}`], next: [`Announce ${word}`] });
+      await marketingPlan(store, userId, { action: "save", plan: { product: `The ${word} planner for small shops` } }, options.now);
+      await digestText(store, userId, { text: Array.from({ length: 30 }, (_, n) => `# Part ${n + 1}\n\nThe ${word} contract says that notice ${n + 1} must be sent by post.`).join("\n\n") }, options);
       const run = await startRun(store, userId, "pro", { request: `fix the ${word} webhook bug in checkout`, client: `${word}-client` }, options);
       await finishRun(
         store,
@@ -335,6 +339,9 @@ describe("account deletion route: what the agent manager kept", () => {
 
     // The other account lost nothing.
     expect(await onDisk()).toContain("quokkafly");
+    expect(await marketingBrief(store, leaving.id, undefined, options.now)).toBeNull();
+    expect((await marketingBrief(store, staying.id, undefined, options.now))?.line).toContain("quokkafly planner");
+    expect(await onDisk()).toContain("quokkafly contract");
     expect((await readMemories(store, staying.id)).map((memory) => memory.kind).sort()).toEqual(["lesson", "rule"]);
     expect((await listCheckpoints(store, staying.id)).map((entry) => entry.goal)).toEqual(["Ship the quokkafly release"]);
     expect(await kept(store, staying.id)).toEqual({ setups: ["quokkafly-client"], runs: 1, skills: ["my.release-checklist-for-quokkafly"], stats: ["design.contrast-pass"] });

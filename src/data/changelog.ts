@@ -17,10 +17,14 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-23",
-    title: "A free checker for your agent rules, and eight guides with checked numbers",
+    title: "One marketing plan for every assistant, long texts made small, and a free rules checker",
     summary:
-      "Paste a CLAUDE.md, AGENTS.md or Cursor rules file and see what an agent will miss, without the text leaving your browser. New guides answer the questions people ask about agent memory, with the numbers from our own published runs, including where Tact lost.",
+      "Your agents now share one marketing plan, can check their own work against your exact words, and can read a very long document without filling up on it. Paste a CLAUDE.md, AGENTS.md or Cursor rules file and see what an agent will miss, without the text leaving your browser. New guides answer the questions people ask about agent memory, with the numbers from our own published runs, including where Tact lost.",
     changes: [
+      { kind: "added", text: "marketing_plan keeps one plan that every connected assistant follows: product, audience, offer, proof, campaigns, drafts and results. When you ask for marketing work, start says where the plan stands and which drafts wait for you. It never posts or spends, and a draft counts as approved only with the exact text you said yes to. Free." },
+      { kind: "added", text: "double_check lets your agent compare its reading with your exact words before it starts, check a risky action against your rules, and find claims with no proof before it replies. It stores nothing and is free." },
+      { kind: "added", text: "digest_text cuts a long document, transcript, log, test run, JSON or diff, up to 400,000 characters, down to what matters, and reads any section of a document back word for word. Documents are kept for 24 hours, or not at all if you say so. Free, over MCP and at POST /api/v1/digest_text." },
+      { kind: "improved", text: "The prompt optimizer now drops filler, repeats and shouting from an ordinary request and applies a correction such as \"blue, actually green\". Quotes, code, numbers and limits stay as you wrote them." },
       { kind: "added", text: "/claude-md-checker reads a CLAUDE.md, AGENTS.md or Cursor rules file in your browser and lists what to fix. Nothing you paste is sent anywhere." },
       { kind: "added", text: "Eight guides on agent memory and rules files, among them our test of Claude Code's own memory, sharing one memory between Claude Code, Codex and Cursor, and what an MCP server costs in tokens." },
       { kind: "added", text: "Two pages count what the design library shows: how tall buttons are on phones, and how much smaller headings get on phones than on desktop." },
