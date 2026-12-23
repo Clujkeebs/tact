@@ -144,7 +144,7 @@ describe("while the offer is on", () => {
       jar.values.set("tact_ref", value);
       const signup = words(await render(LoginPage({ searchParams: search({mode:"signup",next:"/dashboard"}) })));
       expect(signup.includes("Eligible new accounts")).toBe(value === code);
-      for (const query of [{next:checkout}, {next:checkout,mode:"signup"}, {next:"/dashboard"}]) {
+      for (const query of [{next:checkout}, {next:checkout,mode:"signup"}, {next:"/dashboard"}] as Record<string,string>[]) {
         expect(words(await render(LoginPage({ searchParams: search(query) })))).not.toMatch(/gift is ready|Eligible new accounts|invited you/);
       }
     }
