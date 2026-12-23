@@ -37,7 +37,14 @@ export interface RulesReport {
   packageJson: "none" | "read" | "unreadable";
 }
 
-interface Line { n: number; text: string; fence: boolean; comment: boolean; front: boolean; section: string[]; rule: string }
+interface Line {
+  n: number; text: string; fence: boolean; comment: boolean; front: boolean; rule: string;
+  /** The headings and the parent bullets it stands under. */
+  section: string[];
+  list: "" | "bullet" | "number";
+  /** Shown as what not to do: under a "Don't" heading, or marked as bad. */
+  refused: boolean;
+}
 
 /** Points for the first one, for each one after it, and the most one kind can cost. */
 export const COST: Record<FindingId, readonly [first: number, next: number, most: number]> = {
@@ -58,13 +65,18 @@ export function gradeFor(score: number): Grade {
 
 /* ---- reading the file ---------------------------------------------------- */
 
+const REFUSED_HEADING = /^\W*(?:don['’]?ts?\b|do nots?\b|never\b|avoid\b|forbidden\b|prohibited\b|not allowed\b|anti-?patterns?\b|bad\b|wrong\b)/i;
+const REFUSED_LINE = /^\W*(?:❌|✗|✘|🚫|⛔)|^\W*(?:bad|wrong|incorrect|don['’]?t|avoid)\W*:/iu;
+const indentOf = (value: string) => value.length - value.trimStart().length;
+
 function readLines(text: string): Line[] {
   let fence = "";
   let comment = false;
   let front = false;
   let section: { level: number; name: string }[] = [];
+  let parents: { indent: number; name: string }[] = [];
   return text.split("\n").map((raw, index) => {
-    const line: Line = { n: index + 1, text: raw, fence: false, comment: false, front: false, section: [], rule: "" };
+    const line: Line = { n: index + 1, text: raw, fence: false, comment: false, front: false, section: [], rule: "", list: "", refused: false };
     if (index === 0 && raw.trim() === "---" && /\n---[ \t]*(\n|$)/.test(text)) {
       front = true;
       return { ...line, front: true };
@@ -89,13 +101,24 @@ function readLines(text: string): Line[] {
     const heading = raw.match(/^(#{1,6})\s+(.*)$/);
     if (heading) {
       const level = heading[1].length;
+      parents = [];
       section = section.filter((entry) => entry.level < level);
       // The one title at the top is the whole file, not a part of it.
       if (level > 1) section.push({ level, name: `${index}:${heading[2]}` });
       return line;
     }
-    const rule = raw.replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, "").trim();
-    return { ...line, section: section.map((entry) => entry.name), rule };
+    const mapped = section.map((entry) => entry.name);
+    // A table holds facts in cells. Read as rules, its header row looks like a repeat and its cells like choices.
+    if (/^\s*\|/.test(raw)) return { ...line, section: mapped };
+    const marker = raw.match(/^\s*([-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/);
+    const rule = raw.slice(marker?.[0].length ?? 0).trim();
+    const list = !marker ? "" : /\d/.test(marker[1]) ? "number" : "bullet";
+    if (rule && !list && indentOf(raw) === 0) parents = [];
+    if (list) parents = parents.filter((entry) => entry.indent < indentOf(raw));
+    const under = parents.map((entry) => entry.name);
+    if (list) parents.push({ indent: indentOf(raw), name: `${index}:${rule}` });
+    const refused = REFUSED_LINE.test(rule) || section.some((entry) => REFUSED_HEADING.test(entry.name.slice(entry.name.indexOf(":") + 1)));
+    return { ...line, section: [...mapped, ...under], rule, list, refused };
   });
 }
 
@@ -103,7 +126,7 @@ function readLines(text: string): Line[] {
 
 const SECRETS: { name: string; pattern: RegExp; group?: number }[] = [
   { name: "a private key", pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g },
-  { name: "an API key", pattern: /\b(?:sk|pk|rk)[-_](?:[A-Za-z]+[-_])*[A-Za-z0-9_-]{16,}/g },
+  { name: "an API key", pattern: /\b(?:sk|rk)[-_][A-Za-z0-9_-]{16,}/g },
   { name: "an AWS key", pattern: /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g },
   { name: "a GitHub token", pattern: /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/g },
   { name: "a Slack token", pattern: /\bxox[abeoprs]-[A-Za-z0-9-]{10,}/g },
@@ -117,17 +140,33 @@ const REMOVED = "[removed]";
 const PLACEHOLDER = /your|example|sample|placeholder|change.?me|xxx|\.\.\.|\*\*\*|<|>|\$|\{|\(|process\.env|os\.environ|getenv|removed|dummy|fake|redacted/i;
 const COMMON_WORD = /^(?:password|passwd|pass|pwd|secret|token|user|root|admin|postgres|test|dev|localhost)\d{0,3}$/i;
 
+/** A name for something, not its value: S3_ACCESS_KEY_ID, access_token_v2, sha256-hashed. */
+const NAME = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$|^[a-z]+(?:[_-](?:[a-z]+|v?\d{1,2}))+$|^(?:sha|md|hs|rs|es|aes|bcrypt|argon|base|oauth|utf)-?\d/i;
+/** A database on this computer or in the same compose file. Its password opens nothing for anyone else. */
+const LOCAL_HOST = /^(?:localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\]|host\.docker\.internal|[\w-]+)(?=[:/?\s"'`)]|$)/i;
+
+function harmless(name: string, whole: string, value: string, after: string): boolean {
+  if (PLACEHOLDER.test(value) || COMMON_WORD.test(value)) return true;
+  // sk-loading-spinner-container is a class name. A real key has a long run with digits in it.
+  if (name === "an API key") return !value.split(/[-_]/).some((part) => part.length >= 12 && /\d/.test(part) && /[a-z]/i.test(part));
+  if (name === "an address with its password") return LOCAL_HOST.test(after) || whole.includes(`//${value}:${value}@`);
+  if (name === "a password or token") return NAME.test(value.replace(/[.)\]]+$/, "")) || !(/\d/.test(value) && /[a-z]/i.test(value));
+  return false;
+}
+
 function blankSecrets(text: string): { text: string; found: { name: string; line: number; length: number }[] } {
   const found: { name: string; line: number; length: number }[] = [];
   let out = text;
   for (const { name, pattern, group } of SECRETS) {
+    let line = 1;
+    let counted = 0;
     out = out.replace(pattern, (...args) => {
       const whole = String(args[0]);
       const value = group ? String(args[group]) : whole;
       const offset = args.find((arg): arg is number => typeof arg === "number")!;
-      const generic = group !== undefined && name === "a password or token";
-      if (PLACEHOLDER.test(value) || COMMON_WORD.test(value) || (generic && !(/\d/.test(value) && /[a-z]/i.test(value)))) return whole;
-      found.push({ name, line: out.slice(0, offset).split("\n").length, length: value.length });
+      if (harmless(name, whole, value, out.slice(offset + whole.length, offset + whole.length + 80))) return whole;
+      for (; counted < offset; counted += 1) if (out.charCodeAt(counted) === 10) line += 1;
+      found.push({ name, line, length: value.length });
       // Keep the line count, so the numbers in other findings stay right.
       const blank = REMOVED + "\n".repeat(value.split("\n").length - 1);
       return group ? whole.slice(0, whole.lastIndexOf(value)) + blank + whole.slice(whole.lastIndexOf(value) + value.length) : blank;
@@ -139,9 +178,12 @@ function blankSecrets(text: string): { text: string; found: { name: string; line
 /* ---- rules --------------------------------------------------------------- */
 
 /** Something an agent or a reviewer can check: code, a path, a number, a file, or a choice between two things. */
-const CONCRETE = /`|\d|@\w|\b[\w-]+\/[\w-]+|\.[a-z]{2,4}\b|\binstead of\b|\bnot\b|\brather than\b/i;
+const CONCRETE = /`|\d|@\w|\b[\w-]+\/[\w-]+|\.[a-z]{2,4}\b|\binstead of\b|\bnot\b|\brather than\b|\bover\b/i;
+/** Tells the agent to do something. "The job fails when the cache is not warmed correctly" only describes. */
+const ORDERS = /^(?:(?:please|always|also|and|you (?:must|should)|try to)\s+)*(?:add|adhere|aim|apply|be|build|check|code|comment|create|design|do|document|ensure|follow|format|give|handle|implement|keep|leave|maintain|make|name|optimi[sz]e|organi[sz]e|prefer|produce|provide|refactor|respect|stick|strive|structure|test|think|use|validate|write)\b|\b(?:must|should)\b/i;
+const orders = (rule: string) => ORDERS.test(rule.replace(/^[*_]+/, "")) || ORDERS.test(rule.replace(/^[^:]{1,40}:[*_\s]*/, ""));
 const VAGUE: { pattern: RegExp; fix: string }[] = [
-  { pattern: /\bclean(?:er)? code\b|\b(?:keep|write).*\b(?:clean|elegant|tidy)\b/i, fix: "Say what clean means here in a way a reviewer could check, such as \"functions stay under 40 lines\" or \"no commented-out code\"." },
+  { pattern: /\bclean(?:er)? code\b|\b(?:keep|write)\b(?!.*\b(?:tree|git|branch|history)\b).*\b(?:clean(?![- ]?up)|elegant|tidy)\b/i, fix: "Say what clean means here in a way a reviewer could check, such as \"functions stay under 40 lines\" or \"no commented-out code\"." },
   { pattern: /\bbest practices?\b|\bindustry standards?\b/i, fix: "Name the practice you care about. The agent already knows the general ones, so this line adds nothing." },
   { pattern: /\b(?:properly|correctly|appropriately|carefully|be careful|with care)\b/i, fix: "Say what the right way is: the command to run, the function to call or the file to copy." },
   { pattern: /\b(?:good|high|great)[- ]quality\b|\bmaintainable\b|\breadable\b|\brobust\b|\bscalable\b/i, fix: "Replace the quality word with the check that would prove it, such as a test command or a limit." },
@@ -154,7 +196,10 @@ const NEGATIVE = /^(?:please )?(?:never|dont|do not|avoid|no)\b/;
 const FILLER = new Set("a an the please always must should never dont do not avoid no to in on of for and".split(" "));
 
 /** "use pnpm", "install with `pnpm`": a choice. "Bun is a runtime" and a path called npm.rs are not. */
-const picks = (name: string) => new RegExp(`\\b(?:use|uses|using|prefer|with|package manager(?: is|:)?)\\s+(?:only\\s+)?[\`*]*${name}\\b(?!\\.\\w)`, "i");
+const picks = (name: string) => new RegExp(`\\b(?:use|uses|using|prefer|with|package manager(?: is|:)?)\\s+(?:only\\s+)?[\`*]*${name}\\b(?!\\.\\w)(?!\\s+(?:view|info|publish|pack|version|audit|link|login|whoami|dist-tag|create|init)\\b)`, "i");
+
+/** Past this a line is pasted data and not a rule, and some patterns below would take seconds on it. */
+const LONGEST_RULE = 600;
 
 interface Topic { name: string; about: RegExp; options: Record<string, RegExp> }
 const TOPICS: Topic[] = [
@@ -168,16 +213,31 @@ const TOPICS: Topic[] = [
 const SCOPED = /\b(?:in|for|under|inside|within)\s+(?:the\s+)?`?[\w@.-]+\/|\b(?:in|for)\s+`[^`]+`/i;
 const TURNED_DOWN = /(?:\bnot|\bnever|\binstead of|\brather than|\bover|\bavoid|\bwithout|n't use|\bno longer(?: use)?|n't)\s+(?:[\w`]+\s+(?:or|and)\s+)?`?$/i;
 
+/** A part of the code or a language. "4 spaces" under Python and "2 spaces" under TypeScript are both right. */
+const PART = /\b(?:typescript|javascript|tsx?|jsx?|python|golang|go|rust|ruby|java|kotlin|swift|php|sql|s?css|html|json|ya?ml|markdown|makefiles?|shell|bash|frontend|backend|web|api|mobile|ios|android|server|client|docs|pages?|layouts?|components?|routes?|hooks?)\b|[\w@.-]+\/[\w@.-]*/gi;
+const EVERYWHERE = /\b(?:every|all)\s+(?:the\s+)?(?:files?|code|languages?|folders?|packages?)\b|\beverywhere\b/i;
+
+interface Pick { option: string; line: Line; parts: string[]; everywhere: boolean }
+
 /** The one option a rule picks on a topic, or null when it picks none or names several on purpose. */
-function choice(topic: Topic, rule: string): string | null {
-  if (!topic.about.test(rule) || SCOPED.test(rule)) return null;
+function choice(topic: Topic, line: Line): Pick | null {
+  const { rule } = line;
+  if (line.refused || rule.length > LONGEST_RULE || !topic.about.test(rule) || SCOPED.test(rule)) return null;
   if (topic.name !== "semicolons" && NEGATIVE.test(plain(rule))) return null;
+  if (topic.name === "quotes" && /\b(?:inside|nested|within)\b/i.test(rule)) return null;
+  if (topic.name === "the package manager" && /\bpublish/i.test(rule)) return null;
   const picked = Object.entries(topic.options).filter(([, pattern]) => {
     const match = pattern.exec(rule);
     return match !== null && !TURNED_DOWN.test(rule.slice(0, match.index));
   });
-  return picked.length === 1 ? picked[0][0] : null;
+  if (picked.length !== 1) return null;
+  const parts = (text: string) => [...new Set((text.match(PART) ?? []).map((part) => part.toLowerCase().replace(/s$/, "")))].sort();
+  const own = parts(rule);
+  return { option: picked[0][0], line, parts: own.length ? own : parts(line.section.map((name) => name.slice(name.indexOf(":") + 1)).join(" ")), everywhere: EVERYWHERE.test(rule) };
 }
+
+/** Two picks clash when they cover the same ground. A general rule with an exception for one part does not. */
+const clash = (a: Pick, b: Pick) => a.option !== b.option && (a.everywhere || b.everywhere || (!a.parts.length && !b.parts.length) || a.parts.some((part) => b.parts.includes(part)));
 
 const quote = (text: string) => (text.length > 90 ? `${text.slice(0, 87).trimEnd()}...` : text);
 const COMMAND = /\b(?:npm\s+(?:run\s+[\w:.-]*\w|ci|install|test|start|publish)\b|(?:pnpm|yarn|bun)\s+(?:run\s+)?[a-z][\w:.-]*\w|npx\s+[\w@/.-]*\w|make\s+[\w-]+|cargo\s+\w+|go\s+(?:test|build|run|vet)|pytest|docker compose \w+)/g;
@@ -207,6 +267,9 @@ function frontmatter(lines: Line[]): Finding | null {
   }
   return null;
 }
+
+/** Sends the agent to the AGENTS.md beside this file. One in another folder has a path in front and loads there. */
+const POINTS_AT_AGENTS = /\b(?:read|see|follow|check(?! that\b)|refer to|use|open)\b[^.]{0,60}?(?<![\w@.-]\/)(?:\.\/)?\bAGENTS\.md\b/i;
 
 /* ---- the check ----------------------------------------------------------- */
 
@@ -258,10 +321,10 @@ export function checkRules(input: string, kind: RulesKind, packageText = ""): Ru
     if (problem) findings.push(problem);
   }
 
-  if (kind === "claude" && !lines.some((line) => !line.fence && /(?:^|\s)@(?:\.\/)?AGENTS\.md\b/.test(line.text.replace(/`[^`]*`/g, "")))) {
+  if (kind === "claude" && !lines.some((line) => !line.fence && /(?:^|\s)@(?:\.{1,2}\/)*AGENTS\.md\b/.test(line.text.replace(/`[^`]*`/g, "")))) {
     // A symlink checked out on Windows turns into a text file that holds only the path.
     const link = rules.length === 1 && body.split("\n").length === 1 && /^(?:\.{0,2}\/)*AGENTS\.md$/.test(rules[0].rule);
-    const said = link ? rules[0] : rules.find((line) => /\b(?:read|see|follow|check|refer to|use|open)\b.*\bAGENTS\.md\b/i.test(line.rule));
+    const said = link ? rules[0] : rules.find((line) => !line.refused && POINTS_AT_AGENTS.test(line.rule) && !/\b(?:do not|don['’]t|never|its own|their own|each|every|nested)\b/i.test(line.rule));
     if (said) {
       findings.push({ id: "no-import", title: "AGENTS.md is mentioned, not loaded", lines: [said.n], evidence: `"${quote(said.rule)}"`,
         fix: "Write @AGENTS.md on a line of its own, without backticks. By default Claude Code does not load AGENTS.md when a CLAUDE.md exists, so a sentence about it only works if Claude decides to open the file." });
@@ -269,14 +332,27 @@ export function checkRules(input: string, kind: RulesKind, packageText = ""): Ru
   }
 
   for (const topic of TOPICS) {
-    const chosen = rules.flatMap((line) => { const option = choice(topic, line.rule); return option ? [{ option, line }] : []; });
-    const first = chosen[0];
-    const other = chosen.find((pick) => pick.option !== first.option);
+    const kinds = new Map<string, Pick>();
+    for (const line of rules) {
+      const pick = choice(topic, line);
+      const key = pick && `${pick.option}|${pick.everywhere}|${pick.parts.join()}`;
+      if (key && !kinds.has(key)) kinds.set(key, pick);
+    }
+    const chosen = [...kinds.values()];
+    const first = chosen.find((pick) => chosen.some((next) => clash(pick, next)));
+    const other = first && chosen.find((next) => clash(first, next));
     if (first && other) {
       findings.push({ id: "conflict", title: `Two answers on ${topic.name}`, lines: [first.line.n, other.line.n], evidence: `"${quote(first.line.rule)}" and "${quote(other.line.rule)}"`,
         fix: `Keep ${first.option} or ${other.option}, not both. If each is right in a different folder, name the folder in the rule.` });
     }
   }
+
+  /** A list item, or a paragraph of one line. Part of a wrapped sentence, or a line that introduces what follows, is not a rule of its own. */
+  const wholeRule = (line: Line) => {
+    if (/:[*_]*$/.test(line.rule)) return false;
+    const ends = (next: Line | undefined) => !next?.text.trim() || !next.rule || next.list !== "";
+    return line.list !== "" ? ends(lines[line.n]) : ends(lines[line.n]) && ends(lines[line.n - 2]) && lines[line.n - 2]?.list !== "bullet";
+  };
 
   const sides = new Map<string, Line & { negative: boolean }>();
   const seen = new Map<string, Line>();
@@ -284,7 +360,7 @@ export function checkRules(input: string, kind: RulesKind, packageText = ""): Ru
   for (const line of rules) {
     const key = plain(line.rule);
     const words = key.split(" ");
-    if (words.length >= 3) {
+    if (words.length >= 3 && !line.refused) {
       const negative = NEGATIVE.test(key);
       const content = [...new Set(words.filter((word) => !FILLER.has(word)))].sort().join(" ");
       const before = sides.get(content);
@@ -293,9 +369,11 @@ export function checkRules(input: string, kind: RulesKind, packageText = ""): Ru
           fix: "Delete the one you no longer mean. When two rules disagree, the agent may follow either." });
       } else if (!before && content.includes(" ")) sides.set(content, { ...line, negative });
     }
-    if (words.length >= 4) {
+    if (words.length >= 4 && wholeRule(line)) {
       const first = seen.get(key);
       if (!first) seen.set(key, line);
+      // The same step in two procedures, or the same bullet under two parents, belongs in both places.
+      else if (first.section.join() !== line.section.join() && ((first.list === "number" && line.list === "number") || (indentOf(first.text) > 0 && indentOf(line.text) > 0))) continue;
       else repeats.set(key, { first, again: [...(repeats.get(key)?.again ?? []), line] });
     }
   }
@@ -304,10 +382,9 @@ export function checkRules(input: string, kind: RulesKind, packageText = ""): Ru
   for (const { first, again } of repeats.values()) {
     // Safe to remove only when the first copy already covers the place where the second one stands.
     const covered = again.filter((line) => first.section.every((name, depth) => line.section[depth] === name));
-    const indent = (value: string) => value.length - value.trimStart().length;
     for (const line of covered) {
       const next = lines[line.n];
-      if (!next?.text.trim() || indent(next.text) <= indent(line.text)) drop.add(line.n);
+      if (!next?.text.trim() || indentOf(next.text) <= indentOf(line.text)) drop.add(line.n);
     }
     findings.push({ id: "duplicate", title: "The same rule twice", lines: [first.n, ...again.map((line) => line.n)], evidence: `"${quote(first.rule)}"`,
       fix: covered.length === again.length ? "Keep the first and delete the rest. The cleaned file has done this." : "These sit under different headings, so the cleaned file keeps both. If the rule is for the whole project, move it to the top and say it once." });
@@ -315,10 +392,15 @@ export function checkRules(input: string, kind: RulesKind, packageText = ""): Ru
 
   if (scripts) {
     const missing = new Map<string, number[]>();
+    let elsewhere = false;
     for (const line of loaded) {
-      if (OTHER_PACKAGE.test(line.text)) continue;
+      // After a cd, the rest of a code block runs in another folder with its own package.json.
+      elsewhere = line.fence && (elsewhere || /^\s*(?:\$\s*)?cd\s/.test(line.text));
+      if (elsewhere || OTHER_PACKAGE.test(line.text)) continue;
       for (const match of line.text.matchAll(SCRIPT)) {
         const name = match[1] ?? match[2];
+        // bun has its own test runner, and "test:*" or "db:<name>" stands for a family of scripts.
+        if (/^bun\s+test$/.test(match[0]) || /^[:*<]/.test(line.text.slice(match.index + match[0].length))) continue;
         if (!scripts.has(name)) missing.set(name, [...(missing.get(name) ?? []), line.n]);
       }
     }
@@ -329,7 +411,11 @@ export function checkRules(input: string, kind: RulesKind, packageText = ""): Ru
   }
 
   for (const line of rules) {
-    if (line.rule.split(/\s+/).length > 16 || CONCRETE.test(line.rule)) continue;
+    if (line.rule.length > LONGEST_RULE || line.rule.split(/\s+/).length > 16 || CONCRETE.test(line.rule) || line.refused || !orders(line.rule)) continue;
+    // "Keep it simple: no new abstraction for one caller" explains itself after the colon.
+    const colon = line.rule.indexOf(": ");
+    const lead = line.rule.slice(0, Math.max(colon, 0));
+    if (line.rule.slice(colon).split(/\s+/).length > 3 && VAGUE.some((entry) => entry.pattern.test(lead))) continue;
     const hit = VAGUE.find((entry) => entry.pattern.test(line.rule));
     if (hit) findings.push({ id: "vague", title: "Nothing here can be checked", lines: [line.n], evidence: `"${quote(line.rule)}"`, fix: hit.fix });
   }

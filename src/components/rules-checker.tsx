@@ -11,6 +11,9 @@ const KINDS: { id: RulesKind; name: string; file: string }[] = [
   { id: "cursor", name: "Cursor rule", file: "rule.mdc" },
 ];
 
+/** Worst first. A paste with thousands of findings would otherwise freeze a phone. */
+const MOST_SHOWN = 50;
+
 const SAMPLE = `# Shop
 
 ## Setup
@@ -144,7 +147,7 @@ export function RulesChecker({ page }: { page: string }) {
 
             {report.findings.length ? (
               <ol className="mt-6 divide-y divide-line/40 border-y border-line/40">
-                {report.findings.map((finding, index) => (
+                {report.findings.slice(0, MOST_SHOWN).map((finding, index) => (
                   <li key={index} className="py-4">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4">
                       <h3 className="font-medium">{finding.title}</h3>
@@ -155,7 +158,9 @@ export function RulesChecker({ page }: { page: string }) {
                   </li>
                 ))}
               </ol>
-            ) : (
+            ) : null}
+            {report.findings.length > MOST_SHOWN ? <p className="mt-3 text-sm text-muted">Showing the first {MOST_SHOWN}. Fix these and check again to see the rest.</p> : null}
+            {report.findings.length ? null : (
               <p className="mt-6 max-w-[62ch] text-sm leading-relaxed">None of the checks below found a problem. That says the file is short, specific and consistent. It does not say the rules are right.</p>
             )}
 
