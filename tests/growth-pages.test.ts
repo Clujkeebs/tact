@@ -24,7 +24,7 @@ import LoginPage from "../src/app/login/page";
 import InvitePage from "../src/app/invite/[code]/page";
 import AdminPage from "../src/app/admin/page";
 import DashboardPage from "../src/app/dashboard/page";
-import sitemap from "../src/app/sitemap";
+import sitemap from "../src/lib/sitemap";
 import { FoundingPanel } from "../src/components/founding-panel";
 import { loadAccount } from "../src/lib/account";
 import { noteSignup } from "../src/lib/growth/account";
@@ -85,9 +85,9 @@ describe("while the offer is off", () => {
     expect(text).toContain("Free: ");
   });
 
-  it("is never in the sitemap", async () => {
+  it("is never in the sitemap", () => {
     open();
-    expect(JSON.stringify(await sitemap())).not.toContain("/invite");
+    expect(JSON.stringify(sitemap())).not.toContain("/invite");
   });
 });
 

@@ -16,6 +16,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-23",
+    title: "A free checker for your agent rules, and eight guides with checked numbers",
+    summary:
+      "Paste a CLAUDE.md, AGENTS.md or Cursor rules file and see what an agent will miss, without the text leaving your browser. New guides answer the questions people ask about agent memory, with the numbers from our own published runs, including where Tact lost.",
+    changes: [
+      { kind: "added", text: "/claude-md-checker reads a CLAUDE.md, AGENTS.md or Cursor rules file in your browser and lists what to fix. Nothing you paste is sent anywhere." },
+      { kind: "added", text: "Eight guides on agent memory and rules files, among them our test of Claude Code's own memory, sharing one memory between Claude Code, Codex and Cursor, and what an MCP server costs in tokens." },
+      { kind: "added", text: "Two pages count what the design library shows: how tall buttons are on phones, and how much smaller headings get on phones than on desktop." },
+      { kind: "improved", text: "Pages about a single site in the design library stay open to you but are no longer offered to search engines, and the sitemap is split by type." },
+    ],
+  },
+  {
     date: "2026-12-22",
     title: "Tact keeps every ask until it is done, and /mission runs long jobs",
     summary:

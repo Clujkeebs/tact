@@ -533,7 +533,6 @@ export default async function HomePage() {
                     {feature.links.map((link) =>
                       // /go takes speech, and only a full page load gives it its own microphone rule.
                       link.href === "/go" ? (
-                        // eslint-disable-next-line @next/next/no-html-link-for-pages
                         <a key={link.href} href={link.href} className={FEATURE_LINK}>{link.label}</a>
                       ) : (
                         <Link key={link.href} href={link.href} className={FEATURE_LINK}>{link.label}</Link>

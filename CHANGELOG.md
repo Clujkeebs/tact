@@ -4,6 +4,20 @@
 
 Product changes to Tact, newest first. Also at /changelog and /changelog.xml.
 
+## 2026-12-23: A free checker for your agent rules, and eight guides with checked numbers
+
+Paste a CLAUDE.md, AGENTS.md or Cursor rules file and see what an agent will miss, without the text leaving your browser. New guides answer the questions people ask about agent memory, with the numbers from our own published runs, including where Tact lost.
+
+### Added
+
+- /claude-md-checker reads a CLAUDE.md, AGENTS.md or Cursor rules file in your browser and lists what to fix. Nothing you paste is sent anywhere.
+- Eight guides on agent memory and rules files, among them our test of Claude Code's own memory, sharing one memory between Claude Code, Codex and Cursor, and what an MCP server costs in tokens.
+- Two pages count what the design library shows: how tall buttons are on phones, and how much smaller headings get on phones than on desktop.
+
+### Improved
+
+- Pages about a single site in the design library stay open to you but are no longer offered to search engines, and the sitemap is split by type.
+
 ## 2026-12-22: Tact keeps every ask until it is done, and /mission runs long jobs
 
 Say several things in one long message and Tact numbers each ask, keeps it on the server and will not take "done" until every one is accounted for. Type /mission and a goal and Tact runs it as a plan, one checked step at a time, and carries on from the right step in a new session.
