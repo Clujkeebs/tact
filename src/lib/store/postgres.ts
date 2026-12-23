@@ -1,3 +1,4 @@
+import { exclusions, internalDomain, type CountRequest } from "../activation-counts";
 import { giftAdmin } from "../gift-admin";
 import { isAdmin } from "../leads";
 import { pageSize, type AccountQuery, type AccountRow } from "../operator";
@@ -398,6 +399,36 @@ export class PostgresStore implements Store {
       ? await this.all(`select ${LEAD_COLUMNS} from leads where kind = $1 order by seq desc limit $2`, [options.kind, options.limit])
       : await this.all(`select ${LEAD_COLUMNS} from leads order by seq desc limit $1`, [options.limit]);
     return rows.map(toLead);
+  }
+
+  async activationCounts({ actor, until, tools }: CountRequest) {
+    if (!isAdmin(actor)) throw new Error("Administrator required");
+    const { addresses, owner } = exclusions();
+    // One row per account before grouping. No identifiers, prompts or usage rows leave Postgres.
+    const rows = await this.all(`with receipts as (
+      select user_id, bool_or(tool = 'start') as started, bool_or(tool = any($2::text[])) as result
+      from usage_logs where completed_at < $1::timestamptz and created_at < $1
+      group by user_id
+    ), accounts as (
+      select u.created_at, r.started, r.result, r.user_id is null as silent,
+        lower(trim(u.email)) !~ $3 and not (lower(trim(u.email)) = any($4::text[]))
+          and encode(sha256(convert_to(lower(trim(u.email)), 'UTF8')), 'hex') <> $5 as outside,
+        s.status = 'active' and s.plan in ('pro', 'builder') and nullif(trim(s.stripe_subscription_id), '') is not null as active
+      from users u left join receipts r on r.user_id = u.id left join subscriptions s on s.user_id = u.id
+      where u.deleted_at is null and u.created_at < $1
+    )
+    select days, count(a.created_at)::int as registered, count(*) filter(where outside)::int as outside,
+      count(*) filter(where outside and started)::int as started,
+      count(*) filter(where outside and result)::int as result,
+      count(*) filter(where outside and silent)::int as silent,
+      count(*) filter(where outside and active)::int as active
+    from (values (0),(30),(7)) w(days) left join accounts a
+      on days = 0 or a.created_at >= $1::timestamptz - days * interval '24 hours'
+    group by days order by (days = 0) desc, days desc`, [until, tools, internalDomain, addresses, owner]);
+    return rows.map(r => ({
+      days: Number(r.days), registered: Number(r.registered), outside: Number(r.outside),
+      started: Number(r.started), result: Number(r.result), silent: Number(r.silent), active: Number(r.active),
+    }));
   }
 
   async countRegistrations(since: string, until: string): Promise<number> {

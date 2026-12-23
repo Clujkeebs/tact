@@ -1,3 +1,4 @@
+import type { ActivationCounts, CountRequest } from "../activation-counts";
 import type { AccountQuery, AccountRow } from "../operator";
 import type {
   Acquisition,
@@ -28,6 +29,7 @@ import type {
 export interface Store {
   /** Server-only operator view. Authorize before reading either projection. */
   countRegistrations(since: string, until: string): Promise<number>;
+  activationCounts?(request: CountRequest): Promise<ActivationCounts[]>;
   accountPage(query: AccountQuery): Promise<AccountRow[]>;
   upsertUser(input: { email: string; id?: string }): Promise<UserRecord>;
   getUserById(id: string): Promise<UserRecord | null>;

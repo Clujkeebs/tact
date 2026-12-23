@@ -1,3 +1,5 @@
+import { activationCounts, type ActivationCounts } from "@/lib/activation-counts";
+import { TOOLS } from "@/lib/tools";
 import { accountQuery, pageSize, signupSnapshot, statuses } from "@/lib/operator";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -55,7 +57,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <a href="/admin?view=offer" aria-current={offer ? "page" : undefined} className={`${SWITCH} ${offer ? SWITCH_ON : SWITCH_OFF}`}>Offer</a>
           </nav>
         </header>
-        {leads ? <Leads store={store} requested={params.kind} /> : offer ? <OfferPreview store={store} /> : <Accounts store={store} params={params} />}
+        {leads ? <Leads store={store} requested={params.kind} /> : offer ? <OfferPreview store={store} /> : <Accounts actor={user.email} store={store} params={params} />}
       </main>
       <SiteFooter />
     </>
@@ -65,44 +67,31 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 const utc = (stamp: string) => new Date(stamp).toISOString().slice(0, 16).replace("T", " ");
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-async function Accounts({ store, params }: { store: Store; params: Params }) {
+async function Accounts({ actor, store, params }: { actor: string; store: Store; params: Params }) {
   const query = accountQuery(params.page, params.status);
   const page = query.offset / pageSize + 1;
   const href = (n: number) => `/admin?page=${n}${query.status ? "&status=" + query.status : ""}`;
   const now = new Date();
-  const [journey, snapshot, rows, channels, improve] = await Promise.all([
+  const [journey, counts, rows, channels, improve] = await Promise.all([
     page === 1 && !query.status ? journeyReport(store, (from, id) => listRuns(from, id, 200), now).catch(() => null) : undefined,
-    signupSnapshot(store, now),
+    page === 1 && !query.status ? activationCounts(store, { actor, until: now.toISOString(), tools: Object.keys(TOOLS) }) : undefined,
     store.accountPage(query).catch(() => null),
     page === 1 && !query.status ? channelReport(store, now).catch(() => null) : undefined,
     page === 1 && !query.status ? weeklyReport(store, now).catch(() => null) : undefined,
   ]);
+  const fallback = counts === null ? await signupSnapshot(store, now) : null;
   return (
     <>
-      {journey !== undefined && <JourneyPanel report={journey} />}
+      {counts && <ActivationPanel rows={counts} until={now.toISOString()} />}
+      {fallback && <section aria-label="Account overview">
+        <h2 className="font-heading text-xl">Activation unavailable</h2>
+        <p>Registrations including internal accounts as of {utc(fallback.until)} UTC, excluding deletions</p>
+        {fallback.windows.map(({ days, count }) => <p key={days}>Last {days} days · {count ?? "Unavailable"}</p>)}
+        <a className="link-underline" href="/admin">Retry</a>
+      </section>}
+      {counts === undefined && <a href="/admin" className="link-underline">View account activation</a>}
+      {journey !== undefined && <div className="mt-10"><JourneyPanel report={journey} /></div>}
       {improve !== undefined && <div className="mt-10"><AdminImprove report={improve} /></div>}
-      <section aria-label="Account overview" className={journey === undefined ? undefined : "mt-10"}>
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <h2 className="font-heading text-xl tracking-tight">New registrations</h2>
-          <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted">
-            <span>As of {utc(snapshot.until)} UTC</span>
-            <a className="inline-flex min-h-10 items-center link-underline hover:text-ink" href={href(page)}>Refresh</a>
-          </p>
-        </div>
-        {/* One band of figures, not a card each: the two that cannot be measured are a note under it. */}
-        <dl className="mt-3 grid grid-cols-2 divide-x divide-line/40 rounded-card border border-line/60 bg-surface/80 sm:max-w-md">
-          {snapshot.windows.map(({ days, count }) => (
-            <div key={days} className="p-4">
-              <dt className="text-sm text-muted">Last {days} days</dt>
-              <dd className={count === null ? "mt-2 text-sm" : "mt-1 font-heading text-4xl leading-none"}>{count ?? "Unavailable"}</dd>
-            </div>
-          ))}
-        </dl>
-        <ul className="mt-3 space-y-1 text-sm text-muted">
-          <li><span className="text-ink">Active paying</span> Counted above from stored subscriptions; Stripe holds the verified total.</li>
-        </ul>
-        <p className="mt-3 max-w-prose text-sm leading-relaxed text-muted">Distinct app accounts created in each rolling window, excluding deleted accounts. Internal and test accounts may be included. Lifetime history is incomplete.</p>
-      </section>
       <section aria-labelledby="directory" className="mt-10">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 id="directory" className="font-heading text-xl tracking-tight">Registered accounts</h2>
@@ -235,5 +224,46 @@ async function Leads({ store, requested }: { store: Store; requested?: string })
           </ul>
         )}
     </>
+  );
+}
+
+function ActivationPanel({ rows, until }: { rows: ActivationCounts[]; until: string }) {
+  const metrics = [
+    ["Registered", "registered"], ["Outside accounts", "outside"],
+    ["Completed start", "started"], ["No start receipt", "missing"], ["Tool result", "result"],
+    ["No call receipt", "silent"], ["Active subscription", "active"],
+  ] as const;
+  return (
+    <section aria-labelledby="activation" className="max-w-2xl">
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <h2 id="activation" className="font-heading text-xl">Account activation</h2>
+        <a className="inline-flex min-h-11 items-center link-underline text-sm" href="/admin">Refresh</a>
+      </div>
+      <p className="text-sm text-muted">Grouped by signup date · {utc(until)} UTC</p>
+      <table className="my-4 w-full table-fixed text-sm tabular-nums">
+        <caption className="sr-only">Distinct accounts by rolling signup window</caption>
+        <thead><tr className="text-right text-muted">
+          <th scope="col" className="w-[42%] text-left">Signups</th>
+          <th scope="col">All</th><th scope="col">30 days</th><th scope="col">7 days</th>
+        </tr></thead>
+        <tbody>{metrics.map(([label, key]) => (
+          <tr key={key} className="border-t border-line/40">
+            <th scope="row" className="py-3 pr-1 text-left font-normal">{label}</th>
+            {rows.map(row => <td key={row.days} className="text-right [overflow-wrap:anywhere]">{key === "missing" ? row.outside - row.started : row[key]}</td>)}
+          </tr>
+        ))}</tbody>
+      </table>
+      <p className="text-sm leading-relaxed text-muted">“All” covers remaining accounts. Lifetime signups including deleted accounts are unknown. Use the outside total in each column as the denominator for the rows below it. Each account counts once per row.</p>
+      <p className="mt-2 text-sm leading-relaxed text-muted">Active means a stored active Pro or Builder subscription with a Stripe subscription ID. Verified paying customers unknown. Check successful payments in Stripe.</p>
+      <details className="mt-2 text-sm leading-relaxed text-muted">
+        <summary className="cursor-pointer py-3 text-ink">How to read these counts</summary>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>Outside excludes known admins, internal addresses and reserved test domains. Unmarked tests may remain. Leads and public demos don’t count.</li>
+          <li>Completed start counts accounts with a recorded MCP start, including terminal tests. Tool result counts a first recorded result from a current catalog tool over MCP or API, including cache hits. This is a proxy for useful work. It cannot prove value or task completion.</li>
+          <li>No start receipt includes people who used another tool without a recorded start. No call receipt means no completed usage row. Never connected is unknown. Some calls are unmetered, history can expire, and older backfilled rows may include abandoned holds.</li>
+          <li>Windows use the last 7 or 30 days of registrations. Activity uses all retained receipts through the time shown. Subscription status is the latest local record and may lag Stripe.</li>
+        </ul>
+      </details>
+    </section>
   );
 }
