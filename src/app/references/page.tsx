@@ -119,6 +119,7 @@ export default async function References({ searchParams }: { searchParams: Promi
         <h2 id="counted" className="text-h3">What the measurements add up to</h2>
         <ul className="mt-3 max-w-[62ch] space-y-3">
           <li><Link className="link-underline font-medium text-accent" href={PAGE_SEO.referenceHeadings.path}>Heading size on desktop and phone, across {HEADING_SIZES.sites} sites</Link><span className="block text-sm text-muted">The median heading goes from {HEADING_SIZES.desktop.median}px to {HEADING_SIZES.phone.median}px.</span></li>
+          <li><Link className="link-underline font-medium text-accent" href={PAGE_SEO.designSkills.path}>Design skills and tools for your agent</Link><span className="block text-sm text-muted">14 tools by other people, sorted by the job they do.</span></li>
           <li><Link className="link-underline font-medium text-accent" href={PAGE_SEO.referenceButtons.path}>Mobile button size, measured on {BUTTONS.sites} sites</Link><span className="block text-sm text-muted">{BUTTONS.under44.phone} of {BUTTONS.actions} main buttons and links are under 44px tall on a phone.</span></li>
         </ul>
       </section>

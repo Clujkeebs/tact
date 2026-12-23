@@ -186,6 +186,7 @@ export default async function SkillsPage({ searchParams }: { searchParams: Promi
                   Connect over MCP
                 </Link>
               </div>
+              <p className="mt-6 text-sm text-muted">Working on a page? See <Link href="/design-skills" className="text-ink link-underline">14 design skills and tools by other people</Link>.</p>
             </div>
             <div>
               <h2 className="text-h3 text-ink">Save your own</h2>
