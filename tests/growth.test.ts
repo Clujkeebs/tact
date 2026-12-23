@@ -147,6 +147,19 @@ describe("the plan of an account", () => {
     expect(await store.getSubscription(bob.id)).toBeNull();
   });
 
+  it("waits while a gift from the owner runs, and goes on when the gift ends", async () => {
+    open();
+    const bob = await person("bob");
+    await join_(bob, (await person("alice")).id);
+    goTo(10);
+    const gifted = { ...bob, proGiftUntil: day(60).toISOString() };
+    expect(await loadAccount(store, gifted)).toMatchObject({ plan: "pro", paid_plan: "free", giftUntil: gifted.proGiftUntil, growth: { time: { active: false, days_left: 20 } } });
+    goTo(61);
+    const after = await loadAccount(store, gifted);
+    expect(after).toMatchObject({ plan: "pro", growth: { time: { active: true, days_left: 20 } } });
+    expect(after.giftUntil).toBeUndefined();
+  });
+
   it("never replaces or shortens a paid plan: the days wait and run again after it", async () => {
     open();
     const bob = await person("bob");
