@@ -11,6 +11,7 @@
  * tools the server has registered, and a test fails when a registered tool
  * is missing from the map.
  */
+import { lookupScore } from "./guide-lookup";
 import { z } from "zod";
 import { TACT_IS } from "../tact-identity";
 
@@ -399,6 +400,20 @@ export function capabilitiesFor(request: string, registered: ReadonlySet<string>
     .map((scored) => scored.entry);
 }
 
+/**
+ * The needs an agent describes to tact_guide, best fit first. Wider than capabilitiesFor on purpose:
+ * here the agent asked for a tool, so a situation in plain words is enough.
+ */
+export function guideMatches(about: string, registered: ReadonlySet<string>, limit = 3): Capability[] {
+  const text = about.slice(0, 2000).toLowerCase().replace(/[\u2018\u2019]/g, "'");
+  return available(registered)
+    .map((entry, index) => ({ entry, index, score: Math.min(text.match(new RegExp(entry.when.source, "g"))?.length ?? 0, 2) * 3 + lookupScore(entry.id, text) }))
+    .filter((scored) => scored.score > 0)
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .slice(0, limit)
+    .map((scored) => scored.entry);
+}
+
 export const GuideShape = {
   about: z.string().trim().max(600).optional().describe("What you or the user want to get done, in plain words. Leave out for the whole map."),
 };
@@ -409,7 +424,9 @@ export type GuideInput = z.input<typeof GuideInput>;
 export function tactGuide(rawInput: GuideInput, registered: ReadonlySet<string>) {
   const input = GuideInput.parse(rawInput);
   const all = available(registered);
-  const matched = input.about ? capabilitiesFor(input.about, registered, 4) : [];
+  const matched = input.about ? guideMatches(input.about, registered) : [];
+  // A match on the strict words is certain. One on a plain description is the best guess, and the reply says so.
+  const sure = matched.length > 0 && capabilitiesFor(input.about ?? "", registered, 4).some((entry) => entry.id === matched[0].id);
   return {
     tact: TACT_IS,
     loop: LOOP,
@@ -419,9 +436,9 @@ export function tactGuide(rawInput: GuideInput, registered: ReadonlySet<string>)
     keep_context_small: CONTEXT_RULES,
     next:
       matched.length > 0
-        ? `Use for_this: call ${matched[0].tools[0]} first, as its how line says. If the task has not been started yet, call start with the user's request before anything else.`
+        ? `${sure ? "Use for_this: call" : "for_this is the closest match to those words. If its need line is what you want, call"} ${matched[0].tools[0]} first, as its how line says.${sure ? "" : " If not, pick the need from map."} If the task has not been started yet, call start with the user's request before anything else.`
         : input.about
-          ? "No tool is specific to that: call start with the request, and it returns the plan, the skills and any tool that fits."
+          ? "No tool matched those words. If a need in map is what you want, use its tools. If none is, call start with the request, and it returns the plan, the skills and any tool that fits."
           : "Call start with the user's request. Come back with about set to a need to get the exact tools and the order to call them in.",
   };
 }

@@ -5,6 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CAPABILITIES, CONTEXT_RULES, GUIDE_TOOLS, PROACTIVE_RULES, capabilitiesFor, capabilityMap, fitsFor, tactGuide } from "../src/lib/agent/guide";
+import { LOOKUP } from "../src/lib/agent/guide-lookup";
 import { INSTRUCTIONS, INSTRUCTION_LIMITS, LEAN_INSTRUCTIONS, createTactMcpServer } from "../src/lib/mcp/server";
 import { LocalStore } from "../src/lib/store/local";
 import { WORKSPACE_TOOL_NAMES } from "../src/lib/mcp/workspace-catalogue";
@@ -140,7 +141,7 @@ describe("tact_guide", () => {
     const guide = tactGuide({ about: "I need a logo for my cafe" }, REGISTERED);
     expect(guide.for_this?.[0]).toMatchObject({ tools: ["design_logo", "make_creatives"] });
     expect(guide.next).toMatch(/call design_logo first/);
-    expect(tactGuide({ about: "fix the typo in the footer" }, REGISTERED).next).toMatch(/No tool is specific to that/);
+    expect(tactGuide({ about: "fix the typo in the footer" }, REGISTERED).next).toMatch(/No tool matched those words/);
   });
 });
 
@@ -257,5 +258,49 @@ describe("a mission that stops for the user", () => {
     await call("next_step", { mission: blocked.mission, outcome: "done", note: "The user approved it", evidence: { proof: "npm test: 12 passed" } });
     expect((await call("start", { request: "Add a size filter to the shop page", project: "shop" })).remind).toBeUndefined();
     await client.close();
+  });
+});
+
+describe("the guide finds the tool from a plain description", () => {
+  const first = (about: string) => tactGuide({ about }, REGISTERED).for_this?.[0]?.tools ?? [];
+  it.each([
+    ["keep my context small on a long job", "context_budget"],
+    ["This chat is getting really long, should we begin a fresh one", "context_budget"],
+    ["Here's a 90 page PDF, tell me what matters", "digest_text"],
+    ["Did you get to everything I mentioned yesterday", "open_asks"],
+    ["I can't deploy because the user hasn't given me the API key yet", "waiting_on_user"],
+    ["You keep making the same mistake every new conversation", "remember"],
+    ["Work on this all night and don't quit in the middle", "start_mission"],
+    ["The user says my drafts sound too much like a chatbot", "match_writing_style"],
+    ["Which of these mattresses is worth the money", "compare_products"],
+    ["What breaks if I change this function", "map_code"],
+    ["I'm about to say it's fixed but I haven't really shown that", "double_check"],
+    ["Where did you get that number, show me the link", "check_sources"],
+    ["How do I get my first hundred customers this quarter", "marketing_plan"],
+    ["Is there a known good recipe for doing database migrations", "find_skills"],
+  ])("%s", (about, tool) => expect(first(about)).toContain(tool));
+
+  it.each(["chicken curry recipe for 4", "what time is the football game on tonight", "which page of my passport has the number on it", "how many cups in a litre"])("nothing for %j", (about) => expect(first(about)).toEqual([]));
+
+  it("says so when the match is a guess, and points at the map", () => {
+    expect(tactGuide({ about: "This chat is getting really long, should we begin a fresh one" }, REGISTERED).next).toMatch(/closest match.*pick the need from map/);
+    expect(tactGuide({ about: "summarize this transcript" }, REGISTERED).next).toMatch(/^Use for_this: call digest_text/);
+  });
+
+  it("leaves what start offers alone: a plain description still offers nothing on a guess", () => {
+    expect(fitsFor("What breaks if I change this function")).toEqual({ tools: [], offer: [] });
+  });
+
+  it("has words for every need an agent can look up", () => {
+    const without = CAPABILITIES.filter((entry) => !LOOKUP[entry.id]).map((entry) => entry.id);
+    expect(without).toEqual(["loop", "guide", "hooks"]);
+  });
+
+  it("answers fast on the longest text it accepts", () => {
+    for (const part of ["what breaks ", "make the ", "is my page ", "before i ", "a b c "]) {
+      const began = performance.now();
+      tactGuide({ about: part.repeat(60).slice(0, 600) }, REGISTERED);
+      expect(performance.now() - began).toBeLessThan(250);
+    }
   });
 });
