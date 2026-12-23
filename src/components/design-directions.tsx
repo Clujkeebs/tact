@@ -28,7 +28,8 @@ export type Kit = {
   /** The background the logos were drawn for. */
   paper: string;
   logos: { id: string; title: string; svg: string }[];
-  ads: { format: string; platform: string; width: number; height: number; svg: string; checks: boolean[] }[];
+  ads: ({ format: string; platform: string; width: number; height: number; checks: boolean[] }
+    & ({ svg: string } | { asset: string }))[];
   palette: { name: string; roles: Record<string, string>; worst: number; aa: boolean };
   type: { heading: string; body: string };
 };
@@ -41,7 +42,9 @@ function Check() {
 
 function Preview({ direction, brief }: { direction: Direction; brief: Brief }) {
   const { brand, headline, action, items, photo } = brief;
-  const picture = { backgroundImage: `url(/photos/${photo}-sm.webp)` };
+  // Native lazy images still work without JavaScript. The parent sets the crop.
+  // eslint-disable-next-line @next/next/no-img-element
+  const picture = <img loading="lazy" src={`/photos/${photo}-sm.webp`} alt="" />;
   const [paper, ink, accent] = direction.palette;
   const primary = <span className={styles.cta} style={{ background: accent, color: paper }}>{action}</span>;
   return (
@@ -51,7 +54,7 @@ function Preview({ direction, brief }: { direction: Direction; brief: Brief }) {
           <span className={styles.nav}><b>{brand}</b><span>{items[0]}　 About</span></span>
           <span className={styles.spread}>
             <span><strong>{headline}</strong>{primary}</span>
-            <span className={styles.photo} style={picture} />
+            <span className={styles.photo}>{picture}</span>
           </span>
           <span className={styles.caption}>{items.map((item, i) => <Fragment key={item}>{i > 0 && <i />}<span>{item}</span></Fragment>)}</span>
         </span>
@@ -65,13 +68,13 @@ function Preview({ direction, brief }: { direction: Direction; brief: Brief }) {
             <span>{items.map((item, i) => (
               <span key={item} style={i ? undefined : { color: accent }}><small>0{i + 1}</small>{item}</span>
             ))}</span>
-            <span className={styles.photo} style={{ ...picture, color: accent }} />
+            <span className={styles.photo} style={{ color: accent }}>{picture}</span>
           </span>
         </span>
       )}
       {direction.id === "scene" && (
         <span className={styles.scene}>
-          <span className={styles.backdrop} style={picture} />
+          <span className={styles.backdrop}>{picture}</span>
           <span className={styles.nav}><b>{brand}</b><span>Menu　☰</span></span>
           <strong>{headline}</strong>
           {primary}
@@ -521,7 +524,7 @@ const KitStrip = memo(function KitStrip({ kit, stale, recolouring }: {
   const frames = strip.frames + (stale ? " " + strip.stale : "");
   const band = strip.frames + (recolouring ? " " + strip.stale : "");
   const logos = useMemo(() => kit.logos.map(logo => ({ ...logo, src: picture(logo.svg) })), [kit]);
-  const ads = useMemo(() => kit.ads.map(ad => ({ ...ad, src: picture(ad.svg) })), [kit]);
+  const ads = useMemo(() => kit.ads.map(ad => ({ ...ad, src: "asset" in ad ? ad.asset : picture(ad.svg) })), [kit]);
   const swatches = SWATCHES.flatMap(([role, name]) => kit.palette.roles[role] ? [{ name, hex: kit.palette.roles[role] }] : []);
   const checks = kit.ads.flatMap(ad => ad.checks);
   const passed = checks.filter(Boolean).length;
@@ -556,7 +559,7 @@ const KitStrip = memo(function KitStrip({ kit, stale, recolouring }: {
           style={{ "--ratio": ads.reduce((sum, ad) => sum + ad.width / ad.height, 0), "--gaps": `${(ads.length - 1) * 0.875}rem` } as CSSProperties}>
           {ads.map(ad => <li key={ad.format}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={ad.src} width={ad.width} height={ad.height} alt={`${kit.brand} ${(AD_NAMES[ad.format] ?? ad.platform).toLowerCase()}, ${ad.width} by ${ad.height} pixels`} />
+            <img loading="lazy" src={ad.src} width={ad.width} height={ad.height} alt={`${kit.brand} ${(AD_NAMES[ad.format] ?? ad.platform).toLowerCase()}, ${ad.width} by ${ad.height} pixels`} />
             <span className={strip.caption}>{AD_NAMES[ad.format] ?? ad.platform}</span>
             <span className={`${strip.caption} ${strip.size}`}>{ad.width}×{ad.height}</span>
           </li>)}

@@ -171,7 +171,7 @@ const FEATURES: { name: string; what: string; links: { href: string; label: stri
   },
   {
     name: "Go",
-    what: "Say a goal, and your agent works through it to the end.",
+    what: "Turn a goal into a first task and check whether Tact received a start.",
     links: [{ href: "/go", label: "Start from a goal" }],
   },
 ];
@@ -230,7 +230,7 @@ const FAQ: { q: string; a: string; more?: { href: string; label: string } }[] = 
   },
   {
     q: "Will it fill up my agent's context?",
-    a: `The full tool list takes some room. If you watch your context, connect to the lean address instead: it lists ${LEAN_TOOLS.length} tools, and one of them reaches all the others.`,
+    a: `The /mcp/lean endpoint lists ${LEAN_TOOLS.length} tools and can reach the rest through use. In our SDK test the initial tools/list result was 83.3% smaller in bytes. Looking up a tool can take extra calls. Token use depends on the client.`,
   },
   {
     q: "What counts as a call, and what happens when I run out?",
@@ -294,8 +294,9 @@ export default async function HomePage() {
                   See what your agent gets back
                 </a>
               </div>
-              <p className="type-small mt-4">
-                {trial ?? `Free for ${count(free.callsPerMonth)} calls a month. No card needed.`}
+              <p className="type-small mt-4 flex flex-wrap items-center gap-x-3">
+                {trial ?? `Free for ${count(free.callsPerMonth)} calls a month. No card needed.`}{" "}
+                <a className="link-underline inline-flex min-h-11 items-center text-ink" href="/go">Try a first task</a>
               </p>
             </div>
             <LessonLoop />
@@ -392,7 +393,10 @@ export default async function HomePage() {
                 </figcaption>
               </figure>
               <p className="type-small mt-7 max-w-[52ch]">
-                Works in {APPS.join(", ")}, and any other app that can add an MCP server by its address.
+                Works in {APPS.join(", ")}, and any other app that can add an MCP server by its address.{" "}
+                <Link href="/blog/mcp-server-token-cost" className="link-underline text-ink">
+                  Compare the full and lean tool lists
+                </Link>.
               </p>
             </div>
           </div>
