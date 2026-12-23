@@ -1694,3 +1694,165 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - Repositories listed only as ideas were read for ideas; no code or text was copied from them.
 
 Skipped while importing: 20 for license, 1334 duplicates, 5 with no description, 1 not in English.
+
+## Adapted design skills
+
+The skills whose id starts with `craft.` in `src/lib/agent/skills-pack-craft.ts` were written for Tact in its own words
+after reading the projects below. Each skill links to the file it learned from.
+
+### emilkowalski/skills (adapted)
+
+- Skills adapted: 16
+- License: MIT
+- Source: https://github.com/emilkowalski/skills
+
+```text
+MIT License
+
+Copyright (c) 2026 Emil Kowalski
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### vercel-labs/agent-skills (adapted)
+
+- Skills adapted: 4
+- License: MIT
+- Source: https://github.com/vercel-labs/agent-skills
+
+The repository has no license file. Its README names MIT as the license.
+
+### jakubkrehel/make-interfaces-feel-better (adapted)
+
+- Skills adapted: 1
+- License: MIT
+- Source: https://github.com/jakubkrehel/make-interfaces-feel-better
+
+```text
+MIT License
+
+Copyright (c) 2026 Jakub Krehel
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### Nutlope/hallmark (adapted)
+
+- Skills adapted: 3
+- License: MIT
+- Source: https://github.com/Nutlope/hallmark
+
+```text
+MIT License
+
+Copyright (c) 2026 Hallmark contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### pbakaus/impeccable (adapted)
+
+- Skills adapted: 8
+- License: Apache-2.0
+- Source: https://github.com/pbakaus/impeccable
+
+Licensed under the Apache License, Version 2.0: http://www.apache.org/licenses/LICENSE-2.0. Changes made: rewritten in Tact's own words and format.
+
+NOTICE from the repository:
+
+```text
+# Third-Party Notices
+
+This project includes content derived from third-party work, used under the terms of its original license.
+
+## Platform Design Skills
+
+The `skill/reference/ios.md` and `skill/reference/android.md` platform reference files are distilled from ehmo's `platform-design-skills` (Apple Human Interface Guidelines and Material Design 3 rules), rewritten in Impeccable's voice.
+
+**Original work:** https://github.com/ehmo/platform-design-skills
+**Original license:** MIT
+**Author:** ehmo
+
+## Fonts in the browser extension
+
+The browser extension ships three fonts under `extension/fonts/`, each with its licence text beside it.
+
+**Albert Sans** (`albertsans.ttf`)
+**Original work:** https://github.com/usted/Albert-Sans
+**Original license:** SIL Open Font License 1.1 (`albertsans-OFL.txt`)
+**Copyright:** 2021 The Albert Sans Project Authors
+
+**Alumni Sans** (`alumnisans.ttf`)
+**Original work:** https://github.com/googlefonts/alumni
+**Original license:** SIL Open Font License 1.1 (`alumnisans-OFL.txt`)
+**Copyright:** 2015 The Alumni Sans Project Authors
+
+**JetBrains Mono** (`jetbrainsmono.ttf`)
+**Original work:** https://github.com/JetBrains/JetBrainsMono
+**Original license:** SIL Open Font License 1.1 (`jetbrainsmono-OFL.txt`)
+**Copyright:** 2020 The JetBrains Mono Project Authors
+
+## Consent rules in the browser extension
+
+The browser extension's journeys answer cookie and consent banners with DuckDuckGo's autoconsent: its engine and rule set, unmodified, ship in `extension/walks/consent-rules.js` behind a small bridge of our own.
+
+**Original work:** https://github.com/duckduckgo/autoconsent (its `dist/autoconsent.playwright.js` and `rules/compact-rules.json`, at the version named on the first line of `consent-rules.js`)
+**Original license:** Mozilla Public License 2.0, https://mozilla.org/MPL/2.0/ (the whole of `consent-rules.js`, our bridge included; the rest of this repository is Apache-2.0)
+**Copyright:** DuckDuckGo, Inc.
+```
+
+### google-labs-code/stitch-skills (adapted)
+
+- Skills adapted: 2
+- License: Apache-2.0
+- Source: https://github.com/google-labs-code/stitch-skills
+
+Licensed under the Apache License, Version 2.0: http://www.apache.org/licenses/LICENSE-2.0. Changes made: rewritten in Tact's own words and format.

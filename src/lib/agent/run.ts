@@ -53,6 +53,7 @@ import { GATE_MIN_GRADE, MISSION_JOBS_MAX, CODE_KINDS, MISSION_KINDS, PROOF_MIN_
 import { inviteAfterFinish, stoppedInvites } from "../growth/finish";
 import { markJourney } from "./journey";
 import { activeMissions, closeMissionOfRun, dropMission, missionCommand, pickMission, rebindMission, trackMission, type MissionCommand } from "./slash";
+import { asksForDesignTools, craftSkillFor, designKit } from "./design-kit";
 import { SPOKEN_MAX_CHARS, dictatedPrompt, leftOutOfPrompt, repairSpeech, spokenPrompt } from "./dictation";
 import { followUp, hearOwner, maybeView, missionNeed, quietAsks, type MaybeAnswered, type Heard, type OwnerAnswer, type Remind } from "./owner-sync";
 import { asksOfRun, openAsks, openView, readAsks, recordAsks, settleAsks, startView, unaccounted, type AsksView } from "./asks";
@@ -972,15 +973,19 @@ function pickSkills(request: string, context: string | undefined, kind: string, 
         .map((need) => byId(SERVICE_SKILLS[need.id]))
     : [];
   // A new page starts from one layout: the page type the request names, or the default landing page.
-  const startPage = kind === "build" ? [patterns[0] ?? byId(DEFAULT_PAGE_SKILL)] : [];
+  // A problem on a screen that exists is not a new page: its own skill leads and no layout is sent.
+  const symptom = craftSkillFor(request);
+  const craft = symptom ? [byId(symptom)] : [];
+  const startPage = kind === "build" && !symptom ? [patterns[0] ?? byId(DEFAULT_PAGE_SKILL)] : [];
 
   // Coding work always has its core skills, so there a gap is a subject no skill in the library names at all.
-  search.fitted = own.length + strong.length + patterns.length + services.length > 0 || ((CODE_KINDS as readonly string[]).includes(kind) && (!subject || everything.some((entry) => entry.matched > 0)));
+  search.fitted = own.length + craft.length + strong.length + patterns.length + services.length > 0 || ((CODE_KINDS as readonly string[]).includes(kind) && (!subject || everything.some((entry) => entry.matched > 0)));
 
   // Wiring a service in starts from the service's own skill. A fix or a deploy starts from its discipline and reads the service skill next.
   const wiring = SERVICES_LEAD.has(kind);
   const ordered = [
     ...own,
+    ...craft,
     ...(wiring ? services : []),
     ...startPage,
     ...strong.slice(0, 2),
@@ -1072,6 +1077,8 @@ interface StartedRun {
     route?: ReturnType<typeof operationRoute>;
     skills: RunSkill[];
     more_skills: { id: string; title: string }[];
+    /** Outside design tools, one per job. Only when the user asks what to add. */
+    design_kit?: ReturnType<typeof designKit>;
     your_skills: { name: string; why: string }[];
     yours: { name: string; type: string; for: string; why: string }[];
     tact: string[];
@@ -1916,6 +1923,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
         find: { tool: "find_mcp_servers" as const, query: gap.find },
       })),
       ...(gather.have.length > 0 ? { access: gather.have } : {}),
+      ...(!textOnly && asksForDesignTools(request) ? { design_kit: designKit(request) } : {}),
     },
     plan: profile
       ? {

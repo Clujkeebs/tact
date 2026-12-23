@@ -3,6 +3,7 @@ import { TeamPreview, previewTeam } from "../agent/team-preview";
 import { changeBrief, Proposal, readBrief } from "../projects/brief";
 import { broker } from "../portable/broker";
 import { previewMigration } from "../agent/migration-preview";
+import { designKit } from "../agent/design-kit";
 import { CreativeLookup, creativeReferences } from "../agent/optional-recommendations";
 import { CanonicalUrl } from "../tools/discovery";
 import { INVITES_STOPPED, stoppedInvites } from "../growth/finish";
@@ -1324,6 +1325,7 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
       const results = args.query?.trim()
         ? rankOffers(matches.map((entry) => ({ ...entry, id: entry.skill.id, fit: entry.score, pinned: entry.skill.source === "yours" })), { improvement })
         : matches;
+      const kit = designKit(args.query ?? "");
       return {
         total_skills: SKILLS.length,
         saved_skills: userSkills.length,
@@ -1337,6 +1339,7 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
           success_rate: entry.success_rate,
           uses: entry.uses,
         })),
+        ...(kit ? { design_kit: kit } : {}),
         next: "Call get_skill with an id to read its steps and check.",
       };
     }),

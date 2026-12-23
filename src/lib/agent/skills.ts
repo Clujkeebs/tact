@@ -30,13 +30,15 @@ import { PACK_CODE_EDITING_SKILLS } from "./skills-pack-code-editing";
 import { PACK_WRITING_SKILLS } from "./skills-pack-writing";
 import { PACK_MEDIA_SKILLS } from "./skills-pack-media";
 import { PACK_LIFE_SKILLS } from "./skills-pack-life";
+import { DESIGN_KIT, toolUrl } from "./design-kit";
+import { CRAFT_ORIGINS, PACK_CRAFT_SKILLS } from "./skills-pack-craft";
 import { PACK_WORK_SKILLS } from "./skills-pack-work";
 import IMPORTED from "@/data/imported-skills.json";
 
 /**
  * The skills library an agent gets when it connects Tact.
  *
- * Six sources, all real content:
+ * Seven sources, all real content:
  * - hand-written playbooks for pages and products (skills-handwritten.ts);
  * - hand-written playbooks for coding work and for working as an agent (skills-agentwork.ts);
  * - eight deeper packs (skills-pack-*.ts): design foundations, screens and
@@ -44,6 +46,7 @@ import IMPORTED from "@/data/imported-skills.json";
  *   security and payments, and agent work and product;
  * - twenty subject packs, from images and games to shopping and everyday life: start offers one only when
  *   the request is about its subject (skill-domains.ts);
+ * - design craft (skills-pack-craft.ts), written after reading other people's design skills and credited to them;
  * - one page skill per proven layout pattern, with its section order and checklist;
  * - one section skill per section of every pattern, with its purpose, components,
  *   copy notes and conversion tip.
@@ -63,7 +66,7 @@ export interface Skill {
   source: "playbook" | "layout_pattern" | "section" | "imported";
   /** Job kinds the skill fits, for imported skills. */
   kinds?: string[];
-  /** Where an imported skill came from: repo, file, license and a link. See THIRD_PARTY.md. */
+  /** Where an imported or adapted skill came from: repo, file, license and a link. See THIRD_PARTY.md. */
   origin?: SkillOrigin;
 }
 
@@ -110,6 +113,16 @@ function parseHandwritten(text: string): Skill[] {
         source: "playbook" as const,
       };
     });
+}
+
+/** Tact's own skills on design craft, each with a link to the project it learned from. */
+function craftSkills(): Skill[] {
+  return parseHandwritten(PACK_CRAFT_SKILLS).map((skill) => {
+    const [repo, path] = CRAFT_ORIGINS[skill.id] ?? [];
+    const tool = DESIGN_KIT.find((entry) => entry.repo === repo);
+    if (!tool || !path) throw new Error(`No source for ${skill.id}`);
+    return { ...skill, origin: { repo: tool.repo, path, license: tool.license.split(/[ ,]/)[0], url: `${toolUrl(tool)}/blob/${tool.revision}/${path}` } };
+  });
 }
 
 const PAGE_LABEL = (pageType: string) => pageType.replace(/_/g, " ");
@@ -201,6 +214,7 @@ export const SKILLS: readonly Skill[] = dedupe([
   ...parseHandwritten(PACK_MEDIA_SKILLS),
   ...parseHandwritten(PACK_LIFE_SKILLS),
   ...parseHandwritten(PACK_WORK_SKILLS),
+  ...craftSkills(),
   ...patternSkills(),
   ...importedSkills(),
 ]);

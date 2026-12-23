@@ -14,6 +14,7 @@ const PAGES = [
   "/blog/claude-code-auto-memory-benchmark",
   "/blog/share-claude-md-agents-md-cursor-rules",
   "/claude-md-checker",
+  "/design-skills",
   "/references/mobile-button-size",
   "/references/heading-size-desktop-vs-mobile",
   "/font-pairing-generator",

@@ -135,6 +135,13 @@ export const PAGE_SEO = {
     description:
       "Paste a CLAUDE.md, AGENTS.md or Cursor rule and get a graded list of what to fix: length, vague rules, conflicts, secrets, repeats. Runs in your browser.",
   },
+  designSkills: {
+    path: "/design-skills",
+    updated: "2026-12-23",
+    title: "14 design skills and tools for AI agents",
+    description:
+      "Design skills for Claude Code, Cursor and Codex, sorted by job: taste, a style to follow, parts and motion, and review. With install steps and licenses.",
+  },
   referenceButtons: {
     path: "/references/mobile-button-size",
     updated: "2026-12-23",
@@ -244,6 +251,7 @@ export const SITEMAP_PAGE_KEYS = [
   "skills",
   "prompts",
   "claudeMdChecker",
+  "designSkills",
   "changelog",
   "blog",
   "answers",

@@ -39,7 +39,7 @@ const COLUMNS: { title: string; lists: FooterList[] }[] = [
     title: "Library",
     lists: [
       { links: fromNav("Library") },
-      { title: "Free tools", links: [{ href: PAGE_SEO.claudeMdChecker.path, label: "CLAUDE.md checker" }, ...SEO_PAGES.map((page) => ({ href: seoPath(page.slug), label: page.label }))] },
+      { title: "Free tools", links: [{ href: PAGE_SEO.claudeMdChecker.path, label: "CLAUDE.md checker" }, { href: PAGE_SEO.designSkills.path, label: "Design skills for agents" }, ...SEO_PAGES.map((page) => ({ href: seoPath(page.slug), label: page.label }))] },
     ],
   },
   {

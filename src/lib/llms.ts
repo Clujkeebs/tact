@@ -305,6 +305,7 @@ export function buildLlmsFullTxt(baseUrl: string): string {
     `- Comparisons: ${base}/compare`,
     `- Blog: ${base}/blog`,
     `- CLAUDE.md, AGENTS.md and Cursor rules checker, runs in the browser: ${base}/claude-md-checker`,
+    `- Design skills and tools for AI agents, by job, with licenses: ${base}/design-skills`,
     ...SEO_PAGES.map((page) => `- ${page.label}: ${base}${seoPath(page.slug)}`),
     ...BLOG_POSTS.map((post) => `- ${plain(post.title)}: ${base}${postPath(post.slug)}`),
     `- Changelog: ${base}/changelog (RSS: ${base}/changelog.xml)`,

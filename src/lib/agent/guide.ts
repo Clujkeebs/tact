@@ -96,7 +96,7 @@ export const CAPABILITIES: readonly Capability[] = [
     label: "Skills",
     need: "A proven way to do this kind of job",
     tools: ["find_skills", "get_skill", "save_skill"],
-    how: "start already returns the skills that fit. find_skills searches the rest of the library, get_skill returns one in full, and save_skill keeps the way a job was just done so start hands it back next time.",
+    how: "start already returns the skills that fit. find_skills searches the rest of the library and, for design work, names one outside tool per job (taste, style, parts, review). get_skill returns one in full, and save_skill keeps the way a job was just done so start hands it back next time.",
     when: /\b(?:skills?|playbook|checklist|the way (?:you|we) did)\b/,
     offer: "I can save the way this was done as a skill, so the next job of this kind starts from it.",
   },

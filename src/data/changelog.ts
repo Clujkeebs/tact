@@ -28,6 +28,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       { kind: "added", text: "/claude-md-checker reads a CLAUDE.md, AGENTS.md or Cursor rules file in your browser and lists what to fix. Nothing you paste is sent anywhere." },
       { kind: "added", text: "Eight guides on agent memory and rules files, among them our test of Claude Code's own memory, sharing one memory between Claude Code, Codex and Cursor, and what an MCP server costs in tokens." },
       { kind: "added", text: "Two pages count what the design library shows: how tall buttons are on phones, and how much smaller headings get on phones than on desktop." },
+      { kind: "added", text: "34 design skills on motion, layout that jumps, the generated look, critique and DESIGN.md files. Each was written after reading a public design project and links to it." },
+      { kind: "added", text: "/design-skills lists 14 outside design tools by job, with install steps, licenses and warnings. Ask your agent which design skills to add and Tact names one for each job. It installs nothing without your yes." },
       { kind: "fixed", text: "\"My website is slow\" is now read as a speed job: your agent measures the load time, makes one change and measures again. Before, it could be told to design a new page. \"Promote this branch to production\" is read as a deploy, not marketing." },
       { kind: "fixed", text: "make_image_prompt no longer writes \"for my bakery site\" or \"no text\" into the description of the picture, where they can end up in the image. The first now says who the page is for, and the second is a line of its own." },
       { kind: "fixed", text: "Deleting an account or a saved checkpoint now removes the stored row at once rather than blanking it." },

@@ -16,6 +16,8 @@ Your agents now share one marketing plan, can check their own work against your 
 - /claude-md-checker reads a CLAUDE.md, AGENTS.md or Cursor rules file in your browser and lists what to fix. Nothing you paste is sent anywhere.
 - Eight guides on agent memory and rules files, among them our test of Claude Code's own memory, sharing one memory between Claude Code, Codex and Cursor, and what an MCP server costs in tokens.
 - Two pages count what the design library shows: how tall buttons are on phones, and how much smaller headings get on phones than on desktop.
+- 34 design skills on motion, layout that jumps, the generated look, critique and DESIGN.md files. Each was written after reading a public design project and links to it.
+- /design-skills lists 14 outside design tools by job, with install steps, licenses and warnings. Ask your agent which design skills to add and Tact names one for each job. It installs nothing without your yes.
 
 ### Improved
 

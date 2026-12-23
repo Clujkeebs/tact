@@ -420,5 +420,8 @@ lines.push(
   `Skipped while importing: ${skipped.license} for license, ${skipped.duplicate} duplicates, ${skipped.empty} with no description, ${skipped.language} not in English.`,
   "",
 );
-writeFileSync(new URL("../THIRD_PARTY.md", import.meta.url), lines.join("\n"));
+// The credits for adapted skills are written by hand: carry them over.
+const credits = new URL("../THIRD_PARTY.md", import.meta.url);
+const adapted = existsSync(credits) ? readFileSync(credits, "utf8").split(/^(?=## Adapted design skills$)/m)[1] : undefined;
+writeFileSync(credits, [lines.join("\n"), adapted].filter(Boolean).join("\n"));
 console.log(`total ${skills.length}`, skipped);
