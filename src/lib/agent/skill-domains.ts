@@ -92,6 +92,8 @@ const STARTERS: [RegExp, string[]][] = [
   [/\b(chatgpt|perplexity|gemini|ai (assistants?|chatbots?|answers?))\b.{0,20}\b(says?|describes?|mentions?|recommends?|thinks?)\b.{0,20}\b(my|our|us)\b/, ["aeo.tactic-check"]],
   [/\bcrypto\b.{0,20}\btax(es)?\b/, ["crypto.tax-lot-records"]],
   [/\b(cited|mentioned|quoted)\b.{0,20}\b(ai (overviews?|answers?|search)|chatgpt|perplexity)\b/, ["aeo.tactic-check"]],
+  [/\b(find|research|pick|choose|get|suggest|which|what)\b.{0,16}\b(seo )?keywords\b.{0,30}\b(site|website|blog|shop|store|business|page|rank|target|seo)\b/, ["rank.keyword-research"]],
+  [/\b(site|website|pages?|blog|shop)\b.{0,20}\b(not|isn'?t|aren'?t|never|doesn'?t|don'?t)\b.{0,16}\b(in|on|indexed by) google\b/, ["rank.index-triage"]],
   [/\b(google|search|organic|seo) traffic\b.{0,30}\b(drop(ped|s)?|fell|down|lost|tanked)\b/, ["rank.traffic-drop"]],
   [/\b(write|draft|make|send)\b.{0,12}\b(quote|estimate) for\b/, ["biz.quote-from-enquiry"]],
   [/\b(excel|sheets?|spreadsheet)\b.{0,20}\bformula\b|\bformula\b.{0,30}\b(excel|sheets?|spreadsheet)\b/, ["work.formula-from-words"]],

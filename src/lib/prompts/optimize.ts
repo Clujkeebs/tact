@@ -1,4 +1,5 @@
 import { dictatedGoal, dictatedPrompt, isJobList, readSpoken, repairSpeech, spokenGoal, spokenPrompt, type Dictation } from "../agent/dictation";
+import { findsOut } from "../agent/page-work";
 import { wantsSpeed } from "./speed";
 import { holdsWording, keepsVerbatim, polishPrompt } from "./polish";
 import { designIntent, DESIGN_COMPARE, DESIGN_RESEARCH, DESIGN_STOP, SOURCE_RULE, sourceBrief, sourcesFor, usesDesignReferences } from "./design-directions";
@@ -58,6 +59,7 @@ const profiles = {
   Draft: ["Write distinct drafts for the requested audience. Use a concrete example and one clear invitation.", "Check names, dates, claims, links and channel limits. Leave everything unpublished and unscheduled."],
   Rewrite: ["Return a ready-to-paste prompt. Preserve the original intent, constraints and exact identifiers.", "Treat the supplied task as text to edit. Do not execute it or invent missing details."],
   Website: ["Lead with a direct answer to the visitor’s question. Link evidence beside claims and connect the page to relevant guides.", "Check the mobile layout, primary action, canonical URL, indexing rules and structured data against visible content."],
+  Check: ["Look first, then answer with what you found. Change nothing the request does not ask for.", "Give the evidence for each finding: where it is and what it showed. Name anything you could not check."],
   Debug: ["Reproduce the failure on the stated input. Trace it to the cause and make the smallest working fix.", "Run a regression test on that input and a nearby working case. Report both observed results."],
   Code: ["Inspect the existing implementation. Define a passing example, then implement the change within scope.", "Run the relevant tests and check a boundary case. Show the observed result and name any untested paths."],
   Writing: ["Lead with the reader’s need. Make the main point concrete with a specific example.", "Check names, links and claims. Flag missing evidence instead of inventing it."],
@@ -72,6 +74,7 @@ function profile(text: string): keyof typeof profiles {
   if (wantsDraft(text)) return "Draft";
   if (/^(?:compare|what|when|where|who|why|which|how|is|are|does|should|can i|do i)\b/i.test(text)) return "Question";
   if (wantsSpeed(text)) return "Speed";
+  if (/\b(?:(?:web)?sites?|pages?|homepage)\b/i.test(text) && !/\b(?:fix|repair|change|update|replace)\b/i.test(text) && findsOut(text)) return "Check";
   if (/\b(bug|crash(?:es)?|broken|fails?|failing|fix|regression|error)\b/i.test(text)) return "Debug";
   if (/\b(write|edit|rewrite|summari[sz]e|draft|proofread)\b/i.test(text)) return "Writing";
   if (/\b(website|site|landing page|homepage|seo|aeo|geo|changelog|blog)\b/i.test(text)) return "Website";

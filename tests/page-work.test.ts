@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { startRun, StartInput } from "../src/lib/agent/run";
+import { optimizePrompt } from "../src/lib/prompts/optimize";
 import { LocalStore } from "../src/lib/store/local";
 
 async function read(request: string, project = "global") {
@@ -138,5 +139,42 @@ describe("software named after a document stays software", () => {
   });
   it("a falling stock portfolio is not a bug", async () => {
     expect((await read("My stock portfolio is down 12%, what happened?")).kind).not.toBe("bugfix");
+  });
+});
+
+describe("a request to find something out about a site is not a new page", () => {
+  it.each([
+    "check the site for broken links",
+    "find out why the site is not in Google",
+    "list every page on the site that mentions the old price",
+    "check that the signup emails arrive on the live site",
+    "check which of my open asks are done on the live site and close them",
+  ])("looks it up: %s", async (request) => {
+    expect((await read(request)).kind).toBe("general");
+    const dir = mkdtempSync(path.join(tmpdir(), "tact-page-"));
+    const run = (await startRun(new LocalStore(dir), "u", "pro", StartInput.parse({ request }), {} as never)) as { ask_first: string[]; use: { tact: string[] } };
+    rmSync(dir, { recursive: true, force: true });
+    expect(run.ask_first).toEqual([]);
+    expect(run.use.tact).not.toContain("design_page");
+    expect(optimizePrompt(request).prompt).toContain("answer with what you found");
+  });
+
+  it("still hands over the search skill for a search job", async () => {
+    const offered = async (request: string) => {
+      const dir = mkdtempSync(path.join(tmpdir(), "tact-page-"));
+      const run = (await startRun(new LocalStore(dir), "u", "pro", StartInput.parse({ request }), {} as never)) as { use: { skills: { id: string }[] } };
+      rmSync(dir, { recursive: true, force: true });
+      return run.use.skills.map((skill) => skill.id);
+    };
+    expect(await offered("find out why the site is not in Google")).toContain("rank.index-triage");
+    expect(await offered("find keywords for my plumbing site")).toContain("rank.keyword-research");
+  });
+
+  it("keeps page work and defects as they were", async () => {
+    expect((await read("check my landing page and redesign the hero")).kind).not.toBe("general");
+    expect((await read("make a landing page for my bakery")).kind).toBe("build");
+    expect((await read("check my landing page")).metric).toMatch(GRADE);
+    expect(optimizePrompt("find the bug on the checkout page and fix it").kind).toBe("Debug");
+    expect(optimizePrompt("make sure the kids page never shows ads").kind).not.toBe("Check");
   });
 });

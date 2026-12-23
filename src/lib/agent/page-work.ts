@@ -74,6 +74,18 @@ const RELOADS =
 /** Work on the machine behind the site. */
 const STATUS = /^(?:please |can you |could you )*(?:check|see|tell me|find out|test) (?:if|whether|that) (?:the |my |our )?[\w ]{0,20}(?:site|website|page|shop|homepage) (?:is|are|still)? ?(?:up|down|online|live|working|loads?|loading)\b|^is (?:the |my |our )?[\w ]{0,20}(?:site|website|shop) (?:up|down|online|live)\b/;
 const RUNS_IT = /^(?:please |can you |could you )*(?:back ?up|publish|host|restore|take down|migrate|move) (?:the |my |our )?(?:[\w-]+ ){0,2}(?:site|website|shop|homepage)\b/;
+/** Something to find out about a page or a site: "check the site for broken links", "list every page that mentions the old price". */
+const FINDS_OUT =
+  /^(?:please |pls |ok |okay |hey |now |just |also |can you |could you |i need to |i want (?:you )?to |go )*(?:check(?! with (?:me|us)\b)|double[- ]check|verify|confirm|see|find(?! (?:me )?(?:an? |some )?(?:[\w-]+ )?(?:templates?|inspiration|designs?|layouts?))|figure out|list|count|scan|crawl|search|look (?:for|up|into)|investigate|tell me|show me (?:which|what|every|all|how)|which|how many|why|test(?! drive))\b/;
+/** Found out, and then something is made or restyled. */
+const THEN_MAKES = /\b(?:and|then|,) (?:then |also )?(?:build|create|make|design|redesign|rebuild|write|add|improve|restyle)\b/;
+
+/** True when a request that names a page or a site only wants something found out about it. */
+export function findsOut(request: string): boolean {
+  const text = request.toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
+  return FINDS_OUT.test(text) && !THEN_MAKES.test(text) && !LOOK.test(text) && !WHOLE_PAGE.test(bare(text));
+}
+
 /** A working part put on a page: a feature, whatever page it lands on. */
 const PART = /^(?:please |can you |could you |i want to |we need to )*(?:add|set ?up|install|connect|put) (?:an? |the |some |google |facebook |meta |my )*(?:[\w-]+ ){0,2}?(?:analytics|pixel|tag manager|chat ?(?:bot|widget)|live chat|pagination|filters?|search(?: bar| box)?|captcha|cookie banner|login|sign[- ]?in|export|webhooks?|api|payments?|stripe|checkout|no ?index tag|sitemap|redirects?)\b/;
 
@@ -91,6 +103,7 @@ export function settlePageKind(kind: MissionKind, request: string, onProject: bo
   if (STATUS.test(text)) return "general";
   if (RUNS_IT.test(text)) return "ops";
   if ((WRITTEN.test(text) || (PAPER.test(text) && PAGES_LONG.test(text))) && !new RegExp(String.raw`\b${PAGE}\b`).test(bare(text.replace(PAGES_LONG, " ")))) return "general";
+  if (findsOut(text)) return "general";
   if (PART.test(text) && !LOOK.test(text)) return "feature";
   return kind;
 }
