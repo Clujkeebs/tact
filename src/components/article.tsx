@@ -1,3 +1,4 @@
+import { CopyButton } from "./copy-button";
 import Link from "next/link";
 import { DataTable } from "@/components/data-table";
 import type { Block, BlogPost, Inline } from "@/content/blog";
@@ -70,8 +71,9 @@ export function ArticleBody({ blocks }: { blocks: Block[] }) {
             return (
               <figure key={index} className="not-prose my-6 overflow-hidden rounded-card border border-line/40">
                 {block.title ? (
-                  <figcaption className="border-b border-line/40 bg-surface/60 px-4 py-2 font-mono text-[10px] uppercase tracking-wide text-muted">
-                    {block.title}
+                  <figcaption className="flex flex-wrap items-center justify-between gap-2 border-b border-line/40 bg-surface/60 px-4 py-2 text-sm text-muted">
+                    <span>{block.title}</span>
+                    <CopyButton value={block.code} context={block.title} />
                   </figcaption>
                 ) : null}
                 <pre tabIndex={0} className="overflow-x-auto bg-background/80 p-4 font-mono text-[12px] leading-relaxed text-ink/85">
