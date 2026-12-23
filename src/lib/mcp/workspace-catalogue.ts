@@ -152,6 +152,12 @@ export const WORKSPACE_TOOL_CATALOGUE = [
       "Called by a client's hooks, not by you. After start it ties the client's session to the run that opened. Before a turn ends it answers with a block, once per turn, while that run still has asks or a mission step open, and names them in the user's words; when the turn does end it shows the user what waits on them. After a compaction it hands back the run value, the open asks and the mission token. It is sent ids, task kinds and the request start was just given, never the conversation. Every other case, and every failure, answers {}. Free.",
   },
   {
+    name: "train",
+    title: "Teach Tact and see it improve",
+    description:
+      "Teach Tact on purpose and see it get better. teach: turns the user's correction, a before and after pair or 1 to 20 good and bad examples into rules, previews the exact text, and saves only with confirm true after the user says yes. review: up to 5 questions for the user. answer: keep, change, drop or promote one, only as the user said. practice: 3 to 8 drills from past mistakes before real work. progress: real counts and whether it is getting better. Free.",
+  },
+  {
     name: "recall",
     title: "Read what Tact knows about the user",
     description:

@@ -413,6 +413,7 @@ describe("start", () => {
         size: "quick",
         started_at: NOW.toISOString(),
         skills: [...run.use.skills, ...run.use.more_skills].slice(0, 3).map((skill) => skill.id),
+        offered: [...run.use.skills, ...run.use.more_skills].slice(0, 3).map((skill) => skill.id),
         tokens: run.tokens,
       },
     ]);

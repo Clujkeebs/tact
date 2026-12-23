@@ -200,6 +200,6 @@ export async function clearAccountFromCommons(store: Store, userId: string): Pro
     if (codes.length > 0 && entry.by !== code) kept.push({ ...entry, codes });
   }
   if (touched > 0) await store.cacheSet({ key: TABLE_KEY, tool: "commons", output: kept, ttlSeconds: TTL_SECONDS });
-  await store.cacheSet({ key: optOutKey(userId), tool: "commons", output: null, ttlSeconds: 1 });
+  await store.cacheSet({ key: optOutKey(userId), tool: "commons", output: false, ttlSeconds: 1 });
   return touched;
 }

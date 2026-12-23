@@ -76,6 +76,7 @@ const FILED: Partial<Record<AnyTool, Goal>> = {
   recall: "rules",
   remember: "rules",
   import_context: "rules",
+  train: "rules",
   forget: "rules",
   export_rules: "rules",
   save_checkpoint: "resume",

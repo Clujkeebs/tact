@@ -1,3 +1,4 @@
+import { IMPROVE_LIMITS } from "@/lib/agent/improve";
 import { JOURNEY_LIMITS } from "@/lib/agent/journey";
 import { GA4_ID } from "@/lib/ga4-config";
 import { X_PIXEL_ENABLED } from "@/lib/x-pixel-config";
@@ -94,7 +95,7 @@ const AGENT_DATA = [
     // src/lib/agent/run.ts
     name: "Run log",
     stored:
-      "One entry per start: a goal trimmed to 160 characters, up to 2,000 characters of the original request when shortened, the kind of work, the project name, the client, when it started and finished, the outcome, a summary trimmed to 200 characters and the ids of the skills used. For draft checks we keep detected rules, including quoted phrases from the request, retry counts and measurements of missed limits.",
+      "One entry per start: a goal trimmed to 160 characters, up to 2,000 characters of the original request when shortened, the kind of work, the project name, the client, when it started and finished, the outcome, a summary trimmed to 200 characters and the ids of the skills used. For draft checks we keep detected rules, including quoted phrases from the request, retry counts and measurements of missed limits. We also keep the ids of the skills and shared lessons that start sent and, when no skill fitted, up to two fixed subject names.",
     limit: `The newest ${byPlan((plan) => PLANS[plan].agent.runHistory)} runs, by plan`,
   },
   {
@@ -140,11 +141,25 @@ const AGENT_DATA = [
     limit: `${byPlan((plan) => PLANS[plan].agent.savedSkills)} skills, by plan`,
   },
   {
+    // src/lib/agent/training.ts
+    name: "Training",
+    stored:
+      "Corrections you made that are not a rule yet, in your words, with how often you made them and on which runs; the ids of the runs you corrected; which review questions you answered and when; and which practice drills your agent was given and whether each answer followed the rule. The examples you teach with and your agent's drill answers are read once and not kept, apart from the rules you save from them. A correction is removed when it becomes a rule, when you drop it, or when you delete all memories.",
+    limit: "60 corrections, 1,000 run ids, 300 answers and 200 drill results",
+  },
+  {
     // src/lib/agent/learning.ts
     name: "Skill win counts",
     stored:
       "For each built-in skill a finished run reports: the skill id and a count of wins and losses for your account. The same win or loss is also added to a table shared by all accounts. That table holds skill ids and counts only: no text, and nothing that points to an account.",
     limit: "One row per skill",
+  },
+  {
+    // src/lib/agent/improve.ts
+    name: "Offer counts",
+    stored:
+      "For each built-in skill Tact offered your agent, by kind of work: how often it was offered, used and passed over, and how often the run held up. For each shared lesson your agent was shown: a short code made from its text, and whether the next run was clean or hit the same problem. For this week: how many runs you finished by kind of work and, when no skill fitted a request, which of about 60 fixed subject names it was about, such as travel or databases. A limited part of these counts is added to tables shared by all accounts. Those tables hold skill ids, kinds of work, subject names, lesson codes and counts only: no request, no text, and nothing that points to an account.",
+    limit: `${IMPROVE_LIMITS.ownRows.toLocaleString("en-US")} skill and kind pairs, ${IMPROVE_LIMITS.ownLessons} lesson codes`,
   },
   {
     // src/lib/agent/commons.ts
@@ -322,13 +337,13 @@ export default function PrivacyPage() {
               </table>
             </div>
             <p>
-              All of it is private to your account and is never shown to, or used for, another account, with two
-              exceptions described in the last two rows: the shared skill counts, which carry no text and no account,
+              All of it is private to your account and is never shown to, or used for, another account, with
+              exceptions described in the last three rows: the shared skill and offer counts, which carry no text and no account,
               and shared lessons, which carry scrubbed lesson text and no account. Your agent can remove a memory,
               every memory, a saved skill or a client&apos;s setup with the forget tool, and close an open ask or a mission
               when you say to drop it. Deleting your account removes the memories, the setup, the run log, the open
-              asks, the missions, the session links, the saved skills, your own skill counts and your code from every
-              shared lesson; a shared lesson only your account reported is deleted with it. The shared skill counts
+              asks, the missions, the session links, the saved skills, the training data, your own skill and offer counts and your code from every
+              shared lesson; a shared lesson only your account reported is deleted with it. The shared skill and offer counts
               stay, because nothing in them points to you.
             </p>
 
@@ -462,8 +477,8 @@ export default function PrivacyPage() {
             <p>
               Account and usage data are kept while the account is active. Cache entries for design tool output expire
               on their own, between one hour and 30 days depending on the tool. Checkpoints are kept for 30 days.
-              Memories, the setup, the run log, saved skills and your skill counts are kept for one year from their
-              last write, open asks and what waits on you for 180 days, missions for 30 days, session links for 7 and account milestones for 400. If an account is deleted, all of those are removed, along with its keys, subscription
+              Memories, the setup, the run log, saved skills, training data and your skill and offer counts are kept for one year from their
+              last write, the shared weekly counts for 14 weeks, open asks and what waits on you for 180 days, missions for 30 days, session links for 7 and account milestones for 400. If an account is deleted, all of those are removed, along with its keys, subscription
               record, usage rows, saved prompts, Studio projects, connected apps, campaign attribution and any waitlist or contact
               entries under its email. Analytics events are retained without the account link
               (the schema sets the user id to null), so aggregate funnel counts stay correct; they contain no email,

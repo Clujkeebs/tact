@@ -53,6 +53,7 @@ const DEFAULT_ORDER = [
   "session_check",
   "remember",
   "import_context",
+  "train",
   "recall",
   "forget",
   "review_plan",

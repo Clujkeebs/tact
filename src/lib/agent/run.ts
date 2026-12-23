@@ -17,8 +17,10 @@ import { taskReviews } from "./task-reviews";
 import { capabilitiesForGoal, getCapability, isPageWork } from "./capabilities";
 import { estimateTokens, listCheckpoints, loadCheckpoint } from "./context";
 import { clientSchema, readInventory, recordToolUse, routeForGoal } from "./inventory";
+import { gapDomains, pickSharedLessons, rankOffers, readImprovement, recordFinishSignal, type GapDomain } from "./improve";
 import { readAccountSkillStats, readSkillStats, recordSkillOutcome } from "./learning";
 import { withAccountLock } from "./lock";
+import { noteCorrections } from "./training";
 import {
   MEMORY_LIMITS,
   Origin, contextConflicts, explainMemory,
@@ -46,7 +48,7 @@ import {
 import { DRIVE, FRESH, gatherFor, goalSkillsFor, guardsFor, type Gather } from "./drive";
 import { siteContext } from "./site-brief";
 import { LOOP_ROUTINE, answerPrompt, intake, namedProject, namesSubject, normalizeContinuation, isLastingPreference, saysCarryOn, shortReplyOf, opportunitiesFor, type Contract, type Opportunity } from "./intake";
-import { GATE_MIN_GRADE, MISSION_JOBS_MAX, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, metricLine, missionPlan, missionView, needsReview, reviewOption, nextStep, startMission, type MissionKind } from "./mission";
+import { GATE_MIN_GRADE, MISSION_JOBS_MAX, CODE_KINDS, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, metricLine, missionPlan, missionView, needsReview, reviewOption, nextStep, startMission, type MissionKind } from "./mission";
 import { markJourney } from "./journey";
 import { activeMissions, closeMissionOfRun, dropMission, missionCommand, pickMission, rebindMission, trackMission, type MissionCommand } from "./slash";
 import { SPOKEN_MAX_CHARS, dictatedPrompt, leftOutOfPrompt, repairSpeech, spokenPrompt } from "./dictation";
@@ -114,6 +116,10 @@ export interface RunEntry {
   original?: string;
   /** The lessons and traps start put in front of the agent, credited at finish by how the run went. */
   lessons?: string[];
+  /** Built-in skills start really sent, the shared lessons it showed (ids) and, when no skill fitted, what the request was about (fixed names). */
+  offered?: string[];
+  shared?: string[];
+  gap?: GapDomain[];
 }
 
 const clip = (text: string, max: number) => cutText(text, max).trim();
@@ -914,6 +920,8 @@ interface SkillSearch {
   stats: Record<string, SkillStats>;
   accountStats: Record<string, SkillStats>;
   scope: string;
+  /** Set by pickSkills: false when only the kind's core skills, or nothing, came back. */
+  fitted?: boolean;
 }
 
 /**
@@ -932,8 +940,9 @@ function pickSkills(request: string, context: string | undefined, kind: string, 
   const core = Object.hasOwn(CORE_SKILLS, kind) ? CORE_SKILLS[kind] : [];
   const requestWords = wordsIn(request);
   const subject = subjectOf(request, kind);
+  const everything = subject ? searchAllSkills(subject, { stats, accountStats, limit: 24 }) : [];
   const matched: RankedAnySkill[] = subject
-    ? searchAllSkills(subject, { stats, accountStats, limit: 24 }).filter(
+    ? everything.filter(
         ({ skill, phrase, score }) =>
           skill.source === "tact" &&
           // With no kind of work to go by, a couple of shared words ("write", "message") are no reason to send a skill.
@@ -962,6 +971,9 @@ function pickSkills(request: string, context: string | undefined, kind: string, 
     : [];
   // A new page starts from one layout: the page type the request names, or the default landing page.
   const startPage = kind === "build" ? [patterns[0] ?? byId(DEFAULT_PAGE_SKILL)] : [];
+
+  // Coding work always has its core skills, so there a gap is a subject no skill in the library names at all.
+  search.fitted = own.length + strong.length + patterns.length + services.length > 0 || ((CODE_KINDS as readonly string[]).includes(kind) && (!subject || everything.some((entry) => entry.matched > 0)));
 
   // Wiring a service in starts from the service's own skill. A fix or a deploy starts from its discipline and reads the service skill next.
   const wiring = SERVICES_LEAD.has(kind);
@@ -1453,7 +1465,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     return brief;
   }
 
-  const [allMemories, userSkills, stats, accountStats, inventory, allJobs, runs] = await Promise.all([
+  const [allMemories, userSkills, stats, accountStats, inventory, allJobs, runs, improvement] = await Promise.all([
     safely(() => readMemories(store, userId), []),
     listUserSkills(store, userId),
     readSkillStats(store),
@@ -1461,6 +1473,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     readInventory(store, userId),
     safely(() => listCheckpoints(store, userId), []),
     safely(() => readRuns(store, userId), []),
+    readImprovement(store, userId),
   ]);
 
   // Every request is read into a contract first: project, kind, modes and the number that says it worked.
@@ -1555,15 +1568,18 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const lessonIds: string[] = [];
   const know = buildKnow(inScope, `${subjectOf(topic, kind)} ${input.context ?? ""}`.trim(), lessonIds, scope, kind);
   // What other accounts' agents learned on the same kind of problem, once at least two of them hit it.
-  const fromOthers = site ? [] : await sharedLessonsFor(store, userId, `${topic} ${input.context ?? ""}`, kind);
-  if (fromOthers.length > 0) know.from_others = fromOthers;
+  const fromOthers = site ? [] : await sharedLessonsFor(store, userId, `${topic} ${input.context ?? ""}`, kind, 6);
+  // The ones that keep failing the accounts they are shown to are left out.
+  const shared = pickSharedLessons(fromOthers, improvement);
+  if (shared.lines.length > 0) know.from_others = shared.lines;
 
   // Improving a product with no page is code work: its skills come from there, not from page design.
   const skillKind = kind === "improve" && !contract.page && scope !== "global" ? "feature" : kind;
   const answering = contract.modes.includes("answer");
   const reviews = contract.continues || looping || textOnly ? [] : taskReviews(request);
   const guided = reviews.length > 0 && (kind === "general" || kind === "research");
-  const picked = answering || guided || reviewCampaign ? [] : pickSkills(topic, input.context, skillKind, { userSkills, stats, accountStats, scope });
+  const search: SkillSearch = { userSkills, stats, accountStats, scope };
+  const picked = answering || guided || reviewCampaign ? [] : pickSkills(topic, input.context, skillKind, search);
   const social = drafting && /\b(?:x|twitter|linkedin|instagram|tweets?|social)\b/i.test(request);
   const discovery = kind === "launch" && /\b(?:seo|aeo|geo)\b/i.test(request);
   const priority = answering || guided || reviewCampaign ? []
@@ -1571,9 +1587,15 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const leading = priority
     .map((id) => getAnySkill(id, userSkills))
     .filter((skill): skill is AnySkill => Boolean(skill));
-  const found = [...leading, ...picked.filter((skill) => !leading.some((lead) => lead.id === skill.id))]
-    .filter(skill => !social || !["content.blog-post", "marketing.channel-access", "marketing.batch-approval"].includes(skill.id))
-    .slice(0, 7);
+  const candidates = [...leading, ...picked.filter((skill) => !leading.some((lead) => lead.id === skill.id))]
+    .filter(skill => !social || !["content.blog-post", "marketing.channel-access", "marketing.batch-approval"].includes(skill.id));
+  // What held up moves up and what is passed over moves down. The user's own skills, a layout, a service and a skill the job calls for keep their place.
+  const services = Object.values(SERVICE_SKILLS);
+  const found = rankOffers(
+    candidates.map((skill) => ({ id: skill.id, skill, pinned: skill.source === "yours" || skill.id.startsWith("page.") || services.includes(skill.id) || leading.includes(skill) })),
+    { improvement, kind, runId: newId },
+  ).map((entry) => entry.skill).slice(0, 7);
+  const gap = search.fitted === false && leading.length === 0 && !textOnly && !looping ? gapDomains(topic) : undefined;
   // A loop does many moves: each loads its own skill when it starts, so none is sent in full here.
   const inFullCount = looping && !isCheckIn(request) ? 0 : SKILLS_SENT_IN_FULL;
   const skills: RunSkill[] = found.slice(0, inFullCount).map((skill) => ({
@@ -2059,9 +2081,15 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const sent = estimateTokens(JSON.stringify(fitted).length + 40);
   fitted.tokens = { sent, saved: Math.max(0, estimateTokens(everything) - sent) };
 
+  // Only what reached the agent counts as offered: a response over its size drops skills.
+  const sentSkills = new Set([...fitted.use.skills, ...fitted.use.more_skills].map((skill) => skill.id));
+  const offered = suggested.filter((skill) => sentSkills.has(skill) && !skill.startsWith("my."));
   const entry: RunEntry = {
     id,
     ...(delivery ? { delivery } : {}),
+    ...(offered.length > 0 ? { offered } : {}),
+    ...(fitted.know.from_others?.length ? { shared: shared.ids.slice(0, fitted.know.from_others.length) } : {}),
+    ...(gap ? { gap } : {}),
     goal: clip(goal, 160),
     kind,
     scope,
@@ -2238,7 +2266,7 @@ function finishNext(outcome: RunOutcome, verified: boolean, unchecked: boolean):
  * Close a run and keep what it teaches. Safe to call twice: a run already
  * finished is reported as such and nothing is counted again.
  */
-export async function finishRun(store: Store, userId: string, plan: Plan, rawInput: FinishInput, options: { appUrl: string; now?: Date }) {
+export async function finishRun(store: Store, userId: string, plan: Plan, rawInput: FinishInput, options: { appUrl: string; now?: Date; internal?: boolean }) {
   const input = FinishInput.parse(rawInput);
   const state = decodeRun(input.run);
   // One finish at a time per account: reading the run log, marking the run finished and counting it happen as one step.
@@ -2295,7 +2323,11 @@ async function learnFrom(
   }
   // A lesson that did not fit is said out loud, with the way to make room.
   if (lessonsNotKept && !memoryNote) memoryNote = memoryFullNote(plan, MEMORY_LIMITS[plan], appUrl);
-  return { learned, repeat_problems, memoryNote };
+  // Words dictated or passed on are not kept, and a dictated correction still means the run was not right the first time.
+  const train_offer = !input.feedback_origin || input.feedback_origin === "typed" || input.feedback_origin === "voice"
+    ? await noteCorrections(store, userId, { said: input.user_feedback ?? [], scope, run: state.id, now, keep: input.feedback_origin !== "voice" })
+    : undefined;
+  return { learned, repeat_problems, memoryNote, train_offer };
 }
 
 async function recordFinish(
@@ -2304,7 +2336,7 @@ async function recordFinish(
   plan: Plan,
   input: z.output<typeof FinishInput>,
   state: RunState,
-  options: { appUrl: string; now?: Date },
+  options: { appUrl: string; now?: Date; internal?: boolean },
 ) {
   const now = options.now ?? new Date();
   const scope = state.p;
@@ -2345,10 +2377,11 @@ async function recordFinish(
       run_id: state.id,
       outcome: known.outcome ?? input.outcome,
       ...(late && late.learned.length + late.repeat_problems.length > 0 ? { learned: late.learned, repeat_problems: late.repeat_problems } : {}),
+      ...(late?.train_offer ? { train_offer: late.train_offer } : {}),
       record: runRecord(runs),
       next:
-        late && late.learned.length + late.repeat_problems.length > 0
-          ? `Saved for the next task like this one. The run stays recorded once.${late.memoryNote ? ` ${late.memoryNote}` : ""}`
+        late && (late.learned.length + late.repeat_problems.length > 0 || late.train_offer)
+          ? `${late.learned.length + late.repeat_problems.length > 0 ? "Saved for the next task like this one. " : ""}The run stays recorded once.${late.memoryNote ? ` ${late.memoryNote}` : ""}${late.train_offer && late.repeat_problems.length === 0 ? ` ${late.train_offer}` : ""}`
           : "This run was already recorded. Nothing was counted twice.",
     };
   }
@@ -2530,7 +2563,23 @@ async function recordFinish(
   const recount = !again || verified;
   const toolsCounted = toolsUsed.length > 0 && recount ? await recordToolUse(store, userId, state.c, toolsUsed, verified, now, { goal: state.g, kind: state.k, scope: state.p }) : [];
 
-  const { learned, repeat_problems, memoryNote } = await learnFrom(store, userId, plan, input, state, known?.id, now, options.appUrl);
+  // Before the problems are shared: they can change the wording of the lesson this compares them with.
+  if (known && ledger) {
+    await recordFinishSignal(store, userId, {
+      kind: known.kind,
+      outcome: input.outcome,
+      result: counts,
+      offered: known.offered ?? [],
+      ...(input.skills_used ? { used: reported } : {}),
+      ...(again ? { earlier: { used: known.skills, finished_at: known.finished_at } } : {}),
+      shared: known.shared,
+      problems: input.problems,
+      gap: known.gap,
+      internal: options.internal,
+    }, now);
+  }
+
+  const { learned, repeat_problems, memoryNote, train_offer } = await learnFrom(store, userId, plan, input, state, known?.id, now, options.appUrl);
 
   // What worked on a verified run is a skill in the making, unless the run was already following one of the user's.
   const worked = (input.worked ?? []).filter((item) => item.length >= 3);
@@ -2623,6 +2672,7 @@ async function recordFinish(
     ...(proofFlaw && !verified ? { proof_not_counted: `${proofFlaw.why} ${PROOF_HOW}` } : {}),
     learned,
     repeat_problems,
+    ...(train_offer ? { train_offer } : {}),
     skills: { counted, as: counted.length > 0 ? counts : ("none" as const) },
     tools: { counted: toolsCounted },
     ...(skill_draft ? { skill_draft } : {}),
@@ -2648,7 +2698,7 @@ async function recordFinish(
       input.outcome === "abandoned" && ownOpen > 0
         ? `Its ${plural(ownOpen, "ask")} ${ownOpen === 1 ? "stays" : "stay"} open for later. If the user dropped ${ownOpen === 1 ? "it" : "them"} for good, close ${ownOpen === 1 ? "it" : "each"} through open_asks as dropped, with their words.`
         : "",
-      repeats > 0 ? `This problem has now happened ${repeats} times: ask the user whether to make it a rule.` : "",
+      repeats > 0 ? `This problem has now happened ${repeats} times: ask the user whether to make it a rule.` : train_offer ?? "",
       // What this run itself left open is already in its report. What earlier messages are owed is the next work, once this run is not stuck.
       owed > 0 && (input.outcome === "done" || input.outcome === "partial")
         ? `${plural(owed, "earlier ask")} from this user ${owed === 1 ? "is" : "are"} still open here (asks.still_open): that is work owed, so start on the next one now instead of listing it.`

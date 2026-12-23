@@ -1,4 +1,4 @@
-import { markJourney } from "@/lib/agent/journey";
+import { isInternal, markJourney } from "@/lib/agent/journey";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { loadAccount } from "@/lib/account";
 import { authenticateApiRequest, CORS_HEADERS, json, preflight, type AuthResult } from "@/lib/api/http";
@@ -164,6 +164,7 @@ async function handle(request: Request): Promise<Response> {
     apiKeyId: auth.apiKeyId,
     plan: auth.account.plan,
     admin: auth.account.admin,
+    internal: isInternal(auth.user.email),
     appUrl: appUrl(),
     analyticsConsent: auth.user.analytics_consent === true,
     savedPrompts: (await wantsPrompts(request)) ? await store.listSavedPrompts(auth.user.id) : [],

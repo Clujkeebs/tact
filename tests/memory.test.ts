@@ -35,6 +35,12 @@ describe("memory", () => {
 
     expect(sameMemory({ kind: "rule", text: "Never use em dashes in copy" }, { kind: "rule", text: "Always use em dashes in copy" })).toBe(false);
     expect(sameMemory({ kind: "rule", text: "Run the dev server on port 3000" }, { kind: "rule", text: "Run the dev server on port 4000" })).toBe(false);
+    // "don't" is a no, however the apostrophe is typed.
+    expect(sameMemory({ kind: "rule", text: "Don't squash commits before merging" }, { kind: "rule", text: "Always squash commits before merging" })).toBe(false);
+    expect(sameMemory({ kind: "rule", text: "Don\u2019t squash commits before merging" }, { kind: "rule", text: "Do not squash commits before merging" })).toBe(true);
+    // Rules in another alphabet are compared by their words, not all read as empty and so as one rule.
+    expect(sameMemory({ kind: "rule", text: "Всегда пиши тесты" }, { kind: "rule", text: "Используй короткие ответы" })).toBe(false);
+    expect(sameMemory({ kind: "rule", text: "Всегда пиши тесты" }, { kind: "rule", text: "всегда пиши тесты." })).toBe(true);
     expect(sameMemory({ kind: "stack", text: "Hosted on Railway with Postgres" }, { kind: "rule", text: "Hosted on Railway with Postgres" })).toBe(false);
   });
 

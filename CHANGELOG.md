@@ -29,6 +29,8 @@ Say several things in one long message and Tact numbers each ask, keeps it on th
 - audit_seo grades a page for search, answer engines and AI citations, and make_seo_files writes robots.txt, sitemap.xml, llms.txt, head tags and JSON-LD from your real facts.
 - plan_post gives your agent a brief to write a blog post from, and grade_post marks the draft line by line: unsourced numbers, stock phrases and a missing answer.
 - plan_site lists the pages a site needs and a setup checklist from the domain to the month after launch, with what only the owner can do.
+- train teaches Tact on purpose. Give it a correction or a few good and bad examples and it writes the rules in your words, asks before saving, tests your agent on past mistakes and shows whether it is getting better.
+- Tact improves itself from use. A skill that keeps helping is offered sooner, one that keeps being passed over drops back, and shared lessons that do not help are hidden. Your own results count for more than everyone else's.
 - review_diff checks a code change before your agent calls it done: leaked secrets, weakened tests, swallowed errors, placeholder code and unrelated files, each with its line and fix.
 - match_writing_style learns how you write from your own samples and marks the lines of a draft that do not sound like you.
 - make_image_prompt turns a rough idea into a finished image prompt, and plan_game turns a game idea into a small first version with starting numbers and build steps.
@@ -66,6 +68,7 @@ Say several things in one long message and Tact numbers each ask, keeps it on th
 - A question that says "you keep" is no longer read as a complaint. A message to one person is not held to a test count, and gets no skill or fact when none fits. Passing remarks saved as preferences stay out of the reply.
 - A page that is broken is a bug. Requests like "the export button saves an empty file" or "the login page throws a 500" were planned as design work with an audit grade to reach. They now get a bug plan: reproduce it, fix the cause, show the failing case passing.
 - start no longer sends agents on lookups it has already done. In 54 benchmark chats 24 made an extra tool search, mostly to load open asks or memories that start had already checked. It now says what was left out and why.
+- A rule that starts with don't is no longer taken for its opposite, and rules written in other alphabets are all kept.
 - audit_page grades heavy pages. It refused any page over 586 KB, so the pages that most needed the finding about heavy HTML never got a grade. The limit is now 3 MB, and the finding says how much is scripts, styles and pictures.
 - audit_page no longer asks for lazy loading or dimensions on pictures written into the HTML that already carry their size.
 - Names in your code keep their capitals in the goal: deleteCustomer and LoginForm.tsx, not deletecustomer and loginform.tsx.

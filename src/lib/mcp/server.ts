@@ -52,8 +52,10 @@ import { ACCEPTANCE_FIELD, DELIVERY_FIELD, SOLANA_FIELD, shortField } from "./sh
 import { FinishInput, StartInput, finishRun, limitedRun, listRuns, runRecord, startRun, vagueIteration, iterationGate, type StartOptions } from "../agent/run";
 import { skillCategories, SKILLS } from "../agent/skills";
 import { SaveSkillInput, deleteUserSkill, getAnySkill, listUserSkills, saveSkill, searchAllSkills } from "../agent/user-skills";
+import { rankOffers, readImprovement } from "../agent/improve";
 import { readAccountSkillStats, readSkillStats, recordSkillOutcome } from "../agent/learning";
 import { withAccountLock } from "../agent/lock";
+import { TrainInput, forgetTrainingText, noteStartOffer, train } from "../agent/training";
 import { WaitingOnUserInput } from "../agent/owner-actions";
 import { followUp, waitingOnUserTool } from "../agent/owner-sync";
 import { activeMissions, advanceMission } from "../agent/slash";
@@ -81,6 +83,8 @@ export interface McpContext {
   plan: Plan;
   /** Admin account: tool calls are not counted against the monthly cap and Studio limits are higher. */
   admin?: boolean;
+  /** Owner, staff and test accounts: their runs are left out of the numbers every account shares. */
+  internal?: boolean;
   appUrl: string;
   analyticsConsent?: boolean;
   now?: Date;
@@ -144,7 +148,7 @@ On status "limited" or error code "usage_limit_exceeded", give the user the upgr
 export const INSTRUCTIONS = `${LOOP_INSTRUCTIONS}\n\n${REFERENCE_INSTRUCTIONS}`;
 
 /** Lean mode says the same and adds one line: where the tools it does not list are. */
-const LEAN_LINE = `This connection lists only ${sentenceList(LEAN_TOOL_NAMES)}. Any other tool is called through the ${USE_TOOL.name} tool: its name as tool, its arguments as input, or help true for its schema.`;
+const LEAN_LINE = `This connection lists only ${sentenceList(LEAN_TOOL_NAMES)}. Any other tool is called through the ${USE_TOOL.name} tool: name as tool, arguments as input, or help true for its schema.`;
 export const LEAN_INSTRUCTIONS = `${LOOP_INSTRUCTIONS}\n\n${LEAN_LINE}\n\n${REFERENCE_INSTRUCTIONS}`;
 
 function sentenceList(names: readonly string[]): string {
@@ -353,7 +357,7 @@ const USE_GROUPS: readonly { need: string; tools: readonly string[] }[] = [
   { need: "What Tact can do", tools: ["tact_guide"] },
   { need: "Skills", tools: ["find_skills", "get_skill"] },
   { need: "Servers, plugins and connectors", tools: ["find_mcp_servers"] },
-  { need: "Rules and memory", tools: ["recall", "import_context", "forget", "export_rules"] },
+  { need: "Rules and memory", tools: ["recall", "import_context", "train", "forget", "export_rules"] },
   { need: "Pages and UI", tools: ["design_page", "pick_fonts", "pick_colors", "get_layout_patterns", "optimize_copy", "choose_images", "audit_page", "verify_fix", "design_cli"] },
   { need: "Code", tools: ["map_code", "review_diff"] },
   { need: "Websites and search", tools: ["plan_site", "audit_seo", "make_seo_files"] },
@@ -616,6 +620,13 @@ function registerRunTools(tools: ToolHost, context: McpContext) {
       if (typeof opened.run_id === "string") {
         const asksFirst = Array.isArray(opened.ask_first) && opened.ask_first.length > 0;
         await noteStart(context.store, context.userId, said, opened.run_id, asksFirst, context.now ?? new Date());
+        // Two more reads, so only when start showed a known trap: no trap, no offer.
+        const brief = reply as { know?: { traps?: string[] }; contract?: { project?: string } };
+        if (brief.know?.traps?.length && !args.solana && (!args.origin || args.origin === "typed")) {
+          const train_offer = await withAccountLock(context.userId, () =>
+            noteStartOffer(context.store, context.userId, { request: said, scope: brief.contract?.project ?? args.project, now: context.now ?? new Date() }));
+          if (train_offer) return { ...(reply as object), train_offer };
+        }
       }
       return reply;
     }),
@@ -667,7 +678,7 @@ function registerRunTools(tools: ToolHost, context: McpContext) {
     { ...workspaceToolMeta("finish"), inputSchema: { ...FinishInput.shape, evidence }, annotations: { ...writes, idempotentHint: true } },
     wrap("finish", async (args: FinishInput) => {
       limitedPerHour(context, "finishes", 240);
-      return finishRun(context.store, context.userId, context.plan, args, { appUrl: context.appUrl, now: context.now });
+      return finishRun(context.store, context.userId, context.plan, args, { appUrl: context.appUrl, now: context.now, internal: context.internal ?? context.admin });
     }),
   );
 
@@ -1185,6 +1196,15 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
   );
 
   tools.registerTool(
+    "train",
+    { ...workspaceToolMeta("train"), inputSchema: TrainInput.shape, annotations: { ...writes, destructiveHint: true } },
+    wrap("train", async (args: TrainInput) => {
+      limitedPerHour(context, "training calls", 120);
+      return withAccountLock(context.userId, () => train(context.store, context.userId, context.plan, args, { appUrl: context.appUrl, now: context.now }));
+    }),
+  );
+
+  tools.registerTool(
     "recall",
     { ...workspaceToolMeta("recall"), inputSchema: RecallInput.shape, annotations: local },
     wrap("recall", async (args: RecallInput) => recall(context.store, context.userId, args, context.now)),
@@ -1214,6 +1234,7 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
         }
         // With neither, this is a memory call as before (and says so when no id was passed).
         if (input.id || input.all || (!input.skill && !input.setup)) Object.assign(result, await forget(context.store, context.userId, args));
+        if (input.all) await forgetTrainingText(context.store, context.userId);
         return result;
       });
     }),
@@ -1253,12 +1274,17 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
         const lookup = CreativeLookup.safeParse({ lane: args.query });
         return lookup.success ? creativeReferences(lookup.data, args.limit) : { status: "no_match", references: [] };
       }
-      const [stats, accountStats, userSkills] = await Promise.all([
+      const [improvement, stats, accountStats, userSkills] = await Promise.all([
+        readImprovement(context.store, context.userId),
         readSkillStats(context.store),
         readAccountSkillStats(context.store, context.userId),
         listUserSkills(context.store, context.userId),
       ]);
-      const results = searchAllSkills(args.query ?? "", { userSkills, stats, accountStats, category: args.category, limit: args.limit ?? 8 });
+      const matches = searchAllSkills(args.query ?? "", { userSkills, stats, accountStats, category: args.category, limit: args.limit ?? 8 });
+      // A browse with no query keeps the library's order.
+      const results = args.query?.trim()
+        ? rankOffers(matches.map((entry) => ({ ...entry, id: entry.skill.id, fit: entry.score, pinned: entry.skill.source === "yours" })), { improvement })
+        : matches;
       return {
         total_skills: SKILLS.length,
         saved_skills: userSkills.length,

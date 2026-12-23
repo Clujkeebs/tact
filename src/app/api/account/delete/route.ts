@@ -8,9 +8,11 @@ import { clearAsks } from "@/lib/agent/asks";
 import { clearOwnerActions } from "@/lib/agent/owner-actions";
 import { clearSessions } from "@/lib/agent/session";
 import { clearJourney } from "@/lib/agent/journey";
+import { clearAccountImprovement } from "@/lib/agent/improve";
 import { clearInventory } from "@/lib/agent/inventory";
 import { clearAccountSkillStats } from "@/lib/agent/learning";
 import { withAccountLock } from "@/lib/agent/lock";
+import { clearTraining } from "@/lib/agent/training";
 import { clearMemory } from "@/lib/agent/memory";
 import { clearRuns } from "@/lib/agent/run";
 import { clearUserSkills } from "@/lib/agent/user-skills";
@@ -163,6 +165,16 @@ export async function POST(request: Request) {
         await clearAccountSkillStats(store, user.id);
       } catch (error) {
         logSuppressed("Skill stats cleanup", error);
+      }
+      try {
+        await clearAccountImprovement(store, user.id);
+      } catch (error) {
+        logSuppressed("Improvement counts cleanup", error);
+      }
+      try {
+        await clearTraining(store, user.id);
+      } catch (error) {
+        logSuppressed("Training cleanup", error);
       }
       try {
         await clearAccountFromCommons(store, user.id);

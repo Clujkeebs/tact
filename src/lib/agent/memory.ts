@@ -180,7 +180,13 @@ async function write(store: Store, userId: string, memories: Memory[]) {
   await store.cacheSet({ key: key(userId), tool: "memory", output: memories, ttlSeconds: TTL_SECONDS });
 }
 
-const normalise = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+/** Lower case words only, in any alphabet. "Don't" is read as "do not", so a rule and its opposite never look alike. */
+const normalise = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/n['\u2019]t\b/g, " not")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+    .trim();
 
 const STOP = new Set(
   "the a an and or but for with from into onto over under this that these those is are was were be been being to of in on at by as it its not no do does did use using used when then than so if you your we our they them i me my all any can will should must never always fix fixed fixes cause just like now still get got make made thing things work working worked doing done good better worse bad okay anymore till until because tact user users owner reports report".split(

@@ -37,6 +37,8 @@ import { describePrompt, PROMPTS } from "@/lib/prompts/library";
 import { mcpNameForSaved, SAVED_PROMPT_LIMIT } from "@/lib/prompts/saved";
 import { getStore } from "@/lib/store";
 import { ensureReferralCode, MAX_REWARDED, REFERRAL_BONUS, referralStanding } from "@/lib/referrals";
+import { TrainingPanel } from "@/components/training-panel";
+import { trainingView } from "@/lib/agent/training";
 import { ReferralCard } from "@/components/referral-card";
 import { ImportContext } from "@/components/import-context";
 import { usageNotice } from "@/lib/usage";
@@ -73,10 +75,11 @@ export default async function DashboardPage({
   const limits = planLimits(account.plan);
   const unlimited = unlimitedToolsFor(account.plan);
   // Every read below is keyed by the signed-in user's id and nothing else.
-  const [{ quota, summary, days, keys, recent, activated }, agent, savedPrompts] = await Promise.all([
+  const [{ quota, summary, days, keys, recent, activated }, agent, savedPrompts, training] = await Promise.all([
     loadDashboardData(user.id, account.plan, { unmetered: account.admin }),
     loadAgentData(user.id),
     getStore().listSavedPrompts(user.id),
+    trainingView(getStore(), user.id, account.plan, new Date()).catch(() => null),
   ]);
 
   const activeKey = keys.find((key) => !key.revoked_at) ?? null;
@@ -301,6 +304,9 @@ export default async function DashboardPage({
               memories={agent.memories}
               skills={agent.skills}
             />
+            <div className="mt-4">
+              <TrainingPanel view={training} />
+            </div>
           </div>
         )}
 

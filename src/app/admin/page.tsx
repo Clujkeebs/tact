@@ -10,8 +10,10 @@ import { isAdmin } from "@/lib/leads";
 import { metadataFor, PAGE_SEO } from "@/lib/seo";
 import { getStore, type Store } from "@/lib/store";
 import { channelReport } from "@/lib/channels";
+import { AdminImprove } from "@/components/admin-improve";
 import { JourneyPanel } from "@/components/journey-panel";
 import { journeyReport } from "@/lib/agent/journey";
+import { weeklyReport } from "@/lib/agent/improve";
 import { listRuns } from "@/lib/agent/run";
 
 export const dynamic = "force-dynamic";
@@ -65,15 +67,17 @@ async function Accounts({ store, params }: { store: Store; params: Params }) {
   const page = query.offset / pageSize + 1;
   const href = (n: number) => `/admin?page=${n}${query.status ? "&status=" + query.status : ""}`;
   const now = new Date();
-  const [journey, snapshot, rows, channels] = await Promise.all([
+  const [journey, snapshot, rows, channels, improve] = await Promise.all([
     page === 1 && !query.status ? journeyReport(store, (from, id) => listRuns(from, id, 200), now).catch(() => null) : undefined,
     signupSnapshot(store, now),
     store.accountPage(query).catch(() => null),
     page === 1 && !query.status ? channelReport(store, now).catch(() => null) : undefined,
+    page === 1 && !query.status ? weeklyReport(store, now).catch(() => null) : undefined,
   ]);
   return (
     <>
       {journey !== undefined && <JourneyPanel report={journey} />}
+      {improve !== undefined && <div className="mt-10"><AdminImprove report={improve} /></div>}
       <section aria-label="Account overview" className={journey === undefined ? undefined : "mt-10"}>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <h2 className="font-heading text-xl tracking-tight">New registrations</h2>
