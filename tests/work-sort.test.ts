@@ -84,3 +84,28 @@ describe("everyday words that look like software work are left alone", () => {
     expect((await read("add an export button that returns nothing but the visible rows")).kind).toBe("feature");
   });
 });
+
+describe("something on a screen that looks broken is a bug", () => {
+  it.each([
+    "the menu overlaps the logo on mobile, fix that, and make the footer sticky",
+    "the modal is cut off on iphone, sort it",
+    "the dropdown opens behind the video",
+    "the footer floats in the middle of the page on short pages",
+    "the date shows as NaN on the orders page, can you fix that and add a test for it",
+    "the total shows as undefined in the cart",
+  ])("%s", async (request) => {
+    expect((await read(request)).kind).toBe("bugfix");
+  });
+
+  it.each([
+    "make the footer sticky",
+    "the header is overlapping the menu on my phone and don't change any code, just tell me why",
+    "the logo is cut off on the printed flyer, fix it",
+    "my two meetings overlap on the calendar, move one",
+    "redesign the pricing page, the cards overflow on mobile",
+    "add a modal that shows behind the header when scrolling",
+    "improve the pricing page, the cards overlap and it looks dated",
+  ])("is not one: %s", async (request) => {
+    expect((await read(request)).kind).not.toBe("bugfix");
+  });
+});

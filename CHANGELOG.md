@@ -32,6 +32,7 @@ Your agents now share one marketing plan, can check their own work against your 
 
 ### Fixed
 
+- A screen that looks broken is read as a bug: "the menu overlaps the logo", "the modal is cut off on iPhone". Tact no longer asks for a number to measure before such a fix.
 - In a message with several asks, a problem stays with its order. "The menu overlaps the logo, fix that, and make the footer sticky" no longer comes back as "Fix that".
 - Tact keeps the words your request needs. "Add a like button" was read as "Add a button", and "I don't like the hero" lost the word like. Filler is now dropped only where it is filler.
 - "Fix whatever fails" is no longer cut to "fix fails". Tact drops "whatever" only where it is filler.

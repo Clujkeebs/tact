@@ -26,6 +26,13 @@ const SPLIT_CODE = /\b(?:split|break up)\b[^.;!?\n]{0,40}\b(?:\w+\.(?:tsx?|jsx?|
 
 const FAULT =
   /\b(?:returns? (?:nothing|zero|the wrong|an empty)|returning (?:nothing|zero)|drops? the (?:last|first)|(?:charged|sent|ran|runs|run|went through|fires?|submitted|prints?|counted) twice|get(?:s|ting)? rejected|(?:is|are|keeps?|started) (?:crashing|flashing|flickering|disappearing)|can'?t be (?:scrolled|clicked|closed|opened|submitted|selected)|stopped (?:going|sending|working|loading|syncing|showing|updating|arriving)|vanished|disappeared|(?:is|are|went) missing|goes? negative|off by (?:a|one)|jumps back|loops back|flashes|nothing (?:arrives|happens|shows up|loads)|broke\b|is still (?:listing|showing|sending)|(?:has|have) been red|get it green|needs? to be a 40\d|show(?:s|ing)? (?:as \S+|in dollars|sold out)|must have missed|does not exist)\b/;
+/** Parts of a screen, and the ways one looks broken. */
+const ON_SCREEN =
+  /\b(?:header|nav\w*|menu|logo|buttons?|modal|dialog|pop-?up|drop ?down|footer|side ?bar|text|heading|title|labels?|icons?|images?|cards?|hero|table|columns?|form|fields?|inputs?|banner|gallery|carousel|tooltip|tabs?|page|screen|layout|badge|avatar|spinner|dates?|prices?|totals?)\b/;
+const LOOKS_BROKEN =
+  /\b(?:overlap(?:s|ping)?|(?:is|are|gets?|getting|being) (?:cut off|cropped|clipped|squashed|stretched|misaligned|unreadable|hidden (?:behind|under)|covered by|pushed off)|runs? off|spills? (?:out|over)|overflows?|falls? off|sticks? out|cover(?:s|ing) (?:the|up)\b|(?:opens?|shows?|sits?|goes|appears?) (?:behind|underneath|off[- ]?screen)|floats? in the middle|(?:shows?|says?|reads?|displays?)(?: up)?(?: as| dear| hello| hi)? (?:nan|undefined|null|\[object object\]))(?!\w)/;
+const NOT_A_SCREEN = /\b(?:print\w*|flyers?|posters?|slides?|deck|photoshop|canva|figma|business cards?|t-?shirts?|schedules?|calendars?|meetings?|wall|room|desk)\b/;
+
 const NEW_THING = /^\W*(?:(?:please|can you|could you|i want you to|let'?s) )?(?:add|build|create|make (?:me |us )?an?|write|design|implement|generate|draft|plan)\b/;
 /** A question to be answered, with no order to fix anything. */
 const ONLY_ASKS = /^\W*(?:why|what|how (?:do|does|can|is|to|much|many)|when|where|who|which|is|are|does|do|should)\b/;
@@ -54,15 +61,20 @@ const NOT_REMOVED =
 /** Thinking about it, or asking what it would take. */
 const ONLY_THINKS = /\b(?:estimate|how (?:much|long|hard)|thinking (?:maybe|about|of)|should (?:we|i)|don'?t write code|worth it)\b/;
 
+/** "The menu overlaps the logo": something on a screen that looks broken. */
+const brokenScreen = (text: string) => ON_SCREEN.test(text) && LOOKS_BROKEN.test(text) && !NOT_A_SCREEN.test(text) && !/\b(?:(?:just|only) (?:tell|explain|say)|(?:don'?t|do not|without) (?:chang|touch|edit)\w* any)\b/.test(text);
+
 /** The sort of software work a message asks for, when a clear sign says so. */
 export function workSort(request: string): WorkSort | undefined {
   const plain = request.replace(/[‘’]/g, "'");
   const text = plain.toLowerCase();
   const code = CODE.test(plain) || CODE.test(text);
-  if (!code && !PRODUCT.test(text)) return undefined;
+  const screen = brokenScreen(text);
+  if (!code && !screen && !PRODUCT.test(text)) return undefined;
   if (EVERYDAY.test(text) || NEW_THING.test(text)) return undefined;
   if (ONLY_ASKS.test(text) && !ORDERS.test(text)) return undefined;
   if (ONLY_THINKS.test(text)) return undefined;
+  if (screen) return "bugfix";
   const moves = MOVES.some((pattern) => pattern.test(text)) && !/\b(?:add|install|export|deploy|push|connect|send|save|backup|class(?:es)?|callbacks?)\b/.test(text);
   if (moves) return "move";
   if (SLOW.test(text) && WANTS_FAST.test(text)) return "faster";
@@ -76,7 +88,9 @@ const LOOSE: readonly MissionKind[] = ["general", "feature", "build"];
 
 /** The kind of a request, once more, for work told without its usual word. */
 export function settleWork(kind: MissionKind, request: string): MissionKind {
-  if (!LOOSE.includes(kind)) return kind;
+  // "Fix that" alone reads as improving a page. With a broken layout in it, it is a bug, and has no number to measure first.
+  const fault = kind === "improve" && brokenScreen(request.toLowerCase()) && !/\b(?:improv\w*|better|polish|nicer|modern|conversion|convert\w*|faster|clean(?:er)?|audit|review)\b/i.test(request);
+  if (!LOOSE.includes(kind) && !fault) return kind;
   const sort = workSort(request);
   // "No commented out code please, add pagination": the feature is the job.
   if (sort === "refactor" && /\b(?:add|build)\b/.test(request.toLowerCase())) return kind;
