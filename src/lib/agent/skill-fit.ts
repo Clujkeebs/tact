@@ -80,3 +80,10 @@ export function ruledOut(request: string, skillId: string): boolean {
   const named = plainTerms((skillId.split(".").pop() ?? "").replaceAll("-", " "));
   return named.some((word) => gone.some((term) => sameWord(word, term)));
 }
+
+const NOT_CODE =
+  /\b(?:my|our|the|a|this)\b(?: [\w'-]+){0,2} (?:pitch|letter|essay|cv|resume|résumé|speech|talk|story|poem|toast|bio|proposal|deck|slides|menu wording|email|newsletter|grades?|sleep|posture|diet|french|spanish|german|english|relationship|marathon time|running pace|credit score|spending|budget|commute|morning|cooking|recipe|garden|handwriting)\b(?! (?:score|page|screen|form|editor|app|component|endpoint|template|field|parser|sender|queue|service|widget|builder|generator|table|tracker|api|planner|scaler|import|export|flow|module|card))/i;
+const NAMES_CODE = /\b(?:code|component|endpoint|api|function|script|template|render\w*|parser|bug|repo|class|module|query|css|html|tests?|deliver\w*|bounce)\b|\.[a-z]{2,4}\b/i;
+
+/** "Improve my sales pitch", said while working on a project, is still not a change to its code. */
+export const isAwayFromCode = (request: string): boolean => NOT_CODE.test(request) && !NAMES_CODE.test(request);

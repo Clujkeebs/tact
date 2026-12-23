@@ -61,7 +61,7 @@ import { asksOfRun, openAsks, openView, readAsks, recordAsks, settleAsks, startV
 import { PROOF_HOW, proofProblem } from "./proof";
 import { fitsFor, namesCampaignCode } from "./guide";
 import type { SkillStats } from "./skills";
-import { isScreenWork, ruledOut, SKILL_FITS, skillFit, withoutLimits } from "./skill-fit";
+import { isAwayFromCode, isScreenWork, ruledOut, SKILL_FITS, skillFit, withoutLimits } from "./skill-fit";
 import { domainFits, domainLeads, domainStarters } from "./skill-domains";
 import { getAnySkill, listUserSkills, recordUserSkillOutcome, saveSkill, searchAllSkills, type AnySkill, type RankedAnySkill } from "./user-skills";
 
@@ -1644,7 +1644,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   if (shared.lines.length > 0) know.from_others = shared.lines;
 
   // Improving a product with no page is code work: its skills come from there, not from page design.
-  const skillKind = kind === "improve" && !contract.page && scope !== "global" ? "feature" : kind;
+  const skillKind = kind === "improve" && !contract.page && scope !== "global" ? (isAwayFromCode(request) ? "general" : "feature") : kind;
   const answering = contract.modes.includes("answer");
   const reviews = contract.continues || looping || textOnly ? [] : taskReviews(request);
   const guided = reviews.length > 0 && (kind === "general" || kind === "research");
