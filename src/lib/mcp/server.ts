@@ -448,7 +448,7 @@ function gatewayTool(registry: ReadonlyMap<string, ToolEntry>): Omit<ToolEntry, 
     input_schema: z.toJSONSchema(z.object(entry.config.inputSchema), { target: "draft-7", io: "input" }),
   });
   const direct = sentenceList(LEAN_TOOL_NAMES.filter((name) => name !== USE_TOOL.name));
-  const listNext = `Run one with ${USE_TOOL.name}: its name as tool, its arguments as input. Add help true to read a tool's description and input schema first. ${direct} are in your tool list: call those directly.`;
+  const listNext = `Run token → finish. Mission token → next_step. Plan → review_plan. Patch → review_diff. Draft reply → double_check. Source doc_id → digest_text. Named checkpoint → load_checkpoint. Run one with ${USE_TOOL.name}: its name as tool, its arguments as input. Add help true to read a tool's description and input schema first. ${direct} are in your tool list: call those directly.`;
 
   return {
     name: USE_TOOL.name,
