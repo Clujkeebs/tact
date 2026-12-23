@@ -40,6 +40,9 @@ import { ensureReferralCode, MAX_REWARDED, REFERRAL_BONUS, referralStanding } fr
 import { TrainingPanel } from "@/components/training-panel";
 import { trainingView } from "@/lib/agent/training";
 import { ReferralCard } from "@/components/referral-card";
+import { InvitePanel } from "@/components/invite-panel";
+import { inviteView } from "@/lib/growth/account";
+import { FOUNDING, growthOpen } from "@/lib/growth/offer";
 import { ImportContext } from "@/components/import-context";
 import { usageNotice } from "@/lib/usage";
 
@@ -102,9 +105,12 @@ export default async function DashboardPage({
   const ruleCount = agent.memories.filter((memory) => memory.kind === "rule").length;
   // Shown from 80% of the month's calls, the same point at which a tool response starts to mention it.
   const nearLimit = usageNotice(quota) !== "";
-  const nextPlan = upgradeOptions(account.plan)[0] ?? null;
+  // Free days run at a paid plan's limits, and the plan to buy is still the first one.
+  const freeTime = account.growth?.time ?? null;
+  const onFreeTime = !!freeTime?.active || !!account.growth?.by_friends;
+  const nextPlan = upgradeOptions(onFreeTime ? account.paid_plan : account.plan)[0] ?? null;
   const trial = account.trial?.active ? account.trial : null;
-  const planName = account.giftUntil ? "Pro gift" : trial ? "Trial" : planLabel(account.plan);
+  const planName = account.giftUntil ? "Pro gift" : onFreeTime ? `${planLabel(account.plan)}, free` : trial ? "Trial" : planLabel(account.plan);
 
   const metered = !quota.unlimited;
   const atLimit = metered && quota.remaining <= 0;
@@ -127,6 +133,11 @@ export default async function DashboardPage({
   const showConnections = connection !== null && (connection.configured || connection.saved);
 
   const referral = await referralStanding(getStore(), user.id);
+  // Null while the invite offer is off. After it ends, the panel stays for whoever earned something.
+  const invites = await inviteView(getStore(), user.id).catch(() => null);
+  const inviting = growthOpen();
+  const showInvites = invites !== null && (inviting || invites.grants.length > 0 || invites.joined > 0);
+  const referralLink = `${appUrl()}/r/${await ensureReferralCode(getStore(), user.id)}`;
 
   const upgradeLink = account.giftUntil ? null :
     nextPlan && billingEnabled ? (
@@ -146,7 +157,7 @@ export default async function DashboardPage({
     <>
       <SiteNav variant="minimal" />
       <main id="main-content" tabIndex={-1} className="container-page py-8 sm:py-10">
-        <ConversionEvents plan={account.plan} checkoutSuccess={!account.giftUntil && checkout === "success"} />
+        <ConversionEvents plan={account.admin ? account.plan : account.paid_plan} checkoutSuccess={checkout === "success"} />
         <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div className="min-w-0">
             <h1 className="font-heading text-4xl tracking-tight">Dashboard</h1>
@@ -459,7 +470,11 @@ export default async function DashboardPage({
               <h3 className={SUB_HEADING}>{account.admin ? "Access" : "Your plan"}</h3>
               <p className="mt-1 max-w-prose text-sm leading-relaxed text-muted">
                 {planName}:{" "}
-                {account.giftUntil ? `No charge through ${account.giftUntil}. ` : trial ? `${countOf(trial.days_left, "day")} left, until ${formatDate(trial.ends_at)}. ` : limits.priceMonthly > 0 ? `${formatUsd(limits.priceMonthly)} a month, ` : ""}
+                {account.giftUntil ? `No charge through ${account.giftUntil}. ` : onFreeTime
+                  ? account.growth?.by_friends
+                    ? "Free while the friends you invited pay for a plan. "
+                    : `${countOf(freeTime!.days_left, "day")} left, until ${formatDate(freeTime!.ends_at!)}. `
+                  : trial ? `${countOf(trial.days_left, "day")} left, until ${formatDate(trial.ends_at)}. ` : limits.priceMonthly > 0 ? `${formatUsd(limits.priceMonthly)} a month, ` : ""}
                 {limits.callsPerMonth.toLocaleString("en-US")} calls a month
                 {referral.bonus_calls > 0 ? `, plus ${referral.bonus_calls.toLocaleString("en-US")} from referrals` : ""}.
               </p>
@@ -467,7 +482,8 @@ export default async function DashboardPage({
                 {limits.features.slice(0, 3).map((feature) => (
                   <li key={feature}>{feature}</li>
                 ))}
-                {trial ? <li>No card on file. When it ends you are on Free and Tact keeps everything it learned</li> : null}
+                {onFreeTime ? <li>Nothing is charged. If you start paying, the days left wait. When they end you are on Free, and your rules, lessons and saved skills stay</li> : trial ? <li>No card on file. When it ends you are on Free and Tact keeps everything it learned</li> : null}
+                {invites?.seat && account.paid_plan !== "free" ? <li>One of the first {FOUNDING.seats} paying customers: this price stays while you keep the plan</li> : null}
               </ul>
             </div>
 
@@ -478,7 +494,7 @@ export default async function DashboardPage({
                 </p>
               ) : account.giftUntil ? (
                 <p className="text-sm text-muted">No card or automatic renewal. Access returns to Free when the gift ends unless you have other access.</p>
-              ) : account.plan === "free" || trial ? (
+              ) : account.paid_plan === "free" ? (
                 <>
                   {billingEnabled ? (
                     <Link href={`/pricing?buy=${nextPlan?.plan}`} className="btn-ghost w-full sm:w-auto">
@@ -526,6 +542,19 @@ export default async function DashboardPage({
           </div>
         </section>
 
+        {showInvites ? (
+          <div id="invite" className="mt-4 scroll-mt-24">
+            <InvitePanel
+              link={referralLink}
+              view={invites}
+              open={inviting}
+              bonusCalls={referral.bonus_calls}
+              callsEach={REFERRAL_BONUS}
+              maxCallFriends={MAX_REWARDED}
+            />
+          </div>
+        ) : null}
+
         <div className="mt-4">
           <RecentCalls recent={recent} />
         </div>
@@ -568,13 +597,15 @@ export default async function DashboardPage({
 
             <ImportContext />
 
-            <ReferralCard
-              link={`${appUrl()}/r/${await ensureReferralCode(getStore(), user.id)}`}
-              active={referral.active_referrals}
-              bonus={referral.bonus_calls}
-              perReferral={REFERRAL_BONUS}
-              max={MAX_REWARDED}
-            />
+            {inviting ? null : (
+              <ReferralCard
+                link={referralLink}
+                active={referral.active_referrals}
+                bonus={referral.bonus_calls}
+                perReferral={REFERRAL_BONUS}
+                max={MAX_REWARDED}
+              />
+            )}
 
             <SharingSetting initial={await sharingEnabled(getStore(), user.id)} />
           </div>

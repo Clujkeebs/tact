@@ -28,6 +28,7 @@ export interface Account {
   plan: Plan;
   /** Operator account: top plan, no monthly cap, higher Studio limits. */
   admin: boolean;
+  /** A Pro gift from the owner, running now: when it ends. */
   giftUntil?: string;
   /** The 14-day trial, while it is switched on and the account has no live subscription. */
   trial?: Trial;
@@ -38,22 +39,20 @@ export interface Account {
 }
 
 /**
- * The one place that decides the plan of an account. In order: an operator, a plan it pays for, free time from an
- * invite, the trial, Free. Free time never replaces a paid plan: it stands still and waits until that ends.
+ * The one place that decides the plan of an account. In order: an operator, a plan it pays for, a gift from the
+ * owner, free time from an invite, the trial, Free. Free time never replaces a paid plan or a gift: it stands still
+ * and waits until that ends.
  */
 export async function loadAccount(store: Store, user: UserRecord): Promise<Account> {
   const subscription = await store.getSubscription(user.id);
   const admin = isAdmin(user.email);
-  if (!admin && !user.deleted_at && planForSubscription(subscription) === "free" &&
-      user.proGiftUntil && Date.parse(user.proGiftUntil) > Date.now()) {
-    return { user, subscription, plan: "pro", admin, giftUntil: user.proGiftUntil };
-  }
-  const trial = admin ? null : trialFor(user, subscription);
   const paid = planForSubscription(subscription);
+  const gift = !admin && !user.deleted_at && paid === "free" && user.proGiftUntil && Date.parse(user.proGiftUntil) > Date.now() ? user.proGiftUntil : null;
+  const trial = admin || gift ? null : trialFor(user, subscription);
   const growth = admin
     ? null
     : await growthStanding(store, user, {
-        covered: paid !== "free",
+        covered: paid !== "free" || gift !== null,
         paying: paid !== "free" && subscription?.status === "active" && subscription.stripe_subscription_id ? paid : null,
         ...(trial?.active ? { trialEnds: trial.ends_at } : {}),
       }).catch((error) => {
@@ -62,8 +61,8 @@ export async function loadAccount(store: Store, user: UserRecord): Promise<Accou
         return null;
       });
   const free = growth?.time?.active || growth?.by_friends;
-  const plan = admin ? "builder" : paid !== "free" ? paid : free ? FREE_TIME_PLAN : trial?.active ? TRIAL_PLAN : "free";
-  return { user, subscription, plan, admin, paid_plan: paid, ...(trial ? { trial } : {}), ...(growth ? { growth } : {}) };
+  const plan = admin ? "builder" : paid !== "free" ? paid : gift ? "pro" : free ? FREE_TIME_PLAN : trial?.active ? TRIAL_PLAN : "free";
+  return { user, subscription, plan, admin, paid_plan: paid, ...(gift ? { giftUntil: gift } : {}), ...(trial ? { trial } : {}), ...(growth ? { growth } : {}) };
 }
 
 /** UI entry point: owns the store lookup so pages never import the DB layer. */

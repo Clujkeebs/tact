@@ -61,8 +61,10 @@ export async function POST(request: Request) {
     if (body.name === "upgrade_success") {
       if (!user) return new Response(null, { status: 204, headers: NO_CONTENT });
       const account = await loadAccount(store, user);
-      if (account.giftUntil || account.plan === "free") return new Response(null, { status: 204, headers: NO_CONTENT });
-      successPlan = account.plan;
+      // A gift, free time and the trial run at a paid plan's limits, and nobody bought anything.
+      const bought = account.admin ? account.plan : account.paid_plan;
+      if (bought === "free") return new Response(null, { status: 204, headers: NO_CONTENT });
+      successPlan = bought;
       eventProperties = { plan: successPlan, signed_in: true };
     } else {
       // The pricing buttons choose a target plan. Ignore every other key so a

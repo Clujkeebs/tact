@@ -10,9 +10,14 @@ import { TAP_TARGET } from "@/components/tap-target";
 import { loadCurrentAccount } from "@/lib/account";
 import { getSessionUser } from "@/lib/auth/server";
 import { appUrl, stripeReadiness } from "@/lib/env";
+import { FoundingPanel } from "@/components/founding-panel";
 import { formatLongDate } from "@/lib/format";
+import { foundingLeft } from "@/lib/growth/account";
+import { FOUNDING, growthOpen, INVITE } from "@/lib/growth/offer";
+import { REALLY_USE } from "@/lib/growth/words";
 import { forSale, isPlan, PLANS, PLAN_ORDER, plansShown, TRIAL_DAYS, TRIAL_PLAN, trialIsLive } from "@/lib/plans";
 import { MAX_REWARDED, REFERRAL_BONUS } from "@/lib/referrals";
+import { getStore } from "@/lib/store";
 import { supportEmail } from "@/lib/support";
 import { breadcrumbSchema, breadcrumbs, faqSchema, metadataFor, PAGE_SEO, pricingSchema } from "@/lib/seo";
 import { isUnlimitedTool, unlimitedToolsFor } from "@/lib/tool-plans";
@@ -67,7 +72,9 @@ function billingFaq(email: string): { q: string; a: string }[] {
     {
       q: "Can I get a refund?",
       a: refundDays
-        ? `Yes, if a charge was wrong or duplicated, or Tact did not work for you. Email ${email} within ${refundDays} days of the charge and that period is refunded in full to your original payment method. After that, or if you used Tact substantially in that period, a refund is at our discretion. Refund rights in your local consumer law always apply.`
+        ? `Yes, if a charge was wrong or duplicated, or Tact did not work for you. Email ${email} within ${refundDays} days of the charge and that period is refunded in full to your original payment method. After that, or if you used Tact substantially in that period, a refund is at our discretion. Refund rights in your local consumer law always apply.${
+            growthOpen() ? ` One of the first ${FOUNDING.seats} paying customers has ${FOUNDING.refundDays} days for the first payment, however much they used Tact.` : ""
+          }`
         : `Yes. Email ${email} and see the terms for the refund window.`,
     },
     {
@@ -76,7 +83,11 @@ function billingFaq(email: string): { q: string; a: string }[] {
     },
     {
       q: "Can I get more calls without paying?",
-      a: `Yes. Your dashboard has a referral link. When someone signs up through it and makes a first call, both accounts get ${count(REFERRAL_BONUS)} extra calls every month, for up to ${count(MAX_REWARDED)} people you refer.`,
+      a: `Yes. Your dashboard has a referral link. When someone signs up through it and makes a first call, both accounts get ${count(REFERRAL_BONUS)} extra calls every month, for up to ${count(MAX_REWARDED)} people you refer.${
+        growthOpen()
+          ? ` While the invite offer runs, a new friend also starts with ${INVITE.friendDays} days of Pro, and you get ${INVITE.rewardDays} days for each one who really uses it: ${REALLY_USE}.`
+          : ""
+      }`,
     },
     {
       q: "Is there a yearly price?",
@@ -137,10 +148,12 @@ export default async function PricingPage({
   // Pricing is public: without a signed-in user there is no account to load,
   // so a missing database must not take the page down.
   const account = user ? await loadCurrentAccount(user) : null;
-  // A trial runs at a paid plan's limits, and the account still has nothing to manage or cancel.
-  const currentPlan: Plan | undefined = account?.trial?.active ? "free" : account?.plan;
+  // A trial and free days run at a paid plan's limits, and the account still has nothing to manage or cancel.
+  const currentPlan: Plan | undefined = account?.admin ? account.plan : account?.paid_plan;
   const billingEnabled = stripeReadiness().ready;
   const email = supportEmail();
+  // Null while the offer is off. The places are only on sale while checkout is.
+  const founding = billingEnabled ? await foundingLeft(getStore()).catch(() => null) : null;
   const faq = billingFaq(email);
 
   const cancelled = first(query.checkout) === "cancelled";
@@ -243,6 +256,8 @@ export default async function PricingPage({
                 Billing terms
               </Link>
             </div>
+
+            {founding ? <div className="mt-8"><FoundingPanel left={founding} email={email} /></div> : null}
 
             {!billingEnabled ? (
               <div id="waitlist" className="mt-10 scroll-mt-24 border-t border-line/30 pt-8">

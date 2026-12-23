@@ -4,11 +4,16 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { JsonLd } from "@/components/json-ld";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
+import { OfferTerms } from "@/components/offer-terms";
+import { effectiveDate, growthState } from "@/lib/growth/offer";
 import { PLANS, TRIAL_DAYS, TRIAL_PLAN, trialIsLive } from "@/lib/plans";
 import { breadcrumbSchema, breadcrumbs, metadataFor, PAGE_SEO } from "@/lib/seo";
 import { supportEmail } from "@/lib/support";
 
 export const metadata: Metadata = metadataFor(PAGE_SEO.terms);
+
+/** Read again each hour, so a date in the environment that has come is on the page. */
+export const revalidate = 3600;
 
 const crumbs = breadcrumbs([{ name: "Terms", path: "/terms" }]);
 
@@ -28,6 +33,8 @@ const SECTIONS = [
 export default function TermsPage() {
   const email = supportEmail();
   const free = PLANS.free;
+  // False while the invite offer is off: then the page is as it was.
+  const offer = growthState() !== "off";
   const pro = PLANS.pro;
   const builder = PLANS.builder;
 
@@ -49,7 +56,7 @@ export default function TermsPage() {
                 we fix it.
               </p>
               <p className="mt-4 font-mono text-[10.5px] uppercase tracking-wide text-muted">
-                Effective 5 December 2026
+                Effective {effectiveDate("2026-12-05")}
               </p>
             </div>
           </div>
@@ -110,6 +117,8 @@ export default function TermsPage() {
                 end of the paid period.
               </li>
             </ul>
+
+            {offer ? <OfferTerms /> : null}
 
             <h2>4. Cancellation and refunds</h2>
             <p>

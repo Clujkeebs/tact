@@ -172,6 +172,12 @@ export const PAGE_SEO = {
     description: "Private operator workspace for this deployment.",
     noindex: true,
   },
+  invite: {
+    path: "/invite",
+    title: "A friend gave you Tact Pro",
+    description: "Free days of Tact Pro from a friend, with no card. Your AI stops making the same mistake twice.",
+    noindex: true,
+  },
   dashboard: {
     path: "/dashboard",
     title: "Dashboard",

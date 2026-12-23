@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
@@ -11,6 +12,8 @@ import { getSessionUser } from "@/lib/auth/server";
 import { SESSION_MAX_AGE_SECONDS } from "@/lib/auth/session";
 import { authMode, sessionSecret, stripeReadiness } from "@/lib/env";
 import { formatUsd } from "@/lib/format";
+import { growthOpen, INVITE } from "@/lib/growth/offer";
+import { isReferralCode, REFERRAL_COOKIE } from "@/lib/referrals";
 import { parseAuthorize } from "@/lib/oauth";
 import { isPlan, PLANS } from "@/lib/plans";
 import { metadataFor, PAGE_SEO } from "@/lib/seo";
@@ -145,6 +148,7 @@ export default async function LoginPage({
   // Only a password account is made by a separate choice; elsewhere the first sign-in makes it.
   const creating = mode === "password" && params.mode === "signup";
   const flow = flowFor(next);
+  const invited = growthOpen() && isReferralCode((await cookies()).get(REFERRAL_COOKIE)?.value);
   const billingEnabled = stripeReadiness().ready;
   const steps = stepsFor(flow, mode, billingEnabled, creating);
   const freeCalls = count(PLANS.free.callsPerMonth);
@@ -194,6 +198,11 @@ export default async function LoginPage({
               </>
             )}
           </p>
+          {invited ? (
+            <p className={`mt-4 border-l-2 border-accent pl-4 leading-relaxed text-ink ${MEASURE}`}>
+              Your friend&apos;s gift is ready: a new account starts with {INVITE.friendDays} days of Pro.
+            </p>
+          ) : null}
           {flow.kind === "dashboard" ? null : <p className={`mt-2 text-sm leading-relaxed text-muted ${MEASURE}`}>{newAccount}</p>}
         </div>
 

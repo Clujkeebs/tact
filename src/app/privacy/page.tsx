@@ -1,4 +1,5 @@
 import { IMPROVE_LIMITS } from "@/lib/agent/improve";
+import { effectiveDate, growthState } from "@/lib/growth/offer";
 import { JOURNEY_LIMITS } from "@/lib/agent/journey";
 import { GA4_ID } from "@/lib/ga4-config";
 import { X_PIXEL_ENABLED } from "@/lib/x-pixel-config";
@@ -20,6 +21,9 @@ import { supportEmail } from "@/lib/support";
 import type { Plan } from "@/lib/types";
 
 export const metadata: Metadata = metadataFor(PAGE_SEO.privacy);
+
+/** Read again each hour, so a date in the environment that has come is on the page. */
+export const revalidate = 3600;
 
 const crumbs = breadcrumbs([{ name: "Privacy", path: "/privacy" }]);
 
@@ -172,6 +176,8 @@ const AGENT_DATA = [
 
 export default function PrivacyPage() {
   const email = supportEmail();
+  // False while the invite offer is off: then the page is as it was.
+  const offer = growthState() !== "off";
   return (
     <>
       <SiteNav />
@@ -191,7 +197,7 @@ export default function PrivacyPage() {
                 and without your account, so other users&apos; agents avoid it too; you can turn that off. Analytics is
                 four first-party product events{GA4_ID ? " plus optional Google Analytics page views" : ""}, and off until you allow it.
               </p>
-              <p className="mt-4 text-sm text-muted">Effective 22 December 2026</p>
+              <p className="mt-4 text-sm text-muted">Effective {effectiveDate("2026-12-22")}</p>
             </div>
           </div>
         </section>
@@ -367,10 +373,31 @@ export default function PrivacyPage() {
               your account has made its first call, so both accounts can get the bonus calls. The other account sees
               only how many people joined with its link, never who. Deleting either account removes the record.
             </p>
+            {offer ? (
+              <>
+                <p>
+                  With the invite offer, we also keep with your account: your free days, why and when they were given;
+                  when you joined through an invite; which accounts joined through your link, when they did, when they
+                  had really used Tact and whether they pay; whether you have one of the first places for paying
+                  customers; and when your agent last mentioned your link, or that it must not. Until your own use
+                  counts for the friend who invited you, we keep the days you finished a task and a one-way code of
+                  each task, never its text. Deleting your account removes all of it, takes you off your friend&apos;s
+                  list and takes your account out of the records of people you invited. They keep their days.
+                </p>
+                <p>
+                  Two things stay after that. So one person gets one gift, we keep a one-way code of each new
+                  account&apos;s email address for 400 days. It cannot be turned back into the address. And a founding
+                  place stays counted as taken, with its date, plan and price and nothing that points to you. We also
+                  count, for everyone together, how many invite links were opened and what came of them. To count a
+                  visitor once and to stop floods of accounts, your network address is held in the server&apos;s memory
+                  for up to a day and not stored.
+                </p>
+              </>
+            ) : null}
 
             <h2>Cookies</h2>
             <p>
-              We set up to four first-party cookies, one of them only if you open a referral link. The campaign cookie exists only after you allow analytics.
+              We set up to four first-party cookies, one of them only if you open a referral link{offer ? " or sign in" : ""}. The campaign cookie exists only after you allow analytics.
               {X_PIXEL_ENABLED
                 ? " If you allow analytics, we also load the X (Twitter) ads pixel, which sets X's own advertising cookies (listed below) and tells X when you sign up or upgrade so we can measure our X ads. Declining loads nothing from X."
                 : GA4_ID ? "" : " There are no third-party, cross-site or advertising cookies, and no cookie from another domain."}
@@ -402,7 +429,10 @@ export default function PrivacyPage() {
                   {COOKIES.map((cookie) => (
                     <tr key={cookie.name} className="border-t border-line/30 align-top">
                       <td className="px-3 py-2.5 font-mono text-[11.5px] text-ink">{cookie.name}</td>
-                      <td className="px-3 py-2.5 text-muted">{cookie.purpose}</td>
+                      <td className="px-3 py-2.5 text-muted">
+                        {cookie.purpose}
+                        {offer && cookie.name === "tact_ref" ? " After you sign in it says only that an account was used in this browser, so a second account made here does not count as an invited friend." : ""}
+                      </td>
                       <td className="px-3 py-2.5 text-muted">{cookie.life}</td>
                       <td className="px-3 py-2.5 text-muted">{cookie.kind}</td>
                     </tr>

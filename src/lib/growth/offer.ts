@@ -22,8 +22,11 @@ export function growthState(now: Date = new Date()): GrowthState {
 
 export const growthOpen = (now?: Date): boolean => growthState(now) === "open";
 
-/** The day the offer started, for the effective date on the terms and privacy pages. Null while it is off. */
-export const growthStart = (now?: Date): string | null => (growthState(now) === "off" ? null : new Date(dates().from).toISOString());
+/** The date a legal page took effect: its own, or the day the offer started when that is later, because the offer adds to the page. */
+export function effectiveDate(own: string, now?: Date): string {
+  const date = growthState(now) === "off" ? Date.parse(own) : Math.max(Date.parse(own), dates().from);
+  return new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
 
 /** The plan whose limits free time runs at. */
 export const FREE_TIME_PLAN: Plan = "pro";

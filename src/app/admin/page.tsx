@@ -12,6 +12,7 @@ import { getStore, type Store } from "@/lib/store";
 import { channelReport } from "@/lib/channels";
 import { AdminImprove } from "@/components/admin-improve";
 import { JourneyPanel } from "@/components/journey-panel";
+import { OfferPreview } from "@/components/offer-preview";
 import { journeyReport } from "@/lib/agent/journey";
 import { weeklyReport } from "@/lib/agent/improve";
 import { listRuns } from "@/lib/agent/run";
@@ -32,6 +33,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if (!isAdmin(user.email)) notFound();
   const params = await searchParams;
   const leads = params.view === "leads" || !!params.kind;
+  const offer = !leads && params.view === "offer";
   const store = getStore();
   return (
     <>
@@ -44,15 +46,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <span className="mx-2 text-line" aria-hidden="true">/</span>
               Operator
             </p>
-            <h1 className="mt-1 font-heading text-4xl tracking-tight">{leads ? "Lead inbox" : "Accounts"}</h1>
+            <h1 className="mt-1 font-heading text-4xl tracking-tight">{leads ? "Lead inbox" : offer ? "Invites and founding places" : "Accounts"}</h1>
           </div>
           <nav aria-label="Operator views" className="flex flex-wrap gap-2">
             <a href="/admin/gifts" className={SWITCH}>Gifts</a>
-            <a href="/admin" aria-current={!leads ? "page" : undefined} className={`${SWITCH} ${leads ? SWITCH_OFF : SWITCH_ON}`}>Accounts</a>
+            <a href="/admin" aria-current={!leads && !offer ? "page" : undefined} className={`${SWITCH} ${leads || offer ? SWITCH_OFF : SWITCH_ON}`}>Accounts</a>
             <a href="/admin?view=leads" aria-current={leads ? "page" : undefined} className={`${SWITCH} ${leads ? SWITCH_ON : SWITCH_OFF}`}>Leads</a>
+            <a href="/admin?view=offer" aria-current={offer ? "page" : undefined} className={`${SWITCH} ${offer ? SWITCH_ON : SWITCH_OFF}`}>Offer</a>
           </nav>
         </header>
-        {leads ? <Leads store={store} requested={params.kind} /> : <Accounts store={store} params={params} />}
+        {leads ? <Leads store={store} requested={params.kind} /> : offer ? <OfferPreview store={store} /> : <Accounts store={store} params={params} />}
       </main>
       <SiteFooter />
     </>
