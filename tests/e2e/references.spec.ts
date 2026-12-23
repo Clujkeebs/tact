@@ -260,10 +260,12 @@ test("compare catering actions on a phone and a tablet without opening the provi
 test("the live catalog's final shuffled page agrees with sitemap membership", async ({page,context,baseURL,request}) => {
   await context.addCookies([{name:"tact_analytics_consent",value:"denied",url:baseURL!}]);
   await page.setViewportSize({width:820,height:1180});
-  const xml = await (await request.get("/sitemap.xml")).text();
+  const xml = await (await request.get("/sitemap-references.xml")).text();
   const paths = [...xml.matchAll(/<loc>[^<]*(\/references\/[a-z0-9-]+)<\/loc>/g)].map(m=>m[1]);
   expect(new Set(paths).size).toBe(paths.length);
-  const last = Math.ceil(paths.length / 24);
+  await page.goto("/references");
+  const total = Number((await page.getByRole("link",{name:/^All studies \(\d+\)$/}).innerText()).match(/\d+/)![0]);
+  const last = Math.ceil(total / 24);
   expect(last).toBeGreaterThan(1);
   await page.goto("/references?collection=all&seed=731324&page="+(last-1));
   const cards = page.locator('main article a[href^="/references/"]');
@@ -275,10 +277,14 @@ test("the live catalog's final shuffled page agrees with sitemap membership", as
   await expect(page).toHaveURL(url=>url.searchParams.get("page")===String(last) && url.searchParams.get("seed")==="731324");
   await expect(next).toHaveCount(0);
   const end = await links();
-  expect(end).toHaveLength(paths.length-24*(last-1));
+  expect(end).toHaveLength(total-24*(last-1));
   const unique = new Set([...previous,...end]);
   expect(unique.size).toBe(24+end.length);
-  for (const link of unique) expect(paths).toContain(link);
+  // A study is in the sitemap exactly when its own page lets search engines index it.
+  for (const link of unique) {
+    const noindex = /<meta name="robots" content="[^"]*noindex/.test(await (await request.get(link)).text());
+    expect(paths.includes(link), link).toBe(!noindex);
+  }
   await page.getByRole("link",{name:"Previous",exact:true}).click();
   await expect.poll(links).toEqual(previous);
 });
