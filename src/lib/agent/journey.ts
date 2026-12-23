@@ -1,4 +1,5 @@
-import { isAdmin } from "../leads";
+import { isInternal } from "../activation-counts";
+export { isInternal };
 import { pageSize } from "../operator";
 import type { Store } from "../store/types";
 import { withAccountLock } from "./lock";
@@ -146,13 +147,6 @@ export function summarize(accounts: JourneyAccount[], now: Date, excluded = 0, p
     excluded,
     partial,
   };
-}
-
-/** Addresses that are not outside users: the owner, staff, anything listed in INTERNAL_EMAILS, and reserved test domains. */
-export function isInternal(email: string): boolean {
-  const address = email.trim().toLowerCase();
-  const listed = (process.env.INTERNAL_EMAILS ?? "").split(",").map((entry) => entry.trim().toLowerCase()).filter(Boolean);
-  return isAdmin(address) || address.endsWith("@tactmcp.com") || listed.includes(address) || /@(?:.+\.)?(?:example\.(?:com|org|net)|test|invalid|localhost)$/.test(address);
 }
 
 /** The funnel over every outside account. Operator only: authorize before calling. */

@@ -403,3 +403,37 @@ it("projects bounded account pages and retained proof dates without raw data", a
     await db.exec("rollback");
   }
 });
+
+it("counts retained receipts per outside signup, independent of holds and active plan labels", async () => {
+  const actor = "operator@example.test";
+  const before = process.env.ADMIN_EMAILS;
+  const input = { actor, until: "2001-02-01T00:00:00Z", tools: ["pick_fonts"] };
+  try {
+    process.env.ADMIN_EMAILS = actor;
+    await expect(store.activationCounts({ ...input, actor: "ordinary@example.test" })).rejects.toThrow("Administrator required");
+    expect((await store.activationCounts(input))[0]).toMatchObject({ registered: 0, outside: 0, started: 0 });
+    await db.exec(`begin;
+      insert into users(email,created_at) values
+        ('a@sample.dev','2001-01-25'),('b@sample.dev','2001-01-02'),('c@sample.dev','2001-01-01'),
+        ('operator@example.test','2001-01-28'),('outside@example.org','2001-01-26'),('later@sample.dev','2001-02-01');
+      insert into users(email,created_at,deleted_at) values ('removed@sample.dev','2001-01-27','2001-01-28');
+      insert into subscriptions(user_id,plan,status,stripe_subscription_id)
+        select id,'pro',case when email='b@sample.dev' then 'trialing' else 'active' end,
+          case when email='c@sample.dev' then null else 'sub_fixture' end from users where created_at < '2001-02-01';
+      insert into usage_logs(user_id,tool,period_month,created_at,completed_at,cached)
+        select id,t,'2001-01','2001-01-29','2001-01-29',true from users cross join (values ('start'),('start'),('pick_fonts')) tools(t)
+          where email in ('a@sample.dev','operator@example.test');
+      insert into usage_logs(user_id,tool,period_month,created_at,completed_at)
+        select id,'pick_fonts','2001-01','2001-01-30',case when email='b@sample.dev' then '2001-01-30'::timestamptz end
+          from users where email in ('b@sample.dev','c@sample.dev');`);
+    expect(await store.activationCounts(input)).toEqual([
+      { days: 0, registered: 5, outside: 3, started: 1, result: 2, silent: 1, active: 1 },
+      { days: 30, registered: 4, outside: 2, started: 1, result: 2, silent: 0, active: 1 },
+      { days: 7, registered: 3, outside: 1, started: 1, result: 1, silent: 0, active: 1 },
+    ]);
+  } finally {
+    if (before === undefined) delete process.env.ADMIN_EMAILS;
+    else process.env.ADMIN_EMAILS = before;
+    await db.exec("rollback");
+  }
+});

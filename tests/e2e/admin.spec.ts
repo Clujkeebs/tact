@@ -14,10 +14,11 @@ test("the directory stays private for anonymous and ordinary sessions", async ({
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/login\?next=/);
   await login(page, "ordinary@example.test");
-  for (const route of ["/admin?page=2", "/admin?view=leads", "/admin/gifts"]) {
+  for (const route of ["/admin", "/admin?page=2", "/admin?view=leads", "/admin/gifts"]) {
     const response = await page.goto(route);
     await expect(page.getByRole("heading", {name:"Pro gifts"})).toHaveCount(0);
     expect(await response!.text()).not.toContain("Registered accounts");
+    expect(await response!.text()).not.toContain("Account activation");
     expect(await response!.text()).not.toContain("Latest evidence");
     expect(await response!.text()).not.toContain("Export leads CSV");
     await expect(page.getByRole("navigation", { name: "Operator views" })).toHaveCount(0);
@@ -38,7 +39,7 @@ test("an operator switches from accounts to leads at tablet and phone widths", a
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { name: "Registered accounts" })).toBeVisible();
   await expect(main.getByText(email)).toHaveCount(0);
-  await expect(main.getByText(/Stripe holds the verified total/)).toBeVisible();
+  await expect(main.getByText(/Verified paying customers unknown/)).toBeVisible();
   await main.getByLabel("Subscription status").selectOption("paused");
   await main.getByRole("button", { name: "Apply" }).click();
   await expect(main.getByText("No accounts on this page.")).toBeVisible();
@@ -53,6 +54,10 @@ test("an operator switches from accounts to leads at tablet and phone widths", a
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await main.getByRole("link", { name: "Accounts", exact: true }).click();
     await expect(main.getByText("operator@example.test", { exact: true })).toBeVisible();
+    await expect(main.getByRole("rowheader", {name:"Completed start"})).toBeVisible();
+    await expect(main.getByRole("rowheader", {name:"No call receipt"})).toBeVisible();
+    await main.getByText("How to read these counts").click();
+    await expect(main.getByText(/Never connected is unknown/)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 });

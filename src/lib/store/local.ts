@@ -1,3 +1,5 @@
+import { isInternal, type CountRequest } from "../activation-counts";
+import { isAdmin } from "../leads";
 import { pageSize, type AccountQuery, type AccountRow } from "../operator";
 import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
@@ -385,6 +387,37 @@ export class LocalStore implements Store {
         .slice(0, options.limit)
         .map(({ row }) => ({ ...row })),
     );
+  }
+
+  async activationCounts({ actor, until, tools }: CountRequest) {
+    if (!isAdmin(actor)) throw new Error("Administrator required");
+    return this.read(() => {
+      const receipts = new Map<string, Set<string>>();
+      for (const row of this.db.usage_logs) {
+        if (!row.completed_at || row.completed_at >= until || row.created_at >= until) continue;
+        const used = receipts.get(row.user_id) ?? new Set<string>();
+        used.add(row.tool);
+        receipts.set(row.user_id, used);
+      }
+      const plans = new Map(this.db.subscriptions.map(s => [s.user_id, s]));
+      return [0, 30, 7].map(days => {
+        const since = new Date(Date.parse(until) - days * 86400000).toISOString();
+        const counts = { days, registered: 0, outside: 0, started: 0, result: 0, silent: 0, active: 0 };
+        for (const user of this.db.users) {
+          if (user.deleted_at || user.created_at >= until || (days && user.created_at < since)) continue;
+          counts.registered++;
+          if (isInternal(user.email)) continue;
+          counts.outside++;
+          const used = receipts.get(user.id);
+          if (!used) counts.silent++;
+          if (used?.has("start")) counts.started++;
+          if (tools.some(tool => used?.has(tool))) counts.result++;
+          const sub = plans.get(user.id);
+          if (sub?.status === "active" && sub.plan !== "free" && sub.stripe_subscription_id?.trim()) counts.active++;
+        }
+        return counts;
+      });
+    });
   }
 
   async countRegistrations(since: string, until: string): Promise<number> {
