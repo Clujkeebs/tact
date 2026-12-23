@@ -251,7 +251,7 @@ const refreshKey = (token: string) => `oauth:refresh:${sha(token)}`;
 const grantIndexKey = (userId: string) => `oauth:grants:${userId}`;
 
 async function expire(store: Store, key: string) {
-  await store.cacheSet({ key, tool: "oauth", output: null, ttlSeconds: 1 });
+  await store.cacheDelete(key);
 }
 
 export async function issueCode(store: Store, userId: string, params: AuthorizeParams, client: OAuthClient): Promise<string> {

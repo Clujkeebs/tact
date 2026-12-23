@@ -28,6 +28,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       { kind: "added", text: "/claude-md-checker reads a CLAUDE.md, AGENTS.md or Cursor rules file in your browser and lists what to fix. Nothing you paste is sent anywhere." },
       { kind: "added", text: "Eight guides on agent memory and rules files, among them our test of Claude Code's own memory, sharing one memory between Claude Code, Codex and Cursor, and what an MCP server costs in tokens." },
       { kind: "added", text: "Two pages count what the design library shows: how tall buttons are on phones, and how much smaller headings get on phones than on desktop." },
+      { kind: "fixed", text: "make_image_prompt no longer writes \"for my bakery site\" or \"no text\" into the description of the picture, where they can end up in the image. The first now says who the page is for, and the second is a line of its own." },
+      { kind: "fixed", text: "Deleting an account or a saved checkpoint now removes the stored row at once rather than blanking it." },
       { kind: "improved", text: "Pages about a single site in the design library stay open to you but are no longer offered to search engines, and the sitemap is split by type." },
     ],
   },

@@ -153,6 +153,6 @@ export async function clearReferrals(store: Store, userId: string): Promise<void
     if (theirs?.referrer === userId) await store.cacheSet({ key: byKey(id), tool: "referral", output: { ...theirs, referrer: null }, ttlSeconds: KEEP });
   }
   for (const key of [byKey(userId), activeKey(userId), joinedKey(userId), codeKey(referralCodeFor(userId))]) {
-    await store.cacheSet({ key, tool: "referral", output: null, ttlSeconds: 1 });
+    await store.cacheDelete(key);
   }
 }

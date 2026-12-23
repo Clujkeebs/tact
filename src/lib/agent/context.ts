@@ -115,7 +115,7 @@ export async function saveCheckpoint(store: Store, userId: string, rawInput: Sav
   index.unshift({ ...(input.project ? { project: input.project } : {}), name: input.name, goal: input.goal, saved_at: checkpoint.saved_at });
   const dropped = index.splice(MAX_CHECKPOINTS);
   for (const entry of dropped) {
-    await store.cacheSet({ key: key(userId, entry.name), tool: "context", output: null, ttlSeconds: 1 });
+    await store.cacheDelete(key(userId, entry.name));
   }
   await writeIndex(store, userId, index);
 
@@ -159,7 +159,7 @@ export async function loadCheckpoint(store: Store, userId: string, rawInput: Loa
     return { found: true, forgotten: false, available: [], next: "Provide the exact handoff name to remove it." };
   }
   if (input.forget) {
-    await store.cacheSet({ key: key(userId, checkpoint.name), tool: "context", output: null, ttlSeconds: 1 });
+    await store.cacheDelete(key(userId, checkpoint.name));
     await writeIndex(store, userId, index.filter((item) => item.name !== checkpoint.name));
   }
   // A handoff is reported evidence, never a ready-to-run resume prompt.
@@ -185,7 +185,7 @@ export async function listCheckpoints(store: Store, userId: string): Promise<Ind
 export async function clearCheckpoints(store: Store, userId: string): Promise<number> {
   const index = await readIndex(store, userId);
   for (const entry of index) {
-    await store.cacheSet({ key: key(userId, entry.name), tool: "context", output: null, ttlSeconds: 1 });
+    await store.cacheDelete(key(userId, entry.name));
   }
   await writeIndex(store, userId, []);
   return index.length;

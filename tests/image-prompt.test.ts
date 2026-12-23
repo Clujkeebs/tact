@@ -14,6 +14,25 @@ function strings(value: unknown): string[] {
 const IDEAS = ["a red bicycle", "two foxes sharing an umbrella", "ramen bowl", "logo for my bakery", "an old lighthouse keeper", "dragon", "running shoe on wet concrete at night"];
 
 describe("make_image_prompt", () => {
+  it("keeps where the picture goes and a rule about words out of the description of the picture", () => {
+    for (const idea of ["a hero photo of sourdough bread for my bakery site, no text", "sourdough bread for my bakery website, without any text", "sourdough bread, no words, for my bakery site"]) {
+      const output = run({ idea, use: "hero" });
+      expect(output.prompt, idea).toMatch(/^Photograph for the top of a web page for a bakery (?:web)?site: sourdough bread\. /);
+      expect(output.short_prompt.match(/no text|no words|without any text/gi), idea).toEqual(["no text"]);
+      expect(output.prompt, idea).toContain("No words, letters or logos in the picture.");
+      expect(output.avoid.join(" "), idea).toMatch(/\b(?:text|words)\b/);
+    }
+  });
+
+  it("keeps a rule about words out of who the picture is for", () => {
+    expect(run({ idea: "a poster for my gym, without any text", use: "hero" }).prompt).toMatch(/^Photograph for the top of a web page for a gym\. /);
+  });
+
+  it("keeps a rule about things in the picture, which nothing else in the prompt says", () => {
+    expect(run({ idea: "a fox in snow, no people", use: "hero" }).prompt).toContain("no people");
+    expect(run({ idea: "a birdhouse for my garden, on a fence", use: "hero" }).prompt).toContain("a birdhouse for my garden, on a fence");
+  });
+
   it("has a description under 500 characters and a working example", () => {
     expect(MAKE_IMAGE_PROMPT_DESCRIPTION.length).toBeLessThan(500);
     const output = run(MAKE_IMAGE_PROMPT_EXAMPLE);

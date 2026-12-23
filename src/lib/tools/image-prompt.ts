@@ -950,8 +950,22 @@ function readIdea(raw: string): Reading {
   if (said.length > 1 && useful.length > 0 && useful.length < said.length) text = useful.join(", ");
 
   no.push(...negations(text || (client ?? "")));
+  // "no text" is said by a line of its own, and naming text in the description can bring it into the picture.
+  text = withoutWordRule(text);
+  if (client) client = withoutWordRule(client);
+  // "bread for my bakery site": where the picture goes is not a thing in it.
+  const place = client ? null : SITE_TAIL.exec(text);
+  if (place) [text, client] = [place[1].replace(/,\s*$/, ""), place[2]];
   return { text, client: client?.replace(/[.\s]+$/, "") ?? null, cleaned, settings, ratio, no: unique(no.map((entry) => entry.trim())).slice(0, 10), improved: flagged || weighted || empty.length > 0 || listLike };
 }
+
+const NO_WORDS_ENTRY = /^(?:and |with )?(?:no|without)(?: any)? (?:text|words|writing|letters|lettering)(?: (?:on|in) (?:it|the (?:picture|image|photo)))?[.!]?$/i;
+const withoutWordRule = (text: string): string => {
+  const parts = text.split(/,\s*/);
+  const kept = parts.filter((entry) => !NO_WORDS_ENTRY.test(entry.trim()));
+  return kept.length > 0 && kept.length < parts.length ? kept.join(", ") : text;
+};
+const SITE_TAIL = /^(.{3,}?),? (?:for|on) ((?:my|our) (?:[\p{L}\p{N}'\u2019-]+ ){0,4}(?:site|website|homepage|web page|landing page|blog|newsletter))[.!]?$/iu;
 
 const USE_NAMES = new Set([...USE_WORDS.flatMap(([, strong]) => strong), "logo", "icon", "poster", "banner"]);
 const STOP_AFTER_NO = new Set(words("and but in on at with for of or from to is are just only please so then"));

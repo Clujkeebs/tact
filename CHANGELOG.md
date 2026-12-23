@@ -22,6 +22,11 @@ Your agents now share one marketing plan, can check their own work against your 
 - The prompt optimizer now drops filler, repeats and shouting from an ordinary request and applies a correction such as "blue, actually green". Quotes, code, numbers and limits stay as you wrote them.
 - Pages about a single site in the design library stay open to you but are no longer offered to search engines, and the sitemap is split by type.
 
+### Fixed
+
+- make_image_prompt no longer writes "for my bakery site" or "no text" into the description of the picture, where they can end up in the image. The first now says who the page is for, and the second is a line of its own.
+- Deleting an account or a saved checkpoint now removes the stored row at once rather than blanking it.
+
 ## 2026-12-22: Tact keeps every ask until it is done, and /mission runs long jobs
 
 Say several things in one long message and Tact numbers each ask, keeps it on the server and will not take "done" until every one is accounted for. Type /mission and a goal and Tact runs it as a plan, one checked step at a time, and carries on from the right step in a new session.
