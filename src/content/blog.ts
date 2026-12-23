@@ -38,7 +38,7 @@ export const BLOG_POSTS: BlogPost[] = [
   },
   {
     slug: "resume-ai-coding-task-after-compaction",
-    title: "How to resume an AI coding task after context gets compacted",
+    title: "How to resume an AI coding task after compaction",
     description: "Save a named checkpoint in Tact, reload it after compaction and verify the next test without losing constraints or repeating completed work.",
     date: "2026-12-21", tag: "Agent workflow", readingMinutes: 3,
     excerpt: "Desktop checkout passed. Mobile is still untested. Here’s how to preserve that distinction when your coding agent loses the thread.",
@@ -440,7 +440,7 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "agent-done-means-evidence",
     title: "What \u201cdone\u201d should mean for an AI coding agent",
     description:
-      "An agent saying it is done proves nothing. A short guide to evidence: the check that ran, what it returned, and the number before and after, so a done task really is.",
+      "An agent saying it is done proves nothing. A short guide to evidence: the check that ran, what it returned, and the number before and after.",
     date: "2026-12-16",
     tag: "Agents",
     readingMinutes: 5,
@@ -484,7 +484,7 @@ export const BLOG_POSTS: BlogPost[] = [
   },
   {
     slug: "shared-lessons-without-leaking-code",
-    title: "Shared lessons: agents that learn from each other, privately",
+    title: "Shared lessons: agents that learn from each other",
     description:
       "How Tact lets one team's agent benefit from a bug another team's agent already fixed, without sharing code, prompts or anything that identifies an account.",
     date: "2026-12-16",
@@ -535,7 +535,7 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "logos-for-coding-agents",
     title: "Logos for coding agents: three marks, nine gates, one kit",
     description:
-      "Coding agents draw bad logos because nobody checks them. How Tact gives an agent three starter marks that pass every gate, and builds the full file kit around the pick.",
+      "Coding agents draw bad logos because nobody checks them. How Tact gives an agent three starter marks that pass every gate, then builds the files around your pick.",
     date: "2026-12-16",
     tag: "Brand",
     readingMinutes: 5,
@@ -632,9 +632,9 @@ export const BLOG_POSTS: BlogPost[] = [
   },
   {
     slug: "rage-coding-ai-agents",
-    title: "Rage coding: what xQc's AI game streams show about managing agents",
+    title: "Rage coding: what xQc's streams show about AI agents",
     description:
-      "A streamer with no coding background spent a week yelling at AI agents to build a Roblox game. What went wrong is the same list every beginner hits, and each item has a fix.",
+      "A streamer with no coding background spent a week yelling at AI agents to build a Roblox game. What went wrong is what every beginner hits, with a fix for each.",
     date: "2026-12-17",
     tag: "Agents",
     readingMinutes: 5,

@@ -181,7 +181,7 @@ export const PAGE_SEO = {
     updated: "2026-12-22",
     title: "Skills library: playbooks for coding and page work",
     description:
-      "Playbooks your AI agent can call over MCP for debugging, code, tests, review, git, ops, docs, design and copy, each with steps and a check it runs itself. Save your own too.",
+      "Playbooks your AI agent can call over MCP for debugging, code, tests, review, git, ops, docs, design and copy, each with steps and a check. Save your own too.",
   },
   studio: {
     path: "/studio",

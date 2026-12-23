@@ -20,7 +20,7 @@ export const COMPARISONS: GuidePage[] = [
     question: "Tact or a UI component library: which do you need?",
     title: "Tact vs a UI component library: when to use which",
     description:
-      "A component library gives an agent parts to build with. Tact gives it the decisions about type, colour, layout and copy, and a check on the result. Most projects use both.",
+      "A component library gives an agent parts to build with. Tact gives it decisions on type, colour, layout and copy, then checks the result. Most projects use both.",
     tag: "Components",
     answer:
       "A UI component library gives your agent well-built parts: buttons, dialogs, forms. Tact gives it the decisions about how to theme and arrange those parts, and a check on the finished page, so the two are complements and most projects benefit from using both.",
@@ -385,7 +385,7 @@ export const COMPARISONS: GuidePage[] = [
     question: "Tact's page audit or a performance audit tool: which should you run?",
     title: "Tact audit vs performance audit tools: which to run",
     description:
-      "Performance audit tools render the page and measure load, layout shift and contrast. Tact's audit parses markup for conversion structure. They answer different questions.",
+      "Performance audit tools render the page and measure load, layout shift and contrast. Tact's audit reads markup for conversion structure. Which to run, and when.",
     tag: "Audits",
     answer:
       "Run a performance audit tool to measure how the page loads and renders in a browser: speed metrics, layout shift and rendered colour contrast. Run Tact's audit to check conversion structure in the markup: hierarchy, call to action, trust, clarity and mobile basics. They answer different questions, and a page should pass both.",
@@ -449,7 +449,7 @@ export const COMPARISONS: GuidePage[] = [
       { text: "Landing page audit tool", href: "/landing-page-audit" },
       { text: "Running the audit as a CI gate", href: "/docs#ci-gate" },
       {
-        text: "How to audit a landing page for conversions with an AI agent",
+        text: "How to audit a landing page for conversions with AI",
         href: "/answers/audit-a-landing-page-for-conversions-with-an-ai-agent",
       },
     ],

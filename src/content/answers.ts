@@ -96,7 +96,7 @@ export const ANSWERS: GuidePage[] = [
     question: "How do I make Claude Code build better-looking websites?",
     title: "How to make Claude Code build better-looking websites",
     description:
-      "Give Claude Code design decisions before it writes UI: one type pairing, a contrast-checked palette, a section order, and an audit it must pass before it reports done.",
+      "Give Claude Code design decisions before it writes UI: one type pairing, a contrast-checked palette, a section order and an audit it must pass before done.",
     tag: "Claude Code",
     answer:
       "Give Claude Code the design decisions before it writes any UI, and make it check the built page against a score before it says it is finished. In practice that means fixed type and colour tokens, a section order for the page type, real copy, and an audit step in the loop.",
@@ -248,7 +248,7 @@ export const ANSWERS: GuidePage[] = [
   answer({
     slug: "audit-a-landing-page-for-conversions-with-an-ai-agent",
     question: "How do I audit a landing page for conversions with an AI agent?",
-    title: "How to audit a landing page for conversions with an AI agent",
+    title: "How to audit a landing page for conversions with AI",
     description:
       "Have the agent run fixed checks on the page markup, fix the highest-impact findings first, then compare before and after so each change is shown to help.",
     tag: "Conversion",
@@ -571,7 +571,7 @@ export const ANSWERS: GuidePage[] = [
   answer({
     slug: "get-an-ai-agent-to-finish-a-long-task-without-drifting",
     question: "How do I get an AI agent to finish a long task without drifting?",
-    title: "How to get an AI agent to finish a long task without drifting",
+    title: "How to keep an AI agent on track through a long task",
     description:
       "Break the job into steps that each have a check, save state outside the context window after every milestone, and review the plan before any work starts.",
     tag: "Agents",

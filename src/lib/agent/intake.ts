@@ -319,6 +319,35 @@ function lastStart(text: string, marks: string): number {
   return 0;
 }
 
+const COUNT = "(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|ninety|(?:[$£€]\\s?)?\\d+(?:[.,]\\d+)*(?:%|(?!s\\b)[a-z]{1,3}\\b)?)";
+const WEEKDAY = "(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|tonight)";
+/** What may follow the corrected value for it to be a value and not the start of a new clause. */
+const ENDS = "(?=\\s*(?:[.!?,;](?:\\s|$)|$)|\\s+(?:and|but|then|for|please|by|on|in|at|to|from|per|with)\\b)";
+const NUMBER_AGAIN = new RegExp(`(?<![\\w$£€]|\\d[.,])(?<old>${COUNT})(?<unit> [a-z]{2,})?, (?<mark>no,? (?:sorry|i mean|make (?:that|it))|no|sorry|i mean|i meant|actually|make that),? (?<value>${COUNT})(?:(?<same>\\k<unit>)(?<= [a-z]{2,})\\b|(?<other> [a-z]{2,})?${ENDS})`, "gi");
+const DAY_AGAIN = new RegExp(`\\b${WEEKDAY}, (?:no,? (?:sorry|i mean|make (?:that|it))|sorry|i mean|i meant|make that),? (${WEEKDAY})${ENDS}`, "gi");
+
+/**
+ * "In two days, no three days", "to 40 people, sorry, 50 people": a value said again at once, like for like. Only the new
+ * one is left. "Friday, no monday" can mean both days as said, so a bare "no" between days keeps every word.
+ */
+export function sayAgain(text: string): string {
+  return text
+    .replace(NUMBER_AGAIN, (all: string, ...found: unknown[]) => {
+      const { old, unit, value, same, other } = found.at(-1) as Record<string, string | undefined>;
+      if (old!.toLowerCase() === value!.toLowerCase()) return all;
+      // "Two columns, no 3 borders" names another thing, so nothing is taken back.
+      if (unit && other) return all;
+      const sign = /^[$£€]/.exec(old!)?.[0];
+      // "800px, actually 1200" is still in pixels. "2am, sorry, 16 jan" is a date after a time, so it stays as said.
+      const size = /^\d+(%|[a-z]+)$/i.exec(old!)?.[1] ?? "";
+      const bare = /^\d+$/.test(value!);
+      if (size && bare && other) return all;
+      const kept = `${sign && /^\d/.test(value!) ? sign : ""}${value}${bare ? size : ""}`;
+      return `${kept}${same ?? other ?? unit ?? ""}`;
+    })
+    .replace(DAY_AGAIN, "$1");
+}
+
 /**
  * Spoken self-corrections, as in dictation. The new value takes the place of the old one: "the button green, no wait,
  * blue" is "the button blue". When what follows is a whole new ask the old one goes; when it cannot be lined up, every word stays.
@@ -326,7 +355,7 @@ function lastStart(text: string, marks: string): number {
 export function applyCorrections(text: string): string {
   const marker = /[,.;]?\s{0,3}\b(?:scratch that|(?:no,? )?scrap that|no wait|wait no|actually no|strike that|(?<=[,.;]\s{0,2})no,? actually(?! no\b))\b[,.;]?\s*(?:actually (?!no\b))?/i;
   let out = "";
-  let rest = text;
+  let rest = sayAgain(text);
   let corrected = 0;
   // Nobody corrects themselves this often in one message. Past that it is not speech, and is left as it is.
   for (let found = marker.exec(rest); found && corrected < 30; found = marker.exec(rest)) {

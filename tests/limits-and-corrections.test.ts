@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { applyCorrections, constraintsOf, datesIn, statedMetric } from "@/lib/agent/intake";
+import { applyCorrections, constraintsOf, datesIn, sayAgain, statedMetric } from "@/lib/agent/intake";
 import { startRun, StartInput } from "@/lib/agent/run";
 import { LocalStore } from "@/lib/store/local";
 
@@ -479,4 +479,35 @@ it("reads every pattern in linear time", () => {
     datesIn(long, new Date("2026-12-23T12:00:00Z"));
     expect(performance.now() - start, piece).toBeLessThan(1500);
   }
+});
+
+describe("a value said again at once", () => {
+  it.each([
+    ["finish the report in two days, no three days", "finish the report in three days"],
+    ["set the price to $20, no $25", "set the price to $25"],
+    ["set the price to $20, no 25", "set the price to $25"],
+    ["send it to 40 people, sorry, 50 people", "send it to 50 people"],
+    ["resize the images to 800px, actually 1200px", "resize the images to 1200px"],
+    ["resize the images to 800px, actually 1200", "resize the images to 1200px"],
+    ["keep it under 200 words, no 300 words", "keep it under 300 words"],
+    ["book a table for 4, no 6 people", "book a table for 6 people"],
+    ["use port 3000, no make that 4000", "use port 4000"],
+    ["ship it friday, sorry, monday", "ship it monday"],
+  ])("%s", (said, meant) => {
+    expect(sayAgain(said)).toBe(meant);
+  });
+
+  it.each([
+    "i want two columns, no borders",
+    "give me 5 ideas, no fluff",
+    "two columns, no 3 borders",
+    "there are two options, no three are fine, pick one",
+    "open friday, no monday",
+    "keep steps 1, 2, 3 and 4",
+    "gift cards for 10, 25 and 50 pounds, no 100s",
+    "the maintenance is on 15 jan at 2am, sorry, 16 jan at 2am",
+    "the total is 1,200, no 5 is missing",
+  ])("keeps every word of: %s", (said) => {
+    expect(sayAgain(said)).toBe(said);
+  });
 });
