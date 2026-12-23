@@ -80,7 +80,7 @@ const MALFORMED: MalformedCase[] = [
   { name: "empty functions array", expected: "`functions` must not be empty", manifest: emptyFunctions() },
   {
     name: "alias-equivalent duplicate function",
-    expected: "functions[3] duplicates claim_checkout_lock(uuid, integer)",
+    expected: "functions[4] duplicates claim_checkout_lock(uuid, integer)",
     manifest: aliasDuplicateFunction(),
   },
 ];
