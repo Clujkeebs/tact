@@ -1,5 +1,5 @@
 import { installClient, installDashboard } from "@/lib/install-client";
-import { hasRecordedEvidence } from "@/lib/agent/run";
+import { latestRunReceipt } from "@/lib/agent/run";
 import { sharingEnabled } from "@/lib/agent/commons";
 import { MEMORY_LIMITS } from "@/lib/agent/memory";
 import type { Metadata } from "next";
@@ -260,7 +260,7 @@ export default async function DashboardPage({
             baseUrl={base}
             initialKey={initialKey}
             activated={connected}
-            result={agent.runs.some(hasRecordedEvidence) ? "reported" : agent.runs[0]?.finished_at ? "incomplete" : "waiting"}
+            result={latestRunReceipt(agent.runs)}
             runs={agent.runs.length}
             rules={ruleCount}
           />

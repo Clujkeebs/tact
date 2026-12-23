@@ -163,7 +163,7 @@ test("a new account goes from connecting a client to its first run without a rel
   expect(compactOverflow.scrollWidth).toBeLessThanOrEqual(compactOverflow.innerWidth + 1);
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  await page.getByRole("link", { name: /Reported done/ }).click();
+  await page.getByRole("link", { name: "View latest receipt" }).click();
   await expect(receipt).toContainText("Client report accepted");
   await expect(receipt).toContainText("Confirm external results");
   for (const [width, height] of [[375, 812], [820, 1180], [1280, 900]]) {
@@ -182,6 +182,17 @@ test("a new account goes from connecting a client to its first run without a rel
       nodes: violation.nodes.map((node) => node.target.join(" ")),
     })),
   ).toEqual([]);
+
+  const newer = await request.post(`${ORIGIN}/mcp`, {
+    headers: { Authorization: `Bearer ${key}`, Accept: "application/json, text/event-stream" },
+    data: { jsonrpc: "2.0", id: 3, method: "tools/call",
+      params: { name: "start", arguments: { request: "Explain why ice floats in water" } } },
+  });
+  expect((await newer.json()).result.isError).toBeFalsy();
+  await page.reload();
+  await expect(page.getByText(/Waiting for finish/)).toBeVisible();
+  await page.getByRole("link", { name: "View latest receipt" }).click();
+  await expect(receipt.first()).toContainText("Execution unknown");
 });
 
 test("GitHub connection is protected and stays disabled without provider setup", async ({ page, request }) => {

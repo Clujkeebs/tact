@@ -2,6 +2,7 @@
 
 import type { InstallClient } from "@/lib/install-client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { RULE_PROMPT, type ActivationCallSummary, type ActivationSnippets } from "@/lib/activation";
@@ -59,7 +60,7 @@ export function ActivationConnected({
   detected: ActivationCallSummary | null;
   runs: number;
   initialClient?: InstallClient;
-  result?: "reported" | "incomplete" | "waiting";
+  result?: ReturnType<typeof import("@/lib/agent/run").latestRunReceipt>;
   rules: number;
   keyInfo: KeyInfo;
   plainKey: string | null;
@@ -101,26 +102,28 @@ export function ActivationConnected({
         finished task.
       </p>
 
-      {!settled || result !== "reported" ? (
-        <div className="mt-5 max-w-2xl rounded-card border border-line/50 p-4 text-sm leading-relaxed" aria-live="polite">
-          {result === "reported" ? (
-            <p>Finish recorded with agent-reported evidence. Review the result under Your agent below. Tact does not independently verify external actions.</p>
-          ) : (
-            <>
-              <p>{result === "incomplete"
-                ? "No completed result with evidence yet. Review the latest run below for what remains."
-                : "Waiting for finish. Ask your agent to finish the same run with what it checked or report the exact blocker."}</p>
-              <button
-                type="button"
-                className="btn-ghost mt-3 !min-h-10 !px-4 !py-2 text-[13px]"
-                onClick={() => router.refresh()}
-              >
-                Check finish
-              </button>
-            </>
-          )}
+      <div className="mt-5 max-w-2xl rounded-card border border-line/50 p-4 text-sm leading-relaxed" aria-live="polite">
+        <h3 className="font-heading text-lg tracking-tight">Latest task</h3>
+        <p className="mt-1">{{
+          reported: "Finish recorded with agent-reported evidence. Confirm any external result at its source.",
+          incomplete: "The agent stopped before completing this task. Review what remains before resuming.",
+          unchecked: "The agent reported completion without accepted evidence. Ask for the check and its result.",
+          abandoned: "This task was set aside. Start a new task if you want to return to it.",
+          waiting: "Waiting for finish. Ask your agent to finish the same run with what it checked or report the exact blocker.",
+          unknown: "No task receipt is available. Refresh after your agent starts a task.",
+        }[result ?? "unknown"]}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-4">
+          {runs > 0 && result && result !== "abandoned" && result !== "unknown" ? (
+            <Link prefetch={false} className="link-underline inline-flex min-h-11 items-center text-ink"
+              href={result === "reported" || result === "unchecked" ? "/dashboard?work=done#work-focus" : "/dashboard?work=unfinished#work-focus"}>
+              View latest receipt
+            </Link>
+          ) : null}
+          <button type="button" className="btn-ghost !min-h-11 !px-4 !py-2 text-sm" onClick={() => router.refresh()}>
+            {result === "waiting" || result === "unknown" ? "Check finish" : "Refresh status"}
+          </button>
         </div>
-      ) : null}
+      </div>
       {settled ? null : (
         <ol className="mt-7 grid gap-x-10 gap-y-7 lg:grid-cols-2" aria-label="What to do next">
           <li className="min-w-0">
