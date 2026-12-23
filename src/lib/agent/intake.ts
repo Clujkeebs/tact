@@ -92,7 +92,7 @@ interface RunLike {
 }
 
 const FILLER =
-  /\b(um+|uh+|erm|(?<!\b(?:look\w*|feel\w*|i|we|you|they|would|sounds?|seems?) )like|you know|i mean|basically|literally|honestly|(?<!\bno,? )actually(?! no\b)|kind of|kinda|sort of|sorta|i guess|i think|or something|or whatever|whatever|yeah|so yeah|okay so|ok so|(?<!\b(?:my|our|an|the) )okay|alright|let's try this|lets try this|let's try again|lets try again|let's do this|here we go|anyway|just|really|pretty much|you figure it out|that's basically it|what i mean)\b/g;
+  /\b(um+|uh+|erm|(?<!\b(?:look\w*|feel\w*|i|we|you|they|would|sounds?|seems?) )like|you know|i mean|basically|literally|honestly|(?<!\bno,? )actually(?! no\b)|kind of|kinda|sort of|sorta|i guess|i think|or something|or whatever(?! (?:is|are|was|were|works?|fits?|suits?|looks?|feels?|makes?|breaks?|fails?|comes|else|it|they|we|i|you|u|the|your|my)\b)|(?<=^\s*|,\s*)whatever(?=\s*(?:[,.;!?]|$))|yeah|so yeah|okay so|ok so|(?<!\b(?:my|our|an|the) )okay|alright|let's try this|lets try this|let's try again|lets try again|let's do this|here we go|anyway|just|really|pretty much|you figure it out|that's basically it|what i mean)\b/g;
 
 const words = (text: string) => text.split(/\s+/).filter(Boolean);
 const countWords = (text: string) => words(text).length;

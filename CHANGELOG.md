@@ -32,6 +32,7 @@ Your agents now share one marketing plan, can check their own work against your 
 
 ### Fixed
 
+- "Fix whatever fails" is no longer cut to "fix fails". Tact drops "whatever" only where it is filler.
 - start no longer refuses a task when an app sends ruled_out or heard_words as text instead of a list. It reads what it can and carries on.
 - start now keeps a part you rule out without saying "don't": "billing is off limits", "except main and develop", "leave the footer alone". On 60 messages we had not tuned for, it kept every ruled-out part in 42, up from 17. It still misses some wordings, so say "don't touch" for anything that matters.
 - start sends a skill or a saved number only when it is about your request. On 320 requests we had not tuned for, skills that did not belong fell from 409 to 105. It also stays quiet more often: 91 of those requests got a useful skill, down from 115, and find_skills still searches the whole library.
