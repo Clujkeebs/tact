@@ -13,7 +13,8 @@ import { SESSION_MAX_AGE_SECONDS } from "@/lib/auth/session";
 import { authMode, sessionSecret, stripeReadiness } from "@/lib/env";
 import { formatUsd } from "@/lib/format";
 import { growthOpen, INVITE } from "@/lib/growth/offer";
-import { isReferralCode, REFERRAL_COOKIE } from "@/lib/referrals";
+import { getStore } from "@/lib/store";
+import { isReferralCode, referralOwner, REFERRAL_COOKIE } from "@/lib/referrals";
 import { parseAuthorize } from "@/lib/oauth";
 import { isPlan, PLANS } from "@/lib/plans";
 import { metadataFor, PAGE_SEO } from "@/lib/seo";
@@ -148,7 +149,12 @@ export default async function LoginPage({
   // Only a password account is made by a separate choice; elsewhere the first sign-in makes it.
   const creating = mode === "password" && params.mode === "signup";
   const flow = flowFor(next);
-  const invited = growthOpen() && isReferralCode((await cookies()).get(REFERRAL_COOKIE)?.value);
+  // A referral cookie survives navigation and may belong to a different person.
+  // Only describe eligibility at signup. An account grant is shown by the dashboard.
+  const code = params.mode === "signup" && flow.kind === "dashboard" && growthOpen()
+    ? (await cookies()).get(REFERRAL_COOKIE)?.value
+    : undefined;
+  const invited = isReferralCode(code) && await referralOwner(getStore(), code).catch(() => null);
   const billingEnabled = stripeReadiness().ready;
   const steps = stepsFor(flow, mode, billingEnabled, creating);
   const freeCalls = count(PLANS.free.callsPerMonth);
@@ -200,7 +206,7 @@ export default async function LoginPage({
           </p>
           {invited ? (
             <p className={`mt-4 border-l-2 border-accent pl-4 leading-relaxed text-ink ${MEASURE}`}>
-              Your friend&apos;s gift is ready: a new account starts with {INVITE.friendDays} days of Pro.
+              Eligible new accounts may receive {INVITE.friendDays} days of Pro. Check your dashboard after signup.
             </p>
           ) : null}
           {flow.kind === "dashboard" ? null : <p className={`mt-2 text-sm leading-relaxed text-muted ${MEASURE}`}>{newAccount}</p>}
