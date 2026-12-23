@@ -1,4 +1,5 @@
 import { everydayPiece } from "./skill-domains";
+import { pageIsTheWork, settlePageKind } from "./page-work";
 import { designIntent } from "../prompts/design-directions";
 /**
  * Intake: every request is read into a contract before any work starts.
@@ -215,7 +216,8 @@ function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean
   if (modes.includes("optimize") && /\b(convert\w*|conversion|subscribe\w*|signups?)\b/.test(text)) {
     return { metric: "visit-to-signup conversion rate", assumed: "Metric: visit-to-signup conversion rate; measure it first, set up tracking if none." };
   }
-  if (modes.includes("design") || (kind === "improve" && page) || kind === "redesign") return { metric: "audit_page grade, B or better" };
+  const graded = pageIsTheWork(text, kind);
+  if (graded && (modes.includes("design") || (kind === "improve" && page) || kind === "redesign")) return { metric: "audit_page grade, B or better" };
   const guess: [RegExp, string][] = [
     [/^(?=.*\b(?:slow\w*|speed|faster|quicker|sluggish|laggy|forever|too long)\b)(?=.*\b(?:page|site|website|homepage|dashboard)\b)/, "page load time, median of 5 runs, in seconds"],
     [/\b(convert\w*|conversion|subscribe\w*|signups?|sign ups?)\b/, "visit-to-signup conversion rate"],
@@ -226,6 +228,8 @@ function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean
     [/\b(bugs?|errors?|crash\w*)\b/, "errors per day in the logs"],
   ];
   const hit = guess.find(([pattern]) => pattern.test(text));
+  // "Fix the spelling across the site": no page to grade, and no number was named.
+  if (kind === "improve" && page && !hit && !modes.includes("optimize")) return { metric: "" };
   if (modes.includes("optimize") || kind === "improve") {
     const metric = hit?.[1] ?? (!page && project ? "problems a repeatable check finds (failing tests, evals or defects), counted before and after" : "the one number the user cares most about for this project");
     return { metric, assumed: `Metric: ${metric}; no matching number saved, so measure it first.` };
@@ -235,7 +239,7 @@ function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean
     feature: "it works end to end and the tests pass",
     test: "the suite passes and covers the new case",
     docs: "every section is filled from the user's words and a reader can act on it without asking",
-    build: "audit_page grade, B or better",
+    build: graded ? "audit_page grade, B or better" : "",
     launch: hit?.[1] ?? "launch-day visits and signups",
     marketing: hit?.[1] ?? "signups from each channel",
     goal: hit?.[1] ?? "the number the user set",
@@ -1249,6 +1253,7 @@ export function intake(asSaid: string, context: IntakeContext): Contract {
     else kind = classifyGoal(core || text);
     // "Build" with no page in sight, or about a project Tact already knows, is a feature of that product, not a new landing page.
     if (!context.kind && kind === "build" && (!page || project !== "global") && !/\b(landing|website|homepage|site)\b/.test(text)) kind = "feature";
+    if (!context.kind) kind = settlePageKind(kind, core || text, project !== "global");
     // "Think of features for it: deal finding, crypto trading" on a known product is product work, whatever the features are about.
     if (!context.kind && kind === "general" && project !== "global" && FEATURE_ASK.test(core)) kind = "feature";
     if (!context.kind && (kind === "feature" || kind === "build") && everydayPiece(core || text)) kind = "general";
