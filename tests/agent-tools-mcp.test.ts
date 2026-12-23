@@ -111,6 +111,66 @@ describe("when start offers them", () => {
       for (const name of ["double_check", "digest_text", "marketing_plan"]) expect(tools, request).not.toContain(name);
     }
   });
+
+  it("stays away from ordinary requests that share a word with it", async () => {
+    const { call } = await connect((await fresh()).store);
+    for (const request of [
+      "Write a birthday message for my mum",
+      "Fix the notes page in my app, it loses the last line",
+      "Go through the logs folder and delete old files",
+      "Add a long text field to the form",
+      "The report page is slow, make it faster",
+      "Build a contracts table with a status filter",
+      "What is the capital of Peru",
+      "Are you sure the train leaves at 9?",
+      "Write unit tests for the transcript parser",
+      "Add a campaign field to the donations model",
+      "Launch the app on my iPhone simulator",
+      "Run ads.py and tell me why it fails",
+      "Fix the email campaigns table migration",
+      "Build a double-check dialog before delete",
+      "Add a 'are you sure' confirmation modal to the delete button",
+      "Summarize my day",
+      "Plan a trip to Rome for 4 days",
+      "Fix the ad blocker detection bug",
+      "How do I start ads.txt on my domain",
+      "Review the marketing campaigns API endpoint for bugs",
+      "Remove the google campaign tag from the header",
+      "Draft a reply to my landlord about the leak",
+      "Add a big notes textarea",
+      "Write a report on the French revolution",
+      "Read the docs and fix the typo",
+      "Condense the notes list styles",
+      "Build a marketing budget calculator component",
+      "Fix the marketing results chart, the axis is wrong",
+      "Explain cost per click",
+      "The user misunderstood the label, rename it",
+      "Create a D&D campaign plan",
+      "Refactor the digest email job",
+    ]) {
+      const offered = (await call("start", { request })).body.use?.tact ?? [];
+      const guided = JSON.stringify((await call("tact_guide", { about: request })).body.for_this ?? []);
+      for (const name of ["double_check", "digest_text", "marketing_plan"]) {
+        expect(offered, request).not.toContain(name);
+        expect(guided, request).not.toContain(name);
+      }
+    }
+  }, 60_000);
+
+  it("is offered when the request does call for it", async () => {
+    const { call } = await connect((await fresh()).store);
+    for (const [request, tool] of [
+      ["Summarize this 80 page contract for me", "digest_text"],
+      ["go through this transcript and pull out the action items", "digest_text"],
+      ["Here is a huge log, what went wrong", "digest_text"],
+      ["Run google ads for my bakery", "marketing_plan"],
+      ["Promote my app on reddit", "marketing_plan"],
+      ["double check your work before you reply", "double_check"],
+      ["dont make stuff up, check your facts", "double_check"],
+      ["I want more signups, set up a marketing campaign", "marketing_plan"],
+      ["help me market my app", "marketing_plan"],
+    ]) expect((await call("start", { request })).body.use.tact, request).toContain(tool);
+  }, 60_000);
 });
 
 describe("double_check", () => {
@@ -324,5 +384,43 @@ describe("the prompt optimizer", () => {
     for (const request of ["Keep v2, actually v3 for staging only.", "Rename `foo  bar` in src/a.ts, no wait, src/b.ts"]) expect(optimizePrompt(request).goal).toBe(request);
     const pasted = "Rewrite this prompt: um, NEVER use the the word sale!!!";
     expect(optimizePrompt(pasted).goal).toContain("um, NEVER use the the word sale!!!");
+  });
+
+  it.each([
+    "add a banner that says SALE ENDS TODAY in red",
+    "change the title to WELCOME HOME and the button to BUY NOW",
+    "The button should say GET STARTED FREE",
+    "The env vars are HOME, PATH and USER, print them",
+    "Print HOME and USER from the shell",
+    "Use ADD COLUMN not DROP TABLE in the migration",
+    "Fix the SELECT query with ORDER BY and LIMIT",
+    "Find why INNER JOIN on orders doubles rows, LEFT JOIN is fine",
+    "Our brand is FIRST LIGHT, write a tagline",
+    "My company is called OPEN TABLE GROUP, write a bio",
+    "The error says ACCESS DENIED FOR USER, fix it",
+    "It prints SEGMENTATION FAULT when i run it",
+    "Reply YES to STOP texts and NO to HELP texts",
+    "add DARK MODE and LIGHT MODE toggles",
+    "Count the words in: the the cat sat sat down",
+    "Fix the duplicate word in this sentence: I went to the the store",
+    "Proofread this: Um, I seen him go to the the store. LOL!!!",
+    "Translate: I mean, you know, whatever",
+    "Write a song with the chorus no no no no no and hey hey hey",
+    "What does the word basically mean and when to use it",
+    "Write dialogue where the pirate says damn it, give me the fucking map",
+    "The colour is red, actually orange in dark mode only, why?",
+    "um 5 Uhr, bitte das Meeting eintragen",
+  ])("leaves wording the user means as wording: %s", (request) => {
+    expect(optimizePrompt(request).goal).toBe(request);
+  });
+
+  it("still calms a shouted order", () => {
+    expect(optimizePrompt("NEVER deploy on Fridays, ONLY on Mondays").goal).toBe("Never deploy on Fridays, only on Mondays");
+  });
+
+  it("reads 128,000 characters with no space in them without stalling", () => {
+    const started = performance.now();
+    for (const unit of ["a", "-", "a_"]) optimizePrompt(unit.repeat(128_000 / unit.length));
+    expect(performance.now() - started).toBeLessThan(3_000);
   });
 });

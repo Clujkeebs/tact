@@ -1010,7 +1010,7 @@ describe("the approval rule", () => {
     await must(a.run({ action: "campaign", campaign: { id: "camp", status: "ready" } }));
     await must(a.run({ action: "creative", creative: { campaign: "camp", id: "c1", status: "approved", approved_text: TEXT } }));
     const wentLive = await must(a.run({ action: "creative", creative: { campaign: "camp", id: "c1", status: "live" } }));
-    expect(wentLive.message).toBe("camp/c1 is marked live, and campaign camp is now live.");
+    expect(wentLive.message).toBe("camp/c1 is marked live, and campaign camp is now marked live.");
     expect(wentLive.campaigns?.[0]).toMatchObject({ id: "camp", status: "live", creatives: { live: 1 } });
     expect(wentLive.decisions).toMatchObject([{ campaign: "camp", status: "live", action: "collect" }]);
 
@@ -1993,7 +1993,7 @@ describe("marketingBrief", () => {
 
     const brief = await marketingBrief(a.store, a.userId, "main", NOW);
     expect(brief?.line).toBe(
-      "Marketing plan main: Acme Notes: field notes for site engineers. Goal: paying accounts, target 100 by 2027-06-30. 1 live campaign: camp. $100.50 spent and 4 paying accounts so far.",
+      "Marketing plan main: Acme Notes: field notes for site engineers. Goal: paying accounts, target 100 by 2027-06-30. 1 campaign marked live: camp. Logged so far: $100.50 spent, 4 paying accounts.",
     );
     expect(brief?.line.length).toBeLessThan(300);
     expect(read.next?.length).toBeGreaterThan(0);
@@ -2008,12 +2008,12 @@ describe("marketingBrief", () => {
 
     const busy = await account();
     for (const id of ["one", "two", "three"]) await live(busy.run, id);
-    expect((await marketingBrief(busy.store, busy.userId, undefined, NOW))?.line).toContain(" 3 live campaigns: one, two and 1 more. ");
+    expect((await marketingBrief(busy.store, busy.userId, undefined, NOW))?.line).toContain(" 3 campaigns marked live: one, two and 1 more. ");
 
     const quiet = await account({ product: "A plan with nothing else" });
     const bare = await marketingBrief(quiet.store, quiet.userId, undefined, NOW);
     expect(bare).toEqual({
-      line: "Marketing plan main: A plan with nothing else. No goal saved yet. No live campaign. $0 spent and 0 paying accounts so far.",
+      line: "Marketing plan main: A plan with nothing else. No goal saved yet. No campaign marked live. Logged so far: $0 spent, 0 paying accounts.",
       next: [
         "Save the missing plan basics for project main with action save: audience, offer, goal, price, channels.",
         "Create the first campaign for project main with action campaign: channel and name.",
@@ -2044,8 +2044,8 @@ describe("marketingBrief", () => {
     expect(brief?.line.length).toBeLessThan(300);
     expect(brief?.line).toMatch(new RegExp(`^Marketing plan ${project}: Acme Notes`));
     expect(brief?.line).toContain("9999999.99 by 2027-12-31.");
-    expect(brief?.line).toContain("3 live campaigns.");
-    expect(brief?.line.endsWith("$9999999.99 spent and 999999999 paying accounts so far.")).toBe(true);
+    expect(brief?.line).toContain("3 campaigns marked live.");
+    expect(brief?.line.endsWith("Logged so far: $9999999.99 spent, 999999999 paying accounts.")).toBe(true);
     expect(brief?.next.length).toBeLessThanOrEqual(3);
   });
 

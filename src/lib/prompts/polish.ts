@@ -367,6 +367,8 @@ const NOT_NAMES = words("i a an the it this that these those no not yes ok okay 
 const DETERMINERS = words("a an the my our your their his her");
 const PREPOSITIONS = words("on in to at for with from by");
 const FOLLOWERS = words("for in on to at with and by from as of instead please when because but or so before after if unless until while");
+/** After one of these the new value holds only in some case, so the first one still stands: "red, actually orange if it is dark". */
+const PARTIAL = words("if unless until while when because but only");
 const FINITE = words("is are was were am be has have had does do did can could will would should shall may might must need needs seems looks works makes gets feels isn't aren't wasn't don't doesn't can't won't i i'm i'll we we're you you're he she it it's they they're there");
 const LIMITS = words("only never not without no none nothing cannot most least");
 const VAGUE_HEADS = words("one ones thing things same whole entire rest other others end fact way moment time first best");
@@ -494,7 +496,8 @@ function correct(out: Tok[], toks: Tok[], at: number, cue: Cue, found: Correctio
 
   // "Not on Friday, actually Monday": which half the "not" covers is not said.
   const denied = out.slice(begin).some((tok) => isNegative(tok.low));
-  if (sort && !denied && !(apology && sort === "name" && next.low) && !adds(toks, from + 1)) {
+  const partial = toks.slice(from + 1, from + 9).some((tok, k) => PARTIAL.has(tok.low) && !toks.slice(from, from + 1 + k).some(endsSentence));
+  if (sort && !denied && !partial && !(apology && sort === "name" && next.low) && !adds(toks, from + 1)) {
     const follows = closed || !!after && FOLLOWERS.has(after.low) || sort === "number" && !!after && !FINITE.has(after.low);
     const prior = out[out.length - 2];
     const listed = !!prior && out.length - 1 > begin && (prior.low === "and" || prior.low === "or" || prior.trail === "," && sortOf(prior, false) === sort);
@@ -856,6 +859,41 @@ const TWO_WAYS = words("us it who or get put post delete");
 
 const isCaps = (word: string) => word.length > 1 && word === word.toUpperCase() && /[A-Z]/.test(word);
 
+/** Words shouted for force. Any other word in capitals inside an ordinary sentence may be a button, a brand or a variable. */
+const FORCE = words("not never always must only do don't dont no now please very really every all any both cannot can't won't shouldn't mustn't stop again asap immediately exactly absolutely important critical i'm i'll i've i'd");
+
+/**
+ * Which capital words are shouting. "NEVER" and "it NEVER WORKS" are, and so is
+ * a sentence with no ordinary word in it. "The button says BUY NOW" and "set
+ * HOME and USER" name something, so the words around them keep their capitals.
+ */
+function shoutedAt(toks: Tok[], cased: Map<string, string>): boolean[] {
+  const loud = new Array<boolean>(toks.length).fill(false);
+  const caps = (k: number) => !!toks[k]?.low && isCaps(toks[k].word);
+  for (let start = 0; start < toks.length; ) {
+    let end = start + 1;
+    while (end < toks.length && !opensSentence(toks, end)) end += 1;
+    let plain = false;
+    for (let k = start; k < end && !plain; k += 1) plain = !!toks[k].low && toks[k].word.length > 1 && !caps(k);
+    for (let k = start; k < end; ) {
+      if (!caps(k)) {
+        k += 1;
+        continue;
+      }
+      let stop = k + 1;
+      while (stop < end && caps(stop) && !toks[stop - 1].trail) stop += 1;
+      const run = toks.slice(k, stop);
+      const forced = run.some((tok) => FORCE.has(tok.low.replace(/\u2019/g, "'")));
+      // "BUY NOW" and "SHOP NOW" are buttons as often as shouts: after an ordinary word, "now" alone does not decide.
+      const only = run.length > 1 && run.every((tok) => !FORCE.has(tok.low) || tok.low === "now") && plain;
+      for (let at = k; at < stop; at += 1) loud[at] = !plain || (forced && !only) || cased.has(toks[at].low);
+      k = stop;
+    }
+    start = end;
+  }
+  return loud;
+}
+
 /** A shouted word in ordinary case, or undefined when it may be an acronym. */
 function lowered(word: string, cased: Map<string, string>): string | undefined {
   const [base, ending] = word.toLowerCase().replace(/\u2019/g, "'").split("'");
@@ -896,6 +934,7 @@ function calmOnce(text: string): { text: string; changed: number } {
   const loud = toks.map((tok) => !!tok.low && isCaps(tok.word) && lowered(tok.word, cased) !== undefined);
   // "FIX IT NOW" is shouted; "the IT team" and "GET, POST" are not.
   const quiet = (k: number) => TWO_WAYS.has(toks[k].low) && (["the", "a", "an"].includes(toks[k - 1]?.low) || !(k > 0 && loud[k - 1] && !toks[k - 1].trail) && !(loud[k + 1] && !toks[k].trail));
+  const shouted = shoutedAt(toks, cased);
   let changed = 0;
   let i = 0;
   while (i < toks.length) {
@@ -926,7 +965,7 @@ function calmOnce(text: string): { text: string; changed: number } {
       const follower = toks[i + 1];
       // "POST /api/run" is a request line.
       const verb = follower && !tok.trail && (follower.kind === "path" || follower.kind === "url" || follower.word.startsWith("/"));
-      const calm = verb || quiet(i) ? undefined : lowered(tok.word, cased);
+      const calm = verb || !shouted[i] || quiet(i) ? undefined : lowered(tok.word, cased);
       if (calm !== undefined) {
         tok.word = opensSentence(toks, i) ? capital(calm) : calm;
         changed += 1;
@@ -1273,6 +1312,24 @@ export function keepsVerbatim(original: string, rewritten: string): string[] {
     if (searches > SEARCHES) return true;
     return !holds(now, /^["'].*["']$/.test(wanted) ? wanted.slice(1, -1) : wanted);
   });
+}
+
+/** Work on wording: any word of the request may be the thing being worked on. */
+const WORKS_ON_WORDING = /\b(?:words?|wording|sentences?|phrases?|paragraphs?|quotes?|quoted|typos?|duplicated?|proofread|translat\w+|spell\w*|grammar|lyrics?|chorus|songs?|poems?|haikus?|dialogues?|monologues?|repeats?|repeated|repeating|stands? for|mean by|word mean)\b/i;
+/** Places that hold wording. Capitals near one may be the exact text to show. */
+const SHOWS_WORDING = /\b(?:says?|said|saying|called|named?|names|titled?|headings?|headlines?|taglines?|slogans?|captions?|labels?|labell?ed|buttons?|banners?|toggles?|brands?|company|texts?|copy|errors?|messages?|prints?|logs?|reply|replies|env|variables?)\b/i;
+const CAPITALS = /\b[A-Z]{2,}\b/;
+/** Query words in capitals inside an ordinary sentence. */
+const SQL = /\b(?:SELECT|WHERE|JOIN|NULL|UPDATE|INSERT|ALTER|COLUMN|ORDER BY|GROUP BY|DROP TABLE|CREATE TABLE)\b/;
+const LOWER = /\b[a-z]{2,}\b/;
+
+/**
+ * Whether the request may hold wording that is itself the material: a title, a
+ * button, lyrics, a line to translate or proofread. "Fix the the in the intro"
+ * and "make the button say BUY NOW" cannot be tidied without changing the task.
+ */
+export function holdsWording(text: string): boolean {
+  return WORKS_ON_WORDING.test(text) || (LOWER.test(text) && CAPITALS.test(text) && (SHOWS_WORDING.test(text) || SQL.test(text)));
 }
 
 export interface PolishedPrompt {

@@ -1,5 +1,5 @@
 import { dictatedGoal, dictatedPrompt, isJobList, readSpoken, repairSpeech, spokenGoal, spokenPrompt, type Dictation } from "../agent/dictation";
-import { keepsVerbatim, polishPrompt } from "./polish";
+import { holdsWording, keepsVerbatim, polishPrompt } from "./polish";
 import { designIntent, DESIGN_COMPARE, DESIGN_RESEARCH, DESIGN_STOP, SOURCE_RULE, sourceBrief, sourcesFor, usesDesignReferences } from "./design-directions";
 /** Stateless and browser safe. Never send the text in the playground to an API. */
 export function wantsDraft(text: string) {
@@ -41,9 +41,9 @@ const repairs: Record<string, string> = {
 };
 
 export function cleanRequest(text: string) {
-  const literal = /(```[\s\S]*?(?:```|$)|`[^`\n]*`|"[^"\n]*"|“[^”\n]*”|\B'[^'\n]+'|https?:\/\/\S+|[\w./-]+[./][\w./-]+)/gi;
+  const literal = /(```[\s\S]*?(?:```|$)|`[^`\n]*`|"[^"\n]*"|“[^”\n]*”|\B'[^'\n]+'|https?:\/\/\S+|(?<![\w./-])[\w./-]+[./][\w./-]+)/gi;
   return text.trim()
-    .replace(/^(?:(?:um+|uh+|okay|hey)[,\s]+)+(?=\w)/i, "")
+    .replace(/^(?:(?:um+(?!\s+\d)|uh+|okay|hey)[,\s]+)+(?=\w)/i, "")
     .replace(/^quick question[,.:!\s]+(?=(?:what|when|where|why|which|how|should|can|do|is|are)\b)/i, "")
     .split(literal).map((part, i) => i % 2 ? part : cleanSpeech(part)).join("");
 }
@@ -151,7 +151,8 @@ export function optimizePrompt(request: string, detail: "auto" | "brief" | "revi
   // An ordinary request loses its filler, shouting and withdrawn words. The two paths above already drop the talk
   // around each ask, and a prompt, a design brief and a mission command stay exactly as they were written.
   // When polishing would drop a name, version, number, path or quote, even one the user seems to take back, the request stays as said.
-  const tidied = verbatim || cleaned.startsWith("/") ? cleaned : polishPrompt(cleaned).text.trim();
+  // Wording that is itself the material (a title, a button, lyrics, a line to proofread) is never tidied.
+  const tidied = verbatim || cleaned.startsWith("/") || holdsWording(cleaned) ? cleaned : polishPrompt(cleaned).text.trim();
   const polished = tidied && !keepsVerbatim(cleaned, tidied).length ? tidied : cleaned;
   const goal = improvementGoal(polished, project) ?? polished;
   const [approach, defaultCheck] = profiles[kind];

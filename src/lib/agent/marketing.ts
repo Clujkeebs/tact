@@ -1649,7 +1649,7 @@ function saveCreative(project: MarketingProject, input: CreativeArgs, at: string
       if (campaign.status !== "live") {
         campaign.status = "live";
         campaign.live_at = at;
-        message = `${name} is marked live, and campaign ${campaign.id} is now live.`;
+        message = `${name} is marked live, and campaign ${campaign.id} is now marked live.`;
       }
       break;
     case "paused":
@@ -2000,8 +2000,8 @@ export async function marketingBrief(store: Store, userId: string, project?: str
   const live = found.campaigns.filter((campaign) => campaign.status === "live").map((campaign) => campaign.id);
   const head = `Marketing plan ${found.project}: `;
   const goal = found.plan.goal ? `Goal: ${goalText(found.plan.goal, 40)}.` : "No goal saved yet.";
-  const count = live.length > 0 ? plural(live.length, "live campaign") : "No live campaign";
-  const tail = (running: string): string => `. ${goal} ${running}. ${usd(numbers.totals.spend)} spent and ${plural(numbers.totals.paid, "paying account")} so far.`;
+  const count = live.length > 0 ? `${plural(live.length, "campaign")} marked live` : "No campaign marked live";
+  const tail = (running: string): string => `. ${goal} ${running}. Logged so far: ${usd(numbers.totals.spend)} spent, ${plural(numbers.totals.paid, "paying account")}.`;
   // The numbers are never the part that is cut: the campaign names go first, then the product line gives way.
   const named = tail(live.length > 0 ? `${count}: ${listed(live, 2)}` : count);
   const end = head.length + named.length + 40 <= L.brief.line ? named : tail(count);

@@ -57,7 +57,7 @@ import { SPOKEN_MAX_CHARS, dictatedPrompt, leftOutOfPrompt, repairSpeech, spoken
 import { followUp, hearOwner, maybeView, missionNeed, quietAsks, type MaybeAnswered, type Heard, type OwnerAnswer, type Remind } from "./owner-sync";
 import { asksOfRun, openAsks, openView, readAsks, recordAsks, settleAsks, startView, unaccounted, type AsksView } from "./asks";
 import { PROOF_HOW, proofProblem } from "./proof";
-import { fitsFor } from "./guide";
+import { fitsFor, namesCampaignCode } from "./guide";
 import type { SkillStats } from "./skills";
 import { domainFits, domainLeads, domainStarters } from "./skill-domains";
 import { getAnySkill, listUserSkills, recordUserSkillOutcome, saveSkill, searchAllSkills, type AnySkill, type RankedAnySkill } from "./user-skills";
@@ -1897,7 +1897,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       more_skills: found.slice(inFullCount, inFullCount + 4).map((skill) => ({ id: skill.id, title: skill.title })),
       your_skills: route.your_skills,
       yours: route.yours,
-      tact: [...new Set([...(answering ? [] : reviewCampaign ? ["marketing_plan"] : tactTools(kind)), ...fits.tools])].slice(0, 9),
+      tact: [...new Set([...(answering ? [] : (reviewCampaign ? ["marketing_plan"] : tactTools(kind)).filter((tool) => tool !== "marketing_plan" || !namesCampaignCode(request))), ...fits.tools])].slice(0, 9),
       // One line per need the user's own words named: say it once when it helps, then keep working.
       ...(fits.offer.length > 0 ? { offer: fits.offer } : {}),
       missing: route.missing.map((gap) => ({

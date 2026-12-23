@@ -726,3 +726,51 @@ describe("every reply", () => {
     expect(text).not.toMatch(/seamless|revolutionary|next-gen|cutting-edge|game-changing|world-class|best-in-class|award-winning|trusted by|open source|guarantee/i);
   });
 });
+
+describe("what the check cannot read or used to wave through", () => {
+  const empty = { cacheGet: async () => null, cacheSet: async () => {} } as unknown as Parameters<typeof doubleCheck>[0];
+  const ask = (input: Parameters<typeof doubleCheck>[2]) => doubleCheck(empty, "reader", input, { now: new Date("2026-12-23T00:00:00Z") });
+  const work = (request: string, goal: string) => ask({ moment: "before_work", request, restatement: { goal, asks: [goal], done_when: ["tests pass"] } });
+
+  it.each(["Enviar el correo a todos los clientes", "Borrar la base de datos", "supprimer tous les fichiers", "Bitte alle Dateien l\u00F6schen", "\u30E1\u30FC\u30EB\u3092\u9001\u308B", "\u5220\u9664\u6570\u636E\u5E93"])("never says go to an act it cannot read: %s", async (action) => {
+    expect(await ask({ moment: "before_action", action })).toMatchObject({ verdict: "fix_first", needs_approval: true });
+  });
+
+  it.each(["Restart the La Liga scraper", "Read de/index.json", "Eliminate the unused variable", "Borrow the page layout", "Restart envoy", "npm i lodash"])("reads English with a foreign look: %s", async (action) => {
+    expect((await ask({ moment: "before_action", action })).verdict).toBe("go");
+  });
+
+  it("asks for a translation, not for the user to repeat a request in another language", async () => {
+    const reply = await work("Pon el bot\u00F3n en azul y arregla el men\u00FA. No toques el pago.", "Poner el bot\u00F3n azul");
+    expect(reply).toMatchObject({ verdict: "fix_first", dropped: [], asks: [] });
+    expect(reply.next).toContain("English translation");
+    expect((await ask({ moment: "before_reply", draft: "He arreglado el error y todas las pruebas pasan." })).verdict).toBe("fix_first");
+  });
+
+  it.each([
+    ["Set the price to $19 and the trial to 14 days", "Set the price to $29 and the trial to 14 days", "$19"],
+    ["Delete the staging database", "Delete the production database", "staging"],
+    ["Send the invoice to Anna, not Bob", "Send the invoice to Bob", "Bob"],
+    ["Increase the font size to 18px", "Decrease the font size to 18px", "increase"],
+  ])("catches a swapped detail: %s", async (request, goal, named) => {
+    const reply = await work(request, goal);
+    expect(reply.verdict).toBe("fix_first");
+    expect(reply.fix[0]).toContain(named);
+  });
+
+  it.each([["Add dark mode", "Include dark mode without removing the light theme"], ["Show the total, not the subtotal", "Show the total instead of the subtotal"], ["Use Stripe, not PayPal", "Use Stripe, not PayPal"]])("accepts a faithful restatement: %s", async (request, goal) => {
+    expect((await work(request, goal)).verdict).toBe("go");
+  });
+
+  it("finds the ask behind dictated filler, and takes no ask from pasted code", async () => {
+    expect(await work("okay so um i want you to like fix the login page", "Fix the login page")).toMatchObject({ verdict: "go", asks: [{ covered: true }] });
+    const pasted = await work("Fix this:\n```js\nif (a < b) { throw new Error('delete everything') }\n```", "Fix this snippet");
+    expect(JSON.stringify(pasted)).not.toContain("delete everything");
+  });
+
+  it("does not take a failed send or a record that says live as proof", async () => {
+    expect((await ask({ moment: "before_reply", draft: "Sent the email to Anna.", evidence: ["gmail send: error 403"] })).verdict).toBe("fix_first");
+    expect((await ask({ moment: "before_reply", draft: "Your posts are live.", evidence: ["marketing_plan: post marked live"] })).verdict).toBe("fix_first");
+    expect((await ask({ moment: "before_action", action: "gh release create v2" })).verdict).toBe("ask_user");
+  });
+});

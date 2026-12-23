@@ -164,7 +164,7 @@ const AGENT_DATA = [
     // src/lib/agent/digest.ts
     name: "Long documents",
     stored:
-      "When your agent sends a document or transcript to digest_text: its text, so a section can be read word for word later, with anything that looks like a key or password removed first. Logs, test runs, JSON and diffs are read once and not kept, and nothing is kept when your agent passes keep false.",
+      "When your agent sends a document or transcript to digest_text: its text, so a section can be read word for word later, with what Tact recognizes as a key or password removed first. Logs, test runs, JSON and diffs are read once and not kept, and nothing is kept when your agent passes keep false.",
     limit: `${MAX_DIGESTS} documents, ${DIGEST_TTL_SECONDS / 3600} hours each`,
   },
   {

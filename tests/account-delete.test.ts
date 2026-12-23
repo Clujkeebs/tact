@@ -1,10 +1,11 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { readAsks } from "../src/lib/agent/asks";
 import { addOwnerActions, openOwnerActions } from "../src/lib/agent/owner-actions";
 import { digestText } from "../src/lib/agent/digest";
+import { withAccountLock } from "../src/lib/agent/lock";
 import { marketingBrief, marketingPlan } from "../src/lib/agent/marketing";
 import { listCheckpoints, saveCheckpoint } from "../src/lib/agent/context";
 import { readInventory, syncSetup } from "../src/lib/agent/inventory";
@@ -445,6 +446,30 @@ describe("account deletion route: what the agent manager kept", () => {
     expect(await reopened.getUserById(staying.id)).toEqual(staying);
     expect(await listUserSkills(reopened, staying.id)).toHaveLength(1);
     expect(await listUserSkills(reopened, leaving.id)).toHaveLength(1);
+  });
+
+  it("clears a document and a plan written by a call that was still waiting its turn", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "tact-late-write-"));
+    dirs.push(dir);
+    const store = new LocalStore(dir);
+    const leaving = await store.upsertUser({ email: "leaving@tact.test" });
+    const now = new Date();
+    const remove = store.deleteAccount.bind(store);
+    let late: Promise<unknown> = Promise.resolve();
+    store.deleteAccount = async (userId) => {
+      // Passed its key check before the deletion, queued behind the first clearing.
+      late = withAccountLock(userId, async () => {
+        await digestText(store, userId, { text: "The zebracorn memo. ".repeat(400) }, { now });
+        await marketingPlan(store, userId, { action: "save", plan: { product: "zebracorn feed" } }, now);
+      });
+      return remove(userId);
+    };
+    mocks.getSessionUser.mockResolvedValue(leaving);
+    mocks.getStore.mockReturnValue(store);
+    expect((await POST(request({ confirm_email: leaving.email }))).status).toBe(200);
+    await late;
+    expect(await marketingBrief(store, leaving.id, undefined, now)).toBeNull();
+    for (const file of await readdir(dir)) expect(await readFile(path.join(dir, file), "utf8"), file).not.toContain("zebracorn");
   });
 
   it("still deletes the account when the cleanup cannot reach the store", async () => {

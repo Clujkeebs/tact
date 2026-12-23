@@ -211,6 +211,12 @@ export async function POST(request: Request) {
       logSuppressed("Connected app cleanup", error);
     }
     const result = await store.deleteAccount(user.id);
+    // A call that was already past its key check when the clearing ran can have written behind it. It queued before
+    // this, and the keys are gone now, so nothing can write after this second pass.
+    await withAccountLock(user.id, async () => {
+      await clearDigests(store, user.id);
+      await clearMarketing(store, user.id);
+    }).catch((error) => logSuppressed("Late write cleanup", error));
     await clearSessionCookie();
 
     const receipt = {

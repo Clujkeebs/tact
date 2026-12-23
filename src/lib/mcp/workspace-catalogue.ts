@@ -162,13 +162,13 @@ export const WORKSPACE_TOOL_CATALOGUE = [
     name: "double_check",
     title: "Check your own work before it costs the user",
     description:
-      "Catch your own mistakes at three moments. before_work: pass the user's exact words as request and your reading as restatement (goal, asks, limits), and see which asks, numbers or limits you dropped or invented. before_action: pass action, one sentence on what you are about to send, publish, buy, deploy or delete, and see which of the user's rules apply and whether you need their yes first. before_reply: pass the draft, the evidence and asks_done, and see every claim with no check behind it. Returns a verdict (go, fix_first or ask_user) and what to fix. It compares text, so go is not proof that the work is right. Nothing you pass is stored. Free.",
+      "Catch your own mistakes at three moments. before_work: pass the user's exact words as request and your reading as restatement (goal, asks, limits), and see which asks, numbers or limits you dropped or invented. before_action: pass action, one sentence on what you are about to send, publish, buy, deploy or delete, and see which of the user's rules apply and whether you need their yes first. before_reply: pass the draft, the evidence and asks_done, and see the claims with no check behind them. Returns a verdict (go, fix_first or ask_user) and what to fix. It compares English text, so go is not proof that the work is right. Nothing you pass is stored. Free.",
   },
   {
     name: "digest_text",
     title: "Make a long paste small and read it by section",
     description:
-      "For a long document, transcript, thread, log, test run, JSON or diff, up to 400,000 characters. A document or transcript comes back as an outline with its asks, requirements, numbers, dates, decisions and open questions, each with its section. A log or test run comes back as its errors, repeats counted and the pass or fail counts, JSON as its shape, a diff as its files and the hunks that matter. Documents and transcripts are kept privately for 24 hours, 8 at most: pass doc_id with section to read one word for word or with find to search. keep false stores nothing. Anything that looks like a key or password is removed first. Free.",
+      "For a long document, transcript, thread, log, test run, JSON or diff, up to 400,000 characters. A document or transcript comes back as an outline with its asks, requirements, numbers, dates, decisions and open questions, each with its section. A log or test run comes back as its errors, repeats counted and the pass or fail counts, JSON as its shape, a diff as its files and the hunks that matter. Documents and transcripts are kept privately for 24 hours, 8 at most: pass doc_id with section to read one word for word or with find to search. keep false stores nothing. What Tact recognizes as a key or password is removed first; it can miss one, so take secrets out yourself. Free.",
   },
   {
     name: MARKETING_TOOL_NAME,

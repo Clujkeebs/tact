@@ -337,6 +337,38 @@ function withoutTakenBack(sentences: string[]): string[] {
   return kept;
 }
 
+// ---------------------------------------------------------------- other languages
+
+const LATIN_ELSEWHERE = wordSet("el la los las una unos del al que por para con sin pero esta este todos todas como y le les des du une et est pas pour avec sur dans tous toutes vous nous je tu il ce cette mes der das den dem ein eine einen und ist nicht mit f\u00FCr auf von zu im bitte alle alles o os um uma e do da dos das n\u00E3o com lo gli di che per non sono tutti tutte ho het een niet voor naar en van alla och att inte till wszystkie nie na jest i\u00E7in ve bir");
+/** Words that are English too say nothing about which language this is. */
+const ENGLISH_TOO = wordSet("do on in to i a an as no den im per en e o um al die dos na com van ho");
+/** Orders that send, delete, pay or publish, in the languages an agent is most often asked to work in. */
+const ACTS_ELSEWHERE = /^(?:env(?:iar|i[ae]|\u00EDa|\u00EDe|\u00EDen|iarl\p{L}+)|borr(?:ar|a|e|en|arl\p{L}+)|elimin(?:ar|a|e|en|are|er|arl\p{L}+)|public(?:ar|a|o|arl\p{L}+)|publi(?:que|er|ez)|pagu?(?:ar|a|ue|are)|compr(?:ar|a|e)|supprim(?:er|e|ez)|envo(?:yer|yez|ie)|payer|acheter|l\u00F6sch\p{L}*|sende|senden|schick(?:en|e|t)|bezahl(?:en|e|t)|ver\u00F6ffentlich\p{L}*|kaufen|kaufe|apagar|apague|excluir|exclua|invi(?:are|a)|cancell(?:are|a)|pubblic(?:are|a)|verwijder(?:en|t)?|verstuur(?:en|t)?|betaal|betalen|usu\u0144|usun\u0105\u0107|wy\u015Blij)$/iu;
+
+/**
+ * Whether a text is written in another language. Every check here reads English
+ * words, so on such a text a clean result would only mean that nothing was read.
+ */
+function notEnglish(text: string): boolean {
+  let latin = 0;
+  let other = 0;
+  for (const [letters] of text.matchAll(/\p{L}+/gu)) {
+    const own = letters.replace(/[^\p{Script=Latin}]/gu, "").length;
+    latin += own;
+    // One character of Chinese or Japanese carries about as much as three letters.
+    other += (letters.length - own) * (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(letters) ? 3 : 1);
+  }
+  if (other > latin) return true;
+  let foreign = 0;
+  let english = 0;
+  for (const word of lowerPlain(text).split(/[^\p{L}']+/u)) {
+    if (ACTS_ELSEWHERE.test(word)) foreign += 2;
+    else if (LATIN_ELSEWHERE.has(word) && !ENGLISH_TOO.has(word)) foreign += 1;
+    else if ((FUNCTION_WORDS.has(word) || VERBS.has(word)) && !LATIN_ELSEWHERE.has(word)) english += 1;
+  }
+  return foreign >= 2 && foreign > english;
+}
+
 // ---------------------------------------------------------------- reading a request
 
 const LEAD_IN = /^(?:(?:okay|ok|so|and|now|plus|also|then|well|first|second|third|next|finally|lastly|please|hey|hi|hello|yes|yeah|oh|but|btw|additionally|afterwards|just)[,:\s]+)+/i;
@@ -536,6 +568,16 @@ interface Reading {
  * same asks. Anything else is read clause by clause.
  */
 function readRequest(request: string): Reading {
+  // Pasted code is what the request is about. Its lines are not asks.
+  const prose = request.replace(/```[^`]*(?:```|$)/g, " ");
+  const reading = readWords(LETTER.test(prose) ? prose : request);
+  if (reading.asks.length > 0) return reading;
+  // "I want you to, um, like fix the login": the filler hid the order.
+  const said = request.replace(/\b(?:um+|uh+|erm+)\b[,\s]*/gi, "").replace(/\b(to|and|then|please)\s+(?:(?:like|maybe|just|also|kinda|sort of|kind of|basically),?\s+)+/gi, "$1 ");
+  return said === request ? reading : readWords(said);
+}
+
+function readWords(request: string): Reading {
   const sentences = withoutTakenBack(sentencesOf(request));
   const items = listItemsOf(request);
   // One line that starts with a dash can be a signature. Two or more are a list.
@@ -703,6 +745,8 @@ function namesIn(sentences: string[]): string[] {
 
 type Restatement = NonNullable<Input["restatement"]>;
 
+const NOT_READ = "This text is not in English, and the check reads English only, so it was not checked.";
+
 const RESTRICTS = /\b(?:not|no|never|without|only|except|unchanged|untouched|avoid|keep|leave|don't|do not|cannot|can't|zero|at most|no more than|max|maximum|until|unless)\b/i;
 const VAGUE = /\b(?:improv\p{L}*|better|optimi[sz]\p{L}*|clean(?:ed|ing)?[- ]?up|cleaner|robust\p{L}*|modern\p{L}*|user[- ]friendly|intuitive|polish\p{L}*|enhanc\p{L}*|streamlin\p{L}*|as needed|as necessary|as appropriate|where appropriate|where possible|if possible|etc|and so on|and more|various|properly|appropriate(?:ly)?|nicer|nice|good|great|faster|quicker|easier|simpler|smoother|scalable|flexible|efficient(?:ly)?|high[- ]quality|production[- ]ready|best practices?|refin\p{L}*|revamp\p{L}*|tweak\p{L}*|tid(?:y|ied|ying))\b/iu;
 const MEASURABLE = /\d|\b(?:pass(?:es|ed|ing)?|returns?|shows?|loads?|renders?|exists?|grade|score|no errors?|zero|at least|at most|under|within|fewer than|less than|more than|equals?|matches|screenshot|every|each|all)\b/i;
@@ -749,9 +793,36 @@ function covers(ask: Set<string>, restated: Set<string>[], weights: Map<string, 
   });
 }
 
-const OPPOSITES = [["add", "remove"], ["add", "delete"], ["enable", "disable"], ["show", "hide"], ["increase", "decrease"], ["bigger", "smaller"], ["larger", "smaller"], ["longer", "shorter"], ["keep", "remove"], ["keep", "delete"], ["include", "exclude"]].map(
-  (pair) => pair.map(stem) as [string, string],
-);
+const OPPOSED = [["add", "remove"], ["add", "delete"], ["enable", "disable"], ["show", "hide"], ["increase", "decrease"], ["bigger", "smaller"], ["larger", "smaller"], ["longer", "shorter"], ["keep", "remove"], ["keep", "delete"], ["include", "exclude"]];
+const OPPOSITES = OPPOSED.map((pair) => pair.map(stem) as [string, string]);
+/** Pairs where the restatement holding the other one, and the request never naming it, is a swap and not a summary. */
+const SWAPS = [...OPPOSED, ...[["staging", "production"], ["preview", "production"], ["development", "production"], ["left", "right"], ["top", "bottom"], ["public", "private"], ["buy", "sell"], ["encrypt", "decrypt"], ["import", "export"], ["upload", "download"]]];
+
+/** What the restatement changed while keeping the rest of the ask: "delete staging" read as "delete production", $19 as $29, Anna as Bob. */
+function swappedIn(request: string, restated: string[], droppedNumbers: string[]): string[] {
+  const all = (text: string) => new Set(lowerPlain(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(stem));
+  const asked = all(request);
+  // "Without removing the header" restricts; it does not ask for the opposite.
+  const said = all(restated.filter((entry) => !RESTRICTS.test(straight(entry)) || /^keep\b/i.test(entry)).join("\n"));
+  const found: string[] = [];
+  for (const pair of SWAPS) {
+    for (const [mine, theirs] of [pair, [pair[1], pair[0]]]) {
+      if (asked.has(stem(mine)) && !asked.has(stem(theirs)) && said.has(stem(theirs)) && !said.has(stem(mine))) found.push(`The request says ${mine} and your restatement says ${theirs}.`);
+    }
+  }
+  if (droppedNumbers.length > 0) {
+    const known = numberKeeper(request);
+    const wrong = [...numbersIn(restated.join("\n"))].filter(([value]) => !known(value)).map(([, written]) => written);
+    if (wrong.length > 0) found.push(`The request says ${droppedNumbers[0]} and your restatement says ${wrong[0]}.`);
+  }
+  // "to Anna, not Bob": Bob in the restatement, without the "not", is the person the user ruled out.
+  for (const [, name] of straight(request).matchAll(/\b(?:not|instead of|rather than)\s+(?:to\s+)?([A-Z][a-z]{1,30})\b/g)) {
+    const line = restated.find((entry) => new RegExp(`\\b${name}\\b`).test(entry) && !RESTRICTS.test(straight(entry)) && !/\b(?:instead of|rather than)\b/i.test(entry));
+    if (line) found.push(`The request rules out ${name} and your restatement has ${name}.`);
+  }
+  return [...new Set(found)];
+}
+
 const sameWords = (a: Set<string>, b: Set<string>) => a.size === b.size && shared(a, b) === a.size;
 const withoutWord = (words: Set<string>, word: string) => new Set([...words].filter((other) => other !== word));
 const CONDITIONAL = /\b(?:unless|until|except|if|when|while|without|before|after)\b/i;
@@ -872,15 +943,20 @@ function beforeWork(request: string, restatement: Restatement): BeforeWorkReply 
   const contradictions = contradictionsIn(reading.asks, reading.limits).map((pair) => ({ a: clip(pair.a, 140), b: clip(pair.b, 140) }));
 
   const limitDropped = dropped.some((entry) => entry.kind === "limit");
-  const verdict: DoubleCheckVerdict = allAsks.length === 0 || contradictions.length > 0 ? "ask_user" : droppedAsks.length > 0 || limitDropped ? "fix_first" : "go";
+  const swapped = swappedIn(request, restated, dropped.filter((entry) => entry.kind === "number").map((entry) => entry.text));
+  // Nothing could be read, and the user did say what they want: the agent translates, the user is not asked again.
+  const unread = notEnglish(request);
+  const verdict: DoubleCheckVerdict = unread ? "fix_first" : allAsks.length === 0 || contradictions.length > 0 ? "ask_user" : droppedAsks.length > 0 || limitDropped || swapped.length > 0 ? "fix_first" : "go";
 
   const fix: string[] = [];
   const droppedLimits = dropped.filter((entry) => entry.kind === "limit");
   const droppedDetails = dropped.filter((entry) => entry.kind !== "ask" && entry.kind !== "limit");
   // With no ask there is nothing to restate yet, so the one thing to do is ask.
-  if (allAsks.length === 0) fix.push("No ask was found in the request. Ask the user what they want done instead of guessing a task.");
+  if (unread) fix.push(NOT_READ);
+  else if (allAsks.length === 0) fix.push("No ask was found in the request. Ask the user what they want done instead of guessing a task.");
   else {
     if (contradictions.length > 0) fix.push(`Two parts of the request pull against each other: "${contradictions[0].a}" and "${contradictions[0].b}". Ask the user which one they want before you plan.`);
+    if (swapped.length > 0) fix.push(clip(`${swapped.join(" ")} Use what the user said.`, 400));
     if (droppedAsks.length > 2) fix.push(`Add the ${droppedAsks.length} dropped asks (${droppedAsks.map((ask) => ask.n).join(", ")}) to your asks in the user's words. Each should come back covered: true.`);
     else for (const ask of droppedAsks) fix.push(`Add ask ${ask.n} to your asks in the user's words: "${ask.text}". It should come back covered: true.`);
     if (droppedLimits.length > 2) fix.push(`Carry the ${droppedLimits.length} dropped limits in limits or out_of_scope. Each is listed in dropped.`);
@@ -892,8 +968,9 @@ function beforeWork(request: string, restatement: Restatement): BeforeWorkReply 
     else if (vague.length > 0) fix.push("Give each vague line a measurable done_when line: say what will be true and how you will check it.");
   }
 
-  const next =
-    allAsks.length === 0
+  const next = unread
+    ? "Call double_check with before_work again with an English translation of the user's words as request, every number, name and limit kept, and your restatement in English. Do not ask the user to repeat it."
+    : allAsks.length === 0
       ? 'Ask the user one question: "What do you want done?" Wait for the answer, restate it, then call double_check with before_work again.'
       : contradictions.length > 0
         ? `Ask the user which they want: "${contradictions[0].a}" or "${contradictions[0].b}". Do not pick one yourself. Then restate and call double_check with before_work again.`
@@ -901,7 +978,8 @@ function beforeWork(request: string, restatement: Restatement): BeforeWorkReply 
           ? "Rewrite the restatement with these fixes, then call double_check with before_work again. Start the work only when the verdict is go."
           : `Start the work.${fix.length > 0 ? " The fixes above are advice, not blockers." : ""} Keep this ask list: before you reply, call double_check with moment before_reply and pass asks_done, one entry per ask with its proof.`;
 
-  if (reading.unread > 0) more.asks = reading.unread;
+  if (unread) for (const list of [allAsks, dropped, invented, vague, contradictions]) list.length = 0;
+  else if (reading.unread > 0) more.asks = reading.unread;
   const asks = cap(allAsks, ASKS_MAX, "asks", more);
   const droppedShown = cap(dropped, 12, "dropped", more);
   const inventedShown = cap(invented, 5, "invented", more);
@@ -1049,7 +1127,7 @@ const RISKS: Risk[] = [
       new RegExp(String.raw`${VERB_SLOT}post\s+(?!request|processing|install|merge|deploy|mortem|hook|body|data|payload|route|endpoint|handler|method)|\bposting\b|\btweet(?:s|ing)?\b|\bcomment(?:s|ing)? on\b`, "iu"),
     ),
   },
-  { id: "publish", family: "outbound", says: "publishes something", irreversible: true, test: matches(new RegExp(String.raw`${riskyAct("publish(?:es|ing)?")}|\bsubmit\p{L}*\b[^.;\n]{0,60}\b(?:app|play) store\b|\blaunch(?:es|ing)? (?:the |a |our |my )?(?:\p{L}+ )?(?:campaign|ads?|site|website)\b|\bmak(?:e|es|ing) [^.;\n]{0,60}\bpublic\b(?! (?:api|class|key|method|function|property|page|route|url)\b)`, "iu")) },
+  { id: "publish", family: "outbound", says: "publishes something", irreversible: true, test: matches(new RegExp(String.raw`${riskyAct("publish(?:es|ing)?")}|\bsubmit\p{L}*\b[^.;\n]{0,60}\b(?:app|play) store\b|\bgh release create\b|\blaunch(?:es|ing)? (?:the |a |our |my )?(?:\p{L}+ )?(?:campaign|ads?|site|website)\b|\bmak(?:e|es|ing) [^.;\n]{0,60}\bpublic\b(?! (?:api|class|key|method|function|property|page|route|url)\b)`, "iu")) },
   {
     id: "deploy",
     family: "release",
@@ -1358,7 +1436,9 @@ function beforeAction(action: string, memories: Memory[], now: Date): BeforeActi
   const missed = grants.filter((grant) => grant.entry.covers.some((risk) => uncovered.includes(risk)));
   const lapsed = missed.find((grant) => grant.ended);
   const capped = missed.find((grant) => !grant.ended && grant.over);
-  const needsApproval = uncovered.length > 0 || askFirst.length > 0;
+  // An act this cannot read may be any of them, so it is never waved through.
+  const unread = risks.length === 0 && notEnglish(text);
+  const needsApproval = uncovered.length > 0 || askFirst.length > 0 || unread;
   const irreversible = risks.some((risk) => risk.irreversible) || IRREVERSIBLE.test(text);
 
   const weight = (entry: Read) =>
@@ -1376,6 +1456,7 @@ function beforeAction(action: string, memories: Memory[], now: Date): BeforeActi
   const says = (list: Risk[]) => list.map((risk) => risk.says).join(" and ");
 
   const reasons: string[] = [];
+  if (unread) reasons.push(NOT_READ);
   if (uncovered.length > 0) reasons.push(`This action ${says(uncovered)}, and no saved permission covers it.`);
   if (askFirst.length > 0) reasons.push(`Saved rule ${quoteRule(askFirst[0].memory)} says to ask first.`);
   if (lapsed) reasons.push(`Saved permission ${lapsed.entry.memory.id} matched, but it ended on ${lapsed.ended}.`);
@@ -1388,8 +1469,9 @@ function beforeAction(action: string, memories: Memory[], now: Date): BeforeActi
     ...(families.length > 0 ? families.flatMap((family) => QUESTIONS[family]) : irreversible ? QUESTIONS.destroy : QUESTIONS.change),
   ];
 
-  const verdict: DoubleCheckVerdict = forbidding.length > 0 ? "fix_first" : needsApproval ? "ask_user" : "go";
+  const verdict: DoubleCheckVerdict = forbidding.length > 0 || unread ? "fix_first" : needsApproval ? "ask_user" : "go";
   const fix: string[] = [];
+  if (unread) fix.push(`${NOT_READ} Say the same action in one English sentence and check again.`);
   for (const entry of forbidding.slice(0, 2)) fix.push(`Do not do this as written. It breaks saved rule ${quoteRule(entry.memory)}. Change the action so the rule holds, then check again.`);
   for (const entry of askFirst.slice(0, 2)) fix.push(`Ask the user before this. Saved rule ${quoteRule(entry.memory)} says so.`);
   if (uncovered.length > 0) fix.push(`Get a yes from the user for exactly this action before you run it: it ${says(uncovered)}.`);
@@ -1397,7 +1479,9 @@ function beforeAction(action: string, memories: Memory[], now: Date): BeforeActi
   if (irreversible) fix.push("Name the undo step before you act, or say plainly that there is none.");
 
   const next =
-    verdict === "fix_first"
+    unread && forbidding.length === 0
+      ? "Do not act yet. Call double_check with before_action again and the action in one English sentence that names the target."
+      : verdict === "fix_first"
       ? "Change the action so it no longer breaks the saved rule, then call double_check with before_action again. If the user asked for exactly this in the current task, ask them to confirm the exception first."
       : verdict === "ask_user"
         ? `Stop and ask the user. Tell them the exact action: "${clip(dropTrailing(action, END_MARKS), 200)}". Tell them why you ask: ${clip(reasons[0], 240)} Act only on a clear yes in this conversation.`
@@ -1425,7 +1509,7 @@ function beforeAction(action: string, memories: Memory[], now: Date): BeforeActi
 
 /** An honest "not verified: reason" is what a claim without a check should become, so it is never flagged. */
 const HONEST = /\b(?:not (?:yet )?(?:verified|tested|checked|run|confirmed)|unverified|untested|unconfirmed|(?:could not|couldn't|did not|didn't|cannot|can't|was unable to|unable to) (?:verify|test|check|run|confirm|reproduce))\b/i;
-const SUCCESS = /(?<![-\p{L}])(?:fixed(?![- ](?:width|height|position|header|footer|size|price|length|point|layout|cost|rate|sidebar|nav|navbar|column|set|list|number|amount|window|interval|order|value|seed)\b)|resolved|solved|verified|validated|deployed|shipped|released|published|(?:is|are|it's|went|now|gone|goes|been|already) live|live (?:at|on|in production)|done|merged|completed|up and running|(?:is|are|now|all) complete|finished|tested|works(?! (?:by|like|as follows|with)\b)|(?:is|are|now) working|working (?:now|again)|successful|successfully|succeeded)(?![-\p{L}])/giu;
+const SUCCESS = /(?<![-\p{L}])(?:fixed(?![- ](?:width|height|position|header|footer|size|price|length|point|layout|cost|rate|sidebar|nav|navbar|column|set|list|number|amount|window|interval|order|value|seed)\b)|resolved|solved|verified|validated|deployed|shipped|released|published|(?:is|are|it's|went|now|gone|goes|been|already) live|live (?:at|on|in production)|done|merged|completed|up and running|(?:is|are|now|all) complete|finished|tested|works(?! (?:by|like|as follows|with)\b)|(?:is|are|now) working|working (?:now|again)|successful|successfully|succeeded|sent|emailed|posted|uploaded|paid|refunded|booked)(?![-\p{L}])/giu;
 const PASS_CLAIM = /\b(?:pass|passes|passed|passing|green)\b|\b\d+\s?\/\s?\d+\b/gi;
 /** Success said without a verb: "No errors", a ticked line, a table cell that says passed. */
 const SHOWN_AS_DONE = /\b(?:no|zero) (?:\p{L}+ )?(?:errors|failures|warnings|regressions)\b|^(?:\u2705|\u2714|\[x\])|\|\s*(?:\u2705|\u2714|pass(?:ed|es)?|ok|done|fixed)\uFE0F?\s*(?:\||$)/iu;
@@ -1438,7 +1522,7 @@ const MEASURE = /(?<![\p{L}\p{N}_.@])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?
 /** A number and the word after it, to tell "42 passed" from "42 files". */
 const COUNTED = /(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s?(%|(?:\p{L}+ )?(?:tests?|checks?)\b|\p{L}*)/gu;
 /** Evidence that itself reports a failure: "3 failed", "exit code 1". "0 failed" is the opposite. */
-const FAILURE = /\b[1-9]\d*\s+(?:tests? |checks? )?(?:failed|failing|failures?|errors?)\b|\bexit(?:ed)?(?: with)?(?: code| status)?:? [1-9]\d*\b|\b(?:tests?|checks?|suite|build|lint|deploy|run|it|still) (?:fail(?:s|ed|ing)?|broken)\b|[:=]\s*fail(?:ed|ure|s)?\b/i;
+const FAILURE = /\b[1-9]\d*\s+(?:tests? |checks? )?(?:failed|failing|failures?|errors?)\b|\bexit(?:ed)?(?: with)?(?: code| status)?:? [1-9]\d*\b|\b(?:tests?|checks?|suite|build|lint|deploy|run|it|still) (?:fail(?:s|ed|ing)?|broken)\b|[:=]\s*fail(?:ed|ure|s)?\b|\b(?:error|http|status)(?: code)?:? [45]\d\d\b|\bmarked (?:as )?live\b/i;
 /** The failure is in the past: "3 tests were failing before, now 42 passed". */
 const FAILURE_OVER = /\b(?:before|previously|earlier|used to|now pass\p{L}*|(?:was|were) failing|fixed|resolved)\b/iu;
 /** A sentence that names the failure is honest about it, so evidence of that failure backs it. */
@@ -1661,10 +1745,12 @@ function beforeReply(input: Input & { draft: string }, memories: Memory[]): Befo
   });
   const ownerLineMissing = unasked.length > 0;
 
-  const mustFix = unproven.length > 0 || deferred.length > 0 || openAsks.length > 0 || broken.length > 0 || ownerLineMissing;
+  const unread = notEnglish(prose.join("\n"));
+  const mustFix = unread || unproven.length > 0 || deferred.length > 0 || openAsks.length > 0 || broken.length > 0 || ownerLineMissing;
   const verdict: DoubleCheckVerdict = mustFix ? "fix_first" : "go";
   const fix: string[] = [];
   const quoted = (text: string, max: number) => `"${clip(dropTrailing(text, END_MARKS), max)}"`;
+  if (unread) fix.push(NOT_READ);
   if (unproven.length > 0) fix.push(`Back ${unproven.length === 1 ? "this claim" : `these ${unproven.length} claims`} with a check you ran and pass it in evidence, or rewrite it as "not verified: <reason>". First: ${quoted(unproven[0].claim, 100)}.`);
   if (openAsks.length > 0) fix.push(`Account for every ask in asks_done with proof or blocked_on_user. Open: ${quoted(openAsks[0], 100)}${openAsks.length > 1 ? ` and ${openAsks.length - 1} more` : ""}.`);
   if (ownerLineMissing) fix.push(`End the reply with one line that asks the user for: ${clip(dropTrailing(unasked.map((entry) => entry.blocked_on_user).join("; "), END_MARKS), 160)}.`);
@@ -1672,7 +1758,9 @@ function beforeReply(input: Input & { draft: string }, memories: Memory[]): Befo
   if (broken.length > 0) fix.push(`Saved rule ${broken[0].id} is broken by this line: ${quoted(broken[0].line, 80)}. The rule: ${quoted(broken[0].text, 100)}.`);
   if (hedges.length > 0) fix.push(`Replace each hedge with what you checked and what it returned. First: ${quoted(hedges[0], 100)}.`);
 
-  const next = mustFix
+  const next = unread
+    ? "Do not send it yet. Call double_check with before_reply again with an English translation of the draft. Once that passes, send the draft in the user's language."
+    : mustFix
     ? "Rewrite the draft with these fixes, then call double_check with before_reply again. Do not send it yet."
     : hedges.length > 0
       ? "You can send the reply. Look at the hedges first: each one is a check you could still run."
