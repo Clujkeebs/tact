@@ -1600,3 +1600,28 @@ it.each([true, false])("prioritizes current exact MCP access and never replays a
     expect(JSON.stringify(await listRuns(store, session.userId))).not.toContain("website_upload");
   } finally { await session.close(); }
 });
+
+it("round-trips the published Claude Code memory example without closing the open check", async () => {
+  const { AGENT_POSTS } = await import("../src/content/blog-agents");
+  const guide = AGENT_POSTS.find(post => post.slug === "share-memory-between-claude-code-codex-cursor")!;
+  function input(title: string) {
+    const block = guide.blocks.find(item => item.type === "code" && item.title === title);
+    if (block?.type !== "code") throw new Error("Missing example " + title);
+    return JSON.parse(block.code);
+  }
+  const store = await freshStore();
+  const writer = await connect(store);
+  const reader = await connect(store, { lean: true, userId: writer.userId });
+  const stranger = await connect(store, { lean: true });
+  try {
+    const save = input("save_checkpoint");
+    expect((await writer.call("save_checkpoint", save)).body.saved).toBe(true);
+    const load = { tool: "load_checkpoint", input: input("load_checkpoint") };
+    expect((await reader.call("use", load)).body).toMatchObject({
+      found: true, checkpoint: { ...save, next: ["Verify focus returns to the date button"] },
+    });
+    expect((await stranger.call("use", load)).body.found).toBe(false);
+  } finally {
+    await Promise.all([writer.close(), reader.close(), stranger.close()]);
+  }
+});
