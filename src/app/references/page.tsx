@@ -119,10 +119,10 @@ export default async function References({ searchParams }: { searchParams: Promi
         <h2 id="counted" className="text-h3">What the measurements add up to</h2>
         <ul className="mt-3 max-w-[62ch] space-y-3">
           <li><Link className="link-underline font-medium text-accent" href={PAGE_SEO.referenceHeadings.path}>Heading size on desktop and phone, across {HEADING_SIZES.sites} sites</Link><span className="block text-sm text-muted">The median heading goes from {HEADING_SIZES.desktop.median}px to {HEADING_SIZES.phone.median}px.</span></li>
-          <li><Link className="link-underline font-medium text-accent" href={PAGE_SEO.designSkills.path}>Design skills and tools for your agent</Link><span className="block text-sm text-muted">14 tools by other people, sorted by the job they do.</span></li>
           <li><Link className="link-underline font-medium text-accent" href={PAGE_SEO.referenceButtons.path}>Mobile button size, measured on {BUTTONS.sites} sites</Link><span className="block text-sm text-muted">{BUTTONS.under44.phone} of {BUTTONS.actions} main buttons and links are under 44px tall on a phone.</span></li>
         </ul>
       </section>
+      <p className="mt-6 text-sm text-muted">Want your agent to design better? See <Link className="link-underline" href={PAGE_SEO.designSkills.path}>14 design skills and tools by other people</Link>.</p>
       <div className="mt-8 text-sm"><p className="max-w-[62ch] leading-relaxed text-muted">Across the full archive, Tact inspected {directCount} sites at desktop and phone widths. The other {sites.length - directCount} studies adapt <a className="link-underline" href="https://opendesignmd.com" rel="noreferrer">OpenDesignMD</a> guides under the <a className="link-underline" href="https://www.tactmcp.com/reference-notice.txt" rel="noreferrer">MIT license</a>. Their current layouts are unverified.</p></div>
       <section id="suggest" className="card mt-6 max-w-2xl scroll-mt-24 p-6">
         <h2 className="text-h3">Suggest a real site</h2>
