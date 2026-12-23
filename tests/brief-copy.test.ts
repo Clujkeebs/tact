@@ -52,6 +52,12 @@ describe("offers, one per line", () => {
     for (const price of ["£4.50", "£45 each", "£3"]) expect(html.split(`>${price}<`)).toHaveLength(2);
   });
 
+  it("never drops a single offer", () => {
+    const html = renderPage(build({ name: "Rook", description: "Emergency plumber.", features: parseOffers("Burst pipes: same visit. £80") }).doc);
+    expect(html).toContain("Burst pipes");
+    expect(html).toContain("£80");
+  });
+
   it("sets described offers out as blocks and plain names as one line", () => {
     const described = build({ name: "Rook", description: "Emergency plumber.", features: parseOffers("Burst pipes: same visit\nBoilers: all makes") }).doc.sections;
     expect(described).toContain("features");

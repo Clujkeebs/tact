@@ -173,7 +173,7 @@ export function remixFromBrief(input: Parsed, reference?: ReferenceTraits): Remi
     subhead: clean(brief.headline ? [copy.headline, copy.subhead].filter(Boolean).join(" ") : `${unsaid} ${copy.subhead}`, 300),
     cta,
     // A second button needs somewhere to go.
-    ctaSecondary: steps.length >= 2 ? "See how it works" : features.length >= 2 ? "See what we offer" : "",
+    ctaSecondary: steps.length >= 2 ? "See how it works" : features.length ? "See what we offer" : "",
     reassurance: brief.reassurance ?? "",
     features,
     steps,
@@ -187,8 +187,8 @@ export function remixFromBrief(input: Parsed, reference?: ReferenceTraits): Remi
   const asList = offerForm({ brand: { name: brief.name, tagline: "" }, content } as PageDoc) !== null;
   const described = features.some((feature) => feature.body);
   const has: Partial<Record<SectionId, boolean>> = {
-    features: features.length >= 2 && described && !asList,
-    pills: features.length >= 2 && (asList || !described),
+    features: described && !asList,
+    pills: features.length > 0 && (asList || !described),
     values: features.length >= 2,
     visual: false,
     steps: steps.length >= 2,
@@ -210,7 +210,7 @@ export function remixFromBrief(input: Parsed, reference?: ReferenceTraits): Remi
     content,
     images: imageBriefs(brief.name, brief.description),
   }) as PageDoc;
-  const kept = ["your description", features.length ? `${features.length} offers` : "", steps.length ? `${steps.length} steps` : "", faqs.length ? `${faqs.length} FAQs` : ""].filter(Boolean);
+  const kept = ["your description", features.length ? `${features.length} ${features.length === 1 ? "offer" : "offers"}` : "", steps.length ? `${steps.length} steps` : "", faqs.length ? `${faqs.length} FAQs` : ""].filter(Boolean);
   return finish({ doc, source: { url: null, title: brief.name }, kept, dropped: wanted.filter((id) => has[id] === false) }, reference);
 }
 
