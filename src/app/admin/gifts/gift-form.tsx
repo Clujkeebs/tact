@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 type Receipt = {
-  id: string; plan: string; eligible: boolean; active: boolean; trial: boolean;
+  id: string; plan: string; eligible: boolean; revocable: boolean; active: boolean; trial: boolean;
   ticket: string | null; started: string | null; expires: string | null; revoked: string | null;
 };
 
@@ -38,7 +38,7 @@ export function GiftForm() {
       setBusy(false);
     }
   }
-  const revoke = receipt?.ticket && !receipt.revoked && receipt.expires && Date.parse(receipt.expires) > Date.now();
+  const revoke = receipt?.revocable;
   return <div className="space-y-5">
     <p>One three-month gift per Free account. No card, charge or paid renewal. Independent subscriptions and trials keep their own terms.</p>
     <form className="space-y-3" onSubmit={e => { e.preventDefault(); void submit("check"); }}>

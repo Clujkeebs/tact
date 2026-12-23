@@ -40,6 +40,7 @@ export async function POST(request: Request) {
     if (parsed.data.action === "grant" && (!account.giftUntil || account.giftUntil !== result.expires)) return reply(409);
     if (parsed.data.action === "revoke" && (!result.revoked || account.giftUntil)) return reply(409);
     return reply(200, { ...result, plan: account.plan, active: !!account.giftUntil,
+      revocable: !!result.ticket && !result.revoked && !!result.expires && Date.parse(result.expires) > Date.now(),
       trial: !!account.trial?.active, eligible: result.eligible && account.plan === "free" });
   } catch {
     return reply(503);

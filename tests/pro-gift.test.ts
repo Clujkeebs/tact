@@ -74,7 +74,7 @@ it("grants once through the route, honors exact expiry through bearer auth and c
   const results = await Promise.all([grant(u),grant(u)]);
   expect(results.map(r=>r.status).sort()).toEqual([200,409]);
   const receipt = await results.find(r=>r.ok)!.json();
-  expect(receipt).toMatchObject({active:true,plan:"pro",eligible:false});
+  expect(receipt).toMatchObject({active:true,revocable:true,plan:"pro",eligible:false});
   expect(await (await check()).json()).toEqual(receipt);
   expect(await auth()).toMatchObject({ok:true,account:{plan:"pro",subscription:null,giftUntil:receipt.expires}});
   const clock = vi.spyOn(Date,"now");
@@ -97,7 +97,7 @@ it("binds revocation to one grant and preserves both audit events until deletion
   const revoke = () => post({...u,action:"revoke",ticket});
   expect((await post({...u,action:"revoke",ticket:admin.id})).status).toBe(409);
   expect((await account(u.id)).plan).toBe("pro");
-  expect(await (await revoke()).json()).toMatchObject({active:false,plan:"free",eligible:false,ticket});
+  expect(await (await revoke()).json()).toMatchObject({active:false,revocable:false,plan:"free",eligible:false,ticket});
   expect((await revoke()).status).toBe(409);
   expect((await grant(u)).status).toBe(409);
   const audit = async () => (await db.query("select pro_gift_by,pro_gift_revoked_by,pro_gift_ticket from users where id=$1",[u.id])).rows[0];
