@@ -1,12 +1,12 @@
 /**
  * MCP directories ask a server what tools it has before they list it. They have no account, so a sign-in
  * challenge left Tact's listings with no tools on them. A visitor that names itself as such a checker may read
- * the tool list, which is public on the site already. Everyone else gets the challenge, because apps such as
+ * the lists of tools, prompts and resources, which are public on the site already. Everyone else gets the challenge, because apps such as
  * Claude and Codex start their sign-in from it, and no tool runs without an account.
  */
-const CHECKER = /\b[\w-]*(?:bot|probe|prober|crawler|spider|indexer|checker|check|verifier|verificador|validator|collector|scanner|monitor|directory|registry)\b|\bglama\b/i;
+const CHECKER = /\b[\w-]*(?:bot|probe|prober|crawler|spider|indexer|checker|check|verifier|verificador|validator|collector|scanner|monitor|directory|registry)\b|\bglama\b|\(\+https?:\/\//i;
 const APP = /claude|anthropic|openai|chatgpt|codex|cursor|windsurf|vscode|visual studio|copilot|gemini|grok|cline|zed\b|goose|mcp-remote|inspector/i;
-const READS = new Set(["initialize", "notifications/initialized", "ping", "tools/list"]);
+const READS = new Set(["initialize", "notifications/initialized", "ping", "tools/list", "prompts/list", "resources/list", "resources/templates/list"]);
 const MAX_BYTES = 32 * 1024;
 
 export async function isDirectoryCheck(request: Request): Promise<boolean> {

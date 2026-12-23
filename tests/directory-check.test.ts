@@ -27,7 +27,7 @@ describe("MCP directories read the tool list without an account", () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  it.each([GLAMA, "mcptry.com indexer (+https://mcptry.com/about)", "EveryMCP-Probe/1.0 (+https://everymcp.ai/probe)", "contextdogbot/0.1 (+https://contextdog.com/bot)", "alalanet-prober/1.0 (+https://alalanet.com/prober)", "BIOS-Edge-Catalog-Verifier/2.0"])("%s sees the tools", async (agent) => {
+  it.each([GLAMA, "mcptry.com indexer (+https://mcptry.com/about)", "EveryMCP-Probe/1.0 (+https://everymcp.ai/probe)", "contextdogbot/0.1 (+https://contextdog.com/bot)", "alalanet-prober/1.0 (+https://alalanet.com/prober)", "BIOS-Edge-Catalog-Verifier/2.0", "AgentToolIndex/1.0 (+https://agenttoolindex.com/method; passive MCP checks)"])("%s sees the tools", async (agent) => {
     const response = await ask(list, agent);
     expect(response.status).toBe(200);
     const names = (await response.json()).result.tools.map((tool: { name: string }) => tool.name);
@@ -44,9 +44,14 @@ describe("MCP directories read the tool list without an account", () => {
     expect(response.status).toBe(401);
     expect(response.headers.get("www-authenticate")).toContain("resource_metadata");
   });
+  it.each(["prompts/list", "resources/list", "resources/templates/list"])("answers %s with nothing private", async (method) => {
+    const response = await ask({ jsonrpc: "2.0", id: 1, method }, GLAMA);
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(await response.json())).not.toMatch(/directory-check|@/);
+  });
   it("runs no tool, reads nothing else and does not hide a tool call in a batch", async () => {
     const call = { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "recall", arguments: {} } };
-    for (const body of [call, [list, call], { jsonrpc: "2.0", id: 3, method: "prompts/list" }, { jsonrpc: "2.0", id: 4, method: "resources/read", params: { uri: "x" } }, []]) expect((await ask(body, GLAMA)).status).toBe(401);
+    for (const body of [call, [list, call], { jsonrpc: "2.0", id: 3, method: "prompts/get", params: { name: "x" } }, { jsonrpc: "2.0", id: 4, method: "resources/read", params: { uri: "x" } }, []]) expect((await ask(body, GLAMA)).status).toBe(401);
   });
   it("a wrong key is refused, not treated as a visitor", async () => {
     expect((await ask(list, GLAMA, { authorization: "Bearer tct_live_wrong" })).status).toBe(401);

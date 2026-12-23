@@ -1,10 +1,10 @@
 # Tact
 
-Give your agent a short request and get a plan you can check. Try this in a connected chat.
+**Your AI stops making the same mistake twice.** Correct it once, and Tact hands that correction to Claude Code, Cursor, Codex, Claude chat and any other MCP client before the next task.
 
-> Use Tact start. Build me a website for Orchard. We sell fruit boxes to busy families. Show me the first screen, test the main button and tell me what you checked. Finish with the real outcome.
+Your agent calls `start` before it works and gets your rules, the lessons from last time and a plan with checks. It calls `finish` after, and what went wrong becomes the next lesson.
 
-With `project` set to `orchard` and those facts saved by the user, even “build me a website” returns a brief for busy families. In the [synthetic MCP test](tests/mcp-lean.test.ts) Tact proposed **“Show products and a path to order.”** A pottery studio got a trial booking goal instead. The agent still has to build and test the site.
+We ran 20 coding tasks three ways and [published the result, including where Tact lost](https://www.tactmcp.com/benchmark). An agent with no memory repeated 17 of 31 corrected mistakes. Tact repeated 0 of 27. Claude Code's own memory came close, with 1 of 28, for about half of Tact's cost. Tact carries the correction between apps as well.
 
 [Connect Tact](https://www.tactmcp.com/docs) · [Hosted plans](https://www.tactmcp.com/pricing) · [Self-host](SELF_HOSTING.md)
 
@@ -32,6 +32,12 @@ Check the chat’s tool activity for `start` and `finish`. The client decides wh
 **Run locally** — [Use Node 24 and the self-hosting guide](SELF_HOSTING.md). The code is source-available under [FSL-1.1-ALv2](LICENSE.md). Competing use is restricted. The Apache 2.0 grant takes effect two years after the applicable version was made available.
 
 [Explore real website design references and prepare a brief for your agent](https://www.tactmcp.com/references)
+
+## Try it
+
+> Use Tact start. Build me a website for Orchard. We sell fruit boxes to busy families. Show me the first screen, test the main button and tell me what you checked. Finish with the real outcome.
+
+Later, with `project` set to `orchard` and those facts saved, even “build me a website” returns a brief for busy families.
 
 ## How it works
 
