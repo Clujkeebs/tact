@@ -11,8 +11,11 @@ const PAGE = String.raw`(?:landing(?:[- ]?pages?)?|(?:web|home)[- ]?pages?|pages
 /** The word "page" as an amount, a length or a part of a book. */
 const NOT_A_PAGE =
   /\b(?:per|each|every single|\d+ (?:[a-z]+ )?a) page(?= ?(?:$|[,.;!?]|is enough|limit|max))|\bpage (?:size|sizes|numbers?|turns?|turning|breaks?|count|limit|views?)\b|\b(?:in |on |to |about |max(?:imum)? |under |only |just |fit on |keep it to )+(?:one|a single|1|two|2|half a|\d+) (?:a4 )?pages?\b(?! (?:web)?site\b)|(?<=[,;] ?)(?:one|a single|1|two|2|half a|\d+) (?:a4 )?pages?(?: max| long)?(?=\s*(?:$|[,.;!?]))|\bscreen time\b|\b(?:phone|lock) screens?\b/g;
-const WRITTEN = /\b(?:letter|essay|story|poem|speech|cv|resume|résumé|cover letter|explainer|summary|report|memo|handout|worksheet|recipe|eulogy|toast|script|app idea|business plan|one[- ]pager|yearbook|book|novel|contract|quote for)\b/;
-
+const WRITTEN =
+  /^(?:(?:please|can you|could you|help me|hello|i need to|i want to) )*(?:write|draft|type up|word) (?:me )?(?:an? |the |my |our )?(?:[\w'’-]+ ){0,3}?(?:letter|essay|poem|speech|eulogy|toast|memo|cover letter|explainer|cv|resume)\b(?! (?:page|template|generator|builder|component|form|app))/;
+/** Any piece of writing whose length is given in pages: "a worksheet, one page", "make my cv fit on one page". */
+const PAGES_LONG = /\b(?:one|a single|1|two|2|half a|\d+) (?:a4 )?pages?\b(?! (?:web)?(?:site|app|checkout|application)\b)/;
+const PAPER = /\b(?:letter|essay|poem|speech|cv|resume|cover letter|explainer|summary|summari[sz]e|memo|handout|worksheet|eulogy|toast|app idea|one[- ]pager)\b/;
 const LOOK = /\b(?:looks?|looking|ugly|dated|modern\w*|nicer|boring|pretty|prettier|cleaner|clearer|simpler|layout|redesign\w*|restyle\w*|revamp\w*|redo|remix|spruce|polish\w*|easier to (?:read|use|scan|find)|(?:on|for) (?:phones?|mobile)|responsive|dark (?:mode|theme)|light mode|colou?rs?|fonts?|typography|spacing|padding|margins?|align\w*|accessib\w*|contrast|animat\w*|hero|bigger|smaller|clutter\w*|design\w*|styl(?:e|ed|ing)|theme|template|audit_page|grade|empty|spin|3d|scroll\w*|generic|cheap|eye[- ]catching|grabbing|pop|facelift|rebrand\w*|elegant|awful|meh|nice (?:web ?)?(?:page|site)|way too much|visual\w*|backgrounds?|social proof|roast|sections?|white space|banner|too (?:dark|light|bright|small|big|busy|plain|long|many)|hard(?:er)? to (?:read|use|scan|find)|scares?|confus\w*|trust\w*|(?:site|website|page) feels?|feels? (?:generic|cheap|old|flat|cold|busy))\b/;
 const MAKES = new RegExp(String.raw`\b(?:build|create|make(?! sure)|design|redo|rebuild|code|mock up|spin up|remake|clone|need|want|launch|set up|write|generate|start|do|plan|prototype|wireframe|sketch|add an?|just an?|put together|put up|throw together|rebuild|same)\b(?: (?:me|us|new|single))?[^.,;:!?]{0,60}?\b${PAGE}\b`);
 /** The page is where the work happens, not what is made: "add a filter to the menu page", "the wrong total on the orders page". */
@@ -82,12 +85,12 @@ export function settlePageKind(kind: MissionKind, request: string, onProject: bo
   if (kind !== "build" && kind !== "redesign") return kind;
   const text = request.toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
   if (kind === "redesign" && (/\bvibe ?cod|\bai[- ](?:built|generated|made)|\blooks?\b|\bhumani[sz]e/.test(text) || REFRESH_AS_DESIGN.test(text) || !RELOADS.test(text))) return kind;
-  if (DEFECT.test(text) && !NEW_THING.test(text)) return "bugfix";
+  if (DEFECT.test(text) && !/\b(?:stocks?|shares?|crypto|investment|pension) (?:\w+ )?(?:is|are) down\b/.test(text) && !NEW_THING.test(text)) return "bugfix";
   if (kind === "redesign" && /\brefresh/.test(text) && !NEW_THING.test(text) && /\brefresh button\b.*\b(?:doesn'?t|does not|spins|broken|won'?t|nothing)|\b(?:page |the |a )refresh (?:drops|loses|clears|resets|breaks|wipes)\b/.test(text)) return "bugfix";
   if (kind === "redesign") return /\brefresh/.test(text) ? (onProject ? "feature" : "general") : kind;
   if (STATUS.test(text)) return "general";
   if (RUNS_IT.test(text)) return "ops";
-  if (WRITTEN.test(text) && !new RegExp(String.raw`\b${PAGE}\b`).test(bare(text))) return "general";
+  if ((WRITTEN.test(text) || (PAPER.test(text) && PAGES_LONG.test(text))) && !new RegExp(String.raw`\b${PAGE}\b`).test(bare(text.replace(PAGES_LONG, " ")))) return "general";
   if (PART.test(text) && !LOOK.test(text)) return "feature";
   return kind;
 }

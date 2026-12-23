@@ -1251,9 +1251,9 @@ export function intake(asSaid: string, context: IntakeContext): Contract {
     else if (modes.includes("design")) kind = page || /\b(app|site)\b/.test(text) ? "improve" : "redesign";
     else if (modes.includes("optimize") && !/\b(bug|broken|crash\w*|error|fails?)\b/.test(text)) kind = "improve";
     else kind = classifyGoal(core || text);
+    if (!context.kind) kind = settlePageKind(kind, core || text, project !== "global");
     // "Build" with no page in sight, or about a project Tact already knows, is a feature of that product, not a new landing page.
     if (!context.kind && kind === "build" && (!page || project !== "global") && !/\b(landing|website|homepage|site)\b/.test(text)) kind = "feature";
-    if (!context.kind) kind = settlePageKind(kind, core || text, project !== "global");
     // "Think of features for it: deal finding, crypto trading" on a known product is product work, whatever the features are about.
     if (!context.kind && kind === "general" && project !== "global" && FEATURE_ASK.test(core)) kind = "feature";
     if (!context.kind && (kind === "feature" || kind === "build") && everydayPiece(core || text)) kind = "general";

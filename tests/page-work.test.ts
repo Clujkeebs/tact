@@ -122,3 +122,21 @@ describe("a page in the sentence does not make it page work", () => {
     expect((await read(request)).kind).toBe(kind);
   });
 });
+
+describe("a letter stays a letter inside a named project", () => {
+  it.each([
+    "write a letter to my son, he is leaving for the army on monday, one page",
+    "write a cover letter for a teaching job, one page only",
+  ])("%s", async (request) => {
+    expect(await read(request, "my-shop")).toEqual({ kind: "general", metric: "" });
+  });
+});
+
+describe("software named after a document stays software", () => {
+  it.each(["make a recipe app", "create a story in storybook for the card", "create a contract signing step", "build a microsite for the annual report"])("%s", async (request) => {
+    expect((await read(request, "my-shop")).kind).toBe("feature");
+  });
+  it("a falling stock portfolio is not a bug", async () => {
+    expect((await read("My stock portfolio is down 12%, what happened?")).kind).not.toBe("bugfix");
+  });
+});
