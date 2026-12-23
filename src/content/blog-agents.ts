@@ -341,7 +341,7 @@ if (/db[\\\\/]migrations[\\\\/]/.test(file)) {
       ),
       p("Together they make up the difference of about 206,000. The split is arithmetic on averages, not a separate experiment. We cannot say how much of the second part is definitions and how much is answers."),
       h2("What the definitions weigh"),
-      p("We measured our server as it is today. A client gets 47 tools, and their definitions come to about 122,000 characters. A shorter list, which you ask for by adding ?tools=lean to the address, has 6 tools and about 26,000 characters. Those would be about 30,000 and 6,500 tokens at four characters each, which is a rough rule and not a count."),
+      p("We measured our server as it is today. A client gets 53 tools, and their definitions come to about 143,000 characters. A shorter list, which you ask for by adding ?tools=lean to the address, has 6 tools and about 26,000 characters. Those would be about 36,000 and 6,500 tokens at four characters each, which is a rough rule and not a count."),
       p("Your client may not load them at all until they are needed. ", link("Claude Code's MCP docs", MCP_DOCS), " say tool search is on by default, so only tool names and server instructions enter the chat at the start. A definition loads when the tool is used. Setting ENABLE_TOOL_SEARCH=false brings them all back up front."),
       p("That makes an old habit less useful. Removing a server you never call saves little in Claude Code now. Avoiding calls you do not need saves more."),
       h2("Did we get anything for it?"),
