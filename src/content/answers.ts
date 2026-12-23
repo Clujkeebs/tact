@@ -486,6 +486,8 @@ export const ANSWERS: GuidePage[] = [
       { text: "MCP setup in the docs", href: "/docs#mcp" },
       { text: "Sign in with OAuth", href: "/docs#oauth" },
       { text: "Authentication", href: "/docs#authentication" },
+      { text: "What an MCP server costs per finished task", href: "/blog/mcp-server-token-cost" },
+      { text: "Share memory between Claude Code, Codex and Cursor", href: "/blog/share-memory-between-claude-code-codex-cursor" },
     ],
   }),
 
@@ -631,6 +633,7 @@ export const ANSWERS: GuidePage[] = [
       { text: "Agent skills library", href: "/skills" },
       { text: "Guided prompts and reprompting", href: "/prompts" },
       { text: "Memory, plan review and rules in the docs", href: "/docs#memory" },
+      { text: "Fix the Claude Code \"Prompt is too long\" error", href: "/blog/claude-code-prompt-is-too-long" },
     ],
   }),
 
@@ -836,6 +839,9 @@ export const ANSWERS: GuidePage[] = [
       { text: "Memory, plan review and rules in the docs", href: "/docs#memory" },
       { text: "Tact compared with prompt-only design rules files", href: "/compare/tact-vs-design-rules-files" },
       { text: "Pricing and memory limits", href: "/pricing" },
+      { text: "Check a CLAUDE.md, AGENTS.md or Cursor rule", href: "/claude-md-checker" },
+      { text: "Which agent loads which rules file", href: "/blog/share-claude-md-agents-md-cursor-rules" },
+      { text: "Turn on Codex memory", href: "/blog/codex-memory" },
     ],
   }),
 

@@ -105,7 +105,8 @@ export default function AboutPage() {
                 <code className="font-mono text-[12px] text-ink">start</code> with your request as you wrote it and
                 gets the run back: your rules, the skills and tools to use, a plan with checks. It does the work.
                 Then it calls <code className="font-mono text-[12px] text-ink">finish</code>, and Tact keeps what
-                was learned for the next run.
+                was learned for the next run. We measured it on 20 coding tasks, and{" "}
+                <Link href="/benchmark" className="text-ink link-underline">the benchmark</Link> shows where it lost as well.
               </p>
             </section>
 

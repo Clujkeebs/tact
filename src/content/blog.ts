@@ -1,3 +1,6 @@
+import { AGENT_POSTS, REPEATS_POST } from "./blog-agents";
+import { h2, h3, link, ol, p, ul, type BlogPost } from "./blocks";
+
 /**
  * Blog content as structured blocks.
  *
@@ -6,43 +9,10 @@
  * runtime. Inline links use the same `next/link` renderer as the rest of the site.
  */
 
-export type Inline = string | { text: string; href: string };
-
-export type Block =
-  | { type: "p"; children: Inline[] }
-  | { type: "h2"; text: string }
-  | { type: "h3"; text: string }
-  | { type: "ul"; items: Inline[][] }
-  | { type: "ol"; items: Inline[][] }
-  | { type: "code"; code: string; title?: string }
-  | { type: "quote"; text: string }
-  | { type: "callout"; title: string; body: string };
-
-export interface BlogPost {
-  slug: string;
-  title: string;
-  description: string;
-  /** ISO date, also used for Article schema and the sitemap. */
-  date: string;
-  updated?: string;
-  tag: string;
-  readingMinutes: number;
-  excerpt: string;
-  blocks: Block[];
-  /** Slugs of other posts, rendered as related reading. */
-  relatedPosts: string[];
-  /** SEO landing-page slugs, rendered as tool links. */
-  relatedPages: string[];
-}
-
-const p = (...children: Inline[]): Block => ({ type: "p", children });
-const h2 = (text: string): Block => ({ type: "h2", text });
-const h3 = (text: string): Block => ({ type: "h3", text });
-const ul = (...items: Inline[][]): Block => ({ type: "ul", items });
-const ol = (...items: Inline[][]): Block => ({ type: "ol", items });
-const link = (text: string, href: string): Inline => ({ text, href });
+export type { Block, BlogPost, Inline } from "./blocks";
 
 export const BLOG_POSTS: BlogPost[] = [
+  ...AGENT_POSTS,
   {
     slug: "github-branch-check-preview",
     title: "How to check a public GitHub branch across two agents",
@@ -465,62 +435,7 @@ export const BLOG_POSTS: BlogPost[] = [
       ),
     ],
   },
-  {
-    slug: "agent-repeats-mistakes",
-    title: "Why your coding agent makes the same mistake twice",
-    description:
-      "Coding agents forget everything between sessions, so a bug they fixed on Monday comes back on Friday. How to turn each fix into a lesson the next run starts with.",
-    date: "2026-12-16",
-    tag: "Agents",
-    readingMinutes: 6,
-    excerpt:
-      "An agent that fixed a Stripe webhook bug last week will happily write the same bug again today. The fix is not a better prompt; it is a record of what went wrong.",
-    relatedPosts: ["agent-done-means-evidence", "shared-lessons-without-leaking-code", "self-host-mcp-server"],
-    relatedPages: ["landing-page-audit"],
-    blocks: [
-      p(
-        "Every coding agent session starts from zero. The model is the same, the repo is the same, and the agent reads the same files, so it reaches the same wrong conclusion it reached last time. You correct it, it fixes the bug, and the correction disappears when the session ends.",
-      ),
-      h2("Why it keeps happening"),
-      p(
-        "Three things are missing from a normal session. The agent has no memory of the problems it already solved in this project. It has no record of which approach worked and which one it had to undo. And nothing at the end of a task asks it to write either of those down.",
-      ),
-      p(
-        "Rules files help with the first part, but only for what you thought to write in advance. The expensive mistakes are the ones nobody predicted: a webhook that has to read the raw body, a migration that locks a table, a build that runs out of memory on CI.",
-      ),
-      h2("Turn every fix into a lesson"),
-      p("The pattern that works is small. At the end of each task, the agent reports what went wrong in three parts:"),
-      ul(
-        ["What went wrong, in a few words: \u201cthe Stripe webhook returns 400 on signature check\u201d."],
-        ["Why: \u201cthe body was parsed as JSON before verifying\u201d."],
-        ["What fixed it: \u201cread the raw request body first\u201d."],
-      ),
-      p(
-        "That becomes one sentence: \u201cWhen the Stripe webhook returns 400 on signature check: the body was parsed as JSON first. Fix: read the raw body before verifying.\u201d The next time a task mentions webhooks or Stripe in that project, the lesson is in front of the agent before it reads a single file.",
-      ),
-      h2("Count repeats, and promote them"),
-      p(
-        "A lesson that comes back is worth more than one that did not. When the same problem is reported a second time, it should be counted rather than duplicated, and shown first as a known trap. If it keeps coming back, it is no longer a lesson: it is a rule, and the agent should suggest saving it as one.",
-      ),
-      h2("Keep lessons honest"),
-      p(
-        "Lessons can also be noise. The fix is to credit each lesson by how the runs that saw it went: one that has been shown six times and never once came before a verified run is pruned, because it costs tokens and changes nothing. Known traps and anything you chose to save are never pruned. That only works if \u201cdone\u201d means something, which is the subject of ",
-        link("what done should mean for an agent", "/blog/agent-done-means-evidence"),
-        ".",
-      ),
-      h2("How Tact does it"),
-      p(
-        "Tact runs this loop for you. Every task starts with ",
-        { text: "start", href: "/docs" },
-        ", which hands the agent the rules, traps and lessons that apply to this project, and ends with finish, which records the problems, causes and fixes. Lessons are scoped to the project they came from, so a bug in one repo never warns another.",
-      ),
-      p(
-        "If you want the lessons other teams' agents learned as well, without sharing your code, read ",
-        link("how shared lessons work", "/blog/shared-lessons-without-leaking-code"),
-        ".",
-      ),
-    ],
-  },
+  REPEATS_POST,
   {
     slug: "agent-done-means-evidence",
     title: "What \u201cdone\u201d should mean for an AI coding agent",

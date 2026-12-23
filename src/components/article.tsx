@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DataTable } from "@/components/data-table";
 import type { Block, BlogPost, Inline } from "@/content/blog";
 
 function InlineContent({ children }: { children: Inline[] }) {
@@ -78,6 +79,12 @@ export function ArticleBody({ blocks }: { blocks: Block[] }) {
                 </pre>
               </figure>
             );
+          case "table":
+            return (
+              <div key={index} className="not-prose my-6">
+                <DataTable caption={block.caption} columns={block.columns} rows={block.rows} align="left" />
+              </div>
+            );
           case "quote":
             return (
               <blockquote key={index} className="not-prose my-6 border-l-2 border-accent pl-4 text-lg leading-relaxed text-ink">
@@ -99,18 +106,19 @@ export function ArticleBody({ blocks }: { blocks: Block[] }) {
   );
 }
 
-export function PostCard({ post, featured = false }: { post: BlogPost; featured?: boolean }) {
+export function PostCard({ post, featured = false, level = 3 }: { post: BlogPost; featured?: boolean; level?: 2 | 3 }) {
+  const Heading = level === 2 ? "h2" : "h3";
   return (
     <article className={`card group flex flex-col p-5 transition hover:border-line/70 ${featured ? "sm:p-7" : ""}`}>
       <div className="meta flex items-center gap-3">
         <span className="text-accent first-letter:uppercase">{post.tag}</span>
         <span>{post.readingMinutes} min read</span>
       </div>
-      <h3 className={`mt-3 font-heading tracking-tight ${featured ? "text-2xl sm:text-3xl" : "text-lg"}`}>
+      <Heading className={`mt-3 font-heading tracking-tight ${featured ? "text-2xl sm:text-3xl" : "text-lg"}`}>
         <Link href={`/blog/${post.slug}`} className="transition group-hover:text-accent">
           {post.title}
         </Link>
-      </h3>
+      </Heading>
       <p className={`mt-2 flex-1 leading-relaxed text-muted ${featured ? "max-w-2xl text-base" : "text-sm"}`}>
         {post.excerpt}
       </p>

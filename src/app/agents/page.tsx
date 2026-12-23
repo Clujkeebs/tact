@@ -2,11 +2,15 @@ import Link from "next/link";
 import { CopyButton } from "@/components/copy-button";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
+import { Breadcrumbs } from "@/components/breadcrumbs";
+import { JsonLd } from "@/components/json-ld";
 import { getSessionUser } from "@/lib/auth/server";
-import { metadataFor, PAGE_SEO } from "@/lib/seo";
+import { breadcrumbSchema, breadcrumbs, metadataFor, PAGE_SEO } from "@/lib/seo";
 import { activationSnippetsFor } from "@/lib/tools/examples";
 
 export const metadata = metadataFor(PAGE_SEO.agents);
+
+const trail = [{ name: "For agents", path: "/agents" }];
 export const dynamic = "force-dynamic";
 
 export default async function Agents() {
@@ -15,6 +19,7 @@ export default async function Agents() {
     <>
       <SiteNav signedIn={Boolean(await getSessionUser())} />
       <main id="main-content" tabIndex={-1} className="container-page py-12 sm:py-20">
+        <div className="mb-8"><Breadcrumbs items={breadcrumbs(trail)} /></div>
         <p className="eyebrow text-accent">Agent guide / MCP</p>
         <h1 className="text-h1 mt-5 max-w-[19ch]">How does an agent use Tact?</h1>
         <p className="my-6 max-w-[60ch] text-lg leading-relaxed text-muted">
@@ -70,6 +75,7 @@ export default async function Agents() {
         </div>
       </main>
       <SiteFooter />
+      <JsonLd data={breadcrumbSchema(trail)} />
     </>
   );
 }

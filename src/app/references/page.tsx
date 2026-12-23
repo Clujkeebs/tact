@@ -3,6 +3,8 @@ import { ReferenceCapture } from "@/components/reference-capture";
 import { currentLinks } from "@/lib/explore-sites";
 import Link from "next/link";
 import { SiteNav } from "@/components/site-nav";
+import { Breadcrumbs } from "@/components/breadcrumbs";
+import { JsonLd } from "@/components/json-ld";
 import { SiteFooter } from "@/components/site-footer";
 import { randomInt } from "node:crypto";
 import { featured, landingOrder } from "@/lib/reference-picks";
@@ -10,9 +12,11 @@ import { referenceOrder } from "@/lib/reference-order";
 import { sites, directCount } from "@/lib/design-references";
 import { BUTTONS, HEADING_SIZES } from "@/lib/reference-findings";
 import { getSessionUser } from "@/lib/auth/server";
-import { metadataFor, PAGE_SEO } from "@/lib/seo";
+import { breadcrumbSchema, breadcrumbs, metadataFor, PAGE_SEO } from "@/lib/seo";
 
 export const metadata = metadataFor(PAGE_SEO.references);
+
+const trail = [{ name: "Design references", path: "/references" }];
 export const dynamic = "force-dynamic";
 
 const searchText = new Map(sites.map(site => [site, [site.name, site.canonical, site.industry, site.screen, ...Object.values("reported" in site ? site.reported : site.observed), ...site.proposal.flow].join(" ").toLowerCase()]));
@@ -45,6 +49,7 @@ export default async function References({ searchParams }: { searchParams: Promi
   return <>
     <SiteNav signedIn={Boolean(await getSessionUser())} />
     <main id="main-content" tabIndex={-1} className="container-page py-7">
+      <Breadcrumbs items={breadcrumbs(trail)} />
       <div className="flex items-center justify-between gap-2">
         <p className="eyebrow text-accent">{archive ? sites.length + " real sites" : featured.length + " product picks"}</p>
         <a href="#suggest" className="link-underline inline-flex min-h-11 items-center text-sm">Suggest a URL</a>
@@ -127,5 +132,6 @@ export default async function References({ searchParams }: { searchParams: Promi
       </section>
     </main>
     <SiteFooter />
+    <JsonLd data={breadcrumbSchema(trail)} />
   </>;
 }

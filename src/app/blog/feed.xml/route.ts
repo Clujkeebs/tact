@@ -5,7 +5,7 @@ const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;
 
 /** RSS 2.0 for the blog, newest first, so readers and aggregators pick up each post. */
 export function GET() {
-  const posts = [...BLOG_POSTS].sort((a, b) => (b.updated ?? b.date).localeCompare(a.updated ?? a.date));
+  const posts = [...BLOG_POSTS].sort((a, b) => b.date.localeCompare(a.date));
   const items = posts
     .map((post) => {
       const url = absoluteUrl(postPath(post.slug));

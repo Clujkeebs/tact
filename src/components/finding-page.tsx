@@ -22,7 +22,7 @@ export function FindingPage({ seo, crumb, title, answer, children }: { seo: Page
         </article>
       </main>
       <SiteFooter />
-      <JsonLd data={articleSchema({ title: seo.title, description: seo.description, path: seo.path, date: seo.updated })} />
+      <JsonLd data={articleSchema({ title: title, description: seo.description, path: seo.path, date: seo.updated })} />
       <JsonLd data={breadcrumbSchema(trail)} />
     </>
   );
@@ -34,29 +34,5 @@ export function Part({ title, children }: { title: string; children: ReactNode }
       <h2 className="font-heading text-2xl tracking-tight sm:text-3xl">{title}</h2>
       <div className="mt-4 space-y-4 leading-relaxed">{children}</div>
     </section>
-  );
-}
-
-export function DataTable({ caption, columns, rows }: { caption: string; columns: string[]; rows: (string | number)[][] }) {
-  return (
-    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={caption}>
-      <table className="w-full border-collapse text-left text-sm">
-        <caption className="mb-2 text-left text-sm text-muted">{caption}</caption>
-        <thead>
-          <tr className="border-b border-line">
-            {columns.map((column, index) => <th key={column} scope="col" className={`py-2 pr-4 font-medium ${index ? "text-right" : ""}`}>{column}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row[0]} className="border-b border-line/40">
-              {row.map((cell, index) => index
-                ? <td key={index} className="py-2 pr-4 text-right tabular-nums">{cell}</td>
-                : <th key={index} scope="row" className="py-2 pr-4 font-normal">{cell}</th>)}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }

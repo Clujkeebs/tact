@@ -215,6 +215,7 @@ const FAQ: { q: string; a: string; more?: { href: string; label: string } }[] = 
   {
     q: "Why not just write a rules file?",
     a: "You have to write it, and a long chat can lose it. Tact is asked at the start of every task and returns only what applies: your rules, last time's mistake, and the installed skill and server that fit. You can still have the file: export_rules writes one from what Tact has learned.",
+    more: { href: "/claude-md-checker", label: "Check a rules file you already have" },
   },
   {
     q: "Can it catch an agent that lies about being done?",

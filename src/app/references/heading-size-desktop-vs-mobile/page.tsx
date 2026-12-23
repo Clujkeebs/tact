@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CodeBlock } from "@/components/code-block";
-import { DataTable, FindingPage, Part } from "@/components/finding-page";
+import { DataTable } from "@/components/data-table";
+import { FindingPage, Part } from "@/components/finding-page";
 import { HEADING_SIZES as H, HEADINGS, HEADINGS_BY_INDUSTRY, HEADINGS_BY_SIZE } from "@/lib/reference-findings";
 import { metadataFor, PAGE_SEO } from "@/lib/seo";
 

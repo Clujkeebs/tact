@@ -52,7 +52,7 @@ export default function BlogIndexPage() {
             <div className="container-page">
               <p className="eyebrow">Latest</p>
               <div className="mt-4">
-                <PostCard post={latest} featured />
+                <PostCard post={latest} featured level={2} />
               </div>
             </div>
           </section>

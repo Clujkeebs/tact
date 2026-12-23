@@ -304,6 +304,7 @@ export function buildLlmsFullTxt(baseUrl: string): string {
     `- Answers: ${base}/answers`,
     `- Comparisons: ${base}/compare`,
     `- Blog: ${base}/blog`,
+    `- CLAUDE.md, AGENTS.md and Cursor rules checker, runs in the browser: ${base}/claude-md-checker`,
     ...SEO_PAGES.map((page) => `- ${page.label}: ${base}${seoPath(page.slug)}`),
     ...BLOG_POSTS.map((post) => `- ${plain(post.title)}: ${base}${postPath(post.slug)}`),
     `- Changelog: ${base}/changelog (RSS: ${base}/changelog.xml)`,

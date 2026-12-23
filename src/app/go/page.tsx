@@ -5,11 +5,15 @@ import { MissionDemo } from "@/components/mission-demo";
 import mission from "@/data/demo-mission.generated.json";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
+import { Breadcrumbs } from "@/components/breadcrumbs";
+import { JsonLd } from "@/components/json-ld";
 import { claudeConnectorLink } from "@/lib/activation";
 import { appUrl } from "@/lib/env";
-import { metadataFor, PAGE_SEO } from "@/lib/seo";
+import { breadcrumbSchema, breadcrumbs, metadataFor, PAGE_SEO } from "@/lib/seo";
 
 export const metadata: Metadata = metadataFor(PAGE_SEO.go);
+
+const trail = [{ name: "Say a goal", path: "/go" }];
 
 export default function GoPage() {
   const connect = claudeConnectorLink(`${appUrl()}/mcp`);
@@ -20,6 +24,7 @@ export default function GoPage() {
       <SiteNav />
       <main id="main-content" tabIndex={-1}>
         <section className="container-page py-12 lg:py-16">
+          <div className="mb-8"><Breadcrumbs items={breadcrumbs(trail)} /></div>
           <div className="grid gap-10 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-start">
             <div className="min-w-0">
               <h1 className="font-heading text-4xl tracking-tight sm:text-5xl">Say the goal. Your agent keeps going until it is done.</h1>
@@ -102,6 +107,7 @@ export default function GoPage() {
         </section>
       </main>
       <SiteFooter />
+      <JsonLd data={breadcrumbSchema(trail)} />
     </>
   );
 }

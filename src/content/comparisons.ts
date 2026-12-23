@@ -155,6 +155,7 @@ export const COMPARISONS: GuidePage[] = [
     related: ["tact-vs-ui-component-libraries", "tact-vs-design-system-mcp-servers", "tact-vs-hiring-a-designer"],
     links: [
       { text: "How to make a coding agent remember your rules", href: "/answers/make-a-coding-agent-remember-my-rules" },
+      { text: "Check the rules file you have", href: "/claude-md-checker" },
       { text: "Memory, plan review and rules in the docs", href: "/docs#memory" },
       { text: "Pricing", href: "/pricing" },
     ],

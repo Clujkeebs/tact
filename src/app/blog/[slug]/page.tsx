@@ -66,6 +66,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                   <span className="rounded-full border border-accent/40 px-2.5 py-1 text-accent">{post.tag}</span>
                   <Link href="/about" rel="author" className="text-accent link-underline">By Tact</Link>
                   <time dateTime={post.date}>{formatLongDate(post.date)}</time>
+                  {post.updated ? <span>Updated <time dateTime={post.updated}>{formatLongDate(post.updated)}</time></span> : null}
                   <span aria-hidden="true" className="text-line">
                     /
                   </span>

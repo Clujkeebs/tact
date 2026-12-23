@@ -123,6 +123,9 @@ export default function BenchmarkPage() {
                 Tact is slower because the agent makes about three extra calls a task and carries Tact&apos;s tool definitions on every turn. These runs used commit {BENCHMARK.commit}. The definitions are 37% shorter since then, and we have not measured what that saves.
               </p>
               <p>
+                Two guides go further: <Link href="/blog/claude-code-auto-memory-benchmark" className="link-underline text-ink">auto memory or a memory server</Link>, and <Link href="/blog/mcp-server-token-cost" className="link-underline text-ink">where the extra tokens came from</Link>.
+              </p>
+              <p>
                 <a href={SOURCE} className="link-underline text-ink">Tasks, rules, scripts and every result on GitHub</a>. An early attempt was thrown away because of a grading bug, and the rules there say what happened.
               </p>
             </div>

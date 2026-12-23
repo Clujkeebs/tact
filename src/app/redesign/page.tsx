@@ -7,11 +7,15 @@ import Link from "next/link";
 import { GoComposer } from "@/components/go-composer";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
+import { Breadcrumbs } from "@/components/breadcrumbs";
+import { JsonLd } from "@/components/json-ld";
 import { claudeConnectorLink } from "@/lib/activation";
 import { appUrl } from "@/lib/env";
-import { metadataFor, PAGE_SEO } from "@/lib/seo";
+import { breadcrumbSchema, breadcrumbs, metadataFor, PAGE_SEO } from "@/lib/seo";
 
 export const metadata: Metadata = metadataFor(PAGE_SEO.redesign);
+
+const trail = [{ name: "Design directions", path: "/redesign" }];
 
 /** What gives a generated app away, and what Tact has the agent do instead. */
 const TELLS = [
@@ -51,6 +55,7 @@ export default async function RedesignPage({searchParams}: {searchParams: Promis
     <>
       <SiteNav />
       <main id="main-content" tabIndex={-1}>
+        <div className="container-page pt-5"><Breadcrumbs items={breadcrumbs(trail)} /></div>
         {refs && !chosen && <p role="alert" className="container-page py-4">Unknown or duplicate selection. Choose up to two reviewed references.</p>}
         <DesignDirections briefs={BRIEFS} initial={{ kind: example < 0 ? 0 : example, brand: carried(brand) }}
           chosen={chosen} options={chosen ? featured.map(({name, slug}) => ({ name, slug })) : []} />
@@ -147,6 +152,7 @@ export default async function RedesignPage({searchParams}: {searchParams: Promis
         </section>
       </main>
       <SiteFooter />
+      <JsonLd data={breadcrumbSchema(trail)} />
     </>
   );
 }
