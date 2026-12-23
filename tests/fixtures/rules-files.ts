@@ -22,6 +22,8 @@ export const RULES_FILES: RulesFixture[] = [
   { name: "a symlink that was checked out as text", kind: "claude", expects: ["no-import"], text: "AGENTS.md" },
   { name: "tabs in one place and spaces in another", kind: "claude", expects: ["conflict"], text: "- Use tabs for indentation in every file.\n- Use 2-space indentation in TypeScript.\n" },
   { name: "always and never about the same thing", kind: "agents", expects: ["conflict"], text: "- Always add comments to exported functions.\n- Never add comments to exported functions.\n" },
+  { name: "two short rules that say the opposite", kind: "claude", expects: ["conflict"], text: "- Use npm\n- Never use npm\n" },
+  { name: "short headings and rules that agree", kind: "claude", expects: [], text: "# Use tests\n- Never use yarn\n- Use npm\n- Don't use yarn\n" },
   { name: "the same rule said twice", kind: "claude", expects: ["duplicate"], text: "- Run `npm test` before committing.\n- Keep pull requests under 400 lines.\n\n## Reminders\n- Run `npm test` before committing.\n" },
   { name: "the same rule in other punctuation", kind: "agents", expects: ["duplicate"], text: "* Never edit files in `dist/`\n\n1. **Never edit files in dist.**\n" },
   { name: "an OpenAI key", kind: "claude", expects: ["secret"], text: `- Call the API with ${FAKE.openai} when testing the summary job.\n` },

@@ -360,7 +360,7 @@ export function checkRules(input: string, kind: RulesKind, packageText = ""): Ru
   for (const line of rules) {
     const key = plain(line.rule);
     const words = key.split(" ");
-    if (words.length >= 3 && !line.refused) {
+    if (words.length >= 2 && !line.refused) {
       const negative = NEGATIVE.test(key);
       const content = [...new Set(words.filter((word) => !FILLER.has(word)))].sort().join(" ");
       const before = sides.get(content);
