@@ -65,6 +65,13 @@ export type RemixInput = z.input<typeof RemixInput>;
 const CTA = /\b(get started|start|sign up|try|book|buy|add to cart|subscribe|join|request|download|talk to|contact|get|shop|create|see pricing|apply|donate|order|reserve)\b/i;
 const RISK = /\b(no card|no credit card|free trial|free for|cancel any ?time|money.?back|refund|no contract|free shipping)\b/i;
 
+/** "1. Pick your app", "Step 2: Sign in". */
+const NUMBERED = /^(?:step\s+)?\d{1,2}(?:[.):]\s*|\s+(?=[A-Z]))/i;
+/** Arrows, hearts and bullets drawn in front of a heading. */
+const MARKS = /^\s*[^\p{L}\p{N}\s"“'‘(¿¡$£€#@&+]+\s*/u;
+/** "More >>>" and "Read more" under a heading are links, not what the heading is about. */
+const saysSomething = (body: string) => (body.split(" ").length >= 4 || /\s.*[.!?]$/.test(body)) && !/^(?:read|see|view|learn|show|find out)?\s*(?:more|all)(?: \w+)?\W*$/i.test(body);
+
 const clean = (value: string | undefined, max: number): string =>
   (value ?? "").replace(/\s+/g, " ").trim().slice(0, max).replace(/\s+\S*$/, (tail) => ((value ?? "").length > max ? "" : tail)).trim();
 
@@ -72,11 +79,21 @@ function textOf($: cheerio.CheerioAPI, el: cheerio.Cheerio<never> | ReturnType<c
   return clean($(el as never).text(), 400);
 }
 
+/**
+ * The paragraph that belongs to a heading: the next one beside it, or the one in the smallest box that holds this heading
+ * and no other. A box with several headings says nothing about which paragraph is whose.
+ */
 function firstParagraphAfter($: cheerio.CheerioAPI, el: ReturnType<cheerio.CheerioAPI>): string {
-  const scoped = el.nextAll("p").first();
+  const scoped = el.nextUntil("h1, h2, h3, h4").filter("p").first();
   if (scoped.length) return textOf($, scoped);
-  const parentP = el.parent().find("p").first();
-  return parentP.length ? textOf($, parentP) : "";
+  const inside = el.nextUntil("h1, h2, h3, h4").not(":has(h1, h2, h3, h4)").find("p").first();
+  if (inside.length) return textOf($, inside);
+  for (let box = el.parent(), up = 0; up < 4 && box.length && !box.is("body, html"); box = box.parent(), up += 1) {
+    if (box.find("h1, h2, h3, h4").length > 1) return "";
+    const own = box.find("p").first();
+    if (own.length) return textOf($, own);
+  }
+  return "";
 }
 
 function hexFromMeta($: cheerio.CheerioAPI): string | undefined {
@@ -95,7 +112,8 @@ function guessKind(text: string, $: cheerio.CheerioAPI, prices: number): PageKin
   if (prices >= 3 && /\b(per month|\/mo|\/month|pricing|plans)\b/.test(lower)) return "pricing";
   if (/\b(waitlist|wait list|coming soon|early access|notify me)\b/.test(lower) && $("form").length > 0) return "waitlist";
   if ($("article").length >= 3) return "blog";
-  if (/\b(open roles|open positions|we're hiring|careers)\b/.test(lower)) return "careers";
+  // Most sites link to their careers page. Only a page headed that way is one.
+  if (/\b(open roles|open positions|we're hiring|careers|jobs at)\b/i.test(`${$("title").first().text()} ${$("h1").first().text()}`)) return "careers";
   if (/\b(ai|assistant|model|gpt|agent)\b/.test(lower)) return "ai_landing";
   return "saas_landing";
 }
@@ -217,36 +235,41 @@ export function remixFromBrief(input: Parsed, reference?: ReferenceTraits): Remi
 export function remixFromHtml(html: string, input: Parsed, sourceUrl: string | null, reference?: ReferenceTraits): RemixResult {
   const $ = cheerio.load(html);
   $("script, style, noscript, svg, iframe, template").remove();
+  // Two blocks with no space between them in the markup are still two lines: "Claude Code" then "add a webhook".
+  $("p, div, li, ul, ol, dl, dt, dd, h1, h2, h3, h4, h5, h6, pre, blockquote, section, article, table, tr, td, th, br, figure, figcaption, button, summary")
+    .before(" ")
+    .after(" ");
   const host = sourceUrl ? new URL(sourceUrl).hostname.replace(/^www\./, "") : "";
 
   const title = clean($("title").first().text(), 140);
   const siteName = clean($('meta[property="og:site_name"]').attr("content"), 40);
-  const brand = siteName || clean(title.split(/\s[|–—-]\s/)[0], 40) || clean(host.split(".")[0], 40) || "Your brand";
+  const brand = siteName || clean(title.split(/\s[|–—-]\s/)[0].replace(/\s+home ?page$/i, ""), 40) || clean(host.split(".")[0], 40) || "Your brand";
   const description = clean($('meta[name="description"]').attr("content") || $('meta[property="og:description"]').attr("content"), 300);
 
   const h1 = $("h1").first();
   const headline = clean(h1.text(), 140) || title || brand;
-  const subhead = clean(h1.length ? firstParagraphAfter($, h1) : "", 300) || description;
+  const subhead = clean(h1.length ? firstParagraphAfter($, h1) : $("p").first().text(), 300) || description;
 
   const ctaTexts = $("a, button")
-    .map((_, el) => clean($(el).text(), 40))
+    // "♥ Donate" and "Get started →" are the words without the mark.
+    .map((_, el) => clean($(el).text().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}!?).]+$/gu, ""), 40))
     .get()
-    .filter((label) => label.length >= 3 && label.length <= 32 && CTA.test(label));
+    .filter((label) => label.length >= 3 && label.length <= 32 && CTA.test(label) && !/^(?:get|start|try|contact us:?|create|request)$|\btyping\b|\bsearch\b|[⌘›»>]/i.test(label));
   const ctas = [...new Set(ctaTexts)];
 
   const features: Feature[] = [];
   $("h3").each((_, el) => {
-    if (features.length >= 6) return;
-    const title3 = clean($(el).text(), 120);
+    if (features.length >= 12) return;
+    const title3 = clean($(el).text().replace(MARKS, ""), 120);
     const body = clean(firstParagraphAfter($, $(el)), 400);
-    if (title3 && body && !title3.endsWith("?")) features.push({ title: title3, body });
+    if (title3 && !features.some((f) => f.body === body) && saysSomething(body) && !title3.endsWith("?")) features.push({ title: title3, body });
   });
   if (features.length < 3) {
     $("h2").each((_, el) => {
-      if (features.length >= 6) return;
-      const title2 = clean($(el).text(), 120);
+      if (features.length >= 12) return;
+      const title2 = clean($(el).text().replace(MARKS, ""), 120);
       const body = clean(firstParagraphAfter($, $(el)), 400);
-      if (title2 && body && !title2.endsWith("?") && !features.some((f) => f.title === title2)) features.push({ title: title2, body });
+      if (title2 && !features.some((f) => f.body === body) && saysSomething(body) && !title2.endsWith("?") && !features.some((f) => f.title === title2)) features.push({ title: title2, body });
     });
   }
 
@@ -255,10 +278,22 @@ export function remixFromHtml(html: string, input: Parsed, sourceUrl: string | n
     .map((_, el) => {
       const strong = clean($(el).find("strong, b, h3, h4").first().text(), 120);
       const all = clean($(el).text(), 400);
-      return { title: strong || clean(all.split(/[.:]/)[0], 120), body: strong ? clean(all.replace(strong, ""), 400) : all };
+      const opening = strong || clean(all.split(/[.:](?=\s|$)/)[0], 120);
+      // A list item with no short name of its own is a paragraph, not a step.
+      return { title: opening.length <= 80 ? opening : "", body: clean(all.replace(opening, "").replace(/^[\s.:]+/, ""), 400) };
     })
     .get()
     .filter((step) => step.title);
+  // Headings numbered in order are the page's steps, whatever markup they sit in.
+  const numbered = features.filter((feature) => NUMBERED.test(feature.title));
+  if (numbered.length >= 2) {
+    steps.splice(0, steps.length, ...numbered.slice(0, 4).map((step) => ({ ...step, title: step.title.replace(NUMBERED, "") })));
+    features.splice(0, features.length, ...features.filter((feature) => !NUMBERED.test(feature.title)));
+  }
+
+  // What is already a step is not also a feature.
+  const asSteps = new Set(steps.map((step) => step.title));
+  features.splice(0, features.length, ...features.filter((feature) => !asSteps.has(feature.title)).slice(0, 6));
 
   const faqs: { q: string; a: string }[] = [];
   $("h2, h3, h4, summary, dt, button").each((_, el) => {
@@ -288,7 +323,13 @@ export function remixFromHtml(html: string, input: Parsed, sourceUrl: string | n
     if (!tiers.some((t) => t.name === name)) tiers.push({ name, price, period: /\/\s?mo|month/i.test(block.text()) ? "/month" : "", blurb: clean(block.find("p").first().text(), 120), features: items, highlight: tiers.length === 1 });
   });
 
-  const reassurance = clean(bodyText.match(new RegExp(`[^.!?]{0,60}${RISK.source}[^.!?]{0,40}`, "i"))?.[0], 140);
+  // The promise as the page prints it, from the smallest element that holds it, so no neighbour comes along.
+  const reassurance =
+    $("p, small, span, li, em, strong, figcaption")
+      .map((_, el) => textOf($, $(el)))
+      .get()
+      .filter((text) => text.length >= 8 && text.length <= 140 && RISK.test(text))
+      .sort((a, b) => a.length - b.length)[0] ?? "";
   const lastH2 = clean($("h2").last().text(), 160);
   const kind = guessKind(bodyText, $, priceMatches.length);
 
@@ -297,7 +338,8 @@ export function remixFromHtml(html: string, input: Parsed, sourceUrl: string | n
     headline,
     subhead,
     cta: ctas[0] ?? "Get started",
-    ctaSecondary: ctas[1] ?? "Learn how it works",
+    // A second button needs somewhere to go.
+    ctaSecondary: ctas[1] ?? (steps.length >= 2 ? "See how it works" : features.length >= 2 ? "See what we offer" : ""),
     reassurance,
     features,
     steps,
@@ -305,13 +347,16 @@ export function remixFromHtml(html: string, input: Parsed, sourceUrl: string | n
     tiers: kind === "pricing" || tiers.length >= 2 ? tiers : [],
     product: { name: headline.slice(0, 80), price: clean(priceMatches[0], 30), detail: subhead },
     items: features.slice(0, 6),
-    closing: lastH2 && lastH2 !== headline ? lastH2 : `Get started with ${brand}`,
+    // The last heading closes the page only when it asks or says something. "Useful links" does not.
+    closing: lastH2 && lastH2 !== headline && (CTA.test(lastH2) || /[.!?]$/.test(lastH2)) && lastH2.split(" ").length >= 3 ? lastH2 : closingLine(ctas[0] ?? "", brand),
   };
 
+  const asList = offerForm({ brand: { name: brand, tagline: "" }, content } as PageDoc) !== null;
   // Keep only sections the source can fill; never pad with invented copy.
   const has: Partial<Record<SectionId, boolean>> = {
-    features: features.length >= 2,
-    pills: features.length >= 3,
+    features: features.length >= 2 && !(asList && KIND_SECTIONS[kind].includes("pills")),
+    // The blocks below already name these. A strip is worth having only as a price list, which then replaces them.
+    pills: features.length >= 3 && asList,
     values: features.length >= 2,
     articles: features.length >= 2,
     timeline: features.length >= 2,
