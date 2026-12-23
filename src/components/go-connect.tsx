@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ACTIVATION_TOOL, buildActivationSnippets, parseActivationSnapshot, type ActivationCallSummary } from "@/lib/activation";
 import { CallReceipt } from "./call-receipt";
 import { CopyButton } from "./copy-button";
@@ -11,7 +11,7 @@ const manual = "Plan a 15-minute meeting to choose between two launch dates. Inc
 
 const task = "Call Tact start for this task. " + manual + " Call Tact finish with the check and report anything still open.";
 
-function Setup({ client, baseUrl }: { client: Client; baseUrl: string }) {
+function Setup({ client, baseUrl, onManual }: { client: Client; baseUrl: string; onManual: () => void }) {
   const snippets = buildActivationSnippets({ baseUrl });
   if (client === "manual") return <div className="space-y-3">
     <p>Paste this into any chat, including the Gemini app. This is a manual handoff. It won’t call Tact or save a run.</p>
@@ -26,7 +26,14 @@ function Setup({ client, baseUrl }: { client: Client; baseUrl: string }) {
   return <div className="space-y-3">
     <h3 className="font-medium text-ink">1. Connect {clients[client]}</h3>
     {client === "claude" && <p><a className="link-underline text-accent" target="_blank" rel="noopener noreferrer" href={snippets.claudeConnectorUrl}>Add Tact to Claude ↗</a> or paste this URL under Customize → Connectors → Add custom connector.</p>}
-    {client === "chatgpt" && <p>On the web, open Plugins → + → Add custom MCP server. Enter Tact and the URL below, choose OAuth, review the warning and create the plugin. Check the tools before using it. <a className="link-underline" href="https://help.openai.com/en/articles/12584461">Workspace permissions apply</a>.</p>}
+    {client === "chatgpt" && <>
+      <p>Creating a custom connection requires ChatGPT web and <a className="link-underline" href="https://help.openai.com/en/articles/12584461">workspace permission</a> on Business or Enterprise/Edu. The mobile app can’t create one. If Tact is already available in your workspace, skip to step 2.</p>
+      <div>
+        <p>Don’t see Add custom MCP server?</p>
+        <button type="button" className="btn-ghost mt-2 min-h-11" onClick={onManual}>Use manual handoff</button>
+      </div>
+      <p>To create a connection, open Plugins → + → Add custom MCP server. Enter Tact and the URL below, choose OAuth, review the warning and create the plugin. Check the tools before using it.</p>
+    </>}
     {client === "other" && <p>Add a remote Streamable HTTP server named Tact. Choose OAuth if supported. For key-only clients, use <a className="link-underline" href="/dashboard?client=other">dashboard setup</a>. Keep keys out of chat and URLs.</p>}
     {command && <p>Run this in a terminal with the CLI installed. On a tablet without a terminal, use a compatible web app or the manual option.</p>}
     <div className="rounded-control border border-line p-3">
@@ -80,14 +87,14 @@ function StartCheck({ client, signedIn }: { client: Client | ""; signedIn: boole
   const back = client ? "/go?client=" + client : "/go";
   return <div className="border-t border-line pt-4">
     <div role="status">
-      {status === "signin" && <a className="link-underline inline-flex min-h-11 items-center text-accent" href={"/login?next=" + encodeURIComponent(back)}>Sign in to check your first start</a>}
+      {status === "signin" && <a className="link-underline inline-flex min-h-11 items-center text-accent" href={"/login?next=" + encodeURIComponent(back)}>Sign in to check recent starts</a>}
       {status === "checking" && "Checking recent calls…"}
       {status === "error" && "Couldn’t check recent calls. Try again."}
       {status === "waiting" && "No completed start in the last 50 calls. Check the account and ask your agent to call Tact start."}
       {typeof status === "object" && <>
-        <p className="font-medium text-ink">Tact received a start · {status.created_at.slice(0,10)}</p>
+        <p className="font-medium text-ink">Most recent start on this account · {status.created_at.slice(0,10)}</p>
         <CallReceipt call={status} />
-        <p className="mt-3">Latest recorded start in this account’s last 50 calls. This doesn’t identify the client or prove the task finished. <a className="link-underline" href="/dashboard">Review the run</a></p>
+        <p className="mt-3">We checked the last 50 calls. This start doesn’t prove the selected app called Tact or that a task finished. <a className="link-underline" href="/dashboard">Review the run</a></p>
       </>}
     </div>
     {status !== "signin" && <button type="button" className="btn-ghost mt-3 min-h-11" disabled={status === "checking"}
@@ -97,15 +104,19 @@ function StartCheck({ client, signedIn }: { client: Client | ""; signedIn: boole
 
 export function GoConnect({ initial, baseUrl, signedIn }: { initial: Client | ""; baseUrl: string; signedIn: boolean }) {
   const [client, setClient] = useState<Client | "">(initial);
+  const chooser = useRef<HTMLSelectElement>(null);
   return <section aria-label="Connect your app" className="card mt-6 min-w-0 space-y-4 p-5 text-sm leading-relaxed text-muted sm:p-6">
     <label className="block text-base font-medium text-ink">Set up your app
-      <select className="mt-2 block min-h-12 w-full rounded-control border border-line bg-background px-3 text-base"
+      <select ref={chooser} className="mt-2 block min-h-12 w-full rounded-control border border-line bg-background px-3 text-base"
         value={client} onChange={event => setClient(goClient(event.target.value))}>
         <option value="">Choose an app or CLI</option>
         {Object.entries(clients).map(([key,name]) => <option key={key} value={key}>{name}</option>)}
       </select>
     </label>
-    {client && <Setup key={client} client={client} baseUrl={baseUrl} />}
+    {client && <Setup key={client} client={client} baseUrl={baseUrl} onManual={() => {
+      setClient("manual");
+      chooser.current?.focus();
+    }} />}
     {client !== "manual" && <StartCheck client={client} signedIn={signedIn} />}
   </section>;
 }
