@@ -65,5 +65,11 @@ export function savedKit(brief: Brief = BRIEFS[0]): Kit | null {
  * (logos, ad sizes, the palette with its contrast). Takes no props.
  */
 export function PagesDemo() {
-  return <DirectionsDemo briefs={BRIEFS} formats={AD_FORMATS} saved={savedKit()} />;
+  const kit = savedKit();
+  // Pass only URLs and layout data through the server component boundary.
+  // The original SVG remains available to the static asset route.
+  const saved = kit && { ...kit, ads: kit.ads.map(({ format, platform, width, height, checks }) => ({
+    format, platform, width, height, checks, asset: `/demo-art/${format}.svg`,
+  })) };
+  return <DirectionsDemo briefs={BRIEFS} formats={AD_FORMATS} saved={saved} />;
 }

@@ -27,7 +27,8 @@
 .nav b { max-width: 48%; font-size: 4.8cqw; font-weight: 500; letter-spacing: -.04em; }
 .cta { display: inline-block; width: fit-content; font: 500 2.7cqw/1.2 var(--font-body); padding: 2.1cqw 2.8cqw; }
 .preview strong { display: block; font-weight: 400; letter-spacing: -.04em; text-wrap: balance; }
-.photo, .backdrop { display: block; background-position: center; background-size: cover; }
+.photo { display: block; position: relative; isolation: isolate; }
+.photo img, .backdrop img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .caption, .preview small { font: 400 2.3cqw/1.2 "JetBrains Mono", monospace; letter-spacing: .04em; text-transform: uppercase; }
 .folio .nav { border-bottom: 1px solid color-mix(in srgb, currentColor 40%, transparent); padding-bottom: 2.5cqw; }
 .folio .nav b { font-family: var(--font-heading); font-size: 6cqw; }
@@ -42,7 +43,8 @@
   display: flex; align-items: center; gap: 2.5cqw; height: 8.6cqw;
   border-top: 1px solid color-mix(in srgb, currentColor 28%, transparent); font-size: 3.35cqw;
 }
-.directory .photo { background-blend-mode: luminosity; background-color: color-mix(in srgb, currentColor 54%, #111); }
+.directory .photo img { mix-blend-mode: luminosity; }
+.directory .photo { background-color: color-mix(in srgb, currentColor 54%, #111); }
 .scene { isolation: isolate; overflow: hidden; text-align: center; align-items: center; justify-content: center; }
 .scene .nav { position: absolute; top: 5cqw; left: 5cqw; right: 5cqw; text-align: left; }
 .scene .nav b { text-transform: uppercase; letter-spacing: .14em; font-size: 3.3cqw; }
