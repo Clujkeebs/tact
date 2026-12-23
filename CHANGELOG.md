@@ -24,6 +24,7 @@ Your agents now share one marketing plan, can check their own work against your 
 
 ### Improved
 
+- Studio asks what you offer when you have no site yet. Three or more lines with a price become a price list, and described ones become blocks.
 - MCP directories can read Tact's tool list without an account, and /.well-known/mcp.json says where the server is. Running a tool still needs you to sign in.
 - The prompt optimizer now drops filler, repeats and shouting from an ordinary request and applies a correction such as "blue, actually green". Quotes, code, numbers and limits stay as you wrote them.
 - start recognises more software work told in plain words. Split this file up is a refactor, the export drops the last row is a bug, and removing a popup or moving to another framework gets its own finish line.
@@ -32,6 +33,7 @@ Your agents now share one marketing plan, can check their own work against your 
 
 ### Fixed
 
+- A page built from a description no longer prints notes meant for the builder ("we want people to book"), and has no second button with nowhere to go.
 - A number corrected in the same breath replaces the old one: "in two days, no three days" is three days, and "under 200 words, no 300 words" sets the limit at 300.
 - A screen that looks broken is read as a bug: "the menu overlaps the logo", "the modal is cut off on iPhone". Tact no longer asks for a number to measure before such a fix.
 - In a message with several asks, a problem stays with its order. "The menu overlaps the logo, fix that, and make the footer sticky" no longer comes back as "Fix that".

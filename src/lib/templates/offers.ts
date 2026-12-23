@@ -20,7 +20,7 @@ interface Parts {
   price: string;
 }
 
-const PRICE = /(?:^|[.,]\s+)((?:from\s+)?[$£€]\s?\d[\d,.]*)\.?$/i;
+const PRICE = /(?:^|[.,]\s+)((?:from\s+)?[$£€]\s?\d[\d,.]*(?:\s(?:each|per [a-z]+|an? [a-z]+)|\s?\/\s?[a-z]+)?)\.?$/i;
 
 function read(item: Feature, marked: boolean): Parts {
   let text = item.body.trim();
@@ -76,7 +76,9 @@ export function offerList(form: OfferForm, items: Feature[], level: "h2" | "h3")
   const tag = form === "sequence" ? "ol" : "ul";
   const marked = parts.some((item) => item.marker);
   const priced = parts.some((item) => item.price);
-  return `<${tag} class="of-${form}${marked ? " marked" : ""}${priced ? " priced" : ""}">${parts
+  // "£45 per person" needs a wider column than "£45".
+  const wide = parts.some((item) => item.price.length > 7);
+  return `<${tag} class="of-${form}${marked ? " marked" : ""}${priced ? " priced" : ""}${wide ? " wide" : ""}">${parts
     .map((item) => `<li>${line("p", "of-mark", item.marker)}<${level}>${esc(item.title)}</${level}>${line("p", "of-text", item.text)}${line("p", "of-price", item.price)}</li>`)
     .join("")}</${tag}>`;
 }
@@ -109,7 +111,7 @@ export const OFFER_CSS = `[class^=of-]{list-style:none;margin:0;padding:0}
 :is(.of-list,.of-sequence) .of-text{grid-column:1}:is(.of-list,.of-sequence) .of-price{grid-column:2;grid-row:1}
 .of-sequence>li>*{grid-column:1/-1!important}
 .of-sequence.priced>li>.of-mark{grid-area:1/1!important}.of-sequence.priced>li>.of-price{grid-area:1/2!important}
-@media(min-width:820px){.of-list li{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr) 5rem}.of-list:not(.priced) li{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}.of-list .of-text{grid-column:2}.of-list .of-price{grid-column:3;text-align:right}
+@media(min-width:820px){.of-list li{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr) 5rem}.of-list:not(.priced) li{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}.of-list.wide li{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) 10rem}.of-list .of-text{grid-column:2}.of-list .of-price{grid-column:3;text-align:right}
 .of-sequence.marked li{grid-template-columns:9rem minmax(0,1fr) minmax(0,1.35fr)}.of-sequence.marked.priced li{grid-template-columns:9rem minmax(0,1fr) minmax(0,1.35fr) 5rem}.of-sequence.marked>li>.of-mark{grid-area:1/1!important}.of-sequence.marked>li>:is(h2,h3){grid-area:1/2!important}.of-sequence.marked>li>.of-text{grid-area:1/3!important}.of-sequence.marked>li>.of-price{grid-area:1/4!important;text-align:right}
 .of-sequence:not(.marked) li{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}.of-sequence:not(.marked)>li>:is(h2,h3){grid-column:1!important}.of-sequence:not(.marked)>li>.of-text{grid-column:2!important}}
 .of-index{display:grid}

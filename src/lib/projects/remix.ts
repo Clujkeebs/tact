@@ -2,8 +2,10 @@ import * as cheerio from "cheerio";
 import { z } from "zod";
 import { safeFetchHtml } from "../fetch-safe";
 import { KIND_SECTIONS, styleFor } from "../templates/catalog";
+import { offerForm } from "../templates/offers";
 import { standInImages } from "../templates/photos";
 import type { Feature, PageContent, PageDoc, PageKind, SectionId } from "../templates/types";
+import { closingLine, MAX_OFFERS, readBrief } from "./brief-copy";
 import { PageDocSchema } from "./patch";
 import { fetchReference, reorderSections, type ReferenceTraits } from "./reference";
 
@@ -31,7 +33,11 @@ export const BusinessBrief = z.object({
   headline: line(140).optional().describe("The main headline; defaults to the description's first sentence"),
   cta: line(40).optional().describe("The main action, e.g. 'Book a table'"),
   reassurance: line(140).optional().describe("A true risk reducer, e.g. 'Free cancellation up to 24 hours before'"),
-  features: z.array(pair).max(6).optional().describe("What you offer, in your words"),
+  features: z
+    .array(z.object({ title: line(120), body: z.string().trim().max(400).default("") }))
+    .max(MAX_OFFERS)
+    .optional()
+    .describe("What you offer, in your words. End a body with its price, e.g. 'Baked daily. £4.50'"),
   steps: z.array(pair).max(4).optional().describe("How it works, in order"),
   faqs: z.array(z.object({ q: line(160), a: line(500) })).max(8).optional(),
   kind: z.enum(["saas_landing", "ai_landing", "waitlist", "about", "ecommerce_pdp"]).optional(),
@@ -156,14 +162,18 @@ export function remixFromBrief(input: Parsed, reference?: ReferenceTraits): Remi
   const features = brief.features ?? [];
   const steps = brief.steps ?? [];
   const faqs = brief.faqs ?? [];
-  const firstSentence = clean(brief.description.split(/(?<=[.!?])\s/)[0], 140);
+  const copy = readBrief(brief.name, brief.description);
+  const headline = brief.headline ?? clean(copy.headline, 140);
+  const cta = brief.cta ?? (copy.action || "Get in touch");
+  // Never say the same sentence twice: the subhead is whatever the headline left unsaid.
+  const unsaid = copy.headline.startsWith(headline) ? copy.headline.slice(headline.length) : "";
   const content: PageContent = {
-    eyebrow: "",
-    headline: brief.headline ?? firstSentence,
-    // Never say the same sentence twice: the subhead is whatever the headline left unsaid.
-    subhead: brief.headline ? brief.description : clean(brief.description.slice(firstSentence.length), 300),
-    cta: brief.cta ?? "Get in touch",
-    ctaSecondary: steps.length >= 2 ? "See how it works" : "Learn more",
+    eyebrow: copy.place,
+    headline,
+    subhead: clean(brief.headline ? [copy.headline, copy.subhead].filter(Boolean).join(" ") : `${unsaid} ${copy.subhead}`, 300),
+    cta,
+    // A second button needs somewhere to go.
+    ctaSecondary: steps.length >= 2 ? "See how it works" : features.length >= 2 ? "See what we offer" : "",
     reassurance: brief.reassurance ?? "",
     features,
     steps,
@@ -171,11 +181,14 @@ export function remixFromBrief(input: Parsed, reference?: ReferenceTraits): Remi
     tiers: [],
     product: { name: brief.name, price: "", detail: brief.description },
     items: features,
-    closing: `Get started with ${brief.name}`,
+    closing: closingLine(cta, brief.name),
   };
+  // The offers are set out once: as a price list, as blocks when they are described, or as a line of names.
+  const asList = offerForm({ brand: { name: brief.name, tagline: "" }, content } as PageDoc) !== null;
+  const described = features.some((feature) => feature.body);
   const has: Partial<Record<SectionId, boolean>> = {
-    features: features.length >= 2,
-    pills: features.length >= 3,
+    features: features.length >= 2 && described && !asList,
+    pills: features.length >= 2 && (asList || !described),
     values: features.length >= 2,
     visual: false,
     steps: steps.length >= 2,
@@ -191,7 +204,7 @@ export function remixFromBrief(input: Parsed, reference?: ReferenceTraits): Remi
   const doc = PageDocSchema.parse({
     version: 1,
     kind,
-    brand: { name: brief.name, tagline: clean(firstSentence, 120) },
+    brand: { name: brief.name, tagline: clean(copy.headline, 120) },
     style: lookFor(input, brief.name, undefined, reference),
     sections,
     content,

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { MAX_OFFERS, parseOffers } from "@/lib/projects/brief-copy";
 import { FIELD_CLASS } from "./prompt-composer";
 
 const MOODS = ["modern, clear, confident", "warm, friendly, calm", "luxury, editorial, premium", "bold, vivid, confident", "minimal, clean, calm", "technical, precise, modern"];
@@ -17,6 +18,7 @@ export function RemixForm() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [cta, setCta] = useState("");
+  const [offers, setOffers] = useState("");
   const [reference, setReference] = useState("");
   const [mood, setMood] = useState(MOODS[0]);
   const [scheme, setScheme] = useState<"auto" | "light" | "dark">("auto");
@@ -28,12 +30,17 @@ export function RemixForm() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    const listed = parseOffers(offers);
+    if (source === "brief" && listed.length > MAX_OFFERS) {
+      setError(`List up to ${MAX_OFFERS} offers here. You have ${listed.length}.`);
+      return;
+    }
     setBusy(true);
     setError(null);
     const ref = reference.trim();
     const body: Record<string, unknown> = { keep_brand_color: keep };
     if (source === "page") body.url = url.trim();
-    else body.business = { name: name.trim(), description: description.trim(), ...(cta.trim() ? { cta: cta.trim() } : {}) };
+    else body.business = { name: name.trim(), description: description.trim(), ...(cta.trim() ? { cta: cta.trim() } : {}), ...(listed.length ? { features: listed } : {}) };
     if (ref) body.reference_url = /^https?:\/\//i.test(ref) ? ref : `https://${ref}`;
     if (!(ref && mood === MATCH)) body.mood = mood === MATCH ? MOODS[0] : mood;
     if (scheme !== "auto") body.scheme = scheme;
@@ -93,6 +100,18 @@ export function RemixForm() {
           <label className="block sm:col-span-2">
             <span className="eyebrow">What it is and who it is for</span>
             <textarea required maxLength={300} rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Hand-built mechanical keyboards. Tuned and lubed before they ship." className={FIELD_CLASS} />
+          </label>
+          <label className="block sm:col-span-2">
+            <span className="eyebrow">What you offer, one per line</span>
+            <textarea
+              rows={4}
+              maxLength={2000}
+              value={offers}
+              onChange={(e) => setOffers(e.target.value)}
+              placeholder={"Full build: tuned, lubed and tested. $240\nSwitch tuning: any board, five days. $60\nRepairs: free quote"}
+              className={FIELD_CLASS}
+            />
+            <span className="mt-1 block text-xs text-muted">Optional, and what fills the page. Add a price at the end of a line and three or more become a price list.</span>
           </label>
         </>
       )}

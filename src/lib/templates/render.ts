@@ -318,7 +318,7 @@ function heroBody(doc: PageDoc, mode: "actions" | "form"): HeroBody {
  * table" and a shop's "Shop coffee" are a button and nothing else.
  */
 const EMAIL_ACTION = /\b(e-?mail|alerts?|newsletter|waitlist|notify|subscribe|quote|valuation|consultation|appointment|session|class|cohort|project|demo|call)\b/i;
-const wantsEmail = (doc: PageDoc) => doc.kind !== "ecommerce_pdp" && ( EMAIL_ACTION.test(doc.content.cta) || isSoftware(doc));
+const wantsEmail = (doc: PageDoc) => doc.kind !== "ecommerce_pdp" && !/^(?:call|phone|ring)\b/i.test(doc.content.cta) && (EMAIL_ACTION.test(doc.content.cta) || isSoftware(doc));
 
 /**
  * What a page connects to or handles, as rows. A heading that would only say
