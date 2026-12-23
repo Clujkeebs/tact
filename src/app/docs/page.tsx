@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { InstallChoice, InstallLink } from "@/components/install-choice";
+import { FirstTaskLink, InstallChoice, InstallLink } from "@/components/install-choice";
 
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { CodeBlock } from "@/components/code-block";
@@ -242,9 +242,10 @@ export default async function DocsPage() {
               </p>
               <div className="mt-5">
                 <InstallTabs snippets={snippets} />
+                <FirstTaskLink />
               </div>
               <p className="mt-5 text-sm leading-relaxed text-muted">
-                Without an MCP client, one JSON-RPC request to the same endpoint is a complete call. This is the body
+                For a direct test, send an authenticated POST with your bearer token in the Authorization header. This is the body
                 of a <code className="font-mono text-ink">start</code> call:
               </p>
               <div className="mt-3">

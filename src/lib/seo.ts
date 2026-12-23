@@ -171,10 +171,10 @@ export const PAGE_SEO = {
   },
   go: {
     path: "/go",
-    updated: "2026-12-22",
-    title: "Go: say a goal and your agent runs it to the end",
+    updated: "2026-12-23",
+    title: "Connect Tact and check your first MCP call",
     description:
-      "Speak or type a goal and run it in Claude, ChatGPT or Claude Code with Tact: research, a plan with stop rules, one ask for every login, then work until it is done.",
+      "Set up Claude Code, Codex or another compatible client, copy a first task and check for a recorded start. Use a manual handoff if your chat lacks MCP.",
   },
   skills: {
     path: "/skills",

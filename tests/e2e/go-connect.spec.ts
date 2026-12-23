@@ -67,3 +67,47 @@ test("goal setup offers key-free client steps, keeps the goal and returns throug
   await expect(panel).toContainText("Sign in to check");
   await expect(panel).not.toContainText("Most recent start on this account");
 });
+
+test("copy the calendar handoff, keep the docs client and verify a first task", async ({page,context}) => {
+  await context.grantPermissions(["clipboard-read","clipboard-write"]);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/blog/share-memory-between-claude-code-codex-cursor");
+  await page.getByRole("button",{name:"No thanks"}).click();
+  async function copy(name:string) {
+    const button=page.getByRole("button",{name,exact:true});
+    await button.click();
+    await expect(page.locator("figure").filter({has: page.locator("figcaption",{hasText:name.slice(5)})}).locator("button").first()).toHaveAttribute("data-state","copied");
+    return page.evaluate(() => navigator.clipboard.readText());
+  }
+  const save=JSON.parse(await copy("Copy save_checkpoint"));
+  const load=JSON.parse(await copy("Copy load_checkpoint"));
+  expect(load.name).toBe(save.name);
+  await page.getByRole("link",{name:"Connect both clients",exact:true}).click();
+  await page.locator("#mcp").getByRole("tab",{name:"Codex",exact:true}).click();
+  await page.getByRole("link",{name:"Try a first task with Codex",exact:true}).click();
+  await expect(page.getByLabel("Set up your app")).toHaveValue("codex");
+  await page.getByRole("link",{name:/Sign in to check/}).click();
+  await page.locator('input[type=email]').fill(`calendar-${Date.now()}@example.invalid`);
+  await page.getByRole("button",{name:"Sign in",exact:true}).click();
+  await page.waitForURL("**/go?client=codex");
+  const {key}=await (await page.request.post("/api/keys",{data:{}})).json();
+  async function call(name:string,args:object) {
+    const response=await page.request.post("/mcp",{
+      headers:{Authorization:"Bearer "+key.plain,Accept:"application/json, text/event-stream"},
+      data:{jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}},
+    });
+    const {result}=await response.json();
+    expect(result.isError).toBeFalsy();
+    return JSON.parse(result.content[0].text);
+  }
+  const {run}=await call("start",{request:"Check whether the calendar handoff preserves an open keyboard test."});
+  expect((await call("save_checkpoint",save)).saved).toBe(true);
+  const read=await call("load_checkpoint",load);
+  expect(read.checkpoint.next).toEqual(["Verify focus returns to the date button"]);
+  const end=await call("finish",{run,outcome:"done",summary:"Confirmed checkpoint transfer only.",
+    evidence:{tests:"passed",proof:"Read back the named checkpoint. Focus return remained in next."}});
+  expect(end.recorded).toBe(true);
+  await page.getByRole("button",{name:"Check for start"}).click();
+  await page.getByRole("link",{name:"Review the run"}).click();
+  await expect(page.getByText(/Finish recorded with agent-reported evidence/)).toBeVisible();
+});

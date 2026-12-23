@@ -32,9 +32,9 @@ export default async function GoPage({ searchParams }: { searchParams: Promise<{
           <div className="mb-8"><Breadcrumbs items={breadcrumbs(trail)} /></div>
           <div className="grid gap-10 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-start">
             <div className="min-w-0">
-              <h1 className="font-heading text-4xl tracking-tight sm:text-5xl">Say the goal. Your agent keeps going until it is done.</h1>
+              <h1 className="font-heading text-4xl tracking-tight sm:text-5xl">Connect your app and try one task.</h1>
               <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted">
-                Tact runs inside the agent you already use, in Claude, ChatGPT or your terminal. Give it a goal, not a list of steps.
+                Choose your client, run the task in a new chat, then check whether Tact received the call. A preview here runs no agent.
               </p>
               <GoConnect baseUrl={baseUrl} signedIn={signedIn} initial={goClient(client)} />
               <div className="mt-6">
