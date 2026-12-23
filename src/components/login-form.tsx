@@ -337,7 +337,7 @@ export function LoginForm({
           <a href={`mailto:${supportEmail}?subject=${encodeURIComponent("Password reset")}`} className={`${TAP_TARGET} text-ink link-underline`}>
             {supportEmail}
           </a>{" "}
-          from the address you signed up with.
+          from the address you signed up with. We reply with a link that lets you choose a new one.
         </p>
       ) : mode === "dev" ? (
         <p className="rounded-control border border-line/40 bg-background/50 px-3 py-2 text-[13px] leading-relaxed text-muted">

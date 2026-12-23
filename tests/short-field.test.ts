@@ -64,3 +64,19 @@ describe("a shortened field still works in full", () => {
     expect((await call("start", { request: "Explain this token", solana: { type: "token", network: "moon" } })).failed).toBe(true);
   });
 });
+
+describe("a helper field in the wrong shape", () => {
+  const request = "do me a shopping list for the bbq. drinks are covered";
+  it.each([
+    ["a list", ["drinks"]],
+    ["a list sent as text", '["drinks"]'],
+    ["one thing sent as text", "drinks"],
+  ])("reads ruled_out sent as %s", async (_, ruled_out) => {
+    const reply = await call("start", { request, ruled_out });
+    expect(reply.failed, reply.text.slice(0, 300)).toBe(false);
+    expect(reply.body.contract.constraints).toContain("Ruled out by the user: drinks");
+  });
+  it.each([[{ ruled_out: 7 }], [{ ruled_out: [null, {}, 3] }], [{ ruled_out: "[broken" }], [{ heard_words: "x" }], [{ heard_words: '[{"heard":"super base"}]' }], [{ ruled_out: Array(40).fill("x".repeat(500)) }]])("never refuses the task over %j", async (extra) => {
+    expect((await call("start", { request, ...extra })).failed).toBe(false);
+  });
+});

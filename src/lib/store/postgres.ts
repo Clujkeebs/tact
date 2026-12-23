@@ -260,6 +260,15 @@ export class PostgresStore implements Store {
     return row !== null;
   }
 
+  async replacePasswordHash(userId: string, before: string | null, hash: string): Promise<boolean> {
+    if (!UUID_PATTERN.test(userId)) return false;
+    const row = await this.one(
+      "update users set password_hash = $3 where id = $1 and deleted_at is null and password_hash is not distinct from $2 returning id",
+      [userId, before, hash],
+    );
+    return row !== null;
+  }
+
   async setAnalyticsConsent(userId: string, granted: boolean): Promise<void> {
     await this.sql.query("update users set analytics_consent = $2 where id = $1", [userId, granted]);
   }

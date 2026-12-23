@@ -47,6 +47,8 @@ export interface Store {
    * other: the loser must verify against the winner's password.
    */
   setPasswordHashIfUnset(userId: string, hash: string): Promise<boolean>;
+  /** Swap the digest only while it is still `before`, so a reset link works once even when opened twice at the same time. */
+  replacePasswordHash(userId: string, before: string | null, hash: string): Promise<boolean>;
 
   createApiKey(input: {
     userId: string;

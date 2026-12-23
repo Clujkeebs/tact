@@ -244,14 +244,36 @@ export function runTokenOf(entry: Pick<RunEntry, "id" | "kind" | "goal" | "scope
 
 // ---------------------------------------------------------------- start: input
 
+/**
+ * A list some agents send as text, because their app has not reloaded the tool list yet. It is read for what it holds:
+ * a helper field in the wrong shape must never refuse the task.
+ */
+function looseList<T>(items: object, description: string, max: number, read: (value: unknown) => T | null) {
+  return z.unknown().meta({ type: "array", items, description }).transform((value): T[] => {
+    let list = value;
+    if (typeof value === "string") {
+      try { list = JSON.parse(value); } catch { list = [value]; }
+    }
+    return (Array.isArray(list) ? list : [list]).flatMap((item) => read(item) ?? []).slice(0, max);
+  }).optional();
+}
+const shortText = (value: unknown, max: number) => (typeof value === "string" && value.trim() ? cleanText(value).trim().slice(0, max) : null);
 const HeardWords = z.array(z.object({ heard: z.string().trim().min(1).max(60), meant: z.string().trim().min(1).max(60) })).max(5).optional()
   .describe("Only when the user says voice typing or autocorrect got a name wrong: heard as it was written, meant as it should be. Every agent then reads it right.");
 export const StartInput = z.object({
   request: z.string().overwrite(cleanText).min(3).max(2000).describe("The task or question, with secrets and private details omitted. Respect sharing limits."),
   origin: Origin,
-  heard_words: HeardWords,
-  ruled_out: z.array(z.string().overwrite(cleanText).max(160)).max(12).optional()
-    .describe("Each thing the user wants left alone, left out, kept as is or not done, copied word for word from the request."),
+  heard_words: looseList(
+    { type: "object", properties: { heard: { type: "string" }, meant: { type: "string" } }, required: ["heard", "meant"] },
+    "Only when the user says voice typing or autocorrect got a name wrong: heard as it was written, meant as it should be. Every agent then reads it right.", 5,
+    (item) => {
+      const pair = (item ?? {}) as { heard?: unknown; meant?: unknown };
+      const heard = shortText(pair.heard, 60);
+      const meant = shortText(pair.meant, 60);
+      return heard && meant ? { heard, meant } : null;
+    },
+  ),
+  ruled_out: looseList({ type: "string" }, "Each thing the user wants left alone, left out, kept as is or not done, copied word for word from the request.", 12, (item) => shortText(item, 160)),
   duration: z.enum(["task", "standing"]).optional().describe("Set task for temporary instructions. No standing memories from this request."),
   delivery: Intent.optional().describe("For a deliverable, specify audience, environment, entry and source roles. Correct prior decisions with corrects and a complete replacement."),
   optimize_prompt: z.boolean().optional().describe("Return a ready-to-use optimized_prompt. Automatic for actionable requests. Set false to omit."),

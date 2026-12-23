@@ -14,9 +14,10 @@ test("the directory stays private for anonymous and ordinary sessions", async ({
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/login\?next=/);
   await login(page, "ordinary@example.test");
-  for (const route of ["/admin", "/admin?page=2", "/admin?view=leads", "/admin/gifts"]) {
+  for (const route of ["/admin", "/admin?page=2", "/admin?view=leads", "/admin/gifts", "/admin/reset"]) {
     const response = await page.goto(route);
     await expect(page.getByRole("heading", {name:"Pro gifts"})).toHaveCount(0);
+    await expect(page.getByRole("button", {name:"Make reset link"})).toHaveCount(0);
     expect(await response!.text()).not.toContain("Registered accounts");
     expect(await response!.text()).not.toContain("Account activation");
     expect(await response!.text()).not.toContain("Latest evidence");
@@ -68,4 +69,30 @@ test("gift controls stay disabled on local accounts even for an administrator", 
   await expect(page.getByRole("heading",{name:"Pro gifts"})).toBeVisible();
   await expect(page.getByText("Gifts require the PostgreSQL account store.")).toBeVisible();
   await expect(page.getByRole("button",{name:"Grant three months"})).toHaveCount(0);
+});
+
+test("an operator makes a reset link and the person chooses a new password with it once", async ({ browser }) => {
+  const email = `locked-${Date.now()}@example.test`;
+  const person = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const theirs = await person.newPage();
+  await login(theirs, email);
+  const operator = await (await browser.newContext()).newPage();
+  await login(operator, "operator@example.test");
+  await operator.goto("/admin/reset");
+  await operator.getByLabel("Their sign-up email").fill(email);
+  await operator.getByRole("button", { name: "Make reset link" }).click();
+  const link = (await operator.getByRole("region", { name: "Reset link" }).getByText(/\/reset#/).innerText()).trim();
+  const path = link.slice(link.indexOf("/reset#"));
+
+  await theirs.goto(path);
+  await theirs.getByLabel("New password").fill("a-brand-new-password");
+  await theirs.getByRole("button", { name: "Save new password" }).click();
+  await expect(theirs.getByText("Your new password is saved.")).toBeVisible();
+  await expect(theirs).toHaveURL(/\/reset$/);
+
+  const again = await person.newPage();
+  await again.goto(path);
+  await again.getByLabel("New password").fill("another-new-password");
+  await again.getByRole("button", { name: "Save new password" }).click();
+  await expect(again.getByRole("alert").filter({ hasText: "already used" })).toBeVisible();
 });

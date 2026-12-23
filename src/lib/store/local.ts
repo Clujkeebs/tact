@@ -227,6 +227,14 @@ export class LocalStore implements Store {
     });
   }
 
+  async replacePasswordHash(userId: string, before: string | null, hash: string): Promise<boolean> {
+    return this.mutate(() => {
+      if (!this.db.users.some((u) => u.id === userId && !u.deleted_at) || (this.db.passwords[userId] ?? null) !== before) return false;
+      this.db.passwords[userId] = hash;
+      return true;
+    });
+  }
+
   async setAnalyticsConsent(userId: string, granted: boolean): Promise<void> {
     await this.mutate(() => {
       const user = this.db.users.find((u) => u.id === userId);

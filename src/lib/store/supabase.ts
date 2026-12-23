@@ -173,6 +173,13 @@ export class SupabaseStore implements Store {
     return (data ?? []).length > 0;
   }
 
+  async replacePasswordHash(userId: string, before: string | null, hash: string): Promise<boolean> {
+    const update = this.db.from("users").update({ password_hash: hash }).eq("id", userId).is("deleted_at", null);
+    const { data, error } = await (before === null ? update.is("password_hash", null) : update.eq("password_hash", before)).select("id");
+    if (error) fail("replacePasswordHash", error);
+    return (data ?? []).length > 0;
+  }
+
   async setAnalyticsConsent(userId: string, granted: boolean): Promise<void> {
     const { error } = await this.db.from("users").update({ analytics_consent: granted }).eq("id", userId);
     if (error) fail("setAnalyticsConsent", error);
