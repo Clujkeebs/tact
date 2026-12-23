@@ -30,6 +30,7 @@ Your agents now share one marketing plan, can check their own work against your 
 
 ### Fixed
 
+- start now keeps a part you rule out without saying "don't": "billing is off limits", "except main and develop", "leave the footer alone". On 60 messages we had not tuned for, it kept every ruled-out part in 42, up from 17. It still misses some wordings, so say "don't touch" for anything that matters.
 - start sends a skill or a saved number only when it is about your request. On 320 requests we had not tuned for, skills that did not belong fell from 409 to 105. It also stays quiet more often: 91 of those requests got a useful skill, down from 115, and find_skills still searches the whole library.
 - "Improve" and "speed up" requests with no page in them, such as a slow query or a sales pitch, no longer come with web design skills, and a skill for the part you ruled out stays out.
 - start keeps the limits you state, whole. "No emojis", "max 200 words", "ask me first" and "without changing the tests" now reach your agent as limits; before, many were dropped or cut short.

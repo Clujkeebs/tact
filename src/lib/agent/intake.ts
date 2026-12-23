@@ -623,6 +623,94 @@ const gatesOf = (plain: string): string[] =>
     // "Ask me before you drop a table and then move the reports": moving them needs no yes. A risky step after it stays under the yes.
     .map((gate) => gate.replace(/\s+and (?:then|also) (\w.*)$/, (tail, next: string) => ((ORDER.test(next) || asksFor(next)) && !RISKY.test(next) ? "" : tail)));
 
+/** One thing, or a list of them, as said: "auth, billing and migrations". */
+const THING = String.raw`${WORD}(?: ${WORD}){0,3}?`;
+const NEXT = String.raw`(?!(?:and|or|no|not|but|then|also|just|only|please|don'?t|do not|never)\b)`;
+const THINGS = String.raw`(?:${THING}(?:, ${NEXT}${THING})*,? (?:and|or) ${THING}|${WORD}(?:, ${NEXT}${WORD})+|${THING})`;
+const ACTS = "add|build|change|check|clean|create|do|fix|focus|improve|just|make|move|only|redo|refactor|rewrite|speed|test|tidy|update|work|write";
+/** Ways to rule a part out that hold no "don't": the words said for it, and what follows ends the sentence or starts the job. */
+const HANDS_OFF = [
+  new RegExp(String.raw`(?<=^|[.!?;\n]\s*|,\s*(?:but |and )?|\b(?:but|and|while|since|because) )(${THINGS} (?:is|are|stays?|remains?) (?:strictly |completely |totally )?(?:off[- ]limits|out of bounds|out of scope|as (?:it )?is|untouched))(?=\s*(?:[.,;!?\n]|$|\b(?:so|and|but|while|for now|please)\b))`, "gi"),
+  new RegExp(String.raw`(?<=^|[.!?;,\n]\s*|\b(?:but|and|please|just|also) )(leave ${THINGS} (?:alone|untouched|unchanged|as (?:it is|is|they are|they were)))(?=\s*(?:[.,;!?\n]|$|\b(?:and|but|while|for now|please|when)\b))`, "gi"),
+  new RegExp(String.raw`(?<=^|[.!?;,\n]\s*|\b(?:but|and|please) )((?:keep (?:your |ur )?)?hands off ${THINGS}|(?:stay|steer|keep) (?:away from|out of|clear of) ${THINGS})(?=\s*(?:[.,;!?\n]|$|\b(?:while|for now|please|when)\b|and (?:${ACTS})\b))`, "gi"),
+  new RegExp(String.raw`(?<=^|[.!?;,\n]\s*|\b(?:but|and|please) )(nothing (?:on|about|in|to do with|related to|to) ${THINGS}(?: (?:without|until|unless) [^.,;!?\n]+)?)(?=\s*(?:[.,;!?\n]|$))`, "gi"),
+];
+function handsOff(text: string): string[] {
+  // "Write a page on leaving kids home alone" and "there is nothing on the dashboard" rule nothing out.
+  return HANDS_OFF.flatMap((find) => [...text.matchAll(find)].map((match) => match[1].trim()))
+    // "Fix the login bug, tidy the nav and billing is off limits", "stay away from payments and speed up search": the orders around it are jobs.
+    .map((line) => {
+      const parts = line.split(/(,? and |, )/);
+      while (parts.length > 2 && (ORDER.test(parts[0].toLowerCase()) || asksFor(parts[0].toLowerCase())) && parts[0].includes(" ") && !/^(?:leave|keep|stay|steer|hands|nothing)\b/i.test(parts[0])) parts.splice(0, 2);
+      if (/^(?:keep|stay|steer|hands|nothing)\b/i.test(line)) while (parts.length > 2 && parts.at(-1)!.includes(" ") && ORDER.test(parts.at(-1)!.toLowerCase())) parts.splice(-2, 2);
+      return parts.join("");
+    })
+    .filter((line) => countWords(line) <= 24 && !/^(?:it|this|that|they|he|she|which|what|there|everyone|nobody) (?:is|are)\b|^leave (?:me|us|him|her|it) alone\b/i.test(line));
+}
+
+/** Other ways to say "let this be". The sentence that holds one is kept whole, because the thing and the ruling can be far apart: "the workflow is someone else's, so steer clear of it". */
+const LET_BE = new RegExp([
+  String.raw`\b(?:must|should|has to|have to|needs? to|ha(?:s|ve) got to|(?:is|are) to) (?:all )?(?:remain|stay|be left|be kept|be preserved|survive)\b(?! (?:visible|open|fixed|sticky|on top|logged|signed|connected|active|in sync)\b)`,
+  String.raw`\b(?:is|are) not to be (?:touched|moved|changed|edited|used|removed|mentioned|included)\b`,
+  String.raw`\b(?:is|are|both|all) (?:\w+ )?(?:off the table|not up for (?:discussion|grabs|debate)|a no[- ]go(?: \w+)?|no[- ]go|sacred|frozen,? (?:so|leave|do)|out of bounds|not part of this|staying(?: put| as| where)?|forbidden|not on offer|fine (?:the way|as)|perfect (?:the way|as))\b`,
+  String.raw`\bstays? (?:put|exactly|where (?:it|they)|the way)\b`,
+  String.raw`\b(?:leave|let) (?:it|them|that|those|this) (?:be|alone|out|as)\b|\bleave (?:that|this|the) (?:one|bit|part) (?:out|alone|be)\b|\bkeep (?:it|that|them|this|those) out of (?:it|this|there)\b`,
+  String.raw`\b(?:steer clear|stay well (?:away|clear)|refrain from|resist the urge|(?:keep|get) your (?:hands|paws|fingers) off|hands[- ]off$)\b`,
+  String.raw`\bavoid (?:any mention|mentioning|touching|changing|editing|using|the)\b`,
+  String.raw`\bis(?:n't| not) going anywhere\b`,
+  String.raw`(?:^|\b(?:and|but|you can|please|(?<!\b(?:don'?t|not|never) )just|then) )(?:omit|ignore|skip|leave (?:out|off)|pass over|forget about|preserve|steer away from|stop short of) (?!(?:ahead|to|this message|that|those)\b)\w`,
+  String.raw`\bno need to (?:touch|change|cover|include|update|add|redo|edit|translate|test)\b`,
+  String.raw`\b(?:is|are|'s|'re) (?:excluded|non[- ]negotiable|out of scope|a topic to avoid|to be kept (?:clear|as)|private so)\b`,
+  String.raw`\bcan(?:'t|not) (?:move|be (?:moved|changed|touched))\b|\bstays? (?:how|on (?:its|the) current)\b|\bstaying the way\b`,
+  String.raw`\b(?:keeps?|keeping) (?:its|their|those|these|them|it|the [\w ]{2,30}?) (?:current|existing|unchanged|the same|as is|as they are|as it is|intact|in \p{Lu}\w+)\b`,
+  String.raw`(?<!in case )\b(?:(?:so|that) (?:it |that )?gets?|can be|should be) left (?:out|off|as is)\b|\b(?:let|leave) (?:the|my|our) [\w ]{2,30} (?:be|stand)\b|\blet it stand\b|\bgive (?:the|my) [\w ]{2,30} a miss\b`,
+  String.raw`\bshould (?:look|work|read|behave|stay) exactly as\b`,
+  String.raw`\b(?:i'd|i would) rather [^.]{2,60} (?:wasn't|weren't|didn't|not)\b|\b(?:but|also) refrains? from\b|\bthat refrains? from\b`,
+  String.raw`\b(?:is|are) (?:final|locked|frozen|untouchable|hands off)(?=\s*(?:$|[,(]))|\bignore (?:it|them|that) completely\b|= hands off\b|\bthat one (?:lives|stays)\b`,
+  String.raw`^(?:the|my|our) (?:\w+ ){1,4}stays?(?=$|,)|\b(?:is|are) (?:perfect|fine|good|done), (?:so )?(?:let|leave)\b`,
+].join("|"), "iu");
+/** "Bump everything except react and react-dom": what is left out of an order. */
+const SPARED = /\b(?:(except(?: for)?|exception:|apart from|other than(?= (?:the|my|our|those)\b)|excluding|skipping|(?<=\b(?:everywhere|everything|all|files|pages|ones), )minus|anywhere but|bar(?= the\b)|but not|skip(?= (?:the|my|our|any|anything)\b)) (?!\/)((?:[^.;!?\n]|\.(?=\w)){2,120})|(leave [^.,;!?\n]{2,60} (?:alone|untouched|as is)\b))/i;
+/** "React, next and typescript, that one has to stay on 18": the list, not the remark after it. */
+function listOnly(said: string): string {
+  const items = said.split(/, /);
+  let end = 1;
+  for (let at = 1; at < items.length; at += 1) {
+    if (countWords(items[at]) > 5 || ORDER.test(items[at].toLowerCase()) || /^(?:that|it|they|this|and then|then|please|no|don'?t|never|we|i|still|so|\w+ can)\b/i.test(items[at])) break;
+    if (/\b(?:and|or) /.test(items[at]) || at === items.length - 1) end = at + 1;
+  }
+  return items.slice(0, end).join(", ").replace(/ (?:since|because|as (?:we|they|it)|which|and (?:also\b|it\b)|and (?:then )?(?=(?:send|make|add|fix|tell|run|push|deploy)\b)).*$/i, "");
+}
+const ASKS_OR_TELLS = /\?$|\b(?:when|whenever|(?<!even )if|after|every time) (?:i|you|users?|someone|people|a|the)\b|\b(?:keeps?|kept|even though|bug|error|why|supposed to|said|says|told|asked|story|poem|about a|about the time|used to)\b/i;
+function letBe(text: string): string[] {
+  const out: string[] = [];
+  for (const raw of text.split(/(?<=[.!?;])(?<!\b(?:Dr|Mr|Mrs|Ms|St|vs|etc|e\.g|i\.e)\.)\s+|\n+/)) {
+    const sentence = raw.trim().replace(/[.!;]+$/, "");
+    if (!sentence || countWords(sentence) > 40 || ASKS_OR_TELLS.test(sentence)) continue;
+    const spared = SPARED.exec(sentence);
+    const lower = sentence.toLowerCase();
+    // "Nobody except the owner can change the plan" says who may, and "accepts qi but not za" what happens.
+    if (spared && !/\b(?:nobody|no one|none|nothing|accepts?|works?|loads?|shows?|happens?|looks?|can see|sees|says|fails?|breaks?)\b/i.test(sentence.slice(0, spared.index)) && (ORDER.test(lower) || asksFor(lower) || /^(?:exception:|you can)/.test(lower))) out.push(spared[3] ?? `${spared[1].replace(/^but /i, "").replace(/:$/, "")} ${/^skip/i.test(spared[1]) ? spared[2].split(",")[0].replace(/ and (?=\w+ (?:to|the|it|my)\b).*$/, "") : listOnly(spared[2])}`);
+    const intact = /\bwithout (?:touching|changing|editing|breaking|mentioning) ([^.;!?\n]{2,120})/i.exec(sentence);
+    if (intact && /, /.test(intact[1]) && !/\b(?:my|i|we|asking|checking)\b.{0,20}(?:yes|ok|approv|me)\b/i.test(sentence)) {
+      const said = intact[0].slice(0, intact[0].length - intact[1].length) + listOnly(intact[1]);
+      out.push(said);
+      continue;
+    }
+    if (!LET_BE.test(sentence) || /\bif (?:it|its|it's|they|not|that)\b.*\bleave (?:it|them)\b/i.test(sentence)) continue;
+    // An order in front of it is a job, not a part of the limit.
+    const parts = sentence.split(/,\s+(?!(?:so|that|it|they|this|treat|let|leave it|leave them|both|all)\b)|\s+(?=but )/);
+    while (parts.length > 1 && (ORDER.test(parts[0].toLowerCase()) || asksFor(parts[0].toLowerCase())) && !LET_BE.test(parts[0])) parts.shift();
+    const line = parts.join(", ").replace(/^(?:but|and|while|also) /i, "").trim();
+    // "Refrain from editing the generated files and regenerate the client": the second half is a job.
+    const [kept, ...rest] = line.split(/ and (?=\w)/);
+    const jobs = rest.findIndex((part) => (ORDER.test(part.toLowerCase()) || /^re\w+ the\b/i.test(part)) && !LET_BE.test(part));
+    const limit = jobs >= 0 && LET_BE.test(kept) ? [kept, ...rest.slice(0, jobs)].join(" and ") : line;
+    if (countWords(limit) >= 3 || /^leave/i.test(limit)) out.push(limit);
+  }
+  return out.map((line) => words(line).slice(0, 30).join(" "));
+}
+
 export function constraintsOf(text: string, modes: Mode[], project: string, kind: MissionKind): string[] {
   const plain = joinBans(pauseBeforeBan(plainText(text)));
   const lacking = lacksOnly(plain.trim().replace(/[.!]+$/, ""));
@@ -645,6 +733,12 @@ export function constraintsOf(text: string, modes: Mode[], project: string, kind
   for (const gate of gatesOf(plain).reverse()) {
     const line = words(gate).slice(0, 24).join(" ");
     if (!out.some((other) => other.includes(line))) out.unshift(line);
+  }
+  for (const line of [...handsOff(plainText(text)), ...letBe(text)]) {
+    const plainLine = line.toLowerCase();
+    // A part of the same words is not said twice.
+    for (let at = out.length - 1; at >= 0; at -= 1) if (plainLine.includes(out[at].toLowerCase())) out.splice(at, 1);
+    if (!out.some((other) => other.toLowerCase().includes(plainLine))) out.unshift(line);
   }
   if (modes.includes("lock_in") && project !== "global") out.unshift(`Only ${project} until what is open there is finished`);
   if (modes.includes("quick")) out.push("Time-boxed: smallest change that meets the bar");
