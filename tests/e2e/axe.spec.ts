@@ -30,6 +30,12 @@ for (const path of PAGES) {
     await page.goto(path, { waitUntil: "domcontentloaded" });
     await page.waitForLoadState("load");
     await page.evaluate(() => document.fonts.ready);
+    if (path === "/login") {
+      // The submit button is faded until the form is ready, then fades in. Measure the state people use.
+      const submit = page.locator('button[type="submit"]');
+      await expect(submit).toBeEnabled();
+      await submit.evaluate((button) => Promise.all(button.getAnimations().map((animation) => animation.finished)));
+    }
 
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
