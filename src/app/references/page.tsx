@@ -38,6 +38,10 @@ export default async function References({ searchParams }: { searchParams: Promi
   const opening = !archive && !q && !industry && !origin && !seed;
   const today = new Date().toISOString().slice(0, 10).replaceAll("-", "");
   const visible = (opening ? landingOrder(today) : referenceOrder(matches, seed)).slice(start, start + 24);
+  const pageHref = (n: number) => {
+    const query = Object.entries({ collection: archive ? "all" : "", q, industry, origin, seed, page: n > 1 ? String(n) : "" }).filter(([, value]) => value);
+    return query.length ? "/references?" + new URLSearchParams(query) : "/references";
+  };
   return <>
     <SiteNav signedIn={Boolean(await getSessionUser())} />
     <main id="main-content" tabIndex={-1} className="container-page py-7">
@@ -105,7 +109,7 @@ export default async function References({ searchParams }: { searchParams: Promi
         </article>)}
       </div>
       {pages > 1 && <nav className="mt-8 flex gap-4">{[page-1,page+1].filter(n=>n>0 && n<=pages).map(n=>
-        <Link className="btn-ghost" key={n} href={{pathname:"/references",query:{collection:archive ? "all" : undefined, q:q || undefined, industry:industry || undefined, origin:origin || undefined, seed:seed || undefined, page:n > 1 ? n : undefined}}}>{n < page ? "Previous" : "Next"}</Link>)}</nav>}
+        <Link className="btn-ghost" key={n} href={pageHref(n)}>{n < page ? "Previous" : "Next"}</Link>)}</nav>}
       <section aria-labelledby="counted" className="mt-10 border-t border-line pt-6">
         <h2 id="counted" className="text-h3">What the measurements add up to</h2>
         <ul className="mt-3 max-w-[62ch] space-y-3">
