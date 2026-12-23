@@ -189,7 +189,7 @@ describe("plan_site type detection", () => {
     ["bakery ".repeat(28).trim(), "cafe_bakery"],
     // Who the business serves is not what it is.
     ["Booking system for hair salons", "saas"],
-    ["Marketplace for freelancers", "saas"],
+    ["Marketplace for freelancers", "marketplace"],
     ["Accounting for restaurants", "accountant"],
     ["Website for a plumber", "trades"],
     ["Coach hire for school trips", "tour_operator"],
@@ -379,12 +379,19 @@ describe("plan_site reply", () => {
   it("returns one phase in full, and every phase together covers the plan", () => {
     const whole = run({ business: "Plumber" });
     const seen = SITE_PHASES.flatMap((phase) => {
-      const output = run({ business: "Plumber", detail: "full", phase });
-      const cards = output.setup.flatMap((group) => group.items);
-      expect(PlanSiteOutput.safeParse(output).success, phase).toBe(true);
-      expect(cards.every((card) => card.phase === phase && card.how), phase).toBe(true);
-      expect(output.order).toEqual(whole.order);
-      return cards.map((card) => card.id);
+      const ids: string[] = [];
+      let from: string | undefined;
+      do {
+        const output = run({ business: "Plumber", detail: "full", phase, from });
+        const cards = output.setup.flatMap((group) => group.items);
+        expect(PlanSiteOutput.safeParse(output).success, phase).toBe(true);
+        expect(cards.length, phase).toBeGreaterThan(0);
+        expect(cards.every((card) => card.phase === phase && card.how), phase).toBe(true);
+        expect(output.order).toEqual(whole.order.filter((step) => step.phase === phase));
+        ids.push(...cards.map((card) => card.id));
+        from = /from ([a-z0-9.-]+) for the next ones/.exec(output.next)?.[1];
+      } while (from);
+      return ids;
     });
     expect(seen.sort()).toEqual(orderedIds(whole).sort());
     expect(run({ business: "Plumber", phase: "launch_day" }).setup.flatMap((group) => group.items).every((card) => card.phase === "launch_day")).toBe(true);
@@ -447,6 +454,276 @@ describe("plan_site reply", () => {
 
   it("holds no dash or hype word in any reply text", () => {
     for (const stack of SITE_STACKS) for (const text of strings(run({ business: "Online shop", stack, ...allNeeds }))) expect(text).not.toMatch(BANNED);
+  });
+});
+
+/** What a person might type, the type it should read as, and the needs it should turn on, or off with a minus. */
+const DESCRIPTIONS: [string, string, string][] = [
+  ["Newsletter about bar exams", "newsletter", ""],
+  ["Used car dealer in Texas", "car_dealer", "-sells_online"],
+  ["Handmade ceramics sold online", "ecommerce", "sells_online"],
+  ["Independent bookshop in Porto that ships worldwide", "local_shop", "sells_online local"],
+  ["Marketplace for renting boats", "marketplace", "sells_online"],
+  ["Wedding cake maker", "wedding_vendor", ""],
+  ["We sell used cars and vans in Leeds", "car_dealer", ""],
+  ["Motorcycle dealer", "car_dealer", ""],
+  ["Car repair garage", "auto_repair", ""],
+  ["Caravan and motorhome dealership", "car_dealer", ""],
+  ["Online marketplace for vintage furniture", "marketplace", ""],
+  ["Peer to peer camera rental platform", "marketplace", ""],
+  ["Airbnb for boats", "marketplace", ""],
+  ["Marketplace connecting dog walkers with owners", "marketplace", ""],
+  ["Job board for nurses", "marketplace", ""],
+  ["We sell vintage clothes on Vinted", "marketplace_seller", ""],
+  ["Paid newsletter on tax law", "newsletter", "sells_online"],
+  ["Weekly email about coffee shops", "newsletter", ""],
+  ["Substack about restaurants", "newsletter", ""],
+  ["Newsletter for dentists", "newsletter", ""],
+  ["Free newsletter about cafes in Lisbon", "newsletter", "-sells_online"],
+  ["Online-only maker of leather bags", "ecommerce", "sells_online -local"],
+  ["Candle maker selling online only", "ecommerce", "sells_online -local"],
+  ["Online-only florist, no physical shop", "ecommerce", "sells_online -local"],
+  ["Handmade soap, we ship across the US", "ecommerce", "sells_online"],
+  ["Potter who sells mugs online", "musician_artist", "sells_online"],
+  ["Yoga mats sold online", "ecommerce", "sells_online"],
+  ["Online pet food store", "ecommerce", "sells_online"],
+  ["Jewellery maker shipping worldwide", "ecommerce", "sells_online"],
+  ["Bakery that ships cookies nationwide", "cafe_bakery", "sells_online local"],
+  ["Coffee roaster with an online shop", "cafe_bakery", "sells_online"],
+  ["Butcher with nationwide delivery", "local_shop", "sells_online"],
+  ["T-shirt brand", "ecommerce", ""],
+  ["Hot sauce brand", "ecommerce", ""],
+  ["Print on demand posters", "ecommerce", "sells_online"],
+  ["We sell digital planners and printables", "ecommerce", "sells_online"],
+  ["Animal rescue charity in Ohio", "nonprofit", ""],
+  ["Church that takes donations", "community_group", "sells_online"],
+  ["Food bank run by volunteers", "nonprofit", ""],
+  ["Community choir", "musician_artist", ""],
+  ["Electrician in Dublin", "trades", ""],
+  ["Roofing contractor", "trades", ""],
+  ["Bathroom fitter and tiler", "trades", ""],
+  ["Builder", "trades", ""],
+  ["App builder", "small_business", ""],
+  ["Kitchen fitters covering Kent", "trades", ""],
+  ["Physiotherapy clinic", "clinic", ""],
+  ["Dental practice in Bristol", "clinic", ""],
+  ["Mental health therapist, online only", "clinic", "-local"],
+  ["Vet clinic", "pet_services", ""],
+  ["Skin clinic", "clinic", ""],
+  ["Fertility clinic", "clinic", ""],
+  ["SEO agency for dentists", "agency", ""],
+  ["Recruitment agency for nurses", "agency", ""],
+  ["Travel agency", "tour_operator", ""],
+  ["Marketing consultancy", "coach_consultant", ""],
+  ["Letting agency", "real_estate", ""],
+  ["Modelling agency", "agency", ""],
+  ["Insurance agency", "small_business", ""],
+  ["Cleaning agency", "cleaning_service", ""],
+  ["Habit tracker app", "mobile_app", ""],
+  ["Restaurant booking app", "mobile_app", ""],
+  ["iOS app for runners with a paid plan", "mobile_app", "sells_online"],
+  ["Invoicing software for plumbers", "saas", ""],
+  ["Chrome extension for recruiters", "saas", ""],
+  ["Shopify app", "saas", ""],
+  ["Soap bar maker", "small_business", ""],
+  ["Chocolate bar brand", "ecommerce", ""],
+  ["Bar in Manchester with live music", "restaurant", ""],
+  ["Wine bar", "restaurant", ""],
+  ["Bar exam prep course", "course_creator", ""],
+  ["Barre studio", "gym_studio", ""],
+  ["Salad bar", "small_business", ""],
+  ["Dentist chairs manufacturer", "b2b_manufacturer", ""],
+  ["Gym equipment supplier", "b2b_manufacturer", ""],
+  ["Restaurant furniture", "small_business", ""],
+  ["Gym clothing sold online", "ecommerce", "sells_online"],
+  ["Salon software", "saas", ""],
+  ["Container shipping company", "small_business", "-sells_online"],
+  ["Model ships museum", "small_business", "-sells_online"],
+  ["Freight company shipping worldwide", "small_business", "-sells_online"],
+  ["Florist, we do not sell online", "local_shop", "-sells_online"],
+  ["Clothes shop, no online sales", "local_shop", "-sells_online"],
+  ["Accountant for online shops", "accountant", "-sells_online"],
+  ["Web design agency for online stores", "agency", "-sells_online"],
+  ["Barber, walk-ins only", "salon_barber", "-takes_bookings"],
+  ["Plumber with online booking", "trades", "takes_bookings"],
+  ["Podcast about garages", "podcast", ""],
+  ["Blog about hotels", "blog_publication", ""],
+  ["Band selling merch online", "musician_artist", "sells_online"],
+  ["Car rental in Malta", "small_business", ""],
+  ["Garage door installer", "trades", ""],
+  ["Film club", "community_group", ""],
+  ["Golf course", "gym_studio", ""],
+  ["Course on passing the bar", "course_creator", ""],
+  ["Tutor", "school_tutor", ""],
+  ["Online maths tutor", "school_tutor", "-local"],
+  ["Guitar teacher", "school_tutor", ""],
+  ["Bus tours of Rome", "tour_operator", ""],
+  ["App store optimisation consultant", "coach_consultant", ""],
+  ["Club night promoter", "small_business", ""],
+  ["Museum", "small_business", ""],
+  ["Baker", "cafe_bakery", ""],
+  ["Home baker taking orders online", "cafe_bakery", "sells_online"],
+  ["Pharmacy with home delivery", "local_shop", ""],
+  ["Tea brand that ships to Europe", "ecommerce", "sells_online"],
+  ["Our store sells candles and ships them to the US", "ecommerce", "sells_online"],
+  ["Independent record label", "musician_artist", ""],
+  ["Law school", "school_tutor", ""],
+  ["Data platform", "saas", ""],
+  ["Oil platform inspection company", "small_business", ""],
+  ["Platform connecting tutors and students", "marketplace", ""],
+  ["Directory of wedding venues", "marketplace", ""],
+  ["Estate agent in Bath", "real_estate", ""],
+  ["Book club", "community_group", ""],
+  ["Mechanic", "auto_repair", ""],
+  ["Tennis coach", "coach_consultant", ""],
+];
+
+describe("plan_site reads varied business descriptions", () => {
+  it.each(DESCRIPTIONS)("reads %s as %s with needs %s", (business, type, needs) => {
+    const output = run({ business });
+    expect(output.type.id).toBe(type);
+    for (const need of needs.split(" ").filter(Boolean)) {
+      if (need.startsWith("-")) expect(output.needs).not.toContain(need.slice(1));
+      else expect(output.needs).toContain(need);
+    }
+    expect(PlanSiteOutput.safeParse(output).success).toBe(true);
+  });
+
+  it("plans selling pages when the text says goods are sold online", () => {
+    for (const business of ["Independent bookshop in Porto that ships worldwide", "Potter who sells mugs online", "Butcher with nationwide delivery"]) {
+      const output = run({ business });
+      expect(output.pages.map((page) => page.path), business).toEqual(expect.arrayContaining(["/shop/[product]", "/checkout"]));
+      expect(orderedIds(output), business).toEqual(expect.arrayContaining(["payments.checkout", "payments.shipping"]));
+    }
+    expect(run({ business: "Handmade ceramics sold online" }).pages.map((page) => page.path)).toEqual(expect.arrayContaining(["/products/[product]", "/checkout"]));
+  });
+
+  it("adds a checkout and no product page for donations, and a plans page for a paid newsletter", () => {
+    const church = run({ business: "Church that takes donations" }).pages.map((page) => page.path);
+    expect(church).toContain("/checkout");
+    expect(church).not.toContain("/shop/[product]");
+    expect(run({ business: "Paid newsletter on tax law" }).pages.map((page) => page.path)).toContain("/plans");
+    expect(run({ business: "Newsletter on tax law" }).pages.map((page) => page.path)).not.toContain("/plans");
+  });
+
+  it("gives a car dealer stock pages and a marketplace listing pages", () => {
+    const dealer = run({ business: "Used car dealer in Texas" });
+    expect(dealer.pages.map((page) => page.path)).toEqual(expect.arrayContaining(["/stock", "/stock/[vehicle]"]));
+    expect(JSON.stringify(dealer.pages)).not.toContain("What is wrong or which service");
+    const market = run({ business: "Marketplace for renting boats" });
+    expect(market.pages.map((page) => page.path)).toEqual(expect.arrayContaining(["/listings/[listing]", "/list"]));
+    expect(market.pages.map((page) => page.path)).not.toContain("/docs");
+    expect(orderedIds(market)).toContain("payments.payouts");
+  });
+
+  it.each([
+    ["Consultancy that helps brands sell online", "coach_consultant", "-sells_online"],
+    ["Law firm for online sellers", "law_firm", "-sells_online"],
+    ["Toys for dogs sold online", "ecommerce", "sells_online"],
+    ["Training delivered nationwide", "small_business", "-sells_online"],
+    ["Marketing agency delivering campaigns worldwide", "agency", "-sells_online"],
+    ["Bakery, no shipping", "cafe_bakery", "-sells_online"],
+    ["Theatre selling tickets online", "small_business", "sells_online"],
+    ["Free web app, no payments", "saas", "-sells_online"],
+    ["Book a table online at our bistro", "restaurant", "takes_bookings local"],
+    ["Bakery with a blog", "cafe_bakery", "publishes_content"],
+    ["Dentist with a members area", "clinic", "has_accounts"],
+    ["Hotel with a website in English and French", "hotel_rental", "multi_language"],
+    ["Uber for dog walkers", "marketplace", "has_accounts"],
+    ["Used car dealer, we don't sell cars online", "car_dealer", "-sells_online"],
+    ["Podcast with a paid tier", "podcast", "sells_online"],
+  ])("reads who a phrase is about: %s", (business, type, needs) => {
+    const output = run({ business });
+    expect(output.type.id).toBe(type);
+    for (const need of needs.split(" ")) expect(output.needs.includes(need.replace("-", "") as never), need).toBe(!need.startsWith("-"));
+  });
+
+  it("says which words changed the needs, and lets a flag overrule them", () => {
+    const business = "Independent bookshop in Porto that ships worldwide";
+    expect(run({ business }).needs_from_text).toEqual(['sells_online on, from "ships worldwide"']);
+    const off = run({ business, sells_online: false });
+    expect(off.needs).not.toContain("sells_online");
+    expect(off.needs_from_text).toBeUndefined();
+    expect(run({ business: "Plumber" }).needs_from_text).toBeUndefined();
+  });
+
+  it.each([
+    "Bar in Manchester", "Online shop selling hats and a gym", "Painter", "Habit tracker app", "Handmade ceramics sold online", "Garage", "Agency", "Bakery and yoga studio",
+    "Dentist chairside gadgets", "Pottery studio with online classes", "We build mobile apps for startups", "Club", "Vet", "Online florist", "Builder",
+  ])("calls a weak match a guess and asks for it to be confirmed: %s", (business) => {
+    const output = run({ business });
+    expect(output.type.certainty).toBe("guess");
+    expect(output.type.matched_on).toMatch(/^a guess from ".+confirm it with the person/);
+    expect(output.next).toMatch(/^The type \([a-z0-9_]+\) is a guess: confirm it/);
+  });
+
+  it.each(["Plumber in Leeds", "Italian restaurant", "Family bakery in Leeds with a small cafe", "Law firm", "Used car dealer in Texas", "Newsletter about bar exams", "Luna, a bakery in Leeds", "Marketplace for renting boats"])("does not ask about a clear match: %s", (business) => {
+    const output = run({ business });
+    expect(output.type.certainty).toBe("clear");
+    expect(output.next).not.toContain("guess");
+  });
+
+  it("says when no type fits and when the type was given", () => {
+    expect(run({ business: "Zorbling with my cousins" })).toMatchObject({ type: { certainty: "none" }, next: expect.stringContaining("No business type fits the text") });
+    expect(run({ business: "Bar", type: "restaurant" }).type.certainty).toBe("given");
+    expect(run({ business: "Gym clothing" }).type.matched_on).toContain('"gym" describes something else in "gym clothing"');
+    expect(run({ business: "We write about garages" }).type.matched_on).toContain("what it is about");
+  });
+});
+
+describe("plan_site one phase in full", () => {
+  const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
+
+  it("stays under 20 KB for every type, phase and stack, with every need on and long input", () => {
+    const heavy = { ...allNeeds, goal: "\u5bff".repeat(160), already_have: Array.from({ length: 30 }, (_, index) => `x${index}`.padEnd(40, "\u5bff")) };
+    for (const type of SITE_TYPE_IDS) for (const phase of SITE_PHASES) for (const stack of ["shopify", "nextjs", "unknown"] as const) for (const flags of [{}, heavy]) {
+      const output = run({ business: "\u5bff".repeat(200), type, stack, phase, detail: "full", ...flags });
+      expect(bytes(output), `${type} ${phase} ${stack}`).toBeLessThan(20_000);
+      expect(output.setup.length, `${type} ${phase}`).toBeGreaterThan(0);
+    }
+  }, 120_000);
+
+  it("pages through every card of a phase with from, once each and in order", () => {
+    for (const type of ["trades", "clinic", "ecommerce", "marketplace"] as const) for (const phase of SITE_PHASES) {
+      const input = { business: "Any", type, phase, detail: "full" as const, stack: "shopify" as const, ...allNeeds };
+      const expected = run({ ...input, detail: "summary" }).order.find((step) => step.phase === phase)?.do ?? [];
+      const seen: string[] = [];
+      let from: string | undefined;
+      for (let call = 0; call < 5; call += 1) {
+        const output = run({ ...input, from });
+        seen.push(...output.setup.flatMap((group) => group.items.map((card) => card.id)));
+        expect(output.order).toEqual([expect.objectContaining({ phase, do: expected })]);
+        from = /from ([a-z0-9.-]+) for the next ones/.exec(output.next)?.[1];
+        if (!from) break;
+        expect(output.left_out?.at(-1)).toContain(`starting at ${from}.`);
+      }
+      expect([...seen].sort(), `${type} ${phase}`).toEqual([...expected].sort());
+    }
+  });
+
+  it("says plainly what it left out", () => {
+    const summary = run({ business: "B2B SaaS" });
+    const output = run({ business: "B2B SaaS", detail: "full", phase: "build" });
+    expect(output.pages).toEqual([]);
+    expect(output.left_out?.[0]).toContain(`pages: ${summary.counts.pages} planned`);
+    expect(output.left_out?.[1]).toContain("other phases");
+    expect(output.owner_actions.every((action) => output.order[0].do.includes(action.id))).toBe(true);
+    expect(output.counts.items).toBe(summary.counts.items);
+    expect(summary.left_out).toBeUndefined();
+  });
+
+  it("starts at the first card, and says so, when from names nothing open here", () => {
+    const input = { business: "Plumber", detail: "full" as const, phase: "launch_day" as const };
+    const output = run({ ...input, from: "domain.register" });
+    expect(output.setup).toEqual(run(input).setup);
+    expect(output.next).toContain("from names no open item of this phase");
+  });
+
+  it("still answers when the phase is done", () => {
+    const output = run({ business: "Bakery", detail: "full", phase: "launch_day", already_have: SITE_LAUNCH_DAY_ORDER });
+    expect(PlanSiteOutput.safeParse(output).success).toBe(true);
+    expect(output.setup).toEqual([]);
+    expect(output.next).toContain("Nothing is left to do in launch_day");
   });
 });
 

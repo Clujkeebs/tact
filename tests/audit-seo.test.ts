@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import type { AuditSeoOutput as Output } from "../src/lib/tools/audit-seo";
 import { FetchStatusError, UnsafeUrlError } from "../src/lib/fetch-safe";
-import {
+import { AUDIT_SEO_MAX_BYTES,
   AI_CRAWLERS,
   AUDIT_SEO_DESCRIPTION,
   AUDIT_SEO_EXAMPLE,
@@ -706,5 +707,233 @@ describe("audit_seo on awkward input", () => {
     const started = process.cpuUsage();
     await auditSeo(AuditSeoInput.parse({ html, query: "garden shed prices", brand: "Acme" }));
     expect(cpuMs(started)).toBeLessThan(4000);
+  });
+});
+
+describe("audit_seo time at the size limits", () => {
+  const HTML_MAX = 1_000_000;
+  const PAGE_MAX = AUDIT_SEO_MAX_BYTES;
+  const around = (head: string, body: string, piece: string, size: number, where: "head" | "body" | "deep") => {
+    const [before, after] = [`<!doctype html><html lang="en"><head><title>Garden sheds</title>${head}`, `<main><h1>Garden sheds</h1>${body}`];
+    const open = where === "deep" ? "<x>".repeat(1400) : "";
+    const room = size - before.length - after.length - open.length - 100;
+    const filler = piece.repeat(Math.floor(room / piece.length));
+    return where === "head" ? `${before}${filler}</head><body>${after}<p>Sheds of wood.</p></main></body></html>` : `${before}</head><body>${after}${open}${filler}</main></body></html>`;
+  };
+  const time = async (input: Parameters<typeof auditSeo>[0], deps?: Parameters<typeof auditSeo>[1]) => {
+    const started = process.cpuUsage();
+    const out = await auditSeo(input, deps).catch((error: { code?: string }) => {
+      if (!error.code?.startsWith("audit_markup_too_")) throw error;
+      return error.code;
+    });
+    return { out, ms: cpuMs(started) };
+  };
+  const fromUrl = (html: string) =>
+    time({ url: "https://acme.example/sheds" }, {
+      fetchHtml: async (url) => ({ html, finalUrl: url, status: 200, contentType: "text/html", bytes: html.length, ttfbMs: 90 }) as never,
+      fetchText: async () => { throw new FetchStatusError(404); },
+    });
+
+  const LINKS: [string, string, "head" | "body"][] = [
+    ["canonical links", "<link rel=canonical href=/>", "head"],
+    ["canonical links in the body", "<link rel=canonical href=/>", "body"],
+    ["language alternates", "<link rel=alternate hreflang=en href=https://a.example/en>", "head"],
+    ["icons", "<link rel=icon href=/i>", "head"],
+    ["meta tags", "<meta name=robots content=index>", "head"],
+    ["scripts", "<script src=/a></script>", "head"],
+  ];
+
+  it.each(LINKS)("reads 1,000,000 characters of %s in time that grows with the page", async (_name, piece, where) => {
+    const { out, ms } = await time({ html: around("", "", piece, HTML_MAX, where) });
+    expect(out).toHaveProperty("grade");
+    expect(ms).toBeLessThan(2500);
+  });
+
+  it.each(LINKS)("reads a fetched page of 3,000,000 bytes of %s", async (_name, piece, where) => {
+    const { out, ms } = await fromUrl(around("", "", piece, PAGE_MAX, where));
+    expect(out).toHaveProperty("grade");
+    expect(ms).toBeLessThan(7000);
+  });
+
+  it("counts every canonical and alternate even when there are thousands", async () => {
+    const { out } = await time({ html: page("<h1>Garden sheds</h1>", '<link rel="canonical" href="/">'.repeat(3000) + '<link rel="alternate" hreflang="de" href="https://a.example/de">'.repeat(3000)), page_type: "article" });
+    const evidence = (id: string) => (out as Output).findings.find((item) => item.id === id)?.evidence;
+    expect(evidence("canonical-invalid")).toBe('Found 3000 canonical links: "/", "/" and 2998 more.');
+  });
+
+  it.each([
+    ["times beside a long text", (n: number) => around("", `<p>${"published word ".repeat(n / 30)}`, "<time>1</time> ", n, "body")],
+    ["links under a very long canonical", (n: number) => around(`<link rel=canonical href=https://a.example/${"a".repeat(n / 2)}>`, "", "<a href=x>x</a>", n, "body")],
+    ["paragraphs inside an open table", (n: number) => around("", "<table>", "<p>x</p>", n, "body")],
+    ["images inside an open table", (n: number) => around("", "<table>", "<img>", n, "body")],
+    ["closing tags with no start, deep in the page", (n: number) => around("", "", "</y>", n, "deep")],
+    ["list items deep in the page", (n: number) => around("", "", "<li>", n, "deep")],
+    ["one element with every attribute", (n: number) => around("", `<p ${Array.from({ length: n / 12 }, (_, i) => `a${i}`).join(" ")}>`, "<b>x</b>", n, "body")],
+    ["unclosed font tags", (n: number) => around("", `<p>${Array.from({ length: 400 }, (_, i) => `<font size=${i}>`).join("")}</p>`, "<p>x</p>", n, "body")],
+    ["unclosed bold tags in closed blocks", (n: number) => around("", Array.from({ length: 1000 }, (_, i) => `<div><b id=b${i}></div>`).join(""), "<p>x</p>", n, "body")],
+    ["product names against a long text", (n: number) => around(`<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": Array.from({ length: 20 }, () => ({ "@type": "Product", name: "word" })) })}</script>`, "<p>", "a1 b2 1 word ", n, "body")],
+    ["one @id described thousands of times", (n: number) => around(`<script type="application/ld+json">${JSON.stringify({ "@graph": [Object.fromEntries([["@id", "a"], ...Array.from({ length: n / 25 }, (_, i) => [`k${i}`, 1])]), ...Array.from({ length: 4900 }, () => ({ "@id": "a" }))] })}</script>`, "", "<p>x y</p>", n, "body")],
+    ["one answer shared by a hundred questions", (n: number) => around(`<script type="application/ld+json">${JSON.stringify({ "@graph": [{ "@type": "FAQPage", mainEntity: Array.from({ length: 100 }, () => ({ "@id": "q" })) }, { "@id": "q", name: "x", acceptedAnswer: { "@id": "b" } }, { "@id": "b", text: "\u00e9 ".repeat(n / 3) }] })}</script>`, `<p>x ${"\u00e9 ".repeat(40)}</p>`, "<p>x y</p>", n, "body")],
+  ])("stays fast at both limits on %s", async (_name, build) => {
+    expect((await time({ html: build(HTML_MAX), query: "garden sheds" })).ms).toBeLessThan(2500);
+    expect((await fromUrl(build(PAGE_MAX))).ms).toBeLessThan(7000);
+  }, 30_000);
+
+  it("refuses markup that multiplies in the parser and says what to change", async () => {
+    await expect(auditSeo({ html: page(`<p ${Array.from({ length: 501 }, (_, i) => `a${i}`).join(" ")}>x</p>`) })).rejects.toMatchObject({ code: "audit_markup_too_large", message: expect.stringContaining("500 attributes") });
+    await expect(auditSeo({ html: page(`<h1>Sheds</h1><p ${Array.from({ length: 499 }, (_, i) => `a${i}="b c='d'"`).join(" ")}>x</p>`) })).resolves.toHaveProperty("grade");
+    // Old pages leave a font tag open in every cell. That is untidy, not an attack.
+    await expect(auditSeo({ html: page(`<h1>Sheds</h1><table>${"<tr><td><font color=red>word</td></tr>".repeat(4000)}</table>`) })).resolves.toHaveProperty("grade");
+  });
+
+  it("follows comments, quotes and script text the way a browser does when it counts attributes", async () => {
+    const many = `<p ${Array.from({ length: 600 }, (_, i) => `a${i}`).join(" ")}>x</p>`;
+    const refused = (html: string) => auditSeo({ html: page(`<h1>Sheds</h1><p>word</p>${html}`) }).then(() => false, (error: { code?: string }) => error.code === "audit_markup_too_large");
+    for (const before of ["", "<!--x--!>", "<!-->", "<!x '>", "</ x>", "<svg/>", '<p a="<!--">', "<select><title>", "<math><script>", "<p a=>", "<script>a<b</script>"]) expect(await refused(before + many), before).toBe(true);
+    for (const [open, close] of [["<script>", "</script>"], ["<!--", "-->"], ['<p title="', '">']]) expect(await refused(`${open}${many.replaceAll(">", " ")}${close}`), open).toBe(false);
+  });
+
+  it("puts text and elements that stray out of a table where a browser puts them", async () => {
+    const out = await auditSeo({ html: page('<table>Stray <p>words</p><tr><td>cell</td></tr></table><h1>Garden <b>sheds<p>and more</b> text</p></h1><a href="/x">one<a href="/y">two</a>'), page_type: "other" });
+    expect(out.facts.h1).toContain("Garden sheds");
+    expect(out.facts.word_count).toBe(9);
+    expect(out.facts.internal_links).toBe(2);
+  });
+
+  it("reads a robots.txt that names thousands of bots over thousands of rules", async () => {
+    const names = Array.from({ length: 6500 }, (_, i) => `user-agent:a${i}`).join("\n");
+    const { out, ms } = await time({ html: strong(), robots_txt: `${names}\nuser-agent:GPTBot\n${"allow:/a\n".repeat(9000)}disallow:/` });
+    expect(ms).toBeLessThan(2000);
+    const bots = Object.fromEntries((out as Output).files.robots!.ai_crawlers.map((item) => [item.bot, item.access]));
+    expect(bots).toMatchObject({ GPTBot: "blocked", ClaudeBot: "unspecified" });
+  });
+
+  it("matches wildcard rules against a very long address", async () => {
+    const html = page("<h1>Garden sheds</h1>", `<link rel="canonical" href="https://a.example/${"a".repeat(900_000)}">`);
+    expect((await time({ html, robots_txt: `user-agent:*\n${`allow:/*${"a".repeat(80)}b\n`.repeat(2100)}` })).ms).toBeLessThan(2000);
+  });
+});
+
+describe("audit_seo and the heading that names the page", () => {
+  const TITLE = "Sourdough hydration explained";
+  const ANSWER = "<p>Hydration is the weight of water divided by the weight of flour, and it decides how open the crumb of a loaf will be.</p>";
+  const SITE = '<h1><a href="/">Mill Bakery</a></h1>';
+  const DATA = `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "Article", headline: TITLE })}</script>`;
+  const run = (body: string, title = `${TITLE} | Mill Bakery`, more: Partial<Parameters<typeof auditSeo>[0]> = {}, head = "") =>
+    auditSeo({ html: page(body, DATA + head).replace("Garden sheds compared", title), page_type: "article", ...more });
+  const FALSE_ALARMS = ["answer-missing", "schema-headline", "h1-title-mismatch", "entity-not-named", "h1-query", "definition-missing"];
+
+  it.each([
+    ["a linked site name above an h2", `<header>${SITE}</header><main><h2>${TITLE}</h2>${ANSWER}</main>`],
+    ["a linked site name above a second h1", `<header>${SITE}</header><main><h1>${TITLE}</h1>${ANSWER}</main>`],
+    ["a link around the h1", `<header><a href="/"><h1>Mill Bakery</h1></a></header><main><h2>${TITLE}</h2>${ANSWER}</main>`],
+    ["a name in a plain h1 and a link to it", `<header><a href="/">Mill Bakery</a><h1>Mill Bakery</h1></header><main><h2>${TITLE}</h2>${ANSWER}</main>`],
+    ["a logo image", `<header><h1><a href="/index.html"><img src="/l.png" alt="Mill Bakery"></a></h1></header><main><h2>${TITLE}</h2>${ANSWER}</main>`],
+    ["no main element", `<div>${SITE}</div><article><h2><a href="/p/1">${TITLE}</a></h2>${ANSWER}</article>`],
+    ["an h3", `<header>${SITE}</header><main><h3>${TITLE}</h3>${ANSWER}</main>`],
+    ["a tagline h1 first", `<h1>Read this</h1><h1>${TITLE}</h1>${ANSWER}`],
+    ["the site name last", `<main><h1>${TITLE}</h1>${ANSWER}</main><footer>${SITE}</footer>`],
+  ])("reads past %s", async (_name, body) => {
+    for (const title of [`${TITLE} | Mill Bakery`, `Mill Bakery: ${TITLE}`, `${TITLE} - Mill Bakery`]) {
+      const out = await run(body, title, { query: "sourdough hydration" });
+      expect(ids(out).filter((id) => FALSE_ALARMS.includes(id)), title).toEqual([]);
+    }
+  });
+
+  it("knows the site name from the brand or og:site_name when the title leaves it out", async () => {
+    const body = `<header><h1>Mill Bakery</h1></header><main><h2>${TITLE}</h2>${ANSWER}</main>`;
+    expect(ids(await run(body, TITLE, { brand: "Mill Bakery" }))).not.toContain("schema-headline");
+    expect(ids(await run(body, TITLE, {}, '<meta property="og:site_name" content="Mill Bakery">'))).not.toContain("schema-headline");
+  });
+
+  it("still reports what is really wrong", async () => {
+    const mismatch = await run(`<main><h1>Our story in pictures</h1><h2>Bread</h2>${ANSWER}</main>`);
+    expect(ids(mismatch)).toEqual(expect.arrayContaining(["h1-title-mismatch", "schema-headline", "answer-missing"]));
+    expect(mismatch.facts.h1).toBe("Our story in pictures");
+    const empty = await run(`<header>${SITE}</header><main><h2>${TITLE}</h2><h2>Next</h2>${ANSWER}</main>`);
+    expect(empty.findings.find((item) => item.id === "answer-missing")?.evidence).toContain(TITLE);
+    const wrong = await run(`<header>${SITE}</header><main><h2>${TITLE}</h2>${ANSWER}</main>`, `${TITLE} | Mill Bakery`, { query: "rye bread price" });
+    expect(wrong.findings.find((item) => item.id === "h1-query")?.evidence).toContain(`the main heading is "${TITLE}"`);
+    expect(ids(await run(`<header>${SITE}</header><main><h2>Unrelated</h2>${ANSWER}</main>`))).toContain("schema-headline");
+  });
+
+  it("shows the h1 it used, and keeps the first of several that fit", async () => {
+    expect((await run(`<header>${SITE}</header><main><h1>${TITLE}</h1>${ANSWER}</main>`)).facts.h1).toBe(TITLE);
+    expect((await run(`<main><h1>Sourdough hydration, by bakers</h1>${ANSWER}<h1>Hydration</h1></main>`)).facts.h1).toBe("Sourdough hydration, by bakers");
+    expect((await run(`<header>${SITE}</header><main><h2>${TITLE}</h2>${ANSWER}</main>`)).facts.h1).toBe("Mill Bakery");
+  });
+});
+
+describe("audit_seo and bylines", () => {
+  const run = (text: string) => auditSeo({ html: page(`<h1>Garden sheds</h1><p>${text}</p>`), page_type: "article" });
+
+  it.each([
+    "By default the oven stays closed for twenty minutes.", "By Friday we had it done", "By Friday", "By the time the dough doubled the oven was hot", "By hand is best", "By 2030 the mill will close",
+    "By law every oven needs a vent", "By Law, every oven needs a vent.", "By adding water slowly you keep the dough strong", "By Monday, the dough is ready.", "By March 2026, all flour will be local.",
+    "By far the best loaf", "Written by hand, each label takes a minute", "By contrast, rye is dense.", "By the end of the week it was gone.", "BY DEFAULT THE OVEN STAYS CLOSED", "By accident, we found it", "By 4 March 2026 we were done",
+  ])("reads %s as a sentence", async (text) => {
+    const out = await run(text);
+    expect(out.facts.has_author).toBe(false);
+    expect(ids(out)).toContain("author-missing");
+    expect(ids(out)).not.toContain("author-link-missing");
+  });
+
+  it("takes a sentence that opens with By as the answer under the heading", async () => {
+    expect(ids(await run("By default the oven stays closed for twenty minutes."))).not.toContain("answer-missing");
+    expect(ids(await run("By Jane Doe and Sam Lee, bakers at Mill Bakery"))).toContain("answer-missing");
+  });
+
+  it.each([
+    "By Jane Doe", "by Jane Doe", "Written by Jane Doe", "BY JANE DOE", "By Jane Doe, 4 March 2026", "By Jane Doe | 5 min read", "By Dr. Jane Doe", "By Jean-Luc O'Neil", "By Ludwig van Beethoven", "By Jane", "by admin",
+    "Posted by admin on 4 March 2026", "By the Mill Bakery team", "By The Editors", "By Jane Doe and Sam Lee", "By Jane Doe on 4 March 2026", "By: Jane Doe", "By J. K. Rowling", "By Jane Doe, head baker at Mill Bakery", "By Jane Doe Updated 3 May 2026", "By \u00c9lodie Dupont", "By Jane Doe.",
+  ])("reads %s as a byline", async (text) => {
+    expect((await run(text)).facts.has_author).toBe(true);
+  });
+});
+
+describe("audit_seo and a business's own prices", () => {
+  const run = async (text: string, more: Partial<Parameters<typeof auditSeo>[0]> = {}, title = "Card payments", head = "") =>
+    ids(await auditSeo({ html: page(`<h1>${title}</h1><p>${text}</p>`, head).replace("Garden sheds compared", title), page_type: "landing", ...more })).includes("statistics-unsourced");
+
+  it.each([
+    "Card payments cost 2.9% plus 30 cents for each successful charge, with no monthly fee at all.", "2.9% + $0.30per successful transaction for domestic cards", "We charge a fee of 3% on each sale you make here.",
+    "Our commission is 10% and you keep the rest of it.", "Save 20% with annual billing on every plan we sell.", "Get 15% off your first order of bread from us.", "A 30% deposit holds your place on the course.",
+    "You pay 1.5% per transaction and nothing else each month.", "There is a 5% surcharge on cards from other countries.", "We take 1% of each sale and no monthly fee.", "The team plan is $12 per month for up to 10 users.",
+    "All prices include 20% VAT and delivery to your door.", "We give a 100% refund within thirty days of purchase.", "Loans start from 4.9% APR for new customers of the bank.", "The rate is 0.25% for card payments made in Europe.",
+  ])("asks no source for: %s", async (text) => {
+    expect(await run(text)).toBe(false);
+  });
+
+  it.each([
+    "About 40% of sheds in this survey were made of wood.", "Energy prices rose 40% in the last two years alone.", "Our tool cuts costs by 40% for most teams that try it.", "Pages load 3x faster after the change to static files.",
+    "More than 2 million people use the app each month.", "Homes here cost 40% more than the national average does.", "Teams save 40% of their time with this method.", "Fees fell 12% across the whole industry last year.",
+    "We charge 3% per sale, and 70% of shops leave rivals for us.",
+  ])("still asks for a source for: %s", async (text) => {
+    expect(await run(text)).toBe(true);
+  });
+
+  it("skips the check on a pricing page, not on an article about prices", async () => {
+    const text = "Cards from abroad add 1.5% to the total you see here.";
+    expect(await run(text)).toBe(true);
+    expect(await run(text, {}, "Pricing")).toBe(false);
+    expect(await run(text, {}, "Mill Pay", '<link rel="canonical" href="https://a.example/pricing">')).toBe(false);
+    expect(await run("Egg prices went up and 40% of shops ran out of them.", { page_type: "article" }, "Why egg prices rose")).toBe(true);
+  });
+});
+
+describe("audit_seo and short references to a business", () => {
+  const run = (publisher: object, type = "WebPage") => auditSeo({ html: strong({ "@context": "https://schema.org", "@type": type, name: "x", publisher }) });
+  const gaps = async (publisher: object) => (await run(publisher)).findings.find((item) => item.id === "schema-properties")?.evidence ?? "";
+
+  it("does not ask a reference that points at the business for its address", async () => {
+    expect(await gaps({ "@type": "LocalBusiness", "@id": "https://a.example/#org", name: "Mill", url: "https://a.example/" })).toBe("");
+    expect(await gaps({ "@type": "Bakery", name: "Mill", url: "https://a.example/" })).toBe("");
+    expect(await gaps({ "@type": "Bakery", "@id": "https://a.example/#org" })).toBe("");
+  });
+
+  it("asks for it on the full entry and on one that points nowhere", async () => {
+    expect(await gaps({ "@type": "Bakery", name: "Mill" })).toContain("Bakery: address");
+    const top = await auditSeo({ html: strong({ "@context": "https://schema.org", "@type": "Bakery", "@id": "https://a.example/#org", name: "Mill", url: "https://a.example/" }) });
+    expect(top.findings.find((item) => item.id === "schema-properties")?.evidence).toContain("Bakery: address");
   });
 });

@@ -79,7 +79,7 @@ function tidy(value: string): string {
 }
 
 /** Words, and bare numbers that lost their unit, that cannot end a phrase once the rest is cut away. */
-const TRAILING_SMALL_WORD = /\s+(?:a|an|the|to|of|for|and|or|in|on|with|without|from|into|than|as|per|via|vs\.?|your|our|my|their|its|by|at|is|are|was|were|be|not|very|\d[\d.,]{0,12})$/i;
+const TRAILING_SMALL_WORD = /\s+(?:a|an|the|to|of|for|and|or|in|on|with|without|from|into|than|as|per|via|vs\.?|your|our|my|their|its|by|at|is|are|was|were|be|not|very|what|how|why|who|when|where|which|that|if|because|does|do|has|have|can|will|should|so|but|it|we|you|they|i|this|these|those|no|\d[\d.,]{0,12})$/i;
 
 /** Cuts at a word boundary and drops what dangles, so a shortened topic still reads as a phrase. */
 function shorten(text: string, max: number): string {
@@ -115,16 +115,18 @@ function joinList(items: string[], word: "and" | "or"): string {
 
 interface Subject {
   /** The topic as typed, tidied, without end punctuation. */
+  asked: string;
+  /** The same, or only the term when the caller asked what a term means ("what does idempotent mean"). This is what titles quote. */
   topic: string;
   /** What to do, verb first, when the topic is a task ("set up a Postgres read replica"). Empty otherwise. */
   task: string;
-  /** What the post is about, as a phrase that can follow "about". */
+  /** What the post is about, as a phrase that can follow "about" when `fluent` is set. */
   thing: string;
   /** The same phrase without a leading article. */
   bare: string;
   /** The options, two to six, when the topic compares things. */
   sides: string[] | null;
-  /** The topic is a statement or question ("why starter fails"), not a noun phrase. */
+  /** The topic is a question or an indirect one ("why starter fails"), not a noun phrase. */
   clause: boolean;
   /** The clause is a yes or no question ("is Rust worth learning"). */
   yesNo: boolean;
@@ -137,35 +139,55 @@ interface Subject {
   plural: boolean;
   /** A number the topic itself states ("7 best ..."). Tact never makes one up. */
   count: number | null;
+  /** The topic itself says best or top. Nothing is called the best unless the caller did. */
+  best: boolean;
+  /** The topic asks "what is X" or "what are X", so X is known to fit after "What is". */
+  defined: boolean;
+  /** `thing` reads as English inside a sentence ("How ... works"). When it does not, or when that cannot be told, the topic is quoted whole and what follows it is set off. */
+  fluent: boolean;
+  /** A product or a plural that can stand in "Who should try ...?". */
+  product: boolean;
+  /** The topic holds a verb of its own ("remote work is bad for juniors"). */
+  statement: boolean;
+  /** Something that is not doing its job ("starter not rising"), so the reader wants the cause and the fix. */
+  problem: boolean;
 }
 
 const TASK_LEAD = /^(?:how (?:to|do i|do you|can i|can you|should i|should you)|(?:what(?:'s| is) )?(?:the )?best way to)\s+(.+)$/i;
 /** Nouns that name one side of a subject. "The benefits of yoga" has no mechanism or definition of its own, so it is handled as a statement. */
 const ASPECT = "(?:costs?|prices?|benefits|advantages|disadvantages|pros|causes?|symptoms|signs|types|kinds|risks?|effects?|impact|history|state|future|role|purpose|importance|limits|differences)";
+/** What follows "what is" when the reader is not asking for a definition: "what is wrong with my car", "what is the average salary", "what is baking soda used for". */
+const NOT_A_TERM =
+  "(?:(?:wrong|going|happening|it|this|that|there|included|needed|required|causing|driving|making|better|worse|cheaper|allowed|covered|considered|left|my|your|our|their|his|her|you|we|they|people|good (?:to|for)|(?:the |a |an )?(?:average|minimum|maximum|typical|normal|ideal|fastest|quickest|cheapest|easiest|safest|right|most|point))\\b|.{1,160} (?:used for|used to [a-z]+|made (?:of|from|with)|good for|known for|called|like|worth|about|doing|for|supposed to [a-z]+)$)";
 const CLAUSE_LEAD = new RegExp(
-  `^(?:why|how|when|where|whether|which|who|whose|should|is|are|can|does|do|will|what (?!is\\b|are\\b|does\\b.{0,160}\\bmeans?$)|what does\\b(?!.{0,160}\\bmeans?$)|what (?:is|are) (?:the |some )?(?:[a-z]{2,14} )?${ASPECT}\\b|(?:the )?(?:[a-z]{2,14} )?${ASPECT} (?:of|and)\\b|(?:the )?best (?:time|day|age|size|temperature)\\b)`,
+  `^(?:why|how|when|where|whether|which|who|whose|should|is|are|am|was|were|did|has|have|could|would|can|does|do (?!not\\b|it yourself\\b)|will (?!writing\\b|power\\b)|what(?:'s| is| are) ${NOT_A_TERM}|what (?!is\\b|are\\b|does\\b.{0,160}\\bmeans?$)|what does\\b(?!.{0,160}\\bmeans?$)|what (?:is|are) (?:the |some )?(?:[a-z]{2,14} )?${ASPECT}\\b|(?:the )?(?:[a-z]{2,14} )?${ASPECT} (?:of|and)\\b|(?:the )?best (?:time|day|age|size|temperature)\\b)`,
   "i",
 );
 /** A statement such as "benefits of yoga" or "best time to post", which needs "the" in front of it inside a sentence. */
 const ASPECT_LEAD = new RegExp(`^(?:(?:[a-z]{2,14} )?${ASPECT} (?:of|and)|best (?:time|day|age|size|temperature))\\b`, "i");
 /** A question word followed by its verb ("why is", "how much does"), or one that is the subject itself ("what causes"). "Why starters fail" is neither. */
 const QUESTION_LEAD =
-  /^(?:should|is|are|can|does|do|will|(?:why|how|when|where)(?: (?:much|many|long|often|far|fast|old|big|soon)(?: [a-z]+)?)? (?:is|are|was|were|do|does|did|can|could|should|will|would)|(?:what|which|who|whose) (?!to\b|i\b|we\b|you\b|my\b|our\b|nobody\b|everyone\b|people\b|the\b))\b/i;
-const AMOUNT_LEAD = /^(?:how (?:much|many|long|often|far|old|big|soon)|what (?:time|day|size|age|temperature)|when (?:is|are|do|does|should)|(?:the )?(?:average )?(?:costs?|prices?) of|(?:the )?best (?:time|day|age|size|temperature))\b/i;
-const YES_NO_LEAD = /^(?:should|is|are|can|does|do|will)\b/i;
+  /^(?:should|is|are|am|was|were|did|has|have|could|would|can|does|do|will|what's|(?:why|how|when|where)(?: (?:much|many|long|often|far|fast|old|big|soon)(?: [a-z]+)?)? (?:is|are|was|were|do|does|did|can|could|should|will|would)|(?:what|which|who|whose) (?!to\b|i\b|we\b|you\b|my\b|our\b|nobody\b|everyone\b|people\b|the\b))\b/i;
+const AMOUNT_LEAD = /^(?:how (?:much|many|long|often|far|old|big|soon)|what (?:time|day|size|age|temperature)|what(?:'s| is| are) (?:the |a |an )?(?:average|minimum|maximum|typical|normal|ideal)|when (?:is|are|do|does|should)|(?:the )?(?:average )?(?:costs?|prices?) of|(?:the )?best (?:time|day|age|size|temperature))\b/i;
+const YES_NO_LEAD = /^(?:should|is|are|am|was|were|did|has|have|could|would|can|does|do|will)\b/i;
+/** A number followed by one of these is a length or a size ("7 days in Japan", "30 year mortgage"), not a count of list items. */
+const UNIT =
+  "(?:(?:second|minute|hour|day|night|week|month|year|mile|pound|dollar|degree|bedroom|calorie|metre|meter|rep)s?|km|kg|lbs?|percent|feet|foot|inch|inches|bed|step|ingredient|person|word|page|part|under|over|push|and|out|or|vs|to|in)\\b";
+const NUMBERED = new RegExp(`^\\d{1,3}\\s+(?!${UNIT})`, "i");
+const SAYS_BEST = /^(?:what(?:'s| is| are) )?(?:the\s+)?(?:\d{1,3}\s+)?(?:best(?! (?:practices?|buy|of)\b)|top)\s/i;
 const VERSUS = /\s+(?:vs\.?|versus|compared (?:to|with))\s+/i;
 /** Where the last option of a comparison ends and its qualifier starts ("Obsidian for students"). */
 const QUALIFIER = /\s*[:,(]\s*|\s+(?:for|in|on|when|which|who)\s+/i;
 /** A leading -ing word followed by one of these is a task ("setting up", "building a"), not a noun ("hosting providers"). */
 const GERUND_TASK = /^([A-Za-z]{2,14})ing\s+((?:a|an|the|your|my|up|out|off|down|from|to|with|started|rid)\s.+)$/i;
 const FRAMES = [
-  /^(?:what(?:'s| is| are| does)|understanding|introducing|announcing|about)\s+/i,
+  /^(?:what(?:'s| is| are| does)|hands[- ]on (?:with|review(?: of)?):?|understanding|introducing|announcing|about)\s+/i,
   /^(?:(?:a|an|the)\s+)?(?:(?:complete|quick|short|simple|practical|plain|beginner'?s)\s+)?(?:guide|introduction|intro|primer)\s+to\s+/i,
-  /^(?:the\s+)?(?:\d{1,3}\s+)?(?:best(?! practices?\b)|top)\s+(?:\d{1,3}\s+)?/i,
-  /^\d{1,3}\s+/,
+  /^(?:the\s+)?(?:\d{1,3}\s+)?(?:best(?! (?:practices?|buy|of)\b)|top)\s+(?:\d{1,3}\s+)?/i,
+  NUMBERED,
   /^(?:review|case study)(?:\s+of|:)?\s+/i,
 ];
-const FRAME_TAIL = /(?:(?<!\b(?:code|peer|performance|literature|design|security|request|annual|year in))\s+review(?:ed)?|\s+(?:explained|tutorial|case study|definition|meaning|means?))$/i;
+const FRAME_TAIL = /(?:(?<!\b(?:code|peer|performance|literature|design|security|request|annual|year in))\s+review(?:ed)?|\s+(?:explained|hands[- ]on|tutorial|case study|definition|meaning|means?))$/i;
 /** Verbs a how-to topic can start with when the caller left out "how to". */
 const TASK_VERBS = new Set(
   "add automate back bake build calculate change check choose clean configure connect convert cook create cut debug delete deploy design draw edit enable export find fix generate get grow host import improve increase install integrate launch learn make measure migrate monitor optimize pick plan publish reduce remove reset restore run save scale schedule secure send set ship speed start test track train tune turn update upgrade use write".split(
@@ -173,20 +195,81 @@ const TASK_VERBS = new Set(
   ),
 );
 
+const BEFORE_PREPOSITION = /\s+(?:for|in|on|with|at|of|to|from|that|when|without|about)\s+/i;
+
 /** The noun a phrase is built on: "mistakes" in "common mistakes in a migration". */
 function headNoun(thing: string): string {
-  const head = thing.split(/\s+(?:for|in|on|with|at|of|to|from|that|when|without|about)\s+/i)[0];
-  return head.split(" ").pop() ?? "";
+  return thing.split(BEFORE_PREPOSITION)[0].split(" ").pop() ?? "";
 }
 
 /** Lists of these are read, not chosen from, so they get their own titles and item shape. */
-const ADVICE = /^(tip|way|idea|example|reason|mistake|thing|lesson|practice|habit|question|myth|fact|sign|rule|trick|principle)s$/i;
+const ADVICE =
+  /^(tip|way|idea|example|reason|mistake|thing|lesson|practice|habit|question|myth|fact|sign|rule|trick|principle|step|cause|symptom|benefit|risk|flag|secret|hack|misconception|stage|type|kind|difference|factor|problem|challenge|trend|prediction|story|quote|error|pitfall|excuse|change|skill|warning|truth|clue|red flag)(?:s|ies)$/i;
+
+/** One item of an advice list: the first such noun before any preposition, so "mistakes first-time buyers make" is about mistakes. */
+function adviceNoun(bare: string): string {
+  for (const word of bare.split(BEFORE_PREPOSITION)[0].split(" ")) {
+    const match = /^stories$/i.test(word) ? ["", "story"] : ADVICE.exec(word);
+    if (match) return match[1].toLowerCase();
+  }
+  return "";
+}
+
+/** Words that end in s and take a singular verb. */
+const SINGULAR_S = new Set(
+  "lens canvas gas atlas series news species kubernetes postgres windows rails jenkins aws sms gps ios macos dns https analytics economics physics mathematics maths politics logistics statistics athletics gymnastics robotics genetics ethics diabetes rabies measles christmas texas paris wales".split(" "),
+);
+const IRREGULAR_PLURAL = /^(?:people|children|women|men|feet|teeth|geese|mice)$/;
 
 function isPlural(thing: string): boolean {
   const last = headNoun(thing);
-  if (/^[A-Z]{2,}s$/.test(last)) return true;
-  return last === last.toLowerCase() && last.length > 3 && /s$/.test(last) && !/(?:ss|us|is)$/.test(last);
+  if (/^[A-Z]{2,}s$/.test(last) || IRREGULAR_PLURAL.test(last)) return true;
+  return last === last.toLowerCase() && last.length > 3 && /s$/.test(last) && !/(?:ss|us|is)$/.test(last) && !SINGULAR_S.has(last);
 }
+
+/** A verb that makes the topic a sentence: "is opening", "won't", "should". */
+const FINITE = /\b(?:is|are|was|were|am|has|have|had|does|did|do|can|cannot|could|should|would|will|must|might|keeps?|gets?|got)\b|n['\u2019]t\b|['\u2019](?:re|ll|ve|d|m)\b/i;
+/** Words that show the topic is more than a noun and its preposition, whether or not the verb is known. */
+const NOT_A_PHRASE =
+  /\b(?:i|we|you|they|he|she|it|my|our|your|who|that|which|every|everyone|nobody|because|if|while|when|although|but|so|than|not|never|no|too|out|vs|versus|may|need|needs|want|wants|hate|love|like|make|made|cut|hit|put|set|buy|bought|sell|sold|take|took|give|gave|eat|drink|use|help|hurt|kill|drive|raise|lose|lost|win|won|grew|fell|rose|broke|went|came|ran|left|kept|beat|beats)\b|[:,;?!"()/%]/i;
+/** Nouns that name a process or a quality and need no article, so "How ... works" is English. */
+const MASS_NOUN =
+  /^(?!(?:application|station|nation|vacation|celebration|invitation|question|section|location|destination|organi[sz]ation|corporation|conversation|presentation|reservation|foundation|election|collection|edition|condition|position|option|solution|mention|reception|exhibition|competition|combination|expression|reaction|function|action|auction|motion|notion|portion|caption|publication|transaction)$)(?:[a-z]{3,}tion|[a-z]*(?:ability|ibility)|(?:cyber)?security|electricity|gravity|liquidity|connectivity|productivity|elasticity|caching|hosting|marketing|pricing|lending|budgeting|banking|testing|engineering|training|hashing|indexing|streaming|routing|networking|monitoring|programming|computing|sharding|logging|accounting|farming|billing|composting|insurance|analytics|robotics|genetics|logistics|encryption|compression|photosynthesis)$/i;
+/** Plurals that do something, so "How ... work" is a fair question to ask of them. */
+const MECHANISMS = /^(?:funds|loans|mortgages|databases|engines|pumps|batteries|transformers|cookies|tokens|networks|taxes|bonds|pensions|vaccines|replicas|containers|queues|webhooks|hooks|embeddings|indexes|algorithms|auctions|panels|locks|sensors|fridges|microwaves|magnets|tides|elections|passkeys)$/;
+/** Names that need no article. Any other capital at the start of a topic may be a name or only the first word, and the two cannot be told apart. */
+const KNOWN_NAMES = new Set("postgres postgresql mysql redis docker kubernetes python java javascript typescript rust react angular vue svelte node linux windows google microsoft slack notion stripe shopify github terraform kafka mongodb bluetooth bitcoin ethereum wordpress nginx".split(" "));
+
+const isName = (word: string) => KNOWN_NAMES.has(word.toLowerCase()) || /^[A-Z][A-Z0-9]{1,6}$/.test(word) || /^[A-Za-z][a-z]*[A-Z]/.test(word);
+
+/** A word in s before the last noun is more often a verb than a plural: "hurts juniors", "cats need". */
+function mayHideVerb(thing: string): boolean {
+  const words = thing.split(BEFORE_PREPOSITION)[0].split(" ").slice(0, -1);
+  return words.some((word) => /[^siu]s$/.test(word) && !SINGULAR_S.has(word.toLowerCase()) && !/^(?:sales|sports|children's|women's|men's)$/i.test(word));
+}
+
+/**
+ * True when the phrase can be the subject of "How ... works". There is no
+ * parser here, so it says yes only to shapes it knows (a process noun, a
+ * mechanism in the plural, a name) and no to everything else.
+ */
+function readsAsNoun(thing: string, firstWordIsSafe: boolean): boolean {
+  const words = thing.split(" ");
+  if (words.length > 5 || FINITE.test(thing) || NOT_A_PHRASE.test(thing) || /\sfor\s/i.test(thing)) return false;
+  if (/^[A-Z]/.test(words[0]) && !firstWordIsSafe && !isName(words[0])) return false;
+  if (mayHideVerb(thing)) return false;
+  const phrase = thing.split(BEFORE_PREPOSITION)[0].split(" ");
+  const last = phrase[phrase.length - 1];
+  return MASS_NOUN.test(last) || MECHANISMS.test(last) || (phrase.length === 1 && isName(last));
+}
+
+/** Something that is not working. The verb must end the phrase or be followed by where or when, so "not raising rates" is not one. */
+const PROBLEM = new RegExp(
+  `^\\S.*?(?:(?<!\\b(?:for|about|of|why|or|and|from|by))\\snot [a-z]+ing|\\s(?:won['\u2019]t|will not) (?:work|TASK)|\\s(?:doesn['\u2019]t|does not|don['\u2019]t|can['\u2019]t|cannot) (?:TASK)|\\skeeps? (?:FAULT)|\\s(?:FAULT)|\\sturning (?:yellow|brown|black|white|green|sour|red)|\\s(?:stuck|broken))(?=$| (?:in|on|at|from|under|after|when|during|with|while|overnight)\\b)`
+    .replaceAll("TASK", "start|turn on|load|open|close|charge|connect|rise|boot|print|sync|drain|spin|heat|heat up|light|ignite|install|update|respond|flush|dry|shut")
+    .replaceAll("FAULT", "leaking|overheating|crashing|freezing|failing|dripping|buzzing|flickering|smoking|shaking|peeling|cracking|squeaking|sticking|wilting|rattling|disconnecting|restarting|beeping|tripping|buffering|clogging|jamming"),
+  "i",
+);
 
 /** "Setting up a replica" names the task "set up a replica": the verb behind a leading -ing word, when it is one a how-to starts with. */
 function taskFromGerund(topic: string): string {
@@ -197,32 +280,95 @@ function taskFromGerund(topic: string): string {
   return verb ? `${verb} ${match[2]}` : "";
 }
 
+/** The words a title should quote: "what does idempotent mean", "hygge definition" and "the meaning of hygge" are all about one term. */
+function termOf(typed: string): string {
+  const match = /^what does (.{2,}) mean$/i.exec(typed) ?? /^(?:what(?:'s| is) )?(?:the )?(?:meaning|definition) of (.{2,})$/i.exec(typed) ?? /^(.{2,}?),? (?:definition|meaning|explained)$/i.exec(typed);
+  return match && !CLAUSE_LEAD.test(match[1]) ? match[1] : typed;
+}
+
 function readSubject(input: Plan, format: Format): Subject {
-  const topic = tidy(input.topic).replace(/[\s?.!:;,]+$/, "");
-  const count = Number(/^(?:the\s+)?(?:top\s+|best\s+)?(\d{1,3})\s/i.exec(topic)?.[1] ?? NaN);
+  const typed = tidy(input.topic).replace(/[\s?.!:;,]+$/, "");
+  const topic = termOf(typed);
+  const count = Number(new RegExp(`^(?:the\\s+)?(?:top\\s+|best\\s+)?(\\d{1,3})\\s+(?!${UNIT})`, "i").exec(topic)?.[1] ?? NaN);
   const between = /\bdifference between (.+?) and (.+)$/i.exec(topic);
-  const parts = between ? [between[1], between[2]] : topic.split(VERSUS);
-  const named = parts.slice(0, 6).map((part, i) => shorten(i === 0 ? strip(part) : part.split(QUALIFIER)[0], 24)).filter(Boolean);
+  const asked = TASK_LEAD.exec(topic)?.[1] ?? "";
+  const clause = !asked && CLAUSE_LEAD.test(topic);
+  // "Is it cheaper to rent vs buy" is one question, not two things with names.
+  const parts = between ? [between[1], between[2]] : clause || asked ? [topic] : topic.split(VERSUS);
+  const named = parts.slice(0, 6).map((part, i) => lead(i === 0 ? midSentence(strip(part).split(/:\s+/).pop() ?? part) : part.split(QUALIFIER)[0], 32)).filter(Boolean);
   const sides = parts.length >= 2 && named.length >= 2 ? named : null;
 
   const lowered = topic.charAt(0).toLowerCase() + topic.slice(1);
-  const asked = TASK_LEAD.exec(topic)?.[1] ?? "";
   const gerund = asked ? "" : taskFromGerund(topic);
-  const clause = !asked && CLAUSE_LEAD.test(topic);
-  const thing = clause || gerund ? lowered : midSentence(strip(topic));
+  const stripped = strip(topic);
+  const thing = clause || gerund ? lowered : midSentence(stripped);
   const bare = thing.replace(/^(?:a|an|the)\s+/i, "");
-  const task = asked || gerund || (format === "how_to" ? (TASK_VERBS.has(topic.split(" ")[0].toLowerCase()) ? lowered : `use ${bare}`) : "");
-  return { topic, task, thing, bare, sides, clause, yesNo: clause && YES_NO_LEAD.test(topic), question: clause && QUESTION_LEAD.test(topic), amount: clause && AMOUNT_LEAD.test(topic), advice: ADVICE.exec(headNoun(bare))?.[1].toLowerCase() ?? "", plural: isPlural(thing), count: count >= 2 && count <= 100 ? count : null };
+  // "What is a read replica" has a verb only in its frame.
+  const statement = !clause && !asked && FINITE.test(stripped.replace(/\bto (?:do|get|keep|have)\b/gi, " "));
+  const verbFirst = TASK_VERBS.has(topic.split(" ")[0].toLowerCase()) && !statement;
+  const task = asked || gerund || (format === "how_to" && verbFirst ? lowered : "");
+
+  const verb = clause ? "" : (/^what(?:'s| (is|are))\s/i.exec(topic)?.[1] ?? (/^what's\s/i.test(topic) ? "is" : "")).toLowerCase();
+  const plain = !clause && !statement && !sides && !NOT_A_PHRASE.test(thing);
+  const defined = Boolean(verb) && plain && !SAYS_BEST.test(topic);
+  const plural = verb ? verb === "are" : isPlural(thing);
+  const capitals = thing.split(" ").filter((word) => !/^(?:of|the|and|for|a|to|in)$/.test(word));
+  const product = plain && !/\sfor\s/i.test(thing) && !mayHideVerb(thing) && (isPlural(thing) || /^the\s/.test(thing) || isName(bare.split(" ")[0]) || (capitals.length > 1 && capitals.every((word) => /^[A-Z0-9]/.test(word))));
+  return {
+    asked: typed,
+    topic,
+    task,
+    thing,
+    bare,
+    sides,
+    clause,
+    yesNo: clause && YES_NO_LEAD.test(topic),
+    question: clause && QUESTION_LEAD.test(topic) && !topic.includes("?"),
+    amount: clause && AMOUNT_LEAD.test(topic),
+    // "Best things to do in Rome" are places to pick between. "5 things nobody tells you" are not.
+    advice: SAYS_BEST.test(topic) && /^things\b/i.test(bare) ? "" : adviceNoun(bare),
+    plural,
+    count: count >= 2 && count <= 100 ? count : null,
+    best: SAYS_BEST.test(topic),
+    defined,
+    fluent: defined || (!clause && !sides && !task && readsAsNoun(thing, stripped !== topic)),
+    product,
+    statement,
+    problem: !clause && !task && PROBLEM.test(topic),
+  };
 }
+
+/**
+ * Sets words off from a topic that is quoted whole. This is what keeps the
+ * brief in plain English for a topic of any shape: nothing is built into it. A
+ * question keeps its mark and starts a new sentence, and a topic with a colon
+ * of its own gets brackets instead of a second colon.
+ */
+function setOff(s: Subject, rest: string, topic = s.topic): string {
+  if (s.question) return `? ${cap(rest)}`;
+  return /[:?]/.test(topic) ? ` (${rest})` : `: ${rest}`;
+}
+
+/** The topic followed by a question about it. */
+function askOf(s: Subject, ask: string, topic = s.topic): string {
+  const about = cap(lead(topic, 110));
+  if (s.question) return `${about}? ${cap(ask)}`;
+  return /[:?]/.test(about) ? `${about}. ${cap(ask)}` : `${about}: ${ask}`;
+}
+
+/** The topic as a list is named: with "best" only when the caller said it. */
+const listName = (s: Subject) => (s.best ? `best ${s.bare}` : s.bare);
 
 /** Everyday words that open a topic with a capital only because they come first. Any other capital may be a name, so it is kept. */
 const PLAIN_OPENERS = new Set(
-  "a an the affiliate api best business cloud code cold color colour container content cookie customer data database daily design digital email employee fast free freelance good healthy home indoor inbound landing local long machine making marketing meal mobile modern monthly new office online open organic paid personal product project prompt public remote running sales search server short simple small social software sourdough static strength team technical user vector video virtual web weekly weight working writing".split(" "),
+  "a an the affiliate air api baby best bike bread business car cat cheap child cloud code cold color colour container content cookie customer data database daily design digital dog electric email employee fast free freelance garden gas good heat healthy home index indoor inbound interest landing local long machine making marketing meal mobile modern monthly mortgage new office online open organic paid personal petrol plant product project prompt public remote running sales search server short simple small social software solar sourdough static strength team technical user vector video virtual web weekly weight working writing".split(" "),
 );
 
 function midSentence(phrase: string): string {
   const first = phrase.split(" ", 1)[0];
-  return PLAIN_OPENERS.has(first.toLowerCase()) && first === cap(first.toLowerCase()) ? first.toLowerCase() + phrase.slice(first.length) : phrase;
+  // "Renting" and "Inflation" are words, not names. The few names that end the same way are kept.
+  const word = /^[A-Z][a-z]+(?:ing|ation)$/.test(first) && !/^(?:Spring|Bing|Boeing|Beijing|Ring|Sterling|King|Notion)$/.test(first);
+  return (word || PLAIN_OPENERS.has(first.toLowerCase())) && first === cap(first.toLowerCase()) ? first.toLowerCase() + phrase.slice(first.length) : phrase;
 }
 
 /** The topic without the words that only frame it ("a guide to", "best", "review"). */
@@ -243,8 +389,8 @@ const FORMAT_SIGNALS: { format: Format; pattern: RegExp; reads: string }[] = [
   { format: "case_study", pattern: /\bcase study\b|^how (?:we|i)\b|\b(?:lessons from|what (?:i|we) learned)\b|\bpost[- ]?mortem\b/i, reads: "a case study: one team's account of what it did and what happened" },
   // "review" counts only as the last word or the frame, and never in "code review" or its kin, which name a practice.
   { format: "review", pattern: /(?<!\b(?:code|peer|performance|literature|design|security|request|annual|year in) )\breview(?:ed)?$|^review(?:ing)?\s+of\b|\breview:|\bhands[- ]on\b|\bworth it\b/i, reads: "a review: the reader wants a first-hand verdict" },
-  { format: "list", pattern: /^\d{1,3}\s+[a-z]+|\b(?:top|best)\s+\d{1,3}\b|^(?:what(?:'s| is| are) )?(?:the\s+)?best (?!time\b|day\b|age\b|size\b|temperature\b)|\b\d{1,3} (?:ways|tips|tools|ideas|examples|reasons|mistakes|things|lessons)\b/i, reads: "a list: the reader wants several options and why each made the cut" },
-  { format: "glossary", pattern: /^what(?:'s| is| are)\s+(?!new\b|next\b|(?:the |some )?(?:[a-z]{2,14} )?(?:best|fastest|cheapest|easiest|right|most|point|costs?|prices?|benefits|advantages|disadvantages|pros|causes?|symptoms|signs|types|kinds|risks?|effects?|impact|history|state|future|role|purpose|importance|limits|differences)\b)|^what does\b.{0,160}\bmean\b|\bmeaning of\b|\bdefinition\b|\bglossary\b/i, reads: "a glossary entry: the reader wants one term defined" },
+  { format: "list", pattern: new RegExp(`${NUMBERED.source}[a-z]+|${/\b(?:top|best)\s+\d{1,3}\b|^(?:what(?:'s| is| are) )?(?:the\s+)?best (?!time\b|day\b|age\b|size\b|temperature\b)|\b\d{1,3} (?:ways|tips|tools|ideas|examples|reasons|mistakes|things|lessons)\b/.source}`, "i"), reads: "a list: the reader wants several options and why each made the cut" },
+  { format: "glossary", pattern: new RegExp(`^what(?:'s| is| are)\\s+(?!${NOT_A_TERM})${/(?!new\b|next\b|(?:the |some )?(?:[a-z]{2,14} )?(?:best|fastest|cheapest|easiest|right|most|point|costs?|prices?|benefits|advantages|disadvantages|pros|causes?|symptoms|signs|types|kinds|risks?|effects?|impact|history|state|future|role|purpose|importance|limits|differences)\b)|^what does\b.{0,160}\bmean\b|\bmeaning of\b|\bdefinition\b|\bglossary\b/.source}`, "i"), reads: "a glossary entry: the reader wants one term defined" },
   { format: "news", pattern: /^(?:announcing|introducing|launching)\b|\b(?:announce[sd]|launche[sd]|release[sd]|now available|changelog|what'?s new|what is new)\b|\bv\d+(?:\.\d+)+\b/i, reads: "news: something changed and readers need to know what" },
   { format: "opinion", pattern: /^why (?:i|we|you should|you shouldn'?t)\b|\b(?:opinion|unpopular|overrated|is dead|the case (?:for|against)|stop (?:using|doing)|myth)\b/i, reads: "an opinion piece: an argued position" },
   { format: "explainer", pattern: /^(?:why|how (?:does|do))\b|\bexplain(?:ed|er)?\b|\bguide to\b|\bintroduction to\b|\boverview\b|\bbasics\b/i, reads: "an explainer: the reader wants to understand how or why" },
@@ -301,15 +447,50 @@ function eventOf(topic: string): string {
   return topic.replace(/^(?:introducing|announcing|launching|what(?:'s| is) new (?:in|with)|what(?:'s| is) new:?)\s+/i, "") || topic;
 }
 
+/** A list of many terms, not one term to define. */
+const GLOSSARY_OF = /\b(?:glossary|terms|jargon)\b/i;
+
+/** Titles that hold for a topic of any shape, because each one only follows it. */
+function plainTitles(s: Subject): TitleRow[] {
+  const off = (rest: string) => setOff(s, rest);
+  if (s.problem) {
+    return [
+      ["", s.topic, off("causes and fixes"), "Promises the cause and the fix. The post must give both."],
+      ["", s.topic, off("what to check first"), "For readers with the problem in front of them right now."],
+      ["", s.topic, off("the short answer"), "For readers who want the answer before the detail."],
+      ["", s.topic, off("what fixed it for me"), "First-hand. Use it only if you had the problem and fixed it."],
+      ["", s.topic, off("how to stop it coming back"), "For readers who have fixed it before.", off("how to stop it")],
+    ];
+  }
+  return [
+    ["", s.topic, s.question ? "?" : "", "The subject in the reader's own words."],
+    ["", s.topic, off("the short version"), "For readers who want the point before the detail."],
+    ["", s.topic, off("what to know first"), "For readers who are new to it."],
+    s.statement ? ["", s.topic, off("what it means for you"), "For readers who want to know if it affects them.", off("who it affects")] : ["", s.topic, off("what matters most"), "Promises one main point. The post must name it."],
+    ["", s.topic, off("questions and answers"), "Promises answers to what readers ask. Use only questions you confirmed.", off("your questions")],
+  ];
+}
+
+/** A list of things to choose between, such as apps. Books "every founder should read" are named by a sentence, so they are quoted instead. */
+function picksBetween(s: Subject): boolean {
+  return !s.advice && !s.clause && !s.sides && !s.statement && !NOT_A_PHRASE.test(s.bare) && !mayHideVerb(s.bare) && (s.best || s.plural);
+}
+
 function titleRows(format: Format, s: Subject): TitleRow[] {
-  const pair = s.sides ? s.sides.join(" vs ") : s.bare;
-  const it = s.plural ? "they" : "it";
-  const them = s.plural ? "them" : "it";
+  const them = s.plural ? "they" : "it";
   const is = s.plural ? "are" : "is";
-  /** A question keeps its question mark, so what follows it starts a new sentence. */
-  const after = (tail: string) => (s.question ? `? ${cap(tail)}` : `: ${tail}`);
+  const off = (rest: string, topic?: string) => setOff(s, rest, topic);
   switch (format) {
     case "how_to":
+      if (!s.task) {
+        return [
+          ["", s.topic, off("step by step"), "Promises numbered steps. Keep it only if the post has them."],
+          ["", s.topic, off("the steps"), "The plain version of the same promise."],
+          ["", s.topic, off("steps, checks and fixes"), "Names what the post delivers: the steps, the check that it worked and the fixes for common errors.", off("steps and fixes")],
+          ["", s.topic, off("what worked for me"), "First-hand. Use it only if you ran the steps yourself.", off("my notes")],
+          ["", s.topic, off("mistakes to avoid"), "Leads with the errors readers fear. The post must name them."],
+        ];
+      }
       return [
         ["How to ", s.task, "", "The plain task, worded the way people search."],
         ["How to ", s.task, ", step by step", "Promises numbered steps. Keep it only if the post has them.", ": the steps"],
@@ -317,88 +498,125 @@ function titleRows(format: Format, s: Subject): TitleRow[] {
         ["How to ", s.task, ": what worked for me", "First-hand. Use it only if you ran the steps yourself.", ": my notes"],
         ["", s.task, " without the common mistakes", "Leads with the errors readers fear. The post must name them.", ": mistakes to avoid"],
       ];
-    case "list":
+    case "list": {
+      const name = listName(s);
+      const first: TitleRow = [s.count ? `${s.count} ` : "", name, s.question ? "?" : "", s.count ? "The plain list title, with the number the topic gave." : "The plain list title. Add a number only when the list is final."];
       if (s.advice) {
         return [
-          [s.count ? `${s.count} ` : "", s.bare, "", s.count ? "The plain list title, with the number the topic gave." : "The plain list title. Add a number only when the list is final."],
-          ["", s.bare, ": the short version", "For readers who want the list before the detail. Put every item in the first screen."],
-          ["", s.bare, ": where to start", "Promises the one item to act on first. The post must name it."],
-          ["", s.bare, ": what I learned", "First-hand. Use it only if the items come from your own work."],
-          ["", s.bare, ", explained", "Promises the reason behind each item, not only the item."],
+          [first[0], s.bare, first[2], first[3]],
+          ["", s.bare, off("the short version"), "For readers who want the list before the detail. Put every item in the first screen."],
+          ["", s.bare, off("the one that matters most"), "Promises the one item to act on first. The post must name it.", off("where to start")],
+          ["", s.bare, off("what I learned"), "First-hand. Use it only if the items come from your own work."],
+          ["", s.bare, off("a real example of each"), "Promises one real case per item, not only the item.", off("with examples")],
+        ];
+      }
+      if (!picksBetween(s)) {
+        return [
+          s.count ? first : ["", s.topic, s.question ? "?" : "", "The subject in the reader's own words."],
+          ["", s.topic, off("the short version"), "For readers who want the list before the detail. Put every item in the first screen."],
+          ["", s.topic, off("where to start"), "Promises the one item to begin with. The post must name it."],
+          ["", s.topic, off("my list and why"), "First-hand. Use it only if the items come from your own experience.", off("my list")],
+          ["", s.topic, off("the full list"), "For readers who want everything in one place."],
         ];
       }
       return [
-        [s.count ? `${s.count} best ` : "Best ", s.bare, "", s.count ? "The plain list title, with the number the topic gave." : "The plain list title. Add a number only when the list is final."],
-        ["Best ", s.bare, ", compared", "Promises a side by side view. Keep it only if the post has a table."],
-        ["", s.bare, ": how to choose", "For readers who want the criteria more than the list."],
-        ["", s.bare, ": my shortlist and why", "First-hand. Use it only if you tried each item.", ": my shortlist"],
-        ["", s.bare, ": what each one is best for", "Sorts the items by who they fit.", ": best for whom"],
+        first,
+        ["", name, ", compared", "Promises a side by side view. Keep it only if the post has a table."],
+        ["", name, ": how to choose", "For readers who want the criteria more than the list."],
+        ["", name, ": my shortlist and why", "First-hand. Use it only if you tried each item.", ": my shortlist"],
+        ["", name, ": what each one is best for", "Sorts the items by who they fit.", ": best for whom"],
       ];
-    case "comparison":
+    }
+    case "comparison": {
+      if (!s.sides) {
+        return [
+          ["", s.topic, s.question ? "?" : "", "The matchup, worded the way the reader would."],
+          ["", s.topic, off("which should you pick?"), "Promises a verdict. The post must give one.", off("which one?")],
+          ["", s.topic, off("the differences that matter"), "For readers who know the options and want the short list of differences.", off("key differences")],
+          ["", s.topic, off("how to choose"), "Frames it as a decision and promises criteria."],
+          ["", s.topic, off("what I found using each"), "First-hand. Use it only if you used every option.", off("my findings")],
+        ];
+      }
+      const pair = s.sides.join(" vs ");
       return [
-        ["", s.sides && s.topic.length <= TITLE_MAX ? s.topic : pair, "", "The plain matchup, worded the way people search."],
+        ["", s.topic.length <= TITLE_MAX ? s.topic : pair, "", "The plain matchup, worded the way people search."],
         ["", pair, ": which should you pick?", "Promises a verdict. The post must give one.", ": which one?"],
         ["", pair, ": the differences that matter", "For readers who know the options and want the short list of differences.", ": key differences"],
-        s.sides ? ["", joinList(s.sides, "or"), "? How to choose", "Frames it as a decision and promises criteria."] : ["", s.bare, ": how to choose", "Frames it as a decision and promises criteria."],
-        ["", pair, s.sides?.length === 2 ? ": what I found using both" : ": what I found using each", "First-hand. Use it only if you used every option.", ": my findings"],
+        ["", joinList(s.sides, "or"), "? How to choose", "Frames it as a decision and promises criteria."],
+        ["", pair, s.sides.length === 2 ? ": what I found using both" : ": what I found using each", "First-hand. Use it only if you used every option.", ": my findings"],
       ];
+    }
     case "explainer":
-      return s.clause
-        ? [
-            ["", s.thing, s.question ? "?" : "", s.question ? "The question as the reader asks it." : "The subject in the reader's own words."],
-            ["", s.thing, after("the short answer"), "For readers who want the answer before the detail."],
-            ["", s.thing, after("what the evidence says"), "Promises evidence. The post must link it.", after("the evidence")],
-            s.yesNo ? ["", s.thing, "? How to decide", "Promises criteria the reader can apply to their own case."] : ["", s.thing, after("what I found"), "First-hand. Use it only if you looked into it yourself."],
-            ["", s.thing, after("a worked example"), "Promises an example. The post must walk through a real one.", after("an example")],
-          ]
-        : [
-            ["", s.thing, ", explained", "Promises an explanation in plain words."],
-            ["How ", s.thing, s.plural ? " work" : " works", "Leads with the mechanism."],
-            ["", s.thing, `: what ${it} ${is} and when to use ${them}`, "Covers the definition and the decision.", ": what and when"],
-            ["A plain guide to ", s.bare, "", "For newcomers. Keep the post free of jargon."],
-            ["", s.thing, ": a worked example", "Promises an example. The post must walk through a real one.", ": an example"],
-          ];
+      if (s.clause) {
+        return [
+          ["", s.thing, s.question ? "?" : "", s.question ? "The question as the reader asks it." : "The subject in the reader's own words."],
+          ["", s.thing, off("the short answer"), "For readers who want the answer before the detail."],
+          ["", s.thing, off("what the evidence says"), "Promises evidence. The post must link it.", off("the evidence")],
+          s.yesNo ? ["", s.thing, "? How to decide", "Promises criteria the reader can apply to their own case."] : ["", s.thing, off("what I found"), "First-hand. Use it only if you looked into it yourself."],
+          ["", s.thing, off("a worked example"), "Promises an example. The post must walk through a real one.", off("an example")],
+        ];
+      }
+      if (!s.fluent) return plainTitles(s);
+      return [
+        ["", s.thing, ", explained", "Promises an explanation in plain words."],
+        ["How ", s.thing, s.plural ? " work" : " works", "Leads with the mechanism."],
+        ["", s.thing, `: what ${them} ${is} and why ${them} ${s.plural ? "matter" : "matters"}`, "Covers the definition and the reason to care.", `: what ${them} ${is}`],
+        ["A plain guide to ", s.thing, "", "For newcomers. Keep the post free of jargon."],
+        ["", s.thing, ": a worked example", "Promises an example. The post must walk through a real one.", ": an example"],
+      ];
     case "case_study":
       return [
-        ["", s.topic, ": a case study", "Says plainly what kind of post it is."],
-        ["", s.topic, ": what we did and what happened", "Promises the actions and the outcome.", ": what we did"],
-        ["", s.topic, ": the numbers before and after", "Promises real numbers. Keep it only if you can publish them.", ": the numbers"],
-        ["", s.topic, ": lessons and mistakes", "Leads with what went wrong and what you changed.", ": lessons"],
-        ["", s.topic, ": what worked and what did not", "Promises both sides of the result.", ": what worked"],
+        ["", s.topic, off("a case study"), "Says plainly what kind of post it is."],
+        ["", s.topic, off("what we did and what happened"), "Promises the actions and the outcome.", off("what we did")],
+        ["", s.topic, off("the numbers before and after"), "Promises real numbers. Keep it only if you can publish them.", off("the numbers")],
+        ["", s.topic, off("lessons and mistakes"), "Leads with what went wrong and what you changed.", off("lessons")],
+        ["", s.topic, off("what worked and what did not"), "Promises both sides of the result.", off("what worked")],
       ];
     case "news": {
       const event = eventOf(s.topic);
       return [
-        ["", s.topic, "", "The event itself as the headline."],
-        ["", event, ": what changed", "For readers who want the difference."],
-        ["", event, ": what it means for you", "For readers who want to know if it affects them.", ": who it affects"],
-        ["", event, ": what to do now", "For readers who want the next step."],
-        ["What is new: ", event, "", "Marks the post as an update."],
+        ["", s.topic, s.question ? "?" : "", "The event itself as the headline."],
+        ["", event, off("what changed", event), "For readers who want the difference."],
+        ["", event, off("what it means for you", event), "For readers who want to know if it affects them.", off("who it affects", event)],
+        ["", event, off("what to do now", event), "For readers who want the next step."],
+        s.question || event.includes(":") ? ["", event, off("the latest", event), "Marks the post as an update."] : ["What is new: ", event, "", "Marks the post as an update."],
       ];
     }
     case "opinion":
       return [
-        ["", s.topic, "", "The claim, stated plainly."],
-        ["", s.topic, ": the evidence", "Promises proof. The post must show it."],
-        ["", s.topic, ", and what to do instead", "Promises an alternative, not only a complaint.", ": do this instead"],
-        ["", s.topic, ": my case and the best objection", "Shows you have weighed the other side.", ": the best objection"],
-        ["", s.topic, ": a second look", "A calmer frame for the same claim."],
+        ["", s.topic, s.question ? "?" : "", "The claim, stated plainly."],
+        ["", s.topic, off("the evidence"), "Promises proof. The post must show it."],
+        ["", s.topic, off("what to do instead"), "Promises an alternative, not only a complaint.", off("do this instead")],
+        ["", s.topic, off("my case and the best objection"), "Shows you have weighed the other side.", off("the best objection")],
+        ["", s.topic, off("a second look"), "A calmer frame for the same claim."],
       ];
-    case "glossary":
+    case "glossary": {
+      if (GLOSSARY_OF.test(s.topic)) return plainTitles(s);
+      const term = s.fluent ? s.bare : s.topic;
       return [
-        [`What ${is} `, s.thing, "?", "The question as people ask it."],
-        ["", s.bare, ": definition and examples", "Promises a definition and at least one example.", ": definition"],
-        ["", s.bare, ", defined in plain words", "For newcomers. Keep the definition free of jargon.", ", defined"],
-        ["", s.bare, ": meaning, uses and examples", "Covers what it means and where it is used.", ": meaning and uses"],
-        [`What ${s.plural ? "do" : "does"} `, s.bare, " mean?", "The other way people ask for a definition."],
+        s.defined ? [`What ${is} `, s.thing, "?", "The question as people ask it."] : ["", term, off(s.fluent && s.plural ? "what they are" : "what it means"), "Promises a definition and nothing more."],
+        ["", term, off("definition and examples"), "Promises a definition and at least one example.", off("definition")],
+        ["", term, off("a definition in plain words"), "For newcomers. Keep the definition free of jargon.", off("in plain words")],
+        ["", term, off("meaning, uses and examples"), "Covers what it means and where it is used.", off("meaning and uses")],
+        ['What does "', term, '" mean?', "The other way people ask for a definition."],
       ];
+    }
     case "review":
+      if (s.clause || s.statement || s.advice || s.problem || s.sides || mayHideVerb(s.bare) || /[:?]/.test(s.topic)) {
+        return [
+          ["", s.topic, s.question ? "?" : "", "The subject in the reader's own words."],
+          ["", s.topic, off("the verdict"), "Promises a verdict. The post must give one."],
+          ["", s.topic, off("what I tested and found"), "First-hand. Use it only if you tested it yourself.", off("my tests")],
+          ["", s.topic, off("strengths and limits"), "Promises both sides."],
+          ["", s.topic, off("who it suits"), "Leads with fit instead of features."],
+        ];
+      }
       return [
         ["", s.bare, " review", "The plain review title, worded the way people search."],
-        ["", s.bare, " review: is it worth it?", "Promises a verdict. The post must give one.", " review: worth it?"],
+        ["", s.bare, ` review: ${is} ${them} worth it?`, "Promises a verdict. The post must give one.", " review: worth it?"],
         ["", s.bare, " review: what I tested and found", "First-hand. Use it only if you tested it yourself.", " review: my tests"],
         ["", s.bare, " review: strengths and limits", "Promises both sides.", ": strengths and limits"],
-        ["Who should use ", s.bare, "?", "Leads with fit instead of features."],
+        s.product ? ["Who should try ", s.thing, "?", "Leads with fit instead of features."] : ["", s.bare, ` review: who ${them} ${s.plural ? "suit" : "suits"}`, "Leads with fit instead of features."],
       ];
   }
 }
@@ -438,29 +656,52 @@ function slugFor(text: string): string {
  * is a question nobody asks.
  */
 function questionsFor(format: Format, s: Subject): PlanPostOutput["questions"]["items"] {
-  if (s.clause && !STATEMENT_ASKS[format]) {
-    const about = shorten(s.topic, 90);
+  const asks = STATEMENT_ASKS[format] ?? (format === "list" && s.advice ? ADVICE_ASKS : null);
+  if (asks) return QUESTION_PATTERNS.map((pattern, i) => ({ pattern, question: askOf(s, asks[i]) }));
+  if (s.clause) {
     return [
-      { pattern: "what", question: s.question ? `${cap(about)}?` : `${cap(about)}: what is the short answer?` },
-      { pattern: "how", question: `${cap(about)}: how can you tell in your own case?` },
-      { pattern: "best_for", question: `${cap(about)}: who is the answer different for?` },
-      { pattern: "mistakes", question: `${cap(about)}: what do people get wrong?` },
+      { pattern: "what", question: s.question ? `${cap(lead(s.topic, 110))}?` : askOf(s, "what is the short answer?") },
+      { pattern: "how", question: askOf(s, "how can you tell in your own case?") },
+      { pattern: "best_for", question: askOf(s, "who is the answer different for?") },
+      { pattern: "mistakes", question: askOf(s, "what do people get wrong?") },
     ];
   }
   const replaced = replacedBy(s);
-  const asks = STATEMENT_ASKS[format] ?? (format === "list" && s.advice ? ADVICE_ASKS : null);
-  const texts = asks
-    ? asks.map((ask) => `${shorten(s.topic, 70)}: ${ask}`)
-    : s.sides
-      ? sideQuestions(s.sides)
-      : replaced
-        ? alternativeQuestions(shorten(replaced, 40))
-        : s.task
-          ? taskQuestions(shorten(s.task, 70))
-          : format === "list"
-            ? listQuestions(shorten(s.bare, 70), s.plural)
-            : thingQuestions(shorten(s.thing, 70), s.plural);
-  return QUESTION_PATTERNS.map((pattern, i) => ({ pattern, question: cap(texts[i]) }));
+  const texts = s.sides ? sideQuestions(s.sides) : replaced ? alternativeQuestions(lead(replaced, 40)) : s.task ? taskQuestions(lead(s.task, 70)) : null;
+  if (texts) return QUESTION_PATTERNS.map((pattern, i) => ({ pattern, question: cap(texts[i]) }));
+  if (format === "list" && picksBetween(s)) return listQuestions(s);
+  if (format === "review" && s.product) return productQuestions(lead(s.thing, 70), s.plural);
+  if (format === "review") {
+    return [
+      { pattern: "what", question: askOf(s, "is it worth it?") },
+      { pattern: "cost", question: askOf(s, "what does it cost?") },
+      { pattern: "best_for", question: askOf(s, "who does it suit?") },
+      { pattern: "mistakes", question: askOf(s, "what are the downsides?") },
+    ];
+  }
+  if (s.fluent) return nounQuestions(lead(s.thing, 70), s.plural);
+  if (format === "list") {
+    return [
+      { pattern: "what", question: askOf(s, "which one should you start with?") },
+      { pattern: "how", question: askOf(s, "how was the list chosen?") },
+      { pattern: "best_for", question: askOf(s, "who is the list for?") },
+      { pattern: "mistakes", question: askOf(s, "what is missing from the list?") },
+    ];
+  }
+  if (s.problem) {
+    return [
+      { pattern: "what", question: askOf(s, "what causes it?") },
+      { pattern: "how", question: askOf(s, "how do you fix it?") },
+      { pattern: "mistakes", question: askOf(s, "what do people get wrong?") },
+      { pattern: "time", question: askOf(s, "how long does a fix take?") },
+    ];
+  }
+  return [
+    { pattern: "what", question: askOf(s, "what should you know first?") },
+    { pattern: "how", question: askOf(s, s.statement ? "what does it mean in practice?" : "what does it look like in practice?") },
+    { pattern: "best_for", question: askOf(s, "who does this matter to?") },
+    { pattern: "mistakes", question: askOf(s, "what do people get wrong?") },
+  ];
 }
 
 /** What the reader wants to leave, when the topic asks for alternatives to it. */
@@ -470,15 +711,15 @@ function replacedBy(s: Subject): string {
 
 const ADVICE_ASKS = ["which one matters most?", "what does each one look like in practice?", "what does it cost to get this wrong?", "which ones can you skip?", "who does this apply to?", "what do people get wrong?", "how long before you see a difference?"];
 
-function listQuestions(bare: string, plural: boolean): string[] {
+function listQuestions(s: Subject): PlanPostOutput["questions"]["items"] {
+  const ask = (text: string) => askOf(s, text, listName(s));
   return [
-    plural ? `What are the best ${bare}?` : `What is the best ${bare}?`,
-    `How do you choose ${bare}?`,
-    `How much ${plural ? "do" : "does"} ${bare} cost?`,
-    `How do the top ${bare} compare?`,
-    `Best ${bare}: which one is best for beginners?`,
-    `What are common mistakes when choosing ${bare}?`,
-    `How long does it take to get started with ${bare}?`,
+    { pattern: "what", question: `What ${s.plural ? "are" : "is"} the best ${lead(s.bare, 70)}?` },
+    { pattern: "how", question: ask("how do you choose?") },
+    { pattern: "cost", question: ask(`what ${s.plural ? "do they" : "does it"} cost?`) },
+    { pattern: "vs", question: ask("how do the top picks compare?") },
+    { pattern: "best_for", question: ask("which one suits a beginner?") },
+    { pattern: "mistakes", question: ask("what do people get wrong when choosing?") },
   ];
 }
 
@@ -500,20 +741,35 @@ function alternativeQuestions(current: string): string[] {
  * the sentence does not give English. One entry per pattern, in pattern order.
  */
 const STATEMENT_ASKS: Partial<Record<Format, string[]>> = {
-  news: ["what changed?", "how does it work now?", "what does it cost?", "how does it compare with before?", "who does it affect?", "what could go wrong?", "when does it take effect?"],
+  news: ["what changed?", "how do things work now?", "what does it cost?", "what is different from before?", "who is affected?", "what could go wrong?", "when does the change take effect?"],
   case_study: ["what was the problem?", "how was it done?", "what did it cost?", "what else was tried?", "who would this work for?", "what went wrong?", "how long did it take?"],
   opinion: ["what is the claim?", "how can you check it?", "what does it cost to get this wrong?", "what is the alternative?", "who does this apply to?", "what do people get wrong?", "how long does it take to change course?"],
 };
+/** The first side opens with a capital and no other side does, so it may be a name or only the first word typed. Sentences are then built around it, not through it. */
+const unsureOfName = (sides: string[]) => /^[A-Z][a-z]/.test(sides[0]) && sides.slice(1).every((side) => !/^[A-Z]/.test(side));
+
 function sideQuestions(sides: string[]): string[] {
   const all = joinList(sides, "and");
+  const versus = sides.join(" vs ");
   const [a, b] = sides;
   const two = sides.length === 2;
+  if (unsureOfName(sides)) {
+    return [
+      `${versus}: what is the difference?`,
+      `${versus}: how do they differ in practice?`,
+      `${versus}: which costs ${two ? "less" : "least"}?`,
+      `${versus}: which is ${two ? "better" : "best"}?`,
+      `${versus}: who should pick which?`,
+      `${versus}: what do people get wrong when choosing?`,
+      `${versus}: how long does it take to switch?`,
+    ];
+  }
   return [
     `What is the difference between ${all}?`,
-    `How do ${all} work differently?`,
+    `How do ${all} differ in practice?`,
     two ? `Which costs less, ${a} or ${b}?` : `Which costs least: ${joinList(sides, "or")}?`,
-    `${sides.join(" vs ")}: which is ${two ? "better" : "best"}?`,
-    two ? `Who is ${a} best for, and who is ${b} best for?` : `Who is each of ${all} best for?`,
+    `${versus}: which is ${two ? "better" : "best"}?`,
+    two ? `Who should pick ${a}, and who should pick ${b}?` : `${versus}: who should pick which?`,
     `What are common mistakes when choosing between ${all}?`,
     two ? `How long does it take to switch from ${a} to ${b}?` : `How long does it take to switch between ${all}?`,
   ];
@@ -531,17 +787,25 @@ function taskQuestions(task: string): string[] {
   ];
 }
 
-function thingQuestions(thing: string, plural: boolean): string[] {
-  const is = plural ? "are" : "is";
+/** Questions about a process, a mechanism or a term. Nobody asks what inflation costs or who it is best for. */
+function nounQuestions(thing: string, plural: boolean): PlanPostOutput["questions"]["items"] {
+  return [
+    { pattern: "what", question: `What ${plural ? "are" : "is"} ${thing}?` },
+    { pattern: "how", question: `How ${plural ? "do" : "does"} ${thing} work?` },
+    { pattern: "best_for", question: `Who needs to know about ${thing}?` },
+    { pattern: "mistakes", question: `What do people get wrong about ${thing}?` },
+  ];
+}
+
+/** Questions about something a reader could buy or try. */
+function productQuestions(thing: string, plural: boolean): PlanPostOutput["questions"]["items"] {
   const does = plural ? "do" : "does";
   return [
-    `What ${is} ${thing}?`,
-    `How ${does} ${thing} work?`,
-    `How much ${does} ${thing} cost?`,
-    `How ${does} ${thing} compare with the alternatives?`,
-    `Who ${is} ${thing} best for?`,
-    `What are common mistakes with ${thing}?`,
-    `How long does it take to get started with ${thing}?`,
+    { pattern: "what", question: `What ${plural ? "are" : "is"} ${thing} like to use?` },
+    { pattern: "cost", question: `How much ${does} ${thing} cost?` },
+    { pattern: "vs", question: `How ${does} ${thing} compare with the alternatives?` },
+    { pattern: "best_for", question: `Who ${plural ? "are" : "is"} ${thing} best for?` },
+    { pattern: "mistakes", question: `What are the downsides of ${thing}?` },
   ];
 }
 
@@ -556,24 +820,28 @@ const OWN_RUN = "The command, setting or screenshot from a run you did yourself.
 const SAME_MEASURE = "The same measure for every option: a number with a source, or a test you ran on each.";
 
 function outlineRows(format: Format, s: Subject): Row[] {
-  const T = shorten(s.thing, 60);
-  const B = shorten(s.bare, 60);
-  const V = shorten(s.task, 60);
+  const T = lead(s.thing, 60);
+  const B = lead(s.bare, 60);
+  const V = lead(s.task, 60);
+  const off = (rest: string) => setOff(s, rest, lead(s.topic, 60));
+  /** The topic quoted whole, for headings that cannot build it into a sentence. */
+  const X = cap(lead(s.topic, 60));
   const is = s.plural ? "are" : "is";
   const does = s.plural ? "do" : "does";
   switch (format) {
     case "how_to":
       return [
-        [`What you need before you ${V}`, "h2", "List every tool, version, account and permission, so nobody gets stuck halfway.", `What do I need before I ${V}?`, "The exact versions and settings you used, each linked to its official page.", 2],
-        [`How to ${V}, step by step`, "h2", "Say in one or two sentences how many steps there are and what the reader has at the end.", `How do I ${V}?`, "A step count that matches the H3s under this heading.", 1],
+        [V ? `What you need before you ${V}` : "What you need before you start", "h2", "List every tool, version, account and permission, so nobody gets stuck halfway.", V ? `What do I need before I ${V}?` : "What do I need before I start?", "The exact versions and settings you used, each linked to its official page.", 2],
+        [V ? `How to ${V}, step by step` : `${X}${off("step by step")}`, "h2", "Say in one or two sentences how many steps there are and what the reader has at the end.", V ? `How do I ${V}?` : "How do I do this?", "A step count that matches the H3s under this heading.", 1],
         ["Step 1: [the first action, verb first]", "h3", "One action per step: what to do, then what the reader should see.", "What do I do first?", OWN_RUN, 3],
         ["Step 2: [the next action, verb first]", "h3", "Same shape as step 1. Add an H3 for every further step.", "What do I do next?", OWN_RUN, 3],
         ["Step 3: [the last action, verb first]", "h3", "End on the action that finishes the task. Split any step that holds two actions.", "What is the last thing to do?", OWN_RUN, 3],
         ["How to check it worked", "h2", "Give one check and its expected result, so the reader knows they are done.", "How do I know it worked?", "The exact output, screen or number a working result shows.", 2],
-        [`Common errors when you ${V}`, "h2", "Name the errors people hit, with the cause and the fix for each.", "Why is it not working?", "Each error message word for word, with the fix you confirmed.", 3],
+        [V ? `Common errors when you ${V}` : "Common errors and fixes", "h2", "Name the errors people hit, with the cause and the fix for each.", "Why is it not working?", "Each error message word for word, with the fix you confirmed.", 3],
       ];
     case "list": {
-      if (s.advice) return adviceRows(s);
+      if (!picksBetween(s)) return adviceRows(s);
+      const name = cap(lead(listName(s), 60));
       const shown = s.count && s.count <= 10 ? s.count : 3;
       const items: Row[] = Array.from({ length: shown }, (_, i) => [
         `${i + 1}. [Item name]: [who it is best for]`,
@@ -588,8 +856,8 @@ function outlineRows(format: Format, s: Subject): Row[] {
         3,
       ]);
       return [
-        [`${cap(B)}: how this list was chosen`, "h2", "State the criteria before the list, so readers can judge the picks.", "How were these picked?", "The criteria as a short list, and how you checked each item against them: used it, measured it or read its docs.", 2],
-        [`${cap(B)} at a glance`, "h2", "One table: a row per item and the same columns for all, so readers can scan before they read.", "Which ones are on the list?", "A table built from each item's own page, with the date you checked.", 2],
+        [`${name}: how this list was chosen`, "h2", "State the criteria before the list, so readers can judge the picks.", "How were these picked?", "The criteria as a short list, and how you checked each item against them: used it, measured it or read its docs.", 2],
+        [`${name} at a glance`, "h2", "One table: a row per item and the same columns for all, so readers can scan before they read.", "Which ones are on the list?", "A table built from each item's own page, with the date you checked.", 2],
         ...items,
         ["How to choose from this list", "h2", "Turn the criteria into a decision: if you need this, pick that.", "Which one should I pick?", "A worked example: one real situation and the pick that fits it.", 2],
       ];
@@ -600,19 +868,20 @@ function outlineRows(format: Format, s: Subject): Row[] {
       const all = joinList(sides, "and");
       const either = joinList(sides, "or");
       return [
-        [s.sides ? `${versus} at a glance` : `${cap(B)} at a glance`, "h2", "One table with the same rows for every option, so a reader in a hurry can stop here.", `What is the difference between ${all}?`, "A table filled in from each option's own docs or pricing page, with links and the date checked.", 2],
-        [s.sides ? `How ${all} compare` : "How the options compare", "h2", "Name the criteria you compare on and why they matter to this reader.", `What should I compare ${all} on?`, "One sentence per criterion on why it matters, from your own use or a named source.", 1],
+        [s.sides ? `${cap(versus)} at a glance` : `${X}${off("the options at a glance")}`, "h2", "One table with the same rows for every option, so a reader in a hurry can stop here.", unsureOfName(sides) ? "What is the difference?" : `What is the difference between ${all}?`, "A table filled in from each option's own docs or pricing page, with links and the date checked.", 2],
+        [s.sides && !unsureOfName(sides) ? `How ${all} compare` : "How the options compare", "h2", "Name the criteria you compare on and why they matter to this reader.", unsureOfName(sides) ? "What should I compare them on?" : `What should I compare ${all} on?`, "One sentence per criterion on why it matters, from your own use or a named source.", 1],
         [`[First criterion]: ${versus}`, "h3", "Same shape for every criterion: what each option does, then which is ahead and by how much.", "Which is better on this point?", SAME_MEASURE, 3],
         [`[Second criterion]: ${versus}`, "h3", "Same shape as the first. Add an H3 for every further criterion.", "Which is better on this point?", SAME_MEASURE, 3],
         [`[Third criterion]: ${versus}`, "h3", "Include at least one criterion where the option you prefer loses.", "Which is better on this point?", SAME_MEASURE, 3],
-        ...sides.map((side): Row => [`Who should pick ${side}`, "h2", "Describe the reader this option fits, in terms of their situation.", `Is ${side} right for me?`, "A real case of someone it fits.", 2]),
-        [`Verdict: ${either}?`, "h2", "Give one recommendation per kind of reader, and say what would change your mind.", `Should I pick ${either}?`, "The deciding fact for each recommendation, already shown above.", 2],
+        ...sides.map((side): Row => [unsureOfName(sides) ? `${cap(side)}: who should pick it` : `Who should pick ${side}`, "h2", "Describe the reader this option fits, in terms of their situation.", unsureOfName(sides) ? `${cap(side)}: should I pick it?` : `Should I pick ${side}?`, "A real case of someone it fits.", 2]),
+        [`Verdict: ${either}?`, "h2", "Give one recommendation per kind of reader, and say what would change your mind.", unsureOfName(sides) ? "Which one should I pick?" : `Should I pick ${either}?`, "The deciding fact for each recommendation, already shown above.", 2],
       ];
     }
     case "explainer":
+      if (!s.clause && !s.fluent) return plainRows(s, `${X}${off("the short version")}`);
       return s.clause
         ? [
-            [`${cap(T)}${s.question ? "? The short version" : ": the short version"}`, "h2", "Expand the opening answer into the two or three causes or parts that matter.", s.question ? `${cap(T)}?` : "What is the short answer?", "One sentence of proof per cause: a source or your own observation.", 2],
+            [`${X}${off("the short version")}`, "h2", "Expand the opening answer into the two or three causes or parts that matter.", s.question ? `${cap(T)}?` : "What is the short answer?", "One sentence of proof per cause: a source or your own observation.", 2],
             s.amount
               ? ["What the answer depends on", "h2", "Name the two or three factors that move the answer, biggest first, and say by how much each one moves it.", "Why does the answer vary?", "A range for each factor from a primary source, or your own records.", 3]
               : ["What is going on, step by step", "h2", "Walk through the mechanism in order, one idea per paragraph.", "How does it work?", "A diagram or numbered sequence, checked against a primary source.", 3],
@@ -623,13 +892,13 @@ function outlineRows(format: Format, s: Subject): Row[] {
         : [
             [`What ${T} ${is}`, "h2", "Define it in one sentence a newcomer could repeat, then say what it is not.", `What ${is} ${T}?`, "The definition from the primary source (the standard, the docs or the paper), linked.", 2],
             [`How ${T} ${s.plural ? "work" : "works"}`, "h2", "Walk through the mechanism in order, one idea per paragraph.", `How ${does} ${T} work?`, "A diagram or numbered sequence you made, checked against the primary source.", 3],
-            [`An example of ${T}`, "h2", "Show one real case from start to finish.", `What ${does} ${T} look like in practice?`, "A worked example with real inputs and outputs, ideally your own.", 3],
-            [`When to use ${T}, and when not to`, "h2", "Give the conditions where it fits and the ones where it fails.", `When should I use ${T}?`, "One case where it helped and one where it did not, with what you measured or a named source.", 2],
+            [`${cap(T)} in practice`, "h2", "Show one real case from start to finish.", `What ${does} ${T} look like in practice?`, "A worked example with real inputs and outputs, ideally your own.", 3],
+            [`When ${T} ${s.plural ? "matter, and when they do not" : "matters, and when it does not"}`, "h2", "Give the conditions where it counts and the ones where a reader can ignore it.", `When ${does} ${T} matter?`, "One case where it helped and one where it did not, with what you measured or a named source.", 2],
             [`Common misunderstandings about ${T}`, "h2", "Correct the mistakes readers arrive with.", `What do people get wrong about ${T}?`, "For each one, the source that settles it.", 2],
           ];
     case "case_study":
       return [
-        [`${cap(lead(s.topic, 40))}: the starting point`, "h2", "Describe the situation and the problem, with the baseline numbers.", "What was the problem?", "Baseline numbers with dates and how each was measured.", 2],
+        [`${cap(lead(s.topic, 40))}${setOff(s, "the starting point", lead(s.topic, 40))}`, "h2", "Describe the situation and the problem, with the baseline numbers.", "What was the problem?", "Baseline numbers with dates and how each was measured.", 2],
         ["What we changed", "h2", "List what you did in order, including the parts that were hard.", "What did you do?", "Specifics a reader could copy: settings, steps and time spent.", 3],
         ["Results: the numbers before and after", "h2", "Put before and after side by side: same measure, same method.", "Did it work?", "A table of before and after numbers with dates. Say what else changed in that period.", 3],
         ["What did not work", "h2", "Name what you tried that failed, so the reader does not repeat it.", "What went wrong?", "One failed attempt and what it cost.", 2],
@@ -639,20 +908,30 @@ function outlineRows(format: Format, s: Subject): Row[] {
       return [
         ["What changed and when", "h2", "State the change, the date and who made it, in that order.", "What happened?", "The primary announcement, linked, with its date.", 2],
         ["Who this affects", "h2", "Say who needs to care and who can skip the rest.", "Does this affect me?", "The scope stated in the primary source: versions, plans or regions.", 2],
-        [`${cap(lead(eventOf(s.topic), 46))}: the details`, "h2", "Give the specifics in order of importance.", "What exactly is different?", "Quotes or figures from the primary source, each attributed.", 3],
+        [`${cap(lead(eventOf(s.topic), 46))}${setOff(s, "the details", lead(eventOf(s.topic), 46))}`, "h2", "Give the specifics in order of importance.", "What exactly is different?", "Quotes or figures from the primary source, each attributed.", 3],
         ["How we got here", "h2", "Give only the background a newcomer needs.", "Why did this happen?", "Earlier announcements or coverage, linked with dates.", 2],
         ["What to do now", "h2", "Tell each kind of reader their next step and any deadline.", "What should I do?", "Dates and steps taken from the primary source.", 2],
       ];
     case "opinion":
       return [
-        ["The common view", "h2", "State the view you disagree with fairly, the way its best defender would.", "What do most people believe?", "A named source that holds the common view, quoted and linked.", 2],
-        [`My claim: ${lead(s.topic.replace(/^why\s+/i, ""), 50)}`, "h2", "State your position in one sentence, then what it rests on.", "What do you think instead?", "The observation or number that changed your mind, with its source.", 2],
+        [s.statement && !s.topic.includes(":") ? "The common view" : `${X}${off("the common view")}`, "h2", "State the view you disagree with fairly, the way its best defender would.", "What do most people believe?", "A named source that holds the common view, quoted and linked.", 2],
+        [!s.statement || s.topic.includes(":") ? "My claim, in one sentence" : `My claim: ${lead(s.topic.replace(/^why\s+/i, ""), 50)}`, "h2", "State your position in one sentence, then what it rests on.", "What do you think instead?", "The observation or number that changed your mind, with its source.", 2],
         ["Where the common view fails", "h2", "Show the failure with cases, not adjectives.", "Why is the common view wrong?", "Data or first-hand cases, each with a source or how you measured it.", 3],
         ["What to do instead", "h2", "Give the alternative in enough detail to try.", "What should I do instead?", "Proof it works: your own result or a named case.", 3],
         ["The strongest objection, and my answer", "h2", "Raise the best counter-argument yourself and answer it honestly.", "What is the best argument against this?", "The objection in its defender's words, linked.", 2],
         ["How to test this yourself", "h2", "Invite the reader to check the claim, and say what would prove you wrong.", "How can I check this?", "A test a reader could run, and the result that would count against you.", 1],
       ];
     case "glossary":
+      if (GLOSSARY_OF.test(s.topic)) return plainRows(s, `${X}${off("the short version")}`);
+      if (!s.fluent) {
+        return [
+          [`${X}${off("how it works")}`, "h2", "Explain the mechanism in a few sentences.", "How does it work?", "The primary source for the term, linked.", 3],
+          ["An example in use", "h2", "Show the term used in one real case.", "What is an example?", "A worked example with real values.", 3],
+          ["How it differs from similar terms", "h2", "Separate it from the terms people confuse it with.", "What is the difference between this and similar terms?", "A two-column table: this term against each near one.", 2],
+          ["Why it matters", "h2", "Say when a reader will meet this term and what it changes for them.", "Why does it matter?", "One concrete consequence, with a source or your own case.", 2],
+          ["Related terms and further reading", "h2", "Recap the definition in one line and point to the next terms to learn.", "What should I read next?", "Links to the primary source and to your own page for each related term.", 1],
+        ];
+      }
       return [
         [`How ${T} ${s.plural ? "work" : "works"}`, "h2", "Explain the mechanism in a few sentences.", `How ${does} ${T} work?`, "The primary source for the term, linked.", 3],
         [`An example of ${T}`, "h2", "Show the term used in one real case.", `What is an example of ${T}?`, "A worked example with real values.", 3],
@@ -660,26 +939,50 @@ function outlineRows(format: Format, s: Subject): Row[] {
         [`Why ${T} ${s.plural ? "matter" : "matters"}`, "h2", "Say when a reader will meet this term and what it changes for them.", `Why ${does} ${T} matter?`, "One concrete consequence, with a source or your own case.", 2],
         ["Related terms and further reading", "h2", "Recap the definition in one line and point to the next terms to learn.", "What should I read next?", "Links to the primary source and to your own page for each related term.", 1],
       ];
-    case "review":
+    case "review": {
+      // The name goes into the sentence only when it is known to fit there: "Where air fryer falls short" is not English.
+      const name = s.product ? T : "";
+      const it = name || "it";
       return [
-        [`Verdict: who ${B} is for`, "h2", "Give the verdict first: who should use it, who should not, and why.", `Is ${B} worth it?`, "The one result from your testing that decides it.", 2],
-        [`How I tested ${B}`, "h2", "Say what you did with it, for how long and on what setup, and who paid for it.", "Can I trust this review?", "Dates, versions, the tasks you ran and any tie to the maker.", 2],
-        [`What ${B} does well`, "h2", "Name the strengths you saw yourself, most important first.", `What is good about ${B}?`, "A measurement, screenshot or example for each strength.", 3],
-        [`Where ${B} falls short`, "h2", "Name the limits and who they will bother.", `What are the problems with ${B}?`, "The exact case where it failed, with what you expected.", 3],
-        [`${cap(B)} price and alternatives`, "h2", "Give the current price and the closest options at a similar price.", `How much does ${B} cost, and what else is there?`, "The price from the official page with the date checked, and a link for each alternative.", 2],
-        [`Should you use ${B}?`, "h2", "Close with a recommendation per kind of reader.", `Should I use ${B}?`, "The deciding fact for each recommendation, already shown above.", 1],
+        [name ? `Verdict: who should try ${name}` : `${cap(lead(s.bare, 60))}${setOff(s, "the verdict", s.bare)}`, "h2", "Give the verdict first: who should use it, who should not, and why.", name ? `${cap(is)} ${name} worth it?` : "Is it worth it?", "The one result from your testing that decides it.", 2],
+        [`How I tested ${it}`, "h2", "Say what you did with it, for how long and on what setup, and who paid for it.", "Can I trust this review?", "Dates, versions, the tasks you ran and any tie to the maker.", 2],
+        [name ? `What ${name} ${does} well` : "What it does well", "h2", "Name the strengths you saw yourself, most important first.", `What is good about ${it}?`, "A measurement, screenshot or example for each strength.", 3],
+        [name ? `Where ${name} ${s.plural ? "fall" : "falls"} short` : "Where it falls short", "h2", "Name the limits and who they will bother.", `What are the problems with ${it}?`, "The exact case where it failed, with what you expected.", 3],
+        ["Price and alternatives", "h2", "Give the current price and the closest options at a similar price.", name ? `How much ${does} ${name} cost, and what else is there?` : "How much does it cost, and what else is there?", "The price from the official page with the date checked, and a link for each alternative.", 2],
+        [`Should you try ${it}?`, "h2", "Close with a recommendation per kind of reader.", `Should I try ${it}?`, "The deciding fact for each recommendation, already shown above.", 1],
       ];
+    }
   }
 }
 
-/** A list of tips, mistakes or examples: nothing to pick between, so no prices, no best for and no comparison table. */
+/** Sections for a subject that cannot be named inside a sentence: the topic once, whole, then headings that stand on their own. */
+function plainRows(s: Subject, first: string): Row[] {
+  if (s.problem) {
+    return [
+      [first, "h2", "Name the most common cause and its fix in the first two sentences.", "What is the short answer?", "The case you saw yourself, or a source that tested the fix.", 2],
+      ["What usually causes it", "h2", "List the causes, most common first, one short paragraph each.", "Why does this happen?", "A primary source or your own observation for each cause.", 3],
+      ["How to find the cause in your case", "h2", "Give one quick check per cause, in the order to try them.", "Which cause is mine?", "What each check shows when it is and is not the cause.", 3],
+      ["How to fix it", "h2", "One fix per cause: what to do, then what the reader should see.", "How do I fix it?", "The fix you confirmed, with a photo, output or measurement.", 3],
+      ["How to stop it coming back", "h2", "Say what to change so the reader does not need this page twice.", "How do I prevent it?", "What you changed and how long it has held.", 1],
+    ];
+  }
+  return [
+    [first, "h2", "Expand the opening answer into the two or three points that matter.", "What is the short answer?", "One sentence of proof per point: a source or your own observation.", 2],
+    ["The main points, in order", "h2", "Take them one at a time, most important first, one idea per paragraph.", "What do I need to know?", "A primary source or a first-hand detail for each point.", 3],
+    ["A worked example: [name the real case]", "h2", "Show one real case from start to finish.", "What does it look like in practice?", "Real details from the case, ideally your own.", 3],
+    ["What to do with this", "h2", "Turn the subject into actions the reader can take.", "What should I do now that I know this?", "The steps you took, or a source that tested them.", 2],
+    ["What people get wrong about this", "h2", "Correct the mistakes readers arrive with.", "What do people get wrong about this?", "For each one, the source that settles it.", 2],
+  ];
+}
+
+/** A list of tips, mistakes or examples, or one named by a sentence: nothing to pick between, so no prices, no best for and no comparison table. */
 function adviceRows(s: Subject): Row[] {
   const shown = s.count && s.count <= 10 ? s.count : 3;
   return [
-    [`${cap(lead(s.bare, 48))} at a glance`, "h2", "One line per item, in order of how much it matters, each linked to its section.", "What is on the list?", "The same number of items here as sections below.", 1],
+    [`${cap(lead(s.advice ? s.bare : s.topic, 48))}${setOff(s, "the list at a glance", lead(s.advice ? s.bare : s.topic, 48))}`, "h2", "One line per item, in order of how much it matters, each linked to its section.", "What is on the list?", "The same number of items here as sections below.", 1],
     ["How this list was chosen", "h2", "Say where the items come from and what you left out, in two or three sentences.", "Why these ones?", "Your own work, the cases you looked at or the sources you read, named.", 1],
     ...Array.from({ length: shown }, (_, i): Row => [
-      `${i + 1}. [The ${s.advice} in a few words]`,
+      s.advice ? `${i + 1}. [The ${s.advice} in a few words]` : `${i + 1}. [Item name]: [why it is here]`,
       "h2",
       i === 0
         ? "One numbered H2 per item, each with the same parts in the same order: what it is, why it matters, one real example, what to do."
@@ -734,9 +1037,12 @@ interface FormatGuide {
   done: string[];
 }
 
+/** The topic in quotation marks, for a sentence that cannot take it as it stands. */
+const quotable = (s: Subject) => `"${cap(lead(s.topic, 120)).replace(/"/g, "'")}${s.question ? "?" : ""}"`;
+
 const GUIDES: Record<Format, FormatGuide> = {
   how_to: {
-    wants: (s) => `To ${s.task} themselves, without reading background first.`,
+    wants: (s) => (s.task ? `To ${s.task} themselves, without reading background first.` : `To do this themselves, without reading background first: ${quotable(s)}.`),
     stops: "They followed the steps and the check at the end passed.",
     opening: () => ["What the reader will have at the end", "The number of steps, and the time it takes only if you measured it", "The one requirement that stops most people"],
     research: ["Run the steps yourself", "Do the task from a clean start and record every command, setting and result as you go. Note the versions you used."],
@@ -745,7 +1051,7 @@ const GUIDES: Record<Format, FormatGuide> = {
     done: ["Every step is one action, starts with a verb and says what the reader should see", "A reader can check the result without asking you"],
   },
   list: {
-    wants: (s) => `A short list of ${s.bare} they can trust, and the reason each one is on it.`,
+    wants: (s) => (picksBetween(s) && s.plural ? `A short list of ${s.bare} they can trust, and the reason each one is on it.` : `A list they can trust, with the reason each item is on it: ${quotable(s)}.`),
     stops: "They have picked one or two to try and know why.",
     opening: (s) => [s.advice ? `The ${s.advice} that matters most, and why` : "Your top pick and who it is for", "How many items are on the list and the main criterion you used"],
     research: ["Set the criteria before you pick", "Write the selection criteria first, then check every candidate against them. Record why each one stays or goes."],
@@ -754,7 +1060,7 @@ const GUIDES: Record<Format, FormatGuide> = {
     done: ["Every item has the same parts in the same order", "The number in the title matches the number of items"],
   },
   comparison: {
-    wants: (s) => (s.sides ? `To choose between ${joinList(s.sides, "and")} for their own case.` : replacedBy(s) ? `To replace ${replacedBy(s)} with something that fits their own case.` : `To choose between ${s.bare}.`),
+    wants: (s) => (s.sides && !unsureOfName(s.sides) ? `To choose between ${joinList(s.sides, "and")} for their own case.` : replacedBy(s) ? `To replace ${replacedBy(s)} with something that fits their own case.` : `To compare the options and pick one: ${quotable(s)}.`),
     stops: "They know which one fits their case and what they give up.",
     opening: () => ["Which side fits which kind of reader, in one sentence each", "The single biggest difference"],
     research: ["Use both sides for the same task", "Do one real task with each option and record the same measures for both. Take prices and limits from each official page, with the date."],
@@ -766,7 +1072,11 @@ const GUIDES: Record<Format, FormatGuide> = {
     wants: (s) =>
       s.question
         ? `A direct answer to "${cap(s.thing).replace(/"/g, "'")}?" that they can act on, with the reason behind it.`
-        : `To understand ${s.clause && ASPECT_LEAD.test(s.thing) ? "the " : ""}${s.thing} well enough to explain it to someone else.`,
+        : s.problem
+          ? `The cause and a fix they can try today: ${quotable(s)}.`
+          : s.clause || s.fluent
+            ? `To understand ${s.clause && ASPECT_LEAD.test(s.thing) ? "the " : ""}${s.thing}${s.clause ? "," : ""} well enough to explain it to someone else.`
+            : `To get the point quickly and know what to do with it: ${quotable(s)}.`,
     stops: "They can give the answer in their own words and say when it applies.",
     opening: () => ["A one-sentence definition or answer", "Why it matters to this reader"],
     research: ["Find the original definition", "Read the primary source for the subject (the standard, the docs or the paper) and build one worked example from it."],
@@ -802,16 +1112,16 @@ const GUIDES: Record<Format, FormatGuide> = {
     done: ["The claim is one sentence a reader could disagree with", "The strongest objection is stated fairly and answered"],
   },
   glossary: {
-    wants: (s) => `A definition of ${s.thing} they can use straight away.`,
+    wants: (s) => `A definition they can use straight away: ${s.fluent ? s.thing : quotable(s)}.`,
     stops: "They can use the term correctly in a sentence.",
-    opening: (s) => [`A definition that starts with the term: "${cap(shorten(s.thing, 40))} ${s.plural ? "are" : "is"} ..."`, "What kind of thing it is and what it is for"],
+    opening: (s) => [s.fluent ? `A definition that starts with the term: "${cap(lead(s.thing, 40))} ${s.plural ? "are" : "is"} ..."` : "A definition that starts with the term itself", "What kind of thing it is and what it is for"],
     research: ["Find the original definition", "Locate where the term is defined (the standard, the docs or the paper) and note how its meaning differs from the terms near it."],
     firstHand: ["A case where you saw the term misused, and what it led to", "The example you use when you explain it to a colleague"],
     images: ["One diagram or annotated example of the term", "No decorative stock image"],
     done: ["The first sentence defines the term and starts with it", "Each follow-up heading is a question a reader would ask"],
   },
   review: {
-    wants: (s) => `To know whether ${s.bare} is worth their money or time.`,
+    wants: (s) => (s.product ? `To know whether ${s.thing} ${s.plural ? "are" : "is"} worth their money or time.` : `To know whether it is worth their money or time: ${quotable(s)}.`),
     stops: "They know if it fits them, what it costs and what the main drawback is.",
     opening: () => ["The verdict: who should use it and who should not", "The one fact from your testing that decides it"],
     research: ["Test it on real work", "Use it for the job it is sold for. Record what you tested, for how long, on what setup, and who paid for it."],
@@ -872,20 +1182,20 @@ export function planPost(raw: PlanPostInput): PlanPostOutput {
   const { format, why } = pickFormat(input);
   const subject = readSubject(input, format);
   const guide = GUIDES[format];
-  const query = (tidy(input.primary_query ?? "") || lead(subject.topic.toLowerCase(), 120)).replace(/"/g, "'");
+  const query = (tidy(input.primary_query ?? "") || lead(subject.asked.toLowerCase(), 120)).replace(/"/g, "'");
   const [audience, voice, site] = [input.audience, input.voice, input.site].map((value) => tidy(value ?? "").replace(/[.\s]+$/, ""));
   const length = input.length ?? (SHORT_FORMATS.has(format) ? "short" : "standard");
   const total = LENGTH_WORDS[length];
   const intro = INTRO_WORDS[length];
   const withQuestions = TAKES_QUESTIONS.has(format) && (input.goal === "answer" || input.goal === "rank");
-  // A clause ("is Rust worth learning") cannot follow "about", so its question block gets a plain heading.
+  // Only a phrase that is known to be a noun can follow "about". Any other topic gets a plain heading.
   const questionsHeading = subject.sides
-    ? `Questions about ${joinList(subject.sides, "and")}`
+    ? unsureOfName(subject.sides) ? "Related questions" : `Questions about ${joinList(subject.sides, "and")}`
     : subject.task
       ? `Questions about how to ${lead(subject.task, 40)}`
-      : subject.clause
-        ? "Related questions"
-        : `Questions about ${lead(subject.bare, 50)}`;
+      : !subject.clause && subject.fluent
+        ? `Questions about ${lead(subject.thing, 50)}`
+        : "Related questions";
   const product = input.product ? tidy(input.product.name) : "";
 
   const rows: Row[] = [
@@ -912,7 +1222,7 @@ export function planPost(raw: PlanPostInput): PlanPostOutput {
     format,
     why_format: why,
     working_titles: titles,
-    slug: slugFor(input.primary_query ?? subject.topic),
+    slug: slugFor(input.primary_query ?? subject.asked),
     meta_description_rule: `One or two sentences, about 120 to 160 characters, that give the answer and say who the post is for. Use the words of "${query}" once and do not repeat the title. The range is a display guide, not a Google rule, and search engines may show other text from the page, so the opening paragraph must do the same job.`,
     search_intent: {
       reader_wants: `${guide.wants(subject)}${audience ? ` The reader: ${audience}.` : ""}`,
@@ -964,7 +1274,7 @@ export function planPost(raw: PlanPostInput): PlanPostOutput {
     done_when: [
       `The first ${ANSWER_MIN} to ${ANSWER_MAX} words answer "${query}" and make sense quoted alone`,
       `The title is ${TITLE_MAX} characters or fewer and says what the post delivers`,
-      "Every number, quote and factual claim has a link or a named source in the same or the next sentence",
+      "Every number, quote and factual claim has a link or a named source in the same or the next sentence. Your own prices need none",
       "Every H2 opens with a sentence that gives the point of its section",
       "No paragraph is over 150 words and no section runs past 300 words without a subheading",
       "The post has at least one thing only you could add: a test, a number you measured, a screenshot or a mistake you made",
@@ -1652,6 +1962,30 @@ const NAMED_SOURCE =
 const OWN_MEASURE =
   /\b(?:we|i|our|my)\b[^.!?]{0,60}\b(?:measured|tested|timed|counted|tracked|recorded|benchmarked|logged|ran|saw|found|cut|reduced|grew|dropped|spent|paid|saved|went from|took)\b|\bin (?:our|my) (?:tests?|testing|data|logs|case|experience|benchmarks?|own)\b|\b(?:our|my) (?:own )?(?:data|numbers|logs|analytics|records|tests?|benchmarks?|measurements?|bill|invoice)\b/i;
 
+/** Wording that puts a price or a fee on something the reader can buy. */
+const PRICE_WORD =
+  /\b(?:costs?|costing|priced?|prices?|pricing|fees?|charges?|charged|deposits?|discounts?|commission|tickets?|refunds?|plans?|sells? for|starts? (?:at|from)|starting (?:at|from)|free (?:over|above|under)|orders? (?:over|above|under)|each|apiece|pay|off|vat|tax)\b|\b(?:per|an?|every) (?:month|year|week|day|night|hour|person|seat|user|transaction|charge|order|item|loaf|bag|box|kg|kilo|lb|pound|litre|slice|class|session|visit)\b|\/ ?(?:mo|month|yr|year|week|day|night|hour|user|seat|kg|lb)\b/i;
+/** A bare price: "rye is $5", "for $5", "from $5". The money comes right after. */
+const PRICE_LEAD = /\b(?:is|are|for|from|at|only|just|now)\s$/i;
+/** Wording that makes the same figure a claim about the world, which does need a source. */
+const MARKET_CLAIM =
+  /\b(?:average|averages|typical|typically|median|usually|industry|industries|market|markets|companies|businesses|organi[sz]ations|firms|employers|consumers|people|americans|households?|families|homeowners|shoppers|patients|nationwide|worldwide|global|globally|economy|spend|spends|spending|spent|loss|losses|lose|loses|revenue|salary|salaries|wages?|income|debt|worth|valued|raised|funding|studies|study|survey|research|rose|risen|rises?|fell|fallen|falls?|grew|grown|jumped|dropped|climbed|soared|increased?|decreased?|inflation|breach(?:es)?|estimated?)\b/i;
+
+/** The writer's own price or fee, which has no outside source to link: "the loaf costs $4", "2.9% per transaction". */
+function isOwnPrice(sentence: Sentence, figure: string, index: number): boolean {
+  const text = sentence.text.slice(0, 600);
+  const money = /^[$\u20ac\u00a3]/.test(figure);
+  if ((!money && !figure.endsWith("%") && !/per ?cent$/i.test(figure)) || /\d\s?(?:k|m|bn|million|billion|thousand)$/i.test(figure) || MARKET_CLAIM.test(text)) return false;
+  // A share of people or things is a claim even when a price stands next to it.
+  if (!money) return /^\s?(?:off|discount|deposit|fee|commission|vat|tax|(?:[a-z]+ )?(?:fee|charge|discount|deposit|commission)|(?:\+|plus|and) [$\u20ac\u00a3]|(?:per|an?|every|each|on each) (?:transaction|sale|order|charge|booking|payment)|of (?:the|each|every|your) (?:price|total|order|sale|booking|bill|payment|transaction))\b/i.test(sentence.text.slice(index + figure.length, index + figure.length + 60)) || /^\s?\+ ?(?:[$\u20ac\u00a3]\d|\d{1,3} ?(?:cents?|p)\b)/.test(sentence.text.slice(index + figure.length, index + figure.length + 16)) || /\b(?:fee|deposit|commission|discount|vat)(?: (?:is|of|at))? $/i.test(sentence.text.slice(Math.max(0, index - 40), index));
+  // A price list: a short item that is a name and an amount.
+  const before = sentence.text.slice(Math.max(0, index - 80), index);
+  const listed = sentence.words <= 8 && (sentence.block.kind === "item" || /: ?$/.test(before));
+  // "A croissant is $3.50, a coffee $2": the second price leans on the first.
+  const second = /\b(?:is|are|for|from|at) [$\u20ac\u00a3]\d[\d.,]* ?(?:,|and) [a-z ]{2,40} $/i.test(before);
+  return listed || second || PRICE_WORD.test(text) || PRICE_LEAD.test(sentence.text.slice(Math.max(0, index - 12), index));
+}
+
 /** A reader can trace a figure in this sentence: a link, a citation mark, a named source or the writer's own measurement. Only the first 600 characters are read, which bounds the work on a runaway sentence. */
 function isSourced(sentence: Sentence): boolean {
   const text = sentence.text.slice(0, 600);
@@ -1753,7 +2087,7 @@ interface Facts {
   format: Format | null;
   specialist: boolean;
   /** Figures that read as claims, each with whether a source is near it. */
-  figures: { text: string; sentence: Sentence; sourced: boolean }[];
+  figures: { text: string; sentence: Sentence; sourced: boolean; ownPrice: boolean }[];
   readingEase: number;
   stats: GradePostOutput["stats"];
 }
@@ -1848,7 +2182,7 @@ function readFacts(input: Grade): Facts {
       for (const match of sentence.text.slice(0, 2000).matchAll(FIGURE)) {
         const at = sentence.at + match.index;
         // A figure inside code is a setting or an example value, not a claim.
-        if (!block.code.some(([start, end]) => at >= start && at < end)) figures.push({ text: match[0], sentence, sourced: near });
+        if (!block.code.some(([start, end]) => at >= start && at < end)) figures.push({ text: match[0], sentence, sourced: near, ownPrice: isOwnPrice(sentence, match[0].trim(), match.index) });
       }
     });
   }
@@ -2459,14 +2793,14 @@ const CREDIBILITY_RULES: Rule[] = [
     impact: 4,
     effort: 3,
     title: "Figures without a source nearby",
-    pass: "Every figure has a link, a named source or your own measurement nearby",
+    pass: "Every figure that needs a source has a link, a named source or your own measurement nearby. Prices and fees need none",
     fix: "For each figure, link the original source in the same sentence, say how you measured it, or cut it.",
     check: "Point at each figure in the draft and open its source. If you cannot, the figure goes.",
     skip: (f) => (f.figures.length ? null : { what: "The draft has no figures", why: "Sources are checked when the draft states percentages, money, multiples or large counts." }),
     test: (f) =>
       cite(
         f,
-        f.figures.filter((figure) => !figure.sourced).map((figure) => ({ block: figure.sentence.block, text: figure.sentence.text, match: figure.text })),
+        f.figures.filter((figure) => !figure.sourced && !figure.ownPrice).map((figure) => ({ block: figure.sentence.block, text: figure.sentence.text, match: figure.text })),
         `of ${f.figures.length} figures have no source nearby`,
       ),
   },
@@ -3047,8 +3381,9 @@ const TRIAD = /\b[a-z][a-z'-]{2,19}, [a-z][a-z'-]{2,19},? and [a-z][a-z'-]{2,19}
 const HEDGE_STACK =
   /\b(?:may|might|could|can) (?:potentially|possibly|perhaps|conceivably|arguably)\b|\b(?:perhaps|possibly|maybe) (?:may|might|could)\b|\b(?:seems?|appears?) to (?:suggest|indicate|imply)\b|\bit (?:could|might|may|can) be (?:argued|said)\b|\b(?:somewhat|fairly|relatively) (?:likely|possible)\b|\bgenerally (?:tends?|speaking)\b/gi;
 const INTENSIFIER = /\b(?:very|really|truly|incredibly|extremely|absolutely|totally|literally|highly|remarkably|deeply|undoubtedly|certainly)\b/gi;
+/** "Next-generation platform" sells something. "The next generation of bakers" is people, and next-generation sequencing is a method, so the words count only in front of a product. */
 const HYPE =
-  /\b(?:revolutionary|revolutioni[sz](?:e|es|ed|ing)|seamless(?:ly)?|game[- ]chang(?:er|ers|ing)|cutting[- ]edge|next[- ]gen(?:eration)?|world[- ]class|best[- ]in[- ]class|state[- ]of[- ]the[- ]art|groundbreaking|ground-breaking|award[- ]winning|trusted by|supercharge[sd]?|effortless(?:ly)?|mind-blowing|jaw-dropping|once[- ]in[- ]a[- ]lifetime|life[- ]changing|guaranteed results|skyrocket(?:s|ed|ing)?)\b/gi;
+  /\b(?:revolutionary|revolutioni[sz](?:e|es|ed|ing)|seamless(?:ly)?|game[- ]chang(?:er|ers|ing)|cutting[- ]edge|next-gen(?:eration)?(?= (?!(?:of|sequencing|is|are|will|and|or)\b)[a-z])|next gen(?:eration)?(?= (?:(?!of )[a-z-]{2,14} )?(?:platforms?|tools?|solutions?|software|technolog(?:y|ies)|tech|experiences?|apps?|ai|systems?|products?|services?|cloud|infrastructure|analytics|security|devices?|engines?|features?|hardware)\b)|world[- ]class|best[- ]in[- ]class|state[- ]of[- ]the[- ]art|groundbreaking|ground-breaking|award[- ]winning|trusted by|supercharge[sd]?|effortless(?:ly)?|mind-blowing|jaw-dropping|once[- ]in[- ]a[- ]lifetime|life[- ]changing|guaranteed results|skyrocket(?:s|ed|ing)?)\b/gi;
 /** The words the research lists as overused in AI drafts, less the ones the hype and filler rules already cover. */
 const AI_WORD =
   /\b(?:additionally|align(?:s|ed)? with|boasts|bolster(?:s|ed|ing)?|crucial|deep dive|delv(?:e|es|ed|ing)|foster(?:s|ed|ing)?|garner(?:s|ed|ing)?|interplay|intricate|landscape|meticulous(?:ly)?|pivotal|robust|showcas(?:e|es|ed|ing)|tapestry|testament|underscor(?:e|es|ed|ing)|vibrant|leverag(?:e|es|ed|ing)|multifaceted|stands as|serves as|indelible mark|deeply rooted|valuable insights|resonate(?:s|d)? with|nestled|renowned|diverse array|commitment to|exemplif(?:y|ies|ied)|realm|harness(?:es|ed|ing)?|illuminate[sd]?|shed(?:s|ding)? light on|streamlin(?:e|es|ed|ing)|transformative|plethora|embark(?:s|ed|ing)?|ever-evolving|navigat(?:e|ing) the complexit(?:y|ies)|treasure trove|unlock(?:s|ed|ing)?|unleash(?:es|ed|ing)?|elevat(?:e|es|ed|ing)|empower(?:s|ed|ing)?|holistic|paramount|paving the way)\b/gi;
@@ -3056,8 +3391,31 @@ const FILLER =
   /\bit(?:'s|\u2019s| is) (?:also )?(?:important|worth|crucial|essential|vital) (?:to )?(?:note|noting|remember|remembering|mention|mentioning|understand|consider)\b|\bwhen it comes to\b|\bat the end of the day\b|\bneedless to say\b|\bplays? an? (?:\w{2,12} )?role\b|\bthat being said\b|\bthe fact of the matter\b|\bit goes without saying\b|\bin the realm of\b|\bas we all know\b|\ba wide (?:range|variety|array) of\b|\blook no further\b|\bfirst and foremost\b|\blast but not least\b/gi;
 const TAIL = /, (?:thereby |thus |ultimately |further )?(?:highlighting|underscoring|emphasi[sz]ing|ensuring|showcasing|reflecting|demonstrating|fostering|cementing|solidifying|reinforcing|contributing to|symboli[sz]ing|paving)\b/gi;
 const TRANSITION = /^(?:moreover|furthermore|additionally|in addition|consequently|notably|importantly|interestingly|indeed)\b/i;
+/**
+ * Words a person does not write in a post of their own. The finding is critical
+ * and caps the grade, so a phrase people also use ("I hope this helps some of
+ * you", "here is a blog post about it") is not in this list.
+ */
 const CHAT_RESIDUE =
-  /\bi hope this (?:helps|post helps|article helps|finds you)\b|\bas an ai(?: language)? (?:model|assistant)\b|\bas of my (?:last|latest) (?:knowledge|training|update)\b|\bmy knowledge cut-?off\b|\b(?:certainly|sure|of course|absolutely)! (?:here|below|i)\b|\bhere(?:'s|\u2019s| is) (?:a|an|the|your) (?:(?:revised|rewritten|polished|updated|improved|complete|full|[a-z]{2,12}-friendly) )?(?:(?:draft|version) of (?:the|your) (?:post|article|blog|text|draft)|blog post|article|draft)\b|\bwould you like me to\b|\blet me know if you(?:'d|\u2019d| would| want| need)\b|\b(?:ignore|disregard) (?:all |any )?(?:the )?(?:previous|prior|above|earlier) (?:instructions?|prompts?|rules)\b|\bi (?:cannot|can(?:'|\u2019)t) (?:browse|access) the internet\b/gi;
+  /\bas an ai language model\b|\bas an ai (?:model|assistant), i\b|\bas of my (?:last|latest) (?:knowledge|training)\b|\bas of my (?:last|latest) update in (?:[a-z]{3,9} )?20\d\d\b|\bmy knowledge cut-?off\b|\b(?:certainly|sure|of course|absolutely)! (?:(?:here(?:'s|\u2019s| is| are)|below (?:is|are))\b|i(?:'d|\u2019d| would) be (?:happy|glad)\b|i can (?:help|write|do that)\b)|\bhere(?:'s|\u2019s| is) (?:(?:a|an|the|your) (?:revised|rewritten|polished|improved|[a-z]{2,12}-friendly) (?:(?:draft|version)(?: of (?:the|your) (?:post|article|blog|text|draft))?|blog post|article|post)|(?:a|an|the|your) (?:(?:updated|complete|full) )?(?:draft|version) of your (?:post|article|blog|text|draft)|your (?:(?:updated|complete|full) )?(?:blog post|article|draft))\b(?! (?:i|we|that|from|by|on|at|which|of|for)\b)|\bwould you like me to (?:adjust|revise|change|expand|shorten|rewrite|tweak|edit|make|refine|add|write|draft|create|generate|continue|turn|include|help)\b|\b(?:ignore|disregard) (?:all |any )?(?:the )?(?:previous|prior|above|earlier) (?:instructions?|prompts?|rules)\b|\bi (?:cannot|can(?:'|\u2019)t) browse the (?:internet|web)\b(?! (?:at|on|from|in|without|while|when)\b)/gi;
+/** A chat's sign-off. It counts only in the last block and only as a whole sentence, because "I hope this helps you debug your oven" is a person talking. */
+const CHAT_SIGN_OFF = /^i hope this helps(?: you)?[.!]*$/i;
+/** An offer to change the text itself, which only the one who wrote it for someone else makes. */
+const CHAT_OFFER =
+  /\blet me know if you(?:'d|\u2019d| would)? (?:want|need|like)(?: (?:any|some|further|more|other))? (?:changes|edits|revisions|adjustments|tweaks)\b|\blet me know if you(?:'d|\u2019d| would)? (?:want|like|need) (?:me to (?:adjust|revise|change|expand|shorten|rewrite|tweak|edit|make|refine|add)|it (?:shorter|longer)|a (?:shorter|longer|different) (?:version|tone)(?! of (?!(?:the|this|your) (?:post|article|text|draft)\b)))\b/gi;
+/** The line a chat puts above what it wrote. Only on the first line, and only when it ends in a colon. */
+const CHAT_OPENER = /^here(?:'s|\u2019s| is) (?:a|an|the|your) (?:[a-z-]{2,14} ){0,3}(?:blog post|article|post|draft)\b[^.!?\n]{0,160}:$/i;
+
+function chatLeftovers(f: Facts): Found[] {
+  const found = [...scan(f, CHAT_RESIDUE), ...scan(f, CHAT_OFFER)];
+  const first = f.prose[0];
+  const last = f.prose[f.prose.length - 1];
+  if (first && !first.links.length && CHAT_OPENER.test(first.text.slice(0, 240).trim())) found.push({ block: first, text: first.text, match: first.text });
+  for (const sentence of last ? (f.sentencesIn.get(last) ?? []) : []) {
+    if (CHAT_SIGN_OFF.test(sentence.text.slice(0, 40).trim()) && sentence.text.length <= 40 && !isMention(f, last, sentence.at)) found.push({ block: last, text: sentence.text, match: sentence.text });
+  }
+  return found;
+}
 const PLACEHOLDER =
   /(?<![\w/])\[(?:your|insert|add|name|company|link|source|citation|image|product|topic|date|the (?:first|next|last|[a-z]+ in a few words)|who it is|item name|first|second|third)\b[^\]\n]{0,60}\](?![\w/(]|\.\w)|\blorem ipsum\b|\b(?:TBD|TKTK|FIXME)\b|\bTODO:|\b20\d\d-XX-XX\b|\{\{[^}\n]{1,60}\}\}/gi;
 const FAKE_SPECIFIC =
@@ -3287,7 +3645,7 @@ const VOICE_RULES: Rule[] = [
     title: "Text addressed to or from an AI chat is still in the draft",
     pass: "No text from an AI chat is left in the draft",
     fix: "Delete the sentence, then read the draft from the top once more for others like it.",
-    test: (f) => cite(f, scan(f, CHAT_RESIDUE), "leftovers from an AI chat"),
+    test: (f) => cite(f, chatLeftovers(f), "leftovers from an AI chat"),
   },
   {
     id: "placeholder-text",

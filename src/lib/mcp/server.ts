@@ -55,7 +55,7 @@ import { SaveSkillInput, deleteUserSkill, getAnySkill, listUserSkills, saveSkill
 import { readAccountSkillStats, readSkillStats, recordSkillOutcome } from "../agent/learning";
 import { withAccountLock } from "../agent/lock";
 import { WaitingOnUserInput } from "../agent/owner-actions";
-import { waitingOnUserTool } from "../agent/owner-sync";
+import { followUp, waitingOnUserTool } from "../agent/owner-sync";
 import { activeMissions, advanceMission } from "../agent/slash";
 import { AsksToolShape, asksOfRun, asksTool, readAsks, settleAsks, type Ask, type AsksToolInput } from "../agent/asks";
 import { GuideShape, capabilityMap, tactGuide, type GuideInput } from "../agent/guide";
@@ -995,6 +995,15 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
         await withAccountLock(context.userId, () => advanceMission(context.store, context.userId, args.mission, result.mission, result.status === "complete", context.now, asked));
       } catch (error) {
         console.warn("[tact] saved mission not updated", error);
+      }
+      if (result.status === "needs_user" || (jobNumber > 0 && result.waiting_on_user?.number === jobNumber)) {
+        try {
+          // The mission waits: the user hears it in this reply, and again in each later one until they act or say stop.
+          const follow = await withAccountLock(context.userId, () => followUp(context.store, context.userId, position?.project ?? "global", context.now ?? new Date(), run ? { run } : {}));
+          if (follow.remind) Object.assign(result, { remind: follow.remind });
+        } catch (error) {
+          console.warn("[tact] reminder not made", error);
+        }
       }
       // Learn from mistakes: a failed or blocked step with a reason becomes a lesson in this account's memory.
       // The same failure a second time is counted on that lesson, which makes it a known trap in every later start.

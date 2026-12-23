@@ -683,7 +683,7 @@ describe("reading the reply: done", () => {
       stop: [],
       stop_all: false,
       said: "I approved the email",
-      rest: "Thanks! Now build the landing page.",
+      mixed: true,
     });
     expect(ownerReply("I paid the invoice and added the DNS record", MANY)).toEqual({
       done: ["dns", "invoice"],

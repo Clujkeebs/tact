@@ -840,3 +840,206 @@ describe("grade_post under attack", () => {
     expect(() => GradePostOutput.parse(result)).not.toThrow();
   });
 });
+
+/* Review round: ordinary sentences and topics that the tools misread. */
+
+describe("plan_post on topics that are not plain noun phrases", () => {
+  const spoken = (topic: string, format?: (typeof POST_FORMATS)[number]) => {
+    const plan = planPost({ topic, format });
+    return [...plan.working_titles.map((row) => row.title), ...plan.questions.items.map((row) => row.question), ...plan.outline.flatMap((row) => [row.heading, row.answer]), plan.search_intent.reader_wants];
+  };
+  const heads = (topic: string, format?: (typeof POST_FORMATS)[number]) => planPost({ topic, format }).outline.map((row) => row.heading);
+
+  it.each(["7 mistakes first-time home buyers make", "5 signs your roof needs replacing", "4 reasons cats knock things over", "6 red flags a landlord is hiding something", "3 lessons every new manager learns", "9 habits good runners share", "5 steps I follow before every flight", "8 warning signs of burnout"])("treats %s as advice and never adds best", (topic) => {
+    const all = spoken(topic);
+    expect(all[0]).toBe(topic);
+    expect(all.join("\n")).not.toMatch(/\bbest\b|\bcompared\b|how to choose/i);
+  });
+
+  it("adds best only when the topic says it", () => {
+    expect(spoken("7 note taking apps for students")[0]).toBe("7 note taking apps for students");
+    expect(spoken("7 best note taking apps for students")[0]).toBe("7 best note taking apps for students");
+    expect(spoken("10 books every founder should read").join("\n")).not.toMatch(/best books every/i);
+  });
+
+  it.each(["7 days in Japan", "30 year mortgage rates", "5 minute dinners"])("does not take the length in %s for a count of items", (topic) => {
+    const plan = planPost({ topic });
+    expect(plan.format).not.toBe("list");
+    expect(plan.working_titles[0].title).toBe(topic);
+  });
+
+  const AWKWARD = [
+    "Remote work is bad for juniors", "Our bakery is opening a second shop in Leeds", "Sourdough starter not rising", "Wedding planning checklist", "Cats hate cucumbers", "Remote work hurts juniors", "WordPress site keeps crashing",
+    "Dishwasher won't drain", "Vector database", "Interest rates hit 5%", "We raised our prices and nobody left", "A week in Lisbon with two kids", "The day I quit my job", "Life after burnout", "Kids don't need homework", "Tomato plant leaves turning yellow",
+    "Do not feed bread to ducks", "Salt, fat, acid, heat", "Black Friday: what to buy and what to skip", "Air fryer", "GDPR for small charities",
+  ];
+  it.each(AWKWARD)("never builds %s into the middle of a sentence", (topic) => {
+    for (const format of [undefined, ...POST_FORMATS]) {
+      for (const text of spoken(topic, format)) {
+        const at = text.toLowerCase().indexOf(topic.toLowerCase());
+        if (at < 0) continue;
+        // Whole at the start of the line, or set off by a colon or quotation marks.
+        expect(at === 0 || /(?:["\u201c]|: )$/.test(text.slice(0, at)), `${format}: ${text}`).toBe(true);
+        expect(text.slice(at + topic.length), `${format}: ${text}`).toMatch(/^(?:$|[.?:,"]| \(| review\b| vs similar terms$)/);
+      }
+    }
+  });
+
+  it("offers causes and fixes for a problem", () => {
+    for (const topic of ["Sourdough starter not rising", "Dishwasher won't drain", "WordPress site keeps crashing"]) {
+      expect(spoken(topic)[0]).toBe(`${topic}: causes and fixes`);
+      expect(heads(topic).join("\n")).toMatch(/usually causes it[\s\S]*fix it/);
+    }
+    expect(spoken("The Fed is not raising rates").join("\n")).not.toMatch(/causes and fixes/);
+  });
+
+  it("does not call a question a term", () => {
+    for (const topic of ["what is wrong with my car", "what is baking soda used for", "what is the average salary of a nurse", "what are my options when I leave a job"]) {
+      const plan = planPost({ topic });
+      expect(plan.format, topic).not.toBe("glossary");
+      expect(plan.working_titles[0].title.toLowerCase()).toBe(`${topic}?`.toLowerCase());
+    }
+  });
+
+  it("agrees with the verb the caller used", () => {
+    expect(spoken("what is kubernetes")[0]).toBe("What is kubernetes?");
+    expect(spoken("what are index funds")[0]).toBe("What are index funds?");
+    expect(spoken("Standing desks review").join("\n")).not.toMatch(/standing desks (?:is|does|falls)\b/i);
+  });
+
+  it("keeps a yes or no question whole when it holds a versus", () => {
+    expect(spoken("Is it cheaper to rent vs buy").join("\n")).not.toMatch(/between is it|Who should pick is it/i);
+  });
+
+  it("quotes only the term when the topic asks what a term means", () => {
+    expect(spoken("what does idempotent mean").join("\n")).not.toMatch(/what does idempotent mean:|what does "what does/i);
+    expect(spoken("Hygge definition").join("\n")).not.toMatch(/definition: definition|"Hygge definition"/i);
+    expect(spoken("Glossary of SEO terms").join("\n")).not.toMatch(/terms(?: work|: what it means|" mean)/i);
+    expect(spoken("Solar panels", "glossary")[0]).toBe("Solar panels: what they are");
+  });
+
+  it("states a claim only when the topic is one", () => {
+    expect(heads("Remote work is bad for juniors", "opinion")).toContain("My claim: Remote work is bad for juniors");
+    expect(heads("Solar panels", "opinion").join("\n")).not.toMatch(/My claim: Solar panels/);
+  });
+
+  it("does not put a capital in the middle of a line when it cannot tell a name from a word", () => {
+    expect(spoken("Wallpaper vs paint for a rental kitchen").join("\n")).not.toMatch(/(?:pick|between|about) Wallpaper/);
+    expect(heads("Renting vs buying a home")[0]).toBe("Renting vs buying a home at a glance");
+  });
+
+  it("keeps five short titles that differ, one question per line and no dash for every shape", () => {
+    for (const topic of [...AWKWARD, "what does idempotent mean", "Is it worth it? My year without a car", "Top 10 beaches in Spain", "React vs Vue vs Svelte", "alternatives to Slack", "7 mistakes first-time home buyers make", "How we cut churn by a third"]) {
+      for (const format of [undefined, ...POST_FORMATS]) {
+        const plan = planPost({ topic, format });
+        const titles = plan.working_titles.map((row) => row.title);
+        expect(new Set(titles).size, `${topic} ${format}`).toBe(5);
+        for (const title of titles) expect(title.length, title).toBeLessThanOrEqual(60);
+        for (const line of [...titles, ...plan.outline.map((row) => row.heading), ...plan.questions.items.map((row) => row.question)]) {
+          expect(line, `${topic} ${format}`).toMatch(/^["[A-Z0-9]/);
+          expect(line, `${topic} ${format}`).not.toMatch(/[\u2013\u2014]|\?\?|::|\?:| {2}|: [^:]*: [^:]*: /);
+        }
+      }
+    }
+  });
+
+  it("still names the mechanism of a plain noun phrase", () => {
+    expect(heads("Cold email deliverability")).toContain("How cold email deliverability works");
+    expect(heads("What is a read replica")).toContain("How a read replica works");
+  });
+});
+
+describe("grade_post on what people really write", () => {
+  const says = (middle: string) => gradePost({ draft: post({ middle }) });
+
+  it.each([
+    "I hope this helps some of you with the same oven.",
+    "I hope this helps you debug your own loaf.",
+    "Here is a blog post about it that I liked.",
+    "Here's a blog post about it.",
+    "Here is the full article if you want the chemistry.",
+    "Here is an updated version of the article I wrote in March.",
+    "Here is a complete draft of the schedule we keep on the fridge.",
+    "Let me know if you want the part number.",
+    "Let me know if you need the part number.",
+    "Let me know if you would like a second recipe.",
+    "Let me know if you want a different version of the loaf.",
+    "Would you like me to bake for you?",
+    "I hope this post helps.",
+    "I hope this finds you with warm hands.",
+    "As of my last update, the mill still sells it.",
+    "I can't access the internet from my kitchen.",
+    "We sell the timer as an AI assistant for bakers.",
+    "Is it worth it? Absolutely! I bake one every week.",
+    "Will it rise? Of course! Here the yeast is alive.",
+  ])("leaves %s alone", (line) => {
+    expect(says(line).findings.map((entry) => entry.id)).not.toContain("chat-residue");
+    expect(gradePost({ draft: post({ end: `${line} Then try our [fridge loaf](/recipes/fridge-loaf).` }) }).grade).toBe("A");
+  });
+
+  it.each([
+    "As an AI language model, I do not bake.",
+    "As an AI assistant, I cannot taste bread.",
+    "As of my last knowledge update, this was true.",
+    "My knowledge cutoff is April.",
+    "Certainly! Here is a post about bread.",
+    "Sure! Below is the text.",
+    "Here is the revised draft.",
+    "Here's a polished version of your article:",
+    "Here is your blog post:",
+    "Would you like me to add a section on rye?",
+    "I cannot browse the internet.",
+    "Let me know if you want any changes.",
+    "Let me know if you'd like me to adjust the tone.",
+  ])("still reports %s as critical", (line) => {
+    expect(says(line).findings.find((entry) => entry.id === "chat-residue")?.severity).toBe("critical");
+  });
+
+  it("reports a chat opener on the first line", () => {
+    expect(ids({ draft: post({ opening: "Here is a blog post about proofing bread:\n\nBread proofs in a cold kitchen, but slowly." }) })).toContain("chat-residue");
+  });
+
+  it.each([
+    "The loaf costs $4 and rye is $5.",
+    "Card payments cost 2.9% plus $0.30 for each successful charge.",
+    "Our plan is $19 per month.",
+    "Classes start at $45.",
+    "Prices from \u00a312.",
+    "Delivery is free over $30.",
+    "Members get 10% off every loaf.",
+    "We charge a 3% booking fee.",
+    "The deposit is 20% of the price.",
+    "Tickets are $15 each.",
+    "It sells for \u20ac8 a bag.",
+    "- Sourdough: $6\n- Rye: $7",
+    "Pay $25 a month or $250 a year.",
+    "Hourly rate: $85.",
+    "Shipping: $5 flat.",
+    "A croissant is $3.50, a coffee $2.",
+    "Fees: 1.5% + 20 cents.",
+  ])("does not ask who said a price: %s", (line) => {
+    expect(says(line).findings.map((entry) => entry.id)).not.toContain("stat-unsourced");
+  });
+
+  it.each([
+    "Home bakers throw out 34% of their loaves.",
+    "Bread prices rose 12% last year.",
+    "Card fees fell 30% across the industry.",
+    "A data breach costs companies $4.45 million.",
+    "The average bakery pays $9,000 a month in rent.",
+    "Replacing a baker costs 33% of their salary.",
+    "Families spend $400 a year on bread.",
+    "The bread market is worth $5 billion.",
+    "The loaf costs $4, and 60% of buyers come back.",
+  ])("still asks for the source of a claim: %s", (line) => {
+    expect(says(line).findings.map((entry) => entry.id)).toContain("stat-unsourced");
+  });
+
+  it.each(["The next generation of bakers will thank us.", "They shipped it in the next generation of chips.", "We bake for the next generation.", "A next generation of AI tools will come.", "The next generation will bake less.", "My uncle likes Star Trek: The Next Generation.", "The lab used next-generation sequencing."])("does not call %s hype", (line) => {
+    expect(says(line).findings.map((entry) => entry.id)).not.toContain("hype-words");
+  });
+
+  it.each(["Meet our next-generation platform.", "It is a next generation baking tool.", "A next-gen oven does the work.", "This is next-gen software."])("still calls %s hype", (line) => {
+    expect(says(line).findings.map((entry) => entry.id)).toContain("hype-words");
+  });
+});

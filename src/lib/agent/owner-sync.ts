@@ -3,6 +3,7 @@ import { openAsks, settleAsks, type Ask } from "./asks";
 import {
   allOwnerActions,
   applyOwnerReply,
+  mayAnswer,
   openOwnerActions,
   ownerReply,
   remindOwner,
@@ -10,13 +11,17 @@ import {
   waitingOnUser,
   type OwnerAction,
   type WaitingOnUserInput,
+  type WaitingAsk,
   type WaitingOnUserResult,
 } from "./owner-actions";
+import { activeMissions } from "./slash";
 
 /**
  * Joins the two lists that know about waiting: the asks ledger (what the user asked for, some of it stuck on them)
  * and owner actions (the one line that is repeated until they act). An ask marked waiting becomes a reminder, linked
- * by the ask's id. The user's answer, read from their next message, moves the ask on. Callers hold the account lock.
+ * by the ask's id. A message that is only an answer moves the ask on. One that also says something else is handed to
+ * the agent to judge, with the words untouched: a wrong guess here would send an email nobody approved, or lose work.
+ * Callers hold the account lock.
  */
 
 export interface OwnerAnswer {
@@ -35,8 +40,38 @@ export interface Heard {
   answered: OwnerAnswer[];
   /** The whole message was the answer: it asks for nothing new. */
   onlyAnswer: boolean;
-  /** The message without the answer, when it also carries work. */
-  rest?: string;
+  /** Items the message may answer, for the agent to judge. */
+  maybe: OwnerAction[];
+}
+
+/** What start hands the agent when a message holds an answer beside other text. */
+export interface MaybeAnswered {
+  items: { id: string; what: string }[];
+  next: string;
+}
+
+export function maybeView(items: OwnerAction[], project: string): MaybeAnswered | undefined {
+  const near = items.filter(shownIn(project)).slice(0, 5);
+  if (near.length === 0) return undefined;
+  return {
+    items: near.map((item) => ({ id: item.id, what: item.what })),
+    next: "The user may have answered this. Read their message. If it says one is done, dropped or put off, call waiting_on_user with that id, the action (done, stop or snooze) and their words in said, and leave its reminder out of your reply. If it does not, change nothing.",
+  };
+}
+
+/** Everything in a project that waits on the user: asks on the ledger, and a mission that stopped for them. */
+async function waitingIn(store: Store, userId: string, project?: string): Promise<Map<string, WaitingAsk[]>> {
+  const found = new Map<string, WaitingAsk[]>();
+  const add = (scope: string, ask: WaitingAsk) => found.set(scope, [...(found.get(scope) ?? []), ask]);
+  for (const ask of await openAsks(store, userId, project)) {
+    if (ask.state === "waiting") add(ask.project, { id: ask.id, what: ask.note ?? ask.text, why: ask.text, changed_at: ask.changed_at ?? ask.last_said_at });
+  }
+  for (const mission of await activeMissions(store, userId)) {
+    if (mission.needs_user && (project === undefined || mission.project === project)) {
+      add(mission.project, { id: `mission:${mission.run ?? mission.started_at}`, what: mission.needs_user.what, changed_at: mission.needs_user.at });
+    }
+  }
+  return found;
 }
 
 const NEXT: Record<OwnerAnswer["as"], string> = {
@@ -57,14 +92,17 @@ async function settle(store: Store, userId: string, items: OwnerAction[], as: "d
   if (updates.length > 0) await settleAsks(store, userId, { updates, trusted: true }, now);
 }
 
-/** Read the user's message for an answer to something that waits on them, and act on it. */
+/** Read the user's message for an answer to something that waits on them. Only a message that is nothing but the answer is acted on. */
 export async function hearOwner(store: Store, userId: string, project: string, request: string, now: Date): Promise<Heard> {
   const within = shownIn(project);
+  // An ask may have been marked waiting since the last reply, by open_asks or a mission step.
+  for (const [scope, waiting] of await waitingIn(store, userId, project === "global" ? undefined : project)) await syncOwnerActions(store, userId, scope, waiting, { now });
   const items = (await allOwnerActions(store, userId, now)).filter(within);
   const open = (await openOwnerActions(store, userId, project, now)).filter(within);
+  const snoozed = items.filter((item) => item.state === "snoozed");
   // What was put off is still answered: "I approved it" before the reminder is back.
-  const reply = ownerReply(request, open) ?? ownerReply(request, items.filter((item) => item.state === "snoozed"));
-  if (!reply) return { answered: [], onlyAnswer: false };
+  const reply = ownerReply(request, open) ?? ownerReply(request, snoozed);
+  if (!reply || reply.mixed) return { answered: [], onlyAnswer: false, maybe: mayAnswer(request, [...open, ...snoozed]) };
   const changed = await applyOwnerReply(store, userId, reply, now, within);
   const answered: OwnerAnswer[] = [];
   for (const [ids, as] of [[changed.done, "done"], [changed.stopped, "stopped"], [changed.snoozed, "later"]] as const) {
@@ -72,19 +110,13 @@ export async function hearOwner(store: Store, userId: string, project: string, r
     answered.push(...hit.map((item) => ({ what: item.what, as, next: NEXT[as] })));
     if (as !== "later") await settle(store, userId, hit, as, reply.said, now);
   }
-  return { answered, onlyAnswer: answered.length > 0 && reply.rest === undefined, ...(answered.length > 0 && reply.rest ? { rest: reply.rest } : {}) };
+  return { answered, onlyAnswer: answered.length > 0, maybe: [] };
 }
 
-/** Bring the reminders in line with the asks that wait on the user, and return the line to end this reply with. `unkept` counts asks no reminder could hold. */
+/** Bring the reminders in line with what waits on the user, and return the line to end this reply with. `unkept` counts asks no reminder could hold. */
 export async function followUp(store: Store, userId: string, project: string, now: Date, options: { run?: string } = {}): Promise<{ remind?: Remind; unkept: number }> {
-  const waiting = (await openAsks(store, userId, project)).filter((ask) => ask.state === "waiting");
-  const unkept = await syncOwnerActions(
-    store,
-    userId,
-    project,
-    waiting.map((ask) => ({ id: ask.id, what: ask.note ?? ask.text, why: ask.text, changed_at: ask.changed_at ?? ask.last_said_at })),
-    { ...(options.run ? { run: options.run } : {}), now },
-  );
+  const waiting = (await waitingIn(store, userId, project)).get(project) ?? [];
+  const unkept = await syncOwnerActions(store, userId, project, waiting, { ...(options.run ? { run: options.run } : {}), now });
   const reminder = await remindOwner(store, userId, project, now, shownIn(project));
   return { ...(reminder ? { remind: { say: reminder.say, rule: reminder.rule } } : {}), unkept: unkept.length };
 }

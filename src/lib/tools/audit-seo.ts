@@ -2,7 +2,6 @@ import * as cheerio from "cheerio";
 import { ApiError } from "../errors";
 import { FetchStatusError, safeFetchHtml, safeFetchText, UnsafeUrlError, type SafeFetchResult, type SafeTextResult } from "../fetch-safe";
 import { truncate } from "../text";
-import { MAX_PAGE_BYTES } from "./audit-page";
 import { toPageUrl } from "./schemas";
 import { SEO_AREAS, SEO_FILE_MAX_CHARS, type AuditSeoInput, type AuditSeoOutput, type SEO_PAGE_TYPES } from "./schemas-seo";
 
@@ -14,6 +13,9 @@ export {
   AuditSeoOutput,
   AuditSeoShape,
 } from "./schemas-seo";
+
+/** Every page is read in one go on the server, so the page fetched here is kept smaller than audit_page allows. */
+export const AUDIT_SEO_MAX_BYTES = 1_500_000;
 
 /**
  * audit_seo: one graded audit of a page for classic search (seo), answer
@@ -47,6 +49,13 @@ const EVIDENCE_MAX = 240;
 const FILES_TIMEOUT_MS = 8000;
 /** Deeper markup than this makes HTML parsers slow down sharply; no real page comes near it. */
 const MAX_DEPTH = 1500;
+/** The limits below sit far above any real page too. Past them the HTML parser does work that grows with the square of the input. */
+const MAX_ATTRIBUTES = 500;
+const MAX_ELEMENTS = 500_000;
+/** Tags in the page times the depth they may reach: what the parser walks to place them. A page of 100,000 tags may still nest 1,000 deep. */
+const MAX_PARSE_STEPS = 100_000_000;
+/** A robots.txt path is compared up to this length. */
+const MAX_PATH = 4096;
 
 const STOPWORDS = new Set(
   "a an the and or for with to of in on at by from that this these those is are was were be it its we our your you my me i as but so if than then can will should would could have has had do does did not no what how why when where who which about into".split(" "),
@@ -105,10 +114,10 @@ function terms(value: string): string[] {
 }
 
 /** The share of the wanted words found in a text, 0 to 1. Null when there is nothing to look for. */
-function coverage(wanted: string, text: string): number | null {
+function coverage(wanted: string, text: string | ReadonlySet<string>): number | null {
   const need = [...new Set(terms(wanted))];
   if (need.length === 0) return null;
-  const have = new Set(terms(text));
+  const have = typeof text === "string" ? new Set(terms(text)) : text;
   return need.filter((word) => have.has(word)).length / need.length;
 }
 
@@ -125,7 +134,7 @@ function parseUrl(value: string, base?: string): URL | null {
 }
 
 const bareHost = (host: string) => host.toLowerCase().replace(/^www\./, "");
-const barePath = (path: string) => (path.length > 1 ? path.replace(/\/$/, "") : path);
+const barePath = (path: string) => (path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path);
 
 /** One spelling per address, so a trailing slash or a fragment does not read as another page. */
 function sameAddress(a: URL, b: URL): boolean {
@@ -382,6 +391,8 @@ const filled = (value: unknown) => asList(value).some((item) => (typeof item ===
 
 function readSchema($: cheerio.CheerioAPI, pick: PickTags): Schema {
   const out: Schema = { blocks: 0, broken: [], untyped: 0, nodes: [], byId: new Map() };
+  /** How many properties the fullest description of each @id has, so a repeated one is counted once. */
+  const sizes = new Map<string, number>();
   pick('script[type="application/ld+json" i]').each((_, el) => {
     out.blocks += 1;
     const source = $(el).text();
@@ -401,7 +412,11 @@ function readSchema($: cheerio.CheerioAPI, pick: PickTags): Schema {
       const types = asList(value["@type"]).filter((name): name is string => typeof name === "string").map((name) => name.replace(/^https?:\/\/schema\.org\//, "").slice(0, 80));
       if (types.length > 0) out.nodes.push({ types, data: value, top });
       const id = asText(value["@id"]);
-      if (id && Object.keys(value).length > Object.keys(out.byId.get(id) ?? {}).length) out.byId.set(id, value);
+      const size = id ? Object.keys(value).length : 0;
+      if (size > (sizes.get(id) ?? 0)) {
+        sizes.set(id, size);
+        out.byId.set(id, value);
+      }
       for (const [key, child] of Object.entries(value)) {
         if (typeof child === "object" && child !== null) queue.push({ value: child, top: top && key === "@graph" });
       }
@@ -449,7 +464,8 @@ function missingProperties(schema: Schema, node: SchemaNode): string[] {
     }
   }
   const local = is(LOCAL_TYPES);
-  if (local) need(local, "name", "address");
+  // A publisher or author that carries its own @id or url points at the business: the address belongs on the full entry.
+  if (local) need(local, "name", ...(node.top || !(filled(data["@id"]) || filled(data.url)) ? ["address"] : []));
   else if (node.top && is(ORG_TYPES)) need(is(ORG_TYPES)!, "name", "url");
   if (types.includes("FAQPage")) need("FAQPage", "mainEntity");
   if (types.includes("BreadcrumbList")) {
@@ -496,6 +512,8 @@ export const AI_CRAWLERS: readonly { bot: string; use: "search" | "user" | "trai
   { bot: "CCBot", use: "training" },
 ];
 
+const KNOWN_AGENTS = new Set(AI_CRAWLERS.map(({ bot }) => bot.toLowerCase()));
+
 interface RobotsRule {
   allow: boolean;
   path: string;
@@ -521,6 +539,8 @@ export function parseRobots(text: string): ParsedRobots {
     return out;
   }
   let agents: string[] = [];
+  /** The names the rules of this group are kept for. A group that names hundreds keeps the ones this audit asks about. */
+  let kept: string[] = [];
   let open = false;
   text
     .replace(/^\ufeff/, "")
@@ -542,10 +562,14 @@ export function parseRobots(text: string): ParsedRobots {
         if (!out.groups.has(agent)) out.groups.set(agent, []);
       } else if (key === "allow" || key === "disallow") {
         if (agents.length === 0) return issue(`Line ${index + 1} is a rule before any User-agent line, so crawlers ignore it.`);
+        if (open) {
+          kept = [...new Set(agents)];
+          if (kept.length > 100) kept = kept.filter((agent) => agent === "*" || KNOWN_AGENTS.has(agent));
+        }
         open = false;
         // An empty Disallow blocks nothing.
         if (value && !/^[/*$]/.test(value)) issue(`Line ${index + 1} has a path that does not start with "/", so it matches nothing: ${quote(value, 60)}.`);
-        if (value) for (const agent of new Set(agents)) out.groups.get(agent)?.push({ allow: key === "allow", path: encodedPath(value) });
+        if (value) for (const agent of kept) out.groups.get(agent)?.push({ allow: key === "allow", path: encodedPath(value) });
       } else if (key === "sitemap") {
         out.sitemaps.push(value);
         if (!parseUrl(value)) issue(`Line ${index + 1} names a sitemap without a full address: ${quote(value, 80)}.`);
@@ -571,15 +595,22 @@ function pathMatches(pattern: string, path: string): boolean {
   return true;
 }
 
+/** Most bots share the "*" rules and every one is asked about the same page, so the last answer is kept with the rules. */
+const DECIDED = new WeakMap<RobotsRule[], { path: string; count: number; allowed: boolean }>();
+
 /** The longest matching rule decides, and Allow wins a tie. */
 function pathAllowed(rules: RobotsRule[], path: string): boolean {
-  const address = encodedPath(path);
+  const known = DECIDED.get(rules);
+  if (known && known.path === path && known.count === rules.length) return known.allowed;
+  const address = encodedPath(path.slice(0, MAX_PATH));
   let best: RobotsRule | null = null;
   for (const rule of rules) {
     if (best && (rule.path.length < best.path.length || (rule.path.length === best.path.length && !rule.allow))) continue;
     if (pathMatches(rule.path, address)) best = rule;
   }
-  return best?.allow ?? true;
+  const allowed = best?.allow ?? true;
+  DECIDED.set(rules, { path, count: rules.length, allowed });
+  return allowed;
 }
 
 /**
@@ -692,6 +723,10 @@ interface Facts {
   favicon: boolean;
   walk: Walk;
   h1: string[];
+  /** The heading that names this page: the h1, unless that is only the name of the site. */
+  heading: string;
+  /** What to call it in the evidence. */
+  headingName: "h1" | "main heading";
   headings: { level: number; text: string; box: Box }[];
   words: number;
   paragraphs: Box[];
@@ -717,8 +752,81 @@ const MONTHS = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?
 const WRITTEN_DATE = new RegExp(`\\b(?:\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}|\\d{1,2}[/.]\\d{1,2}[/.]\\d{4}|\\d{1,2}(?:st|nd|rd|th)?\\s(?:${MONTHS})\\.?,?\\s\\d{4}|(?:${MONTHS})\\.?\\s\\d{1,2}(?:st|nd|rd|th)?,?\\s\\d{4})\\b`, "i");
 const DATE_LABEL = /\b(?:published|posted|updated|modified|reviewed)\b/i;
 const UPDATED_LABEL = /\b(?:updated|modified|reviewed|revised)\b/i;
-const BYLINE_TEXT = /^(?:written\s|posted\s|published\s)?by\s\S/i;
+/** Words that follow "By" in a sentence and may carry a capital there. */
+const NOT_A_NAME = /^(?:default|hand|law|far|now|then|using|adding|contrast|comparison|design|nature|definition|chance|mistake|itself|early|late|mid|morning|noon|evening|night|spring|summer|autumn|winter|next|last|this|that|these|those|all|any|each|every|some|most|email|e-mail|mail|phone|post|car|train|doing|making|taking|moving|setting|keeping|our|your|their|its|his|her|my|(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august|september|october|november|december)$/i;
+const BYLINE_START = /^(written|posted|published|reviewed|edited)?\s?by:?\s(?=\S)/i;
+const NAME = /^(?:\p{Lu}|\p{Lo}|[od]['\u2019]\p{Lu})[\p{L}\p{M}.'\u2019-]{0,40}/u;
+/** Small words inside a name or between two names. */
+const NAME_JOIN = /^(?:van|von|der|den|de|del|della|di|da|dos|du|la|le|el|al|bin|ibn|ten|ter|zu|y|and|&)\s/;
+/** What may stand after the name: a separator, a date, a reading time or a role. */
+const AFTER_NAME = /^(?:[,.;:|/()\u00b7\u2022\u2013\u2014-]|\d|(?:on|in|at|for|from|with|published|posted|updated|modified|reviewed|edited|last)\s)/i;
+const TEAM = /^(?:the\s)?(?:[\p{L}\p{N}&'\u2019.-]{1,40}\s){0,4}(?:team|staff|editors?|newsroom|crew)(?![\p{L}])/iu;
+
+/**
+ * "By Jane Doe" and not "By default the oven stays closed": a name with a
+ * capital, and after it nothing, a separator, a date or a role.
+ */
+function isByline(text: string): boolean {
+  const start = BYLINE_START.exec(text.slice(0, 60));
+  if (!start) return false;
+  let rest = text.slice(start[0].length, start[0].length + 400);
+  if (/^the\sway\b/i.test(rest)) return false;
+  const team = TEAM.exec(rest);
+  if (team) return !/^\s\p{Ll}/u.test(rest.slice(team[0].length)) || AFTER_NAME.test(rest.slice(team[0].length).trimStart());
+  // One short handle, such as "by admin", or "Posted by admin on 4 March" when a verb or a date shows what it is.
+  const handle = /^[\p{L}\p{N}_.-]{2,30}(?=$|\s?[,|\u00b7\u2022]|\s(?:on|at)\s|\s\d)/iu.exec(rest)?.[0];
+  if (handle && !NOT_A_NAME.test(handle) && !/^\d/.test(handle) && !/[.!?]$/.test(text) && (start[1] || handle === rest || WRITTEN_DATE.test(rest))) return true;
+  const shouted = !/\p{Ll}/u.test(rest);
+  const names: string[] = [];
+  for (let name = NAME.exec(rest)?.[0]; name; name = NAME.exec(rest)?.[0]) {
+    if (names.length === 0 && NOT_A_NAME.test(name.replace(/[.'\u2019]+$/, ""))) return false;
+    names.push(name);
+    rest = rest.slice(name.length).trimStart();
+    for (let join = NAME_JOIN.exec(rest)?.[0]; join; join = NAME_JOIN.exec(rest)?.[0]) rest = rest.slice(join.length);
+  }
+  if (names.length === 0) return false;
+  if (rest === "") return !shouted || names.length <= 5;
+  if (!AFTER_NAME.test(rest)) return false;
+  // "By Law, every oven needs a vent." is a sentence: one word is not enough of a name for that.
+  return names.length > 1 || WRITTEN_DATE.test(rest) || !(/[.!?]$/.test(text) && countWords(rest) > 2);
+}
 const QUESTION_START = /^(?:what|how|why|when|where|who|which|can|does|do|is|are|should|will)\s(?!(?:not|we|our)\s)/i;
+
+const isHome = (path: string) => /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/?)?(?:index\.\w{3,5})?$/.test(path.toLowerCase());
+
+/**
+ * The heading that names this page. Many themes put the site's own name in an
+ * h1 that links to the home page, and the title of the post in the next
+ * heading. Such an h1 is passed over only when another heading fits the title.
+ */
+function mainHeading(headings: Facts["headings"], links: Link[], page: URL | null, title: string, siteNames: string[]): Facts["headings"][number] | null {
+  const all = headings.filter((heading) => heading.level === 1 && heading.text);
+  const first = all[0] ?? null;
+  if (!first || (page && isHome(page.pathname))) return first;
+  const site = page?.origin ?? "https://page.invalid";
+  const names = new Set(siteNames.map(plain));
+  for (const link of links) {
+    if (!link.text || link.text.length > 200 || !link.href || link.href.trim().startsWith("#")) continue;
+    const url = parseUrl(link.href, site);
+    if (url && (page ? bareHost(url.host) === bareHost(page.host) : true) && isHome(url.pathname)) names.add(plain(link.text));
+  }
+  // "Topic | Site name" and "Topic: Site name" give the name as well, when the h1 is exactly that last part.
+  const parts = title.split(/\s[|\u00b7\u2022\u2013\u2014-]\s|:\s/).map(plain).filter(Boolean);
+  if (parts.length > 1 && plain(first.text) === parts[parts.length - 1]) names.add(plain(first.text));
+  names.delete("");
+  const isName = (heading: Facts["headings"][number]) => names.has(plain(heading.text));
+  const about = parts.filter((part) => !names.has(part)).join(" ") || title;
+  const wanted = new Set(terms(about));
+  const fit = (heading: Facts["headings"][number]) => coverage(heading.text, wanted) ?? 0;
+
+  const named = isName(first);
+  if (!named && fit(first) > 0) return first;
+  const others = all.slice(1, 50).filter((heading) => !isName(heading));
+  let best: Facts["headings"][number] | null = null;
+  for (const heading of others) if (fit(heading) >= 0.5 && (!best || fit(heading) > fit(best))) best = heading;
+  if (best || !named) return best ?? first;
+  return headings.filter((heading) => heading.level > 1 && heading.level < 5 && heading.text && heading.box.content).slice(0, 50).find((heading) => !isName(heading) && fit(heading) >= 0.5 && (coverage(about, heading.text) ?? 0) >= 0.5) ?? first;
+}
 
 function detectPageType(facts: Pick<Facts, "page" | "schema" | "og" | "walk" | "words">): PageType {
   const path = facts.page?.pathname.toLowerCase() ?? null;
@@ -739,66 +847,164 @@ function detectPageType(facts: Pick<Facts, "page" | "schema" | "og" | "walk" | "
   return "other";
 }
 
-/** Elements that never hold others, or that the next one of their kind closes. They cannot add depth on their own. */
-const FLAT_TAGS = new Set("area base br col embed hr img input link meta param source track wbr p li dt dd td th tr tbody thead tfoot colgroup option optgroup rp rt html head body a nobr".split(" "));
 /** Elements whose content is text up to the closing tag, whatever it looks like. */
-const RAW_TAGS = new Set("script style textarea title iframe xmp noembed noframes".split(" "));
+const RAW_TAGS = new Set("script style textarea title iframe xmp noembed noframes noscript".split(" "));
+
+const [SLASH, EQUALS, CLOSE] = [47, 61, 62];
 
 /**
- * Refuse markup nested past any real page before it reaches the parser, whose
- * time grows with the square of the depth. One pass that follows quotes,
- * comments and script text, so code inside a script is not counted as markup.
+ * Where a pattern next occurs, or -1. A regular expression and not indexOf:
+ * once countTags is hot, V8 may run an indexOf from a branch that is not taken,
+ * which reads the rest of the page once for every tag.
  */
-function assertDepth(html: string): void {
-  const open: string[] = [];
+function nextMatch(pattern: RegExp, text: string, from: number): number {
+  pattern.lastIndex = from;
+  return pattern.exec(text)?.index ?? -1;
+}
+
+/**
+ * Count the tags, and refuse one with more attributes than any real element
+ * before it reaches the parser, which compares each with all before it. One
+ * pass that follows quotes, comments and script text, so code inside a script
+ * is not read as markup.
+ */
+function countTags(html: string): number {
   const lower = html.toLowerCase();
-  let svg = 0;
+  let tags = 0;
+  let foreign = 0;
+  let frames = false;
+  /** End of the text of a <title> or <style>. It is looked at too, because a parser inside <select> reads it as tags. */
+  let textEnd = 0;
+  const [tagEnd, commentEnd, oddCommentEnd, double, single] = [/>/g, /-->/g, /--!>/g, /"/g, /'/g];
+  const textEnds = new Map([...RAW_TAGS].map((name) => [name, new RegExp(`</${name}`, "g")]));
+  let wrongEnd = nextMatch(oddCommentEnd, lower, 0);
   let at = lower.indexOf("<");
   while (at >= 0) {
     if (lower.startsWith("<!--", at)) {
-      const end = lower.indexOf("-->", at + 2);
-      if (end < 0) return;
+      // Browsers also end a comment at "--!>".
+      if (wrongEnd >= 0 && wrongEnd < at + 4) wrongEnd = nextMatch(oddCommentEnd, lower, at + 4);
+      const end = nextMatch(commentEnd, lower, at + 2);
+      const close = end < 0 ? wrongEnd : wrongEnd < 0 ? end : Math.min(end, wrongEnd);
+      if (close < 0) break;
+      at = lower.indexOf("<", close);
+      continue;
+    }
+    const closing = lower.charCodeAt(at + 1) === SLASH;
+    let i = closing ? at + 2 : at + 1;
+    const first = lower.charCodeAt(i);
+    if (!(first >= 97 && first <= 122)) {
+      // "<!doctype", "<?xml" and "</ " run to the next ">". Any other "<" is text.
+      const end = closing || first === 33 || first === 63 ? nextMatch(tagEnd, lower, i) : i;
+      if (end < 0) break;
       at = lower.indexOf("<", end);
       continue;
     }
-    const closing = lower[at + 1] === "/";
-    let i = closing ? at + 2 : at + 1;
     const start = i;
-    if (!/[a-z]/.test(lower[i] ?? "")) {
-      at = lower.indexOf("<", i);
-      continue;
+    for (; i < lower.length; i += 1) {
+      const code = lower.charCodeAt(i);
+      if (code <= 32 || code === SLASH || code === CLOSE) break;
     }
-    while (i < lower.length && !/[\s/>]/.test(lower[i])) i += 1;
     const name = lower.slice(start, Math.min(i, start + 60));
+    tags += 1;
     // To the end of the tag, stepping over quoted values that may hold a ">".
-    let last = "";
-    for (; i < lower.length && lower[i] !== ">"; i += 1) {
-      const char = lower[i];
-      if ((char === '"' || char === "'") && last === "=") {
-        i = lower.indexOf(char, i + 1);
-        if (i < 0) return;
+    let last = 0;
+    let attributes = 0;
+    let apart = true;
+    for (; i < lower.length; i += 1) {
+      const code = lower.charCodeAt(i);
+      if (code === CLOSE) break;
+      const gap = code <= 32 || code === SLASH;
+      if (!gap && apart && code !== EQUALS && last !== EQUALS) {
+        attributes += 1;
+        if (attributes > MAX_ATTRIBUTES) throw new ApiError(400, "audit_markup_too_large", `One <${clip(name, 40)}> element has more than ${MAX_ATTRIBUTES} attributes. Remove them and audit the page again.`);
       }
-      if (!/\s/.test(char)) last = char;
+      apart = gap;
+      if ((code === 34 || code === 39) && last === EQUALS) {
+        const end = nextMatch(code === 34 ? double : single, lower, i + 1);
+        i = end < 0 ? lower.length : end;
+        apart = true;
+      }
+      if (code > 32) last = code;
     }
-    if (closing) {
-      const index = open.lastIndexOf(name);
-      if (index >= 0) open.length = index;
-      if (name === "svg") svg = Math.max(0, svg - 1);
-    } else if (RAW_TAGS.has(name) && svg === 0) {
-      i = lower.indexOf(`</${name}`, i);
-      if (i < 0) return;
-    } else if (!FLAT_TAGS.has(name) && !(svg > 0 && last === "/")) {
-      open.push(name);
-      if (name === "svg") svg += 1;
-      if (open.length > MAX_DEPTH) throw new ApiError(400, "audit_markup_too_deep", `The page nests more than ${MAX_DEPTH} elements inside each other. Close the open tags and audit it again.`);
+    if (at < textEnd) {
+      // Text that only looks like a tag changes nothing outside itself.
+      i = Math.min(i, textEnd);
+    } else if (name === "svg" || name === "math") {
+      if (closing) foreign = Math.max(0, foreign - 1);
+      else if (last !== SLASH) foreign += 1;
+    } else if (name === "frameset") {
+      frames = true;
+    } else if (!closing && RAW_TAGS.has(name) && foreign === 0 && !frames) {
+      const end = nextMatch(textEnds.get(name)!, lower, i);
+      if (name === "script") {
+        if (end < 0) break;
+        i = end;
+      } else textEnd = end < 0 ? lower.length : end;
     }
     at = lower.indexOf("<", i);
   }
+  return tags;
+}
+
+/** cheerio fills in its own tree adapter on the first parse. */
+const TREE = cheerio.load("", {})._options.treeAdapter!;
+
+/**
+ * Parse with three changes to the tree adapter. Elements are counted, because
+ * unclosed formatting tags can multiply a small page into millions of them. The
+ * depth is followed, because the parser walks the open elements at each tag. And
+ * a node is looked for from the end of its parent, where the parser works.
+ */
+function parsePage(html: string): cheerio.CheerioAPI {
+  const deepest = Math.min(MAX_DEPTH, Math.max(100, Math.floor(MAX_PARSE_STEPS / (countTags(html) + 1))));
+  let elements = 0;
+  let depth = 0;
+  const insertBefore: typeof TREE.insertBefore = (parent, node, reference) => {
+    const { prev } = reference;
+    if (prev) prev.next = node;
+    node.prev = prev;
+    node.next = reference;
+    node.parent = parent;
+    reference.prev = node;
+    parent.children.splice(Math.max(0, parent.children.lastIndexOf(reference)), 0, node);
+  };
+  return cheerio.load(html, {
+    treeAdapter: {
+      ...TREE,
+      createElement: (...args) => {
+        elements += 1;
+        if (elements > MAX_ELEMENTS) throw new ApiError(400, "audit_markup_too_large", `The page builds more than ${MAX_ELEMENTS.toLocaleString("en-US")} elements. Close the open formatting tags or send a smaller page, then audit it again.`);
+        return TREE.createElement(...args);
+      },
+      onItemPush: () => {
+        depth += 1;
+        if (depth > deepest) throw new ApiError(400, "audit_markup_too_deep", `The page nests more than ${deepest} elements inside each other. Close the open tags and audit it again.`);
+      },
+      onItemPop: () => {
+        depth -= 1;
+      },
+      insertBefore,
+      insertTextBefore: (parent, text, reference) => {
+        const { prev } = reference;
+        if (prev && TREE.isTextNode(prev)) prev.data += text;
+        else insertBefore(parent, TREE.createTextNode(text), reference);
+      },
+      detachNode: (node) => {
+        const { parent, prev, next } = node;
+        if (!parent) return;
+        if (prev) prev.next = next;
+        if (next) next.prev = prev;
+        node.prev = null;
+        node.next = null;
+        node.parent = null;
+        parent.children.splice(parent.children.lastIndexOf(node), 1);
+      },
+    },
+  });
 }
 
 function extractFacts(html: string, input: AuditSeoInput, fetched: { url: URL; ttfbMs: number; bytes: number } | null): Facts {
-  assertDepth(html);
-  const $ = cheerio.load(html);
+  const $ = parsePage(html);
   // Each selector run on the document visits every element, so gather once and filter that.
   const gathered = $("meta,link,script");
   const pick: PickTags = (selector) => gathered.filter(selector);
@@ -817,7 +1023,8 @@ function extractFacts(html: string, input: AuditSeoInput, fetched: { url: URL; t
     ...new Set(squash(names.flatMap((name) => metas.get(name) ?? []).join(",")).toLowerCase().replace(/ ?: ?/g, ":").split(/[ ,]+/).filter(Boolean)),
   ];
 
-  const canonicals = pick('link[rel~="canonical" i]').map((_, el) => ({ href: ($(el).attr("href") ?? "").trim(), inHead: el.parent !== null && "name" in el.parent && el.parent.name === "head" })).get();
+  // cheerio's own map() copies its result once per element, which a page of links turns into minutes. toArray() does not.
+  const canonicals = pick('link[rel~="canonical" i]').toArray().map((el) => ({ href: ($(el).attr("href") ?? "").trim(), inHead: el.parent !== null && "name" in el.parent && el.parent.name === "head" }));
   const canonical = canonicals.length > 0 ? parseUrl(canonicals[0].href) : null;
   const page = fetched?.url ?? canonical;
   const og: Record<string, string> = {};
@@ -831,11 +1038,12 @@ function extractFacts(html: string, input: AuditSeoInput, fetched: { url: URL; t
 
   const content = walk.boxes.filter((box) => box.content);
   const paragraphs = content.filter((box) => box.own && box.words > 0 && !HEADING.test(box.tag) && ["p", "div", "section", "article", "main"].includes(box.tag));
-  const isMeta = (box: Box) => box.byline || box.words < 8 || BYLINE_TEXT.test(box.text) || (box.words < 20 && DATE_LABEL.test(box.text) && WRITTEN_DATE.test(box.text));
+  const isMeta = (box: Box) => box.byline || box.words < 8 || isByline(box.text) || (box.words < 20 && DATE_LABEL.test(box.text) && WRITTEN_DATE.test(box.text));
 
   // Position in the document, so "the paragraph after this heading" is a lookup.
   const order = new Map(walk.boxes.map((box, index) => [box, index]));
-  const firstH1 = headings.find((heading) => heading.level === 1 && heading.text);
+  const title = squash(titles.first().text());
+  const firstH1 = mainHeading(headings, walk.links, page, title, [input.brand ?? "", meta("og:site_name")]);
   let lead: Box | null = null;
   for (let i = firstH1 ? order.get(firstH1.box)! + 1 : 0; i < walk.boxes.length; i += 1) {
     const box = walk.boxes[i];
@@ -870,10 +1078,12 @@ function extractFacts(html: string, input: AuditSeoInput, fetched: { url: URL; t
 
   const internal: Link[] = [];
   const external: Link[] = [];
+  // Only the host decides, so a long page address is not parsed again with every link.
+  const site = page?.origin ?? "https://page.invalid";
   for (const link of walk.links) {
     if (link.hidden || !link.href || /^(?:#|mailto:|tel:|javascript:|sms:|data:)/i.test(link.href.trim())) continue;
     const absolute = /^(?:https?:)?\/\//i.test(link.href.trim());
-    const url = parseUrl(link.href, page?.href ?? "https://page.invalid/");
+    const url = parseUrl(link.href, site);
     if (!url) continue;
     if (!absolute || (page && bareHost(url.host) === bareHost(page.host))) internal.push(link);
     else {
@@ -882,13 +1092,13 @@ function extractFacts(html: string, input: AuditSeoInput, fetched: { url: URL; t
     }
   }
 
-  const bylineBox = walk.boxes.find((box) => !box.hidden && box.text && box.words <= 60 && (box.byline || (english && box.own && box.words <= 25 && BYLINE_TEXT.test(box.text))));
+  const bylineBox = walk.boxes.find((box) => !box.hidden && box.text && box.words <= 60 && (box.byline || (english && box.own && box.words <= 25 && isByline(box.text))));
   const authorLink = walk.links.find((link) => !link.hidden && link.href && link.text && (/\bauthor\b/.test(link.rel) || /\/(?:authors?|people|team|contributors?|staff)\//i.test(link.href)));
   const byline = bylineBox || authorLink ? { text: bylineBox?.text ?? authorLink!.text, linked: Boolean(authorLink) || Boolean(bylineBox?.links.some((link) => link.href)) } : null;
 
   const dateBoxes = walk.boxes.filter((box) => !box.hidden && box.words > 0 && box.words < 60 && DATE_LABEL.test(box.text) && WRITTEN_DATE.test(box.text));
   const visibleDates = walk.times.map((time) => time.value.slice(0, 10)).filter((value) => /^\d{4}-\d{2}-\d{2}$/.test(value));
-  const updatedShown = dateBoxes.some((box) => UPDATED_LABEL.test(box.text)) || walk.times.some((time) => UPDATED_LABEL.test(time.box.text));
+  const updatedShown = dateBoxes.some((box) => UPDATED_LABEL.test(box.text)) || [...new Set(walk.times.map((time) => time.box))].some((box) => UPDATED_LABEL.test(box.text));
 
   const facts = {
     fetched: fetched?.url ?? null,
@@ -896,7 +1106,7 @@ function extractFacts(html: string, input: AuditSeoInput, fetched: { url: URL; t
     query: input.query || null,
     brand: input.brand && plain(input.brand) ? input.brand : null,
     english,
-    title: squash(titles.first().text()),
+    title,
     titles: titles.length,
     description: meta("description"),
     canonicals,
@@ -906,12 +1116,14 @@ function extractFacts(html: string, input: AuditSeoInput, fetched: { url: URL; t
     viewport: meta("viewport").toLowerCase(),
     lang,
     charset: pick("meta[charset]").length > 0 || /charset=/i.test(meta("http-equiv:content-type")),
-    hreflang: pick('link[rel~="alternate" i][hreflang]').map((_, el) => ({ code: ($(el).attr("hreflang") ?? "").trim(), href: ($(el).attr("href") ?? "").trim() })).get(),
+    hreflang: pick('link[rel~="alternate" i][hreflang]').toArray().map((el) => ({ code: ($(el).attr("hreflang") ?? "").trim(), href: ($(el).attr("href") ?? "").trim() })),
     og,
     twitterCard: meta("twitter:card"),
     favicon: pick('link[rel~="icon" i],link[rel="apple-touch-icon" i]').length > 0,
     walk,
     h1: headings.filter((heading) => heading.level === 1 && heading.text).map((heading) => heading.text),
+    heading: firstH1?.text ?? "",
+    headingName: firstH1 && firstH1.level > 1 ? ("main heading" as const) : ("h1" as const),
     headings,
     words: countWords(walk.text),
     paragraphs: paragraphs.filter((box) => !isMeta(box)),
@@ -936,7 +1148,8 @@ function extractFacts(html: string, input: AuditSeoInput, fetched: { url: URL; t
     const href = $(el).attr("href") ?? "";
     if (href.startsWith("http://") && walk.insecure.length < 20) walk.insecure.push(href);
   });
-  pick("head script[src]").each((_, el) => {
+  pick("script[src]").each((_, el) => {
+    if (!el.parent || !("name" in el.parent) || el.parent.name !== "head") return;
     const src = $(el).attr("src") ?? "";
     if (src.startsWith("http://") && walk.insecure.length < 20) walk.insecure.push(src);
   });
@@ -979,14 +1192,43 @@ const LANGUAGE_CODE = /^[a-z]{2,3}(?:-[a-z]{4})?(?:-(?:[a-z]{2}|\d{3}))?$/i;
 const SPOKEN = [/[\u201c"][^\u201c\u201d"]{20,400}[\u201d"][^.]{0,60}\b(?:said|says|wrote|according to)\b/, /\b(?:said|says|wrote|according to)\b[^.\u201c"]{0,60}[\u201c"][^\u201c\u201d"]{20,400}[\u201d"]/];
 const ATTRIBUTION = /(?:[\u2013\u2014]|--|\bsaid\b|\bsays\b|\baccording to\b|\bwrote\b)\s?/i;
 
-const topic = (f: Facts) => [f.query ?? "", f.title, f.h1[0] ?? ""].join(" | ");
+const topic = (f: Facts) => [f.query ?? "", f.title, f.heading].join(" | ");
 const list = (values: string[], max = 3) => values.slice(0, max).join(", ") + (values.length > max ? ` and ${values.length - max} more` : "");
 const pagePath = (f: Facts) => (f.page ? `${f.page.pathname}${f.page.search}` : "/");
 const asksNoindex = (f: Facts) => f.robotsMeta.some((word) => word === "noindex" || word === "none");
 const blockedBots = (f: Facts, wanted: (entry: (typeof AI_CRAWLERS)[number]) => boolean) =>
   AI_CRAWLERS.filter((entry) => wanted(entry) && crawlerAccess(f.robotsFile!.parsed!, entry.bot, pagePath(f)) === "blocked").map((entry) => entry.bot);
 const claimHasSource = (box: Box) => [box, box.parent].some((at) => at?.links.some((link) => link.external));
-const claims = (f: Facts) => f.walk.boxes.filter((box) => box.content && box.own && box.words >= 5 && box.words <= 300 && !HEADING.test(box.tag) && CLAIM.test(box.text)).slice(0, 100);
+/**
+ * A business states its own prices, and no source can be linked for them. These
+ * forms are taken out before a paragraph is read as a claim. "Prices rose 40%"
+ * and "costs 40% more than" are claims about the world, so they stay.
+ */
+const RATE = "\\d[\\d,.]{0,15}\\s?(?:%|percent\\b)";
+const MONEY = "(?:[$\\u20ac\\u00a3\\u00a5]\\s?\\d[\\d,.]{0,15}|\\d[\\d,.]{0,15}\\s?(?:cents?|pence|p|c|usd|eur|gbp|\\u20ac|\\u00a3)(?![a-z]))";
+const COMPARES = "(?!\\s(?:more|less|higher|lower|faster|cheaper|fewer|of\\s(?:our|their|your|all|people|customers|users|teams|companies|shops|the\\stime)))";
+const PRICE_FORMS = [
+  // 2.9% + 30 cents, 30 cents + 2.9%
+  `\\b${RATE}\\s?(?:\\+|plus|and)\\s?${MONEY}`,
+  `${MONEY}\\s?(?:\\+|plus|and)\\s?${RATE}`,
+  // 1.5% per transaction, 1% of each sale
+  `\\b${RATE}\\s(?:per|(?:of|on|for|from)\\s(?:each|every|any|all)|of\\sthe)\\s(?:[a-z]{1,20}\\s)?(?:transactions?|sales?|charges?|payments?|orders?|bookings?|invoices?|payouts?|purchases?|donations?|tickets?|transfers?|price|total)\\b`,
+  // costs 2.9%, a fee of 3%, our commission is 10%
+  `\\b(?:costs?|costing|charges?|(?:fees?|rates?|commissions?|surcharges?|discounts?|deposits?|vat|tax|apr|interest)(?:\\s(?:of|is|are|at|from|starts?\\s(?:at|from)))?|priced\\sat|we\\s(?:take|keep|add)|(?:you|sellers|merchants)\\spay)\\s(?:(?:you|just|only|a|an|about|from|flat|up\\sto)\\s){0,3}${RATE}${COMPARES}`,
+  // 5% surcharge, 15% off, 4.9% APR
+  `\\b${RATE}\\s(?:[a-z]{1,20}\\s)?(?:fees?|commission|surcharge|discount|off|deposit|vat|gst|(?:sales\\s)?tax|interest|apr|apy|refund|cashback|(?:money[\\s-])back|down\\spayment|markup)\\b`,
+  // save 20% with annual billing
+  `\\bsave\\s(?:up\\sto\\s|an\\sextra\\s)?${RATE}(?=\\s(?:when|with|if|on|by\\spaying)\\b|[.!]|$)`,
+];
+const PRICES = new RegExp(PRICE_FORMS.join("|"), "gi");
+/** What a plan includes, next to its price: "$12 per month for up to 10 users". */
+const PLAN_SIZE = new RegExp(`(${MONEY}[^.!?]{0,60}?)\\b(?:for|includes?|including|with|covers?|up\\sto)\\s(?:up\\sto\\s|the\\sfirst\\s)?\\d[\\d,.]{0,15}\\s?(?:million\\s)?(?:people|users|customers|companies)\\b`, "gi");
+const isClaim = (text: string) => CLAIM.test(text) && CLAIM.test(text.replace(PRICES, " ").replace(PLAN_SIZE, "$1 "));
+/** A page whose subject is what the business charges. Its figures are its own. */
+const pricingPage = (f: Facts) =>
+  /\/(?:pricing|prices?|plans|fees|rates|tariffs?|price-list)(?:[-/.]|$)/i.test(f.page?.pathname ?? "") ||
+  (f.type !== "article" && [f.title, f.heading].some((text) => /\bpricing\b|^(?:our\s)?(?:prices|plans|fees|rates|price list)\b|\b(?:prices|plans|fees) (?:and|&) (?:prices|plans|fees)\b/i.test(text)));
+const claims = (f: Facts) => f.walk.boxes.filter((box) => box.content && box.own && box.words >= 5 && box.words <= 300 && !HEADING.test(box.tag) && isClaim(box.text)).slice(0, 100);
 const quotes = (f: Facts) => f.walk.boxes.filter((box) => box.tag === "blockquote" && box.content && box.words > 0);
 const faqShown = (f: Facts) => f.headings.some((heading) => FAQ_HEADING.test(heading.text)) || f.questions.length >= 3;
 const metaTag = (name: string) => `<meta[^>]*${name}[^>]*>`;
@@ -1061,16 +1303,16 @@ const SEO_RULES: Rule[] = [
     id: "h1-title-mismatch", area: "seo", impact: 3, effort: 1, notFor: [], title: "Main heading and title disagree",
     fix: "Make the <h1> and the <title> name the same topic. The wording can differ, the subject cannot.",
     test: (f) => {
-      const share = f.h1[0] && f.title ? coverage(f.h1[0], f.title) : null;
-      return share === null ? SKIP : share === 0 ? `The h1 is ${quote(f.h1[0])} and the title is ${quote(f.title)}.` : null;
+      const share = f.heading && f.title ? coverage(f.heading, f.title) : null;
+      return share === null ? SKIP : share === 0 ? `The ${f.headingName} is ${quote(f.heading)} and the title is ${quote(f.title)}.` : null;
     },
   },
   {
     id: "h1-query", area: "seo", impact: 3, effort: 1, notFor: [], title: "Main heading does not use the words of the query",
     fix: "Use the main words of the query in the <h1>, in a natural sentence.",
     test: (f) => {
-      const share = f.query && f.h1[0] ? coverage(f.query, f.h1[0]) : null;
-      return share === null ? SKIP : share < 0.5 ? `The query is ${quote(f.query!)} and the h1 is ${quote(f.h1[0])}.` : null;
+      const share = f.query && f.heading ? coverage(f.query, f.heading) : null;
+      return share === null ? SKIP : share < 0.5 ? `The query is ${quote(f.query!)} and the ${f.headingName} is ${quote(f.heading)}.` : null;
     },
   },
   {
@@ -1334,7 +1576,7 @@ const AEO_RULES: Rule[] = [
   {
     id: "answer-missing", area: "aeo", impact: 4, effort: 2, notFor: [], title: "No answer under the main heading",
     fix: "Put one paragraph straight after the <h1>, before any other heading, that says what this page is about or answers its question.",
-    test: (f) => (f.lead ? null : `No paragraph of 8 words or more follows ${f.h1[0] ? quote(f.h1[0]) : "the top of the page"} before the next heading.`),
+    test: (f) => (f.lead ? null : `No paragraph of 8 words or more follows ${f.heading ? quote(f.heading) : "the top of the page"} before the next heading.`),
   },
   {
     id: "answer-length", area: "aeo", impact: 2, effort: 1, notFor: ["home", "landing", "product", "local"], title: "Opening answer is too short or too long to quote",
@@ -1378,13 +1620,13 @@ const AEO_RULES: Rule[] = [
   {
     id: "steps-not-listed", area: "aeo", impact: 2, effort: 2, notFor: ["home", "landing"], title: "A process with no numbered steps",
     fix: "Put the steps in an ordered list, one action per item, or number the step headings. The need is read from the title, a heuristic: skip this if the page is not a how-to.",
-    test: (f) => (!f.english || !/\bhow to\b|\bstep by step\b|\bsteps to\b/i.test(topic(f)) ? SKIP : f.walk.orderedLists === 0 && f.headings.filter((heading) => STEP_HEADING.test(heading.text)).length < 2 ? `The page promises a process (${quote(f.h1[0] ?? f.title)}) and has no <ol> and no numbered headings.` : null),
+    test: (f) => (!f.english || !/\bhow to\b|\bstep by step\b|\bsteps to\b/i.test(topic(f)) ? SKIP : f.walk.orderedLists === 0 && f.headings.filter((heading) => STEP_HEADING.test(heading.text)).length < 2 ? `The page promises a process (${quote(f.heading || f.title)}) and has no <ol> and no numbered headings.` : null),
     grep: { pattern: "<ol[^>]*>" },
   },
   {
     id: "comparison-not-tabled", area: "aeo", impact: 2, effort: 2, notFor: ["home"], title: "A comparison with no table",
     fix: "Add a table with a header row that compares the options on the same points.",
-    test: (f) => (!f.english || !/\b(?:vs\.?|versus|compared|comparison|difference between|alternatives)\b/i.test(topic(f)) ? SKIP : f.walk.tables.length === 0 ? `The page compares things (${quote(f.h1[0] ?? f.title)}) and has no <table>.` : null),
+    test: (f) => (!f.english || !/\b(?:vs\.?|versus|compared|comparison|difference between|alternatives)\b/i.test(topic(f)) ? SKIP : f.walk.tables.length === 0 ? `The page compares things (${quote(f.heading || f.title)}) and has no <table>.` : null),
     grep: { pattern: "<table[^>]*>" },
   },
   {
@@ -1404,7 +1646,7 @@ const AEO_RULES: Rule[] = [
       if (!f.english || !/\bwhat (?:is|are)\b(?! (?:the best|the difference|new|next|included|my|your)\b)|\bmeaning of\b|\bdefinition\b/i.test(topic(f))) return SKIP;
       const opening = [f.lead, ...f.paragraphs.slice(0, 3)].filter((box): box is Box => box !== null);
       const defined = opening.some((box) => box.text.slice(0, 600).split(/(?<=[.!?])\s/).some((line) => !line.endsWith("?") && /^(?:\S+\s){1,8}(?:is|are|means|refers to)\s/i.test(line)));
-      return defined ? null : `The page is about ${quote(f.h1[0] ?? f.title)} and its opening has no "X is" sentence.`;
+      return defined ? null : `The page is about ${quote(f.heading || f.title)} and its opening has no "X is" sentence.`;
     },
   },
   {
@@ -1427,13 +1669,16 @@ const AEO_RULES: Rule[] = [
     id: "faq-schema-mismatch", area: "aeo", impact: 4, effort: 2, notFor: [], title: "FAQPage data does not match the page",
     fix: "Make each question and answer in the FAQPage data text that a visitor can read on the page, or delete the entry.",
     test: (f) => {
-      const entries = ofType(f.schema, ["FAQPage"]).flatMap((node) => asList(node.data.mainEntity)).map((item) => resolve(f.schema, item)).filter((item): item is Json => item !== null).slice(0, 100);
+      const entries = ofType(f.schema, ["FAQPage"]).flatMap((node) => asList(node.data.mainEntity)).map((item) => resolve(f.schema, item)).filter((item): item is Json => item !== null);
       if (entries.length === 0) return SKIP;
       const shown = plain(f.walk.allText);
-      for (const entry of entries) {
+      // Entries may name one answer by its @id: each text is read once.
+      const starts = new Map<unknown, string>();
+      for (const entry of [...new Set(entries)].slice(0, 100)) {
         const name = asText(entry.name);
         const answer = resolve(f.schema, asList(entry.acceptedAnswer)[0]);
-        const start = plain(asText(answer?.text).slice(0, 2000).replace(/<[^<>]{0,200}>|&[a-z0-9#]{1,10};/gi, " ")).slice(0, 60);
+        const start = starts.get(answer) ?? plain(asText(answer?.text).slice(0, 2000).replace(/<[^<>]{0,200}>|&[a-z0-9#]{1,10};/gi, " ")).slice(0, 60);
+        starts.set(answer, start);
         if (!name || !shown.includes(plain(name))) return `This question is only in the JSON-LD: ${quote(name || "(no name)")}.`;
         if (!start || !shown.includes(start)) return `The answer to ${quote(name)} is not on the page as written in the JSON-LD.`;
       }
@@ -1526,6 +1771,7 @@ const GEO_RULES: Rule[] = [
     id: "statistics-unsourced", area: "geo", impact: 3, effort: 2, notFor: ["home", "product", "docs", "local"], title: "Figures with no source beside them",
     fix: "Link the original source in the same paragraph as each figure, or say that you measured it yourself and how.",
     test: (f) => {
+      if (pricingPage(f)) return SKIP;
       const found = claims(f);
       if (found.length === 0) return SKIP;
       const bare = found.filter((box) => !claimHasSource(box));
@@ -1572,9 +1818,9 @@ const GEO_RULES: Rule[] = [
       if (!article) return SKIP;
       const authors = asList(article.data.author);
       if (authors.length === 0) return "The article data has no author.";
-      for (const raw of authors) {
-        const author = resolve(f.schema, raw);
-        if (!author) return `author is plain text: ${quote(asText(raw))}.`;
+      const plainText = authors.find((raw) => !isObject(raw));
+      if (plainText !== undefined) return `author is plain text: ${quote(asText(plainText))}.`;
+      for (const author of new Set(authors.map((raw) => resolve(f.schema, raw)!))) {
         const name = asText(author.name);
         if (!name) return "The author object has no name.";
         if (/^by\s/i.test(name)) return `The author name is ${quote(name)}.`;
@@ -1647,8 +1893,8 @@ const GEO_RULES: Rule[] = [
       if (f.brand && phraseAt(opening, f.brand) >= 0) return null;
       if (f.type !== "article" && f.type !== "docs") return f.brand ? `${quote(f.brand)} is not in the first 100 words.` : SKIP;
       if (!f.lead) return SKIP;
-      const share = coverage(f.h1[0] ?? f.title, f.lead.text);
-      return share === null ? SKIP : share < 0.25 ? `The opening shares almost no word with ${quote(f.h1[0] ?? f.title)}.` : null;
+      const share = coverage(f.heading || f.title, f.lead.text);
+      return share === null ? SKIP : share < 0.25 ? `The opening shares almost no word with ${quote(f.heading || f.title)}.` : null;
     },
   },
   {
@@ -1691,9 +1937,9 @@ const GEO_RULES: Rule[] = [
     fix: "Set headline to the text of the visible <h1>.",
     test: (f) => {
       const headline = asText(topArticles(f)[0]?.data.headline);
-      if (!headline || !f.h1[0]) return SKIP;
-      const share = coverage(headline, f.h1[0]);
-      return share === null || share >= 0.5 ? null : `headline is ${quote(headline)} and the h1 is ${quote(f.h1[0])}.`;
+      if (!headline || !f.heading) return SKIP;
+      const share = coverage(headline, f.heading);
+      return share === null || share >= 0.5 ? null : `headline is ${quote(headline)} and the ${f.headingName} is ${quote(f.heading)}.`;
     },
     grep: { pattern: "\"headline\"[^,]*" },
   },
@@ -1705,11 +1951,12 @@ const GEO_RULES: Rule[] = [
       if (products.length === 0) return SKIP;
       const shown = ` ${plain(f.walk.allText)} `;
       // Prices are written "1,200.00", "1.200,00" or "1 200" by country: drop the thousands mark and try both decimal marks.
+      const words = new Set(terms(shown));
       const digits = f.walk.allText.replace(/(\d)[.,'\u2019 \u00a0\u202f](?=\d{3}(?!\d))/g, "$1");
       const shows = (value: string) => [value, String(Number(value))].some((form) => digits.includes(form) || digits.includes(form.replace(".", ",")));
       for (const { data } of products) {
         const name = asText(data.name);
-        if (name && (coverage(name, shown) ?? 1) < 0.5) return `The product name ${quote(name)} is not on the page.`;
+        if (name && (coverage(name, words) ?? 1) < 0.5) return `The product name ${quote(name)} is not on the page.`;
         for (const raw of asList(data.offers).slice(0, 5)) {
           const price = asText(resolve(f.schema, raw)?.price);
           if (price && Number(price) > 0 && !shows(price)) return `The price ${quote(price)} is not on the page.`;
@@ -2031,7 +2278,7 @@ export async function auditSeo(input: AuditSeoInput, deps: AuditSeoDeps = {}): P
   if (input.url) {
     try {
       const address = toPageUrl(input.url) ?? input.url;
-      const got = await (deps.fetchHtml ? deps.fetchHtml(address) : safeFetchHtml(address, { maxBytes: MAX_PAGE_BYTES }));
+      const got = await (deps.fetchHtml ? deps.fetchHtml(address) : safeFetchHtml(address, { maxBytes: AUDIT_SEO_MAX_BYTES }));
       html = got.html;
       fetched = { url: new URL(got.finalUrl), ttfbMs: got.ttfbMs, bytes: got.bytes };
     } catch (error) {
@@ -2095,7 +2342,7 @@ export async function auditSeo(input: AuditSeoInput, deps: AuditSeoDeps = {}): P
       title_chars: [...facts.title].length,
       meta_description_chars: [...facts.description].length,
       canonical: facts.canonicals[0]?.href ? clip(facts.canonicals[0].href, 2048) : null,
-      h1: facts.h1[0] ? clip(facts.h1[0], 300) : null,
+      h1: facts.h1.length > 0 ? clip(facts.headingName === "h1" ? facts.heading : facts.h1[0], 300) : null,
       word_count: facts.words,
       headings: facts.headings.filter((heading) => heading.text).length,
       internal_links: facts.internal.length,

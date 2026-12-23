@@ -134,8 +134,8 @@ export interface OwnerReply {
   stop: string[];
   stop_all: boolean;
   said: string;
-  /** What is left of the message without the answers, when it also carries other text. */
-  rest?: string;
+  /** Set when the message also says something else. Then this is a guess, and the agent, which can read, decides. */
+  mixed?: true;
 }
 
 export interface WaitingOnUserResult {
@@ -642,7 +642,11 @@ export async function syncOwnerActions(store: Store, userId: string, projectName
     const mine = list.filter((item) => item.asks?.includes(ask.id));
     const live = mine.find(isLive);
     const what = tidy(ask.what, WHAT_MAX);
-    if (live) {
+    if (live?.state === "snoozed" && Date.parse(ask.changed_at) > Date.parse(live.updated_at) && !sameAsk(live.what, what)) {
+      // "Later" was said about something else: a new need under the same ask is not covered by it.
+      live.asks = live.asks?.filter((id) => id !== ask.id);
+      if (live.asks?.length === 0) list.splice(list.indexOf(live), 1);
+    } else if (live) {
       if (live.what !== what && live.asks?.length === 1 && what.length >= 3 && ![what, tidy(ask.why, DETAIL_MAX)].some(looksLikeCredential)) live.what = what;
       continue;
     }
@@ -651,7 +655,12 @@ export async function syncOwnerActions(store: Store, userId: string, projectName
     const outcome = addTo(list, userId, project, [{ what: ask.what, ...(ask.why ? { why: ask.why } : {}) }], { source: "finish", run: options.run, now, direct: true });
     const item = outcome.items[0];
     if (item) item.asks = [...new Set([...(item.asks ?? []), ask.id])];
-    else if (!list.some((entry) => entry.project === project && entry.state === "stopped" && sameAsk(entry.what, what))) unkept.push(ask.id);
+    else {
+      // Refused because they said stop to the same thing: the ask goes quiet with it.
+      const stopped = list.find((entry) => entry.project === project && entry.state === "stopped" && sameAsk(entry.what, what));
+      if (stopped) stopped.asks = [...new Set([...(stopped.asks ?? []), ask.id])];
+      else unkept.push(ask.id);
+    }
   }
   if (JSON.stringify(list) !== before) await write(store, userId, list);
   return unkept;
@@ -796,6 +805,11 @@ const LEAD = wordSet(
   "ok okay yes yeah yep yup hey hi please just already finally well so oh and but then also actually honestly look listen ugh fine alright sure tact claude btw fyi",
 );
 const ASKING = wordSet("can could would will");
+const QUESTION_VERB = wordSet("did do does have has had is are was were");
+const ASKED_OF = wordSet("you they we he she i u ya anyone someone somebody");
+/** "Done, continue": an order to carry on, with no work of its own. */
+const GO_ON = /^(?:(?:now|so|please|ok|okay) )?(?:keep going|continue|go on|go ahead|carry on|proceed|next)(?: (?:now|please|then))?$/;
+const TAKES_BACK = wordSet("no nope nah not yet sorry");
 /** Words after the point of a clause: "drop it already", "done now thanks". */
 const TRAIL = wordSet("please pls already again anymore now today yesterday finally too thanks thank you man ever earlier");
 /**
@@ -1196,10 +1210,13 @@ function laterIds(words: string[], targets: Target[], lead: boolean): string[] {
   return plan ? byVerb(plan[1], (plan[2] ?? "").split(" ").filter(Boolean), targets, lead) : [];
 }
 
+/** "Did you pay the invoice" without its question mark, as people type and dictate it. */
+const isAsking = (words: string[]) => QUESTION_VERB.has(words[0]) && (ASKED_OF.has(words[1]) || (words[0] !== "did" && OBJECT_START.has(words[1])));
+
 function readClause(clause: Clause, targets: Target[], place: Place): Finding | null {
   const { words: tokens, request } = opening(clause.tokens);
   // "Done?" asks, it does not tell. "Can you stop reminding me?" is still an order.
-  if ((clause.question && !request) || clause.framed) return null;
+  if ((clause.question && !request) || clause.framed || isAsking(tokens)) return null;
   const done = clause.question ? [] : doneIds(tokens, targets, place.lead, clause.disputed);
   if (done.length > 0) return { kind: "done", ids: done };
   const wait = takeTime(tokens);
@@ -1242,7 +1259,9 @@ export function ownerReply(request: string, open: OwnerAction[]): OwnerReply | n
   // Read first as a message that only answers. A clause left over means it also carries task text, and then the
   // vaguest forms no longer count.
   const asAnswers = findingsOf(clauses, targets, true);
-  const onlyAnswers = clauses.every((clause, at) => asAnswers[at] !== null || isChatter(clause.tokens));
+  // Text that was not read (a code fence, a quoted line, the end of a long message) may hold work too.
+  const unread = request.includes("```") || request.length > REPLY_WINDOW || /^\s*>/m.test(request);
+  const onlyAnswers = !unread && clauses.every((clause, at) => asAnswers[at] !== null || isChatter(clause.tokens) || GO_ON.test(clause.tokens.join(" ")));
   const findings = onlyAnswers ? asAnswers : findingsOf(clauses, targets, false);
   const done = new Set<string>();
   const stop = new Set<string>();
@@ -1271,6 +1290,8 @@ export function ownerReply(request: string, open: OwnerAction[]): OwnerReply | n
   if (stopAll) for (const target of targets) stop.add(target.id);
   // One item gets one outcome: done first, then stop, then later.
   const order = open.map((item) => item.id);
+  // "Done, no, not yet" takes it back.
+  const takenBack = done.size > 0 && clauses.some((clause, at) => !findings[at] && clause.tokens.some((token) => TAKES_BACK.has(token)));
   return {
     done: order.filter((id) => done.has(id)),
     snooze: order.flatMap((id) => {
@@ -1280,20 +1301,25 @@ export function ownerReply(request: string, open: OwnerAction[]): OwnerReply | n
     stop: order.filter((id) => stop.has(id) && !done.has(id)),
     stop_all: stopAll,
     said: cutText(said.join(". "), SAID_MAX),
-    ...(onlyAnswers ? {} : { rest: withoutAnswers(request, clauses.filter((_, at) => findings[at] !== null)) }),
+    ...(onlyAnswers && !takenBack ? {} : { mixed: true as const }),
   };
 }
 
-/** The message without its answers and the joints they leave. Words that cannot be found as they were stay in. */
-function withoutAnswers(request: string, answers: Clause[]): string {
-  let rest = request;
-  for (const { raw } of answers) {
-    const at = rest.indexOf(raw);
-    if (at < 0) continue;
-    const after = rest.slice(at + raw.length).replace(/^[\s.!?;,]+/, "").replace(/^(?:and|but|then|so) /i, "");
-    rest = `${rest.slice(0, at)}${after}`;
-  }
-  return rest.trim() || request;
+/**
+ * The waiting items a message may be about when it is not plainly an answer: it was read as a guess, or it uses the
+ * item's own verb as something that happened beside another of its words. Nothing is changed on the strength of this.
+ */
+export function mayAnswer(request: string, open: OwnerAction[]): OwnerAction[] {
+  const reply = ownerReply(request, open);
+  const guessed = new Set(reply ? [...reply.done, ...reply.stop, ...reply.snooze.map((entry) => entry.id)] : []);
+  const words = tokensOf(cleanText(request.slice(0, REPLY_WINDOW)));
+  const stems = new Set(words.map(stem));
+  const happened = new Set(words.filter((word) => isPast(word) || SAME_FORM.has(word)).map(stem));
+  return open.filter((item) => {
+    if (guessed.has(item.id)) return true;
+    const meaning = meaningOf(orderOf(item.what));
+    return happened.has(meaning.head) && [...meaning.stems].some((word) => word !== meaning.head && stems.has(word));
+  });
 }
 
 // ---------------------------------------------------------------------------

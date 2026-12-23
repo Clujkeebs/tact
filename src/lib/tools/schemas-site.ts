@@ -50,11 +50,12 @@ export const PlanSiteShape = {
   detail: z
     .enum(["summary", "full"])
     .default("summary")
-    .describe("summary: a card for the core items that fit and every item id in order, under 14,000 characters. full: every card with its how steps, a much larger reply, so pass phase with it"),
+    .describe("summary: a card for the core items that fit and every item id in order, under 14,000 characters. full: cards with their how steps. Pass phase with it: that reply stays under 20 KB, while the whole plan in full is several times larger"),
   phase: z
     .enum(SITE_PHASES)
     .optional()
-    .describe("Return cards for this phase only. Use it with detail full as you reach each phase. Pages, order, counts and owner_actions still cover the whole plan"),
+    .describe("Return cards for this phase only. Use it with detail full as you reach each phase: that reply holds this phase alone, and left_out names what it leaves out"),
+  from: z.string().trim().min(1).max(40).optional().describe("With detail full and a phase: the item id to start the cards at. Pass the id that left_out or next gives when a phase did not fit in one reply"),
 };
 export const PlanSiteInput = z.object(PlanSiteShape);
 export type PlanSiteInput = z.input<typeof PlanSiteInput>;
@@ -88,15 +89,18 @@ export const PlanSiteOutput = z.object({
     id: z.enum(SITE_TYPE_IDS),
     label: z.string(),
     matched_on: z.string().describe("The type argument, the keyword found in the business text, or a note that nothing matched"),
+    certainty: z.enum(["given", "clear", "guess", "none"]).describe("given: the type argument. clear: the text names the business. guess: the words could mean something else, so confirm with the person. none: no type matched, so this is the general plan"),
   }),
-  needs: z.array(z.enum(SITE_NEEDS)).describe("The needs the plan was built for: the type's own, changed by any flag passed in"),
+  needs: z.array(z.enum(SITE_NEEDS)).describe("The needs the plan was built for: the type's own, changed by what the text says and then by any flag passed in"),
+  needs_from_text: z.array(z.string()).optional().describe("Needs the business text turned on or off, each with the words that did it. Pass the flag to overrule one"),
   primary_action: z.string(),
-  pages: z.array(PlannedPage).min(1),
+  pages: z.array(PlannedPage).describe("Empty with detail full and a phase: left_out says how to get them"),
   setup: z.array(z.object({ area: z.string(), items: z.array(SetupCard).min(1) })).describe("Cards by area. The summary holds the cards that fit: order holds every id"),
   done: z.array(z.string()).describe("Ids of the items already_have marked as finished"),
   unmatched: z.array(z.string()).max(3).optional().describe("The first already_have entries that matched no item id or area name"),
   owner_actions: z.array(z.object({ id: z.string(), what: z.string().max(160), why: z.string() })).describe("Requests to pass to the person, one per owner or both item"),
-  order: z.array(z.object({ phase: z.enum(SITE_PHASES), do: z.array(z.string()).min(1), then: z.string() })).describe("Every item id that applies, in working order"),
+  order: z.array(z.object({ phase: z.enum(SITE_PHASES), do: z.array(z.string()).min(1), then: z.string() })).describe("Every item id that applies, in working order. Only the phase asked for when detail is full"),
+  left_out: z.array(z.string()).optional().describe("What a reply with detail full and a phase leaves out, and how to get it"),
   tools: z.array(z.object({ when: z.string(), call: z.string() })),
   listings: z.array(z.string()),
   counts: z.object({

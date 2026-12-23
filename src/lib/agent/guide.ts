@@ -108,7 +108,7 @@ export const CAPABILITIES: readonly Capability[] = [
     need: "Which pages a website needs, and everything to set up around them",
     tools: ["plan_site"],
     how: "plan_site returns the pages to build, a setup checklist from the domain to the month after launch with a pass or fail check on each item, and what only the owner can do. Send the owner their part first, then build each page with design_page.",
-    when: /\b(?:(?:build|make|create|plan|start|launch|set ?up)\b[^.!?]{0,40}\b(?:website|web ?site)|what (?:pages|do i need)[^.!?]{0,30}\b(?:website|web ?site)|site ?map|launch checklist)\b/,
+    when: /\b(?:(?:build|make|create|plan|start|launch|set ?up|need|want)(?: (?:me|us|my|our|a|an|the|new|whole|full|simple|small|business|company|portfolio)){1,5} (?:web ?site)(?! (?:scraper|checker|monitor|crawler|header|footer|banner))|what pages[^.!?]{0,30}\b(?:web ?site|site)|(?:web ?site|site) (?:launch )?checklist)\b/,
     offer: "I can plan the whole site first: the pages, the setup checklist and what only you can do.",
   },
   {
@@ -117,7 +117,7 @@ export const CAPABILITIES: readonly Capability[] = [
     need: "Get found on Google and quoted by ChatGPT, Claude and Perplexity",
     tools: ["audit_seo", "make_seo_files"],
     how: "audit_seo grades one page for search, answer engines and AI citations and lists what to fix first. make_seo_files writes robots.txt, sitemap.xml, llms.txt, head tags and JSON-LD from the site's real facts. Fix in order, then grade again. Neither promises rankings.",
-    when: /\b(?:seo|aeo|geo|rank(?:ing|s)?|google search|search engines?|llms\.txt|robots\.txt|sitemap|structured data|json-?ld|schema markup|meta (?:tags?|description)|(?:cited|quoted|found|show up) (?:by|on|in) (?:google|chatgpt|claude|perplexity|ai))\b/,
+    when: /\b(?:seo|aeo|generative engine|rank(?:ing|s)?\b[^.!?]{0,30}\b(?:google|search|bing)|google rank(?:ing)?s?|search engines?|llms\.txt|robots\.txt|sitemap|json-?ld|schema markup|meta (?:tags?|description)|(?:cited|quoted|found|show up) (?:by|on|in) (?:google|chatgpt|claude|perplexity|ai))\b/,
     offer: "I can grade the page for search and AI answers and say what to fix first.",
   },
   {
@@ -126,7 +126,7 @@ export const CAPABILITIES: readonly Capability[] = [
     need: "Write a post worth reading, with nothing made up",
     tools: ["plan_post", "grade_post"],
     how: "plan_post returns the brief to write from: format, titles, a direct answer, an outline with the proof each section needs and what only the author can add. Write it, then grade_post on the draft, fix the first five and grade again.",
-    when: /\b(?:blog(?: ?posts?)?|article|tutorial|write (?:a |an )?(?:post|guide|how-to)|newsletter)\b/,
+    when: /\b(?:blog ?posts?|(?:write|draft|plan|publish|grade|edit|outline)\b(?: (?!and\b|to\b|from\b|in\b|on\b|for\b|about\b)[\w'-]+){0,4} (?:blog|article|tutorial|newsletter|how-to))\b/,
     offer: "I can plan the post and grade the draft before it goes out.",
   },
   {

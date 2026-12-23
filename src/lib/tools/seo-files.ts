@@ -6,7 +6,8 @@
  * is ever written.
  */
 import type { z } from "zod";
-import { MAX_HEAD_PAGES, MakeSeoFilesInput, type MakeSeoFilesOutput, normalPath, normalRule, oneLine, parseOpeningHours } from "./schemas-seo-files";
+import { ApiError } from "../errors";
+import { MakeSeoFilesInput, type MakeSeoFilesOutput, normalPath, normalRule, oneLine, parseOpeningHours } from "./schemas-seo-files";
 
 export {
   MAKE_SEO_FILES_DESCRIPTION,
@@ -25,6 +26,7 @@ type Stack = NonNullable<Facts["stack"]>;
 type Business = NonNullable<Facts["business"]>;
 type FileName = "robots.txt" | "sitemap.xml" | "llms.txt" | "llms-full.txt";
 type Node = Record<string, unknown>;
+type SeoFile = MakeSeoFilesOutput["files"][number];
 
 interface Site {
   name: string;
@@ -417,9 +419,13 @@ function addressNode(address: Business["address"]): Node | string | undefined {
 
 const websiteId = (site: Site): string => `${site.origin}/#website`;
 
-/** A short copy of the owner for pages that do not carry the full node, so the reference never points at nothing. */
+/**
+ * A short copy of the owner for pages that do not carry the full node, so the
+ * reference never points at nothing. A place keeps its address here too:
+ * Google and audit_seo read each page alone and ask a LocalBusiness for one.
+ */
 function ownerRef(ctx: Context): Node {
-  return { "@type": ctx.owner.type, "@id": ctx.owner.id, name: ctx.site.name, url: ctx.homeUrl };
+  return { "@type": ctx.owner.type, "@id": ctx.owner.id, name: ctx.site.name, url: ctx.homeUrl, address: ctx.owner.place ? ctx.address : undefined };
 }
 
 function websiteRef(ctx: Context): Node {
@@ -635,12 +641,6 @@ function findWarnings(ctx: Context, trails: Map<Page, Trail | null>): string[] {
   const articles = pages.filter((page) => page.type === "article");
   const products = pages.filter((page) => page.type === "product");
 
-  if (pages.length > MAX_HEAD_PAGES) {
-    const leftOut = pages.slice(MAX_HEAD_PAGES).map((page) => page.path);
-    out.push(
-      `Head tags and JSON-LD cover the first ${MAX_HEAD_PAGES} of ${pages.length} pages. Left out: ${leftOut.join(", ")}. Call again with the home page plus those pages to get their tags. Keep the files from this call, and the verify steps that check them: the next call only knows the pages it is given.`,
-    );
-  }
   if (homes.length === 0) out.push(`No page has type home, so no WebSite or ${owner.type} JSON-LD was written. Add the home page with type "home".`);
   if (homes.length > 1) warn(homes, (paths) => `More than one page has type home: ${paths}. Keep one, because WebSite and ${owner.type} belong on a single page.`);
 
@@ -796,9 +796,9 @@ const PLATFORM_SERVES: Partial<Record<Stack, Partial<Record<FileName, string>>>>
   },
 };
 
-/** One page per page type, in input order: enough to prove each kind of tag without reading every page twice. */
-function samples(heads: Head[]): Head[] {
-  const seen = new Set<PageType>();
+/** One page per page type, in input order: enough to prove each kind of tag without reading every page twice. Types checked in an earlier part are left out. */
+function samples(heads: Head[], earlier: Head[]): Head[] {
+  const seen = new Set<PageType>(earlier.map(({ page }) => page.type));
   return heads.filter(({ page }) => {
     if (seen.has(page.type)) return false;
     seen.add(page.type);
@@ -838,11 +838,10 @@ function robotsPolicyStep(origin: string, mode: Mode): MakeSeoFilesOutput["verif
   };
 }
 
-function verifySteps(ctx: Context, mode: Mode, stack: Stack | undefined, inSitemap: Page[], hasFullOutline: boolean, heads: Head[]): MakeSeoFilesOutput["verify"] {
+/** Checks on the files. They come in part 1 with the facts about the whole site. */
+function verifyFiles(ctx: Context, mode: Mode, stack: Stack | undefined, inSitemap: Page[], hasFullOutline: boolean): MakeSeoFilesOutput["verify"] {
   const { origin } = ctx.site;
-  const sampled = samples(heads);
   const hidden = ctx.pages.find((page) => page.noindex);
-  const noindexHead = heads.find(({ page }) => page.noindex);
   /** The count this file gives, with a note when the platform may serve a different file at that URL. */
   const counted = (count: string, file: FileName): string => [count, stack && PLATFORM_SERVES[stack]?.[file]].filter(Boolean).join(". ");
   return [
@@ -864,21 +863,34 @@ function verifySteps(ctx: Context, mode: Mode, stack: Stack | undefined, inSitem
     ...(hasFullOutline
       ? [{ what: "llms-full.txt has no placeholder left", command: `${fetchFile(origin, "llms-full.txt")} | grep -c ${sh(FULL_TEXT_MARK)}`, expect: "0: every placeholder was replaced with page text" }]
       : []),
+  ];
+}
+
+/** Checks on the tags of the pages in one part, so that no command repeats a URL list from another part. */
+function verifyHeads(heads: Head[], earlier: Head[]): MakeSeoFilesOutput["verify"] {
+  if (heads.length === 0) return [];
+  const sampled = samples(heads, earlier);
+  const noindexHead = earlier.some(({ page }) => page.noindex) ? undefined : heads.find(({ page }) => page.noindex);
+  return [
     {
       what: "Every page carries exactly one canonical tag",
       command: eachPage(heads, "printf '%s ' \"$u\"", "grep -oiE 'rel=\"?canonical' | wc -l"),
       expect: "Every line ends with 1. A 0 means the tag is missing or the URL redirects, which this check does not follow: pass the path in the form the site serves",
     },
-    {
-      what: "Head tags are live on one page of each type",
-      command: eachPage(sampled, "printf '== %s\\n' \"$u\"", `grep -oiE ${sh(HEAD_TAG_PATTERN)}`),
-      expect: `The tags from head html for each page. ${sampled.map(({ page, html }) => `${page.path}: ${html.split("\n").length} tags`).join("; ")}`,
-    },
-    {
-      what: "JSON-LD is live on one page of each type",
-      command: eachPage(sampled, "printf '== %s\\n' \"$u\"", `grep -oE '"@type": ?"[A-Za-z]+"' | sort -u`),
-      expect: `At least these types. ${sampled.map(({ page, nodes }) => `${page.path}: ${typesIn(nodes).join(", ")}`).join("; ")}`,
-    },
+    ...(sampled.length > 0
+      ? [
+          {
+            what: "Head tags are live on one page of each type",
+            command: eachPage(sampled, "printf '== %s\\n' \"$u\"", `grep -oiE ${sh(HEAD_TAG_PATTERN)}`),
+            expect: `The tags from head html for each page. ${sampled.map(({ page, html }) => `${page.path}: ${html.split("\n").length} tags`).join("; ")}`,
+          },
+          {
+            what: "JSON-LD is live on one page of each type",
+            command: eachPage(sampled, "printf '== %s\\n' \"$u\"", `grep -oE '"@type": ?"[A-Za-z]+"' | sort -u`),
+            expect: `At least these types. ${sampled.map(({ page, nodes }) => `${page.path}: ${typesIn(nodes).join(", ")}`).join("; ")}`,
+          },
+        ]
+      : []),
     ...(noindexHead
       ? [{ what: `noindex tag on ${noindexHead.page.path}`, command: `curl -sg ${sh(noindexHead.page.url)} | grep -ciE '<meta[^>]+name="robots"[^>]+noindex'`, expect: "1" }]
       : []),
@@ -908,13 +920,14 @@ function submitSteps(origin: string): MakeSeoFilesOutput["submit"] {
  * the wording ends the loop once no fact changes. The software line stops an
  * agent from inventing the rating that the Google test asks for.
  */
-function nextSteps(stack: Stack | undefined, capped: boolean, hasWarnings: boolean, hasSoftware: boolean): string {
+function nextSteps(stack: Stack | undefined, part: MakeSeoFilesOutput["part"], hasWarnings: boolean, hasSoftware: boolean): string {
+  const more = part.number < part.of;
   return [
     hasWarnings && "First act on each warning you have the facts for, and call again if any input changed.",
+    more && `This is part ${part.number} of ${part.of}. Still to come: ${part.left}. Call again with the same input and part ${part.number + 1} to get the next ones, and go on until part ${part.of}. If you change the input, start again at part 1.`,
     "Save each file where its where text says.",
     (stack && HEAD_HOW[stack]) ?? "Paste html inside the head of each page and the json_ld blocks right after it.",
-    "Deploy, then run every verify command and compare the output with expect.",
-    capped && "Call again with the home page plus the pages the first warning lists to get their tags.",
+    part.of > 1 ? "After the last part, deploy, then run the verify commands from every part and compare the output with expect." : "Deploy, then run every verify command and compare the output with expect.",
     "Check one page of each type in the Google Rich Results Test. It reports nothing for types that have no Google rich result, such as WebPage.",
     hasSoftware && "For SoftwareApplication it asks for a rating or review: leave that open unless the page shows real ones.",
     "Pass the submit steps marked user to the site owner.",
@@ -922,6 +935,73 @@ function nextSteps(stack: Stack | undefined, capped: boolean, hasWarnings: boole
   ]
     .filter((step): step is string => Boolean(step))
     .join(" ");
+}
+
+/** What a later part says: the reader has part 1, so only what changed. */
+function nextInLaterPart(part: MakeSeoFilesOutput["part"]): string {
+  return part.number < part.of
+    ? `Use these the way part 1 says. This is part ${part.number} of ${part.of}. Still to come: ${part.left}. Call again with the same input and part ${part.number + 1}.`
+    : "This is the last part. Use these the way part 1 says, then deploy, run the verify commands from every part and compare the output with expect. The warnings and the submit steps are in part 1.";
+}
+
+/* -------------------------------- parts -------------------------------- */
+
+/**
+ * The most one reply may weigh, in bytes of JSON. Clients cut or refuse long
+ * tool results, and a cut reply loses pages without a word, so a larger site is
+ * handed over in parts. The room up to 20,000 is for what the server adds.
+ */
+const PART_BYTES = 18_500;
+
+const bytes = (value: unknown): number => Buffer.byteLength(JSON.stringify(value));
+
+interface Slice {
+  files: SeoFile[];
+  heads: Head[];
+  /** Index of the first page in heads. */
+  from: number;
+}
+
+/**
+ * Splits files, then pages, into parts under the limit, in order. A part always
+ * takes at least one item, so a single file over the limit stands alone and is
+ * still whole. The same input always splits the same way.
+ */
+function split(files: SeoFile[], heads: Head[], firstPart: number, laterPart: number): Slice[] {
+  const out: Slice[] = [{ files: [], heads: [], from: 0 }];
+  let room = PART_BYTES - firstPart;
+  const place = (size: number, from: number): Slice => {
+    const slice = out[out.length - 1];
+    if (size <= room || slice.files.length + slice.heads.length === 0) {
+      room -= size;
+      return slice;
+    }
+    const next: Slice = { files: [], heads: [], from };
+    out.push(next);
+    room = PART_BYTES - laterPart - size;
+    return next;
+  };
+  for (const file of files) place(bytes(file) + 1, 0).files.push(file);
+  heads.forEach((head, index) => {
+    // The checks repeat the URL three times and, for the first page of a type, its path and types.
+    const checks = verifyHeads([head], heads.slice(0, index)).reduce((sum, step) => sum + bytes(step.expect) + bytes(head.page.url), 0);
+    place(bytes(headEntry(head)) + 1 + checks, index).heads.push(head);
+  });
+  return out;
+}
+
+function headEntry({ page, html, nodes }: Head): MakeSeoFilesOutput["head"][number] {
+  return { path: page.path, html, json_ld: nodes.map(ldScript) };
+}
+
+/** Names what the parts after this one hold: each file by name, the pages by their place in the input. */
+function leftAfter(slices: Slice[], index: number, heads: Head[]): string {
+  const files = slices.slice(index + 1).flatMap((slice) => slice.files.map((file) => file.path));
+  const from = slices[index].from + slices[index].heads.length;
+  const total = heads.length;
+  const range = from + 1 === total ? `page ${total} of ${total} (${heads[from].page.path})` : `pages ${from + 1} to ${total} of ${total} (${heads[from]?.page.path} to ${heads[total - 1].page.path})`;
+  const left = [...files, ...(from < total ? [`head tags and JSON-LD for ${range}`] : [])];
+  return left.length === 0 ? "nothing" : left.join(", ");
 }
 
 /* --------------------------------- run --------------------------------- */
@@ -955,10 +1035,10 @@ export function makeSeoFiles(raw: MakeSeoFilesInput): MakeSeoFilesOutput {
   const inSitemap = pages.filter((page) => !page.noindex && !page.blocked);
   const longForm = inSitemap.filter((page) => page.type === "docs" || page.type === "article");
   const trails = new Map(pages.map((page): [Page, Trail | null] => [page, breadcrumbTrail(page, ctx)]));
-  const heads: Head[] = pages.slice(0, MAX_HEAD_PAGES).map((page) => ({ page, html: headHtml(page, site), nodes: pageNodes(page, ctx, trails.get(page) ?? null) }));
+  const heads: Head[] = pages.map((page) => ({ page, html: headHtml(page, site), nodes: pageNodes(page, ctx, trails.get(page) ?? null) }));
   const warnings = findWarnings(ctx, trails);
 
-  const files: MakeSeoFilesOutput["files"] = [
+  const files: SeoFile[] = [
     {
       path: "robots.txt",
       content: robotsTxt(origin, facts.ai_crawlers, rules),
@@ -989,12 +1069,35 @@ export function makeSeoFiles(raw: MakeSeoFilesInput): MakeSeoFilesOutput {
       : []),
   ];
 
-  return {
-    files,
-    head: heads.map(({ page, html, nodes }) => ({ path: page.path, html, json_ld: nodes.map(ldScript) })),
-    warnings,
-    verify: verifySteps(ctx, facts.ai_crawlers, facts.stack, inSitemap, longForm.length > 0, heads),
-    submit: submitSteps(origin),
-    next: nextSteps(facts.stack, pages.length > MAX_HEAD_PAGES, warnings.length > 0, heads.some(({ nodes }) => nodes.some((node) => node["@type"] === "SoftwareApplication"))),
+  const verify = verifyFiles(ctx, facts.ai_crawlers, facts.stack, inSitemap, longForm.length > 0);
+  const submit = submitSteps(origin);
+  const hasSoftware = heads.some(({ nodes }) => nodes.some((node) => node["@type"] === "SoftwareApplication"));
+  const reply = (slices: Slice[], index: number): MakeSeoFilesOutput => {
+    const slice = slices[index];
+    const part = { number: index + 1, of: slices.length, left: leftAfter(slices, index, heads) };
+    const checks = verifyHeads(slice.heads, heads.slice(0, slice.from));
+    const first = index === 0;
+    return {
+      files: slice.files,
+      head: slice.heads.map(headEntry),
+      warnings: first ? warnings : [],
+      verify: first ? [...verify, ...checks] : checks,
+      submit: first ? submit : [],
+      part,
+      next: first ? nextSteps(facts.stack, part, warnings.length > 0, hasSoftware) : nextInLaterPart(part),
+    };
   };
+
+  // What a part weighs before any file or page is in it, with the fixed text of the page checks.
+  const empty: Slice = { files: [], heads: [], from: 0 };
+  const fixed = bytes(verifyHeads(heads.slice(0, 1), []));
+  const slices = split(files, heads, bytes(reply([empty, { files, heads, from: 0 }], 0)) + fixed, bytes(reply([empty, empty, { files, heads, from: 0 }], 1)) + fixed);
+  if (facts.part > slices.length) {
+    throw new ApiError(
+      400,
+      "seo_files_no_such_part",
+      slices.length === 1 ? "This input has 1 part. Leave part out." : `This input has ${slices.length} parts. Pass a part from 1 to ${slices.length}, with the same input as in part 1.`,
+    );
+  }
+  return reply(slices, facts.part - 1);
 }

@@ -9,7 +9,8 @@
 import { z } from "zod";
 
 export const MAX_PAGES = 200;
-export const MAX_HEAD_PAGES = 50;
+/** Four files and a page at a time is the most parts an input can have. */
+const MAX_PARTS = MAX_PAGES + 4;
 
 const MAX_URL = 2048;
 const MAX_PATH = 200;
@@ -331,7 +332,7 @@ export const MakeSeoFilesShape = {
     .min(1)
     .max(MAX_PAGES)
     .describe(
-      "The pages to cover, 1 to 200, in the order they should be listed. sitemap.xml and llms.txt cover all of them. Head tags and JSON-LD are written for the first 50, and a warning names the rest so you can call again with the home page and those pages.",
+      "The pages to cover, 1 to 200, in the order they should be listed. sitemap.xml and llms.txt cover all of them, and every page gets head tags and JSON-LD. A larger site comes back in parts: see part.",
     ),
   ai_crawlers: z
     .enum(AI_CRAWLER_MODES)
@@ -356,6 +357,13 @@ export const MakeSeoFilesShape = {
     .enum(STACKS)
     .optional()
     .describe("What the site is built with. It only changes the text that says where each file and tag goes."),
+  part: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_PARTS)
+    .default(1)
+    .describe("Which part of the reply to return. Leave it out on the first call. When part.of in the reply is above 1, call again with the same input and part 2, then 3, up to part.of."),
 };
 
 export const MakeSeoFilesInput = z.object(MakeSeoFilesShape).superRefine((input, ctx) => {
@@ -385,7 +393,7 @@ export const MakeSeoFilesOutput = z.object({
         why: z.string().describe("What the file does and what it does not do."),
       }),
     )
-    .min(3),
+    .describe("The files in this part. Part 1 starts with robots.txt."),
   head: z
     .array(
       z.object({
@@ -394,10 +402,18 @@ export const MakeSeoFilesOutput = z.object({
         json_ld: z.array(z.string()).min(1).describe('Complete <script type="application/ld+json"> blocks for the page.'),
       }),
     )
-    .max(MAX_HEAD_PAGES),
-  warnings: z.array(z.string()),
-  verify: z.array(z.object({ what: z.string(), command: z.string(), expect: z.string() })),
-  submit: z.array(z.object({ where: z.string(), how: z.string(), owner: z.enum(["user", "agent"]) })),
+    .max(MAX_PAGES)
+    .describe("The pages in this part, in input order."),
+  warnings: z.array(z.string()).describe("Weak or missing facts on the whole site. In part 1 only."),
+  verify: z.array(z.object({ what: z.string(), command: z.string(), expect: z.string() })).describe("Checks on the files in part 1, and in every part checks on its pages."),
+  submit: z.array(z.object({ where: z.string(), how: z.string(), owner: z.enum(["user", "agent"]) })).describe("Where to submit the sitemap. In part 1 only."),
+  part: z
+    .object({
+      number: z.number().int().describe("The part this reply is."),
+      of: z.number().int().describe("How many parts there are."),
+      left: z.string().describe('What the parts after this one hold, or "nothing".'),
+    })
+    .describe("A reply is kept small, so a larger site comes in parts. Call again with the same input and the next part number."),
   next: z.string(),
 });
 export type MakeSeoFilesOutput = z.infer<typeof MakeSeoFilesOutput>;
@@ -405,7 +421,7 @@ export type MakeSeoFilesOutput = z.infer<typeof MakeSeoFilesOutput>;
 export const MAKE_SEO_FILES_TITLE = "Write robots.txt, sitemap, llms.txt and page head tags";
 
 export const MAKE_SEO_FILES_DESCRIPTION =
-  "Use when a site is about to launch, gained pages, or is hard to find in search or AI answers, and you know its facts: name, https origin and what each page is. Returns robots.txt, sitemap.xml and llms.txt ready to save (plus an llms-full.txt outline when there are docs or articles), head tags and JSON-LD script blocks for up to 50 pages, warnings on weak titles, descriptions and missing facts, curl commands that prove each file and tag is live, and where to submit the sitemap. Then act on the warnings and call again if a fact changed, save each file where its where text says, put each page's html and json_ld into that page, deploy, run every verify command, and pass the submit steps marked user to the site owner. It writes files and tags from the facts you give. It never invents ratings, dates or prices and it does not promise rankings or traffic.";
+  "Use when a site is about to launch, gained pages, or is hard to find in search or AI answers, and you know its facts: name, https origin and what each page is. Returns robots.txt, sitemap.xml and llms.txt ready to save (plus an llms-full.txt outline when there are docs or articles), head tags and JSON-LD script blocks for every page, warnings on weak titles, descriptions and missing facts, curl checks for each file and tag, and where to submit the sitemap. A larger site comes in parts: part says what is left. Then act on the warnings, call again for each part left, save each file where its where text says, put each page's html and json_ld into that page, deploy, run every verify command, and pass the submit steps marked user to the site owner. It writes files and tags from the facts you give. It never invents ratings, dates or prices and it does not promise rankings or traffic.";
 
 export const MAKE_SEO_FILES_EXAMPLE: MakeSeoFilesInput = {
   site: {

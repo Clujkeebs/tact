@@ -50,7 +50,7 @@ import { GATE_MIN_GRADE, MISSION_JOBS_MAX, MISSION_KINDS, PROOF_MIN_LENGTH, clas
 import { markJourney } from "./journey";
 import { activeMissions, closeMissionOfRun, dropMission, missionCommand, pickMission, rebindMission, trackMission, type MissionCommand } from "./slash";
 import { SPOKEN_MAX_CHARS, dictatedPrompt, leftOutOfPrompt, repairSpeech, spokenPrompt } from "./dictation";
-import { followUp, hearOwner, quietAsks, type Heard, type OwnerAnswer, type Remind } from "./owner-sync";
+import { followUp, hearOwner, maybeView, quietAsks, type MaybeAnswered, type Heard, type OwnerAnswer, type Remind } from "./owner-sync";
 import { asksOfRun, openAsks, openView, readAsks, recordAsks, settleAsks, startView, unaccounted, type AsksView } from "./asks";
 import { PROOF_HOW, proofProblem } from "./proof";
 import { fitsFor } from "./guide";
@@ -1086,6 +1086,8 @@ interface StartedRun {
   asks?: AsksView;
   /** What the user's message settled of the things that waited on them. */
   answered?: OwnerAnswer[];
+  /** What waits on the user that this message may answer, beside its own work. The agent reads and decides. */
+  maybe_answered?: MaybeAnswered;
   /** The one line about what waits on the user, to end the reply with. */
   remind?: Remind;
   done_when: string[];
@@ -1429,12 +1431,12 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     input = { ...input, request: view.goal, kind: view.kind, project: saved.project, depth: "full" };
   }
   // What the speaker corrected while talking is applied to everything read from here on; intake reads the words as said so it can report the correction.
-  // An answer to what waits on the user is taken out first: "I approved the email. Build a landing page" is one new job, not a loop.
+  // A message that only answers what waits on the user is acted on here. The raw text is read, because the lines matter.
   const followsUp = !options.iteration && !options.snapshot && !resumed;
   const heard: Heard = followsUp
-    ? await safely(() => withAccountLock(userId, () => hearOwner(store, userId, input.project, input.request, now)), { answered: [], onlyAnswer: false })
-    : { answered: [], onlyAnswer: false };
-  const asSaid = heard.rest && heard.rest.trim().length >= 3 ? heard.rest : input.request;
+    ? await safely(() => withAccountLock(userId, () => hearOwner(store, userId, input.project, rawInput.request, now)), { answered: [], onlyAnswer: false, maybe: [] })
+    : { answered: [], onlyAnswer: false, maybe: [] };
+  const asSaid = input.request;
   const request = repairSpeech(asSaid).text;
   if (options.iteration) {
     const brief = await iterationBrief(store, userId, input, options, now);
@@ -1687,6 +1689,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   // What waits on the user is said again in every reply, a quick question's too, until they do it or say stop.
   const remind = options.iteration || options.snapshot ? undefined : (await safely(() => withAccountLock(userId, () => followUp(store, userId, scope, now, { run: id })), undefined))?.remind;
   const quiet = await safely(() => quietAsks(store, userId, now), () => false);
+  const maybe = maybeView(heard.maybe, scope);
   let asks = recorded ? startView({ ...recorded, earlier: recorded.earlier.filter((ask) => !quiet(ask)) }, now) : null;
   // A check-in with no project named looks across every project.
   if (tracksAsks && checkIn && scope === "global") {
@@ -1890,6 +1893,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     ...(gathering ? { gather: { ask: gather.ask } } : {}),
     ...(asks ? { asks } : {}),
     ...(heard.answered.length > 0 ? { answered: heard.answered } : {}),
+    ...(maybe ? { maybe_answered: maybe } : {}),
     ...(remind ? { remind } : {}),
     done_when: jobList
       ? [`Every one of the ${jobList.length} jobs under contract.jobs is done and its check was run.`, "Anything blocked names exactly what the user must do, asked once.", "The report lists every job once with its proof."]

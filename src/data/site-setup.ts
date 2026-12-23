@@ -84,6 +84,7 @@ export const SITE_TYPE_IDS = [
   "mobile_app",
   "developer_tool",
   "ecommerce",
+  "marketplace",
   "marketplace_seller",
   "restaurant",
   "cafe_bakery",
@@ -114,6 +115,7 @@ export const SITE_TYPE_IDS = [
   "school_tutor",
   "pet_services",
   "auto_repair",
+  "car_dealer",
   "blog_publication",
   "personal_site",
   "small_business",
@@ -161,6 +163,7 @@ const MAILING_LIST_TYPES: SiteTypeId[] = [
   "community_group",
   "coach_consultant",
   "saas",
+  "marketplace",
 ];
 
 export const SITE_SETUP_ITEMS: SiteSetupItem[] = [
@@ -764,7 +767,7 @@ export const SITE_SETUP_ITEMS: SiteSetupItem[] = [
     check: "The owner has confirmed every price, limit and product claim that is on the site.",
     who: "owner",
     ask: "Confirm each plan's price and limits, what a trial includes, and which product claims are true today.",
-    phase: "before_build", effort: "hour", applies: { types: ["saas", "mobile_app", "developer_tool"] },
+    phase: "before_build", effort: "hour", applies: { types: ["saas", "mobile_app", "developer_tool", "marketplace"] },
   },
   {
     id: "content.catalogue-facts",
@@ -779,7 +782,7 @@ export const SITE_SETUP_ITEMS: SiteSetupItem[] = [
     check: "Every product on the site has a name, a price, a photo and a stock state the owner supplied.",
     who: "owner",
     ask: "Send me each product's name, price, photos, options and stock, and any spec sheets.",
-    phase: "before_build", effort: "day", applies: { types: ["ecommerce", "local_shop", "marketplace_seller", "b2b_manufacturer"] },
+    phase: "before_build", effort: "day", applies: { types: ["ecommerce", "local_shop", "marketplace_seller", "b2b_manufacturer", "car_dealer"] },
   },
   {
     id: "content.stay-facts",
@@ -932,7 +935,7 @@ export const SITE_SETUP_ITEMS: SiteSetupItem[] = [
     ],
     check: "The gallery loads thumbnails first, opens a large image on tap, and works by keyboard and by swipe.",
     who: "agent", phase: "build", effort: "hour",
-    applies: { types: ["photographer", "wedding_vendor", "freelancer_portfolio", "musician_artist", "hotel_rental", "salon_barber", "trades", "real_estate"] },
+    applies: { types: ["photographer", "wedding_vendor", "freelancer_portfolio", "musician_artist", "hotel_rental", "salon_barber", "trades", "real_estate", "car_dealer"] },
   },
 
   /* -------------------- Forms, booking and spam protection -------------------- */
@@ -1209,7 +1212,7 @@ export const SITE_SETUP_ITEMS: SiteSetupItem[] = [
     ],
     check: "Every product page shows price, currency and availability, and its Product markup passes the Rich Results Test.",
     who: "agent", phase: "build", effort: "day",
-    applies: { needs: ["sells_online"], types: ["ecommerce", "local_shop", "marketplace_seller", "b2b_manufacturer"] },
+    applies: { needs: ["sells_online"], types: ["ecommerce", "local_shop", "marketplace_seller", "b2b_manufacturer", "musician_artist", "cafe_bakery"] },
   },
   {
     id: "payments.shipping",
@@ -1223,7 +1226,7 @@ export const SITE_SETUP_ITEMS: SiteSetupItem[] = [
     ],
     check: "An address inside a zone gets the right rate, and one outside is told the shop does not deliver there.",
     who: "agent", phase: "build", effort: "hour",
-    applies: { needs: ["sells_online"], types: ["ecommerce", "local_shop", "marketplace_seller", "b2b_manufacturer", "cafe_bakery"] },
+    applies: { needs: ["sells_online"], types: ["ecommerce", "local_shop", "marketplace_seller", "b2b_manufacturer", "cafe_bakery", "musician_artist"] },
   },
   {
     id: "payments.stock",
@@ -1262,6 +1265,20 @@ export const SITE_SETUP_ITEMS: SiteSetupItem[] = [
     check: "A test customer can change plan, update the card and cancel without contacting support.",
     who: "agent", phase: "build", effort: "hour",
     applies: { needs: ["sells_online"], types: ["saas", "mobile_app", "developer_tool", "course_creator", "newsletter", "gym_studio", "nonprofit"] },
+  },
+  {
+    id: "payments.payouts",
+    area: "payments",
+    title: "Pay sellers through the payment provider",
+    why: "Money held for other people in your own account is hard to split, refund and account for.",
+    how: [
+      "Use a payment provider that splits a payment between the site and the seller.",
+      "Have each seller finish the provider's own checks before their first payout.",
+      "Send refunds through the same payment, so the fee and the seller's share are both corrected.",
+    ],
+    check: "A test order shows the seller's share and the site's fee as separate amounts in the provider's dashboard, and a test refund corrects both.",
+    who: "agent", phase: "build", effort: "day",
+    applies: { needs: ["sells_online"], types: ["marketplace"] },
   },
 
   /* ----------------------------- Accounts and data ---------------------------- */
@@ -1503,7 +1520,7 @@ export const SITE_SETUP_ITEMS: SiteSetupItem[] = [
     ],
     check: "Each item on the owner's list from the regulator is on the site where the list says.",
     who: "agent", phase: "before_launch", effort: "hour",
-    applies: { types: ["law_firm", "accountant", "clinic", "real_estate", "trades", "auto_repair", "school_tutor", "tour_operator", "nonprofit"] },
+    applies: { types: ["law_firm", "accountant", "clinic", "real_estate", "trades", "auto_repair", "school_tutor", "tour_operator", "nonprofit", "car_dealer"] },
   },
 
   /* ------------------------------- Accessibility ------------------------------ */
@@ -2084,7 +2101,7 @@ export const SITE_SETUP_ITEMS: SiteSetupItem[] = [
     why: "During an outage customers have nowhere to check what is happening.",
     how: ["Host the status page away from the product.", "Link it from the footer and the support page.", "Post a test notice, then remove it."],
     check: "The status page is on a different host from the product, is linked from the footer, and a test notice appeared on it.",
-    who: "agent", phase: "before_launch", effort: "hour", applies: { types: ["saas", "developer_tool", "mobile_app"] },
+    who: "agent", phase: "before_launch", effort: "hour", applies: { types: ["saas", "developer_tool", "mobile_app", "marketplace"] },
   },
   {
     id: "ops.expiry-alerts",
@@ -2347,7 +2364,7 @@ export interface SiteBusinessType {
   listings: string[];
 }
 
-/** Pages added when a caller turns on a need the business type did not plan for. */
+/** Pages added when a caller or the business text turns on a need the type did not plan for. */
 export const SITE_EXTRA_PAGES: Partial<Record<SiteNeed, SitePage[]>> = {
   sells_online: [
     {
@@ -2395,7 +2412,7 @@ export const SITE_BUSINESS_TYPES: SiteBusinessType[] = [
   {
     id: "saas",
     label: "SaaS or web app",
-    examples: ["booking system", "platform", "marketplace", "browser extension", "chrome extension", "ai agent", "tech startup", "fintech", "saas", "software as a service", "web app", "software", "software platform", "software startup", "b2b software", "crm", "online tool", "ai tool", "ai assistant", "ai startup", "ai product", "analytics platform"],
+    examples: ["booking system", "platform", "browser extension", "chrome extension", "ai agent", "tech startup", "fintech", "saas", "software as a service", "web app", "software", "software platform", "software startup", "b2b software", "crm", "online tool", "ai tool", "ai assistant", "ai startup", "ai product", "analytics platform", "shopify app", "wordpress plugin", "web based tool", "data platform"],
     primary_action: "Start a free trial or sign up",
     entity: "SoftwareApplication",
     flags: ["has_accounts", "sells_online", "collects_personal_data", "publishes_content"],
@@ -2508,7 +2525,7 @@ export const SITE_BUSINESS_TYPES: SiteBusinessType[] = [
   {
     id: "ecommerce",
     label: "Online shop",
-    examples: ["clothing brand", "skincare brand", "clothing line", "subscription box", "online store", "online shop", "ecommerce", "e commerce", "webshop", "web shop", "dtc brand", "direct to consumer", "online boutique", "dropshipping", "sells online", "sell online"],
+    examples: ["clothing brand", "skincare brand", "clothing line", "subscription box", "online store", "online shop", "ecommerce", "e commerce", "webshop", "web shop", "dtc brand", "direct to consumer", "online boutique", "dropshipping", "brand", "coffee subscription", "flower subscription", "meal kit", "print on demand", "online retailer", "fashion label"],
     primary_action: "Buy a product",
     entity: "OnlineStore",
     flags: ["sells_online", "collects_personal_data", "has_accounts"],
@@ -2552,6 +2569,57 @@ export const SITE_BUSINESS_TYPES: SiteBusinessType[] = [
     ],
   },
   {
+    id: "marketplace",
+    label: "Marketplace or listings site",
+    examples: ["marketplace", "online marketplace", "peer to peer", "peer to peer marketplace", "two sided marketplace", "rental marketplace", "rental platform", "sharing platform", "airbnb for", "uber for", "etsy for", "ebay for", "platform connecting", "platform that connects", "platform to connect", "website connecting", "website that connects", "site connecting", "site that connects", "job board", "jobs board", "classifieds", "classifieds site", "listings site", "directory", "online directory", "business directory"],
+    primary_action: "Search the listings",
+    entity: "Organization",
+    flags: ["has_accounts", "sells_online", "collects_personal_data"],
+    listings: ["The directories and forums where your sellers already are", "The social profiles your buyers use"],
+    pages: [
+      {
+        page_type: "saas_landing", path: "/", title: "Home",
+        purpose: "Say what people can find here and get them to search.",
+        must_have: ["What is listed and for whom, in one sentence", "A search box on the first screen", "Real listings, not samples", "A second button for people who want to list something"],
+      },
+      {
+        page_type: "features", path: "/browse/[category]", title: "Browse and search",
+        purpose: "Help a visitor narrow down to a listing.",
+        must_have: ["Each listing with photo, title, price and place", "Filters that fit what is listed"],
+      },
+      {
+        page_type: "ecommerce_pdp", path: "/listings/[listing]", title: "Listing page",
+        purpose: "Give one listing everything a buyer needs to decide.",
+        must_have: ["Photos, price and what is included", "Who offers it, with a way to ask", "Every fee, and the cancellation or returns rule"],
+      },
+      {
+        page_type: "checkout", path: "/checkout", title: "Checkout", needs: "sells_online",
+        purpose: "Take the payment for one listing with no surprise at the last step.",
+        must_have: ["The price and the site's fee as separate lines", "Payment fields hosted by the provider", "What happens if the seller cancels"],
+      },
+      {
+        page_type: "features", path: "/list", title: "List with us",
+        purpose: "Get a seller to add a first listing.",
+        must_have: ["Who can list and what is not allowed", "The fee and when the seller is paid, as the owner confirmed", "A button to create a listing"],
+      },
+      {
+        page_type: "docs", path: "/how-it-works", title: "How it works and safety",
+        purpose: "Answer what people ask before they trust a stranger.",
+        must_have: ["The steps for a buyer and for a seller", "How to report a listing, and what happens then"],
+      },
+      {
+        page_type: "dashboard", path: "/account", title: "Account area", needs: "has_accounts",
+        purpose: "Let a buyer or a seller manage what is theirs.",
+        must_have: ["Orders and messages, and listings and payouts for sellers", "A way to delete the account"],
+      },
+      {
+        page_type: "about", path: "/about", title: "About and contact",
+        purpose: "Show who runs the site.",
+        must_have: ["Who runs it, with real names", "A way to contact support", "Company details the owner confirmed"],
+      },
+    ],
+  },
+  {
     id: "marketplace_seller",
     label: "Marketplace seller (Etsy, Amazon, eBay)",
     examples: ["etsy", "etsy shop", "shop on etsy", "store on etsy", "shop on ebay", "store on amazon", "etsy seller", "amazon seller", "amazon fba", "ebay", "ebay seller", "marketplace seller", "handmade seller", "vinted", "depop"],
@@ -2585,7 +2653,7 @@ export const SITE_BUSINESS_TYPES: SiteBusinessType[] = [
   {
     id: "restaurant",
     label: "Restaurant or takeaway",
-    examples: ["restaurant", "bistro", "pizzeria", "diner", "steakhouse", "trattoria", "brasserie", "gastropub", "pub", "bar", "takeaway", "take away", "sushi bar", "tapas bar", "food truck", "eatery", "grill"],
+    examples: ["restaurant", "bistro", "pizzeria", "diner", "steakhouse", "trattoria", "brasserie", "gastropub", "pub", "bar", "takeaway", "take away", "sushi bar", "tapas bar", "food truck", "eatery", "grill", "cocktail bar", "wine bar", "sports bar", "bar and grill", "bar and restaurant", "beer bar", "rooftop bar", "pizza place"],
     primary_action: "Book a table or order",
     entity: "Restaurant",
     flags: ["local", "takes_bookings", "collects_personal_data"],
@@ -2616,7 +2684,7 @@ export const SITE_BUSINESS_TYPES: SiteBusinessType[] = [
   {
     id: "cafe_bakery",
     label: "Cafe or bakery",
-    examples: ["roastery", "cafe", "coffee shop", "coffee house", "bakery", "tea room", "patisserie", "coffee roaster", "juice bar", "ice cream shop", "ice cream parlour", "deli", "bagel shop", "cake shop", "donut shop"],
+    examples: ["roastery", "cafe", "coffee shop", "coffee house", "bakery", "tea room", "patisserie", "coffee roaster", "juice bar", "ice cream shop", "ice cream parlour", "deli", "bagel shop", "cake shop", "donut shop", "baker", "home baker", "cake maker", "cake decorator", "chocolatier", "tea shop"],
     primary_action: "Visit the shop or order ahead",
     entity: "FoodEstablishment",
     flags: ["local", "collects_personal_data"],
@@ -2683,7 +2751,7 @@ export const SITE_BUSINESS_TYPES: SiteBusinessType[] = [
   {
     id: "gym_studio",
     label: "Gym or fitness studio",
-    examples: ["gym", "fitness studio", "fitness club", "yoga studio", "yoga", "pilates studio", "pilates", "crossfit", "martial arts", "dojo", "dance studio", "boxing gym", "climbing gym", "personal trainer", "spin studio", "golf club", "golf course"],
+    examples: ["gym", "fitness studio", "fitness club", "yoga studio", "yoga", "pilates studio", "pilates", "crossfit", "martial arts", "dojo", "dance studio", "boxing gym", "climbing gym", "personal trainer", "spin studio", "golf club", "golf course", "barre studio", "barre", "bootcamp gym"],
     primary_action: "Book a trial or join",
     entity: "SportsActivityLocation",
     flags: ["local", "takes_bookings", "collects_personal_data"],
@@ -2719,7 +2787,7 @@ export const SITE_BUSINESS_TYPES: SiteBusinessType[] = [
   {
     id: "clinic",
     label: "Clinic or health practice",
-    examples: ["dentistry", "physiotherapy", "clinic", "dentist", "dental practice", "dental clinic", "doctor", "gp practice", "medical practice", "physiotherapist", "physio", "chiropractor", "optician", "optometrist", "dermatologist", "therapist", "psychologist", "counsellor", "counselor", "osteopath", "podiatrist", "orthodontist"],
+    examples: ["dentistry", "physiotherapy", "clinic", "dentist", "dental practice", "dental clinic", "doctor", "gp practice", "medical practice", "physiotherapist", "physio", "chiropractor", "optician", "optometrist", "dermatologist", "therapist", "psychologist", "counsellor", "counselor", "osteopath", "podiatrist", "orthodontist", "fertility clinic", "surgeon", "speech therapy", "gp surgery", "skin clinic"],
     primary_action: "Book an appointment",
     entity: "MedicalBusiness",
     flags: ["local", "takes_bookings", "collects_personal_data"],
@@ -2796,7 +2864,7 @@ export const SITE_BUSINESS_TYPES: SiteBusinessType[] = [
   {
     id: "accountant",
     label: "Accountant or bookkeeper",
-    examples: ["accounting", "accountant", "accounting firm", "accountancy", "bookkeeper", "bookkeeping", "tax advisor", "tax adviser", "tax preparer", "tax consultant", "cpa", "financial advisor", "financial adviser", "financial planner", "payroll service"],
+    examples: ["accountant", "accounting firm", "accountancy", "bookkeeper", "bookkeeping", "tax advisor", "tax adviser", "tax preparer", "tax consultant", "cpa", "financial advisor", "financial adviser", "financial planner", "payroll service", "accounting"],
     primary_action: "Book a first call",
     entity: "AccountingService",
     flags: ["local", "collects_personal_data"],
@@ -2827,7 +2895,7 @@ export const SITE_BUSINESS_TYPES: SiteBusinessType[] = [
   {
     id: "real_estate",
     label: "Estate agent or property manager",
-    examples: ["real estate", "real estate agent", "real estate broker", "estate agent", "estate agency", "realtor", "letting agent", "lettings", "property management", "property manager", "property developer", "mortgage broker"],
+    examples: ["real estate", "real estate agent", "real estate broker", "estate agent", "estate agency", "realtor", "letting agent", "lettings", "property management", "property manager", "property developer", "mortgage broker", "letting agency", "lettings agency", "real estate agency"],
     primary_action: "Book a valuation or a viewing",
     entity: "RealEstateAgent",
     flags: ["local", "collects_personal_data"],
@@ -2863,7 +2931,7 @@ export const SITE_BUSINESS_TYPES: SiteBusinessType[] = [
   {
     id: "trades",
     label: "Trades (plumber, electrician, builder)",
-    examples: ["movers", "electrical services", "plumber", "plumbing", "electrician", "builder", "roofer", "roofing", "carpenter", "joiner", "house painter", "painter and decorator", "decorator", "handyman", "landscaper", "landscaping", "gardener", "hvac", "heating engineer", "locksmith", "tiler", "plasterer", "contractor", "general contractor", "construction company", "bricklayer", "glazier", "pest control", "removals", "moving company", "kitchen fitter", "bathroom fitter", "solar installer", "tree surgeon"],
+    examples: ["movers", "electrical services", "plumber", "plumbing", "electrician", "builder", "roofer", "roofing", "carpenter", "joiner", "house painter", "painter and decorator", "decorator", "handyman", "landscaper", "landscaping", "gardener", "hvac", "heating engineer", "locksmith", "tiler", "plasterer", "contractor", "general contractor", "construction company", "bricklayer", "glazier", "pest control", "removals", "moving company", "kitchen fitter", "bathroom fitter", "solar installer", "tree surgeon", "installer", "garage door installer", "window fitter", "floor fitter", "flooring company", "fencing company"],
     primary_action: "Request a quote or call",
     entity: "HomeAndConstructionBusiness",
     flags: ["local", "collects_personal_data"],
@@ -2899,7 +2967,7 @@ export const SITE_BUSINESS_TYPES: SiteBusinessType[] = [
   {
     id: "cleaning_service",
     label: "Cleaning service",
-    examples: ["laundromat", "cleaning service", "cleaning company", "cleaner", "house cleaning", "domestic cleaning", "office cleaning", "commercial cleaning", "carpet cleaning", "window cleaner", "window cleaning", "maid service", "janitorial", "pressure washing", "end of tenancy cleaning", "laundry service", "dry cleaner"],
+    examples: ["laundromat", "cleaning service", "cleaning company", "cleaner", "house cleaning", "domestic cleaning", "office cleaning", "commercial cleaning", "carpet cleaning", "window cleaner", "window cleaning", "maid service", "janitorial", "pressure washing", "end of tenancy cleaning", "laundry service", "dry cleaner", "cleaning agency"],
     primary_action: "Request a quote or book a clean",
     entity: "LocalBusiness",
     flags: ["local", "collects_personal_data"],
@@ -3033,7 +3101,7 @@ export const SITE_BUSINESS_TYPES: SiteBusinessType[] = [
   {
     id: "wedding_vendor",
     label: "Wedding or event supplier",
-    examples: ["wedding planner", "wedding photographer", "wedding videographer", "wedding venue", "wedding florist", "wedding dj", "wedding band", "wedding caterer", "wedding stylist", "wedding celebrant", "bridal shop", "bridal boutique", "bridal", "caterer", "catering", "event planner", "marquee hire"],
+    examples: ["wedding planner", "wedding photographer", "wedding videographer", "wedding venue", "wedding florist", "wedding dj", "wedding band", "wedding caterer", "wedding stylist", "wedding celebrant", "bridal shop", "bridal boutique", "bridal", "caterer", "catering", "event planner", "marquee hire", "wedding cake maker", "wedding cakes", "wedding cake designer"],
     primary_action: "Check a date",
     entity: "LocalBusiness",
     flags: ["local", "collects_personal_data"],
@@ -3177,7 +3245,7 @@ export const SITE_BUSINESS_TYPES: SiteBusinessType[] = [
   {
     id: "newsletter",
     label: "Newsletter",
-    examples: ["newsletter", "email newsletter", "weekly newsletter", "paid newsletter", "substack", "beehiiv", "mailing list"],
+    examples: ["newsletter", "email newsletter", "weekly newsletter", "paid newsletter", "substack", "beehiiv", "mailing list", "weekly email", "daily email", "monthly email", "email digest"],
     primary_action: "Subscribe",
     entity: "Organization",
     flags: ["collects_personal_data", "publishes_content"],
@@ -3197,6 +3265,11 @@ export const SITE_BUSINESS_TYPES: SiteBusinessType[] = [
         page_type: "blog_post", path: "/issues/[slug]", title: "Issue page", needs: "publishes_content",
         purpose: "Give each issue a page that can be shared and found.",
         must_have: ["The full issue as text", "Date and author", "A sign-up form at the end"],
+      },
+      {
+        page_type: "pricing", path: "/plans", title: "Paid plans", needs: "sells_online",
+        purpose: "Show what paying readers get and take the subscription.",
+        must_have: ["Each plan with its price and billing period", "What stays free", "How to cancel"],
       },
       {
         page_type: "thank_you", path: "/subscribed", title: "Confirmation",
@@ -3275,7 +3348,7 @@ export const SITE_BUSINESS_TYPES: SiteBusinessType[] = [
   {
     id: "nonprofit",
     label: "Charity or nonprofit",
-    examples: ["nonprofit", "non profit", "not for profit", "charity", "charitable trust", "ngo", "foundation", "food bank", "animal shelter", "animal rescue", "social enterprise", "hospice", "fundraiser"],
+    examples: ["nonprofit", "non profit", "not for profit", "charity", "charitable trust", "ngo", "foundation", "food bank", "animal shelter", "animal rescue", "social enterprise", "hospice", "fundraiser", "animal rescue charity", "animal sanctuary", "homeless shelter", "food pantry"],
     primary_action: "Donate or get involved",
     entity: "NGO",
     flags: ["sells_online", "collects_personal_data", "publishes_content"],
@@ -3316,7 +3389,7 @@ export const SITE_BUSINESS_TYPES: SiteBusinessType[] = [
   {
     id: "community_group",
     label: "Club or community group",
-    examples: ["community group", "community centre", "community center", "club", "sports club", "football club", "cricket club", "rugby club", "tennis club", "running club", "book club", "society", "association", "residents association", "church", "mosque", "temple", "synagogue", "parish", "scout group", "youth group", "village hall", "allotment", "pta", "alumni"],
+    examples: ["community group", "community centre", "community center", "club", "sports club", "football club", "cricket club", "rugby club", "tennis club", "running club", "book club", "society", "association", "residents association", "church", "mosque", "temple", "synagogue", "parish", "scout group", "youth group", "village hall", "allotment", "pta", "alumni", "film club"],
     primary_action: "Join or come to the next meeting",
     entity: "Organization",
     flags: ["local", "collects_personal_data"],
@@ -3347,7 +3420,7 @@ export const SITE_BUSINESS_TYPES: SiteBusinessType[] = [
   {
     id: "local_shop",
     label: "Local shop",
-    examples: ["shop", "store", "boutique", "bookshop", "bookstore", "florist", "gift shop", "bike shop", "hardware store", "pharmacy", "butcher", "greengrocer", "grocer", "grocery", "jeweller", "jeweler", "pet shop", "toy shop", "record shop", "garden centre", "garden center", "farm shop", "convenience store", "furniture store", "clothing store", "thrift store", "charity shop", "liquor store", "market stall", "antique shop", "phone repair", "computer repair", "retailer", "showroom"],
+    examples: ["shop", "store", "boutique", "bookshop", "bookstore", "florist", "gift shop", "bike shop", "hardware store", "pharmacy", "butcher", "greengrocer", "grocer", "grocery", "jeweller", "jeweler", "pet shop", "toy shop", "record shop", "garden centre", "garden center", "farm shop", "convenience store", "furniture store", "clothing store", "thrift store", "charity shop", "liquor store", "market stall", "antique shop", "phone repair", "computer repair", "retailer", "showroom", "plant nursery", "garden nursery"],
     primary_action: "Visit the shop",
     entity: "Store",
     flags: ["local", "collects_personal_data"],
@@ -3491,7 +3564,7 @@ export const SITE_BUSINESS_TYPES: SiteBusinessType[] = [
   {
     id: "school_tutor",
     label: "School, nursery or tutor",
-    examples: ["tutor", "tutoring", "school", "private school", "nursery", "preschool", "kindergarten", "daycare", "childminder", "montessori", "language school", "music school", "music teacher", "piano teacher", "driving school", "driving instructor", "swim school", "dance school", "academy", "college", "music lessons", "piano lessons", "swimming lessons"],
+    examples: ["tutor", "tutoring", "school", "private school", "nursery", "preschool", "kindergarten", "daycare", "childminder", "montessori", "language school", "music school", "music teacher", "piano teacher", "driving school", "driving instructor", "swim school", "dance school", "academy", "college", "music lessons", "piano lessons", "swimming lessons", "guitar teacher", "violin teacher", "language teacher", "singing teacher", "art classes", "law school"],
     primary_action: "Book a trial lesson or a visit",
     entity: "EducationalOrganization",
     flags: ["local", "takes_bookings", "collects_personal_data"],
@@ -3527,7 +3600,7 @@ export const SITE_BUSINESS_TYPES: SiteBusinessType[] = [
   {
     id: "pet_services",
     label: "Pet services (groomer, walker, vet)",
-    examples: ["veterinary practice", "dog groomer", "dog grooming", "pet groomer", "dog walker", "dog walking", "dog trainer", "dog daycare", "pet sitter", "pet sitting", "pet boarding", "pet care", "kennel", "cattery", "vet", "veterinarian", "veterinary clinic", "animal hospital"],
+    examples: ["veterinary practice", "dog groomer", "dog grooming", "pet groomer", "dog walker", "dog walking", "dog trainer", "dog daycare", "pet sitter", "pet sitting", "pet boarding", "pet care", "kennel", "cattery", "vet", "veterinarian", "veterinary clinic", "animal hospital", "vet clinic", "vet practice"],
     primary_action: "Book an appointment",
     entity: "LocalBusiness",
     flags: ["local", "takes_bookings", "collects_personal_data"],
@@ -3558,7 +3631,7 @@ export const SITE_BUSINESS_TYPES: SiteBusinessType[] = [
   {
     id: "auto_repair",
     label: "Garage or auto repair",
-    examples: ["auto repair", "car repair", "vehicle repair", "garage", "mechanic", "body shop", "auto shop", "auto body", "tyre shop", "tire shop", "mot centre", "mot", "car wash", "car detailing", "auto detailing", "valeting", "car dealer", "car dealership", "used cars", "motorcycle repair", "windscreen repair", "oil change"],
+    examples: ["auto repair", "car repair", "vehicle repair", "garage", "mechanic", "body shop", "auto shop", "auto body", "tyre shop", "tire shop", "mot centre", "mot", "car wash", "car detailing", "auto detailing", "valeting", "motorcycle repair", "windscreen repair", "oil change", "car repair garage"],
     primary_action: "Book a service or call",
     entity: "AutoRepair",
     flags: ["local", "takes_bookings", "collects_personal_data"],
@@ -3587,9 +3660,50 @@ export const SITE_BUSINESS_TYPES: SiteBusinessType[] = [
     ],
   },
   {
+    id: "car_dealer",
+    label: "Car or vehicle dealer",
+    examples: ["car dealer", "car dealership", "used car dealer", "used car dealership", "used cars", "used car", "second hand car", "pre owned car", "cars for sale", "car sales", "used car sales", "car showroom", "auto dealer", "auto dealership", "auto sales", "vehicle dealer", "vehicle sales", "van dealer", "van sales", "used vans", "truck dealer", "used trucks", "motorcycle dealer", "motorcycle dealership", "motorbike dealer", "used motorcycles", "caravan dealer", "caravan dealership", "motorhome dealer", "motorhome dealership", "rv dealer", "boat dealer", "tractor dealer", "dealership"],
+    primary_action: "Ask about a vehicle or book a viewing",
+    entity: "AutoDealer",
+    flags: ["local", "collects_personal_data"],
+    listings: ["Google Business Profile", "Apple Business", "Bing Places", "The vehicle listing sites used in your country"],
+    pages: [
+      {
+        page_type: "saas_landing", path: "/", title: "Home",
+        purpose: "Show what is in stock and get an enquiry or a visit.",
+        must_have: ["The kinds of vehicle you sell and where you are", "A search or a link into the current stock", "Newest arrivals with photo and price", "Phone number and opening hours"],
+      },
+      {
+        page_type: "portfolio", path: "/stock", title: "Vehicles in stock",
+        purpose: "Let a buyer narrow down to a vehicle.",
+        must_have: ["Each vehicle with photo, price, year and mileage", "Filters for make, price and fuel or gearbox", "Sold vehicles removed or marked as sold"],
+      },
+      {
+        page_type: "ecommerce_pdp", path: "/stock/[vehicle]", title: "Vehicle page", schema: ["Vehicle"],
+        purpose: "Give one vehicle everything a buyer needs to come and see it.",
+        must_have: ["Photos of the actual vehicle, inside and out", "Price, year, mileage, fuel and gearbox", "History, known faults and warranty, as the owner confirmed", "Buttons to call, to ask a question and to book a viewing"],
+      },
+      {
+        page_type: "features", path: "/buying", title: "Buying from us",
+        purpose: "Answer what a buyer asks before a visit.",
+        must_have: ["How a viewing, a deposit and collection work", "Part exchange and finance only if you offer them, in wording the owner supplied", "What the warranty covers and for how long"],
+      },
+      {
+        page_type: "checkout", path: "/enquire", title: "Enquire or book a viewing", needs: "collects_personal_data",
+        purpose: "Take an enquiry about one vehicle.",
+        must_have: ["The vehicle it is about, filled in from its page", "Name, phone or email, and a time that suits", "When to expect a reply, in the owner's words"],
+      },
+      {
+        page_type: "about", path: "/visit", title: "Visit and contact",
+        purpose: "Get the buyer to the forecourt.",
+        must_have: ["Address, map and hours", "Who runs the business", "Phone and email as links"],
+      },
+    ],
+  },
+  {
     id: "blog_publication",
     label: "Blog or online publication",
-    examples: ["blog", "blogger", "magazine", "online magazine", "digital magazine", "publication", "journal", "news site", "news website", "local news", "review site", "media outlet", "zine"],
+    examples: ["blog", "blogger", "magazine", "online magazine", "digital magazine", "publication", "journal", "news site", "news website", "local news", "review site", "media outlet", "zine", "newspaper", "local newspaper"],
     primary_action: "Read and subscribe",
     entity: "Organization",
     flags: ["publishes_content", "collects_personal_data"],
@@ -3690,3 +3804,38 @@ export const SITE_BUSINESS_TYPES: SiteBusinessType[] = [
     ],
   },
 ];
+
+/**
+ * Keywords that also mean something else, or that say little on their own. They
+ * count only when they name the business ("bar in Leeds", not "bar exams"), and
+ * the reply calls the type a guess.
+ */
+export const SITE_AMBIGUOUS_WORDS = new Set([
+  "accounting", "actor", "adviser", "advisor", "agency", "animator", "api", "app", "artist", "association", "author", "b2b", "band", "bar", "barre", "boutique",
+  "brand", "builder", "cabin", "cleaner", "cli", "club", "coach", "coaching", "college", "academy", "composer", "contractor", "course", "bootcamp", "crossfit",
+  "cv", "dealership", "decorator", "deli", "designer", "developer", "diner", "directory", "distributor", "dj", "doctor", "editor", "event", "exhibition",
+  "factory", "foundation", "foundry", "freelance", "gallery", "garage", "grill", "industrial", "inn", "installer", "joiner", "journal", "kennel", "lodge", "manufacturing",
+  "marathon", "mechanic", "mentor", "mot", "movers", "nursery", "painter", "parish", "peer to peer", "pilates", "platform", "portfolio", "pub", "publication",
+  "removals", "resort", "resume", "retailer", "retreat", "school", "sdk", "shop", "showroom", "singer", "society", "software", "spa", "store", "supplier", "temple",
+  "tournament", "tours", "vet", "villa", "wholesale", "writer", "yoga",
+]);
+
+/** Words straight before a keyword that give it another meaning: "app builder" is not a building firm. */
+export const SITE_OTHER_MEANINGS: Record<string, string[]> = {
+  agency: ["insurance", "government", "news", "adoption", "care", "nanny", "dating", "credit", "collection", "collections"],
+  app: ["the"],
+  band: ["rubber", "resistance", "watch", "elastic"],
+  bar: ["soap", "salad", "protein", "energy", "granola", "cereal", "snack", "candy", "chocolate", "gold", "steel", "pull", "the"],
+  builder: ["boat", "app", "web", "website", "site", "page", "form", "resume", "cv", "body", "team", "model", "pc", "chatbot", "store"],
+  contractor: ["defense", "defence", "military"],
+  course: ["race", "obstacle", "assault"],
+  developer: ["film"],
+  doctor: ["phone", "computer", "script", "spin"],
+  gallery: ["shooting"],
+  garage: ["parking"],
+  installer: ["software", "app"],
+  mechanic: ["quantum", "game"],
+  platform: ["oil", "gas", "offshore", "drilling", "train", "work", "lifting", "aerial", "access"],
+  resume: ["to"],
+  store: ["app"],
+};

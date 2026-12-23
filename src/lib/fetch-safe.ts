@@ -53,6 +53,7 @@ function isPrivateIpv4(address: string): boolean {
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
   if (a === 192 && b === 0) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true; // network benchmarking
   if (a >= 224) return true; // multicast + reserved
   return false;
 }
@@ -106,7 +107,8 @@ function isPrivateIpv6(address: string): boolean {
   // that is easy to get wrong. Refuse them rather than risk a bypass.
   if (normalized.startsWith("2001:0:") || normalized.startsWith("2001:0000:")) return true;
 
-  return false;
+  // Only 2000::/3 is public. This refuses all of link-local, site-local and multicast.
+  return !/^[23][0-9a-f]{3}:/.test(normalized);
 }
 
 function cleanHostname(hostname: string): string {

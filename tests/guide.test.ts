@@ -45,6 +45,23 @@ async function connect(lean = false) {
 }
 const ids = (request: string, limit?: number) => capabilitiesFor(request, REGISTERED, limit).map((entry) => entry.id);
 
+describe("site, search and blog tools are offered only for that work", () => {
+  const picked = (request: string) => ids(request).filter((id) => ["site", "search", "blog"].includes(id));
+  it.each([
+    "What article of clothing should I wear to a wedding", "Fix the tutorial level crash in my game", "summarize this article",
+    "what does article 5 of the GDPR say", "Write a post office complaint letter", "unsubscribe me from every newsletter",
+    "Convert these geo coordinates to an address", "what rank is a colonel", "rank these candidates by experience",
+    "use structured data types in my python code", "build a bash script to check if a website is up",
+    "build a python scraper for a website", "Make a script that logs in to the website", "write tests for the article model",
+    "read the tutorial and fix the import", "fix the website header",
+  ])("not for %j", (request) => expect(picked(request)).toEqual([]));
+  it.each([
+    ["build me a website for my bakery", "site"], ["I need a new website for my dental clinic", "site"], ["what pages does my website need", "site"],
+    ["improve the SEO of my home page", "search"], ["make my shop rank higher on Google", "search"], ["add JSON-LD and a sitemap", "search"], ["how do I get cited by ChatGPT", "search"],
+    ["write a blog post about sourdough", "blog"], ["draft an article on remote work", "blog"], ["grade my blog post", "blog"], ["write a short weekly newsletter", "blog"],
+  ])("for %j", (request, id) => expect(picked(request)).toContain(id));
+});
+
 describe("the guide is the whole of Tact and nothing else", () => {
   it("covers every registered tool, so a new tool cannot ship without a need it answers", () => {
     const covered = new Set(CAPABILITIES.flatMap((entry) => entry.tools));
@@ -221,5 +238,21 @@ describe("tact_guide over MCP", () => {
     expect((await client.listTools()).tools.map((tool) => tool.name)).not.toContain("tact_guide");
     const reply = await call("use", { tool: "tact_guide", input: { about: "make a logo for my cafe" } });
     expect(JSON.stringify(reply)).toContain("design_logo");
+  });
+});
+
+describe("a mission that stops for the user", () => {
+  it("says so in that reply and in the next start, until the step moves on", async () => {
+    const { client, call } = await connect();
+    const opened = await call("start", { request: "/mission add csv export to the orders page", project: "shop" });
+    const token = opened.plan?.mission ?? opened.mission;
+    expect(token).toBeTruthy();
+    const blocked = await call("next_step", { mission: token, outcome: "blocked", note: "The user must approve the new database table before I can go on" });
+    expect(blocked.status).toBe("needs_user");
+    expect(blocked.remind.say).toMatch(/approve the new database table/);
+    expect((await call("start", { request: "Fix the broken search box", project: "shop" })).remind.say).toMatch(/approve the new database table/);
+    await call("next_step", { mission: blocked.mission, outcome: "done", note: "The user approved it", evidence: { proof: "npm test: 12 passed" } });
+    expect((await call("start", { request: "Add a size filter to the shop page", project: "shop" })).remind).toBeUndefined();
+    await client.close();
   });
 });

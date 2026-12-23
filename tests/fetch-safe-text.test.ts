@@ -40,7 +40,7 @@ describe("safeFetchText", () => {
     expect(sent).toBeLessThanOrEqual(350_000);
   });
 
-  it.each(["http://127.0.0.1/robots.txt", "http://169.254.169.254/latest", "http://localhost/robots.txt", "http://[::1]/", "https://user:pass@acme.example/", "ftp://acme.example/robots.txt", "file:///etc/passwd"])("refuses %s before any request", async (url) => {
+  it.each(["http://127.0.0.1/robots.txt", "http://169.254.169.254/latest", "http://localhost/robots.txt", "http://[::1]/", "http://[fe90::1]/", "http://[febf::1]/", "http://[fec0::1]/", "http://[ff02::1]/", "http://198.18.0.1/", "https://user:pass@acme.example/", "ftp://acme.example/robots.txt", "file:///etc/passwd"])("refuses %s before any request", async (url) => {
     await expect(safeFetchText(url)).rejects.toBeInstanceOf(UnsafeUrlError);
     expect(fetchMock).not.toHaveBeenCalled();
   });

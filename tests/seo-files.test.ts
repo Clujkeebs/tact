@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { auditSeo } from "@/lib/tools/audit-seo";
 import { inputJsonSchema, outputJsonSchema } from "@/lib/tools/json-schema";
 import {
   MAKE_SEO_FILES_DESCRIPTION,
@@ -43,8 +44,21 @@ function page(path: string, type: PageType, extra: Partial<PageInput> = {}): Pag
 
 const HOME = page("/", "home");
 
+/** Every reply to one input, asked for the way an agent does: part 2 and on, until the reply says it is the last. */
+function parts(input: Input): Output[] {
+  const all = [makeSeoFiles(input)];
+  while (all.length < all[0].part.of) all.push(makeSeoFiles({ ...input, part: all.length + 1 }));
+  return all;
+}
+
+/** The parts put together: what the agent holds after the last one. */
+function whole(input: Input): Output {
+  const all = parts(input);
+  return { ...all[0], files: all.flatMap((out) => out.files), head: all.flatMap((out) => out.head), verify: all.flatMap((out) => out.verify) };
+}
+
 function run(pages: PageInput[], extra: Partial<Input> = {}): Output {
-  return makeSeoFiles({ site: SITE, pages, ...extra });
+  return whole({ site: SITE, pages, ...extra });
 }
 
 function file(out: Output, path: string): string {
@@ -307,9 +321,9 @@ describe("make_seo_files contract", () => {
     const input = inputJsonSchema(MakeSeoFilesInput) as Json;
     expect(input.type).toBe("object");
     expect(input.required).toEqual(["site", "pages"]);
-    expect(Object.keys(input.properties as Json)).toEqual(["site", "business", "pages", "ai_crawlers", "disallow", "stack"]);
+    expect(Object.keys(input.properties as Json)).toEqual(["site", "business", "pages", "ai_crawlers", "disallow", "stack", "part"]);
     const output = outputJsonSchema(MakeSeoFilesOutput) as Json;
-    expect(Object.keys(output.properties as Json)).toEqual(["files", "head", "warnings", "verify", "submit", "next"]);
+    expect(Object.keys(output.properties as Json)).toEqual(["files", "head", "warnings", "verify", "submit", "part", "next"]);
   });
 
   it("defaults to English and to allowing every crawler", () => {
@@ -910,41 +924,145 @@ describe("warnings", () => {
   });
 });
 
-describe("the 50 page cap", () => {
-  const pages = [HOME, ...Array.from({ length: 59 }, (_, index) => page(`/p/${index + 1}`, "landing"))];
+describe("the size of a reply", () => {
+  const LIMIT = 20_000;
+  const bytes = (value: unknown): number => Buffer.byteLength(JSON.stringify(value));
+  const many = (count: number, make: (index: number) => PageInput): PageInput[] => [HOME, ...Array.from({ length: count - 1 }, (_, index) => make(index + 1))];
+  const product = (index: number): PageInput => page(`/planes/no-${index}`, "product", { price: 10 + index, currency: "USD", breadcrumb: ["Home", "Planes", `No. ${index}`] });
+  const post = (index: number): PageInput => page(`/blog/post-number-${index}`, "article", { published: "2026-02-01T08:00:00+00:00", updated: "2026-03-01T08:00:00+00:00", author: "Mina Sato" });
+  const place = { type: "local_business", address: { street: "12 Mill Lane", city: "Bath", postal_code: "BA1 1AA", country: "GB" }, phone: "+44 1225 555 010" } as const;
+  const sites: [string, Input][] = [
+    ["one page", { site: SITE, pages: [HOME] }],
+    ["the example", MAKE_SEO_FILES_EXAMPLE],
+    ["every page type", { site: SITE, pages: fullSite() }],
+    ["a shop of 10", { site: SITE, business: { type: "store" }, pages: many(10, product) }],
+    ["a shop of 20", { site: SITE, business: { type: "store" }, pages: many(20, product) }],
+    ["a shop of 50", { site: SITE, business: { type: "store" }, stack: "nextjs", pages: many(50, product) }],
+    ["a blog of 50", { site: SITE, stack: "shopify", business: { type: "publication" }, pages: many(50, post) }],
+    ["docs of 50", { site: SITE, stack: "astro", business: { type: "software" }, pages: many(50, (index) => page(`/docs/${index}`, "docs", { updated: "2026-03-01" })) }],
+    ["50 landing pages", { site: SITE, stack: "webflow", pages: many(50, (index) => page(`/p/${index}`, "landing")) }],
+    ["50 pages of a local business", { site: SITE, stack: "wordpress", business: place, pages: many(50, post) }],
+    ["50 pages with questions", { site: SITE, pages: many(50, (index) => page(`/faq/${index}`, "faq", { questions: Array.from({ length: 4 }, (_, q) => ({ q: `Question ${q} on model ${index}?`, a: "Ten years on the body and two on the blade." })) })) }],
+    ["50 bare pages that raise warnings", { site: SITE, pages: Array.from({ length: 50 }, (_, index) => ({ path: `/x/${index}`, title: "Home", type: "article" as const })) }],
+    ["50 pages in Japanese", { site: { ...SITE, name: "\u9271\u5c4b" }, pages: many(50, (index) => page(`/\u9271/${index}`, "article", { title: `\u9271\u306e\u7814\u304e\u65b9 ${index}`, description: "\u9271\u306e\u7814\u304e\u65b9".repeat(12), author: "\u4f50\u85e4" })) }],
+    ["50 pages with every crawler rule", { site: SITE, ai_crawlers: "allow_search_block_training", disallow: ["/cart", "/admin", "/search?q="], pages: many(50, post) }],
+    ["51 pages", { site: SITE, pages: many(51, product) }],
+    ["50 pages with some hidden", { site: SITE, disallow: ["/blog/post-number-4"], pages: many(50, (index) => ({ ...post(index), noindex: index % 5 === 0 })) }],
+  ];
 
-  it("writes head tags for the first 50 pages and names every page it left out", () => {
-    const out = run(pages);
-    expect(out.head).toHaveLength(50);
-    expect(out.head.map((entry) => entry.path)).toEqual(pages.slice(0, 50).map((entry) => entry.path));
-    const leftOut = pages.slice(50).map((entry) => entry.path);
-    expect(leftOut).toHaveLength(10);
-    expect(out.warnings[0]).toBe(
-      `Head tags and JSON-LD cover the first 50 of 60 pages. Left out: ${leftOut.join(", ")}. Call again with the home page plus those pages to get their tags. Keep the files from this call, and the verify steps that check them: the next call only knows the pages it is given.`,
-    );
-    expect(out.next).toContain("Call again with the home page plus the pages the first warning lists to get their tags.");
-    expect(MakeSeoFilesOutput.safeParse(out).success).toBe(true);
+  it.each(sites)("stays under 20 KB in every part and drops nothing: %s", (_name, input) => {
+    const all = parts(input);
+    all.forEach((out, index) => {
+      expect(bytes(out), `part ${index + 1}`).toBeLessThan(LIMIT);
+      expect(MakeSeoFilesOutput.safeParse(out).success).toBe(true);
+      expect([out.part.number, out.part.of]).toEqual([index + 1, all.length]);
+      expect(out.files.length + out.head.length).toBeGreaterThan(0);
+    });
+    expect(all.flatMap((out) => out.head.map((entry) => entry.path))).toEqual(input.pages.map((entry) => entry.path));
+    const names = all.flatMap((out) => out.files.map((entry) => entry.path));
+    expect(names.slice(0, 3)).toEqual(["robots.txt", "sitemap.xml", "llms.txt"]);
+    expect(new Set(names).size).toBe(names.length);
   });
 
-  it("covers every page in two calls when the second holds the home page plus the pages left out", () => {
-    const first = run(pages);
-    const second = run([HOME, ...pages.slice(50)]);
-    expect(second.head.map((entry) => entry.path)).toEqual(["/", ...pages.slice(50).map((entry) => entry.path)]);
-    expect(second.warnings).toEqual([]);
-    expect(new Set([...first.head, ...second.head].map((entry) => entry.path)).size).toBe(60);
-    expect(head(second, "/")).toEqual(head(first, "/"));
-    // Without the home page the second call would report a gap the site does not have.
-    expect(run(pages.slice(50)).warnings.join("\n")).toMatch(/No page has type home/);
+  it("still handles a site of 200 pages, where one long file may stand alone", () => {
+    const input: Input = { site: SITE, business: { type: "store" }, pages: many(200, product) };
+    const all = parts(input);
+    expect(all.flatMap((out) => out.head)).toHaveLength(200);
+    for (const out of all) if (bytes(out) >= LIMIT) expect(out.files.length + out.head.length).toBe(1);
+    expect(locs(whole(input))).toHaveLength(200);
   });
 
-  it("still lists all pages in sitemap.xml and llms.txt, and says nothing about a cap at exactly 50", () => {
-    const out = run(pages);
-    expect(locs(out)).toHaveLength(60);
-    expect(file(out, "llms.txt").split("\n").filter((line) => line.startsWith("- "))).toHaveLength(60);
-    const exact = run(pages.slice(0, 50));
-    expect(exact.head).toHaveLength(50);
-    expect(exact.warnings).toEqual([]);
-    expect(exact.next).not.toContain("Call again with the home page");
+  it("says what is left and how to ask for it, in every part but the last", () => {
+    const input: Input = { site: SITE, pages: many(50, post) };
+    const all = parts(input);
+    expect(all.length).toBeGreaterThan(2);
+    let seen = 0;
+    const files = whole(input).files.map((entry) => entry.path);
+    all.forEach((out, index) => {
+      seen += out.head.length;
+      out.files.forEach(() => files.shift());
+      if (index === all.length - 1) {
+        expect(out.part.left).toBe("nothing");
+        expect(out.next).not.toContain("Call again with the same input");
+        return;
+      }
+      for (const name of files) expect(out.part.left).toContain(name);
+      expect(out.part.left).toContain(seen === 49 ? "page 50 of 50" : `pages ${seen + 1} to 50 of 50`);
+      expect(out.next).toContain(out.part.left);
+      expect(out.next).toContain(`Call again with the same input and part ${index + 2}`);
+    });
+    const small = makeSeoFiles({ site: SITE, pages: [HOME] });
+    expect(small.part).toEqual({ number: 1, of: 1, left: "nothing" });
+    expect(small.next).not.toMatch(/part/i);
+  });
+
+  it("gives the facts about the whole site once, in part 1, and checks each page in the part that tags it", () => {
+    const input: Input = { site: SITE, pages: [...many(30, post), page("/bare", "landing", { image: undefined, noindex: false }), page("/thanks", "landing", { noindex: true })] };
+    const all = parts(input);
+    expect(all[0].warnings.join(" ")).toContain("/bare");
+    expect(all[0].submit).toHaveLength(3);
+    for (const out of all.slice(1)) expect([out.warnings, out.submit]).toEqual([[], []]);
+    for (const out of all) {
+      const canonical = out.verify.filter((step) => step.what.includes("canonical"));
+      expect(canonical).toHaveLength(out.head.length > 0 ? 1 : 0);
+      for (const entry of out.head) expect(canonical[0].command).toContain(`'${ORIGIN}${entry.path}'`);
+    }
+    const loops = all.flatMap((out) => out.verify).filter((step) => step.what.startsWith("JSON-LD is live"));
+    expect(loops.map((step) => step.expect).join(" ").match(/BlogPosting/g)).toHaveLength(1);
+    expect(all.flatMap((out) => out.verify).filter((step) => step.what === "noindex tag on /thanks")).toHaveLength(1);
+  });
+
+  it("reads each page the same in any part, breadcrumbs and links to the home page included", () => {
+    const pages = many(40, (index) => page(`/planes/no-${index}`, "product", { breadcrumb: ["Home", "Planes", `No. ${index}`] }));
+    const out = run([...pages, page("/planes", "category")]);
+    const list = node(out, "/planes/no-39", "BreadcrumbList").itemListElement as Json[];
+    expect(list.map((entry) => entry.item)).toEqual([`${ORIGIN}/`, `${ORIGIN}/planes`, `${ORIGIN}/planes/no-39`]);
+  });
+
+  it("refuses a part that does not exist, and says how many there are", () => {
+    const input: Input = { site: SITE, pages: many(50, post) };
+    const count = parts(input).length;
+    expect(() => makeSeoFiles({ ...input, part: count + 1 })).toThrow(`This input has ${count} parts. Pass a part from 1 to ${count}, with the same input as in part 1.`);
+    expect(() => makeSeoFiles({ site: SITE, pages: [HOME], part: 2 })).toThrow("This input has 1 part. Leave part out.");
+    for (const part of [0, -1, 1.5, 1000]) expect(issues({ site: SITE, pages: [HOME], part })).toHaveLength(1);
+    expect(makeSeoFiles({ ...input, part: 1 })).toEqual(makeSeoFiles(input));
+  });
+});
+
+describe("make_seo_files and audit_seo agree", () => {
+  const address = { street: "12 Mill Lane", city: "Bath", postal_code: "BA1 1AA", country: "GB" };
+  const kinds: [string, Input["business"]][] = [
+    ["local business", { type: "local_business", address }],
+    ["local business with a one line address", { type: "local_business", address: "12 Mill Lane, Bath" }],
+    ["store with an address", { type: "store", address }],
+    ["store online", { type: "store" }],
+    ["organization", { type: "organization" }],
+    ["organization with an address", { type: "organization", address }],
+    ["software", { type: "software" }],
+    ["person", { type: "person" }],
+    ["publication", { type: "publication" }],
+    ["none given", undefined],
+  ];
+
+  it.each(kinds)("asks for no property on tags written from full facts: %s", async (_name, business) => {
+    const input: Input = { site: SITE, business, pages: fullSite().map((entry) => ({ ...entry, ...(entry.type === "docs" ? { author: "Mina Sato", published: "2026-02-01" } : {}), ...(entry.type === "home" && business?.type === "software" ? { price: 0, currency: "USD" } : {}) })) };
+    for (const entry of whole(input).head) {
+      const facts = input.pages.find((one) => one.path === entry.path)!;
+      const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">${entry.html}${entry.json_ld.join("")}</head><body><h1>${facts.title}</h1><p>Text.</p></body></html>`;
+      const audit = await auditSeo({ html });
+      const missing = audit.findings.filter((finding) => finding.id === "schema-properties");
+      expect(missing, entry.path).toEqual([]);
+    }
+  });
+
+  it("repeats the address of a place where another page names it, and of nothing else", () => {
+    const pages = [HOME, page("/blog/a", "article", { author: "Mina Sato", published: "2026-01-05T10:00:00Z" }), page("/about", "about"), page("/contact", "contact")];
+    const placed = run(pages, { business: { type: "local_business", address } });
+    const expected = expect.objectContaining({ "@type": "PostalAddress", streetAddress: "12 Mill Lane", addressLocality: "Bath" }) as unknown;
+    expect((node(placed, "/blog/a", "BlogPosting").publisher as Json).address).toEqual(expected);
+    expect((node(placed, "/about", "AboutPage").mainEntity as Json).address).toEqual(expected);
+    expect((node(placed, "/contact", "ContactPage").mainEntity as Json).address).toEqual(expected);
+    for (const business of [{ type: "software" }, { type: "local_business" }] as const) expect(node(run(pages, { business }), "/blog/a", "BlogPosting").publisher).not.toHaveProperty("address");
   });
 });
 
@@ -966,9 +1084,10 @@ describe("verify and submit", () => {
     expect(by("robots.txt blocks the training group").expect).toBe("OAI-SearchBot 0, ChatGPT-User 0, GPTBot 1. 1 means the group is blocked from the whole site, 0 means it is not");
     expect(by("sitemap.xml lists").expect).toBe(String(locs(out).length));
     expect(by("llms.txt has").expect).toMatch(new RegExp(`^${file(out, "llms.txt").split("\n").filter((line) => /^(# |- \[)/.test(line)).length}:`));
-    expect(by("JSON-LD is live").expect).toContain("/planes/no-4: Product, Offer, FAQPage, Question, Answer, BreadcrumbList, ListItem");
+    const all = (what: string): string => out.verify.filter((step) => step.what.startsWith(what)).map((step) => step.expect).join(" ");
+    expect(all("JSON-LD is live")).toContain("/planes/no-4: Product, Offer, FAQPage, Question, Answer, BreadcrumbList, ListItem");
     expect(by("JSON-LD is live").expect).toContain("/: WebSite, Organization;");
-    expect(by("Head tags are live").expect).toContain("/pricing: 9 tags");
+    expect(all("Head tags are live")).toContain("/pricing: 9 tags");
   });
 
   it("checks each AI group by the lines under its first token, in every mode and file layout", () => {
@@ -1244,9 +1363,15 @@ describe("input validation", () => {
     );
     const disallow = Array.from({ length: 30 }, (_, index) => `/${"a*".repeat(95)}b${index}$`);
     const started = performance.now();
-    const out = makeSeoFiles({ site: SITE, pages, disallow, business: { type: "software" } });
+    const input: Input = { site: SITE, pages, disallow, business: { type: "software" } };
+    makeSeoFiles(input);
     expect(performance.now() - started).toBeLessThan(4000);
-    expect(out.head).toHaveLength(50);
+    const count = makeSeoFiles(input).part.of;
+    const last = makeSeoFiles({ ...input, part: count });
+    expect(last.part.left).toBe("nothing");
+    expect(last.head.at(-1)?.path).toBe(pages[199].path);
+    const out = makeSeoFiles({ ...input, part: 1 });
+    out.files = [1, 2, 3].flatMap((part) => makeSeoFiles({ ...input, part }).files);
     expect(locs(out)).toHaveLength(200);
     expect(isWellFormedXml(file(out, "sitemap.xml"))).toBe(true);
     for (const entry of out.head) entry.json_ld.forEach(parseBlock);

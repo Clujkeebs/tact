@@ -5,8 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openAsks, readAsks, settleAsks } from "../src/lib/agent/asks";
 import { openOwnerActions } from "../src/lib/agent/owner-actions";
 import { waitingOnUserTool as waitingOnUser } from "../src/lib/agent/owner-sync";
-import { sessionCheck } from "../src/lib/agent/session";
+import { noteStart, sessionCheck } from "../src/lib/agent/session";
 import { finishRun, startRun } from "../src/lib/agent/run";
+import { advanceMission, trackMission } from "../src/lib/agent/slash";
 import { LocalStore } from "../src/lib/store/local";
 
 /** "When there's an email that needs to be approved, they're gonna keep telling me till I tell them to shut up." */
@@ -22,7 +23,7 @@ afterAll(async () => {
 });
 
 type Asks = { waiting_on_user?: { id: string }[]; this_message?: { ids: string[] } };
-type Started = { asks?: Asks; contract: { modes: string[]; real_goal: string }; run: string; brief: string; next: string; remind?: { say: string; rule: string }; answered?: { what: string; as: string; next: string }[] };
+type Started = { asks?: Asks; contract: { modes: string[]; real_goal: string }; run: string; brief: string; next: string; remind?: { say: string; rule: string }; answered?: { what: string; as: string; next: string }[]; maybe_answered?: { items: { id: string; what: string }[]; next: string } };
 type Finished = { next: string; remind?: { say: string } };
 
 /** A shop with one ask that waits on the user: the launch email needs their yes. */
@@ -183,17 +184,95 @@ describe("the tool moves the ask too", () => {
   });
 });
 
-describe("new work beside an answer", () => {
-  it("is recorded, and the approval does not turn it into a loop", async () => {
-    for (const [answer, work] of [["I approved the launch email.", "Build a landing page for the shop with a hero, pricing and FAQ"], ["I approved the launch email this morning,", "now fix login and checkout"]]) {
+describe("an answer beside other words is for the agent to judge", () => {
+  const MIXED = [
+    ["I approved the launch email. Build a landing page for the shop with a hero, pricing and FAQ", /landing page/],
+    ["I approved the launch email\n\nNow build a pricing page with three plans", /pricing page/],
+    ["I reviewed and approved the launch email in Resend, now fix login and checkout", /login/],
+    ["I approved the launch email.\n```\nTypeError: x is undefined\n```\nFix this error on checkout, then build a pricing page with three plans", /pricing page/],
+    ["done\nfix the login page", undefined],
+    ["I approved the launch email, scratch that, not yet, fix the login page", undefined],
+    ["I approved the launch email. Actually no I didn't. Fix the login page", undefined],
+    ["done, no, not yet", undefined],
+    ["Tomorrow, we launch. Build a countdown banner for the shop", undefined],
+  ] as const;
+  for (const [message, recorded] of MIXED) {
+    it(message.replace(/\n/g, " / "), async () => {
       const { store, start } = await waiting();
-      const reply = await start(`${answer} ${work}`, 3);
-      expect(reply.answered?.[0].as).toBe("done");
+      const reply = await start(message, 3);
+      // Nothing is closed on a guess, no word is lost, and it is not a loop.
+      expect(reply.answered).toBeUndefined();
+      expect(reply.maybe_answered?.items).toEqual([{ id: expect.any(String), what: "Approve the launch email" }]);
+      expect(reply.maybe_answered?.next).toMatch(/waiting_on_user/);
+      expect((await email(store)).state).toBe("waiting");
       expect(reply.contract.modes).not.toContain("loop");
-      expect(reply.contract.real_goal).not.toMatch(/approved/);
-      const texts = (await openAsks(store, "u", "shop")).map((ask) => ask.text).join(" | ");
-      expect(texts).toMatch(work.startsWith("Build") ? /landing page/ : /login/);
+      if (recorded) expect((await openAsks(store, "u", "shop")).map((ask) => ask.text).join(" | ")).toMatch(recorded);
+      // The agent reads it and says so.
+      await waitingOnUser(store, "u", { action: "done", id: reply.maybe_answered!.items[0].id, said: message, project: "shop" } as never, { now: at(3.1).now });
+      expect((await email(store)).state).toBe("open");
+      expect((await start("Fix the broken search box", 24)).remind).toBeUndefined();
+    });
+  }
+
+  it("a question to the agent closes nothing, with or without its question mark", async () => {
+    for (const message of ["did you approve the launch email", "did you approve the email yet", "have you approved the launch email", "did they approve it", "is the launch email approved"]) {
+      const { store, start } = await waiting();
+      expect((await start(message, 3)).answered, message).toBeUndefined();
+      expect((await email(store)).state, message).toBe("waiting");
     }
+  });
+
+  it("an answer with nothing but carry on is still heard", async () => {
+    for (const message of ["done, continue", "I approved the launch email. Keep going", "ok done thanks"]) {
+      const { start } = await waiting();
+      expect((await start(message, 3)).answered?.[0].as, message).toBe("done");
+    }
+  });
+});
+
+describe("what was marked waiting between replies", () => {
+  it("is heard the first time it is answered", async () => {
+    for (const [message, as] of [["I approved the launch email", "done"], ["stop reminding me about the launch email", "stopped"], ["done", "done"], ["later", "later"]] as const) {
+      const dir = await mkdtemp(path.join(tmpdir(), "tact-followup-"));
+      dirs.push(dir);
+      const store = new LocalStore(dir);
+      await startRun(store, "u", "pro", { request: "Write the launch email and rebuild the pricing page", project: "shop" }, at(0));
+      await remark(store, (await email(store)).id, 1, "Approve the launch email");
+      const reply = (await startRun(store, "u", "pro", { request: message, project: "shop" }, at(2))) as unknown as Started;
+      expect(reply.answered?.[0].as, message).toBe(as);
+      expect(reply.remind, message).toBeUndefined();
+    }
+  });
+
+  it("a mission that stopped for the user is said until it moves on", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "tact-followup-"));
+    dirs.push(dir);
+    const store = new LocalStore(dir);
+    const start = async (request: string, hours: number) => (await startRun(store, "u", "pro", { request, project: "shop" }, at(hours))) as unknown as Started;
+    await trackMission(store, "u", { project: "shop", goal: "Add csv export", kind: "feature", token: "one", run: "r1" }, at(0).now);
+    await advanceMission(store, "u", "one", "one", false, at(1).now, "Approve the new database table");
+    expect((await start("Fix the broken search box", 2)).remind?.say).toMatch(/approve the new database table/);
+    await advanceMission(store, "u", "one", "two", false, at(3).now);
+    expect((await start("Fix the broken search box", 4)).remind).toBeUndefined();
+  });
+
+  it("a new need under an ask that was put off is said at once", async () => {
+    const { store, start } = await waiting();
+    await start("later", 2);
+    await remark(store, (await email(store)).id, 3, "Pay the hosting invoice, the site goes down tonight");
+    expect((await start("Fix the broken search box", 4)).remind?.say).toMatch(/hosting invoice/);
+  });
+
+  it("the same need on another ask stays quiet after stop", async () => {
+    const { store, start } = await waiting();
+    await start("stop reminding me about the launch email", 2);
+    await start("Write the launch post and add tests for the cart", 3);
+    const post = (await readAsks(store, "u")).find((ask) => /launch post/i.test(ask.text))!;
+    await remark(store, post.id, 3.5, "Approve the launch email");
+    await start("Fix the broken search box", 4);
+    const reply = await start("Add a size filter to the shop page", 5);
+    expect(reply.remind).toBeUndefined();
+    expect(reply.asks?.waiting_on_user).toBeUndefined();
   });
 });
 
@@ -240,12 +319,20 @@ describe("projects stay apart", () => {
 describe("later means quiet everywhere", () => {
   it("leaves it out of the asks and the stop check, and still hears that it was done", async () => {
     const { store, start } = await waiting();
+    const seen = async (hours: number, session: string) => {
+      const request = `Fix the broken search box ${session}`;
+      const run = await start(request, hours);
+      await noteStart(store, "u", request, (run as unknown as { run_id: string }).run_id, false, at(hours).now);
+      await sessionCheck(store, "u", { event: "start", session, request }, at(hours).now);
+      return JSON.stringify(await sessionCheck(store, "u", { event: "stop", session }, at(hours).now));
+    };
+    await start("Fix the broken search box", 1);
+    expect(await seen(1, "session-1")).toMatch(/launch email/i);
     const later = await start("later", 2);
     expect(later.asks?.waiting_on_user).toBeUndefined();
     const next = "Fix the broken search box";
     expect((await start(next, 3)).asks?.waiting_on_user).toBeUndefined();
-    await sessionCheck(store, "u", { event: "start", session: "s1", request: next }, at(3).now);
-    expect(JSON.stringify(await sessionCheck(store, "u", { event: "stop", session: "s1" }, at(3).now))).not.toMatch(/launch email/i);
+    expect(await seen(3, "session-2")).not.toMatch(/launch email/i);
     expect((await start("I approved the launch email", 4)).answered?.[0].as).toBe("done");
     expect((await start(next, 48)).remind).toBeUndefined();
   });
