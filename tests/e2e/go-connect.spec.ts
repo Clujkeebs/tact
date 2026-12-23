@@ -1,0 +1,56 @@
+import { expect, test } from "@playwright/test";
+
+test("goal setup offers key-free client steps, keeps the goal and returns through login", async ({page,context,baseURL}) => {
+  await context.grantPermissions(["clipboard-read","clipboard-write"]);
+  await page.goto("/go?client=https://example.invalid");
+  await page.getByRole("button",{name:"No thanks"}).click();
+  const panel = page.getByRole("region",{name:"Connect your app"});
+  const select = panel.getByRole("combobox");
+  await expect(select).toHaveValue("");
+  const goal = page.getByLabel("What do you want done?");
+  await goal.fill("Plan the test day");
+  for (const [client, text] of Object.entries({
+    claude: "", chatgpt: "", "claude-code":"claude mcp add --transport http tact ",
+    gemini:"gemini mcp add --transport http tact ", other:"", codex:"codex mcp add tact --url ",
+  })) {
+    await select.selectOption(client);
+    await panel.getByRole("button",{name:text ? "Copy command" : "Copy server URL"}).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text+baseURL+"/mcp");
+    await expect(panel).not.toContainText("tct_live_");
+    await expect(goal).toHaveValue("Plan the test day");
+  }
+  await select.selectOption("manual");
+  await expect(panel).toContainText("manual handoff");
+  await expect(panel.getByText(/check your first start/)).toHaveCount(0);
+  await select.selectOption("codex");
+  await panel.getByRole("link",{name:/Sign in to check/}).click();
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/go?client=codex");
+  await page.locator('input[type="email"]').fill(`go-${Date.now()}@example.invalid`);
+  await page.getByRole("button",{name:"Sign in",exact:true}).click();
+  await page.waitForURL("**/go?client=codex");
+  await expect(select).toHaveValue("codex");
+  await expect(panel).toContainText("No completed start");
+  await panel.getByRole("button",{name:"Copy first task"}).click();
+  const task = await page.evaluate(() => navigator.clipboard.readText());
+  expect(task).toContain("15-minute");
+  const keyResponse = await page.request.post("/api/keys",{data:{}});
+  expect(keyResponse.ok()).toBe(true);
+  const {key} = await keyResponse.json();
+  const start = await page.request.post("/mcp",{
+    headers:{Authorization:"Bearer "+key.plain,Accept:"application/json, text/event-stream"},
+    data:{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"start",arguments:{request:task}}},
+  });
+  expect((await start.json()).result.isError).toBeFalsy();
+  await panel.getByRole("button",{name:"Check for start"}).click();
+  await expect(panel).toContainText("Tact received a start");
+  await expect(panel).toContainText("doesn’t identify the client");
+  await expect(panel).not.toContainText("tct_live_");
+  await page.route("**/api/activation", route=>route.fulfill({json:{ok:true,activated:true,latest:null}}));
+  await panel.getByRole("button",{name:"Check for start"}).click();
+  await expect(panel).toContainText("Couldn’t check");
+  await context.clearCookies();
+  await page.unroute("**/api/activation");
+  await panel.getByRole("button",{name:"Check for start"}).click();
+  await expect(panel).toContainText("Sign in to check");
+  await expect(panel).not.toContainText("Tact received a start");
+});

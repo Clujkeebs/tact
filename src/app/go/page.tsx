@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { goClient } from "@/lib/install-client";
+import { GoConnect } from "@/components/go-connect";
+import { getSessionUser } from "@/lib/auth/server";
 import { GoComposer } from "@/components/go-composer";
 import { MissionDemo } from "@/components/mission-demo";
 import mission from "@/data/demo-mission.generated.json";
@@ -15,13 +17,16 @@ export const metadata: Metadata = metadataFor(PAGE_SEO.go);
 
 const trail = [{ name: "Say a goal", path: "/go" }];
 
-export default function GoPage() {
-  const connect = claudeConnectorLink(`${appUrl()}/mcp`);
+export default async function GoPage({ searchParams }: { searchParams: Promise<{ client?: string | string[] }> }) {
+  const signedIn = !!(await getSessionUser());
+  const { client } = await searchParams;
+  const baseUrl = new URL(appUrl()).origin;
+  const connect = claudeConnectorLink(`${baseUrl}/mcp`);
   // The demo's mission has one step per ask of its sample message.
   const asks = mission.steps.filter((step) => "job" in step).length;
   return (
     <>
-      <SiteNav />
+      <SiteNav signedIn={signedIn} />
       <main id="main-content" tabIndex={-1}>
         <section className="container-page py-12 lg:py-16">
           <div className="mb-8"><Breadcrumbs items={breadcrumbs(trail)} /></div>
@@ -31,16 +36,10 @@ export default function GoPage() {
               <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted">
                 Tact runs inside the agent you already use, in Claude, ChatGPT or your terminal. Give it a goal, not a list of steps.
               </p>
-              <div className="mt-8">
+              <GoConnect baseUrl={baseUrl} signedIn={signedIn} initial={goClient(client)} />
+              <div className="mt-6">
                 <GoComposer />
               </div>
-              <p className="mt-4 text-sm text-muted">
-                Not connected yet?{" "}
-                <a href={connect} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-ink">
-                  Add Tact to Claude
-                </a>{" "}
-                or see <Link href="/docs" className="underline underline-offset-4 hover:text-ink">every other app</Link>.
-              </p>
               <div className="mt-8 rounded-md border border-line/60 p-4 text-sm leading-relaxed text-muted">
                 <p className="font-medium text-ink">Lines it does not cross</p>
                 <p className="mt-2">
