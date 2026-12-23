@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { GET as feed } from "../src/app/changelog.xml/route";
-import sitemap from "../src/app/sitemap";
+import sitemap from "../src/lib/sitemap";
 import { CHANGELOG, changelogMarkdown } from "../src/data/changelog";
 import { MISSION_KINDS } from "../src/lib/agent/mission";
 import { AGENTWORK_SKILLS } from "../src/lib/agent/skills-agentwork";

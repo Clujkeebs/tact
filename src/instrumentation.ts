@@ -13,7 +13,7 @@ export async function register() {
   const attempt = async (index: number) => {
     try {
       const [{ default: sitemap }, { submitChanged }, { getStore }, { appUrl }] = await Promise.all([
-        import("./app/sitemap"),
+        import("./lib/sitemap"),
         import("./lib/seo-loop/indexnow"),
         import("./lib/store"),
         import("./lib/env"),

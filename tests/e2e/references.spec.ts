@@ -71,7 +71,7 @@ test("source evidence stays separate from proposals across search and direct vis
     await page.setViewportSize({width,height});
     await page.goto("/references");
     await page.getByRole("link",{name:/All studies/}).click();
-    const all = await page.locator('main a[href^="/references/"]').count();
+    const all = await page.locator('main article a[href^="/references/"]').count();
     expect(all).toBeGreaterThanOrEqual(14);
     await page.getByRole("search").getByRole("textbox").fill("metmuseum.org");
     await page.getByRole("button", {name:"Filter",exact:true}).click();
@@ -120,7 +120,7 @@ test("publisher studies keep source filters, attribution and limits on mobile", 
 
 test("live links lead every card and Shuffle uses multiple pages of the filtered set", async ({page,context,baseURL}) => {
   await context.addCookies([{name:"tact_analytics_consent",value:"denied",url:baseURL!}]);
-  const cards = page.locator('main a[href^="/references/"]');
+  const cards = page.locator('main article a[href^="/references/"]');
   const links = () => cards.evaluateAll(els=>els.map(el=>el.getAttribute("href")!));
   for (const [width,height] of [[390,844],[820,1180],[1180,820]]) {
     await page.setViewportSize({width,height});
@@ -266,7 +266,7 @@ test("the live catalog's final shuffled page agrees with sitemap membership", as
   const last = Math.ceil(paths.length / 24);
   expect(last).toBeGreaterThan(1);
   await page.goto("/references?collection=all&seed=731324&page="+(last-1));
-  const cards = page.locator('main a[href^="/references/"]');
+  const cards = page.locator('main article a[href^="/references/"]');
   const links = () => cards.evaluateAll(els=>els.map(el=>el.getAttribute("href")!));
   const previous = await links();
   expect(previous).toHaveLength(24);

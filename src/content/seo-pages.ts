@@ -17,6 +17,8 @@ export interface SeoSection {
 export interface SeoPage {
   /** Also the URL path, e.g. "font-pairing-generator" → /font-pairing-generator. */
   slug: string;
+  /** The day the words or example on this page last changed, for the sitemap. */
+  updated: string;
   label: string;
   title: string;
   description: string;
@@ -36,6 +38,7 @@ export interface SeoPage {
 export const SEO_PAGES: SeoPage[] = [
   {
     slug: "font-pairing-generator",
+    updated: "2026-12-22",
     label: "Font pairing generator",
     title: "Font pairing generator for AI-built pages",
     description:
@@ -158,6 +161,7 @@ export const SEO_PAGES: SeoPage[] = [
   },
   {
     slug: "color-palette-generator",
+    updated: "2026-12-22",
     label: "Colour palette generator",
     title: "Accessible colour palette generator (WCAG 2.2)",
     description:
@@ -271,6 +275,7 @@ export const SEO_PAGES: SeoPage[] = [
   },
   {
     slug: "landing-page-audit",
+    updated: "2026-12-22",
     label: "Landing page audit",
     title: "Landing page audit: 53 design and copy checks",
     description:
@@ -377,6 +382,7 @@ export const SEO_PAGES: SeoPage[] = [
   },
   {
     slug: "logo-coach",
+    updated: "2026-12-22",
     label: "Logo coach",
     title: "Logo coach for AI agents: brief, review and SVG files",
     description:
@@ -489,6 +495,7 @@ export const SEO_PAGES: SeoPage[] = [
   },
   {
     slug: "ad-creative-generator",
+    updated: "2026-12-22",
     label: "Ad creative generator",
     title: "Ad creative generator for social and display ads",
     description:

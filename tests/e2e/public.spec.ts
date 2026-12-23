@@ -143,7 +143,9 @@ test("the small-screen menu opens, links to a page and closes after navigation",
 test("sitemap and robots expose the public surface", async ({ request }) => {
   const sitemap = await request.get(`${ORIGIN}/sitemap.xml`);
   expect(sitemap.status()).toBe(200);
-  const xml = await sitemap.text();
+  const files = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+  expect(files).toEqual(["pages", "guides", "blog", "references"].map((kind) => `${ORIGIN}/sitemap-${kind}.xml`));
+  const xml = (await Promise.all(files.map(async (file) => (await request.get(file)).text()))).join("");
   for (const path of [
     "/pricing",
     "/docs",
@@ -157,7 +159,10 @@ test("sitemap and robots expose the public surface", async ({ request }) => {
     expect(xml).toContain(`<loc>${ORIGIN}${path}</loc>`);
   }
   expect(xml).not.toContain(ORIGIN + "/templates");
-  expect(xml).toContain(ORIGIN + "/references/apple");
+  expect(xml).toContain(`<loc>${ORIGIN}/references</loc>`);
+  // Single-site notes stay open to people and out of search until one is edited to stand alone.
+  expect(xml).not.toContain(ORIGIN + "/references/apple");
+  expect(await (await request.get(`${ORIGIN}/references/apple`)).text()).toContain('<meta name="robots" content="noindex, follow"/>');
   for (const path of ["/dashboard", "/login", "/status"]) {
     expect(xml).not.toMatch(new RegExp(`<loc>${ORIGIN}${path}(/[^<]*)?</loc>`));
   }

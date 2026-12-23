@@ -3,7 +3,7 @@ import { sites } from "../src/lib/design-references";
 import { currentLinks } from "../src/lib/explore-sites";
 import batch from "../docs/reference-pilot.json";
 import links from "../src/data/explore-sites.json";
-import sitemap from "../src/app/sitemap";
+import sitemap from "../src/lib/sitemap";
 
 it("keeps candidate outcomes separate and requires receipts for approved items", () => {
   expect(batch.length).toBeLessThanOrEqual(25);

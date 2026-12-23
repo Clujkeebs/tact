@@ -9,6 +9,7 @@ import { ReferenceWorkbench } from "@/components/reference-workbench";
 import { notice, creator, analysisUrl } from "@/lib/reference-credit";
 import { sites } from "@/lib/design-references";
 import { getSessionUser } from "@/lib/auth/server";
+import { referenceIndexable } from "@/lib/reference-index";
 import { metadataFor, PAGE_SEO } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ async function resolveSite({params}: Props) {
 }
 export async function generateMetadata(props: Props) {
   const site = await resolveSite(props);
-  return metadataFor(PAGE_SEO.references, { path: "/references/" + site.slug, title: site.name + " · " + site.screen, description: "reported" in site ? "Adapted from OpenDesignMD (MIT license). " + site.reported.layout : site.observed.layout });
+  return metadataFor(PAGE_SEO.references, { noindex: !referenceIndexable(site), follow: true, path: "/references/" + site.slug, title: site.name + " · " + site.screen, description: "reported" in site ? "Adapted from OpenDesignMD (MIT license). " + site.reported.layout : site.observed.layout });
 }
 
 export default async function Detail(props: Props) {

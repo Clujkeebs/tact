@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import robots from "../src/app/robots";
-import sitemap from "../src/app/sitemap";
+import sitemap from "../src/lib/sitemap";
 import { ANSWERS } from "../src/content/answers";
 import { BLOG_POSTS, getPost, postLinks, postPath } from "../src/content/blog";
 import { COMPARISONS } from "../src/content/comparisons";

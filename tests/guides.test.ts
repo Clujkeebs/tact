@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import sitemap from "../src/app/sitemap";
+import sitemap from "../src/lib/sitemap";
 import { ANSWERS, getAnswer } from "../src/content/answers";
 import { getPost } from "../src/content/blog";
 import { COMPARISONS, getComparison } from "../src/content/comparisons";

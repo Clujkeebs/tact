@@ -8,6 +8,7 @@ import { randomInt } from "node:crypto";
 import { featured, landingOrder } from "@/lib/reference-picks";
 import { referenceOrder } from "@/lib/reference-order";
 import { sites, directCount } from "@/lib/design-references";
+import { BUTTONS, HEADING_SIZES } from "@/lib/reference-findings";
 import { getSessionUser } from "@/lib/auth/server";
 import { metadataFor, PAGE_SEO } from "@/lib/seo";
 
@@ -16,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 const searchText = new Map(sites.map(site => [site, [site.name, site.canonical, site.industry, site.screen, ...Object.values("reported" in site ? site.reported : site.observed), ...site.proposal.flow].join(" ").toLowerCase()]));
 
-export default async function References({ searchParams }: { searchParams: Promise<{ collection?: string; visit?: string; q?: string; industry?: string; page?: string; origin?: string; seed?: string }> }) {
+export default async function References({ searchParams }: { searchParams: Promise<{ collection?: string; q?: string; industry?: string; page?: string; origin?: string; seed?: string }> }) {
   const links = currentLinks(new Date().getTime());
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.trim().slice(0,64) : "";
@@ -32,10 +33,11 @@ export default async function References({ searchParams }: { searchParams: Promi
   const page = Math.max(1, Math.min(pages, Math.floor(Number(params.page)) || 1));
   const start = (page - 1) * 24;
   const seed = typeof params.seed === "string" && /^[1-9]\d{0,8}$/.test(params.seed) ? params.seed : "";
-  const freshSeed = () => String(randomInt(100000000, 1000000000));
-  const visit = !archive && !q && !industry && !origin && !seed
-    ? (typeof params.visit === "string" && /^[1-9]\d{0,8}$/.test(params.visit) ? params.visit : freshSeed()) : "";
-  const visible = (visit ? landingOrder(visit) : referenceOrder(matches, seed)).slice(start, start + 24);
+  // The opening order changes once a day and stays out of the address: a number in the
+  // link would give a crawler an endless set of addresses for the same page.
+  const opening = !archive && !q && !industry && !origin && !seed;
+  const today = new Date().toISOString().slice(0, 10).replaceAll("-", "");
+  const visible = (opening ? landingOrder(today) : referenceOrder(matches, seed)).slice(start, start + 24);
   return <>
     <SiteNav signedIn={Boolean(await getSessionUser())} />
     <main id="main-content" tabIndex={-1} className="container-page py-7">
@@ -103,7 +105,14 @@ export default async function References({ searchParams }: { searchParams: Promi
         </article>)}
       </div>
       {pages > 1 && <nav className="mt-8 flex gap-4">{[page-1,page+1].filter(n=>n>0 && n<=pages).map(n=>
-        <Link className="btn-ghost" key={n} href={{pathname:"/references",query:{collection:archive ? "all" : undefined, visit:visit || undefined, q, industry, origin, seed:seed || undefined, page:n}}}>{n < page ? "Previous" : "Next"}</Link>)}</nav>}
+        <Link className="btn-ghost" key={n} href={{pathname:"/references",query:{collection:archive ? "all" : undefined, q:q || undefined, industry:industry || undefined, origin:origin || undefined, seed:seed || undefined, page:n > 1 ? n : undefined}}}>{n < page ? "Previous" : "Next"}</Link>)}</nav>}
+      <section aria-labelledby="counted" className="mt-10 border-t border-line pt-6">
+        <h2 id="counted" className="text-h3">What the measurements add up to</h2>
+        <ul className="mt-3 max-w-[62ch] space-y-3">
+          <li><Link className="link-underline font-medium text-accent" href={PAGE_SEO.referenceHeadings.path}>Heading size on desktop and phone, across {HEADING_SIZES.sites} sites</Link><span className="block text-sm text-muted">The median heading goes from {HEADING_SIZES.desktop.median}px to {HEADING_SIZES.phone.median}px.</span></li>
+          <li><Link className="link-underline font-medium text-accent" href={PAGE_SEO.referenceButtons.path}>Mobile button size, measured on {BUTTONS.sites} sites</Link><span className="block text-sm text-muted">{BUTTONS.under44.phone} of {BUTTONS.actions} main buttons and links are under 44px tall on a phone.</span></li>
+        </ul>
+      </section>
       <div className="mt-8 text-sm"><p className="max-w-[62ch] leading-relaxed text-muted">Across the full archive, Tact inspected {directCount} sites at desktop and phone widths. The other {sites.length - directCount} studies adapt <a className="link-underline" href="https://opendesignmd.com" rel="noreferrer">OpenDesignMD</a> guides under the <a className="link-underline" href="https://www.tactmcp.com/reference-notice.txt" rel="noreferrer">MIT license</a>. Their current layouts are unverified.</p></div>
       <section id="suggest" className="card mt-6 max-w-2xl scroll-mt-24 p-6">
         <h2 className="text-h3">Suggest a real site</h2>

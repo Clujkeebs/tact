@@ -22,25 +22,29 @@ export const SITE_PRODUCT_NAME = "Tact MCP";
 /** Plan numbers in titles and descriptions are read from `PLANS`, never typed. */
 const calls = (plan: keyof typeof PLANS) => PLANS[plan].callsPerMonth.toLocaleString("en-US");
 
-/** Bumped when the marketing pages change; used by the sitemap. */
-export const SITE_UPDATED = "2026-12-14";
-
 export interface PageSeo {
   path: string;
   title: string;
   description: string;
   /** Utility pages stay out of the index. */
   noindex?: boolean;
+  /**
+   * The day this page's own content last changed, for the sitemap. Move it when
+   * the words or data on the page change, not for a restyle or a deploy.
+   */
+  updated?: string;
 }
 
 export const PAGE_SEO = {
   home: {
     path: "/",
+    updated: "2026-12-22",
     title: "Tact: your AI stops making the same mistake twice",
     description: `Tact gives Claude Code, Cursor or any MCP client your rules and past lessons before each task, and keeps what went wrong after it. ${calls("free")} calls a month free.`,
   },
   pricing: {
     path: "/pricing",
+    updated: "2026-12-22",
     title: trialIsLive()
       ? `Pricing: ${TRIAL_DAYS} days free, then $${PLANS.builder.priceMonthly} a month`
       : `Pricing: ${calls("free")} calls a month free, then $${PLANS.pro.priceMonthly} a month`,
@@ -50,16 +54,19 @@ export const PAGE_SEO = {
   },
   agents: {
     path: "/agents",
+    updated: "2026-12-21",
     title: "Tact for agents: connect, call tools and check results",
     description: "Connect an MCP client to Tact, make a first call, check what was recorded and find the tool catalogue, evidence guide and reference files.",
   },
   demos: {
     path: "/demos",
+    updated: "2026-12-22",
     title: "Try Tact tools: public demos without an account",
     description: "Try deterministic page checks, logo starters, type pairings, colours and social graphics. Inspect the result without signing in or connecting an AI agent.",
   },
   docs: {
     path: "/docs",
+    updated: "2026-12-22",
     title: "Documentation: the loop, every tool, every error",
     description:
       "How to connect, the start and finish loop, and every Tact tool with its input schema, response shape, limits and error codes, generated from the live definitions.",
@@ -96,18 +103,21 @@ export const PAGE_SEO = {
   },
   terms: {
     path: "/terms",
+    updated: "2026-12-22",
     title: "Terms of service, billing and refunds",
     description:
       "The commercial terms for Tact: monthly plans, cancellation from the customer portal, refunds within 14 days, acceptable use and liability.",
   },
   privacy: {
     path: "/privacy",
+    updated: "2026-12-22",
     title: "Privacy, cookies and analytics consent",
     description:
       "What Tact keeps for your account (memories, setup, run log, saved skills) and for how long, the cookies it sets, and how to decline analytics.",
   },
   prompts: {
     path: "/prompts",
+    updated: "2026-12-22",
     title: "Free prompt optimizer and AI answer checker",
     description:
       "Type or dictate a prompt, check an AI answer for missed limits and copy a follow-up to fix it. Try the free optimizer in your browser without signing in.",
@@ -118,6 +128,27 @@ export const PAGE_SEO = {
     description:
       "Every product change to Tact, newest first: new tools, prompts, fixes and security updates. Also available as an RSS feed.",
   },
+  claudeMdChecker: {
+    path: "/claude-md-checker",
+    updated: "2026-12-23",
+    title: "CLAUDE.md, AGENTS.md and Cursor rules checker",
+    description:
+      "Paste a CLAUDE.md, AGENTS.md or Cursor rule and get a graded list of what to fix: length, vague rules, conflicts, secrets, repeats. Runs in your browser.",
+  },
+  referenceButtons: {
+    path: "/references/mobile-button-size",
+    updated: "2026-12-23",
+    title: "Mobile button size on 36 real sites, measured",
+    description:
+      "58 main buttons and links measured at desktop and phone width on 36 real websites: how tall they are, how many miss 44px, and what changes on a phone.",
+  },
+  referenceHeadings: {
+    path: "/references/heading-size-desktop-vs-mobile",
+    updated: "2026-12-23",
+    title: "Heading size: desktop vs mobile on 602 real sites",
+    description:
+      "The same heading measured at desktop and phone width on 602 real websites. The median drops from 40px to 32px. See the spread, the exceptions and a CSS rule.",
+  },
   references: {
     path: "/references",
     title: "Design references from real websites and app screens",
@@ -126,18 +157,21 @@ export const PAGE_SEO = {
   },
   redesign: {
     path: "/redesign",
+    updated: "2026-12-22",
     title: "Compare three website designs and export DESIGN.md",
     description:
       "Preview three layouts with your own headline and call to action. Choose design references, compare tradeoffs and download a DESIGN.md for your AI agent.",
   },
   go: {
     path: "/go",
+    updated: "2026-12-22",
     title: "Go: say a goal and your agent runs it to the end",
     description:
       "Speak or type a goal and run it in Claude, ChatGPT or Claude Code with Tact: research, a plan with stop rules, one ask for every login, then work until it is done.",
   },
   skills: {
     path: "/skills",
+    updated: "2026-12-22",
     title: "Skills library: playbooks for coding and page work",
     description:
       "Playbooks your AI agent can call over MCP for debugging, code, tests, review, git, ops, docs, design and copy, each with steps and a check it runs itself. Save your own too.",
@@ -150,18 +184,21 @@ export const PAGE_SEO = {
   },
   about: {
     path: "/about",
+    updated: "2026-12-20",
     title: "About Tact: why an AI agent needs a manager",
     description:
       "Why Tact exists, what it manages and what it leaves to your agent, the principles behind it, and how this site takes its fonts and colours from its own tools.",
   },
   contact: {
     path: "/contact",
+    updated: "2026-12-22",
     title: "Contact Tact: support, sales and security",
     description:
       "Questions about your account, plans, partnerships or a security issue. Send a message and a person replies within two working days.",
   },
   security: {
     path: "/security",
+    updated: "2026-12-14",
     title: "Security: how Tact protects keys and data",
     description:
       "How Tact stores API keys and passwords, keeps each account's memory and run log private, limits requests, fetches URLs safely, and how to report a vulnerability.",
@@ -202,8 +239,11 @@ export const SITEMAP_PAGE_KEYS = [
   "agents",
   "demos",
   "references",
+  "referenceButtons",
+  "referenceHeadings",
   "skills",
   "prompts",
+  "claudeMdChecker",
   "changelog",
   "blog",
   "answers",
@@ -270,6 +310,8 @@ interface MetadataOptions {
   description?: string;
   path?: string;
   noindex?: boolean;
+  /** With `noindex`: keep following links on the page. For public pages that stay open to people. */
+  follow?: boolean;
   type?: "website" | "article";
   publishedTime?: string;
   modifiedTime?: string;
@@ -333,7 +375,7 @@ export function metadataFor(page: PageSeo, options: MetadataOptions = {}): Metad
       description,
       images: [{ url: image.url, alt: image.alt }],
     },
-    robots: noindex ? { index: false, follow: false } : { index: true, follow: true },
+    robots: noindex ? { index: false, follow: options.follow ?? false } : { index: true, follow: true },
   };
 }
 
