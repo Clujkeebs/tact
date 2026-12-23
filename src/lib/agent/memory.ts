@@ -1,3 +1,4 @@
+import { readHeardFact } from "./heard-words";
 import { TACT_IS } from "../tact-identity";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -361,13 +362,17 @@ export async function remember(
   }
   const authority: Authority = inferred ? "inferred" : confirmed ? "confirmed" : source === "user" ? "explicit" : "unspecified";
   const origin = options.via ?? input.origin ?? "unspecified";
+  // A misheard word is a fact about the person, in every project. Pairs look alike as sentences, so they are matched on the word.
+  const word = input.kind === "fact" ? readHeardFact(input.text) : null;
+  if (word) input.scope = "global";
+  const wordOf = (memory: Memory) => (memory.kind === "fact" ? readHeardFact(memory.text)?.heard.toLowerCase() : undefined);
   const prior = input.replaces ? memories.find(m => m.id === input.replaces && m.scope === input.scope && m.kind === input.kind) : undefined;
   if (input.replaces && (!prior || !confirmed || inferred || prior.kind === "permission")) {
     return refuse("Check the current ID, kind, scope and confirmation. Review permissions separately.");
   }
   const same = prior ? undefined :
     memories.find((memory) => memory.kind === input.kind && memory.scope === input.scope && normalise(memory.text) === normalise(input.text)) ??
-    (input.kind === "lesson" || input.kind === "design"
+    (input.kind === "lesson" || input.kind === "design" || word
       ? undefined
       : memories.find((memory) => (memory.scope === input.scope || memory.scope === "global") && sameMemory(memory, input)));
   if (same) {
@@ -387,7 +392,7 @@ export async function remember(
   }
 
   // Newer wins: an older memory in the same place that this one changes is replaced, not kept beside it.
-  const superseded = prior ? [prior] : memories.filter((memory) => memory.scope === input.scope && conflicts(memory, input));
+  const superseded = prior ? [prior] : word ? memories.filter((memory) => wordOf(memory) === word.heard.toLowerCase()) : memories.filter((memory) => memory.scope === input.scope && conflicts(memory, input));
   if (!prior && superseded.some(old => old.provenance?.authority === "confirmed" || (old.source === "user" && source !== "user"))) {
     return refuse("A stronger decision already exists. Review its source with recall before correcting it by ID.");
   }

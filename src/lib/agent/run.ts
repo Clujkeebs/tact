@@ -55,6 +55,8 @@ import { inviteAfterFinish, stoppedInvites } from "../growth/finish";
 import { markJourney } from "./journey";
 import { activeMissions, closeMissionOfRun, dropMission, missionCommand, pickMission, rebindMission, trackMission, type MissionCommand } from "./slash";
 import { asksForDesignTools, craftSkillFor, designKit } from "./design-kit";
+import { isOrdinary } from "./ordinary-words";
+import { givenWord, heardFact, heardWords, readHeard, readHeardFact, taughtWords, type HeardWord } from "./heard-words";
 import { SPOKEN_MAX_CHARS, dictatedPrompt, leftOutOfPrompt, repairSpeech, spokenPrompt } from "./dictation";
 import { followUp, hearOwner, maybeView, missionNeed, quietAsks, type MaybeAnswered, type Heard, type OwnerAnswer, type Remind } from "./owner-sync";
 import { asksOfRun, openAsks, openView, readAsks, recordAsks, settleAsks, startView, unaccounted, type AsksView } from "./asks";
@@ -242,9 +244,12 @@ export function runTokenOf(entry: Pick<RunEntry, "id" | "kind" | "goal" | "scope
 
 // ---------------------------------------------------------------- start: input
 
+const HeardWords = z.array(z.object({ heard: z.string().trim().min(1).max(60), meant: z.string().trim().min(1).max(60) })).max(5).optional()
+  .describe("Only when the user says voice typing or autocorrect got a name wrong: heard as it was written, meant as it should be. Every agent then reads it right.");
 export const StartInput = z.object({
   request: z.string().overwrite(cleanText).min(3).max(2000).describe("The task or question, with secrets and private details omitted. Respect sharing limits."),
   origin: Origin,
+  heard_words: HeardWords,
   duration: z.enum(["task", "standing"]).optional().describe("Set task for temporary instructions. No standing memories from this request."),
   delivery: Intent.optional().describe("For a deliverable, specify audience, environment, entry and source roles. Correct prior decisions with corrects and a complete replacement."),
   optimize_prompt: z.boolean().optional().describe("Return a ready-to-use optimized_prompt. Automatic for actionable requests. Set false to omit."),
@@ -1484,6 +1489,23 @@ const oneLine = (prompt: string): string =>
  * Begin a run: read what Tact knows about this user and what the agent has
  * installed, and return the whole brief for the request in one response.
  */
+/** What this account calls its projects and has already been taught, for telling a name from an ordinary word. */
+const namesOf = (runs: { scope: string }[], memories: Memory[]) => [
+  "Tact", ...heardWords(memories).map((pair) => pair.meant), ...new Set([...runs, ...memories].map((entry) => entry.scope).filter((name) => name !== "global")),
+];
+
+/** What the agent read as a correction, or else what the words themselves show. */
+function wordsTold(given: HeardWord[] | undefined, said?: string, names: string[] = []): HeardWord[] {
+  const pairs = (given ?? []).map((pair) => givenWord(pair, said ?? pair.meant)).filter((pair): pair is HeardWord => pair !== null);
+  return pairs.length > 0 || said === undefined ? pairs : taughtWords(said, names);
+}
+
+async function learnHeard(store: Store, userId: string, plan: Plan, pair: HeardWord, via: "start" | "finish", now: Date, appUrl: string) {
+  const text = heardFact(pair);
+  const result = await safely(() => remember(store, userId, plan, { kind: "fact", text, scope: "global" }, { source: "user", via, now, appUrl }), null);
+  return result?.saved && result.id ? { text, id: result.id } : null;
+}
+
 export async function startRun(store: Store, userId: string, plan: Plan, rawInput: StartInput, options: StartOptions): Promise<StartedRun> {
   let input = (options.spoken ? SpokenStartInput : StartInput).parse(rawInput);
   const now = options.now ?? new Date();
@@ -1521,7 +1543,10 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const heard: Heard = followsUp
     ? await safely(() => withAccountLock(userId, () => hearOwner(store, userId, input.project, rawInput.request, now)), { answered: [], onlyAnswer: false, maybe: [] })
     : { answered: [], onlyAnswer: false, maybe: [] };
-  const asSaid = input.request;
+  // Words voice typing gets wrong for this person are put right before anything is read.
+  const known = options.iteration ? [] : await safely(() => readMemories(store, userId), []);
+  const spoken = resumed || wantsPromptRewrite(input.request) ? { text: input.request, read: [], maybe: [] } : readHeard(input.request, heardWords(known), isOrdinary);
+  const asSaid = spoken.text;
   const request = repairSpeech(asSaid).text;
   if (options.iteration) {
     const brief = await iterationBrief(store, userId, input, options, now);
@@ -1554,6 +1579,12 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     project: site?.scope ?? input.project, kind: site ? "build" : input.kind, memories,
     runs: site ? runs.filter(run => run.scope === site.scope) : runs, now,
   });
+  if (spoken.read.length > 0) {
+    contract.assumptions.unshift(`Voice typing: read ${spoken.read.slice(0, 4).map(({ heard, meant }) => `"${heard}" as "${meant}"`).join(", ")}. If the word was meant as written, go by the user's message.`);
+  }
+  if (spoken.maybe.length > 0) {
+    contract.assumptions.unshift(`Voice typing: ${spoken.maybe.slice(0, 4).map(({ heard, meant }) => `"${heard}" may be "${meant}"`).join(", ")}, as the user once taught. It is also an everyday word: go by the sentence.`);
+  }
   const scope = contract.project;
   if (delivery?.corrects && !runs.some(row => row.scope === scope && row.id === delivery.corrects && !row.id.startsWith(SNAPSHOT_PREFIX) && !row.superseded_by)) {
     throw new ValidationError("No current prior run in this project.", null);
@@ -1592,6 +1623,12 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       saved_from_request.push({ kind: "rule", text, id: result.id });
       if (!result.duplicate) memories.unshift({ id: result.id, kind: "rule", text, scope, source: "user", created_at: now.toISOString() });
     }
+  }
+  // "I said Tact, not tagged" is most often dictated itself, so a voice message may teach it: only two words that sound alike are kept.
+  const teachable = !options.iteration && !options.snapshot && input.duration !== "task" && input.origin !== "uncertain" && input.origin !== "inferred";
+  for (const pair of teachable ? wordsTold(input.heard_words, input.request, namesOf(runs, allMemories)) : []) {
+    const saved = await learnHeard(store, userId, plan, pair, "start", now, options.appUrl);
+    if (saved) saved_from_request.push({ kind: "fact", ...saved });
   }
   const lastJob = runs.find((run) => run.scope === scope && !isCheckIn(run.goal));
   const handoffRun = site || delivery?.corrects ? undefined : selectHandoff(runs, contract, request, input.client, now);
@@ -1633,7 +1670,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   }
   if (replaced.size > 0) memories.splice(0, memories.length, ...memories.filter((memory) => !replaced.has(memory.id)));
 
-  const inScope = memoriesInScope(memories, scope);
+  // Misheard words were already put right above: they are no news to the agent.
+  const inScope = memoriesInScope(memories, scope).filter((memory) => !readHeardFact(memory.text));
   // Matched on what the request is about. "Fix" and "bug" are in every lesson, so they pick none out.
   const lessonIds: string[] = [];
   const know = buildKnow(inScope, `${subjectOf(topic, kind)} ${input.context ?? ""}`.trim(), lessonIds, scope, kind);
@@ -1846,7 +1884,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       earlierAsks > 0 ? `${plural(earlierAsks, "earlier ask")} from this user ${earlierAsks === 1 ? "is" : "are"} still open here: read asks.still_open and asks.rule.` : "",
       jobList ? "optimized_prompt is this message with every ask numbered: work from it and contract.also_said; the original settles a doubt." : "",
       laterAsks.length > 0 ? `${plural(laterAsks.length, "more ask")} came after the ${jobList?.length} jobs (numbered on in optimized_prompt and held in asks): do each once the jobs are done, and account for every one at finish.` : "",
-      input.origin === "voice" || options.spoken ? `${input.origin === "voice" ? "Dictated: read as said." : "A long message, read sentence by sentence."} Nothing in it was saved as a standing rule; save one with remember only once the user confirms the exact words.` : "",
+      input.origin === "voice" || options.spoken ? `${input.origin === "voice" ? "Dictated: read as said." : "A long message, read sentence by sentence."} Nothing in it was saved as a standing rule; save one with remember only once the user confirms the exact words.${input.origin === "voice" ? " A name that makes no sense is likely misheard: go by what it sounds like and say so. When the user puts a word right, pass the pair in heard_words and every agent learns it." : ""}` : "",
       jobList && contract.dictated?.drive.length ? "Goal mode: do not stop, summarise early or hand work back until every job is done with proof or blocked only on the user. A blocked job is skipped with what you need from them, never a reason to stop the rest." : "",
       mission && review ? "Follow step.prompt through execution, two read-only reviews and any repairs." : "",
       contract.new_to
@@ -2227,6 +2265,7 @@ const named = (max: number) => z.string().overwrite((value) => cutText(cleanText
 
 export const FinishInput = z.object({
   feedback_origin: Origin,
+  heard_words: HeardWords.describe("As in start: a name voice typing got wrong, in the user's correction."),
   response_text: z.string().max(RESPONSE_LIMIT).optional().describe("Optional non-sensitive draft to test against start.response_checks before delivery. Send only the answer. Tact does not store this field."),
   run: z.string().trim().min(4).max(2000).describe("The run value from start, exactly as it was returned"),
   outcome: z
@@ -2355,7 +2394,7 @@ async function learnFrom(
   store: Store,
   userId: string,
   plan: Plan,
-  input: Pick<z.output<typeof FinishInput>, "problems" | "user_feedback" | "feedback_origin">,
+  input: Pick<z.output<typeof FinishInput>, "problems" | "user_feedback" | "feedback_origin" | "heard_words">,
   state: RunState,
   sourceRun: string | undefined,
   now: Date,
@@ -2383,6 +2422,14 @@ async function learnFrom(
       repeat_problems.push({ text: lesson.text, seen: lesson.seen, suggest_rule: ruleFromProblem(problem.what, problem.fix, lesson.text) });
     } else {
       learned.push({ type: "lesson", text: lesson.text, id: lesson.id });
+    }
+  }
+
+  if (input.feedback_origin !== "uncertain" && input.feedback_origin !== "inferred" && (input.user_feedback?.length || input.heard_words?.length)) {
+    const names = namesOf([{ scope }], await safely(() => readMemories(store, userId), []));
+    for (const pair of input.heard_words?.length ? wordsTold(input.heard_words) : (input.user_feedback ?? []).flatMap((said) => taughtWords(said, names))) {
+      const saved = await learnHeard(store, userId, plan, pair, "finish", now, appUrl);
+      if (saved) learned.push({ type: "preference", ...saved });
     }
   }
 

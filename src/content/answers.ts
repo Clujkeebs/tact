@@ -846,6 +846,90 @@ export const ANSWERS: GuidePage[] = [
   }),
 
   answer({
+    slug: "stop-voice-typing-getting-names-wrong-in-ai-chats",
+    date: "2026-12-23",
+    question: "How do I stop voice typing getting names wrong when I talk to an AI?",
+    title: "Voice typing gets names wrong in AI chats: how to fix it",
+    description:
+      "Voice typing turns product, people and project names into ordinary words. Add them to your dictionary, tell the AI once, and keep the list where every chat reads it.",
+    tag: "Agents",
+    answer:
+      "Voice typing swaps names it does not know for ordinary words that sound the same, so an AI reads \"super base\" when you said Supabase. Add the names to your phone or dictation app if it has a word list, and give your AI a short list of what each wrong word means, kept where every new chat reads it.",
+    sections: [
+      {
+        heading: "Why names go wrong",
+        paragraphs: [
+          "Dictation picks the most likely words for a sound. A new product, a surname or your own project name is rarely the most likely word, so you get the nearest ordinary one. The AI only sees the text. It cannot hear you, so it may go and work on the wrong thing.",
+        ],
+        bullets: [
+          "Product names: \"post grass\" for Postgres, \"get hub\" for GitHub.",
+          "People: \"shove on\" for Siobhan.",
+          "Your own projects, which no dictionary has heard of.",
+        ],
+      },
+      {
+        heading: "Fix it in three places",
+        paragraphs: ["Start with the one you use most. Each helps on its own."],
+        steps: [
+          "In the dictation app: if it has a personal dictionary or word list, add your ten most used names.",
+          "On your phone: if the keyboard offers text replacement, add the wrong words and the right name.",
+          "In the AI: save a short list of pairs in its instructions, memory or rules file, so new chats start with it.",
+        ],
+      },
+      {
+        heading: "A list you can paste",
+        paragraphs: ["Put this in the custom instructions of a chat app, or in CLAUDE.md or AGENTS.md for a coding agent. Swap in your own names."],
+        code: {
+          title: "Voice typing list",
+          code: "I often dictate. Voice typing gets these names wrong:\n- \"super base\" means Supabase\n- \"cloud code\" means Claude Code\n- \"get hub\" means GitHub\nIf another name makes no sense, go by what it sounds like, say how you read it, and carry on.\nIf the wrong reading could delete, send or buy something, ask me first.",
+        },
+      },
+      {
+        heading: "Words to leave out of the list",
+        paragraphs: [
+          "Do not pair a word you also use as itself. If your bakery is called Knead, a rule that turns every \"need\" into Knead will spoil half your messages. Let the AI judge those by the sentence. Never list words that carry an order or an amount, such as no, not, send, fifteen or fifty.",
+        ],
+      },
+    ],
+    table: {
+      caption: "Where to keep the list",
+      columns: ["Place", "Works in", "Weak point"],
+      rows: [
+        ["Dictionary in the dictation app", "Every app you dictate into", "Not every dictation tool has one"],
+        ["Custom instructions in one chat app", "That app", "You repeat it in every other app"],
+        ["CLAUDE.md or AGENTS.md", "Coding agents in that project", "Not read by chat apps or other projects"],
+        ["A shared memory over MCP", "Every connected client", "The agent has to call it at the start"],
+      ],
+    },
+    tact: "Tact learns the list as you talk. Say \"I said Supabase, not super base\" once in any connected app, and the pair is saved to your private memory. The next request, in any project or client, is read with the right name, and the agent is told what was changed. It learns names only: words that mean an order, a date or an amount are never swapped, and an everyday word such as \"need\" is only pointed out, so the agent decides from the sentence. You can see and delete every pair in your dashboard. In a test on 100 new messages, half of them real corrections and half tricky look-alikes, all written by AI for the test, agents picked out the right pair in 49 of 50 and saved nothing by mistake in the other 50.",
+    faqs: [
+      {
+        q: "Will the AI work out misheard words by itself?",
+        a: "Often, when the rest of the sentence gives it away. It fails when the wrong word also makes sense, or when the name is new to it, which is why a saved list helps most with your own projects and people.",
+      },
+      {
+        q: "Should I correct the text before I send it?",
+        a: "Yes for anything that sends, deletes or pays. For everyday requests, correct the AI once and save the pair, so you do not have to fix it again.",
+      },
+      {
+        q: "Does Tact listen to my voice?",
+        a: "No. Your phone or app turns speech into text, and Tact only receives the text your AI passes to it.",
+      },
+    ],
+    related: [
+      "make-a-coding-agent-remember-my-rules",
+      "get-an-ai-agent-to-finish-a-long-task-without-drifting",
+      "add-an-mcp-server-to-claude-code-cursor-or-codex",
+    ],
+    links: [
+      { text: "Connect Tact to your AI", href: "/docs" },
+      { text: "How memory works in Tact", href: "/docs#memory" },
+      { text: "Check a CLAUDE.md, AGENTS.md or Cursor rule", href: "/claude-md-checker" },
+      { text: "Pricing and memory limits", href: "/pricing" },
+    ],
+  }),
+
+  answer({
     slug: "know-if-an-ai-agents-fix-improved-the-page",
     question: "How do I know if an AI agent's fix actually improved the page?",
     title: "How to know if an AI agent's fix improved the page",
