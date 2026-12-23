@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CodeBlock } from "@/components/code-block";
 import { DataTable } from "@/components/data-table";
 import { FindingPage, Part } from "@/components/finding-page";
+import { formatLongDate } from "@/lib/format";
 import { HEADING_SIZES as H, HEADINGS, HEADINGS_BY_INDUSTRY, HEADINGS_BY_SIZE } from "@/lib/reference-findings";
 import { metadataFor, PAGE_SEO } from "@/lib/seo";
 
@@ -56,7 +57,7 @@ export default function HeadingSize() {
           columns={["Type of site", "Sites", "Desktop", "Phone"]}
           rows={HEADINGS_BY_INDUSTRY.map((row) => [row.industry, row.sites, px(row.desktop), px(row.phone)])}
         />
-        <p>The desktop medians differ by up to {px(Math.max(...HEADINGS_BY_INDUSTRY.map((row) => row.desktop)) - Math.min(...HEADINGS_BY_INDUSTRY.map((row) => row.desktop)))}, the phone medians by only {px(Math.max(...HEADINGS_BY_INDUSTRY.map((row) => row.phone)) - Math.min(...HEADINGS_BY_INDUSTRY.map((row) => row.phone)))}. The screen decides more than the industry does.</p>
+        <p>The desktop medians differ by up to {px(Math.max(...HEADINGS_BY_INDUSTRY.map((row) => row.desktop)) - Math.min(...HEADINGS_BY_INDUSTRY.map((row) => row.desktop)))}, the phone medians by only {px(Math.max(...HEADINGS_BY_INDUSTRY.map((row) => row.phone)) - Math.min(...HEADINGS_BY_INDUSTRY.map((row) => row.phone)))}. On a phone the different kinds of site look much more alike.</p>
       </Part>
 
       <Part title="The ones at the edges">
@@ -77,7 +78,7 @@ export default function HeadingSize() {
       <Part title="How far to trust this">
         <ul className="list-disc space-y-2 pl-5">
           <li>We took one prominent heading per site. It is often the main one, not always.</li>
-          <li>Pages were read in Chromium with scripts off and limited styles, last checked {H.checked}. A size set by a script is missed.</li>
+          <li>Pages were read in Chromium with scripts off and limited styles, last checked {formatLongDate(H.checked)}. A size set by a script is missed.</li>
           <li>The library leans to schools, museums and public bodies. Shops and software companies are fewer.</li>
           <li>This says what sites do, not what works best. We did not test reading or sales.</li>
         </ul>

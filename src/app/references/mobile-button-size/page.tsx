@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CodeBlock } from "@/components/code-block";
 import { DataTable } from "@/components/data-table";
 import { FindingPage, Part } from "@/components/finding-page";
+import { formatLongDate } from "@/lib/format";
 import { ACTIONS, BUTTONS as B } from "@/lib/reference-findings";
 import { metadataFor, PAGE_SEO } from "@/lib/seo";
 
@@ -63,7 +64,7 @@ export default function MobileButtonSize() {
       <Part title="How far to trust this">
         <ul className="list-disc space-y-2 pl-5">
           <li>We picked the sites and the actions by hand: shops, restaurants, ticket sellers and quote forms. It is not a random sample of the web.</li>
-          <li>Pages were measured in Chromium at 1300 and 390 CSS pixels with scripts off and limited styles, last checked {B.checked}. A script or a blocked style can change the size you see.</li>
+          <li>Pages were measured in Chromium at 1300 and 390 CSS pixels with scripts off and limited styles, last checked {formatLongDate(B.checked)}. A script or a blocked style can change the size you see.</li>
           <li>The numbers are the boxes, not whether the buttons work or sell.</li>
         </ul>
         <p>

@@ -809,7 +809,7 @@ export const ANSWERS: GuidePage[] = [
       caption: "Rules files read by common clients",
       columns: ["Client", "File", "Scope"],
       rows: [
-        ["Claude Code", "CLAUDE.md", "Project, with a user-level file as well"],
+        ["Claude Code", "CLAUDE.md, or AGENTS.md when there is no CLAUDE.md", "Project, with a user-level file as well"],
         ["Cursor", ".cursor/rules", "Project"],
         ["Codex and other agents", "AGENTS.md", "Project"],
         ["Any MCP client", "A memory tool on a server", "Account, shared across projects and clients"],
