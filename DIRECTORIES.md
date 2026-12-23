@@ -121,7 +121,7 @@ Also found live already, imported from the official registry: LobeHub (lobehub.c
 | 18 | AllMCPs | https://allmcps.com/submit | No login, only a Cloudflare human check. Leave the newsletter box unticked. |
 | 19 | AgenticSkills (MCP servers) | https://agenticskills.io/submit?type=mcp | Free, no login, but has an hCaptcha. Description limit is 200 characters. |
 | 20 | MCP Server Hub | https://mcpserverhub.com/submit | Tally form with a reCAPTCHA. It also asks about promoting them. |
-| 21 | mcpub.dev | https://mcpub.dev | No login, but needs a file at https://www.tactmcp.com/.well-known/mcp.json (404 when checked). Publish it, then submit. |
+| 21 | mcpub.dev | https://mcpub.dev | Nothing to do: registered 23 Dec 2026 now that `/.well-known/mcp.json` is live. It answered "registered", but its search did not show Tact yet. |
 | 22 | AIbase MCP | https://mcp.aibase.com/submit | Submit redirects to a login (Google or email). Also needs a logo and the server config JSON. |
 | 23 | MCPServers.com | https://mcpservers.com/submit | Sign in with Google and submit. |
 | 24 | Awesome MCP | https://awesome-mcp.com/submit | Sign in with GitHub and submit. |
