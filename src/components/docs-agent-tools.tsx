@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { LEAN_TOOL_NAMES, USE_TOOL, WORKSPACE_TOOL_CATALOGUE } from "@/lib/mcp/workspace-catalogue";
 
 /**
@@ -38,7 +39,8 @@ export function DocsAgentTools() {
         {LEAN_TOOL_NAMES.filter((name) => name !== USE_TOOL.name).join(", ")} and{" "}
         <code className="font-mono text-ink">{USE_TOOL.name}</code>, which can run the full catalogue under the same permissions and metering.
         Call <code>use</code> with <code>{"{}"}</code> to browse or <code>{'{"tool":"pick_fonts","help":true}'}</code> to inspect
-        an input schema without running the tool. This shorter list does not restrict access.
+        an input schema without running the tool. This shorter list does not restrict access.{" "}
+        <Link className="link-underline text-ink" href="/blog/mcp-server-token-cost">Compare full and lean MCP discovery costs</Link>.
       </p>
     </section>
   );

@@ -44,10 +44,11 @@ describe("what the guides must admit", () => {
       await createTactMcpServer({ store, userId: "someone", apiKeyId: null, plan: "free", appUrl: "https://tact.test", lean }).connect(far);
       const client = new Client({ name: "test", version: "1.0.0" });
       await client.connect(near);
-      const { tools } = await client.listTools();
+      const result = await client.listTools();
+      const { tools } = result;
       expect(post).toContain(`${tools.length} tools`);
-      // Rounded, so a reworded description does not make the guide wrong.
-      expect(post).toContain(`about ${Math.round(JSON.stringify(tools).length / 1000)},000 characters`);
+      expect(post).toContain(Buffer.byteLength(JSON.stringify(result), "utf8").toLocaleString("en-US"));
+      await client.close();
     }
     expect(post).toContain("?tools=lean");
     expect(post).not.toContain("most clients get");
