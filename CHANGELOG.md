@@ -22,6 +22,7 @@ Your agents now share one marketing plan, can check their own work against your 
 ### Improved
 
 - The prompt optimizer now drops filler, repeats and shouting from an ordinary request and applies a correction such as "blue, actually green". Quotes, code, numbers and limits stay as you wrote them.
+- start recognises more software work told in plain words. Split this file up is a refactor, the export drops the last row is a bug, and removing a popup or moving to another framework gets its own finish line.
 - tact_guide finds the tool from a plain description. Ask "what breaks if I change this function" or "this chat is getting too long" and it names the one to call. On 135 new test questions it put a right tool first 96 times, up from 35.
 - Pages about a single site in the design library stay open to you but are no longer offered to search engines, and the sitemap is split by type.
 

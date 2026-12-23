@@ -1,6 +1,7 @@
 import { everydayPiece } from "./skill-domains";
 import { pageIsTheWork, settlePageKind } from "./page-work";
 import { settleRefactor } from "./refactor-work";
+import { settleWork, workSort } from "./work-sort";
 import { fitMetric, namedTarget, slowPage } from "./metric-fit";
 import { designIntent } from "../prompts/design-directions";
 /**
@@ -1173,7 +1174,9 @@ export function intake(asSaid: string, context: IntakeContext): Contract {
     );
   }
 
-  if (question && !modes.includes("ideas")) {
+  // "Could you break up utils.py?" is an order said politely.
+  const politeOrder = /^\W*(?:can|could|would|will) you\b/i.test(request) && workSort(request) !== undefined;
+  if (question && !politeOrder && !modes.includes("ideas")) {
     modes.push("answer");
     assumptions.push("A question: answer it in this reply.");
   }
@@ -1260,7 +1263,8 @@ export function intake(asSaid: string, context: IntakeContext): Contract {
     else if (SPEC_JOB.test(text)) kind = "docs";
     else if (modes.includes("design")) kind = page || /\b(app|site)\b/.test(text) ? "improve" : "redesign";
     else if (modes.includes("optimize") && !/\b(bug|broken|crash\w*|error|fails?)\b/.test(text)) kind = "improve";
-    else kind = classifyGoal(core || text);
+    // The second reading uses the user's own words: names such as validateShipment() are gone from the shortened text.
+    else kind = settleWork(classifyGoal(core || text), request);
     if (!context.kind) kind = settlePageKind(kind, core || text, project !== "global");
     if (!context.kind) kind = settleRefactor(kind, core || text, classifyGoal);
     // "Build" with no page in sight, or about a project Tact already knows, is a feature of that product, not a new landing page.

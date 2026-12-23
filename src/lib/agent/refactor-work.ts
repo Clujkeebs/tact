@@ -1,4 +1,5 @@
 import type { MissionKind } from "./mission";
+import { workSort } from "./work-sort";
 
 /** "No refactoring", "dont refactor", "after the refactor": the word is there, the job is not. */
 const RULED_OUT = [
@@ -46,6 +47,10 @@ export type Change = "faster" | "move" | "remove" | "tidy";
 /** What a refactor-like request really changes, when "behaviour is unchanged" is the wrong finish line for it. */
 export function changeOf(kind: MissionKind, request: string): Change | undefined {
   const text = request.toLowerCase().replace(/[‘’]/g, "'");
+  if (kind === "general" || kind === "feature" || kind === "build") {
+    const sort = workSort(request);
+    if (sort === "faster" || sort === "move" || sort === "remove") return sort;
+  }
   if (kind === "general") return /\b(?:clean ?up|tidy(?: up)?|dedup\w*|reorgani[sz]e)\b/.test(text) && EVERYDAY.test(text) && !CODE.test(text) && !/\b(?:sign for|poster|rewrite|reword|write)\b/.test(text) ? "tidy" : undefined;
   if (kind !== "refactor") return undefined;
   if (/\brefactor\w*\b/.test(text)) return undefined;

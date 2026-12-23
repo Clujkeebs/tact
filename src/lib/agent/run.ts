@@ -1566,7 +1566,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   // Several asks said at once are each proven on their own: one job per step, not one number for all.
   const jobList = contract.dictated && !drafting && contract.jobs && contract.jobs.length >= 2 ? contract.jobs.slice(0, MISSION_JOBS_MAX) : undefined;
   const measured = !jobList && kind === "improve" && !contract.page && (scope !== "global" || contract.modes.includes("optimize") || contract.modes.includes("loop"));
-  const change = changeOf(kind, contract.real_goal);
+  const change = changeOf(kind, contract.jobs?.length ? contract.real_goal : request);
   const reviewCampaign = kind === "marketing" && !drafting && (contract.modes.includes("plan_only") ||
     /\b(?:read[ -]only|audit|analy[sz]e|review|compare|report on|plan|strategy|do not publish|don.t publish|no spend)\b/i.test(request));
   const guide = reviewCampaign ? KIND_GUIDES.campaignReview
