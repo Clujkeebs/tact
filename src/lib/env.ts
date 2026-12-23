@@ -216,4 +216,10 @@ export const CACHE_TTL_SECONDS = {
   make_seo_files: 60 * 60 * 24,
   plan_post: 60 * 60 * 24 * 30,
   grade_post: 60 * 60 * 24,
+  make_image_prompt: 60 * 60 * 24 * 30,
+  plan_game: 60 * 60 * 24 * 30,
+  // Never cached: the reply quotes private code, private writing or what a person is about to buy.
+  review_diff: 0,
+  match_writing_style: 0,
+  compare_products: 0,
 } as const;

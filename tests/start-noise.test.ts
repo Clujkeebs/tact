@@ -138,3 +138,17 @@ describe("moving to a smaller plan", () => {
     expect(left[0].text).toContain("map tiles");
   });
 });
+
+/** 23 December: a long dictated list came back with "Employment contract templates", matched on Tact's own words. */
+describe("skills are matched on the user's words, never on Tact's", () => {
+  // Five asks whose labels are too long to list in one goal line, so the goal ends in "+1 more under contract.jobs".
+  const LONG =
+    "Build a strong referral program and more growth features for the people who already use it every day. Make it easy to get the first 10 to 20 customers, then a path to ten thousand of them after that. Make a very strong offer that people cannot ignore when they land on the page. Get legitimate backlinks from directories and lists that developers already read each week. Research the best way to get the site indexed well and to earn thousands of natural impressions.";
+  it("does not read its own note about contract.jobs as an employment contract", async () => {
+    const run = await start(LONG);
+    if (run.status !== "ready") throw new Error("expected a ready run");
+    expect(run.contract.real_goal).toContain("more under contract.jobs");
+    const offered = [...run.use.skills, ...(run.use.more_skills ?? [])];
+    expect(offered.filter((skill) => /contract|employment/i.test(`${skill.id} ${skill.title}`))).toEqual([]);
+  });
+});

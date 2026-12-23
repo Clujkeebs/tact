@@ -104,7 +104,7 @@ export const CAPABILITIES: readonly Capability[] = [
   },
   {
     id: "site",
-    label: "Website",
+    label: "Sites and search",
     need: "Which pages a website needs, and everything to set up around them",
     tools: ["plan_site"],
     how: "plan_site returns the pages to build, a setup checklist from the domain to the month after launch with a pass or fail check on each item, and what only the owner can do. Send the owner their part first, then build each page with design_page.",
@@ -113,7 +113,7 @@ export const CAPABILITIES: readonly Capability[] = [
   },
   {
     id: "search",
-    label: "Search",
+    label: "Sites and search",
     need: "Get found on Google and quoted by ChatGPT, Claude and Perplexity",
     tools: ["audit_seo", "make_seo_files"],
     how: "audit_seo grades one page for search, answer engines and AI citations and lists what to fix first. make_seo_files writes robots.txt, sitemap.xml, llms.txt, head tags and JSON-LD from the site's real facts. Fix in order, then grade again. Neither promises rankings.",
@@ -130,6 +130,51 @@ export const CAPABILITIES: readonly Capability[] = [
     offer: "I can plan the post and grade the draft before it goes out.",
   },
   {
+    id: "diff",
+    label: "Code",
+    need: "Check a code change before calling it done",
+    tools: ["review_diff"],
+    how: "After the change and before you say it is done, pass the output of git diff HEAD and the task to review_diff. It names leaked secrets, weakened tests, swallowed errors, placeholder code and unrelated files, each with its line and fix. Fix those, run what it lists, then report.",
+    when: /\b(?:review (?:my|the|this|your) (?:diff|changes?|code)|code review|pull request|before (?:i|you|we) (?:commit|merge|push)|refactor|rename)\b/,
+    offer: "I can check my own diff for leaks, weakened tests and stray changes before I call it done.",
+  },
+  {
+    id: "voice",
+    label: "Your voice",
+    need: "Write so it sounds like me, not like an AI",
+    tools: ["match_writing_style", "remember"],
+    how: "Ask for one to eight things the user wrote and pass them as samples, with the draft if there is one. match_writing_style returns rules measured from their own sentences and marks the lines that do not sound like them. Rewrite those lines, check again, and save the line it gives with remember.",
+    when: /\b(?:sounds? (?:like (?:me|ai|a robot|chatgpt)|robotic)|(?:in|match|learn|copy) my (?:own )?(?:voice|style|tone)|writing style|less ai|ghost ?write)\b/,
+    offer: "I can learn how you write from a few samples and match it.",
+  },
+  {
+    id: "image",
+    label: "Images",
+    need: "Make a picture that comes out right",
+    tools: ["make_image_prompt"],
+    how: "Pass the rough idea, what the picture is for and any words it must show. make_image_prompt returns the prompt, variations that change one thing each, and what to check in the result. Send it to the image tool the user has, judge the picture against the checks, and use the edit pattern to fix one part.",
+    when: /\b(?:image prompts?|midjourney|dall-?e|(?:generate|make|create|draw)\b[^.!?]{0,40}\b(?:images?|pictures?|illustrations?|sprites?|icons?|thumbnails?|textures?))\b/,
+    offer: "I can turn the idea into a finished image prompt with checks for the result.",
+  },
+  {
+    id: "game",
+    label: "Games",
+    need: "Build a game that is playable soon and feels right",
+    tools: ["plan_game"],
+    how: "Pass the idea, the platform and the engine if one is chosen. plan_game returns a small first version, starting numbers for movement and difficulty that agree with each other, and build steps with a playtest each. Build in that order and tune after each playtest.",
+    when: /\b(?:(?:make|build|create|code|design|plan)\b[^.!?]{0,40}\b(?:game|platformer|obby|roguelike)|game (?:idea|design|jam)|roblox|unity game|godot)\b/,
+    offer: "I can plan the smallest playable version first, with starting numbers for how it feels.",
+  },
+  {
+    id: "shopping",
+    label: "Shopping",
+    need: "Decide which product or offer to buy",
+    tools: ["compare_products"],
+    how: "Look up current prices, shipping, returns and reviews first, then pass only what you found. compare_products works out true totals and unit prices, says whether a discount is real, and gives a pick with what would change it. Show the user the line it returns and buy nothing without their yes.",
+    when: /\b(?:which\b[^.!?]{0,40}\b(?:should i|to) (?:buy|get)\b|(?:find|get)(?: me)? the best [^.!?]{0,40}\b(?:under|for) \$?\d+|best deals?|compare (?:prices|products|these)|worth buying|cheapest|find me (?:a|the best) [^.!?]{0,40}\b(?:under|for) \$?\d+|good deal)\b/,
+    offer: "I can compare the real totals and say which one to buy and why.",
+  },
+  {
     id: "page",
     label: "Pages",
     need: "Design and build a web page that does not look generic",
@@ -140,7 +185,7 @@ export const CAPABILITIES: readonly Capability[] = [
   },
   {
     id: "grade",
-    label: "Grade a page",
+    label: "Pages",
     need: "Is this page good, and did the fix help",
     tools: ["audit_page", "verify_fix"],
     how: "audit_page grades the built page A to F and lists what to change, most important first. Fix the top findings, then verify_fix compares before and after and says improved, unchanged, mixed or regressed.",
@@ -167,7 +212,7 @@ export const CAPABILITIES: readonly Capability[] = [
   },
   {
     id: "code",
-    label: "Code map",
+    label: "Code",
     need: "Understand a codebase without rereading it",
     tools: ["map_code"],
     how: "map_code hands over a script that runs on the user's machine and writes CODEMAP.md plus find, uses, deps and impact lookups. Read the map instead of rereading files; nothing leaves the machine.",
@@ -185,7 +230,7 @@ export const CAPABILITIES: readonly Capability[] = [
   },
   {
     id: "plan",
-    label: "Risky plan",
+    label: "Checks",
     need: "Check a plan before a risky or long job starts",
     tools: ["review_plan"],
     how: "Send the plan before you act on it. review_plan returns what is missing, what can go wrong and what to verify at each step.",
@@ -194,7 +239,7 @@ export const CAPABILITIES: readonly Capability[] = [
   },
   {
     id: "facts",
-    label: "Facts",
+    label: "Checks",
     need: "State outside facts only when the source says so",
     tools: ["check_sources"],
     how: "check_sources fetches up to five public pages and confirms each exact quote is on the page. Only state an outside fact whose source came back confirmed.",
@@ -292,14 +337,14 @@ const LOOP: readonly string[] = [
  */
 export function capabilityMap(registered: ReadonlySet<string>, skip: readonly string[] = []): string[] {
   const named = new Set<string>(skip);
-  const lines: string[] = [];
+  const lines = new Map<string, string[]>();
   for (const entry of available(registered)) {
     if (!entry.label) continue;
     const tools = entry.tools.filter((tool) => !named.has(tool));
     for (const tool of tools) named.add(tool);
-    if (tools.length > 0) lines.push(`- ${entry.label}: ${tools.join(", ")}`);
+    if (tools.length > 0) lines.set(entry.label, [...(lines.get(entry.label) ?? []), ...tools]);
   }
-  return lines;
+  return [...lines].map(([label, tools]) => `- ${label}: ${tools.join(", ")}`);
 }
 
 /** Capabilities whose tools are all registered, with any unregistered tool removed first. */

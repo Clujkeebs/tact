@@ -55,6 +55,7 @@ import { asksOfRun, openAsks, openView, readAsks, recordAsks, settleAsks, startV
 import { PROOF_HOW, proofProblem } from "./proof";
 import { fitsFor } from "./guide";
 import type { SkillStats } from "./skills";
+import { domainFits, domainLeads, domainStarters } from "./skill-domains";
 import { getAnySkill, listUserSkills, recordUserSkillOutcome, saveSkill, searchAllSkills, type AnySkill, type RankedAnySkill } from "./user-skills";
 
 /**
@@ -938,7 +939,8 @@ function pickSkills(request: string, context: string | undefined, kind: string, 
           // With no kind of work to go by, a couple of shared words ("write", "message") are no reason to send a skill.
           (kind !== "general" || phrase || score >= STRONG_MATCH) &&
           fitsKind(skill, kind) &&
-          (lead ? lead.has(skill.category) : fitsPage(skill, requestWords)) &&
+          domainFits(skill, request) &&
+          (lead ? lead.has(skill.category) || (score >= STRONG_MATCH && domainLeads(skill, request)) : fitsPage(skill, requestWords)) &&
           // A skill about test tooling leads only when the request is about tests.
           (!TEST_CATEGORIES.has(skill.category) || kind === "test" || mentionsTests(requestWords)),
       )
@@ -1476,7 +1478,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   }
   const kind: MissionKind = contract.kind;
   // What the job is about: the clean goal, plus the job a bare "continue" picks back up.
-  const topic = `${contract.original || contract.continues || contract.via_tact || contract.modes.length > 0 ? contract.real_goal : request}${contract.continues ? ` ${contract.continues.goal}` : ""}`;
+  const topic = `${contract.original || contract.continues || contract.via_tact || contract.modes.length > 0 ? contract.real_goal : request}${contract.continues ? ` ${contract.continues.goal}` : ""}`
+    // Tact's own note in a shortened goal is not something the user asked about.
+    .replace(/;? ?\+\d+ more under contract\.jobs/g, "");
   // A bare "continue" is logged as the job it continues, so the board keeps one line per job.
   const drafting = kind === "marketing" && wantsDraft(request);
   const rewrite = kind === "copy" && wantsPromptRewrite(request);
@@ -1563,7 +1567,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const social = drafting && /\b(?:x|twitter|linkedin|instagram|tweets?|social)\b/i.test(request);
   const discovery = kind === "launch" && /\b(?:seo|aeo|geo)\b/i.test(request);
   const priority = answering || guided || reviewCampaign ? []
-    : design ? ["brand-ui.references"] : social ? ["marketing.social-posts"] : discovery ? ["product.launch-seo"] : goalSkillsFor(topic, skillKind);
+    : design ? ["brand-ui.references"] : social ? ["marketing.social-posts"] : discovery ? ["product.launch-seo"] : [...goalSkillsFor(topic, skillKind), ...domainStarters(topic)];
   const leading = priority
     .map((id) => getAnySkill(id, userSkills))
     .filter((skill): skill is AnySkill => Boolean(skill));

@@ -351,7 +351,7 @@ describe("use", () => {
       expect(namesIn(directory).sort()).toEqual([...expected].sort());
       // Every tool has a need it is listed under; "More" exists only for one that was added without a group.
       expect(Object.keys(directory)).not.toContain("More");
-      expect(Object.keys(directory)).toEqual(["What Tact can do", "Skills", "Servers, plugins and connectors", "Rules and memory", "Pages and UI", "Code", "Websites and search", "Blog posts", "Brand", "Studio", "Plans and checks", "Long jobs"]);
+      expect(Object.keys(directory)).toEqual(["What Tact can do", "Skills", "Servers, plugins and connectors", "Rules and memory", "Pages and UI", "Code", "Websites and search", "Blog posts", "Writing", "Images and games", "Shopping", "Brand", "Studio", "Plans and checks", "Long jobs"]);
       for (const group of Object.values(directory)) {
         for (const [name, about] of Object.entries(group)) {
           expect(about.length, name).toBeGreaterThan(8);

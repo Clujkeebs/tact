@@ -11,17 +11,39 @@ import { PACK_GOAL_SKILLS } from "./skills-pack-goals";
 import { PACK_MARKETING_SKILLS } from "./skills-pack-marketing";
 import { PACK_QUALITY_SKILLS } from "./skills-pack-quality";
 import { PACK_SECURITY_PAYMENTS_SKILLS } from "./skills-pack-security-payments";
+import { PACK_AEO_GEO_SKILLS } from "./skills-pack-aeo-geo";
+import { PACK_BLOG_SKILLS } from "./skills-pack-blog";
+import { PACK_BUSINESS_TYPES_SKILLS } from "./skills-pack-business-types";
+import { PACK_BUSINESS_SKILLS } from "./skills-pack-business";
+import { PACK_CRYPTO_SKILLS } from "./skills-pack-crypto";
+import { PACK_LOCAL_AI_SKILLS } from "./skills-pack-local-ai";
+import { PACK_RULES_SKILLS } from "./skills-pack-rules";
+import { PACK_SEO_SKILLS } from "./skills-pack-seo";
+import { PACK_SHOPPING_SKILLS } from "./skills-pack-shopping";
+import { PACK_MONEY_SKILLS } from "./skills-pack-money";
+import { PACK_SITE_DESIGN_SKILLS } from "./skills-pack-site-design";
+import { PACK_SITE_PLATFORMS_SKILLS } from "./skills-pack-site-platforms";
+import { PACK_SITE_SETUP_SKILLS } from "./skills-pack-site-setup";
+import { PACK_IMAGES_SKILLS } from "./skills-pack-images";
+import { PACK_GAMES_SKILLS } from "./skills-pack-games";
+import { PACK_CODE_EDITING_SKILLS } from "./skills-pack-code-editing";
+import { PACK_WRITING_SKILLS } from "./skills-pack-writing";
+import { PACK_MEDIA_SKILLS } from "./skills-pack-media";
+import { PACK_LIFE_SKILLS } from "./skills-pack-life";
+import { PACK_WORK_SKILLS } from "./skills-pack-work";
 import IMPORTED from "@/data/imported-skills.json";
 
 /**
  * The skills library an agent gets when it connects Tact.
  *
- * Five sources, all real content:
+ * Six sources, all real content:
  * - hand-written playbooks for pages and products (skills-handwritten.ts);
  * - hand-written playbooks for coding work and for working as an agent (skills-agentwork.ts);
  * - eight deeper packs (skills-pack-*.ts): design foundations, screens and
  *   components, frontend, backend and data, testing and quality, devops,
  *   security and payments, and agent work and product;
+ * - twenty subject packs, from images and games to shopping and everyday life: start offers one only when
+ *   the request is about its subject (skill-domains.ts);
  * - one page skill per proven layout pattern, with its section order and checklist;
  * - one section skill per section of every pattern, with its purpose, components,
  *   copy notes and conversion tip.
@@ -159,6 +181,26 @@ export const SKILLS: readonly Skill[] = dedupe([
   ...parseHandwritten(PACK_FRONTEND_SKILLS),
   ...parseHandwritten(PACK_QUALITY_SKILLS),
   ...parseHandwritten(PACK_SECURITY_PAYMENTS_SKILLS),
+  ...parseHandwritten(PACK_AEO_GEO_SKILLS),
+  ...parseHandwritten(PACK_BLOG_SKILLS),
+  ...parseHandwritten(PACK_BUSINESS_TYPES_SKILLS),
+  ...parseHandwritten(PACK_BUSINESS_SKILLS),
+  ...parseHandwritten(PACK_CRYPTO_SKILLS),
+  ...parseHandwritten(PACK_LOCAL_AI_SKILLS),
+  ...parseHandwritten(PACK_RULES_SKILLS),
+  ...parseHandwritten(PACK_SEO_SKILLS),
+  ...parseHandwritten(PACK_SHOPPING_SKILLS),
+  ...parseHandwritten(PACK_MONEY_SKILLS),
+  ...parseHandwritten(PACK_SITE_DESIGN_SKILLS),
+  ...parseHandwritten(PACK_SITE_PLATFORMS_SKILLS),
+  ...parseHandwritten(PACK_SITE_SETUP_SKILLS),
+  ...parseHandwritten(PACK_IMAGES_SKILLS),
+  ...parseHandwritten(PACK_GAMES_SKILLS),
+  ...parseHandwritten(PACK_CODE_EDITING_SKILLS),
+  ...parseHandwritten(PACK_WRITING_SKILLS),
+  ...parseHandwritten(PACK_MEDIA_SKILLS),
+  ...parseHandwritten(PACK_LIFE_SKILLS),
+  ...parseHandwritten(PACK_WORK_SKILLS),
   ...patternSkills(),
   ...importedSkills(),
 ]);

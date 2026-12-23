@@ -66,6 +66,7 @@ const GOALS = {
   skill: "Do the job a proven way",
   design: "Ship pages and a brand that look designed",
   found: "Get found, and publish posts worth reading",
+  make: "Write, draw, play and shop with fewer bad guesses",
   studio: "Watch a page being built",
 } as const;
 type Goal = keyof typeof GOALS;
@@ -92,6 +93,11 @@ const FILED: Partial<Record<AnyTool, Goal>> = {
   make_seo_files: "found",
   plan_post: "found",
   grade_post: "found",
+  review_diff: "finish",
+  match_writing_style: "make",
+  make_image_prompt: "make",
+  plan_game: "make",
+  compare_products: "make",
   create_project: "studio",
   remix_site: "studio",
   list_projects: "studio",

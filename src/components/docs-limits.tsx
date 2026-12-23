@@ -7,7 +7,9 @@ import { buildUpgradeBlock, currentPeriod, nextPeriodStart } from "@/lib/usage";
 
 /** "30 days", "1 hour": a cache lifetime in the largest whole unit. */
 export function cacheLifetime(seconds: number): string {
-  const [count, unit] = seconds >= 86400 ? [Math.round(seconds / 86400), "day"] : [Math.round(seconds / 3600), "hour"];
+  if (seconds <= 0) return "Never kept";
+  const [count, unit] =
+    seconds >= 86400 ? [Math.round(seconds / 86400), "day"] : seconds >= 3600 ? [Math.round(seconds / 3600), "hour"] : [Math.round(seconds / 60), "minute"];
   return `${count} ${unit}${count === 1 ? "" : "s"}`;
 }
 

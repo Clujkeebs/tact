@@ -29,6 +29,11 @@ Say several things in one long message and Tact numbers each ask, keeps it on th
 - audit_seo grades a page for search, answer engines and AI citations, and make_seo_files writes robots.txt, sitemap.xml, llms.txt, head tags and JSON-LD from your real facts.
 - plan_post gives your agent a brief to write a blog post from, and grade_post marks the draft line by line: unsourced numbers, stock phrases and a missing answer.
 - plan_site lists the pages a site needs and a setup checklist from the domain to the month after launch, with what only the owner can do.
+- review_diff checks a code change before your agent calls it done: leaked secrets, weakened tests, swallowed errors, placeholder code and unrelated files, each with its line and fix.
+- match_writing_style learns how you write from your own samples and marks the lines of a draft that do not sound like you.
+- make_image_prompt turns a rough idea into a finished image prompt, and plan_game turns a game idea into a small first version with starting numbers and build steps.
+- compare_products works out true totals, unit prices and whether a discount is real, then says which to buy and what would change its mind. It never buys.
+- Twenty subject packs join the skills library: images, games, code editing, writing, shopping, money, media, everyday life, office work, search, blogs, business, crypto and local AI among them. start offers one only when your request is about its subject.
 - Agents keep on at you until you act. When something needs your approval, sign-in or payment, every reply ends with one line saying so, in later chats too, until you do it. Answer in your own words: done, later or stop. waiting_on_user lists and changes what is waiting.
 
 ### Improved

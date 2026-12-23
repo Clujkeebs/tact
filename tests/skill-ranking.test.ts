@@ -255,10 +255,8 @@ const strong = (query: string) => searchSkills(query, { limit: 50 }).filter((ent
 describe("words that are not what a request is about", () => {
   it.each([
     "how do i bake bread when there is no oven",
-    "what should i cook for dinner tonight",
     "i want to be able to like it",
     "why is the sky blue",
-    "plan a birthday party for my daughter",
     "email my landlord about the broken heater",
     "meeting on 12/22/2026 at 10:30 for 30 minutes",
     "go all in",

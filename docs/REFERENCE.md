@@ -207,6 +207,11 @@ Here `done` means both reviews finished. The second finding triggers a repair. F
 | `make_seo_files` | robots.txt, sitemap.xml, llms.txt, head tags and JSON-LD from the facts you pass | Deterministic |
 | `plan_post` | A brief for a blog post: format, titles, outline, proof each section needs | Deterministic |
 | `grade_post` | A draft marked line by line, with the first fixes to make | Deterministic |
+| `make_image_prompt` | A finished image prompt, variations, an edit pattern and checks for the result | Deterministic |
+| `plan_game` | Core loop, first version, engine, starting tuning numbers, build steps with playtests | Deterministic |
+| `review_diff` | Findings in a diff with file, line and fix, what to run, and a commit message | Deterministic, never cached |
+| `match_writing_style` | How a person writes, measured from samples, and where a draft does not sound like them | Deterministic, never cached |
+| `compare_products` | True totals, unit prices, real or fake discounts, a pick and what would change it | Deterministic, never cached |
 | `get_layout_patterns` | Section order for a page type, copy notes, Tailwind markup | Deterministic |
 | `design_page` | One complete page spec: page grid and regions, layout, type scale, WCAG palette, spacing tokens, form and section classes, hero art direction | Deterministic |
 | `design_logo` | A brief for the mark your agent draws, a review of that mark, and the logo files built around it | Deterministic |

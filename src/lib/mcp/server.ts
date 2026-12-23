@@ -135,16 +135,16 @@ Always:
 const NAMED_IN_LOOP = ["start", "finish", "next_step", "open_asks", "load_checkpoint", "save_checkpoint", "setup", "remember", "save_skill", "forget", "tact_guide", "list_templates", "list_projects", "get_project"];
 
 /** The other tools by need, then what holds for every response. */
-const REFERENCE_INSTRUCTIONS = `More tools by need. tact_guide returns the full map and the order to call them in:
+const REFERENCE_INSTRUCTIONS = `More tools by need (tact_guide has the map and the order):
 ${capabilityMap(ALL_TOOL_NAMES, NAMED_IN_LOOP).join("\n")}
 
-Tact gives the spec and the grade. You write the page.
+Tact gives the spec; you write the page.
 On status "limited" or error code "usage_limit_exceeded", give the user the upgrade message word for word, link included.`;
 
 export const INSTRUCTIONS = `${LOOP_INSTRUCTIONS}\n\n${REFERENCE_INSTRUCTIONS}`;
 
 /** Lean mode says the same and adds one line: where the tools it does not list are. */
-const LEAN_LINE = `This connection lists only ${sentenceList(LEAN_TOOL_NAMES)}. Every other tool named below or in a response is called through the ${USE_TOOL.name} tool: pass its name as tool and its arguments as input, or help true to read its input schema first.`;
+const LEAN_LINE = `This connection lists only ${sentenceList(LEAN_TOOL_NAMES)}. Any other tool is called through the ${USE_TOOL.name} tool: its name as tool, its arguments as input, or help true for its schema.`;
 export const LEAN_INSTRUCTIONS = `${LOOP_INSTRUCTIONS}\n\n${LEAN_LINE}\n\n${REFERENCE_INSTRUCTIONS}`;
 
 function sentenceList(names: readonly string[]): string {
@@ -355,9 +355,12 @@ const USE_GROUPS: readonly { need: string; tools: readonly string[] }[] = [
   { need: "Servers, plugins and connectors", tools: ["find_mcp_servers"] },
   { need: "Rules and memory", tools: ["recall", "import_context", "forget", "export_rules"] },
   { need: "Pages and UI", tools: ["design_page", "pick_fonts", "pick_colors", "get_layout_patterns", "optimize_copy", "choose_images", "audit_page", "verify_fix", "design_cli"] },
-  { need: "Code", tools: ["map_code"] },
+  { need: "Code", tools: ["map_code", "review_diff"] },
   { need: "Websites and search", tools: ["plan_site", "audit_seo", "make_seo_files"] },
   { need: "Blog posts", tools: ["plan_post", "grade_post"] },
+  { need: "Writing", tools: ["match_writing_style"] },
+  { need: "Images and games", tools: ["make_image_prompt", "plan_game"] },
+  { need: "Shopping", tools: ["compare_products"] },
   { need: "Brand", tools: ["design_logo", "make_creatives"] },
   { need: "Studio", tools: ["list_templates", "create_project", "remix_site", "list_projects", "get_project", "update_project", "export_project"] },
   { need: "Plans and checks", tools: ["review_plan", "start_mission", "next_step", "check_sources"] },

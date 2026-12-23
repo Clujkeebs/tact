@@ -6,6 +6,11 @@ import { auditSeo, AUDIT_SEO_DESCRIPTION, AUDIT_SEO_EXAMPLE, AUDIT_SEO_TITLE, Au
 import { gradePost, GRADE_POST_DESCRIPTION, GRADE_POST_EXAMPLE, GRADE_POST_TITLE, GradePostInput, GradePostOutput, GradePostShape, planPost, PLAN_POST_DESCRIPTION, PLAN_POST_EXAMPLE, PLAN_POST_TITLE, PlanPostInput, PlanPostOutput, PlanPostShape } from "./blog";
 import { planSite, PLAN_SITE_DESCRIPTION, PLAN_SITE_EXAMPLE, PLAN_SITE_TITLE, PlanSiteInput, PlanSiteOutput, PlanSiteShape } from "./plan-site";
 import { makeSeoFiles, MAKE_SEO_FILES_DESCRIPTION, MAKE_SEO_FILES_EXAMPLE, MAKE_SEO_FILES_TITLE, MakeSeoFilesInput, MakeSeoFilesOutput, MakeSeoFilesShape } from "./seo-files";
+import { makeImagePrompt, MAKE_IMAGE_PROMPT_DESCRIPTION, MAKE_IMAGE_PROMPT_EXAMPLE, MAKE_IMAGE_PROMPT_TITLE, MakeImagePromptInput, MakeImagePromptOutput, MakeImagePromptShape } from "./image-prompt";
+import { planGame, PLAN_GAME_DESCRIPTION, PLAN_GAME_EXAMPLE, PLAN_GAME_TITLE, PlanGameInput, PlanGameOutput, PlanGameShape } from "./plan-game";
+import { reviewDiff, REVIEW_DIFF_DESCRIPTION, REVIEW_DIFF_EXAMPLE, REVIEW_DIFF_TITLE, ReviewDiffInput, ReviewDiffOutput, ReviewDiffShape } from "./review-diff";
+import { matchWritingStyle, MATCH_WRITING_STYLE_DESCRIPTION, MATCH_WRITING_STYLE_EXAMPLE, MATCH_WRITING_STYLE_TITLE, MatchWritingStyleInput, MatchWritingStyleOutput, MatchWritingStyleShape } from "./writing-style";
+import { compareProducts, COMPARE_PRODUCTS_DESCRIPTION, COMPARE_PRODUCTS_EXAMPLE, COMPARE_PRODUCTS_TITLE, CompareProductsInput, CompareProductsOutput, CompareProductsShape } from "./compare-products";
 import { chooseImages } from "./choose-images";
 import { designCli } from "./design-cli";
 import { mapCode, MapCodeInput, MapCodeOutput, MapCodeShape } from "./map-code";
@@ -75,6 +80,11 @@ export const TOOL_NAMES = [
   "make_seo_files",
   "plan_post",
   "grade_post",
+  "make_image_prompt",
+  "plan_game",
+  "review_diff",
+  "match_writing_style",
+  "compare_products",
 ] as const;
 
 export type ToolName = (typeof TOOL_NAMES)[number];
@@ -133,6 +143,81 @@ export function isToolName(value: string): value is ToolName {
 }
 
 export const TOOLS: Record<ToolName, ToolDefinition> = {
+  make_image_prompt: {
+    name: "make_image_prompt",
+    title: MAKE_IMAGE_PROMPT_TITLE,
+    description: MAKE_IMAGE_PROMPT_DESCRIPTION,
+    inputSchema: MakeImagePromptInput,
+    inputShape: MakeImagePromptShape,
+    outputSchema: MakeImagePromptOutput,
+    cacheTtlSeconds: CACHE_TTL_SECONDS.make_image_prompt,
+    engine: "deterministic",
+    examples: [MAKE_IMAGE_PROMPT_EXAMPLE],
+    planGate: { unlimitedFor: [] },
+    rateCost: 1,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (input) => ({ output: makeImagePrompt(MakeImagePromptInput.parse(input)), tokensIn: 0, tokensOut: 0, model: null }),
+  },
+  plan_game: {
+    name: "plan_game",
+    title: PLAN_GAME_TITLE,
+    description: PLAN_GAME_DESCRIPTION,
+    inputSchema: PlanGameInput,
+    inputShape: PlanGameShape,
+    outputSchema: PlanGameOutput,
+    cacheTtlSeconds: CACHE_TTL_SECONDS.plan_game,
+    engine: "deterministic",
+    examples: [PLAN_GAME_EXAMPLE],
+    planGate: { unlimitedFor: [] },
+    rateCost: 1,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (input) => ({ output: planGame(PlanGameInput.parse(input)), tokensIn: 0, tokensOut: 0, model: null }),
+  },
+  review_diff: {
+    name: "review_diff",
+    title: REVIEW_DIFF_TITLE,
+    description: REVIEW_DIFF_DESCRIPTION,
+    inputSchema: ReviewDiffInput,
+    inputShape: ReviewDiffShape,
+    outputSchema: ReviewDiffOutput,
+    cacheTtlSeconds: CACHE_TTL_SECONDS.review_diff,
+    engine: "deterministic",
+    examples: [REVIEW_DIFF_EXAMPLE],
+    planGate: { unlimitedFor: [] },
+    rateCost: 1,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (input) => ({ output: reviewDiff(ReviewDiffInput.parse(input)), tokensIn: 0, tokensOut: 0, model: null }),
+  },
+  match_writing_style: {
+    name: "match_writing_style",
+    title: MATCH_WRITING_STYLE_TITLE,
+    description: MATCH_WRITING_STYLE_DESCRIPTION,
+    inputSchema: MatchWritingStyleInput,
+    inputShape: MatchWritingStyleShape,
+    outputSchema: MatchWritingStyleOutput,
+    cacheTtlSeconds: CACHE_TTL_SECONDS.match_writing_style,
+    engine: "deterministic",
+    examples: [MATCH_WRITING_STYLE_EXAMPLE],
+    planGate: { unlimitedFor: [] },
+    rateCost: 1,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (input) => ({ output: matchWritingStyle(MatchWritingStyleInput.parse(input)), tokensIn: 0, tokensOut: 0, model: null }),
+  },
+  compare_products: {
+    name: "compare_products",
+    title: COMPARE_PRODUCTS_TITLE,
+    description: COMPARE_PRODUCTS_DESCRIPTION,
+    inputSchema: CompareProductsInput,
+    inputShape: CompareProductsShape,
+    outputSchema: CompareProductsOutput,
+    cacheTtlSeconds: CACHE_TTL_SECONDS.compare_products,
+    engine: "deterministic",
+    examples: [COMPARE_PRODUCTS_EXAMPLE],
+    planGate: { unlimitedFor: [] },
+    rateCost: 1,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (input) => ({ output: compareProducts(CompareProductsInput.parse(input)), tokensIn: 0, tokensOut: 0, model: null }),
+  },
   plan_site: {
     name: "plan_site",
     title: PLAN_SITE_TITLE,

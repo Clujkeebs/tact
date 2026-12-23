@@ -1,3 +1,4 @@
+import { everydayPiece } from "./skill-domains";
 import { designIntent } from "../prompts/design-directions";
 /**
  * Intake: every request is read into a contract before any work starts.
@@ -951,6 +952,7 @@ export function intake(asSaid: string, context: IntakeContext): Contract {
     if (!context.kind && kind === "build" && (!page || project !== "global") && !/\b(landing|website|homepage|site)\b/.test(text)) kind = "feature";
     // "Think of features for it: deal finding, crypto trading" on a known product is product work, whatever the features are about.
     if (!context.kind && kind === "general" && project !== "global" && FEATURE_ASK.test(core)) kind = "feature";
+    if (!context.kind && (kind === "feature" || kind === "build") && everydayPiece(core || text)) kind = "general";
     realGoal = kind === "docs" && SPEC_JOB.test(text) ? `Write it as a spec: ${core}` : core;
   }
   const split = again || bare || tune || checkIn || actionLimits.length || dictated ? [] : splitAsks(request);
