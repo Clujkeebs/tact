@@ -11,7 +11,7 @@ const manual = "Plan a 15-minute meeting to choose between two launch dates. Inc
 
 const task = "Call Tact start for this task. " + manual + " Call Tact finish with the check and report anything still open.";
 
-function Setup({ client, baseUrl, onManual }: { client: Client; baseUrl: string; onManual: () => void }) {
+function Setup({ client, baseUrl, lean, onManual }: { client: Client; lean: boolean; baseUrl: string; onManual: () => void }) {
   const snippets = buildActivationSnippets({ baseUrl });
   if (client === "manual") return <div className="space-y-3">
     <p>Paste this into any chat, including the Gemini app. This is a manual handoff. It won’t call Tact or save a run.</p>
@@ -21,7 +21,7 @@ function Setup({ client, baseUrl, onManual }: { client: Client; baseUrl: string;
   </div>;
 
   const command = client === "codex" ? snippets.codexCli :
-    client === "claude-code" ? snippets.claudeCode :
+    client === "claude-code" ? snippets.claudeCode + (lean ? "/lean" : "") :
     client === "gemini" ? "gemini mcp add --transport http tact " + snippets.mcpUrl : null;
   return <div className="space-y-3">
     <h3 className="font-medium text-ink">1. Connect {clients[client]}</h3>
@@ -35,6 +35,11 @@ function Setup({ client, baseUrl, onManual }: { client: Client; baseUrl: string;
       <p>To create a connection, open Plugins → + → Add custom MCP server. Enter Tact and the URL below, choose OAuth, review the warning and create the plugin. Check the tools before using it.</p>
     </>}
     {client === "other" && <p>Add a remote Streamable HTTP server named Tact. Choose OAuth if supported. For key-only clients, use <a className="link-underline" href="/dashboard?client=other">dashboard setup</a>. Keep keys out of chat and URLs.</p>}
+    {client === "claude-code" && <p>
+      <strong className="text-ink">{lean ? "Lean · 6 tools listed" : "Full tool list"}</strong>.{" "}
+      {lean && <>Call <code>use</code> to reach the other tools. </>}
+      Choose one setup. If <code>tact</code> is already configured, review it in <code>/mcp</code> and update its URL instead of adding a second server. This page won’t change it.
+    </p>}
     {command && <p>Run this in a terminal with the CLI installed. On a tablet without a terminal, use a compatible web app or the manual option.</p>}
     <div className="rounded-control border border-line p-3">
       <code className="mb-2 block select-all text-ink [overflow-wrap:anywhere]">{command ?? snippets.mcpUrl}</code>
@@ -55,7 +60,7 @@ function Setup({ client, baseUrl, onManual }: { client: Client; baseUrl: string;
 
 type Status = "checking" | "waiting" | "error" | "signin" | ActivationCallSummary;
 
-function StartCheck({ client, signedIn }: { client: Client | ""; signedIn: boolean }) {
+function StartCheck({ client, signedIn, lean }: { client: Client | ""; lean: boolean; signedIn: boolean }) {
   const [status, setStatus] = useState<Status>(signedIn ? "checking" : "signin");
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -84,7 +89,7 @@ function StartCheck({ client, signedIn }: { client: Client | ""; signedIn: boole
     return () => { document.removeEventListener("visibilitychange", check); current?.abort(); current = undefined; };
   }, [attempt, signedIn]);
 
-  const back = client ? "/go?client=" + client : "/go";
+  const back = client ? "/go?client=" + client + (lean ? "&tools=lean" : "") : "/go";
   return <div className="border-t border-line pt-4">
     <div role="status">
       {status === "signin" && <a className="link-underline inline-flex min-h-11 items-center text-accent" href={"/login?next=" + encodeURIComponent(back)}>Sign in to check recent starts</a>}
@@ -102,8 +107,9 @@ function StartCheck({ client, signedIn }: { client: Client | ""; signedIn: boole
   </div>;
 }
 
-export function GoConnect({ initial, baseUrl, signedIn }: { initial: Client | ""; baseUrl: string; signedIn: boolean }) {
+export function GoConnect({ initial, baseUrl, signedIn, leanClaudeCode = false }: { initial: Client | ""; leanClaudeCode?: boolean; baseUrl: string; signedIn: boolean }) {
   const [client, setClient] = useState<Client | "">(initial);
+  const lean = leanClaudeCode && client === "claude-code";
   const chooser = useRef<HTMLSelectElement>(null);
   return <section aria-label="Connect your app" className="card mt-6 min-w-0 space-y-4 p-5 text-sm leading-relaxed text-muted sm:p-6">
     <label className="block text-base font-medium text-ink">Set up your app
@@ -113,10 +119,10 @@ export function GoConnect({ initial, baseUrl, signedIn }: { initial: Client | ""
         {Object.entries(clients).map(([key,name]) => <option key={key} value={key}>{name}</option>)}
       </select>
     </label>
-    {client && <Setup key={client} client={client} baseUrl={baseUrl} onManual={() => {
+    {client && <Setup lean={lean} key={client} client={client} baseUrl={baseUrl} onManual={() => {
       setClient("manual");
       chooser.current?.focus();
     }} />}
-    {client !== "manual" && <StartCheck client={client} signedIn={signedIn} />}
+    {client !== "manual" && <StartCheck lean={lean} client={client} signedIn={signedIn} />}
   </section>;
 }
