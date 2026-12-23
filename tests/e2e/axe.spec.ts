@@ -31,7 +31,7 @@ for (const path of PAGES) {
     await page.goto(path, { waitUntil: "domcontentloaded" });
     await page.waitForLoadState("load");
     await page.evaluate(() => document.fonts.ready);
-    if (path === "/login") {
+    if (path === "/login" || path === "/pricing") {
       // The submit button is faded until the form is ready, then fades in. Measure the state people use.
       const submit = page.locator('button[type="submit"]');
       await expect(submit).toBeEnabled();
