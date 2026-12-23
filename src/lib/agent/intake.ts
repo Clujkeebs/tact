@@ -91,8 +91,36 @@ interface RunLike {
   summary?: string;
 }
 
-const FILLER =
-  /\b(um+|uh+|erm|(?<!\b(?:look\w*|feel\w*|i|we|you|they|would|sounds?|seems?) )like|you know|i mean|basically|literally|honestly|(?<!\bno,? )actually(?! no\b)|kind of|kinda|sort of|sorta|i guess|i think|or something|or whatever(?! (?:is|are|was|were|works?|fits?|suits?|looks?|feels?|makes?|breaks?|fails?|comes|else|it|they|we|i|you|u|the|your|my)\b)|(?<=^\s*|,\s*)whatever(?=\s*(?:[,.;!?]|$))|yeah|so yeah|okay so|ok so|(?<!\b(?:my|our|an|the) )okay|alright|let's try this|lets try this|let's try again|lets try again|let's do this|here we go|anyway|just|really|pretty much|you figure it out|that's basically it|what i mean)\b/g;
+/** The start of a sentence or clause, or after another opener: where "okay", "yeah" and "anyway" only clear the throat. */
+const OPENS = String.raw`(?<=(?:^|[,.;:!?\n(])\s*|\b(?:so|but|well|oh|um+|uh+|erm|yeah|ok|okay|alright|right|basically|honestly) )`;
+
+/**
+ * Words that say nothing about the task. Most of them also have a real use ("a like button", "Cancel to Okay", "what
+ * kind of insurance", "just the header"), so each is dropped only where it can be nothing else: when in doubt it stays.
+ */
+const FILLER = new RegExp(
+  [
+    String.raw`\b(?:um+|uh+|erm|basically|literally|(?<!\bno,? )actually(?! no\b)|really|what i mean is|you know what i mean|that's basically it|you figure it out|let'?s try this|let'?s try again|so yeah|okay so|ok so)\b`,
+    String.raw`(?<=[,.;:!?]\s*)like(?=\s*,)`,
+    String.raw`(?<=\b(?:want|need|make|do|get|have|add|put|build|create|write|use|got|be|maybe|just|for|in|with|by|about|takes?|costs?) )like(?= (?:an?|some|\d+|really|super|more|maybe|one|two|three|four|five|ten)\b)`,
+    String.raw`(?<=\b(?:to|under|over|around|every|after|taking|takes|took|its|it's|is|does|eats|wait|waits|at|only) )like(?= (?:\d+|an? (?:minute|hour|day|week|month|year)|(?:one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|thirty|forty|fifty|half)\b))`,
+    String.raw`(?<=\bso )like(?= )`,
+    String.raw`(?<=\b(?:is|are|was|were|it's|its|be|looks?|feels?) )like(?= (?:so|too|way|super|really|totally|completely|all|not|huge|big|tiny|small|slow|fast|broken|bad|good|great|weird|hidden|gone|half)\b)`,
+    String.raw`\blike(?= (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty) ?(?:%|percent|per cent|seconds?|secs?|minutes?|mins?|hours?|days?|weeks?|months?|years?|times|gigs?|people)(?!\w))`,
+    String.raw`(?<=\b(?:can|could) you |\bthen )like(?= (?!an?\b|the\b|this\b|that\b|it\b|my\b|our\b|and\b|or\b)\w)`,
+    String.raw`(?<!\b(?:if|what|that|do|did|as|who|how|let|because|sure|customers?|them|him|her|everything|anything|all|people|someone|anyone) )\byou know\b(?! (?:if|what|how|where|who|when|why|which)\b)`,
+    String.raw`(?<!\b(?:what|how|who|where|which|than|as|when|why|if|like|because|says?|that) )\bi (?:think|guess|mean)\b`,
+    String.raw`(?<!\b(?:what|which|every|each|any|some|this|that|the|an?|these|those|one|two|all|same|other|only|no|new|right|wrong|different|best) )\b(?:kind|sort) of\b`,
+    String.raw`\b(?:kinda|sorta)\b`,
+    String.raw`\bor something(?=\s*(?:[,.;:!?)]|$)| (?:and|but|so|then|because|also|to|if)\b)`,
+    String.raw`\bor whatever(?! (?:is|are|was|were|works?|fits?|suits?|looks?|feels?|makes?|breaks?|fails?|comes|else|it|they|we|i|you|u|the|your|my)\b)`,
+    String.raw`(?<=^\s*|,\s*)whatever(?=\s*(?:[,.;!?]|$))`,
+    String.raw`\bjust\b(?! (?:the|this|that|these|those|one|two|three|my|our|your|\d+)\b)`,
+    String.raw`\bpretty much\b(?! (?:the same|identical|all|every|finished|done|ready|empty|complete)\b)`,
+    OPENS + String.raw`(?:okay|alright|yeah|honestly|anyway|here we go|let'?s do this)\b(?! (?:button|message|status|icon|label|banner|and|or)\b)`,
+  ].join("|"),
+  "g",
+);
 
 const words = (text: string) => text.split(/\s+/).filter(Boolean);
 const countWords = (text: string) => words(text).length;
@@ -487,7 +515,8 @@ function spokenTopics(text: string): string[] {
       .replace(/\s+(?:now|it|is|where|can|to|and|or|just|a|the)[. ]*$/, "").replace(/[. ]+$/, ""))
     .filter(part => part && !/^(going|how you can do)$|\b(?:in|for|to|of|with) (?:one|two|three|a|the)$|\bexecute$/.test(part) && !LIMIT_START.test(part) && !/\b(?:never|not|without|don't|maybe|eventually|later|instead)\b/.test(part))
     .filter(part => countWords(part) <= 5 && (topicWords(part).length >= 2 || /\b\w+ing$/.test(part)));
-  const topics = [...new Set(phrases)].filter(p => !phrases.some(q => q !== p && ` ${q} `.includes(` ${p} `)));
+  // What was only the way in: "i've been thinking", "my friend said".
+  const topics = [...new Set(phrases)].filter(p => !/^(?:i've been thinking|my \w+ (?:said|says|told me))$/.test(p)).filter(p => !phrases.some(q => q !== p && ` ${q} `.includes(` ${p} `)));
   return topics.length >= 5 ? topics.slice(0, 10) : [];
 }
 

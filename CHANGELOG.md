@@ -32,6 +32,7 @@ Your agents now share one marketing plan, can check their own work against your 
 
 ### Fixed
 
+- Tact keeps the words your request needs. "Add a like button" was read as "Add a button", and "I don't like the hero" lost the word like. Filler is now dropped only where it is filler.
 - "Fix whatever fails" is no longer cut to "fix fails". Tact drops "whatever" only where it is filler.
 - start no longer refuses a task when an app sends ruled_out or heard_words as text instead of a list. It reads what it can and carries on.
 - start now keeps a part you rule out without saying "don't": "billing is off limits", "except main and develop", "leave the footer alone". On 60 messages we had not tuned for, it kept every ruled-out part in 42, up from 17. It still misses some wordings, so say "don't touch" for anything that matters.
