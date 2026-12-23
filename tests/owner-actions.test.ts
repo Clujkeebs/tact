@@ -690,6 +690,7 @@ describe("reading the reply: done", () => {
       snooze: [],
       stop: [],
       stop_all: false,
+      guess: true,
       said: "I paid the invoice. added the DNS record",
     });
   });
@@ -851,6 +852,7 @@ describe("reading the reply: stop", () => {
       stop: [],
       stop_all: false,
       said: "Stop reminding me. I approved the email",
+      guess: true,
     });
     expect(ownerReply("done, stop reminding me", ONE)).toMatchObject({ done: ["email"], stop: [], stop_all: false });
     expect(ownerReply("Remind me about the invoice tomorrow and stop asking", MANY)).toMatchObject({

@@ -50,7 +50,7 @@ import { GATE_MIN_GRADE, MISSION_JOBS_MAX, MISSION_KINDS, PROOF_MIN_LENGTH, clas
 import { markJourney } from "./journey";
 import { activeMissions, closeMissionOfRun, dropMission, missionCommand, pickMission, rebindMission, trackMission, type MissionCommand } from "./slash";
 import { SPOKEN_MAX_CHARS, dictatedPrompt, leftOutOfPrompt, repairSpeech, spokenPrompt } from "./dictation";
-import { followUp, hearOwner, maybeView, quietAsks, type MaybeAnswered, type Heard, type OwnerAnswer, type Remind } from "./owner-sync";
+import { followUp, hearOwner, maybeView, missionNeed, quietAsks, type MaybeAnswered, type Heard, type OwnerAnswer, type Remind } from "./owner-sync";
 import { asksOfRun, openAsks, openView, readAsks, recordAsks, settleAsks, startView, unaccounted, type AsksView } from "./asks";
 import { PROOF_HOW, proofProblem } from "./proof";
 import { fitsFor } from "./guide";
@@ -1424,7 +1424,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       return commandBrief({ command: "/mission", state: "stopped", ...where, say: `Stopped the mission "${clip(view.goal, 120)}" at ${view.progress} steps. Nothing was undone.${older || ` ${MISSION_HELP}`}` }, saved.project, input.client, now, options);
     }
     if (command.action === "status") {
-      return commandBrief({ command: "/mission", state: "status", ...where, say: `Mission "${clip(view.goal, 120)}": ${view.progress} steps done, now on step ${view.step?.number} (${view.step?.id}). ${saved.needs_user && !saved.needs_user.unsaid ? `It waits on you: ${clip(saved.needs_user.what, 160)}${/[.!?]$/.test(saved.needs_user.what) ? "" : "."} ` : ""}Type /mission to carry on, or /mission stop to drop it.` }, saved.project, input.client, now, options);
+      const quiet = await safely(() => quietAsks(store, userId, now), () => false);
+      const need = saved.needs_user && !saved.needs_user.unsaid && !quiet({ id: missionNeed(saved), state: "waiting" }) ? saved.needs_user.what : undefined;
+      return commandBrief({ command: "/mission", state: "status", ...where, say: `Mission "${clip(view.goal, 120)}": ${view.progress} steps done, now on step ${view.step?.number} (${view.step?.id}). ${need ? `It waits on you: ${clip(need, 160)}${/[.!?]$/.test(need) ? "" : "."} ` : ""}Type /mission to carry on, or /mission stop to drop it.` }, saved.project, input.client, now, options);
     }
     // The token keeps each job shortened; the saved mission has them in full.
     resumed = { token: saved.token, view, jobs: saved.jobs?.length === view.jobs?.length ? saved.jobs : view.jobs, ...(saved.run ? { run: saved.run } : {}) };
@@ -1687,8 +1689,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       )
     : null;
   // What waits on the user is said again in every reply, a quick question's too, until they do it or say stop.
-  const remind = options.iteration || options.snapshot ? undefined : (await safely(() => withAccountLock(userId, () => followUp(store, userId, scope, now, { run: id })), undefined))?.remind;
-  const quiet = await safely(() => quietAsks(store, userId, now), () => false);
+  const follow = options.iteration || options.snapshot ? undefined : await safely(() => withAccountLock(userId, () => followUp(store, userId, scope, now, { run: id })), undefined);
+  const remind = follow?.remind;
+  const quiet = follow?.quiet ?? (() => false);
   const maybe = maybeView(heard.maybe);
   let asks = recorded ? startView({ ...recorded, earlier: recorded.earlier.filter((ask) => !quiet(ask)) }, now) : null;
   // A check-in with no project named looks across every project.
@@ -2585,7 +2588,7 @@ async function recordFinish(
   // Already inside the account lock: see finishRun.
   const follow = ledger ? await safely(() => followUp(store, userId, scope, now, { run: state.id }), undefined) : undefined;
   const remind = follow?.remind;
-  const quiet = await safely(() => quietAsks(store, userId, now), () => false);
+  const quiet = follow?.quiet ?? (() => false);
   const stillOpen = ledger ? (await safely(() => openAsks(store, userId, scope), [])).filter((ask) => !quiet(ask)) : [];
   const ownOpen = stillOpen.filter((ask) => ask.run === state.id && ask.state === "open").length;
   // Done with nothing of it left open: its mission is over too, so a later "/mission" does not start the same job again.

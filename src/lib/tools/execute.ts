@@ -238,7 +238,7 @@ export async function executeTool(options: ExecuteOptions): Promise<ExecutionRes
       // Corrupt/incompatible cache entry: ignore and recompute.
       if (!validation.success) console.warn(`[tact] discarding invalid cache entry for ${options.tool}`);
     }
-    if (seo?.byToken) throw new ApiError(400, "seo_files_token_expired", SEO_TOKEN_EXPIRED);
+    if (seo?.byToken) throw new ApiError(400, "seo_files_part_missing", "This part is no longer stored. Call again with the whole input and the same part number, without the token. That call is free.");
   }
 
   let reservationId: string | null = null;

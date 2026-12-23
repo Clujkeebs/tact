@@ -83,6 +83,34 @@ const NEXT: Record<OwnerAnswer["as"], string> = {
   later: "The user will do it later. Leave it out of this reply. Tact brings it back when the time is up.",
 };
 
+/**
+ * One set of reads for one step: the lists are fetched together the first time, and a write is read back fresh.
+ * Every start passes through here, and each read is a trip to the database.
+ */
+function readOnce(store: Store): Store {
+  const seen = new Map<string, ReturnType<Store["cacheGet"]>>();
+  return new Proxy(store, {
+    get(target, name) {
+      if (name === "cacheGet") {
+        return async (key: string) => {
+          if (!seen.has(key)) seen.set(key, target.cacheGet(key));
+          return structuredClone(await seen.get(key)!);
+        };
+      }
+      if (name === "cacheSet") {
+        return (entry: Parameters<Store["cacheSet"]>[0]) => {
+          seen.delete(entry.key);
+          return target.cacheSet(entry);
+        };
+      }
+      const value: unknown = Reflect.get(target, name, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
+
+const fetchAll = (store: Store, userId: string, now: Date) => Promise.all([allOwnerActions(store, userId, now), openAsks(store, userId), activeMissions(store, userId)]);
+
 /** A project's replies carry its own items and the account-wide ones. With no project named, everything. */
 const shownIn = (project: string) => (item: OwnerAction) => project === "global" || item.project === project || item.project === "global";
 
@@ -96,7 +124,9 @@ async function settle(store: Store, userId: string, items: OwnerAction[], as: "d
 }
 
 /** Read the user's message for an answer to something that waits on them. Only a message that is nothing but the answer is acted on. */
-export async function hearOwner(store: Store, userId: string, project: string, request: string, now: Date): Promise<Heard> {
+export async function hearOwner(real: Store, userId: string, project: string, request: string, now: Date): Promise<Heard> {
+  const store = readOnce(real);
+  await fetchAll(store, userId, now);
   const within = shownIn(project);
   // An ask may have been marked waiting since the last reply, by open_asks or a mission step.
   const waiting = await waitingIn(store, userId, project === "global" ? undefined : project);
@@ -122,15 +152,20 @@ export async function hearOwner(store: Store, userId: string, project: string, r
 }
 
 /** Bring the reminders in line with what waits on the user, and return the line to end this reply with. `unkept` counts asks no reminder could hold. */
-export async function followUp(store: Store, userId: string, project: string, now: Date, options: { run?: string } = {}): Promise<{ remind?: Remind; unkept: number }> {
+export async function followUp(real: Store, userId: string, project: string, now: Date, options: { run?: string } = {}): Promise<{ remind?: Remind; unkept: number; quiet: Quiet }> {
+  const store = readOnce(real);
+  await fetchAll(store, userId, now);
   const waiting = (await waitingIn(store, userId, project)).get(project) ?? [];
   const unkept = await syncOwnerActions(store, userId, project, waiting, { ...(options.run ? { run: options.run } : {}), now });
   const reminder = await remindOwner(store, userId, project, now, shownIn(project));
-  return { ...(reminder ? { remind: { say: reminder.say, rule: reminder.rule } } : {}), unkept: unkept.length };
+  return { ...(reminder ? { remind: { say: reminder.say, rule: reminder.rule } } : {}), unkept: unkept.length, quiet: await quietAsks(store, userId, now) };
 }
 
+/** Whether an ask is left out of what the user is shown. */
+export type Quiet = (ask: Pick<Ask, "id" | "state">) => boolean;
+
 /** The asks to leave out of every list for now: the user did it, said later, or said stop. */
-export async function quietAsks(store: Store, userId: string, now: Date): Promise<(ask: Pick<Ask, "id" | "state">) => boolean> {
+export async function quietAsks(store: Store, userId: string, now: Date): Promise<Quiet> {
   const items = await allOwnerActions(store, userId, now);
   const loud = new Set(items.filter((item) => item.state === "open").flatMap((item) => item.asks ?? []));
   const quiet = new Set(items.filter((item) => item.state !== "open").flatMap((item) => item.asks ?? []));

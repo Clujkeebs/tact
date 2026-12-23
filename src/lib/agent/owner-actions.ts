@@ -891,7 +891,7 @@ const isPast = (token: string | undefined) =>
   token !== undefined && (PAST_FORMS.has(token) || (token.length > 3 && token.endsWith("ed") && !LOOKS_PAST.has(token)));
 const isNumber = (word: string) => /^\d+$/.test(word);
 const onlyOne = (targets: Target[]) => (targets.length === 1 ? [targets[0].id] : []);
-const isChatter = (tokens: string[]) => tokens.every((token) => CHATTER.has(token)) || tokens[0] === "thanks" || tokens[0] === "thank";
+const isChatter = (tokens: string[]) => tokens.every((token) => CHATTER.has(token)) || /^(?:thanks|thank you)(?: (?:so|very))?(?: much)?(?: for (?:that|this|it|the \w+))?$/.test(tokens.join(" "));
 
 /** The words of an object that name something. "It this morning" and "it 2 hours ago" name nothing. */
 function objectStems(object: string[]): string[] {
@@ -1292,7 +1292,7 @@ export function ownerReply(request: string, open: OwnerAction[]): OwnerReply | n
   const order = open.map((item) => item.id);
   // "Done, no, not yet" takes it back.
   const takenBack = done.size > 0 && clauses.some((clause, at) => !findings[at] && clause.tokens.some((token) => TAKES_BACK.has(token)));
-  return {
+  const outcome = {
     done: order.filter((id) => done.has(id)),
     snooze: order.flatMap((id) => {
       const wait = later.get(id);
@@ -1301,42 +1301,64 @@ export function ownerReply(request: string, open: OwnerAction[]): OwnerReply | n
     stop: order.filter((id) => stop.has(id) && !done.has(id)),
     stop_all: stopAll,
     said: cutText(said.join(". "), SAID_MAX),
-    ...(onlyAnswers && !takenBack && findings.every((found, at) => !found || isPlain(clauses[at], found, targets)) ? {} : { guess: true as const }),
   };
+  return { ...outcome, ...(onlyAnswers && !takenBack && isPlainMessage(request, outcome, open) ? {} : { guess: true as const }) };
 }
 
-/** Small talk that can stand before a plain answer. Not "please" (an order) and not a name (then someone else did it). */
-const BEFORE_ANSWER = wordSet("ok okay k yes yeah yep yup hey hi thanks great cool nice alright sure so well and also oh ah just already finally");
-/** Words that make a past verb a plan or a farewell: "done by Friday", "done for today". */
-const NOT_YET_DONE = wordSet("by for later soon tomorrow tonight next before after until till in on from with");
-const PLAIN_STOPS = STOP_FRAMES.slice(0, ABOUT_REMINDERS);
-const PLAIN_QUIET = /^(?:shut up|leave me alone)(?: (?:about|with) .+)?$/;
+
+/** Small talk around a plain answer. Not "please" (an order), not a name (then someone else did it), not "well". */
+const BEFORE_ANSWER = wordSet("ok okay yes yeah yep yup hey hi thanks great cool");
+const AFTER_ANSWER = /(?:^| )(?:thanks|thank you|now|already|please continue|continue|keep going|go on|carry on)$/;
+const OWN = wordSet("the my our this that");
+const JOINS = /[,;&+/]|\b(?:and|or|then|plus)\b/i;
+const PLAIN_STOP =
+  /^(?:(?:please )?(?:(?:stop|quit) (?:reminding|nagging|bugging|bothering|pestering|hounding|pinging)|(?:dont|do not|never) (?:remind|nag|bug|bother|ping)) (?:me|us)|shut up|leave me alone|(?:no more|enough|enough with the|stop the) (?:reminders|nagging))(?: again| anymore)?(?: (?:about|with|for) (.+))?$/;
 
 /**
- * Whether one clause can mean nothing but the answer. Closing an item tells the agent to go ahead with what waited
- * for it, so this is a short list of whole phrases: "done", "I approved the launch email", "the invoice is paid",
- * "stop reminding me". Everything looser ("approved", "please approve it", "is email approved") is for the agent.
+ * Whether the whole message is one of a few fixed answers. Closing an item tells the agent to go ahead with what
+ * waited for it, so nothing is inferred here: "done", "I approved the launch email", "the invoice is paid", "stop
+ * reminding me about the email", "later". The verb has to be the item's own, every word has to be the item's, and
+ * an item with two parts takes only a bare "done". Any other wording ("well done", "I approved it, right?", "I paid
+ * some of it") is for the agent, which can read.
  */
-function isPlain(clause: Clause, found: Finding, targets: Target[]): boolean {
-  if (found.kind === "snooze") return true;
-  let start = 0;
-  while (BEFORE_ANSWER.has(clause.tokens[start])) start += 1;
-  const words = dropTrail(clause.tokens.slice(start));
-  const text = words.join(" ");
-  if (found.kind === "stop") return BARE_STOP.test(text) || PLAIN_QUIET.test(text) || PLAIN_STOPS.some((frame) => frame.test(text));
-  if (words.some((word) => NOT_YET_DONE.has(word))) return false;
-  if (BARE_DONE.test(text)) return true;
-  const said = dropWhen(words);
-  const known = (word: string) => FILLER.has(word) || targets.some((target) => found.ids.includes(target.id) && target.stems.has(stem(word)));
-  const happened = (word: string | undefined) => word !== undefined && word !== "got" && (isPast(word) || SAME_FORM.has(word));
-  if (SUBJECT.has(said[0])) {
-    let at = 1;
-    while (HELPER.has(said[at])) at += 1;
-    return happened(said[at]) && said.slice(at + 1).every(known);
+function isPlainMessage(request: string, reply: Pick<OwnerReply, "done" | "stop" | "snooze" | "stop_all">, open: OwnerAction[]): boolean {
+  if (request.includes("?")) return false;
+  const tokens = tokensOf(cleanText(request));
+  while (BEFORE_ANSWER.has(tokens[0]) && tokens.length > 1) tokens.shift();
+  let text = tokens.join(" ");
+  for (let cut = text.replace(AFTER_ANSWER, ""); cut !== "" && cut !== text; cut = text.replace(AFTER_ANSWER, "")) text = cut;
+  const picked = (ids: string[]) => open.filter((item) => ids.includes(item.id)).map((item) => ({ item, ...meaningOf(orderOf(item.what)) }));
+  const names = (words: string[], stems: Set<string>) => words.length > 0 && words.every((word) => stems.has(stem(word)));
+  const thing = (words: string[], stems: Set<string>) => names(OWN.has(words[0]) ? words.slice(1) : words, stems);
+  if (reply.done.length + reply.stop.length === 0) return true; // Only put off: it comes back by itself.
+  if (reply.snooze.length > 0 || (reply.done.length > 0 && reply.stop.length > 0)) return false;
+  if (reply.stop.length > 0) {
+    if (BARE_STOP.test(text)) return reply.stop.length === 1;
+    const about = PLAIN_STOP.exec(text);
+    if (!about) return false;
+    const object = about[1]?.split(" ");
+    if (!object || ["it", "this", "that"].includes(about[1])) return reply.stop_all || reply.stop.length === 1;
+    return ["them", "all of them", "everything"].includes(about[1]) || picked(reply.stop).every(({ stems }) => thing(object, stems));
   }
-  // "The invoice is paid", "it's approved": the thing comes first. A question starts with its verb.
-  const last = said.length - 1;
-  return last >= 1 && !QUESTION_VERB.has(said[0]) && happened(said[last]) && (COPULA.has(said[last - 1]) && said[last - 1] !== "got") && said.slice(0, last - 1).every(known);
+  if (reply.done.length !== 1) return false;
+  if (/^(?:(?:its|it is|thats|that is) )?(?:all )?done$|^(?:i |we |ive |weve |i have |we have )?(?:just )?(?:did|done) (?:it|that)$/.test(text)) return true;
+  const [{ item, head, stems }] = picked(reply.done);
+  const theVerb = (word: string | undefined) => word !== undefined && stem(word) === head && head !== stem("get") && (isPast(word) || SAME_FORM.has(word));
+  const words = text.replace(/ (?:today|yesterday|this morning|this afternoon|just now)$/, "").split(" ");
+  let at = 0;
+  if (/^(?:i|we|ive|weve)$/.test(words[0])) {
+    at = 1;
+    while (["have", "just", "already", "finally"].includes(words[at])) at += 1;
+    if (!theVerb(words[at])) return false;
+    const object = words.slice(at + 1);
+    if (object.length === 1 && (object[0] === "it" || object[0] === "that")) return !JOINS.test(item.what);
+    return !JOINS.test(item.what) && thing(object, stems);
+  }
+  // "The invoice is paid", "it's approved".
+  if (!theVerb(words[words.length - 1]) || JOINS.test(item.what)) return false;
+  const subject = words.slice(0, -1);
+  if (["its", "it is", "thats", "that is"].includes(subject.join(" "))) return true;
+  return subject.length >= 3 && subject[subject.length - 1] === "is" && OWN.has(subject[0]) && names(subject.slice(1, -1), stems);
 }
 
 /** "Aproved" and "approved" are one word here. */

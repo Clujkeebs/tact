@@ -139,7 +139,7 @@ describe("a reminder is tied to its ask, not to its wording", () => {
 
   it("moves the ask on when the note has odd punctuation", async () => {
     const { store, start } = await waiting("Approve the launch email \u2014 it is in Resend");
-    expect((await start("I approved the launch email", 2)).answered?.[0].as).toBe("done");
+    expect((await start("done", 2)).answered?.[0].as).toBe("done");
     expect((await email(store)).state).toBe("open");
     expect((await start("Fix the broken search box", 24)).remind).toBeUndefined();
   });
@@ -245,6 +245,8 @@ describe("only plain answers are acted on", () => {
     "can you approve it", "please approve it", "approve it", "is email approved", "is launch email approved", "has email been approved", "were emails approved",
     "claude approved the email", "tact approved it", "tact did it", "done for today", "ok done for today", "done by friday", "done for now", "done later", "done soon", "approved by friday",
     "I approve it tomorrow", "I approve it monday", "stop asking me for approval", "don't ask me for approval", "stop asking for approval", "stop asking me to approve things",
+    "well done", "thanks, well done", "I approved the launch email, right?", "done, right?", "the launch email is approved, right?", "done, yes?", "the launch email is finished", "I finished the launch email",
+    "I approved some of it", "I approved one of them", "I approved it a year ago", "stop reminding me today", "shut up today", "done. thanks now fix the login page", "I approved the launch email. Thanks now build a landing page for the shop",
     "I got it approved", "i aproved the email", "approved in resend", "mark the email as done", "cancel the launch email", "skip the email, fix the login page", "I'm not doing that", "looks approved to me",
   ])("%j is for the agent to judge", async (message) => {
     const reply = await one([EMAIL], message);
@@ -258,6 +260,9 @@ describe("only plain answers are acted on", () => {
   ] as const)("%j is %s", async (message, as) => expect((await one([EMAIL], message)).answered?.map((entry) => entry.as)).toEqual([as]));
   it.each([
     ["Confirm the shipping prices", "please confirm"], ["Confirm the shipping prices", "can you confirm"], ["Send the logo file", "is logo sent"], ["Pay the hosting invoice", "is invoice paid"], ["Pay the hosting invoice", "paid by friday"],
+    ["Approve the launch email and the pricing page", "I approved the launch email"], ["Approve the launch email and pay the hosting invoice", "I approved the launch email"], ["Send the logo file and the brand colors", "I sent the logo"],
+    ["Send the logo file", "the logo is done"], ["Send the logo file", "they were sent"], ["Pay the hosting invoice", "I paid some of it"], ["Pick the header photos", "I picked one of them"],
+    ["Sign in to Railway", "you are signed"], ["Pay the hosting invoice", "I paid you already"], ["Pay the hosting invoice", "I paid the hosting invoice last year"], ["Pay the hosting invoice", "the invoice is handled"],
     ["Get the Stripe API key", "ok got it"], ["Get the Stripe API key", "got it thanks"], ["Get the Stripe API key", "got you"],
   ])("with %j waiting, %j closes nothing", async (item, message) => expect((await one([item], message)).answered).toBeUndefined());
   it("a bare answer with several waiting names them all", async () => {
@@ -321,6 +326,29 @@ describe("what was marked waiting between replies", () => {
     expect((await start("Fix the broken search box", 2.6)).remind?.say).toMatch(/approve the new database table/);
     await advanceMission(store, "u", "one", "two", false, at(3).now);
     expect((await start("Fix the broken search box", 4)).remind).toBeUndefined();
+  });
+
+  it("/mission status says what it waits for, until the user did it", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "tact-followup-"));
+    dirs.push(dir);
+    const store = new LocalStore(dir);
+    const start = async (request: string, hours: number) => (await startRun(store, "u", "pro", { request, project: "shop" }, at(hours))) as unknown as Started & { plan: { mission?: string } };
+    const token = (await start("/mission add csv export to the orders page", 0)).plan.mission!;
+    await advanceMission(store, "u", token, token, false, at(1).now, "Approve the new database table");
+    expect(JSON.stringify(await start("/mission status", 2))).toMatch(/It waits on you: Approve the new database table\./);
+    expect((await start("I approved the new database table", 3)).answered?.[0].as).toBe("done");
+    expect(JSON.stringify(await start("/mission status", 4))).not.toMatch(/It waits on you/);
+  });
+
+  it("costs a start few reads when nothing waits", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "tact-followup-"));
+    dirs.push(dir);
+    const store = new LocalStore(dir);
+    const reads: string[] = [];
+    const real = store.cacheGet.bind(store);
+    store.cacheGet = async (key: string) => (reads.push(key.split(":")[0]), real(key));
+    await startRun(store, "u", "pro", { request: "Fix the broken search box", project: "shop" }, at(0));
+    expect(reads.filter((key) => key === "owner").length).toBeLessThanOrEqual(2);
   });
 
   it("a new need under an ask that was put off is said at once", async () => {
