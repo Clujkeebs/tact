@@ -1,5 +1,6 @@
 import { everydayPiece } from "./skill-domains";
 import { pageIsTheWork, settlePageKind } from "./page-work";
+import { settleRefactor } from "./refactor-work";
 import { fitMetric, namedTarget, slowPage } from "./metric-fit";
 import { designIntent } from "../prompts/design-directions";
 /**
@@ -1261,6 +1262,7 @@ export function intake(asSaid: string, context: IntakeContext): Contract {
     else if (modes.includes("optimize") && !/\b(bug|broken|crash\w*|error|fails?)\b/.test(text)) kind = "improve";
     else kind = classifyGoal(core || text);
     if (!context.kind) kind = settlePageKind(kind, core || text, project !== "global");
+    if (!context.kind) kind = settleRefactor(kind, core || text, classifyGoal);
     // "Build" with no page in sight, or about a project Tact already knows, is a feature of that product, not a new landing page.
     if (!context.kind && kind === "build" && (!page || project !== "global") && !/\b(landing|website|homepage|site)\b/.test(text)) kind = "feature";
     // "Think of features for it: deal finding, crypto trading" on a known product is product work, whatever the features are about.

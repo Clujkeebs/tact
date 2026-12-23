@@ -1,3 +1,4 @@
+import { changeOf, type Change } from "./refactor-work";
 import { OperationReport, operationRoute } from "./operation-route";
 import { DESIGN_COMPARE, DESIGN_RESEARCH, DESIGN_STOP, directionsFor, SOURCE_RULE, sourcesFor, usesDesignReferences, type Direction, type Source } from "../prompts/design-directions";
 import { checkResponse, describeRule, RESPONSE_LIMIT, responseRules, type ResponseRule } from "../prompts/response";
@@ -499,6 +500,38 @@ const PRODUCT_IMPROVE: KindGuide = {
   check: "You have the baseline, how you measured it, and one change you can point to.",
   prove: "Measure again exactly as for the baseline and compare.",
   done_when: ["The key number was measured before and after, the same way.", "It moved, or it is reported as unchanged.", "Nothing that worked before is broken."],
+};
+
+/** Work that sits next to a refactor but is meant to change something, so "behaviour is unchanged" is the wrong finish line. */
+const CHANGES: Record<Change, KindGuide> = {
+  remove: {
+    first: "list every place the thing is used before removing anything",
+    do: "Find every place it is used, remove it and what only it needed, and leave the rest alone.",
+    check: "You have the list of places it was used, and each one is removed or updated.",
+    prove: "Search for it again to show nothing still refers to it, then run the tests and open what used to show it.",
+    done_when: ["What the user asked to remove is gone everywhere, and a search shows nothing still refers to it.", "Everything the user asked to keep is still there.", "The other tests pass, and only tests about the removed thing were changed."],
+  },
+  faster: {
+    first: "time it as it is now, with a command you can run again",
+    do: "Time it, find what takes the time, and make the smallest change that cuts it.",
+    check: "You have the time before the change and can name what took it.",
+    prove: "Time it again the same way, then run the tests.",
+    done_when: ["The time was measured before and after, the same way, and both numbers are reported.", "It is faster, or it is reported as unchanged.", "It gives the same results as before, and the tests pass."],
+  },
+  move: {
+    first: "list what works today, so each thing can be checked after the move",
+    do: "List what works today, move one part at a time, and keep a way back until the new one is proven.",
+    check: "Each moved part was checked on the new side before the next one.",
+    prove: "Run the same checks on the new side and compare them with the list from the start.",
+    done_when: ["Everything that worked before works on the new one.", "Nothing still depends on the old one, or what does is listed.", "You know how to go back."],
+  },
+  tidy: {
+    first: "look at everything there is and keep a copy when something could be lost",
+    do: "Look through all of it, group what belongs together, and fix or set aside what does not belong.",
+    check: "Every item was looked at, and nothing was removed that the user did not ask to remove.",
+    prove: "Compare the result with the original: what was kept, changed and removed.",
+    done_when: ["All of it was gone through, not a sample.", "What was changed or removed is listed, with counts when there are many.", "Everything the user asked to keep is untouched."],
+  },
 };
 
 /** Kinds of work that are never one sitting. */
@@ -1533,10 +1566,11 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   // Several asks said at once are each proven on their own: one job per step, not one number for all.
   const jobList = contract.dictated && !drafting && contract.jobs && contract.jobs.length >= 2 ? contract.jobs.slice(0, MISSION_JOBS_MAX) : undefined;
   const measured = !jobList && kind === "improve" && !contract.page && (scope !== "global" || contract.modes.includes("optimize") || contract.modes.includes("loop"));
+  const change = changeOf(kind, contract.real_goal);
   const reviewCampaign = kind === "marketing" && !drafting && (contract.modes.includes("plan_only") ||
     /\b(?:read[ -]only|audit|analy[sz]e|review|compare|report on|plan|strategy|do not publish|don.t publish|no spend)\b/i.test(request));
   const guide = reviewCampaign ? KIND_GUIDES.campaignReview
-    : drafting ? KIND_GUIDES.draft : rewrite ? KIND_GUIDES.rewrite : kind === "improve" && !contract.page && scope !== "global" ? PRODUCT_IMPROVE : guideFor(kind);
+    : drafting ? KIND_GUIDES.draft : rewrite ? KIND_GUIDES.rewrite : kind === "improve" && !contract.page && scope !== "global" ? PRODUCT_IMPROVE : change ? CHANGES[change] : guideFor(kind);
 
   // Said in passing, kept for good: "from now on, never push to main" is a rule; "that was wrong" is a lesson.
   const randomId = randomUUID().replace(/-/g, "");
