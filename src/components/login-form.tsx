@@ -32,9 +32,12 @@ export function LoginForm({
   next,
   supportEmail,
   signup = false,
+  fromApp = false,
   passwordMinLength,
 }: {
   signup?: boolean;
+  /** Sent here by an app that is connecting. New and returning people arrive alike, and the email tells which. */
+  fromApp?: boolean;
   mode: Mode;
   next: string;
   supportEmail: string;
@@ -123,6 +126,7 @@ export function LoginForm({
         setExisting(payload.existing === true);
         setStep("password");
         setMessage(payload.existing && creating ? "This email already has an account. Sign in below or change email."
+          : fromApp && !payload.existing ? "This email is new here. Choose a password to make your free account, or change the email if you already have one."
           : !payload.existing && !creating ? "No account found for this email. Check the spelling or create a free account below."
           : payload.message ?? "Enter your password.");
         return;
@@ -170,9 +174,11 @@ export function LoginForm({
         : mode === "dev"
           ? "Sign in"
           : mode === "password"
-            ? creating
-              ? "Create account"
-              : "Sign in"
+            ? fromApp
+              ? "Continue"
+              : creating
+                ? "Create account"
+                : "Sign in"
             : isAccess
               ? "Continue"
               : "Email me a code";
@@ -209,7 +215,7 @@ export function LoginForm({
 
   return (
     <form method="post" onSubmit={submit} className="grid gap-4">
-      {mode === "password" && step === "email" ? (
+      {mode === "password" && step === "email" && !fromApp ? (
         <fieldset disabled={busy} className="grid grid-cols-[1.3fr_1fr] gap-2 text-sm">
           <legend className="sr-only">Account action</legend>
           {[true, false].map(value => (

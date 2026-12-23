@@ -55,6 +55,15 @@ describe("locale-safe formatters", () => {
 });
 
 describe("sign-in form", () => {
+  it("asks someone sent by an app only for an email, since the email tells new from returning", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(LoginForm, { mode: "password", fromApp: true, next: "/oauth/authorize?client_id=x", supportEmail: "support@example.com" }),
+    );
+    expect(html).not.toContain('type="radio"');
+    expect(html).toContain('type="email"');
+    expect(html).toMatch(/<button type="submit"[^>]*>Continue<\/button>/);
+  });
+
   it("distinguishes password registration and returning visitors before requesting a password", () => {
     for (const signup of [true, false]) {
       const html = renderToStaticMarkup(React.createElement(LoginForm, { mode: "password", signup, next: "/dashboard", supportEmail: "support@example.com" }));

@@ -215,7 +215,9 @@ export default async function LoginPage({
                 : mode === "access"
                   ? "Private preview: enter your email, then the access code you were given."
                   : mode === "password"
-                    ? "Choose one and enter your email. The password comes next."
+                    ? flow.kind === "app"
+                      ? "Enter your email. New here, you choose a password next. Have an account, you enter yours."
+                      : "Choose one and enter your email. The password comes next."
                     : mode === "dev"
                       ? "Local development: email only, no verification."
                       : "Configure Supabase to enable sign-in."}
@@ -223,6 +225,7 @@ export default async function LoginPage({
             <div className="mt-6">
               <LoginForm
                 signup={params.mode === "signup"}
+                fromApp={flow.kind === "app"}
                 mode={mode}
                 next={next}
                 supportEmail={supportEmail()}
