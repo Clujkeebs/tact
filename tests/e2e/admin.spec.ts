@@ -14,7 +14,7 @@ test("the directory stays private for anonymous and ordinary sessions", async ({
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/login\?next=/);
   await login(page, "ordinary@example.test");
-  for (const route of ["/admin", "/admin?page=2", "/admin?view=leads", "/admin/gifts", "/admin/reset"]) {
+  for (const route of ["/admin", "/admin/crm", "/admin?page=2", "/admin?view=leads", "/admin/gifts", "/admin/reset"]) {
     const response = await page.goto(route);
     await expect(page.getByRole("heading", {name:"Pro gifts"})).toHaveCount(0);
     await expect(page.getByRole("button", {name:"Make reset link"})).toHaveCount(0);

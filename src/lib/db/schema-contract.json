@@ -199,6 +199,23 @@
         "updated_at"
       ],
       "addedColumns": []
+    },
+    {
+      "name": "crm_activity",
+      "migration": "0016_crm.sql",
+      "probe": "revision",
+      "columns": [
+        "email",
+        "revision",
+        "actor",
+        "stage",
+        "label",
+        "task",
+        "due",
+        "note",
+        "recorded"
+      ],
+      "addedColumns": []
     }
   ],
   "functions": [
@@ -229,6 +246,12 @@
       ],
       "kind": "rpc",
       "migration": "0006_reserve_usage.sql"
+    },
+    {
+      "name": "erase_crm_history",
+      "args": [],
+      "kind": "trigger",
+      "migration": "0016_crm.sql"
     }
   ]
 }
