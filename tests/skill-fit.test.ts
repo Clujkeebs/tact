@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { remember } from "@/lib/agent/memory";
 import { startRun } from "@/lib/agent/run";
-import { withoutLimits } from "@/lib/agent/skill-fit";
+import { isScreenWork, withoutLimits } from "@/lib/agent/skill-fit";
 import { LocalStore } from "@/lib/store/local";
 
 const dirs: string[] = [];
@@ -84,5 +84,30 @@ describe("a saved number does not attach on one everyday word", () => {
   });
   it("still attaches when the request is about it", async () => {
     expect(await withNumber("message misreads, live", "Improve how we handle message misreads")).toContain("misreads");
+  });
+});
+
+describe("design skills come with design work only", () => {
+  const DESIGN = ["conversion.audit-loop", "design.visual-hierarchy", "design.contrast-pass"];
+  it.each([
+    "Check every step of the 6-part brief against the live site and the code, fix what is missing, and say what is proven",
+    "speed up the test suite",
+    "improve my relationship with my teenage daughter",
+    "improve my sales pitch",
+    "no new tables, columns or indexes without my signoff, speed up the orders query",
+  ])("none for: %s", async (request) => {
+    const ids = await offered(request);
+    for (const id of DESIGN) expect(ids).not.toContain(id);
+  });
+  it.each(["improve our pricing page", "make my website look better", "the checkout screen is cluttered, clean it up"])("still for: %s", (request) => {
+    expect(isScreenWork(request)).toBe(true);
+  });
+  it("leaves out the skill for the part the user ruled out", async () => {
+    const ids = await offered("review the code, not the tests");
+    expect(ids).toContain("review.correctness");
+    expect(ids).not.toContain("review.tests-in-diff");
+  });
+  it("sends nothing to pad a short list", async () => {
+    expect(await offered("improve my sales pitch")).not.toContain("pay.stripe-tax");
   });
 });

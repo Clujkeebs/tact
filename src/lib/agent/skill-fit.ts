@@ -59,3 +59,24 @@ export function skillFit(request: string, skill: SkillText, about: { best?: bool
 }
 /** At this a skill fits: three in five were right on pairs held back from the fitting. Below it nothing is sent. */
 export const SKILL_FITS = 0.4;
+
+/** Something people look at. A check "against the live site" is about the thing checked. */
+const LOOKED_AT =
+  /\b(?:pages?|sites?|websites?|web ?shop|storefront|homepage|landing|screens?|ui|ux|design|layout|look(?:s|ing)?|hero|nav(?:bar|igation)?|menu|header|footer|sidebar|buttons?|cta|forms?|css|colou?rs?|fonts?|contrast|spacing|mobile|dashboard|app|checkout|convert\w*|conversions?|sign-?ups?|bounce|clutter\w*|visual\w*|headline|banner|popups?|modal)\b/i;
+/** Work under the screen: its design skills have nothing to say about it. */
+const UNDER_THE_SCREEN =
+  /\b(?:ci|pipeline|quer(?:y|ies)|sql|database|db|tests?|backend|server|api|bundle|build time|lint|types?|memory|cache|speed(?: up)?|slow\w*|faster|load(?:s|ing)? time|latency|seo|rank(?:ing)?s?|google|essay|story|email|letter|speech|cv|resume|spreadsheet|doc(?:ument)?|prompt)\b/i;
+
+/** Whether improving this is design work, so the design skills every page starts from belong in the reply. */
+export function isScreenWork(request: string): boolean {
+  const about = withoutLimits(request).replace(/\bagainst\b[^,.;!?\n]*/gi, " ");
+  return LOOKED_AT.test(about) && !UNDER_THE_SCREEN.test(about);
+}
+
+/** Whether the request rules out what a skill is named for: "review the code, not the tests" and review.tests-in-diff. */
+export function ruledOut(request: string, skillId: string): boolean {
+  const kept = readSkillQuery(withoutLimits(request)).terms.map((term) => term.term);
+  const gone = readSkillQuery(request).terms.map((term) => term.term).filter((term) => !kept.includes(term));
+  const named = plainTerms((skillId.split(".").pop() ?? "").replaceAll("-", " "));
+  return named.some((word) => gone.some((term) => sameWord(word, term)));
+}
