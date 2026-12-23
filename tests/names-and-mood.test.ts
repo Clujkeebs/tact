@@ -83,7 +83,7 @@ describe("pictures and refusals", () => {
 describe("dictation and second-brain capture", () => {
   it("keeps the corrected version of a dictated request", async () => {
     const { intake, applyCorrections } = await import("../src/lib/agent/intake");
-    expect(applyCorrections("make the button blue, no wait, red")).toBe("red");
+    expect(applyCorrections("make the button blue, no wait, red")).toBe("make the button red");
     const ctx = { memories: [], runs: [], now: new Date() } as never;
     expect(intake("make the header green, scratch that, make it navy", ctx).real_goal.toLowerCase()).not.toMatch(/green/);
   });
