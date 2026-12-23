@@ -1,5 +1,6 @@
 import { everydayPiece } from "./skill-domains";
 import { pageIsTheWork, settlePageKind } from "./page-work";
+import { fitMetric, namedTarget, slowPage } from "./metric-fit";
 import { designIntent } from "../prompts/design-directions";
 /**
  * Intake: every request is read into a contract before any work starts.
@@ -214,9 +215,13 @@ function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean
   if (stated && !["bugfix", "feature"].includes(kind)) return { metric: stated };
   if (fits) return { metric: `${fits.name}${fits.value ? ` (now ${fits.value})` : ""}` };
   if (modes.includes("optimize") && /\b(convert\w*|conversion|subscribe\w*|signups?)\b/.test(text)) {
-    return { metric: "visit-to-signup conversion rate", assumed: "Metric: visit-to-signup conversion rate; measure it first, set up tracking if none." };
+    if (fitMetric("visit-to-signup conversion rate", text, kind)) return { metric: "visit-to-signup conversion rate", assumed: "Metric: visit-to-signup conversion rate; measure it first, set up tracking if none." };
   }
+  const target = ["bugfix", "feature"].includes(kind) ? undefined : namedTarget(text);
+  if (target) return { metric: target };
   const graded = pageIsTheWork(text, kind);
+  const slow = slowPage(text) && !/\b(?:build|create|new|design|make (?:me |us )?an?)\b/.test(text);
+  if (slow && ["build", "improve", "redesign"].includes(kind)) return { metric: "page load time, median of 5 runs, in seconds" };
   if (graded && (modes.includes("design") || (kind === "improve" && page) || kind === "redesign")) return { metric: "audit_page grade, B or better" };
   const guess: [RegExp, string][] = [
     [/^(?=.*\b(?:slow\w*|speed|faster|quicker|sluggish|laggy|forever|too long)\b)(?=.*\b(?:page|site|website|homepage|dashboard)\b)/, "page load time, median of 5 runs, in seconds"],
@@ -231,8 +236,9 @@ function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean
   // "Fix the spelling across the site": no page to grade, and no number was named.
   if (kind === "improve" && page && !hit && !modes.includes("optimize")) return { metric: "" };
   if (modes.includes("optimize") || kind === "improve") {
-    const metric = hit?.[1] ?? (!page && project ? "problems a repeatable check finds (failing tests, evals or defects), counted before and after" : "the one number the user cares most about for this project");
-    return { metric, assumed: `Metric: ${metric}; no matching number saved, so measure it first.` };
+    const metric = fitMetric(hit?.[1] ?? (!page && project ? "problems a repeatable check finds (failing tests, evals or defects), counted before and after" : "the one number the user cares most about for this project"), text, kind, project);
+    if (metric) return { metric, assumed: `Metric: ${metric}; no matching number saved, so measure it first.` };
+    return { metric, ...(modes.includes("optimize") ? { assumed: "No number was named: pick the one this work should move, say which, and measure it before and after." } : {}) };
   }
   const byKind: Partial<Record<MissionKind, string>> = {
     bugfix: "the failing case passes and stays fixed",
@@ -244,7 +250,7 @@ function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean
     marketing: hit?.[1] ?? "signups from each channel",
     goal: hit?.[1] ?? "the number the user set",
   };
-  return { metric: byKind[kind] ?? "" };
+  return { metric: fitMetric(byKind[kind] ?? "", text, kind) };
 }
 
 const NUMBER_WORDS: Record<string, string> = { one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", twenty: "20", fifty: "50" };
