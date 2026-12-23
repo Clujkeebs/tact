@@ -250,6 +250,77 @@ describe("what a tester's requests turned up", () => {
   });
 });
 
+describe("a list of things that must not happen", () => {
+  it.each([
+    ["Clean up the repo. No pricing, billing or offer changes without my yes.", /no pricing, billing or offer changes without my yes/],
+    ["Check each ask against the live site and close only what has proof. No pricing, billing or offer switches without the owner's yes.", /no pricing, billing or offer switches without the owner's yes/],
+    ["tidy the settings page, no schema, api or auth changes without my approval", /no schema, api or auth changes without my approval/],
+    ["No deletes, renames or moves without asking me. Then sort the photos folder.", /no deletes, renames or moves without asking me/],
+    ["fix the search bug. Also no layout, copy or colour changes without my go-ahead. Then check the filters.", /no layout, copy or colour changes without my go-ahead/],
+    ["Stop all emails, texts and calls until I say so", /stop all emails, texts and calls until i say so/],
+    ["nothing goes live, gets sent or gets deleted until I say go. build the holiday campaign", /nothing goes live, gets sent or gets deleted until i say go/],
+    ["I don't want pricing, billing or offers changed without my yes. Clean up the site.", /pricing, billing or offers changed without my yes/],
+    ["audit my site for seo. Don't change titles, urls or redirects without my yes", /don't change titles, urls or redirects without my yes/],
+    ["never trade, transfer or withdraw without my confirmation", /never trade, transfer or withdraw without my confirmation/],
+    ["please no price, photo or description changes unless I ok them, but do fix the broken links on the menu page", /no price, photo or description changes unless i ok them/],
+    ["ask me before changing prices, billing or offers. clean up the site", /ask me before changing prices, billing or offers/],
+    ["Ask me before you deploy, delete or spend anything. Set up the staging site", /ask me before you deploy, delete or spend anything/],
+    ["dont touch the header, footer or nav, just fix the hero spacing", /dont touch the header, footer or nav/],
+    ["swap the order of the two columns, make them equal width, no borders", /no borders/],
+    ["no new endpoints in v1, add them to v2", /no new endpoints in v1/],
+    ["add dark mode, no changes to the logo, icons or images", /no changes to the logo, icons or images/],
+    ["add contact.html, no edits to index.html, style.css or app.js", /no edits to index.html, style.css or app.js/],
+    ["rewrite the page without changing prices, plans or links", /without changing prices, plans or links/],
+    ["can you do the menu page no price or wording changes until i ok it", /no price or wording changes until i ok it/],
+    ["tidy up my drive no deleting or sharing or moving stuff without asking me", /no deleting or sharing or moving stuff without asking me/],
+    ["Nobody gets emailed without my ok. Clean the contact list and draft the invite", /nobody gets emailed without my ok/],
+    ["Find me a recipe for dinner, no nuts, no dairy, or gluten", /no dairy or gluten/],
+    ["no force pushes, no rebases, no direct commits to main. open a pr for the footer fix", /no rebases/],
+    ["fix the header, no new packages, fonts, or icons", /no new packages, fonts or icons/],
+    ["No emails, texts or calls to customers until I say so. Draft the reply to Dana.", /no emails, texts or calls to customers until i say so/],
+  ])("%s", async (request, limit) => {
+    const reading = await read(request, SHOP);
+    expect(reading.limits.join(" | ").toLowerCase()).toMatch(limit);
+    expect(reading.limits.join(" | ")).not.toMatch(/\|\s*No (?:pricing|schema|deletes|emails)(?: \||$)/);
+  });
+
+  it("never turns the banned things into the goal", async () => {
+    const { goal } = await read("Work through the open asks on Tact: check each one against the live site and repo, finish what is unfinished, and close only what has proof. No pricing, billing or offer switches without the owner's yes.", SHOP);
+    expect(goal).toMatch(/No pricing, billing or offer switches without the owner's yes/);
+  });
+
+  it.each([
+    ["ask me before you drop, truncate or alter any table and then move analytics to the new cluster", "Ask me before you drop, truncate or alter any table"],
+    ["ask me before you edit, remove, or reorder any steps in the onboarding flow and also tell me where people drop off", "Ask me before you edit, remove or reorder any steps in the onboarding flow"],
+    ["ask me before you email them and then delete the list", "Ask me before you email them and then delete the list"],
+    ["do not use lodash, ramda or underscore; write a deep merge helper", "Do not use lodash, ramda or underscore"],
+  ])("ends the limit where the next job starts: %s", async (request, limit) => {
+    expect((await read(request, SHOP)).limits).toContain(limit);
+  });
+
+  it("lets a correction take one thing off the list", async () => {
+    expect((await read("no logo, icon or image changes, actually icons are fine, add dark mode", SHOP)).limits).not.toContain("No logo, icon or image changes");
+    expect((await read("no pricing, icons or image changes, actually icons are fine, add dark mode", SHOP)).limits).toContain("No pricing or image changes");
+  });
+
+  it.each([
+    ["Suggest a phone for my mum, no Apple, big text, loud speaker, or a flip phone", /big text|flip/],
+    ["Edit the video down to 60 seconds, no music, captions on, or subtitles at least", /captions|subtitles/],
+    ["dont touch the header, fix the footer and ship it", /fix|ship/],
+    ["Draft a policy for staff: no overtime without manager approval", /draft a policy/],
+  ])("bans nothing that is wanted: %s", async (request, wanted) => {
+    expect((await read(request, SHOP)).limits.join(" ").toLowerCase()).not.toMatch(wanted);
+  });
+
+  it.each(["no title, description or alt text on the page, please add them", "There's no dark mode, no search and no export on the reports page, please build all three"])("bans nothing in a list of gaps: %s", async (request) => {
+    expect((await read(request, SHOP)).limits).toEqual([]);
+  });
+
+  it.each(["make it blue, no frills, ship it today or tomorrow", "no worries, fix the header or the footer"])("leaves an order out of the ban: %s", async (request) => {
+    expect((await read(request, SHOP)).limits.join(" ")).not.toMatch(/ship|fix/i);
+  });
+});
+
 describe("what the second blind round found", () => {
   it.each([
     ["dont merge until tests pass and i have approved it", /tests pass and i have approved it/],

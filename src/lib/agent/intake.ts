@@ -88,7 +88,7 @@ interface RunLike {
 }
 
 const FILLER =
-  /\b(um+|uh+|erm|(?<!\b(?:look\w*|feel\w*|i|we|you|they|would|sounds?|seems?) )like|you know|i mean|basically|literally|honestly|(?<!\bno,? )actually(?! no\b)|kind of|kinda|sort of|sorta|i guess|i think|or something|or whatever|whatever|yeah|so yeah|okay so|ok so|okay|alright|let's try this|lets try this|let's try again|lets try again|let's do this|here we go|anyway|just|really|pretty much|you figure it out|that's basically it|what i mean)\b/g;
+  /\b(um+|uh+|erm|(?<!\b(?:look\w*|feel\w*|i|we|you|they|would|sounds?|seems?) )like|you know|i mean|basically|literally|honestly|(?<!\bno,? )actually(?! no\b)|kind of|kinda|sort of|sorta|i guess|i think|or something|or whatever|whatever|yeah|so yeah|okay so|ok so|(?<!\b(?:my|our|an|the) )okay|alright|let's try this|lets try this|let's try again|lets try again|let's do this|here we go|anyway|just|really|pretty much|you figure it out|that's basically it|what i mean)\b/g;
 
 const words = (text: string) => text.split(/\s+/).filter(Boolean);
 const countWords = (text: string) => words(text).length;
@@ -260,7 +260,7 @@ const SYMPTOM = /^(?!(?:please )?(?:only|use|keep)\b).{0,200}\b(?:is|are|was|wer
 const NO_HAPPENS = /^no (?:[\w-]+ ){1,4}?(?:shows?|goes|go|comes?|appears?|arrives?|loads?|works?|gets?|is|are|was|were|happens?|runs?|can|cant|could|will|plays?|opens?|saves?|has|have)\b|^no no\b/;
 /** "Lots of clicks but no calls", or a message that only says what is missing. */
 const lacksOnly = (plain: string): boolean =>
-  /\bno [^.,;]{1,60}[.,;]?\s+(?:(?:and|so|please|can you|just) )*(?:add|fix|create|write|make|handle|implement)(?: (?:it|them|one|some|that|this))?\s*(?:$|[.,;])/.test(plain) || /^no (?!more\b|longer\b|other\b)(?:[\w-]+ ){1,2}(?:on|in|from|at|for) (?:the|my|our) [\w ]+$/.test(plain) || (!ORDER.test(plain) && /\b(?:get(?:s|ting)?|got|have|has|had|having)\b[^.,;]{2,60}\bbut no \w+$/.test(plain) && !/\b(?:want|need|give|find)\b/.test(plain));
+  /\bno [^.,;]{1,60}[.,;]?\s+(?:(?:and|so|please|can you|just) )*(?:add|fix|create|write|make|handle|implement)(?: (?:it|them|one|some|that|this))?\s*(?:$|[.,;])/.test(plain) || (/^[^.!?]*\bno \w/.test(plain) && !/\b(?:without|until|unless) (?:my|i|me|asking)\b/.test(plain) && /\bno \w.{0,300}(?:[.,;] |\b(?:please|and|you|then) )(?:add|build|create|make|implement|include|set up|put in) (?:them|those|these|all (?:three|of them|four)|both)\s*(?:$|[.,;!?])/.test(plain)) || /^no (?!more\b|longer\b|other\b)(?:[\w-]+ ){1,2}(?:on|in|from|at|for) (?:the|my|our) [\w ]+$/.test(plain) || (!ORDER.test(plain) && /\b(?:get(?:s|ting)?|got|have|has|had|having)\b[^.,;]{2,60}\bbut no \w+$/.test(plain) && !/\b(?:want|need|give|find)\b/.test(plain));
 /** In a report of a failure, with no order in front, these describe it too. */
 const REPORTED = /^not \w+$|^only (?:on|in|when|if|after|for|sometimes)\b|^no \w+$/;
 const STATES = /^[^,.]{0,80}\b(?:shows?|opens?|loads?|fails?|returns?|goes|works|says|jumps?|disappears?|freezes|gets?)\b/;
@@ -393,7 +393,7 @@ function plainText(request: string): string {
 
 const partsOf = (plain: string) =>
   plain
-    .split(/(?<=[.!?])\s+|\s+(?:and also|also|and then|and|but|because|so)\s+|,\s+/)
+    .split(/(?<=[.!?])\s+|(?<!;);\s+|\s+(?:and also|also|and then|and|but|because|so)\s+|,\s+/)
     .map((part) => part.replace(/^[,.;\s]+|[,.;\s]+$/g, ""))
     .filter(Boolean);
 
@@ -496,6 +496,9 @@ function withoutRepeats(sentences: string[], limits: string[]): string[] {
   const own = new Set(limits.map(plain));
   const said = (sentence: string) => plain(sentence).split(/,\s+|\s+(?=(?:and|but) )/).map((part) => part.replace(/^(?:and|but) /, ""));
   const covered = (sentence: string) => {
+    // "Tidy the page, no schema or api changes": the limit at its end stands on a line of its own.
+    const whole = plain(sentence);
+    if ([...own].some((line) => countWords(line) > 3 && whole.endsWith(line) && !STOPS.test(whole.slice(0, -line.length)) && !/\bno\b/.test(whole.slice(0, -line.length)))) return true;
     const parts = said(sentence);
     const first = parts.findIndex((part) => STOPS.test(part));
     return first >= 0 && parts.slice(first).every((part) => own.has(part));
@@ -515,12 +518,14 @@ function capLimits(lines: string[]): string[] {
 /** The user, their yes, or being asked: a limit that names one of these is never a description. */
 const USERS_WORD = /\b(?:me|my|i|we|us|our|approv\w*|permission|sign[- ]?off|ok|okay|review|asking|checking)\b/i;
 
+const sameLine = (line: string) => line.toLowerCase().replace(/[‘’]/g, "'").replace(/[.!\s]+$/, "");
+
 function externalActionLimits(request: string): string[] {
   const action = /\b(?:ads?|campaigns?|send|publish|post|schedule|submit|spend|pay|buy|deploy|merge|push|delete|launch|activate|enable|email)\b/i;
   const limit = /\b(?:do not|don['’]t(?! forget\b(?!.{0,120}\b(?:ask|check|before)\b))|never(?! (?:got|asked|arriv\w*|receiv\w*|had)\b)(?<!\b(?:i|we|they|you|it|people|\w{1,20}s) never(?= get\b))|must not|should not|without|only after|until|unless|before (?:i|we) (?:approve|confirm|review)|approval required|drafts? only|not yet)\b/i;
   return request.split(/(?<=[.!?])\s+|[;\r\n]+/)
     .map((clause) => clause.trim().replace(/^(?:(?:no|wait|actually)[\s,]+)+(?=(?:do not|don['’]?t|never)\b)/i, ""))
-    .filter((clause) => action.test(clause) && limit.test(clause))
+    .filter((clause) => (action.test(clause) && limit.test(clause)) || NO_WITHOUT_YES.test(pauseBeforeBan(clause.toLowerCase())))
     // "Admins can delete orders without confirming" says how it is now. Anything the user must be asked about stays.
     .filter((clause) => limit.test(clause.replace(/\bwithout\b/gi, " ")) || USERS_WORD.test(clause) || !/^(?:the|an?|(?!(?:is|does|was|lets|always)\b)\w+s(?: can)?) /i.test(clause) || ORDER.test(clause.toLowerCase()) || /\b(?:must|should|needs? to|has to|have to)\b/i.test(clause));
 }
@@ -529,6 +534,50 @@ function externalActionLimits(request: string): string[] {
 const joinLists = (plain: string): string =>
   plain.replace(/\b(use only|only (?:use|touch|change|edit)|only) ((?:[\w./-]+ ){0,4}?[\w./-]+(?:, (?!and\b)[\w./-]+)*),? and (?=([^.,;!?]*))/g, (whole, start: string, list: string, next: string) =>
     ORDER.test(next) || /^(?:it|they|we|i|you|then|also|no|not|don'?t|do not|never|keep|only|must|has|leave|this|that|there)\b/.test(next) || (start === "only" && next.split(" ").length > 2) ? whole : `${start} ${list.replace(/, /g, ";; ")} & `);
+
+/** Stands in for a comma inside one limit, so that the comma does not end it. */
+const HELD = "\uE000";
+const WORD = String.raw`(?:\.?[\w'’&$/#@-]+(?:\.[\w-]+)*)`;
+/** What opens a list of things that must not happen, or must be asked about first. */
+const BAN = [
+  String.raw`(?<=^|[.!?;:,]\s*|\b(?:and|but|with|also|so|then|please|important|rules?) )no (?!one\b)(?:(?:other |more |further )?(?:changes?|edits?|updates?|tweaks?|jokes?|mentions?) (?:to|of|in|on|about) )?`,
+  String.raw`\b(?:do not|don['’]?t|never)(?: (?:ever|you|even|please))? (?!forget\b|worry\b|know\b|think\b|have\b|like\b|care\b|want\b|need\b|work\b|show up\b)(?:touch|change|edit|mention|translate|add|use|send|delete|remove|move|rename|include|email|modify|alter|update|post|share|install|buy|call|text|contact|discount|merge|deploy|push|trade|transfer|publish|make|write|show|charge|run|put|give|tell|spend|ship|commit|book|order|invite|cancel|close|refund|import|export|log|store|print|reply|schedule|submit|pay) (?:to |up )?`,
+  String.raw`\b(?:do not|don['’]?t|never) (?=\w+, \w+(?:, \w+)*,? or )`,
+  String.raw`\bwithout (?:touching|changing|editing|mentioning|using|adding|deleting|removing|breaking|moving|renaming|storing|sending|sharing) `,
+  String.raw`\b(?:ask|check with|show|tell|message) me (?:first )?before (?:(?:you|changing|touching|editing|deleting|sending|any|making|doing) )?`,
+  String.raw`\b(?:stop|pause|freeze) all `,
+  String.raw`\b(?:nothing|nobody|no one) (?=(?:goes|gets|is|ships|leaves)\b)`,
+  String.raw`\bi (?:do not|don['’]?t) want (?:you to (?:touch|change|edit|send|delete|use) )?`,
+].join("|");
+const BAN_LIST = new RegExp(`(${BAN})(${WORD}(?: ${WORD}){0,4}?(?:, (?!and |or |nor |no |not |but )${WORD}(?: ${WORD}){0,3}?)*)(,?) (or|nor|and) (?=(${WORD}(?: ${WORD}){0,2}))`, "gi");
+/** An item that is wanted, counted or a sentence of its own, so it is not on the list of bans. */
+const NOT_BANNED = /^(?:an?|one|two|three|four|five|six|some|\d[\w.]*|it|they|we|i|you|he|she|then|also|don['’]?t|do|never|no|not|keep|only|just|please|this|that|there|either|ask|check|at|if|when|because|so|maybe|instead)\b|\b(?:on|off|at least|please|instead)$/i;
+/** "Actually icons are fine" takes icons off the list before it. */
+const ALLOWED = /[.,;!]\s+(?:(?:actually|wait|but)[ ,]+)*(?:the )?([\w-]{3,}) (?:is|are) (?:fine|ok|okay|allowed)\b/i;
+
+/** "No pricing, billing or offer changes without my yes" bans every item on the list, so the commas in it do not end the limit. */
+function joinBans(plain: string): string {
+  return plain
+    // "No dairy, or gluten": the last one said after a pause.
+    .replace(new RegExp(`(?<=^|[.!?;:,]\\s*)(no (?!one\\b|not\\b)[\\w-]+), or ([\\w-]+)(?=\\s*(?:[.,;!?]|$))`, "gi"), (whole, ban: string, item: string) => (NOT_BANNED.test(item) || ORDER.test(item) ? whole : `${ban} or ${item}`))
+    .replace(BAN_LIST, (whole, ban: string, list: string, pause: string, link: string, next: string, at: number) => {
+      const items = list.split(", ");
+      if (!pause && items.length < 2) return whole;
+      const verbs = /^(?:do|don|never|ask|check|show|tell|message)/i.test(ban);
+      // "Dont touch the header, fix the footer and ship it": a job after the ban ends the list. "Never trade, transfer or withdraw" is one.
+      const job = (item: string) => NOT_BANNED.test(item) || (!/^\S+[./_]\w/.test(item) && ORDER.test(item.toLowerCase()) && (item.includes(" ") || link === "and" || !verbs));
+      if (items.slice(1).some(job) || (link === "and" ? job(next) || /^no/i.test(ban) : NOT_BANNED.test(next) || (ORDER.test(next.toLowerCase()) && !verbs && !/^(?:stop|pause|freeze|nothing|nobody|no one)/i.test(ban)))) return whole;
+      const allowed = ALLOWED.exec(plain.slice(at))?.[1].toLowerCase().replace(/s$/, "");
+      const kept = allowed ? items.filter((item) => item.toLowerCase().replace(/s$/, "") !== allowed) : items;
+      if (!kept.length) return whole;
+      return `${ban}${kept.join(`${HELD} `)} ${link} `;
+    });
+}
+/** Dictated without a comma: "tidy my drive no deleting or sharing without asking me". */
+const pauseBeforeBan = (plain: string): string =>
+  plain.replace(/(?<![.,;:!?])(?<!\b(?:is|are|was|were|has|have|had|got|there|theres|there's|with|and|but|or|so|also|please|then|say|says|said|if|of|a|the|its|it's|by|in|at|to|for|makes?|see|sees|shows?|gets?|i|we|you|they|he|she|it)) no (?=(?!one\b|longer\b|matter\b|more\b)[^.,;!?]{0,160}\b(?:without|until|unless) (?:my|i|we|me|asking|checking)\b)/g, ", no ");
+/** "No emails to customers until I say so": nothing on it may happen before the yes, whatever the action is called. */
+const NO_WITHOUT_YES = /(?:^|[,:]\s+|\b(?:and|but|with|also|so|then|please|important) )no (?!one\b|matter\b|problem\b|way\b)[^.!?]{0,240}\b(?:without|until|unless)\b[^.!?]{0,240}\b(?:me|my|i|we|our|(?<!\b(?:manager|manager['’]s|parental|parent|staff|admin|doctor|management|supervisor) )approv\w*|permission|sign[- ]?off|asking|(?:owner|boss|client|team)(?:['’]?s)? (?:yes|ok|okay|say[- ]so|approv\w*|says|agrees|confirms))\b/i;
 
 /** The user wanting something done, whatever the verb: "bump node", "how do i rename this", "can we swap it". "Admins can delete orders" is how it is now. */
 function asksFor(part: string): boolean {
@@ -548,16 +597,19 @@ function splitWithout(part: string): string[] {
 }
 
 /** The user wants to be asked, or the work held, before something happens. Kept in their words, wherever it stands in the message. */
-const GATE = /^(?:(?:but|and|please|pls|so|also) )*((?:dont forget to |don't forget to )?(?:ask|check with|show|tell|call|message) me (?:first|before)\b.*|(?:ask|check) (?:first|before)\b.*|(?:get|wait for|wait until you have) my (?:ok|okay|approval|go[- ]ahead|sign[- ]?off|yes|confirmation)\b.*|hold (?:off|the|it|this|that)\b.* until (?:i|we)\b.*|nothing (?:goes|gets|is|ships)\b.* (?:until|without)\b.*|under no circumstances\b.*|read[- ]only\b.*)$/;
+const GATE = /^(?:(?:but|and|please|pls|so|also) )*((?:dont forget to |don't forget to )?(?:ask|check with|show|tell|call|message) me (?:first|before)\b.*|(?:ask|check) (?:first|before)\b.*|(?:get|wait for|wait until you have) my (?:ok|okay|approval|go[- ]ahead|sign[- ]?off|yes|confirmation)\b.*|hold (?:off|the|it|this|that)\b.* until (?:i|we)\b.*|(?:nothing|nobody|no one) (?:goes|gets|is|ships|leaves)\b.* (?:until|without|unless)\b.*|(?:stop|pause|freeze) all\b.* until (?:i|we)\b.*|i (?:do not|don'?t) want\b.* (?:without|until|unless) (?:my|i|we|me|asking|checking)\b.*|under no circumstances\b.*|read[- ]only\b.*)$/;
+const RISKY = /^(?:please )?(?:send|publish|post|delete|remove|drop|wipe|clear|deploy|merge|push|ship|buy|book|order|pay|spend|email|text|call|message|launch|cancel|refund|submit|schedule|share|overwrite|replace|reset)\b/;
 const gatesOf = (plain: string): string[] =>
   plain
     .split(/[.,;!?\n]+\s*|\s+(?=(?:but|and) (?:please )?(?:ask|check|show|tell|call|message|wait|hold|get my|read[- ]only)\b)/)
-    .flatMap((part) => GATE.exec(part.trim())?.[1] ?? []);
+    .flatMap((part) => GATE.exec(part.trim())?.[1] ?? [])
+    // "Ask me before you drop a table and then move the reports": moving them needs no yes. A risky step after it stays under the yes.
+    .map((gate) => gate.replace(/\s+and (?:then|also) (\w.*)$/, (tail, next: string) => ((ORDER.test(next) || asksFor(next)) && !RISKY.test(next) ? "" : tail)));
 
 export function constraintsOf(text: string, modes: Mode[], project: string, kind: MissionKind): string[] {
-  const plain = plainText(text);
+  const plain = joinBans(pauseBeforeBan(plainText(text)));
   const lacking = lacksOnly(plain.trim().replace(/[.!]+$/, ""));
-  const report = !ORDER.test(plain) && (kind === "bugfix" || STATES.test(plain));
+  const report = !ORDER.test(plain) && !(/^no /.test(plain) && plain.split(/[.!?]+\s+/).slice(1).some((line) => (ORDER.test(line) || asksFor(line)) && countWords(line) > 3)) && (kind === "bugfix" || STATES.test(plain));
   // "The page shows an error. Only on staging please." The last sentence stands apart from the report, so it is an order.
   const apart = new Set(plain.split(/[.!?]+\s+/).slice(1).map((line) => line.replace(/[.!?\s]+$/, "")));
   // "Add tom, no tim, its tim baker" puts tim in the place of tom.
@@ -572,16 +624,16 @@ export function constraintsOf(text: string, modes: Mode[], project: string, kind
     .filter((part) => LIMIT_START.test(part) && !SYMPTOM.test(part) && !NO_HAPPENS.test(part) && !(lacking && /^no /.test(part)) && !(/ only$/.test(part) && !/^use /.test(part) && ORDER.test(part)) && !(report && REPORTED.test(part) && !apart.has(part)) && !mistaken.has(part) && !swapsSort(part, plain))
     .map((part) => part.replace(/^(please )?i (don'?t|do not) want (you )?to /, "don't ").replace(/\)$/, "").replace(/\s+(?:(?<!\b(?:until|unless|before|after|things?|stuff|ones?|what) )(?:i|we)|it took|(?<!^(?:please |pls )?(?:don'?t|do not|never|no) .*)(?:which|that)|while you|(?<!\b(?:don'?t|do not|never)(?: just)? )(?:just|tell me))\s.*$/, "").replace(/(?<!\b(?:my|your|our|the|an|say|says|give)) +(go|yeah|ok|okay)$/, ""))
     .filter((part) => countWords(part) >= 2)
-    .map((part) => words(part.replace(/ & /g, " and ").replace(/;;/g, ",")).slice(0, 14).join(" "));
+    .map((part) => words(part.replace(/ & /g, " and ").replace(/;;/g, ",")).slice(0, part.includes(HELD) || /^no /.test(part) ? 24 : 14).join(" "));
   for (const gate of gatesOf(plain).reverse()) {
-    const line = words(gate).slice(0, 18).join(" ");
+    const line = words(gate).slice(0, 24).join(" ");
     if (!out.some((other) => other.includes(line))) out.unshift(line);
   }
   if (modes.includes("lock_in") && project !== "global") out.unshift(`Only ${project} until what is open there is finished`);
   if (modes.includes("quick")) out.push("Time-boxed: smallest change that meets the bar");
   // Pictures come from an image tool, never drawn by hand in SVG, canvas or CSS. Logos and icons are vector work and stay exempt.
   if (IMAGE_ASK.test(plain)) out.unshift("Images only from an image-generation or stock tool, never hand-drawn as SVG, canvas or CSS art; if none is connected, say so and find one");
-  return capLimits([...new Set(out.map((line) => line.charAt(0).toUpperCase() + line.slice(1)))]);
+  return capLimits([...new Set(out.map((line) => line.replaceAll(HELD, ",")).map((line) => line.charAt(0).toUpperCase() + line.slice(1)))]);
 }
 
 export interface Contract {
@@ -879,7 +931,7 @@ export function newcomerTopic(request: string, memories: Memory[] = []): string 
   const level = (prefix: string) => memories.find((memory) => {
     if (!memory.text.toLowerCase().startsWith(prefix)) return false;
     // Only a word that names the subject counts. "something" or "better" is in every other request.
-    const subject = topicWords(memory.text.slice(prefix.length)).filter((word) => !/^(push|build|create|write|set|deploy|install|code|actually)$/.test(word) && !VAGUE_TOPIC.test(word));
+    const subject = topicWords(memory.text.slice(prefix.length).replace(/\([^)]*\)?/g, " ")).filter((word) => !/^(push|build|create|write|set|deploy|install|code|actually|run|open|source|project)$/.test(word) && !VAGUE_TOPIC.test(word));
     return subject.some((word) => terms.has(word));
   });
   const expert = level("skill level: expert at ");
@@ -1259,7 +1311,7 @@ export function intake(asSaid: string, context: IntakeContext): Contract {
     kind,
     modes,
     success_metric: drafting ? "checked drafts ready for the user" : modes.includes("answer") ? "the first sentence answers it" : metric.metric,
-    constraints: capLimits(withoutRepeats(actionLimits, [...(dictated?.limits ?? []), ...constraintsOf(dictated ? dictated.around : request, modes, project, kind)]).filter((line, at, all) => all.findIndex((other) => other.toLowerCase() === line.toLowerCase()) === at)),
+    constraints: capLimits(withoutRepeats(actionLimits, [...(dictated?.limits ?? []), ...constraintsOf(dictated ? dictated.around : request, modes, project, kind)]).filter((line, at, all) => all.findIndex((other) => sameLine(other) === sameLine(line)) === at)),
     only_user_can,
     assumptions: assumptions.slice(0, 4),
     ...(viaTact && !isCheckIn(request) ? { via_tact: true } : {}),
