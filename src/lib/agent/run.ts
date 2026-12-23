@@ -61,7 +61,7 @@ import { asksOfRun, openAsks, openView, readAsks, recordAsks, settleAsks, startV
 import { PROOF_HOW, proofProblem } from "./proof";
 import { fitsFor, namesCampaignCode } from "./guide";
 import type { SkillStats } from "./skills";
-import { SKILL_FITS, skillFit, withoutLimits } from "./skill-fit";
+import { isScreenWork, ruledOut, SKILL_FITS, skillFit, withoutLimits } from "./skill-fit";
 import { domainFits, domainLeads, domainStarters } from "./skill-domains";
 import { getAnySkill, listUserSkills, recordUserSkillOutcome, saveSkill, searchAllSkills, type AnySkill, type RankedAnySkill } from "./user-skills";
 
@@ -949,8 +949,6 @@ function namedAt(pattern: AnySkill, requestWords: string[]): number {
 
 /** A request word that is a whole word of the skill's title and is in its body too. Less than that is a shared noun. */
 const STRONG_MATCH = 4;
-/** A response always tries to carry this many skills in full. */
-const SKILLS_IN_FULL = 3;
 
 interface SkillSearch {
   userSkills: Parameters<typeof getAnySkill>[1];
@@ -964,7 +962,7 @@ interface SkillSearch {
 /**
  * The skills for a request, best first. The user's own skills that match
  * lead. Then up to two built-in skills about the request's subject, then the
- * kind's core skills, then the rest of what matched.
+ * kind's core skills, then the rest of what fits. Nothing fits: nothing is sent.
  */
 function pickSkills(request: string, context: string | undefined, kind: string, search: SkillSearch): AnySkill[] {
   const { userSkills, stats, accountStats, scope } = search;
@@ -974,7 +972,9 @@ function pickSkills(request: string, context: string | undefined, kind: string, 
     .map((entry) => entry.skill);
 
   const lead = Object.hasOwn(KIND_CATEGORIES, kind) ? new Set(KIND_CATEGORIES[kind]) : null;
-  const core = Object.hasOwn(CORE_SKILLS, kind) ? CORE_SKILLS[kind] : [];
+  // "Improve" is a page by default, and half of what people ask to improve has no page.
+  const starts = Object.hasOwn(CORE_SKILLS, kind) && (kind !== "improve" || isScreenWork(request)) ? CORE_SKILLS[kind] : [];
+  const core = starts.filter((id) => !ruledOut(request, id));
   const requestWords = wordsIn(request);
   const subject = subjectOf(request, kind);
   const everything = subject ? searchAllSkills(subject, { stats, accountStats, limit: 24 }) : [];
@@ -999,7 +999,6 @@ function pickSkills(request: string, context: string | undefined, kind: string, 
     .map((entry) => ({ skill: entry.skill, fit: skillFit(about, entry.skill, { best: entry.skill.id === everything[0]?.skill.id, general: kind === "general" }) }))
     .sort((a, b) => b.fit - a.fit);
   const strong = rated.filter((entry) => entry.fit >= SKILL_FITS).map((entry) => entry.skill);
-  const weak = matched.filter((entry) => entry.score < STRONG_MATCH && !isPattern(entry.skill)).map((entry) => entry.skill);
   // "A waitlist page for my AI app" is a waitlist page: the page type named first leads.
   const patterns = matched
     .filter((entry) => isPattern(entry.skill))
@@ -1042,9 +1041,8 @@ function pickSkills(request: string, context: string | undefined, kind: string, 
       seen.add(skill.id);
       return true;
     });
-  const picked = unique(ordered);
-  // A weak match is a shared noun, not a skill for the job: it only fills a list that would otherwise be short.
-  return picked.length >= SKILLS_IN_FULL || lead || kind === "general" ? picked : [...picked, ...unique(weak).slice(0, SKILLS_IN_FULL - picked.length)];
+  // Nothing pads a short list: a weak match is a shared noun, not a skill for the job.
+  return unique(ordered);
 }
 
 /** Steps in every plan that are about finding things out, not about the page. */
