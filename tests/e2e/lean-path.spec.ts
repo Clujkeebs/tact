@@ -48,18 +48,18 @@ test("stable lean discovery survives reconnect and exposes the full input catalo
     expect(shortList.tools).toEqual(legacy);
     expect(shortList.nextCursor).toBeUndefined();
     const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value), "utf8");
-    async function use(args: Record<string, unknown>) {
+    async function callUse(args: Record<string, unknown>) {
       const result = await lean.callTool({ name: "use", arguments: args });
       expect(result.isError).toBeFalsy();
       const [block] = result.content as { text: string }[];
       return { body: JSON.parse(block.text), size: bytes(result) };
     }
-    const directory = await use({});
+    const directory = await callUse({});
     expect(Object.values(directory.body.tools).some(group => Object.hasOwn(group as object, "pick_fonts"))).toBe(true);
-    const help = await use({ tool: "pick_fonts", help: true });
+    const help = await callUse({ tool: "pick_fonts", help: true });
     expect(help.body.input_schema).toEqual(full.find(t => t.name === "pick_fonts")!.inputSchema);
     const input = { vibe: "technical, editorial", industry: "developer tools", count: 1 };
-    const invoked = await use({ tool: "pick_fonts", input });
+    const invoked = await callUse({ tool: "pick_fonts", input });
     expect(invoked.body.data.pairs).toHaveLength(1);
     expect(invoked.body.data.pairs[0].id).toBe("ibm-plex-mono-sans");
     expect(protocols.size).toBe(1);
@@ -70,7 +70,7 @@ test("stable lean discovery survives reconnect and exposes the full input catalo
       directory: directory.size, inspect: help.size, pair: invoked.body.data.pairs[0].id,
     });
     for (const tool of full) {
-      const schema = await use({ tool: tool.name, help: true });
+      const schema = await callUse({ tool: tool.name, help: true });
       expect(schema.body.input_schema, tool.name).toEqual(tool.inputSchema);
     }
   } finally { await lean.close(); }
