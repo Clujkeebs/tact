@@ -8,6 +8,29 @@ We ran 20 coding tasks three ways and [published the result, including where Tac
 
 [Connect Tact](https://www.tactmcp.com/docs) · [Hosted plans](https://www.tactmcp.com/pricing) · [Self-host](SELF_HOSTING.md)
 
+## What survives a change of agent?
+
+In this local example, a planner proposed a piano lesson brief. After approval in Studio, a second MCP request on the same account read back the booking goal. The screenshots use a synthetic account and sample work.
+
+![Studio showing the approved goal, audience, free lesson constraint and required booking check](docs/screens/shared.png)
+
+**Before the reply.** Tact received a start. The next agent should check what happened before repeating the work.
+
+![Run receipt with execution unknown and no qualifying evidence](docs/screens/waiting.png)
+
+**After the reply.** The client reported that it read the approved goal back. Tact accepted that evidence for the handoff. The booking flow still needs its own test.
+
+![The same run after finish, showing accepted client-reported evidence](docs/screens/done.png)
+
+<details>
+<summary>See a simulation stop when proof is missing</summary>
+
+The Studio preview stopped at research. No agent ran or contacted a student.
+
+![Simulation stopped for missing schedule sources with draft and independent review skipped](docs/screens/sim.png)
+
+</details>
+
 ## Connect once
 
 **Claude chat** — Add `https://www.tactmcp.com/mcp` as a custom connector, sign in and enable Tact in the chat’s tools menu. For Claude Code run these commands inside Claude, then use `/mcp` to sign in.
