@@ -34,10 +34,11 @@ export function DocsAgentTools() {
       </div>
 
       <p className="mt-4 text-xs leading-relaxed text-muted">
-        The lean endpoint lists {LEAN_TOOL_NAMES.length} tools instead:{" "}
+        Use <code>/mcp/lean</code> for clients that drop query parameters. The original <code>/mcp?tools=lean</code> still works. The lean endpoint lists {LEAN_TOOL_NAMES.length} tools instead:{" "}
         {LEAN_TOOL_NAMES.filter((name) => name !== USE_TOOL.name).join(", ")} and{" "}
-        <code className="font-mono text-ink">{USE_TOOL.name}</code>, which runs any tool on this page by name with the
-        same result and the same cost.
+        <code className="font-mono text-ink">{USE_TOOL.name}</code>, which can run the full catalogue under the same permissions and metering.
+        Call <code>use</code> with <code>{"{}"}</code> to browse or <code>{'{"tool":"pick_fonts","help":true}'}</code> to inspect
+        an input schema without running the tool. This shorter list does not restrict access.
       </p>
     </section>
   );

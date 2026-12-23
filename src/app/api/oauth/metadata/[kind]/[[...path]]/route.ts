@@ -18,10 +18,10 @@ export async function GET(request: Request, context: { params: Promise<{ kind: s
   const headers = { ...CORS_HEADERS, "Cache-Control": "public, max-age=300", Vary: "Host" };
   if (kind === "server") return json(authorizationServerMetadata(base), 200, headers);
   if (kind === "resource") {
-    // The resource a client asks about is the MCP URL it was given: /mcp or /api/mcp, on the
+    // The resource a client asks about is the MCP URL it was given: /mcp, /mcp/lean or /api/mcp, on the
     // host it used. Sign-in stays on the configured address (the authorization server).
     const suffix = `/${(path ?? []).join("/")}`;
-    const resourcePath = suffix === "/api/mcp" ? "/api/mcp" : "/mcp";
+    const resourcePath = suffix === "/api/mcp" || suffix === "/mcp/lean" ? suffix : "/mcp";
     return json(protectedResourceMetadata(requestOrigin(request), resourcePath, base), 200, headers);
   }
   return json({ error: "not_found" }, 404);
