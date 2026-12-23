@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SEO_PAGES, seoPath } from "@/content/seo-pages";
 import brand from "@/data/brand.generated.json";
+import { PAGE_SEO } from "@/lib/seo";
 import { X_URL } from "@/lib/support";
 import { ConsentSettingsButton } from "./analytics-consent";
 import { NAV_GROUPS } from "./site-nav";
@@ -38,7 +39,7 @@ const COLUMNS: { title: string; lists: FooterList[] }[] = [
     title: "Library",
     lists: [
       { links: fromNav("Library") },
-      { title: "Free tools", links: SEO_PAGES.map((page) => ({ href: seoPath(page.slug), label: page.label })) },
+      { title: "Free tools", links: [{ href: PAGE_SEO.claudeMdChecker.path, label: "CLAUDE.md checker" }, ...SEO_PAGES.map((page) => ({ href: seoPath(page.slug), label: page.label }))] },
     ],
   },
   {
