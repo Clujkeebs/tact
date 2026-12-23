@@ -83,6 +83,7 @@ const STARTERS: [RegExp, string[]][] = [
   [/\bstop.?loss(es)?\b/, ["crypto.stop-and-target"]],
   [/\btranscrib\w+\b.{0,40}\b(locally|offline|on my (own )?(machine|laptop|computer|pc|mac)|whisper)\b/, ["localai.speech-to-text"]],
   [/\b(claude|codex|cursor|agent)\b.{0,20}\b(ignor\w+|forgets?|skips?|breaks?|won'?t follow)\b.{0,20}\b(rules?|claude\.md|agents\.md|instructions)\b/, ["rules.prune"]],
+  [/\b(improve|better|rewrite|polish|tidy|update|fix|strengthen)\b.{0,20}\b(cv|resume|résumé)\b(?! (page|parser|upload|builder|screen|app|form))|\bmake my (cv|resume|résumé)\b/, ["write.resume-bullets"]],
   [/\b(find|get|any|got)\b.{0,16}\b(coupons?|promo codes?|discount codes?)\b/, ["shop.coupon-check"]],
   [/\breturn(ing)? (this|these|my|the|a)\b.{0,30}\b(refund|money back|store|shop)\b/, ["shop.return-request"]],
   [/\b(cut|lower|reduce|trim)\b.{0,12}\bbusiness (expenses|costs|spending)\b/, ["biz.expense-review-quarterly"]],

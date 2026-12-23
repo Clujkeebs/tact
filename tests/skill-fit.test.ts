@@ -4,14 +4,14 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { remember } from "@/lib/agent/memory";
 import { startRun } from "@/lib/agent/run";
-import { isScreenWork, withoutLimits } from "@/lib/agent/skill-fit";
+import { isAwayFromCode, isScreenWork, withoutLimits } from "@/lib/agent/skill-fit";
 import { LocalStore } from "@/lib/store/local";
 
 const dirs: string[] = [];
-async function offered(request: string): Promise<string[]> {
+async function offered(request: string, project?: string): Promise<string[]> {
   const dir = await mkdtemp(path.join(tmpdir(), "tact-fit-"));
   dirs.push(dir);
-  const run = await startRun(new LocalStore(dir), "u", "pro", { request }, { appUrl: "https://tact.dev", now: new Date("2026-12-23T00:00:00.000Z") });
+  const run = await startRun(new LocalStore(dir), "u", "pro", { request, ...(project ? { project } : {}) }, { appUrl: "https://tact.dev", now: new Date("2026-12-23T00:00:00.000Z") });
   return [...run.use.skills, ...run.use.more_skills].map((skill) => skill.id);
 }
 
@@ -43,6 +43,7 @@ describe("a skill about the request is still sent", () => {
     ["write a commit message for this", "git.message"],
     ["turn these meeting notes into action items", "biz.meeting-actions"],
     ["content plan for my blog", "blog.content-calendar"],
+    ["improve my cv for a teaching job", "write.resume-bullets"],
     ["write alt text for all product photos, max 125 characters", "a11y.alt-text"],
     ["translate this letter to polish for my gran, keep the dates and names as they are", "write.translate-text"],
   ])("%s: %s", async (request, right) => {
@@ -109,5 +110,17 @@ describe("design skills come with design work only", () => {
   });
   it("sends nothing to pad a short list", async () => {
     expect(await offered("improve my sales pitch")).not.toContain("pay.stripe-tax");
+  });
+});
+
+describe("a project in hand does not turn everything into code", () => {
+  it.each(["improve my sales pitch", "improve my cover letter", "make my speech better"])("%s", async (request) => {
+    expect(await offered(request, "shop")).not.toContain("code.read-first");
+  });
+  it.each(["speed up the import job", "improve the search results"])("still code: %s", async (request) => {
+    expect(await offered(request, "shop")).toContain("code.read-first");
+  });
+  it.each(["improve the invoice email template", "improve our recipe parser", "the newsletter page needs work", "the sleep score is always 0 for new users"])("not writing: %s", (request) => {
+    expect(isAwayFromCode(request)).toBe(false);
   });
 });
