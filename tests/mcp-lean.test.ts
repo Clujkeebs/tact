@@ -1516,6 +1516,14 @@ it("shares one opt-in public branch across full and lean clients, never sharing 
     wrong = false;
     await service.complete("fixture", link.id);
     await expect(service.complete("fixture", link.id)).rejects.toThrow();
+    // The wider reads go through the same tool: only what was ticked, only by catalogue id.
+    const pick = async (host: typeof a, portable: object) => (await host.call("setup", { portable })).body;
+    expect((await pick(a, { action: "read", read: "public_head" })).data).toEqual({ sha });
+    expect((await pick(b, { action: "read", read: "open_pulls" })).status).toBe("consent_required");
+    expect((await pick(a, { action: "read", read: "/user" })).status).toBe("unknown_read");
+    expect((await pick(a, { action: "read" })).status).toBe("unknown_read");
+    expect((await pick(other, { action: "read", read: "public_head" })).status).toBe("authorization_required");
+    reads--;
     for (const host of [a, b]) {
       const result = await host.call("setup", read);
       expect(result.body).toMatchObject({ status: "observed", sha, repo: "demo/sample" });

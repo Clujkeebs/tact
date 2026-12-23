@@ -696,7 +696,7 @@ function registerRunTools(tools: ToolHost, context: McpContext) {
       limitedPerHour(context, "setup calls", 60);
       if (args.portable) {
         if (Object.keys(args).some(k => k !== "portable")) return { status: "separate_setup_required" };
-        return broker(context.store, context.userId, context.appUrl).call(args.portable.action).catch(() => ({ status: "unavailable" }));
+        return broker(context.store, context.userId, context.appUrl).call(args.portable.action, args.portable.read).catch(() => ({ status: "unavailable" }));
       }
       if (args.migration) {
         if (Object.keys(args).some(key => key !== "migration")) return { status: "separate_setup_required" };

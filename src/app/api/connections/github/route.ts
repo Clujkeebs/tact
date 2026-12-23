@@ -19,12 +19,14 @@ export async function POST(request: Request) {
       Number(request.headers.get("content-length") ?? Infinity) > 1024) return back("invalid");
   const service = broker(getStore(), user.id, appUrl());
   try {
-    const data = Object.fromEntries(await request.formData());
+    const form = await request.formData();
+    const data = Object.fromEntries(form);
     if (data.test === "public_head" && Object.keys(data).length === 1) {
       return NextResponse.json(await service.call("read_public_head"), { headers });
     }
     if (data.revoke === "yes") return back(await service.revoke());
-    const { id, url } = await service.begin(data);
+    // Every ticked read arrives under the same name. The broker accepts catalogue ids only.
+    const { id, url } = await service.begin({ ...data, reads: form.getAll("reads") });
     const response = NextResponse.redirect(url, { status: 303, headers });
     response.cookies.set(cookie, id, { secure: true, httpOnly: true, sameSite: "lax", path: "/", maxAge: 600 });
     return response;
