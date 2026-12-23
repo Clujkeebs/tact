@@ -101,7 +101,7 @@ export default async function DashboardPage({
   const nearLimit = usageNotice(quota) !== "";
   const nextPlan = upgradeOptions(account.plan)[0] ?? null;
   const trial = account.trial?.active ? account.trial : null;
-  const planName = trial ? "Trial" : planLabel(account.plan);
+  const planName = account.giftUntil ? "Pro gift" : trial ? "Trial" : planLabel(account.plan);
 
   const metered = !quota.unlimited;
   const atLimit = metered && quota.remaining <= 0;
@@ -125,7 +125,7 @@ export default async function DashboardPage({
 
   const referral = await referralStanding(getStore(), user.id);
 
-  const upgradeLink =
+  const upgradeLink = account.giftUntil ? null :
     nextPlan && billingEnabled ? (
       <Link
         href={`/pricing?buy=${nextPlan.plan}`}
@@ -143,7 +143,7 @@ export default async function DashboardPage({
     <>
       <SiteNav variant="minimal" />
       <main id="main-content" tabIndex={-1} className="container-page py-8 sm:py-10">
-        <ConversionEvents plan={account.plan} checkoutSuccess={checkout === "success"} />
+        <ConversionEvents plan={account.plan} checkoutSuccess={!account.giftUntil && checkout === "success"} />
         <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div className="min-w-0">
             <h1 className="font-heading text-4xl tracking-tight">Dashboard</h1>
@@ -206,7 +206,7 @@ export default async function DashboardPage({
           </p>
         ) : null}
 
-        {checkout === "success" ? (
+        {!account.giftUntil && checkout === "success" ? (
           <div role="status" className="mt-6 max-w-prose rounded-card border border-success/40 bg-success/10 px-4 py-3 text-sm leading-relaxed text-ink">
             Checkout complete. Your plan updates as soon as Stripe confirms the subscription. Refresh in a few
             seconds.
@@ -453,7 +453,7 @@ export default async function DashboardPage({
               <h3 className={SUB_HEADING}>{account.admin ? "Access" : "Your plan"}</h3>
               <p className="mt-1 max-w-prose text-sm leading-relaxed text-muted">
                 {planName}:{" "}
-                {trial ? `${countOf(trial.days_left, "day")} left, until ${formatDate(trial.ends_at)}. ` : limits.priceMonthly > 0 ? `${formatUsd(limits.priceMonthly)} a month, ` : ""}
+                {account.giftUntil ? `No charge through ${account.giftUntil}. ` : trial ? `${countOf(trial.days_left, "day")} left, until ${formatDate(trial.ends_at)}. ` : limits.priceMonthly > 0 ? `${formatUsd(limits.priceMonthly)} a month, ` : ""}
                 {limits.callsPerMonth.toLocaleString("en-US")} calls a month
                 {referral.bonus_calls > 0 ? `, plus ${referral.bonus_calls.toLocaleString("en-US")} from referrals` : ""}.
               </p>
@@ -470,6 +470,8 @@ export default async function DashboardPage({
                 <p className="text-sm leading-relaxed text-muted">
                   Owner account: every tool and no monthly cap. No billing needed.
                 </p>
+              ) : account.giftUntil ? (
+                <p className="text-sm text-muted">No card or automatic renewal. Access returns to Free when the gift ends unless you have other access.</p>
               ) : account.plan === "free" || trial ? (
                 <>
                   {billingEnabled ? (
@@ -509,7 +511,7 @@ export default async function DashboardPage({
                 </p>
               )}
 
-              {account.subscription?.current_period_end ? (
+              {!account.giftUntil && account.subscription?.current_period_end ? (
                 <p className="meta">Renews {formatDate(account.subscription.current_period_end)}</p>
               ) : null}
 

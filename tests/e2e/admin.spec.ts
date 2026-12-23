@@ -9,11 +9,14 @@ async function login(page: Page, email: string) {
 }
 
 test("the directory stays private for anonymous and ordinary sessions", async ({ page }) => {
+  await page.goto("/admin/gifts");
+  await expect(page).toHaveURL(/\/login\?next=/);
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/login\?next=/);
   await login(page, "ordinary@example.test");
-  for (const route of ["/admin?page=2", "/admin?view=leads"]) {
+  for (const route of ["/admin?page=2", "/admin?view=leads", "/admin/gifts"]) {
     const response = await page.goto(route);
+    await expect(page.getByRole("heading", {name:"Pro gifts"})).toHaveCount(0);
     expect(await response!.text()).not.toContain("Registered accounts");
     expect(await response!.text()).not.toContain("Latest evidence");
     expect(await response!.text()).not.toContain("Export leads CSV");
@@ -52,4 +55,12 @@ test("an operator switches from accounts to leads at tablet and phone widths", a
     await expect(main.getByText("operator@example.test", { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
+});
+
+test("gift controls stay disabled on local accounts even for an administrator", async ({page}) => {
+  await login(page, "operator@example.test");
+  await page.goto("/admin/gifts");
+  await expect(page.getByRole("heading",{name:"Pro gifts"})).toBeVisible();
+  await expect(page.getByText("Gifts require the PostgreSQL account store.")).toBeVisible();
+  await expect(page.getByRole("button",{name:"Grant three months"})).toHaveCount(0);
 });

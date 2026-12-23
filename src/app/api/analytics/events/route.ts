@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     if (body.name === "upgrade_success") {
       if (!user) return new Response(null, { status: 204, headers: NO_CONTENT });
       const account = await loadAccount(store, user);
-      if (account.plan === "free") return new Response(null, { status: 204, headers: NO_CONTENT });
+      if (account.giftUntil || account.plan === "free") return new Response(null, { status: 204, headers: NO_CONTENT });
       successPlan = account.plan;
       eventProperties = { plan: successPlan, signed_in: true };
     } else {

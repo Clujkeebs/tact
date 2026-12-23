@@ -26,6 +26,7 @@ export interface Account {
   plan: Plan;
   /** Operator account: top plan, no monthly cap, higher Studio limits. */
   admin: boolean;
+  giftUntil?: string;
   /** The 14-day trial, while it is switched on and the account has no live subscription. */
   trial?: Trial;
 }
@@ -33,6 +34,10 @@ export interface Account {
 export async function loadAccount(store: Store, user: UserRecord): Promise<Account> {
   const subscription = await store.getSubscription(user.id);
   const admin = isAdmin(user.email);
+  if (!admin && !user.deleted_at && planForSubscription(subscription) === "free" &&
+      user.proGiftUntil && Date.parse(user.proGiftUntil) > Date.now()) {
+    return { user, subscription, plan: "pro", admin, giftUntil: user.proGiftUntil };
+  }
   const trial = admin ? null : trialFor(user, subscription);
   const plan = admin ? "builder" : trial?.active ? TRIAL_PLAN : planForSubscription(subscription);
   return { user, subscription, plan, admin, ...(trial ? { trial } : {}) };

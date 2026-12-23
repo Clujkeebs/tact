@@ -1,3 +1,5 @@
+import { giftAdmin } from "../gift-admin";
+import { isAdmin } from "../leads";
 import { pageSize, type AccountQuery, type AccountRow } from "../operator";
 import type {
   Acquisition,
@@ -52,6 +54,7 @@ function toUser(row: Row): UserRecord {
   return {
     id: String(row.id),
     email: String(row.email),
+    ...(row.pro_gift_until ? { proGiftUntil: iso(row.pro_gift_until) } : {}),
     created_at: iso(row.created_at),
     stripe_customer_id: (row.stripe_customer_id as string | null) ?? null,
     analytics_consent: Boolean(row.analytics_consent),
@@ -158,8 +161,11 @@ function toUsage(row: Row): UsageRecord {
 }
 
 // Never `select *` from users: that would carry password_hash into a record.
+const GIFT_END = "((pro_gift_at at time zone 'UTC') + interval '3 months') at time zone 'UTC'";
 const USER_COLUMNS =
-  "id, email, created_at, stripe_customer_id, analytics_consent, acquisition, deleted_at";
+  `id, email, created_at, stripe_customer_id, analytics_consent, acquisition, deleted_at,
+   case when pro_gift_at <= now() and pro_gift_revoked_at is null then ${GIFT_END}
+   end as pro_gift_until`;
 
 export class PostgresStore implements Store {
   constructor(private readonly sql: SqlExecutor) {}
@@ -199,6 +205,40 @@ export class PostgresStore implements Store {
       email.trim().toLowerCase(),
     ]);
     return row ? toUser(row) : null;
+  }
+
+  /** One conditional UPDATE. A revoke preserves the grant and cannot reopen eligibility. */
+  async proGift(actor: UserRecord, email: string, command:
+    | { action: "check" }
+    | { action: "grant"; id: string }
+    | { action: "revoke"; id: string; ticket: string }) {
+    if (!giftAdmin(actor) || isAdmin(email)) return null;
+    const target = "u.email = $1 and u.deleted_at is null and u.password_hash is not null";
+    const eligible = `u.stripe_customer_id is null and u.pro_gift_at is null
+      and not exists (select 1 from public.subscriptions s where s.user_id = u.id)
+      and not exists (select 1 from public.checkout_locks l where l.user_id = u.id and l.locked_until >= now())`;
+    if (command.action !== "check") {
+      const grant = command.action === "grant";
+      const updated = await this.one(
+        `update public.users u set ${grant
+          ? "pro_gift_at = date_trunc('milliseconds', statement_timestamp()), pro_gift_by = $3, pro_gift_ticket = gen_random_uuid()"
+          : "pro_gift_revoked_at = statement_timestamp(), pro_gift_revoked_by = $3"}
+         where ${target} and u.id = $2 and u.id <> $3 and
+         ${grant ? eligible : "u.pro_gift_ticket = $4 and u.pro_gift_revoked_at is null and " + GIFT_END + " > now()"}
+         returning u.id`,
+        grant ? [email,command.id,actor.id] : [email,command.id,actor.id,command.ticket],
+      );
+      if (!updated) return null;
+    }
+    const row = await this.one(
+      `select u.id, pro_gift_ticket, pro_gift_at, pro_gift_revoked_at, ${GIFT_END} as expires,
+        (${eligible}) as eligible from public.users u where ${target}`, [email]);
+    if (!row || (command.action !== "check" && row.id !== command.id)) return null;
+    return {
+      id: String(row.id), ticket: row.pro_gift_ticket as string | null,
+      started: isoOrNull(row.pro_gift_at), expires: isoOrNull(row.expires),
+      revoked: isoOrNull(row.pro_gift_revoked_at), eligible: row.eligible === true,
+    };
   }
 
   async setStripeCustomer(userId: string, customerId: string | null): Promise<void> {
@@ -416,7 +456,9 @@ export class PostgresStore implements Store {
        lead_rows as (delete from leads where email = (select email from users where id = $1)),
        events as (update analytics_events set user_id = null where user_id = $1),
        tombstone as (
-         update users set deleted_at = now(), password_hash = null, acquisition = null
+         update users set deleted_at = now(), password_hash = null, acquisition = null,
+           pro_gift_at = null, pro_gift_by = null, pro_gift_ticket = null,
+           pro_gift_revoked_at = null, pro_gift_revoked_by = null
          where id = $1 and deleted_at is null
          returning id
        )

@@ -44,7 +44,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             </p>
             <h1 className="mt-1 font-heading text-4xl tracking-tight">{leads ? "Lead inbox" : "Accounts"}</h1>
           </div>
-          <nav aria-label="Operator views" className="flex gap-2">
+          <nav aria-label="Operator views" className="flex flex-wrap gap-2">
+            <a href="/admin/gifts" className={SWITCH}>Gifts</a>
             <a href="/admin" aria-current={!leads ? "page" : undefined} className={`${SWITCH} ${leads ? SWITCH_OFF : SWITCH_ON}`}>Accounts</a>
             <a href="/admin?view=leads" aria-current={leads ? "page" : undefined} className={`${SWITCH} ${leads ? SWITCH_ON : SWITCH_OFF}`}>Leads</a>
           </nav>
