@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { registerClient, parseAuthorize, issueCode, exchangeCode, revokeGrants } from "../src/lib/oauth";
+import { sessionSecret } from "../src/lib/env";
 import { broker } from "../src/lib/portable/broker";
 import { vi } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -636,6 +639,32 @@ describe("the endpoint", () => {
     if (authorization) headers.authorization = authorization;
     return POST(new Request(`${ENDPOINT}${query}`, { method: "POST", headers, body: JSON.stringify(body) }));
   }
+
+  it("selects discovery by request URL after PKCE and denies every profile after revocation", async () => {
+    const store = localStore(process.env.LOCAL_DATA_DIR!);
+    const user = await store.upsertUser({ email: "scope-fixture@example.com" });
+    const secret = sessionSecret(), redirect = "https://app.example.com/callback", verifier = "v".repeat(64);
+    const { client_id } = registerClient({ client_name: "Protocol fixture", redirect_uris: [redirect] }, secret);
+    const { params, client } = parseAuthorize(new URLSearchParams({
+      client_id, redirect_uri: redirect, response_type: "code",
+      code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+      code_challenge_method: "S256", resource: "http://localhost:3001/mcp/lean"
+    }), secret);
+    const code = await issueCode(store, user.id, params, client);
+    const tokens = await exchangeCode(store, new URLSearchParams({
+      grant_type: "authorization_code", code, client_id, redirect_uri: redirect, code_verifier: verifier
+    }), secret);
+    const list = (q: string) => POST(new Request("http://localhost:3001/mcp" + q, {
+      method: "POST", headers: { Authorization: "Bearer " + tokens.access_token, "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" })
+    }));
+    const profiles = { "": 56, "?tools=lean": 6, "/lean": 6 };
+    for (const [query, count] of Object.entries(profiles)) {
+      expect((await (await list(query)).json()).result.tools).toHaveLength(count);
+    }
+    await revokeGrants(store, user.id);
+    for (const q of Object.keys(profiles)) expect((await list(q)).status).toBe(401);
+  });
 
   async function toolNames(query: string): Promise<string[]> {
     const response = await rpc(query, { jsonrpc: "2.0", id: 1, method: "tools/list" });

@@ -41,7 +41,8 @@ function withCors(response: Response, request: Request): Response {
   // The challenge also tells OAuth-capable clients where to find the sign-in flow.
   if (response.status === 401) {
     // On the host the client used (www or the bare domain): see src/lib/hosts.ts.
-    const metadata = `${requestOrigin(request)}/.well-known/oauth-protected-resource`;
+    const suffix = new URL(request.url).pathname === "/mcp/lean" ? "/mcp/lean" : "";
+    const metadata = `${requestOrigin(request)}/.well-known/oauth-protected-resource${suffix}`;
     headers.set("WWW-Authenticate", `Bearer realm="tact", resource_metadata="${metadata}"`);
   }
   return new Response(response.body, {
@@ -141,10 +142,11 @@ async function wantsPrompts(request: Request): Promise<boolean> {
   }
 }
 
-/** `?tools=lean` on the endpoint URL asks for the short tool list. Any other value is the full list. */
+/** `?tools=lean` on the endpoint URL asks for the short tool list. The dedicated path always lists lean. */
 function wantsLean(request: Request): boolean {
   try {
-    return new URL(request.url).searchParams.get("tools") === "lean";
+    const url = new URL(request.url);
+    return url.pathname === "/mcp/lean" || url.searchParams.get("tools") === "lean";
   } catch {
     return false;
   }
