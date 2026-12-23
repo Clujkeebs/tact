@@ -67,6 +67,9 @@ const nextConfig = {
       // Sign-up and sign-in are one page.
       { source: "/signup", destination: "/login", permanent: true },
       { source: "/register", destination: "/login", permanent: true },
+      // Older iPhones and iPads ask for the home screen icon at this address, whatever the page says.
+      { source: "/apple-touch-icon.png", destination: "/apple-icon.png", permanent: true },
+      { source: "/apple-touch-icon-precomposed.png", destination: "/apple-icon.png", permanent: true },
     ];
   },
   async headers() {
