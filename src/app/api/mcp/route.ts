@@ -1,5 +1,6 @@
 import { isInternal, markJourney } from "@/lib/agent/journey";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { createMcpHandler, isLegacyRequest } from "@modelcontextprotocol/server";
 import { loadAccount } from "@/lib/account";
 import { authenticateApiRequest, clientIp, CORS_HEADERS, json, preflight, type AuthResult } from "@/lib/api/http";
 import { appUrl, sessionSecret } from "@/lib/env";
@@ -11,7 +12,7 @@ import { checkRateLimit } from "@/lib/ratelimit";
 import type { Store } from "@/lib/store/types";
 import { logSuppressed } from "@/lib/suppressed";
 import { isDirectoryCheck } from "@/lib/mcp/directory-check";
-import { createTactMcpServer } from "@/lib/mcp/server";
+import { createModernTactMcpServer, createTactMcpServer, type McpContext } from "@/lib/mcp/server";
 import { getStore } from "@/lib/store";
 
 export const runtime = "nodejs";
@@ -158,7 +159,7 @@ async function handle(request: Request): Promise<Response> {
     const rate = checkRateLimit(`directory:${clientIp(request)}`, 30, 60_000);
     if (!rate.allowed) return withCors(json({ ok: false, error: { code: "rate_limited", message: "Too many checks. Try again in a minute." } }, 429, { "Retry-After": String(rate.retryAfterSeconds) }), request);
     // No account behind it: only the tool list can be read (see directory-check.ts), and nothing is stored.
-    return answer(request, createTactMcpServer({ store, userId: "directory-check", apiKeyId: null, plan: "free", appUrl: appUrl(), lean: wantsLean(request) }));
+    return answer(request, { store, userId: "directory-check", apiKeyId: null, plan: "free", appUrl: appUrl(), lean: wantsLean(request) });
   }
   const auth = await authenticate(request, store);
   if (!auth.ok) return withCors(auth.response, request);
@@ -167,7 +168,7 @@ async function handle(request: Request): Promise<Response> {
   if (!bounded) return withCors(json({ error: "Request exceeds 4 MiB. Select one smaller task locally." }, 413), request);
   request = bounded;
   if (request.method === "POST") await markJourney(store, auth.user.id, ["connected"]);
-  const server = createTactMcpServer({
+  return answer(request, {
     store,
     userId: auth.user.id,
     apiKeyId: auth.apiKeyId,
@@ -179,10 +180,24 @@ async function handle(request: Request): Promise<Response> {
     savedPrompts: (await wantsPrompts(request)) ? await store.listSavedPrompts(auth.user.id) : [],
     lean: wantsLean(request),
   });
-  return answer(request, server);
 }
 
-async function answer(request: Request, server: ReturnType<typeof createTactMcpServer>): Promise<Response> {
+/**
+ * Protocol 2026-07-28 has no handshake: a client sends the call itself, once. Older clients open with initialize
+ * and are answered as they always were. Claude and ChatGPT ask for the new version first.
+ */
+async function answer(request: Request, context: McpContext): Promise<Response> {
+  if (request.method === "POST" && !(await isLegacyRequest(request, undefined, { maxRequestBodySize: MAX_BODY }))) {
+    const modern = createMcpHandler(() => createModernTactMcpServer(context), {
+      legacy: "reject",
+      maxRequestBodySize: MAX_BODY,
+      // Tact never pushes messages, so no stream is held open.
+      maxSubscriptions: 0,
+      onerror: (error) => console.warn("[tact] mcp modern", { agent: (request.headers.get("user-agent") ?? "").slice(0, 60), reason: error.message.slice(0, 200) }),
+    });
+    return withCors(await modern.fetch(request), request);
+  }
+  const server = createTactMcpServer(context);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

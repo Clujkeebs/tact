@@ -6,7 +6,7 @@
  */
 const CHECKER = /\b[\w-]*(?:bot|probe|prober|crawler|spider|indexer|checker|check|verifier|verificador|validator|collector|scanner|monitor|directory|registry)\b|\bglama\b|\(\+https?:\/\//i;
 const APP = /claude|anthropic|openai|chatgpt|codex|cursor|windsurf|vscode|visual studio|copilot|gemini|grok|cline|zed\b|goose|mcp-remote|inspector/i;
-const READS = new Set(["initialize", "notifications/initialized", "ping", "tools/list", "prompts/list", "resources/list", "resources/templates/list"]);
+const READS = new Set(["server/discover", "initialize", "notifications/initialized", "ping", "tools/list", "prompts/list", "resources/list", "resources/templates/list"]);
 const MAX_BYTES = 32 * 1024;
 
 export async function isDirectoryCheck(request: Request): Promise<boolean> {

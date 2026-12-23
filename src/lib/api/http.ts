@@ -14,7 +14,7 @@ import type { ApiKeyRecord } from "../types";
 export const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Api-Key, MCP-Protocol-Version, Mcp-Session-Id",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Api-Key, MCP-Protocol-Version, Mcp-Session-Id, Mcp-Method, Mcp-Name",
   "Access-Control-Max-Age": "86400",
 };
 

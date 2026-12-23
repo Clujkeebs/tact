@@ -9,6 +9,7 @@ import { CanonicalUrl } from "../tools/discovery";
 import { INVITES_STOPPED, stoppedInvites } from "../growth/finish";
 import { ImportContextInput, importContext } from "../agent/import-context";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { McpServer as ModernMcpServer } from "@modelcontextprotocol/server";
 import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { toolEnvelope } from "../api/envelope";
@@ -223,13 +224,40 @@ function errorPayload(tool: string, error: unknown) {
   };
 }
 
-export function createTactMcpServer(context: McpContext): McpServer {
-  const lean = context.lean === true;
-  const server = new McpServer(
-    { name: "tact", version: "1.1.0", title: "Tact for everyday questions, science, marketing, writing and code" },
-    { instructions: lean ? LEAN_INSTRUCTIONS : INSTRUCTIONS },
-  );
+const SERVER_INFO = { name: "tact", version: "1.1.0", title: "Tact for everyday questions, science, marketing, writing and code" };
 
+/** What both generations of the protocol library share: Tact registers the same tools and prompts on either. */
+interface ServerHost {
+  registerTool(name: string, config: Omit<ToolConfig, "inputSchema"> & { inputSchema: ToolConfig["inputSchema"] | z.ZodObject; _meta?: Record<string, unknown> }, handler: ToolEntry["handler"]): unknown;
+  registerPrompt(
+    name: string,
+    config: { title: string; description: string; argsSchema?: Record<string, z.ZodString | z.ZodOptional<z.ZodString>> },
+    handler: (args: Record<string, string | undefined>) => { description?: string; messages: { role: "user"; content: { type: "text"; text: string } }[] },
+  ): unknown;
+}
+
+/** The server for clients that open with a handshake (protocol 2025-11-25 and older). */
+export function createTactMcpServer(context: McpContext): McpServer {
+  const server = new McpServer(SERVER_INFO, { instructions: context.lean === true ? LEAN_INSTRUCTIONS : INSTRUCTIONS });
+  registerAll(server as unknown as ServerHost, context);
+  return server;
+}
+
+/** The same server for protocol 2026-07-28, where every request stands alone and there is no handshake to wait for. */
+export function createModernTactMcpServer(context: McpContext): ModernMcpServer {
+  const server = new ModernMcpServer(SERVER_INFO, {
+    instructions: context.lean === true ? LEAN_INSTRUCTIONS : INSTRUCTIONS,
+    // The lists do not change while a client is connected, so there is nothing to subscribe to.
+    capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
+    // A client may keep the tool list for ten minutes instead of asking again before every task.
+    cacheHints: { "tools/list": { ttlMs: 600_000, cacheScope: "private" }, "server/discover": { ttlMs: 600_000, cacheScope: "private" } },
+  });
+  registerAll(server as unknown as ServerHost, context);
+  return server;
+}
+
+function registerAll(server: ServerHost, context: McpContext): void {
+  const lean = context.lean === true;
   // Every tool passes through here. By default each one is listed as it is registered, so the list and its
   // order are what they were. In lean mode they are only collected, and the short list is made at the end.
   const registry = new Map<string, ToolEntry>();
@@ -353,8 +381,6 @@ export function createTactMcpServer(context: McpContext): McpServer {
       }),
     );
   }
-
-  return server;
 }
 
 /** The tools `use` reaches, by what an agent needs them for. The order is the order of the list it returns. */
