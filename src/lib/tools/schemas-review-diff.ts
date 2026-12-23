@@ -101,7 +101,7 @@ export type ReviewDiffOutput = z.infer<typeof ReviewDiffOutput>;
 export const REVIEW_DIFF_TITLE = "Review code changes in a git diff";
 
 export const REVIEW_DIFF_DESCRIPTION =
-  "For a patch already written, review the supplied diff before reporting completion or committing. For proposed steps use review_plan. Pass git diff HEAD and the task. Returns a verdict and findings with file, line and fix: secrets, tests removed or weakened, swallowed errors, checks switched off, input run as code or SQL, debug or placeholder code, forbidden or unrelated files, dropped data, removed exports, new dependencies. Also what to run and a commit message. It reads the diff only: it does not run code or prove it works.";
+  "Pass git diff HEAD and the task before commit. For plans use review_plan. Returns a verdict and findings with file, line and fix: secrets, tests removed or weakened, swallowed errors, checks switched off, input run as code or SQL, debug or placeholder code, forbidden or unrelated files, dropped data, removed exports, new dependencies. Also what to run and a commit message. It reads the diff only: it does not run code or prove it works.";
 
 /** Runs offline: review_diff reads the text it is given and makes no request. */
 export const REVIEW_DIFF_EXAMPLE: ReviewDiffInput = {

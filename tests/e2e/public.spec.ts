@@ -526,3 +526,13 @@ test("a phone opens on the one-button install, a computer on the terminal line, 
   await expect(wide.locator("#install").getByRole("tab", { name: "Claude Code" })).toHaveAttribute("aria-selected", "true");
   await desk.close();
 });
+
+test("a phone's home screen gets the Tact icon", async ({ page, request }) => {
+  await page.goto("/");
+  const named = await page.locator('link[rel="apple-touch-icon"]').getAttribute("href");
+  for (const path of [named!, "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"]) {
+    const icon = await request.get(path);
+    expect(icon.status(), path).toBe(200);
+    expect(icon.headers()["content-type"], path).toBe("image/png");
+  }
+});
