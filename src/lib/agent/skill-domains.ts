@@ -22,6 +22,7 @@ export const DOMAIN_WORDS: Record<string, RegExp> = {
   platform: /\b(wordpress|wp|shopify|woocommerce|wix|squarespace|webflow|framer|ghost|netlify|vercel|cloudflare|github pages|site builder|link in bio|linktree|carrd|hugo|cms)\b/,
   site: /\b(domains?|dns|hosting|web host|ssl|https|certificates?|nameservers?|spf|dkim|dmarc|mx|registrar|site|website|go live|cookie banner|contact form|form spam|uptime)\b/,
   img: /\b(midjourney|dall-?e|stable diffusion|flux|imagen|image (gen\w*|prompts?)|ai (images?|pictures?|art|photos?)|inpaint\w*|upscal(e|ing)|(generate|make|create|draw|design|edit|retouch|remove|cut out|need|want)\b.{0,50}\b(images?|pictures?|photos?|illustrations?|icons?|sprites?|thumbnails?|textures?|portraits?|posters?|stickers?|backgrounds? from)|(hands?|faces?|text)\b.{0,20}\b(in|on) (the|my|this) (image|picture|photo))\b/,
+  git: /\b(git|github|gitlab|commits?|committed|committing|branch(es)?|merge[sd]?|merging|rebas\w+|pull requests?|prs?|push(ed|ing)?|cherry.?pick\w*|stash\w*|tags?|worktrees?|bisect|diffs?|history|repo(sitory)?|conflicts?|hooks?|revert\w*|blame|submodules?|squash\w*)\b/,
   game: /\b(?!game (?:theory|plan))(games?|gameplay|platformers?|roguelikes?|unity|godot|unreal|phaser|roblox|minecraft|obby|playtest\w*|boss fights?|npcs?|tower defen[cs]e|game ?jam)\b/,
   edit: /\b(renam(e|ing)|codemod|merge conflicts?|legacy|callers?|call sites?|(every|all) (the )?(places?|files?|usages?|references?|imports?)|across (the |my |our )?(repo|files|codebase|project)|(large|huge|long) file|notebooks?|ipynb|generated (code|files?)|config files?|revert|undo|(small|smallest|minimal) (diff|change|edit)|only change|without (touching|changing))\b/,
   write: /\b(essays?|(short |bedtime )?stor(y|ies)(?! points)|novels?|chapters?|poems?|poetry|haiku|cover letters?|resumes?|cv|speech|toast|eulogy|memoir|dialogue|screenplay|newsletters?|proofread\w*|sounds? (like|too) (ai|me|a robot|robotic|chatgpt)|(in|match|learn|copy) my (own )?(voice|style|tone)|writing style|writer'?s block|ghost ?writ\w+|grant (application|proposal)|plain (english|language)|(write|draft|rewrite|reword|polish|shorten|reply|respond|translate)\b.{0,50}\b(emails?|letters?|messages?|reports?|memos?|summar(y|ies)|bio|paragraphs?|articles?|announcements?|texts?|post))\b/,
@@ -40,7 +41,7 @@ const EVERYDAY = new Set(["money", "media", "life", "work", "write"]);
 /** Words for a piece of an app: "add a coupon field to checkout" is code, not shopping. */
 const APP_CODE = /\b(fields?|components?|modules?|imports?|functions?|endpoints?|apis?|class|app|carts?|checkout|docs|tests?|tables?|buttons?)\b/;
 /** Packs whose subject is itself code. */
-const ABOUT_CODE = new Set(["edit", "game"]);
+const ABOUT_CODE = new Set(["edit", "game", "git"]);
 
 const prefixOf = (skill: Pick<Skill, "id">) => skill.id.slice(0, skill.id.indexOf("."));
 const plain = (request: string) => request.toLowerCase().replace(/\s+/g, " ");
@@ -64,6 +65,37 @@ const STARTERS: [RegExp, string[]][] = [
   [/\b(make|build|create|code|design|develop|write)\b.{0,50}\b(games?|platformer|obby|roguelike|tower defen[cs]e)\b(?! (?:site|website|page|landing|store|review|engine))/, ["game.first-version-scope", "game.core-loop"]],
   [/\b(unity|godot|unreal|phaser|platformer|roblox)\b.{0,60}\bjump\w*\b/, ["game.jump-feel"]],
   [/\b(dinner|lunch|meals?|cook|recipes?)\b.{0,60}\b(fridge|pantry|leftovers|what i have)\b/, ["life.cook-from-fridge"]],
+  [/\b(find|get|need|want|recommend|suggest|looking for|best)\b.{0,40}\b(under|below|less than|for under|max) [$£€]?\d+\b(?!.{0,4}(?: ?(?:ms|seconds?|minutes?|mins?|words?|characters?|kb|mb|calories|kcal|followers|users)))/, ["shop.need-to-spec"]],
+  [/\b(cheapest|lowest|best) price (on|for)\b/, ["shop.landed-cost"]],
+  [/\b(refund|money back)\b.{0,60}\b(never|not|didn'?t|hasn'?t) (arrived?|come|came|turned up|shown up|delivered)\b/, ["shop.not-received"]],
+  [/\b(lm studio|ollama|llama\.cpp|vllm)\b.{0,12}\b(vs|or|versus)\b.{0,12}\b(lm studio|ollama|llama\.cpp|vllm)\b/, ["localai.pick-runner"]],
+  [/\b(claude|codex|cursor|agent|editor)\b.{0,30}\b(to|with|on)\b.{0,10}\b(ollama|lm studio|local (model|llm)s?)\b/, ["localai.coding-agent"]],
+  [/\b(ollama|lm studio|vllm|local (model|llm))\b.{0,40}\b(out of (memory|vram)|oom)\b/, ["localai.out-of-memory"]],
+  [/\bstak(e|ing)\b.{0,30}\b(sol|solana|eth|ethereum|crypto|coins?|tokens?)\b/, ["crypto.staking-terms"]],
+  [/\b(generate|make|create|draw)\b.{0,12}\b(image|picture|illustration) of\b/, ["img.prompt-from-idea"]],
+  [/\b(duplicate|missing|same)\b.{0,20}\b(title tags?|page titles?|meta (titles?|descriptions?))\b/, ["rank.heading-templates"]],
+  [/\bcompare\b.{0,40}\bwhich (one )?(to|should i) (buy|get)\b|\bwhich (one )?should i buy\b/, ["shop.decision-matrix"]],
+  [/\b(groceries|grocery shop|weekly shop)\b.{0,40}\b(under|budget|week)\b/, ["shop.meal-plan-budget"]],
+  [/\bprice of (this|that|the|a)\b.{0,40}\b(drops?|falls?|goes down)\b/, ["shop.wishlist-tracker"]],
+  [/\b(first (day|week|month)|onboard(ing)?)\b.{0,20}\b(new (employee|hire|starter|staff))\b|\bonboard(ing)? a new (employee|hire|starter)\b/, ["biz.onboard-new-hire"]],
+  [/\bblog (topics|calendar|plan|schedule)\b|\bcontent (plan|calendar) for (my|our|the) blog\b/, ["blog.content-calendar"]],
+  [/\bpoint\b.{0,20}\bdomain\b|\bdomain\b.{0,40}\bwithout (breaking|losing) (my |our |the )?e-?mail\b/, ["site.dns-keep-email"]],
+  [/\bstop.?loss(es)?\b/, ["crypto.stop-and-target"]],
+  [/\btranscrib\w+\b.{0,40}\b(locally|offline|on my (own )?(machine|laptop|computer|pc|mac)|whisper)\b/, ["localai.speech-to-text"]],
+  [/\b(claude|codex|cursor|agent)\b.{0,20}\b(ignor\w+|forgets?|skips?|breaks?|won'?t follow)\b.{0,20}\b(rules?|claude\.md|agents\.md|instructions)\b/, ["rules.prune"]],
+  [/\b(find|get|any|got)\b.{0,16}\b(coupons?|promo codes?|discount codes?)\b/, ["shop.coupon-check"]],
+  [/\breturn(ing)? (this|these|my|the|a)\b.{0,30}\b(refund|money back|store|shop)\b/, ["shop.return-request"]],
+  [/\b(cut|lower|reduce|trim)\b.{0,12}\bbusiness (expenses|costs|spending)\b/, ["biz.expense-review-quarterly"]],
+  [/\b(business|shop|store|restaurant|salon|cafe|clinic)\b.{0,20}\bgoogle (maps|business|profile)\b/, ["rank.local-profile"]],
+  [/\b(plumber|electrician|builder|roofer|painter|carpenter|handyman)\b.{0,30}\b(website|site)\b|\b(website|site) for\b.{0,20}\b(plumber|electrician|builder|roofer|painter|carpenter|handyman|plumbing|roofing)\b/, ["vertical.tradesperson"]],
+  [/\b(chatgpt|perplexity|gemini|ai (assistants?|chatbots?|answers?))\b.{0,20}\b(says?|describes?|mentions?|recommends?|thinks?)\b.{0,20}\b(my|our|us)\b/, ["aeo.tactic-check"]],
+  [/\bcrypto\b.{0,20}\btax(es)?\b/, ["crypto.tax-lot-records"]],
+  [/\b(cited|mentioned|quoted)\b.{0,20}\b(ai (overviews?|answers?|search)|chatgpt|perplexity)\b/, ["aeo.tactic-check"]],
+  [/\b(google|search|organic|seo) traffic\b.{0,30}\b(drop(ped|s)?|fell|down|lost|tanked)\b/, ["rank.traffic-drop"]],
+  [/\b(write|draft|make|send)\b.{0,12}\b(quote|estimate) for\b/, ["biz.quote-from-enquiry"]],
+  [/\b(excel|sheets?|spreadsheet)\b.{0,20}\bformula\b|\bformula\b.{0,30}\b(excel|sheets?|spreadsheet)\b/, ["work.formula-from-words"]],
+  [/\b(site|website)\b.{0,30}\bwedding\b.{0,20}\bbusiness\b/, ["vertical.wedding-vendor"]],
+  [/\b(site|website|homepage)\b.{0,30}\bphotograph(y|er)\b/, ["vertical.photographer"]],
 ];
 
 export function domainStarters(request: string): string[] {

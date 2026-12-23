@@ -61,6 +61,7 @@ import { asksOfRun, openAsks, openView, readAsks, recordAsks, settleAsks, startV
 import { PROOF_HOW, proofProblem } from "./proof";
 import { fitsFor, namesCampaignCode } from "./guide";
 import type { SkillStats } from "./skills";
+import { SKILL_FITS, skillFit, withoutLimits } from "./skill-fit";
 import { domainFits, domainLeads, domainStarters } from "./skill-domains";
 import { getAnySkill, listUserSkills, recordUserSkillOutcome, saveSkill, searchAllSkills, type AnySkill, type RankedAnySkill } from "./user-skills";
 
@@ -991,7 +992,13 @@ function pickSkills(request: string, context: string | undefined, kind: string, 
       )
     : [];
   const isPattern = (skill: AnySkill) => skill.id.startsWith("page.");
-  const strong = matched.filter((entry) => entry.score >= STRONG_MATCH && !isPattern(entry.skill)).map((entry) => entry.skill);
+  // A high score can still be two shared words. Tact's own guesses also have to be about what the request is about.
+  const about = withoutLimits(request);
+  const rated = matched
+    .filter((entry) => !isPattern(entry.skill))
+    .map((entry) => ({ skill: entry.skill, fit: skillFit(about, entry.skill, { best: entry.skill.id === everything[0]?.skill.id, general: kind === "general" }) }))
+    .sort((a, b) => b.fit - a.fit);
+  const strong = rated.filter((entry) => entry.fit >= SKILL_FITS).map((entry) => entry.skill);
   const weak = matched.filter((entry) => entry.score < STRONG_MATCH && !isPattern(entry.skill)).map((entry) => entry.skill);
   // "A waitlist page for my AI app" is a waitlist page: the page type named first leads.
   const patterns = matched
@@ -1037,7 +1044,7 @@ function pickSkills(request: string, context: string | undefined, kind: string, 
     });
   const picked = unique(ordered);
   // A weak match is a shared noun, not a skill for the job: it only fills a list that would otherwise be short.
-  return picked.length >= SKILLS_IN_FULL || lead ? picked : [...picked, ...unique(weak).slice(0, SKILLS_IN_FULL - picked.length)];
+  return picked.length >= SKILLS_IN_FULL || lead || kind === "general" ? picked : [...picked, ...unique(weak).slice(0, SKILLS_IN_FULL - picked.length)];
 }
 
 /** Steps in every plan that are about finding things out, not about the page. */
@@ -1070,6 +1077,9 @@ interface RunSkill {
   steps: string[];
   check: string;
 }
+
+/** Skills from public libraries are full of long dashes, and a reply has none. */
+const noDashes = (text: string) => text.replace(/(\d)\s*[–—]\s*(?=\d)/g, "$1 to ").replace(/\s*[–—]\s*/g, ", ");
 
 /** Skills sent in full. The rest go as titles: get_skill loads one when it is needed. */
 const SKILLS_SENT_IN_FULL = 1;
@@ -1666,9 +1676,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     id: skill.id,
     title: skill.title,
     source: skill.source,
-    when: skill.when,
-    steps: skill.steps,
-    check: skill.check,
+    when: noDashes(skill.when),
+    steps: skill.steps.map(noDashes),
+    check: noDashes(skill.check),
   }));
   // Improving a product with no page in sight is code work: route it like a feature, not a page.
   const route = routeForGoal(inventory, input.client, topic, skillKind, now, scope);

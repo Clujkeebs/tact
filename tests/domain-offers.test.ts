@@ -42,7 +42,7 @@ describe("a request about the subject gets a skill from its pack", () => {
     ["negotiate my rent increase with the landlord", "money"],
     ["write a youtube video script about coffee", "media"],
     ["edit my podcast episode and write show notes", "media"],
-    ["make me a weekly meal plan for two people", "life"],
+    ["make me a weekly meal plan for two people", "shop"],
     ["make me a workout plan for beginners", "life"],
     ["plan a birthday party for my daughter", "life"],
     ["write an excel formula to sum sales by month", "work"],

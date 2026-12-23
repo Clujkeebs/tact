@@ -28,6 +28,7 @@ Your agents now share one marketing plan, can check their own work against your 
 
 ### Fixed
 
+- start sends a skill or a saved number only when it is about your request. On 320 requests we had not tuned for, skills that did not belong fell from 409 to 105. It also stays quiet more often: 91 of those requests got a useful skill, down from 115, and find_skills still searches the whole library.
 - start keeps the limits you state, whole. "No emojis", "max 200 words", "ask me first" and "without changing the tests" now reach your agent as limits; before, many were dropped or cut short.
 - A list of things you rule out stays one limit: "No pricing, billing or offer changes without my yes" no longer reaches your agent as "No pricing". The same goes for "don't touch the header, footer or nav" and "ask me before you deploy, delete or spend".
 - A correction changes the word, not the sentence: "make the button green, no wait, blue" is now "make the button blue". A number you state, such as "from 4s to 1s", is the number the work is measured by, and Black Friday is no longer read as this Friday.

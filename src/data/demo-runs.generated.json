@@ -131,8 +131,8 @@
       "use": {
         "skills": [
           {
-            "id": "copy.pricing-copy",
-            "title": "Make pricing easy to choose",
+            "id": "landing.pricing-page",
+            "title": "Design a pricing page with plans people can choose between",
             "source": "tact"
           }
         ],
@@ -338,8 +338,8 @@
       "use": {
         "skills": [
           {
-            "id": "deploy.preview",
-            "title": "Review on a preview deploy",
+            "id": "x.ruvnet.deploy",
+            "title": "Deploy",
             "source": "tact"
           }
         ],
@@ -893,8 +893,8 @@
         "use": {
           "skills": [
             {
-              "id": "deploy.preview",
-              "title": "Review on a preview deploy",
+              "id": "x.ruvnet.deploy",
+              "title": "Deploy",
               "source": "tact"
             }
           ],
@@ -980,8 +980,8 @@
         "use": {
           "skills": [
             {
-              "id": "deploy.preview",
-              "title": "Review on a preview deploy",
+              "id": "x.ruvnet.deploy",
+              "title": "Deploy",
               "source": "tact"
             }
           ],
@@ -1074,8 +1074,8 @@
         "use": {
           "skills": [
             {
-              "id": "marketing.community-post",
-              "title": "Post in a community without getting removed",
+              "id": "marketing.channel-access",
+              "title": "Get access to every marketing channel in one ask",
               "source": "tact"
             }
           ],
@@ -1156,8 +1156,8 @@
         "use": {
           "skills": [
             {
-              "id": "marketing.community-post",
-              "title": "Post in a community without getting removed",
+              "id": "marketing.channel-access",
+              "title": "Get access to every marketing channel in one ask",
               "source": "tact"
             }
           ],

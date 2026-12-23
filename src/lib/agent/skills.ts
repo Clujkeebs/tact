@@ -775,3 +775,13 @@ export function explainMatch(query: string, skillId: string): MatchExplanation {
   const score = match.points === 0 ? 0 : squeezeLoneMatch(relevance(skill, entry, request, match), request, match);
   return { score, matched: match.matched, phrase: match.phrase, terms };
 }
+
+/** How many library skills say a word in the title or the trigger. */
+export function saidBy(): Map<string, number> {
+  const said = new Map<string, number>();
+  for (const skill of SKILLS) {
+    const entry = indexOf(skill);
+    for (const word of new Set([...entry.title, ...entry.when])) said.set(word, (said.get(word) ?? 0) + 1);
+  }
+  return said;
+}
