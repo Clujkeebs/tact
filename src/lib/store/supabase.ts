@@ -779,6 +779,28 @@ export class SupabaseStore implements Store {
     if (error) fail("cacheSet", error);
   }
 
+  async cacheAdd(input: { key: string; tool: string; output: unknown; ttlSeconds: number }): Promise<boolean> {
+    const now = Date.now();
+    const expired = await this.db.from("cache").delete().eq("key", input.key).lte("expires_at", new Date(now).toISOString());
+    if (expired.error) fail("cacheAdd", expired.error);
+    const { error } = await this.db.from("cache").insert({
+      key: input.key,
+      tool: input.tool,
+      output: input.output,
+      created_at: new Date(now).toISOString(),
+      expires_at: new Date(now + input.ttlSeconds * 1000).toISOString(),
+    });
+    // The key is the primary key: a duplicate means someone else has it.
+    if (error?.code === "23505") return false;
+    if (error) fail("cacheAdd", error);
+    return true;
+  }
+
+  async cacheDelete(key: string): Promise<void> {
+    const { error } = await this.db.from("cache").delete().eq("key", key);
+    if (error) fail("cacheDelete", error);
+  }
+
   async purgeExpiredCache(now: Date = new Date()): Promise<number> {
     const { data, error } = await this.db
       .from("cache")

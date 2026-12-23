@@ -10,7 +10,9 @@
  * REFERRAL_BONUS extra calls every month, up to MAX_REWARDED referrals.
  */
 import { createHmac } from "node:crypto";
-import { keyPepper } from "./env";
+import { cookies } from "next/headers";
+import { withAccountLock } from "./agent/lock";
+import { appUrl, keyPepper } from "./env";
 import type { Store } from "./store/types";
 
 export const REFERRAL_COOKIE = "tact_ref";
@@ -54,10 +56,26 @@ export function readReferralCookie(cookieHeader: string | null | undefined): str
   return isReferralCode(value) ? value : null;
 }
 
+/** Whether an account was already used in this browser while the invite offer was open. */
+export const referralUsed = (cookieHeader: string | null | undefined): boolean =>
+  new RegExp(`(?:^|;\\s*)${REFERRAL_COOKIE}=used(?:;|$)`).test(cookieHeader ?? "");
+
+export const referralCookieOptions = () => ({ maxAge: REFERRAL_COOKIE_MAX_AGE, httpOnly: true, sameSite: "lax" as const, secure: appUrl().startsWith("https://"), path: "/" });
+
+/** Put a mark where the code would be. It says that an account was used here, not which. */
+export async function markReferralUsed(): Promise<void> {
+  (await cookies()).set(REFERRAL_COOKIE, "used", referralCookieOptions());
+}
+
+/** The account behind a code, or null. */
+export async function referralOwner(store: Store, code: string): Promise<string | null> {
+  return isReferralCode(code) ? (((await store.cacheGet(codeKey(code)))?.output as { user_id?: string } | null | undefined)?.user_id ?? null) : null;
+}
+
 /** Record who referred a brand-new account. Self-referral and unknown codes are ignored. */
 export async function recordReferral(store: Store, newUserId: string, code: string | null): Promise<string | null> {
   if (!isReferralCode(code)) return null;
-  const owner = ((await store.cacheGet(codeKey(code)))?.output as { user_id?: string } | undefined)?.user_id;
+  const owner = await referralOwner(store, code);
   if (!owner || owner === newUserId) return null;
   if ((await store.cacheGet(byKey(newUserId)))?.output) return null;
   await store.cacheSet({ key: byKey(newUserId), tool: "referral", output: { referrer: owner, active: false }, ttlSeconds: KEEP });
@@ -78,10 +96,13 @@ export async function activateIfDue(store: Store, userId: string, used: number):
   const record = (await store.cacheGet(byKey(userId)))?.output as ByRecord | undefined;
   if (!record || record.active) return;
   await store.cacheSet({ key: byKey(userId), tool: "referral", output: { ...record, active: true }, ttlSeconds: KEEP });
-  const list = ((await store.cacheGet(activeKey(record.referrer)))?.output as { ids?: string[] } | undefined)?.ids ?? [];
-  if (!list.includes(userId)) {
-    await store.cacheSet({ key: activeKey(record.referrer), tool: "referral", output: { ids: [...list, userId] }, ttlSeconds: KEEP });
-  }
+  // Two friends can become active at the same moment: queued, so neither is lost from the list.
+  await withAccountLock(`referral:${record.referrer}`, async () => {
+    const list = ((await store.cacheGet(activeKey(record.referrer)))?.output as { ids?: string[] } | undefined)?.ids ?? [];
+    if (!list.includes(userId)) {
+      await store.cacheSet({ key: activeKey(record.referrer), tool: "referral", output: { ids: [...list, userId] }, ttlSeconds: KEEP });
+    }
+  });
 }
 
 export interface ReferralStanding {

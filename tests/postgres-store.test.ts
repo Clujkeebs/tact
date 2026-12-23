@@ -151,6 +151,17 @@ describe("PostgresStore", () => {
     expect(days.at(-1)).toMatchObject({ calls: 2, billable: 1 });
   });
 
+  it("adds a cache key for one caller only, until it expires or is deleted", async () => {
+    const add = (output: unknown, ttlSeconds = 60) => store.cacheAdd({ key: "once", tool: "growth", output, ttlSeconds });
+    expect((await Promise.all([add(1), add(2), add(3)])).filter(Boolean)).toHaveLength(1);
+    await store.cacheDelete("once");
+    expect(await store.cacheGet("once")).toBeNull();
+    expect(await add("old", -1)).toBe(true);
+    expect(await add("new")).toBe(true);
+    expect((await store.cacheGet("once"))?.output).toBe("new");
+    await store.cacheDelete("once");
+  });
+
   it("caches JSON (arrays included), counts hits and expires entries", async () => {
     await store.cacheSet({ key: "k1", tool: "pick_fonts", output: [{ a: 1 }], ttlSeconds: 60 });
     expect(await store.cacheGet("k1")).toMatchObject({ output: [{ a: 1 }], hits: 1 });

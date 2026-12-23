@@ -1,5 +1,6 @@
 import { broker } from "@/lib/portable/broker";
 import { appUrl } from "@/lib/env";
+import { clearGrowth } from "@/lib/growth/account";
 import { clearReferrals } from "@/lib/referrals";
 import { clearAccountFromCommons } from "@/lib/agent/commons";
 import { clearCheckpoints } from "@/lib/agent/context";
@@ -185,6 +186,11 @@ export async function POST(request: Request) {
         await clearReferrals(store, user.id);
       } catch (error) {
         logSuppressed("Referral cleanup", error);
+      }
+      try {
+        await clearGrowth(store, user.id);
+      } catch (error) {
+        logSuppressed("Invite cleanup", error);
       }
     });
     try {

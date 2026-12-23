@@ -1,5 +1,7 @@
 import type Stripe from "stripe";
+import { loadAccount } from "../account";
 import { ApiError } from "../errors";
+import { growthState } from "../growth/offer";
 import { isPlan } from "../plans";
 import type { Plan, SubscriptionRecord, SubscriptionStatus } from "../types";
 import type { Store } from "../store/types";
@@ -179,10 +181,21 @@ export async function handleStripeEvent(
   try {
     const outcome = await dispatchStripeEvent(event, store, now);
     await store.completeStripeEvent(event.id);
+    if (outcome.userId && growthState() !== "off") await alignFreeTime(store, outcome.userId);
     return outcome;
   } catch (error) {
     await store.releaseStripeEvent(event.id).catch((error) => logSuppressed("Stripe event claim release", error));
     throw error;
+  }
+}
+
+/** Free time stops when a paid plan starts and goes on when it ends. Deciding the plan does both, so do it now and not at the next visit. */
+async function alignFreeTime(store: Store, userId: string): Promise<void> {
+  try {
+    const user = await store.getUserById(userId);
+    if (user && !user.deleted_at) await loadAccount(store, user);
+  } catch (error) {
+    logSuppressed("Free time after a billing change", error);
   }
 }
 

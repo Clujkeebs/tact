@@ -5,6 +5,7 @@ import { broker } from "../portable/broker";
 import { previewMigration } from "../agent/migration-preview";
 import { CreativeLookup, creativeReferences } from "../agent/optional-recommendations";
 import { CanonicalUrl } from "../tools/discovery";
+import { INVITES_STOPPED, stoppedInvites } from "../growth/finish";
 import { ImportContextInput, importContext } from "../agent/import-context";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
@@ -615,6 +616,8 @@ function registerRunTools(tools: ToolHost, context: McpContext) {
     wrap("start", async (args: StartInput & { resume_iteration?: z.infer<typeof ResumeIteration>; solana?: Parameters<typeof explainSolana>[0] }) => {
       // The request as it arrived: a client hook sends the same words to tie its session to the run this opens.
       const said = args.request;
+      // "No invite notes" on its own is a setting, not a task: no run is opened and no call is used.
+      if (said.length <= 80 && args.origin !== "uncertain" && (await stoppedInvites(context.store, context.userId, said))) return { status: "saved", next: INVITES_STOPPED };
       const reply = await begin(args);
       const opened = reply as { run_id?: unknown; ask_first?: unknown };
       if (typeof opened.run_id === "string") {
@@ -1173,6 +1176,7 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
     { ...workspaceToolMeta("remember"), inputSchema: RememberInput.shape, annotations: writes },
     wrap("remember", async (args: RememberInput) => {
       limitedPerHour(context, "memories", 120);
+      if (await stoppedInvites(context.store, context.userId, args.text)) return { saved: true, next: INVITES_STOPPED };
       // An agent often saves several memories in one turn: queued per account, none of them overwrites another.
       return withAccountLock(context.userId, async () => {
         if (args.source_run) {

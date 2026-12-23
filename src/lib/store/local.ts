@@ -796,6 +796,29 @@ export class LocalStore implements Store {
     });
   }
 
+  async cacheAdd(input: { key: string; tool: string; output: unknown; ttlSeconds: number }): Promise<boolean> {
+    return this.mutate(() => {
+      const now = Date.now();
+      if (this.db.cache.some((c) => c.key === input.key && Date.parse(c.expires_at) > now)) return false;
+      this.db.cache = this.db.cache.filter((c) => c.key !== input.key);
+      this.db.cache.push({
+        key: input.key,
+        tool: input.tool,
+        output: input.output,
+        created_at: new Date(now).toISOString(),
+        expires_at: new Date(now + input.ttlSeconds * 1000).toISOString(),
+        hits: 0,
+      });
+      return true;
+    });
+  }
+
+  async cacheDelete(key: string): Promise<void> {
+    await this.mutate(() => {
+      this.db.cache = this.db.cache.filter((c) => c.key !== key);
+    });
+  }
+
   async purgeExpiredCache(now: Date = new Date()): Promise<number> {
     return this.mutate(() => {
       const before = this.db.cache.length;

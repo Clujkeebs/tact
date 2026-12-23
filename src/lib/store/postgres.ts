@@ -802,6 +802,26 @@ export class PostgresStore implements Store {
     );
   }
 
+  async cacheAdd(input: { key: string; tool: string; output: unknown; ttlSeconds: number }): Promise<boolean> {
+    const row = await this.one(
+      `insert into cache (key, tool, output, created_at, expires_at)
+       values ($1, $2, $3::jsonb, now(), now() + make_interval(secs => $4))
+       on conflict (key) do update set
+         tool = excluded.tool,
+         output = excluded.output,
+         created_at = excluded.created_at,
+         expires_at = excluded.expires_at
+         where cache.expires_at <= now()
+       returning key`,
+      [input.key, input.tool, JSON.stringify(input.output), input.ttlSeconds],
+    );
+    return row !== null;
+  }
+
+  async cacheDelete(key: string): Promise<void> {
+    await this.sql.query("delete from cache where key = $1", [key]);
+  }
+
   async purgeExpiredCache(now: Date = new Date()): Promise<number> {
     const rows = await this.all("delete from cache where expires_at < $1 returning key", [
       now.toISOString(),

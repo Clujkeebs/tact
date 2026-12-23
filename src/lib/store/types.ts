@@ -96,6 +96,9 @@ export interface Store {
 
   cacheGet(key: string): Promise<{ output: unknown; hits: number; created_at: string } | null>;
   cacheSet(input: { key: string; tool: string; output: unknown; ttlSeconds: number }): Promise<void>;
+  /** Write only if the key is free or expired, and report whether this call wrote it. Two callers cannot both win. */
+  cacheAdd(input: { key: string; tool: string; output: unknown; ttlSeconds: number }): Promise<boolean>;
+  cacheDelete(key: string): Promise<void>;
   purgeExpiredCache(now?: Date): Promise<number>;
 
   /**

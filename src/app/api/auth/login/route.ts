@@ -1,5 +1,7 @@
 import { readAcquisitionCookie } from "@/lib/acquisition";
-import { readReferralCookie, recordReferral } from "@/lib/referrals";
+import { noteSignup } from "@/lib/growth/account";
+import { growthOpen } from "@/lib/growth/offer";
+import { markReferralUsed, readReferralCookie, recordReferral } from "@/lib/referrals";
 import { channelOf, recordChannelSignup } from "@/lib/channels";
 import { clientIp, errorResponse, isSameOrigin, json, readJsonObject } from "@/lib/api/http";
 import { parseConsentCookie } from "@/lib/analytics";
@@ -40,15 +42,24 @@ async function finishSignIn(store: Store, request: Request, email: string, id?: 
 
 async function startSession(store: Store, request: Request, user: UserRecord, created: boolean) {
   await setSessionCookie(user.id);
+  // This browser has an account now, so a second one made here is not a friend of the first.
+  if (growthOpen()) await markReferralUsed();
   // First touch only, and best effort: an attribution write must never fail a
   // sign-in. It is intentionally not gated on analytics consent — no identifier
   // is stored, only the campaign labels already in the URL (see /privacy).
   if (created) {
     let referred = false;
+    let referrer: string | null = null;
     try {
-      referred = Boolean(await recordReferral(store, user.id, readReferralCookie(request.headers.get("cookie"))));
+      referrer = await recordReferral(store, user.id, readReferralCookie(request.headers.get("cookie")));
+      referred = Boolean(referrer);
     } catch (error) {
       console.warn("[tact] referral write failed", error);
+    }
+    try {
+      await noteSignup(store, { user, referrer, ip: clientIp(request) });
+    } catch (error) {
+      console.warn("[tact] invite not recorded", error);
     }
     const acquisition = readAcquisitionCookie(request.headers.get("cookie"));
     try {

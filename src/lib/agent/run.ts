@@ -49,6 +49,7 @@ import { DRIVE, FRESH, gatherFor, goalSkillsFor, guardsFor, type Gather } from "
 import { siteContext } from "./site-brief";
 import { LOOP_ROUTINE, answerPrompt, intake, namedProject, namesSubject, normalizeContinuation, isLastingPreference, saysCarryOn, shortReplyOf, opportunitiesFor, type Contract, type Opportunity } from "./intake";
 import { GATE_MIN_GRADE, MISSION_JOBS_MAX, CODE_KINDS, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, metricLine, missionPlan, missionView, needsReview, reviewOption, nextStep, startMission, type MissionKind } from "./mission";
+import { inviteAfterFinish, stoppedInvites } from "../growth/finish";
 import { markJourney } from "./journey";
 import { activeMissions, closeMissionOfRun, dropMission, missionCommand, pickMission, rebindMission, trackMission, type MissionCommand } from "./slash";
 import { SPOKEN_MAX_CHARS, dictatedPrompt, leftOutOfPrompt, repairSpeech, spokenPrompt } from "./dictation";
@@ -2269,6 +2270,7 @@ function finishNext(outcome: RunOutcome, verified: boolean, unchecked: boolean):
 export async function finishRun(store: Store, userId: string, plan: Plan, rawInput: FinishInput, options: { appUrl: string; now?: Date; internal?: boolean }) {
   const input = FinishInput.parse(rawInput);
   const state = decodeRun(input.run);
+  for (const said of input.user_feedback ?? []) await safely(() => stoppedInvites(store, userId, said), false);
   // One finish at a time per account: reading the run log, marking the run finished and counting it happen as one step.
   return withAccountLock(userId, () => recordFinish(store, userId, plan, input, state, options));
 }
@@ -2642,6 +2644,16 @@ async function recordFinish(
   const follow = ledger ? await safely(() => followUp(store, userId, scope, now, { run: state.id }), undefined) : undefined;
   const remind = follow?.remind;
   const quiet = follow?.quiet ?? (() => false);
+  // Null unless the invite offer is on. The reply carries one line at its end: what the user owes goes before an invite.
+  const invite =
+    known && !artifact && !iteration && !snapshot
+      ? await inviteAfterFinish(
+          store,
+          userId,
+          { goal: known.goal, project: scope, outcome: input.outcome, verified, crowded: !!remind || !!checkpoint || !!readiness, lessons: known.lessons?.length ?? 0, problems: input.problems?.length ?? 0 },
+          { appUrl: options.appUrl, now },
+        )
+      : null;
   const stillOpen = ledger ? (await safely(() => openAsks(store, userId, scope), [])).filter((ask) => !quiet(ask)) : [];
   const ownOpen = stillOpen.filter((ask) => ask.run === state.id && ask.state === "open").length;
   // Done with nothing of it left open: its mission is over too, so a later "/mission" does not start the same job again.
@@ -2662,6 +2674,7 @@ async function recordFinish(
     recorded: true as const,
     ...(asksReply ? { asks: asksReply } : {}),
     ...(remind ? { remind } : {}),
+    ...(invite ? { invite } : {}),
     ...(readiness ? { readiness } : {}),
     ...(checkpoint ? { checkpoint_draft: checkpoint } : {}),
     ...(responseCheck ? { response_check: responseCheck } : {}),
@@ -2704,6 +2717,7 @@ async function recordFinish(
         ? `${plural(owed, "earlier ask")} from this user ${owed === 1 ? "is" : "are"} still open here (asks.still_open): that is work owed, so start on the next one now instead of listing it.`
         : "",
       remind ? `End your reply with this line, as it is: "${remind.say}"` : "",
+      invite ? `End your reply with this line, as it is: "${invite}"` : "",
       // A note no reminder can hold (a link with a long id looks like a key) is still said, in plain words.
       follow?.unkept ? `${plural(follow.unkept, "ask")} ${follow.unkept === 1 ? "waits" : "wait"} on the user (asks.waiting_on_user): tell them exactly what to do, one line each.` : "",
       skill_draft ? "This went well: call save_skill with skill_draft so it is reused." : "",
