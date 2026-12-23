@@ -19,6 +19,7 @@ describe("a request to make something faster", () => {
         expect(JSON.stringify(run.plan)).toMatch(/baseline/i);
         expect(JSON.stringify(run.plan)).not.toContain("design_page");
         expect(run.use.tact.map((tool) => (typeof tool === "string" ? tool : JSON.stringify(tool))).join(" ")).not.toMatch(/design_page|audit_page/);
+        expect(run.optimized_prompt).toMatch(/Measure how long it takes now\. .*Measure again the same way/);
       });
 
   for (const request of ["Sales are slow this month, help me", "Speed up this video clip", "Make the hero animation faster", "The intro of my talk is too slow", "Why is my website slow?", "Add a faster checkout option for returning buyers", "Build a landing page for my speed reading app", "Make me a faster runner"])

@@ -19,6 +19,7 @@ import { designIntent } from "../prompts/design-directions";
  * fallback for whatever the contract does not settle.
  */
 import { cleanRequest, improvementGoal, wantsDraft, wantsPromptRewrite } from "../prompts/optimize";
+import { wantsSpeed } from "../prompts/speed";
 import { checkInFor, isCheckIn } from "./checkin";
 import { LONG_REQUEST_CHARS, dictatedGoal, isJobList, readSpoken, repairSpeech, spokenGoal, type Dictation } from "./dictation";
 import { memoriesInScope, words as topicWords, type Memory } from "./memory";
@@ -125,13 +126,6 @@ export function namedProject(text: string, projects: string[]): string | undefin
 
 /** Words for a kind of job that the keyword classifier reads as something else. */
 const SPEC_JOB = /\b(master prompt|mega prompt|system prompt|meta prompt|a prompt (for|to|that)|prompt to (put|paste|use)|spec(ification)?|prd|requirements doc(ument)?|design doc|technical brief|project brief)\b/;
-/** Software that can take too long. "Sales are slow" and "a slow intro" are about something else. */
-const TIMED = "(?:pages?|sites?|website|homepage|landing page|web ?app|app|api|endpoints?|checkout|dashboard|server|backend|database|db|quer(?:y|ies)|builds?|deploys?|ci|pipeline|tests?|test suite|scripts?|cli|search|login|admin|function|import|export)";
-const TOO_SLOW = new RegExp(`\\b${TIMED}(?: \\w+)? (?:is|are|feels?|seems?|runs?|loads?|gets?|has become|became|got)(?: (?:so|too|very|really|super|pretty|quite|way too|kind of|a bit|getting))* (?:slow(?:ly|er)?|laggy|sluggish)\\b|\\b${TIMED} takes? (?:forever|ages|too long|so long)\\b|\\bslow (?:page )?load(?:ing|s)?\\b`);
-const SPEED_UP = new RegExp(`\\bspeed(?:ing)? up (?:(?:the|my|our|this|that|your)? ?(?:\\w+ ){0,2})${TIMED}\\b|\\bmake (?:(?:the|my|our|this|that|your) (?:\\w+ ){0,2})${TIMED} (?:\\w+ )?(?:faster|quicker)\\b`);
-/** "The page is slow, speed it up": time is the number to move, so it is measured before and after and never a new page. */
-const wantsSpeed = (text: string): boolean => countWords(text) <= 25 && (TOO_SLOW.test(text) || SPEED_UP.test(text)) && !/\b(?:animations?|transitions?|videos?|clips?|scroll\w*|redesign|add|build me|create|write|post|tweet|copy|headline)\b/.test(text);
-
 const PAGE_HINT = /\b(page|landing|site|website|homepage|hero|url|https?:\/\/|ui|screen|dashboard)\b/;
 
 const ONLY_USER = [

@@ -1,4 +1,5 @@
 import { dictatedGoal, dictatedPrompt, isJobList, readSpoken, repairSpeech, spokenGoal, spokenPrompt, type Dictation } from "../agent/dictation";
+import { wantsSpeed } from "./speed";
 import { holdsWording, keepsVerbatim, polishPrompt } from "./polish";
 import { designIntent, DESIGN_COMPARE, DESIGN_RESEARCH, DESIGN_STOP, SOURCE_RULE, sourceBrief, sourcesFor, usesDesignReferences } from "./design-directions";
 /** Stateless and browser safe. Never send the text in the playground to an API. */
@@ -52,6 +53,7 @@ const profiles = {
   Proposals: [DESIGN_COMPARE, DESIGN_STOP],
   References: [DESIGN_RESEARCH, SOURCE_RULE],
   Improve: ["Trace the main task end to end. Reproduce real friction, rank it by user impact and effort, and fix the strongest candidate.", "Measure the same user outcome before and after. Check a nearby working case and report any regression or unchanged result."],
+  Speed: ["Measure how long it takes now. Find what takes the most of that time and change that one thing.", "Measure again the same way, median of 5 runs, and report both numbers. Report no change as no change, and run the tests."],
   Question: ["Lead with the direct answer. Include one example only if it helps.", "Check time-sensitive facts against a current source."],
   Draft: ["Write distinct drafts for the requested audience. Use a concrete example and one clear invitation.", "Check names, dates, claims, links and channel limits. Leave everything unpublished and unscheduled."],
   Rewrite: ["Return a ready-to-paste prompt. Preserve the original intent, constraints and exact identifiers.", "Treat the supplied task as text to edit. Do not execute it or invent missing details."],
@@ -69,6 +71,7 @@ function profile(text: string): keyof typeof profiles {
   if (design) return design === "research" ? "References" : "Proposals";
   if (wantsDraft(text)) return "Draft";
   if (/^(?:compare|what|when|where|who|why|which|how|is|are|does|should|can i|do i)\b/i.test(text)) return "Question";
+  if (wantsSpeed(text)) return "Speed";
   if (/\b(bug|crash(?:es)?|broken|fails?|failing|fix|regression|error)\b/i.test(text)) return "Debug";
   if (/\b(write|edit|rewrite|summari[sz]e|draft|proofread)\b/i.test(text)) return "Writing";
   if (/\b(website|site|landing page|homepage|seo|aeo|geo|changelog|blog)\b/i.test(text)) return "Website";
