@@ -86,3 +86,10 @@ it("requires an admin session for every operation and rejects foreign origins", 
     session.mockRestore();
   }
 }, 30000);
+
+it("is named on the privacy page, with how long its notes stay", async () => {
+  const { readFileSync } = await import("node:fs");
+  const page = readFileSync("src/app/privacy/page.tsx", "utf8").replace(/\s+/g, " ");
+  expect(page).toMatch(/Our notes on contacts/);
+  expect(page).toMatch(/those notes stay until you ask us to delete them/);
+});

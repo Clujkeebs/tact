@@ -317,6 +317,12 @@ export default function PrivacyPage() {
                 store your email and the plan you chose, and email you once when checkout opens. If you write to us we
                 store your name, email, topic and message to reply. Neither is used for marketing lists.
               </li>
+              <li>
+                <strong className="text-ink">Our notes on contacts.</strong> For people who sign up, write to us or
+                whom we contact ourselves, we may keep a sales stage, a name or company, a follow-up task with its
+                date and a short note under the email address. Only Tact&apos;s operators see them. They never change your access
+                or your bill, and they send no email.
+              </li>
             </ul>
 
             <h2 id="agent-data">What the agent manager keeps</h2>
@@ -525,8 +531,8 @@ export default function PrivacyPage() {
               on their own, between one hour and 30 days depending on the tool. Checkpoints are kept for 30 days.
               Memories, the setup, the run log, saved skills, training data, marketing plans and your skill and offer counts are kept for one year from their
               last write, long documents for 24 hours, the shared weekly counts for 14 weeks, open asks and what waits on you for 180 days, missions for 30 days, session links for 7 and account milestones for 400. If an account is deleted, all of those are removed, along with its keys, subscription
-              record, usage rows, saved prompts, Studio projects, connected apps, campaign attribution and any waitlist or contact
-              entries under its email. Analytics events are retained without the account link
+              record, usage rows, saved prompts, Studio projects, connected apps, campaign attribution, any waitlist or contact
+              entries under its email and our notes on that contact. Without an account, those notes stay until you ask us to delete them. Analytics events are retained without the account link
               (the schema sets the user id to null), so aggregate funnel counts stay correct; they contain no email,
               key or tool input.
               Billing records may be retained where a legal or accounting obligation requires it.
