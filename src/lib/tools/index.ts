@@ -89,7 +89,8 @@ export const TOOL_NAMES = [
 
 export type ToolName = (typeof TOOL_NAMES)[number];
 
-export const TOOL_VERSION = "2026-12-22";
+/** Part of every stored-reply key. Change it whenever a tool answers the same input differently, or people keep the old answer. */
+export const TOOL_VERSION = "2026-12-23";
 
 export interface ToolContext {
   appUrl: string;
