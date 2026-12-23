@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { intake } from "@/lib/agent/intake";
+import { intake, withRuledOut } from "@/lib/agent/intake";
 
 const limits = (request: string) =>
   intake(request, { memories: [], profile: null, project: "global", runs: [], skills: [], now: new Date("2026-12-23T00:00:00Z") } as unknown as Parameters<typeof intake>[1]).constraints;
@@ -19,6 +19,11 @@ describe("a part ruled out without the word don't", () => {
     ["Work out a cleaning rota. My study is a no-go zone.", "My study is a no-go zone"],
     ["make the cart drawer faster without touching the checkout, payments or tax code", "without touching the checkout, payments or tax code"],
     ["continue where you left off but skip the ios part", "Skip the ios part"],
+    ["bump all the npm packages but hold off on eslint, v9 breaks our config", "Hold off on eslint, v9 breaks our config"],
+    ["hold off on the migration, add the index first", "Hold off on the migration"],
+    ["Turn this report into a 10 slide deck. Leave the appendix out, nobody reads it", "Leave the appendix out, nobody reads it"],
+    ["Find me a used car under 8k near Leeds, anything but a diesel", "Anything but a diesel"],
+    ["swap every icon but the logo", "Except the logo"],
   ])("%s", (request, limit) => {
     expect(limits(request).map((line) => line.toLowerCase())).toContain(limit.toLowerCase());
   });
@@ -34,6 +39,16 @@ describe("a part ruled out without the word don't", () => {
     "fix the flaky test in checkout.spec.ts",
   ])("rules nothing out: %s", (request) => {
     expect(limits(request)).toEqual([]);
+  });
+  it("keeps a ban that follows a list the user called complete", () => {
+    expect(limits("go through chapters 1 to 5 and list every inconsistency but dont fix them")).toEqual(["Dont fix them"]);
+  });
+  it("adds what the agent says was ruled out, only in the user's own words", () => {
+    const request = "do me a shopping list for the bbq. drinks are covered, Tom's bringing them";
+    expect(withRuledOut([], ["drinks"], request)).toEqual(["Ruled out by the user: drinks"]);
+    expect(withRuledOut([], ["dessert", "  ", "delete the database"], request)).toEqual([]);
+    expect(withRuledOut(["No drinks"], ["drinks"], request)).toEqual(["No drinks"]);
+    expect(withRuledOut(["Ask before you deploy"], undefined, request)).toEqual(["Ask before you deploy"]);
   });
   it("never turns a job into a limit", () => {
     expect(limits("fix the login bug, tidy the nav and the billing code is off limits")).toEqual(["The billing code is off limits"]);

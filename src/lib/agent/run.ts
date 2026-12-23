@@ -49,7 +49,7 @@ import {
 } from "./memory";
 import { DRIVE, FRESH, gatherFor, goalSkillsFor, guardsFor, type Gather } from "./drive";
 import { siteContext } from "./site-brief";
-import { LOOP_ROUTINE, answerPrompt, intake, namedProject, namesSubject, normalizeContinuation, isLastingPreference, saysCarryOn, shortReplyOf, opportunitiesFor, type Contract, type Opportunity } from "./intake";
+import { LOOP_ROUTINE, answerPrompt, intake, namedProject, namesSubject, normalizeContinuation, isLastingPreference, saysCarryOn, shortReplyOf, opportunitiesFor, type Contract, type Opportunity, withRuledOut } from "./intake";
 import { GATE_MIN_GRADE, MISSION_JOBS_MAX, CODE_KINDS, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, metricLine, missionPlan, missionView, needsReview, reviewOption, nextStep, startMission, type MissionKind } from "./mission";
 import { inviteAfterFinish, stoppedInvites } from "../growth/finish";
 import { markJourney } from "./journey";
@@ -250,6 +250,8 @@ export const StartInput = z.object({
   request: z.string().overwrite(cleanText).min(3).max(2000).describe("The task or question, with secrets and private details omitted. Respect sharing limits."),
   origin: Origin,
   heard_words: HeardWords,
+  ruled_out: z.array(z.string().overwrite(cleanText).max(160)).max(12).optional()
+    .describe("Each thing the user wants left alone, left out, kept as is or not done, copied word for word from the request."),
   duration: z.enum(["task", "standing"]).optional().describe("Set task for temporary instructions. No standing memories from this request."),
   delivery: Intent.optional().describe("For a deliverable, specify audience, environment, entry and source roles. Correct prior decisions with corrects and a complete replacement."),
   optimize_prompt: z.boolean().optional().describe("Return a ready-to-use optimized_prompt. Automatic for actionable requests. Set false to omit."),
@@ -1579,6 +1581,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
     project: site?.scope ?? input.project, kind: site ? "build" : input.kind, memories,
     runs: site ? runs.filter(run => run.scope === site.scope) : runs, now,
   });
+  contract.constraints = withRuledOut(contract.constraints, input.ruled_out, `${input.request} ${asSaid}`);
   if (spoken.read.length > 0) {
     contract.assumptions.unshift(`Voice typing: read ${spoken.read.slice(0, 4).map(({ heard, meant }) => `"${heard}" as "${meant}"`).join(", ")}. If the word was meant as written, go by the user's message.`);
   }

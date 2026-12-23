@@ -410,7 +410,7 @@ function plainText(request: string): string {
 
 const partsOf = (plain: string) =>
   plain
-    .split(/(?<=[.!?])\s+|(?<!;);\s+|\s+(?:and also|also|and then|and|but|because|so)\s+|,\s+/)
+    .split(/(?<=[.!?])\s+|(?<!;);\s+|\s+(?:and also|also|and then|and|because|so)\s+|(?<!\b(?:any|every)(?:thing|where|one|body| \w+)|\b(?:all|nothing|none|no one))\s+but\s+|\s+but\s+(?!(?:a|an|the|my|our|for)\b)|,\s+/)
     .map((part) => part.replace(/^[,.;\s]+|[,.;\s]+$/g, ""))
     .filter(Boolean);
 
@@ -525,9 +525,23 @@ function withoutRepeats(sentences: string[], limits: string[]): string[] {
 
 const LIMITS_MAX = 8;
 /** Too many limits to list: a wish ("no emojis") goes before an order to stop or to ask. */
+/**
+ * What the calling agent says the user ruled out, added to what the rules above found. People word this in endless ways,
+ * and the agent has read the message. It can only add a limit, and only in words the user wrote.
+ */
+export function withRuledOut(limits: string[], said: readonly string[] | undefined, request: string): string[] {
+  const bare = (text: string) => ` ${text.toLowerCase().replace(/[‘’]/g, "'").replace(/[^\p{L}\p{N}']+/gu, " ").trim()} `;
+  const heard = bare(request);
+  const have = bare(limits.join(" | "));
+  const fresh = [...new Map((said ?? []).map((line) => [bare(line), line.trim().replace(/[.,;!]+$/, "")])).entries()]
+    .filter(([plain]) => plain.trim().length > 1 && heard.includes(plain) && !have.includes(plain))
+    .map(([, line]) => line);
+  return fresh.length ? capLimits([...fresh.map((line) => `Ruled out by the user: ${line}`), ...limits]) : limits;
+}
+
 function capLimits(lines: string[]): string[] {
   if (lines.length <= LIMITS_MAX) return lines;
-  const orders = lines.filter((line) => STOPS.test(line) || GATE.test(line.toLowerCase()));
+  const orders = lines.filter((line) => line.startsWith("Ruled out by the user:") || STOPS.test(line) || GATE.test(line.toLowerCase()));
   const kept = new Set([...orders, ...lines.filter((line) => !orders.includes(line))].slice(0, LIMITS_MAX));
   return lines.filter((line) => kept.has(line));
 }
@@ -633,7 +647,7 @@ const HANDS_OFF = [
   new RegExp(String.raw`(?<=^|[.!?;\n]\s*|,\s*(?:but |and )?|\b(?:but|and|while|since|because) )(${THINGS} (?:is|are|stays?|remains?) (?:strictly |completely |totally )?(?:off[- ]limits|out of bounds|out of scope|as (?:it )?is|untouched))(?=\s*(?:[.,;!?\n]|$|\b(?:so|and|but|while|for now|please)\b))`, "gi"),
   new RegExp(String.raw`(?<=^|[.!?;,\n]\s*|\b(?:but|and|please|just|also) )(leave ${THINGS} (?:alone|untouched|unchanged|as (?:it is|is|they are|they were)))(?=\s*(?:[.,;!?\n]|$|\b(?:and|but|while|for now|please|when)\b))`, "gi"),
   new RegExp(String.raw`(?<=^|[.!?;,\n]\s*|\b(?:but|and|please) )((?:keep (?:your |ur )?)?hands off ${THINGS}|(?:stay|steer|keep) (?:away from|out of|clear of) ${THINGS})(?=\s*(?:[.,;!?\n]|$|\b(?:while|for now|please|when)\b|and (?:${ACTS})\b))`, "gi"),
-  new RegExp(String.raw`(?<=^|[.!?;,\n]\s*|\b(?:but|and|please) )(nothing (?:on|about|in|to do with|related to|to) ${THINGS}(?: (?:without|until|unless) [^.,;!?\n]+)?)(?=\s*(?:[.,;!?\n]|$))`, "gi"),
+  new RegExp(String.raw`(?<=^|[.!?;,\n]\s*|\b(?:but|and|please) )(nothing (?:on|about|in|to do with|related to|to|with|involving|containing) ${THINGS}(?: (?:without|until|unless) [^.,;!?\n]+)?)(?=\s*(?:[.,;!?\n]|$|\b(?:because|since)\b))`, "gi"),
 ];
 function handsOff(text: string): string[] {
   // "Write a page on leaving kids home alone" and "there is nothing on the dashboard" rule nothing out.
@@ -653,7 +667,7 @@ const LET_BE = new RegExp([
   String.raw`\b(?:must|should|has to|have to|needs? to|ha(?:s|ve) got to|(?:is|are) to) (?:all )?(?:remain|stay|be left|be kept|be preserved|survive)\b(?! (?:visible|open|fixed|sticky|on top|logged|signed|connected|active|in sync)\b)`,
   String.raw`\b(?:is|are) not to be (?:touched|moved|changed|edited|used|removed|mentioned|included)\b`,
   String.raw`\b(?:is|are|both|all) (?:\w+ )?(?:off the table|not up for (?:discussion|grabs|debate)|a no[- ]go(?: \w+)?|no[- ]go|sacred|frozen,? (?:so|leave|do)|out of bounds|not part of this|staying(?: put| as| where)?|forbidden|not on offer|fine (?:the way|as)|perfect (?:the way|as))\b`,
-  String.raw`\bstays? (?:put|exactly|where (?:it|they)|the way)\b`,
+  String.raw`(?<!\bso (?:that )?(?:the |it )?(?:\w+ )?)\bstays? (?:put|exactly|where (?:it|they)|the way)\b`,
   String.raw`\b(?:leave|let) (?:it|them|that|those|this) (?:be|alone|out|as)\b|\bleave (?:that|this|the) (?:one|bit|part) (?:out|alone|be)\b|\bkeep (?:it|that|them|this|those) out of (?:it|this|there)\b`,
   String.raw`\b(?:steer clear|stay well (?:away|clear)|refrain from|resist the urge|(?:keep|get) your (?:hands|paws|fingers) off|hands[- ]off$)\b`,
   String.raw`\bavoid (?:any mention|mentioning|touching|changing|editing|using|the)\b`,
@@ -668,9 +682,17 @@ const LET_BE = new RegExp([
   String.raw`\b(?:i'd|i would) rather [^.]{2,60} (?:wasn't|weren't|didn't|not)\b|\b(?:but|also) refrains? from\b|\bthat refrains? from\b`,
   String.raw`\b(?:is|are) (?:final|locked|frozen|untouchable|hands off)(?=\s*(?:$|[,(]))|\bignore (?:it|them|that) completely\b|= hands off\b|\bthat one (?:lives|stays)\b`,
   String.raw`^(?:the|my|our) (?:\w+ ){1,4}stays?(?=$|,)|\b(?:is|are) (?:perfect|fine|good|done), (?:so )?(?:let|leave)\b`,
+  String.raw`\bhold off (?:on|with) (?!(?:that|this|it) (?:until|till)\b)\w`,
+  String.raw`\bleave (?:the|my|our|his|her|their|any|all|both) [\w'’ -]{2,50}? (?:out|off|blank|in place|(?:where|how|the way|as) (?:it|they|i|we)\b)|\bleave (?:it|them|that|those|these|this) (?:off|blank|in place|(?:where|how|the way) (?:it|they|i|we)\b)|\bleave (?:that|this|the) (?:bit|part|section|one) (?:as|how|the way)\b`,
+  String.raw`(?:^|\b(?:but|and|please|also)\s|,\s)avoid \w+ing\b`,
+  String.raw`\bexempt (?:the|my|our)\b|\bbut (?:the|my|our) [\w ]{2,30} stays? the same$|^[\p{L} ]{3,40} stay in \p{Lu}\w+$`,
+  String.raw`\bleave (?:the|my|our|all|any) [\w ]{2,40} in \p{L}+$`,
+  String.raw`\b(?:is|are)(?:n't|n’t| not) (?:a )?part of (?:this|it|the (?:job|task|change|work))\b|\b(?:is|are)(?:n't|n’t| not) (?:included|in scope), (?:just|only)\b`,
+  String.raw`\b(?:i'd|i’d|i would) rather you (?:stayed|left|kept|skipped|avoided)\b`,
+  String.raw`\bcan (?:stay|remain) (?:as|in|on|where|how|the way|put)\b|\bbut [^,.]{2,40} stays? in$`,
 ].join("|"), "iu");
 /** "Bump everything except react and react-dom": what is left out of an order. */
-const SPARED = /\b(?:(except(?: for)?|exception:|apart from|other than(?= (?:the|my|our|those)\b)|excluding|skipping|(?<=\b(?:everywhere|everything|all|files|pages|ones), )minus|anywhere but|bar(?= the\b)|but not|skip(?= (?:the|my|our|any|anything)\b)) (?!\/)((?:[^.;!?\n]|\.(?=\w)){2,120})|(leave [^.,;!?\n]{2,60} (?:alone|untouched|as is)\b))/i;
+const SPARED = /\b(?:(except(?: for)?|exception:|apart from|other than(?= (?:the|my|our|those)\b)|excluding|skipping|(?<=\b(?:everything|everyone|everywhere|anything|anyone|all|any|every) (?:\w+ )?)other than|anything but(?= (?:a|an|the|my|our)\b)|(?<=\b(?:everywhere|everything|all|files|pages|ones), )minus|(?<=\w\w,? )minus(?= (?:the|my|our)\b)|anywhere but|(?<=\b(?:any|every) \w+ |\b(?:everything|everywhere|everyone|anyone|all) )but(?= (?:a|an|the|my|our|for)\b)|bar(?= the\b)|but not|skip(?= (?:the|my|our|any|anything)\b)) (?!\/)((?:[^.;!?\n]|\.(?=\w)){2,120})|(leave [^.,;!?\n]{2,60} (?:alone|untouched|as is)\b))/i;
 /** "React, next and typescript, that one has to stay on 18": the list, not the remark after it. */
 function listOnly(said: string): string {
   const items = said.split(/, /);
@@ -681,7 +703,7 @@ function listOnly(said: string): string {
   }
   return items.slice(0, end).join(", ").replace(/ (?:since|because|as (?:we|they|it)|which|and (?:also\b|it\b)|and (?:then )?(?=(?:send|make|add|fix|tell|run|push|deploy)\b)).*$/i, "");
 }
-const ASKS_OR_TELLS = /\?$|\b(?:when|whenever|(?<!even )if|after|every time) (?:i|you|users?|someone|people|a|the)\b|\b(?:keeps?|kept|even though|bug|error|why|supposed to|said|says|told|asked|story|poem|about a|about the time|used to)\b/i;
+const ASKS_OR_TELLS = /\?$|\b(?:when|whenever|(?<!even )if|after|every time) (?:i|you|users?|someone|people|a|the)\b|\b(?:keeps?|kept|even though|bug|error|why|supposed to|said|says|told|asked|(?:write|tell|read|make up)\b.{0,30} (?:story|poem)|about a|about the time|used to)\b/i;
 function letBe(text: string): string[] {
   const out: string[] = [];
   for (const raw of text.split(/(?<=[.!?;])(?<!\b(?:Dr|Mr|Mrs|Ms|St|vs|etc|e\.g|i\.e)\.)\s+|\n+/)) {
@@ -690,7 +712,8 @@ function letBe(text: string): string[] {
     const spared = SPARED.exec(sentence);
     const lower = sentence.toLowerCase();
     // "Nobody except the owner can change the plan" says who may, and "accepts qi but not za" what happens.
-    if (spared && !/\b(?:nobody|no one|none|nothing|accepts?|works?|loads?|shows?|happens?|looks?|can see|sees|says|fails?|breaks?)\b/i.test(sentence.slice(0, spared.index)) && (ORDER.test(lower) || asksFor(lower) || /^(?:exception:|you can)/.test(lower))) out.push(spared[3] ?? `${spared[1].replace(/^but /i, "").replace(/:$/, "")} ${/^skip/i.test(spared[1]) ? spared[2].split(",")[0].replace(/ and (?=\w+ (?:to|the|it|my)\b).*$/, "") : listOnly(spared[2])}`);
+    const told = spared?.[1] === "but" && /\b(?:has|have|is|are|was|were|can|should|does|do)\b/i.test(spared[2]);
+    if (spared && !told && !/\b(?:nobody|no one|none|nothing|accepts?|works?|loads?|shows?|happens?|looks?|can see|sees|says|fails?|breaks?|rejects?|returns?|pick|choose|select)\b|^(?:every|any)(?:one|body)\b/i.test(sentence.slice(0, spared.index)) && (ORDER.test(lower) || asksFor(lower) || /^(?:exception:|you can)/.test(lower))) out.push(spared[3] ?? `${spared[1].replace(/^but$/i, "except").replace(/^but /i, "").replace(/:$/, "")} ${/^skip/i.test(spared[1]) ? spared[2].split(",")[0].replace(/ and (?=\w+ (?:to|the|it|my)\b).*$/, "") : listOnly(spared[2])}`);
     const intact = /\bwithout (?:touching|changing|editing|breaking|mentioning) ([^.;!?\n]{2,120})/i.exec(sentence);
     if (intact && /, /.test(intact[1]) && !/\b(?:my|i|we|asking|checking)\b.{0,20}(?:yes|ok|approv|me)\b/i.test(sentence)) {
       const said = intact[0].slice(0, intact[0].length - intact[1].length) + listOnly(intact[1]);
@@ -701,11 +724,15 @@ function letBe(text: string): string[] {
     // An order in front of it is a job, not a part of the limit.
     const parts = sentence.split(/,\s+(?!(?:so|that|it|they|this|treat|let|leave it|leave them|both|all)\b)|\s+(?=but )/);
     while (parts.length > 1 && (ORDER.test(parts[0].toLowerCase()) || asksFor(parts[0].toLowerCase())) && !LET_BE.test(parts[0])) parts.shift();
-    const line = parts.join(", ").replace(/^(?:but|and|while|also) /i, "").trim();
+    // "Hold off on the migration, add the index first": so is an order after it.
+    const after = parts.findIndex((part, at) => at > 0 && LET_BE.test(parts[at - 1]) && !LET_BE.test(part) && !/^(?:keep|leave|let|and leave|and keep|no|just leave)\b/i.test(part) && ORDER.test(part.toLowerCase()));
+    if (after > 0) parts.splice(after);
+    const line = parts.join(", ").replace(/^(?:(?:but|and|while|also|actually|oh|so|um|uh) )+/i, "").trim();
     // "Refrain from editing the generated files and regenerate the client": the second half is a job.
     const [kept, ...rest] = line.split(/ and (?=\w)/);
     const jobs = rest.findIndex((part) => (ORDER.test(part.toLowerCase()) || /^re\w+ the\b/i.test(part)) && !LET_BE.test(part));
-    const limit = jobs >= 0 && LET_BE.test(kept) ? [kept, ...rest.slice(0, jobs)].join(" and ") : line;
+    const before = !LET_BE.test(kept) && ORDER.test(kept.toLowerCase()) && rest.length > 0 && LET_BE.test(rest.join(" and "));
+    const limit = before ? rest.join(" and ") : jobs >= 0 && LET_BE.test(kept) ? [kept, ...rest.slice(0, jobs)].join(" and ") : line;
     if (countWords(limit) >= 3 || /^leave/i.test(limit)) out.push(limit);
   }
   return out.map((line) => words(line).slice(0, 30).join(" "));
