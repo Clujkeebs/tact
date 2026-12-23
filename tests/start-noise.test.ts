@@ -49,6 +49,18 @@ describe("start returns only what fits the request", () => {
     expect([...(run.know.lessons ?? []), ...(run.know.traps ?? [])]).toEqual([]);
   });
 
+  it("does not take a number from another experiment that shares two everyday words", async () => {
+    const store = await account();
+    const TOOLS = "Listed tools on existing alternate profile";
+    await remember(store, "u", "builder", { kind: "fact", scope: PROJECT, text: `Key number: ${TOOLS} = 6` }, { now: NOW });
+    const ask = async (request: string) => {
+      const run = await startRun(store, "u", "builder", { request, project: PROJECT }, { appUrl: "https://www.tactmcp.com", now: NOW });
+      return run.status === "ready" ? run.contract.success_metric : "";
+    };
+    expect(await ask("Read an existing page into Studio without mixing its parts up, and check all 56 tools on the live server.")).not.toContain(TOOLS);
+    expect(await ask("Cut the tools listed on the alternate profile")).toContain(TOOLS);
+  });
+
   it("still brings each one when the request is about it", async () => {
     const forms = await start("Audit the signup forms so none can leak the email into the URL");
     expect(forms.status === "ready" && forms.contract.success_metric).toContain(LEAK);

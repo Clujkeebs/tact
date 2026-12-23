@@ -33,6 +33,7 @@ Your agents now share one marketing plan, can check their own work against your 
 
 ### Fixed
 
+- start no longer hands a task the success number of another experiment because both mention common words such as tools or existing.
 - Studio reads a page you already have more carefully: each heading keeps its own paragraph, numbered headings become steps, nothing is listed twice, and buttons come without search boxes or symbols.
 - A page built from a description no longer prints notes meant for the builder ("we want people to book"), and has no second button with nowhere to go.
 - A number corrected in the same breath replaces the old one: "in two days, no three days" is three days, and "under 200 words, no 300 words" sets the limit at 300.

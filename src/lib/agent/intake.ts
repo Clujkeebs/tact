@@ -199,7 +199,7 @@ export function statedMetric(text: string, inProject = false): string | undefine
 }
 
 /** Words a metric's name shares with half of all requests. */
-const EVERYDAY_METRIC_WORD = /^(?:live|users?|messages?|pages?|sites?|websites?|numbers?|counts?|totals?|works?|working|checks?|checked|new|now|requests?|prompts?|code|things?|days?|weeks?|months?|steps?|parts?)$/;
+const EVERYDAY_METRIC_WORD = /^(?:live|users?|messages?|pages?|sites?|websites?|numbers?|counts?|totals?|works?|working|checks?|checked|new|now|requests?|prompts?|code|things?|days?|weeks?|months?|steps?|parts?|tools?|existing|current|listed|lists?|servers?|results?|times?|files?|names?|words?|lines?)$/;
 
 function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean, saved: { name: string; value?: string }[], project?: string): { metric: string; assumed?: string } {
   // A project's key number fits the work it measures: a writing job ("write a post") is held to a
@@ -232,7 +232,8 @@ function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean
     // "Setup" in a long request does not make "team preview configuration fields on setup" its number.
     // Nor does one everyday word: "the live site" is not about "misreads of the user's message, live".
     const telling = named.filter((word) => terms.has(word) && !EVERYDAY_METRIC_WORD.test(word)).length;
-    const matches = hits * 3 >= named.length && telling > 0 && (hits >= 2 || named.length <= 2) ? hits : 0;
+    // A long name was written for one experiment, so it has to be about the same thing, not touch it at one word.
+    const matches = hits * 3 >= named.length && telling >= (named.length > 3 ? 2 : 1) && (hits >= 2 || named.length <= 2) ? hits : 0;
     const general = /^(?:(?:passing|failing|failed|total|open) )?(?:tests?|defects?|bugs?|errors?)$/i.test(entry.name);
     // A reach number is a short name for a count ("signups", "weekly visits"), not a sentence that mentions one
     // ("signup forms that can leak the email into the URL").
