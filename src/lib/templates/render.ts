@@ -1,7 +1,12 @@
-import { DIRECTIONS, sectionCss, sectionSource, type Direction, type SectionPart } from "./directions";
+import { ENTRY_CSS, entries } from "./entries";
+import { buyForm, checkoutSection, dashboardMain, JOB_CSS } from "./jobs";
+import { LEAD_CSS, leadHero, leadsWithOffer } from "./lead";
+import { DIRECTIONS, picturesFor, type Direction, type HeroBody, type SectionHead } from "./directions";
 import { layoutClasses, pageLayout, wordmarkStyle } from "./identity";
-import { artPlate, esc, glyph, MARQUEE_CSS, MINI_CSS, PHOTO_CSS, imageFor, photo, PLATE_CSS, WINDOW_CSS, windowMock, marquee, mini, withAssetBase } from "./parts";
-import type { DirectionId, PageDoc, SectionId } from "./types";
+import { offerForm, OFFER_CSS, offerList } from "./offers";
+import { echoes, esc, imageFor, isSoftware, labelOf, LABELS, PHOTO_CSS, SCREEN_CSS, sentenceList, withAssetBase } from "./parts";
+import { voiceOfSeed, type OfferForm } from "./pack-labels";
+import type { DirectionId, LabelId, PageDoc, SectionId, Tier } from "./types";
 
 /**
  * Render a PageDoc to one self-contained HTML document: tokens as CSS custom
@@ -11,6 +16,10 @@ import type { DirectionId, PageDoc, SectionId } from "./types";
  *
  * Pure and isomorphic: Studio runs it in the browser for instant previews and
  * the server runs it for the library, exports and the quality gate.
+ *
+ * Every word on the page comes from the document. A section the document has
+ * nothing for is left out; nothing is filled in with stock labels, sample
+ * roles, sample code, charts, statuses or dates.
  */
 
 const RADIUS = { sharp: ["2px", "4px"], soft: ["10px", "16px"], round: ["999px", "24px"] } as const;
@@ -24,198 +33,228 @@ export function directionOf(doc: PageDoc): DirectionId {
 
 const dir = (doc: PageDoc): Direction => DIRECTIONS[directionOf(doc)];
 
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+const label = labelOf;
+
+/**
+ * The heading over a section a direction draws. One that would only say the
+ * page's headline again gives way to the plain default.
+ */
+function head(doc: PageDoc, id: string, labelId: LabelId): SectionHead {
+  const own = label(doc, labelId);
+  const plain = LABELS[labelId];
+  return { id, title: echoes(own, doc.content.headline) && !echoes(plain, doc.content.headline) ? plain : own };
+}
+
+/** A price and what it is for: "$29/month", "$75 per person", "$420". */
+const priceOf = (tier: Tier) => `${tier.price}${tier.period ? (tier.period.startsWith("/") ? tier.period : ` ${tier.period}`) : ""}`;
+
 /**
  * The header button. A long brand name beside a long call to action does not
  * fit a phone, so those pages carry a one-word label for narrow screens; the
  * full wording stays as the accessible name.
  */
 function navCta(doc: PageDoc): string {
-  const label = doc.content.cta;
-  if (doc.brand.name.length + label.length <= 28) return `<a class="btn btn-primary" href="#start">${esc(label)}</a>`;
-  const first = label.split(/\s+/)[0] ?? label;
+  const text = doc.content.cta;
+  const target = doc.kind === "ecommerce_pdp" ? "buy" : "start";
+  if (doc.brand.name.length + text.length <= 28) return `<a class="btn btn-primary" href="#${target}">${esc(text)}</a>`;
+  const first = text.split(/\s+/)[0] ?? text;
   const short = /^(get|run|see|try|read|view|find|make|take)$/i.test(first) ? "Start" : first;
-  return `<a class="btn btn-primary" href="#start" aria-label="${esc(label)}"><span class="cta-l">${esc(label)}</span><span class="cta-s" aria-hidden="true">${esc(short)}</span></a>`;
+  return `<a class="btn btn-primary" href="#${target}" aria-label="${esc(text)}"><span class="cta-l">${esc(text)}</span><span class="cta-s" aria-hidden="true">${esc(short)}</span></a>`;
 }
 
-/** The direction that draws one of the page's sections: its own, unless the layout borrows another's. */
-function partSource(doc: PageDoc, part: SectionPart): DirectionId {
-  const own = directionOf(doc);
-  return doc.brand.seed ? sectionSource(own, pageLayout(doc.brand.seed)[part]) : own;
-}
-
-function borrowed(doc: PageDoc): string {
-  const own = directionOf(doc);
-  return (["features", "steps"] as const)
-    .map((part) => [part, partSource(doc, part)] as const)
-    .filter(([, from]) => from !== own)
-    .map(([part, from]) => sectionCss(from, part))
-    .join("\n");
+/**
+ * Optical corrections for the chosen faces. Condensed faces are already tight,
+ * so the directions' negative tracking would run their letters together; and
+ * some text faces are drawn so small on the body that they need a larger size
+ * to read as large as the rest.
+ */
+function typeFit(doc: PageDoc): string {
+  const { heading, body } = doc.style.fonts;
+  const condensed = /Condensed|Compressed|Narrow|^(Anton|Oswald|Bebas Neue|League Gothic|Fjalla One|Teko|Antonio|Big Shoulders)/i.test(heading);
+  const size = /^Instrument Serif/i.test(body) ? "1.3rem" : /^(EB Garamond|Cormorant|Alegreya|Crimson|Cardo|Sorts Mill)/i.test(body) ? "1.18rem" : "";
+  return `${condensed ? ";--track:0" : ""}${size ? `;--body:${size}` : ""}`;
 }
 
 function css(doc: PageDoc): string {
   const r = doc.style.roles;
   const [control, card] = RADIUS[doc.style.radius];
+  const d = dir(doc);
   // The footer that sets the name large fits it to the width: .72em a letter is the widest of the heading faces.
   const nameFit = (Math.max(1, Array.from(doc.brand.name).length) * 0.72).toFixed(2);
-  return `:root{--bg:${r.background};--surface:${r.surface};--border:${r.border};--text:${r.text};--muted:${r.textMuted};--accent:${r.accent};--accent-text:${r.accentText};--secondary:${r.secondary};--font-heading:${doc.style.fonts.headingStack};--font-body:${doc.style.fonts.bodyStack};--r-control:${control};--r-card:${card};color-scheme:${doc.style.scheme}}
-*{box-sizing:border-box;margin:0}
-html{-webkit-text-size-adjust:100%;overflow-x:clip}
-body{background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:1.0625rem;line-height:1.65;-webkit-font-smoothing:antialiased}
+  return `:root{--bg:${r.background};--surface:${r.surface};--border:${r.border};--text:${r.text};--muted:${r.textMuted};--accent:${r.accent};--accent-text:${r.accentText};--secondary:${r.secondary};--font-heading:${doc.style.fonts.headingStack};--font-body:${doc.style.fonts.bodyStack};--r-control:${control};--r-card:${card};--focus:var(--text);--wrap:1120px;--pad:clamp(4rem,8vw,7rem);--measure:60ch;--h1:clamp(2.4rem,5vw,4rem);--h2:clamp(1.7rem,3vw,2.5rem);--h3:1.15rem;--w-h:600;--lh-h:1.08;--track:-.02em;--body:1.0625rem;${d.tokens}${typeFit(doc)};color-scheme:${doc.style.scheme}}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background-color:var(--bg);color:var(--text);font-family:var(--font-body);font-size:var(--body);line-height:1.6;-webkit-font-smoothing:antialiased;font-synthesis-weight:none;font-variant-numeric:lining-nums}
+img{max-width:100%}
+h1,h2,h3{margin:0;font-family:var(--font-heading);font-weight:var(--w-h);line-height:var(--lh-h);letter-spacing:var(--track);text-wrap:balance}
+h1{font-size:var(--h1)}h1.long{font-size:calc(var(--h1)*.8)}
+h2{font-size:var(--h2)}
+h3{font-size:var(--h3);line-height:1.3;letter-spacing:0;font-weight:600}
+p{margin:0;text-wrap:pretty}
 a{color:inherit}
-img,svg{max-width:100%;display:block}
-h1,h2,h3{font-family:var(--font-heading);line-height:1.1;letter-spacing:-0.015em;font-weight:600}
-h1{font-size:clamp(2.3rem,5.5vw,4.25rem);text-wrap:balance}
-h2{font-size:clamp(1.7rem,3.4vw,2.6rem);text-wrap:balance}
-h3{font-size:1.3rem}
-h1+.lede{margin-top:1.4rem}
-p{text-wrap:pretty}
-.wrap{width:min(1120px,100% - 3rem);margin-inline:auto}
-.narrow{max-width:780px}
-.section{padding:clamp(3.5rem,8vw,6.5rem) 0}
-.section+.section{border-top:1px solid var(--border)}
-.eyebrow{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:600}
-.lede{color:var(--muted);font-size:1.15rem;max-width:40rem}
+[id]{scroll-margin-top:5.5rem}
+:where(a,button,input,summary):focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.wrap{width:min(var(--wrap),100% - 2.5rem);margin-inline:auto}
+.narrow{max-width:46rem}
+.section{padding-block:var(--pad)}
+.section>.wrap>h2{max-width:24ch}
+.section>.wrap>h2+*{margin-top:clamp(1.75rem,4vw,2.75rem)}
+.lede{font-size:1.15em;line-height:1.5;color:var(--muted);max-width:var(--measure)}
 .muted{color:var(--muted)}
-.center{text-align:center}.center .lede{margin-inline:auto}
-.stack>*+*{margin-top:1rem}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:2.9rem;padding:.75rem 1.4rem;border-radius:var(--r-control);font-weight:600;font-size:1rem;text-decoration:none;border:1px solid transparent;cursor:pointer;font-family:inherit}
+.note{margin-top:.9rem;font-size:.92rem;color:var(--muted);max-width:60ch}
+.eyebrow{margin-bottom:1rem;font-size:.98rem;color:var(--muted)}
+.eyebrow.mono{font-family:var(--mono,ui-monospace,monospace);font-size:.84rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1rem;margin-top:1.75rem}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:2.9rem;padding:.7rem 1.35rem;border:1.5px solid transparent;border-radius:var(--r-control);font:inherit;font-weight:600;font-size:1rem;line-height:1.2;text-decoration:none;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s}
 .btn-primary{background:var(--accent);color:var(--accent-text)}
-.btn-ghost{border-color:var(--border);color:var(--text);background:transparent}
-.btn:hover{filter:brightness(1.06)}
-.actions{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:2rem}
-.center .actions{justify-content:center}
-.note{margin-top:.9rem;font-size:.85rem;color:var(--muted)}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-card);padding:1.6rem}
-.grid{display:grid;gap:1.25rem}
-@media(min-width:720px){.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.split{grid-template-columns:1.05fr .95fr;align-items:center}}
-.nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
+.btn-primary:hover{background:color-mix(in srgb,var(--accent) 86%,var(--text))}
+.btn-ghost{border-color:color-mix(in srgb,var(--text) 40%,transparent)}
+.btn-ghost:hover{border-color:var(--text)}
+.nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
 .nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:4.25rem}
-.brand{display:inline-block;--bs:1.3rem;font-family:var(--font-heading);font-size:var(--bs);font-weight:700;letter-spacing:-.02em;text-decoration:none;font-synthesis:none}
+.brand{display:inline-block;--bs:1.3rem;font-family:var(--font-heading);font-size:var(--bs);font-weight:700;letter-spacing:-.02em;text-decoration:none;text-transform:none;font-synthesis:none}
 .bw1{--bs:1rem;font-weight:600;text-transform:uppercase;letter-spacing:.16em;margin-right:-.16em}
 .bw2{--bs:1.45rem;text-transform:lowercase;letter-spacing:-.025em}
 .bw3{font-family:var(--font-body);font-weight:600;letter-spacing:-.025em}
 .bw4{--bs:1.45rem;font-weight:500;letter-spacing:-.015em}
 .bw5{--bs:1rem;font-family:var(--font-body);font-weight:600;text-transform:uppercase;letter-spacing:.08em;margin-right:-.08em}
-.nav .btn{min-height:2.4rem;padding:.5rem 1.05rem;font-size:.92rem;white-space:nowrap;flex:none}
 .nav .brand{white-space:nowrap;min-width:0}
-.footer .brand,.side .brand{color:var(--text)}
-.side .brand{line-height:1.25}
-.cta-s{display:none}
-@media(max-width:480px){.nav .wrap{gap:.5rem}.nav .brand{font-size:calc(var(--bs) * .86);overflow:hidden;padding-right:.9rem;margin-right:-.5rem;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - .9rem),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - .9rem),transparent)}.nav .btn{padding:.4rem .7rem;font-size:.78rem;min-height:2.2rem}.cta-l{display:none}.cta-s{display:inline}}
-.links{display:none;gap:1.75rem;font-size:.95rem;color:var(--muted)}
-.links a{text-decoration:none}
+.nav .btn{min-height:2.5rem;padding:.5rem 1.05rem;font-size:.94rem;white-space:nowrap;flex:none;text-transform:none;letter-spacing:0}
+.links{display:none;gap:1.75rem;font-size:.97rem;color:var(--muted)}
+.links a{text-decoration:none}.links a:hover,.footer a:hover{color:var(--text)}
 @media(min-width:820px){.links{display:flex}}
-.hero{padding:clamp(4rem,10vw,7.5rem) 0 clamp(3.5rem,8vw,6rem)}
-.hero h1{margin-top:1rem;max-width:18ch}
-.center.hero h1{margin-inline:auto}
-.hero .lede{margin-top:1.4rem}
-.pills{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:center}
-.pill{border:1px solid var(--border);border-radius:999px;padding:.45rem .95rem;font-size:.9rem;color:var(--muted)}
-.icon .glyph{width:1.3rem;height:1.3rem}
-.icon{width:2.4rem;height:2.4rem;border-radius:var(--r-control);background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);display:grid;place-items:center;font-weight:700;margin-bottom:1rem}
-.step-n{font-family:var(--font-heading);font-size:2.2rem;color:var(--accent);line-height:1}
-.tier{display:flex;flex-direction:column}
-.tier.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.price{font-family:var(--font-heading);font-size:2.6rem;margin:.6rem 0 .2rem}
-.price small{font-size:1rem;color:var(--muted);font-family:var(--font-body)}
-.ticks{list-style:none;padding:0;margin:1.2rem 0 1.6rem;display:grid;gap:.55rem;font-size:.97rem}
-.ticks li::before{content:"✓";color:var(--accent);font-weight:700;margin-right:.55rem}
-.tier .btn{margin-top:auto}
+.cta-s{display:none}
+@media(max-width:480px){.nav .wrap{gap:.5rem}.nav .brand{font-size:calc(var(--bs)*.86);overflow:hidden;padding-right:.9rem;margin-right:-.5rem;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - .9rem),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - .9rem),transparent)}.nav .btn{padding:.4rem .75rem;font-size:.84rem;min-height:2.75rem}.cta-l{display:none}.cta-s{display:inline}}
+.strip{border-block:1px solid var(--border);padding-block:1.2rem}
+.strip .wrap{display:grid;gap:.2rem 2rem}
+.strip-k{font-weight:600}.strip-v{color:var(--muted)}
+@media(min-width:760px){.strip .wrap{grid-template-columns:auto minmax(0,1fr);align-items:baseline}}
+.rows{list-style:none;margin:0;padding:0;border-top:1px solid var(--text)}
+.rows li{display:grid;gap:.3rem 2.5rem;padding:1.3rem 0;border-bottom:1px solid var(--border)}
+.rows :is(h2,h3){font-size:var(--h3);line-height:1.3;letter-spacing:0;font-weight:600;text-transform:none;max-width:none}
+.rows p{color:var(--muted);max-width:var(--measure)}
+@media(min-width:800px){.rows li{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);align-items:baseline}}
+.list>.wrap>.rows:first-child{margin-top:0}
+.page-head{padding:clamp(3rem,7vw,5.5rem) 0 var(--pad)}
+.page-head h1{max-width:20ch}
+.page-head .lede{margin-top:1.1rem}
+.tiers{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,16.5rem),1fr));margin-top:clamp(1.75rem,4vw,3rem)}
+.tier{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:var(--r-card);background:var(--bg);padding:1.6rem 1.5rem 1.75rem}
+.tier.on{border-color:var(--text);box-shadow:inset 0 0 0 1px var(--text)}
+.tier :is(h2,h3){font-size:1.2rem;line-height:1.3;letter-spacing:0;font-weight:600;text-transform:none}
+.tier-tag{font-size:.88rem;font-weight:600;margin-bottom:.4rem}
+.price{margin:.5rem 0 .35rem;font-family:var(--font-heading);font-weight:var(--w-h);font-size:2.3rem;line-height:1.1;letter-spacing:-.02em}
+.price small{margin-left:.4rem;font-family:var(--font-body);font-weight:400;font-size:.95rem;letter-spacing:0;color:var(--muted)}
+.incl{list-style:none;margin:1.1rem 0 0;padding:0}
+.incl li{padding:.55rem 0;border-top:1px solid var(--border);font-size:.97rem}
+.cmp{overflow-x:auto}
+@media(max-width:560px){.cmp table{font-size:.85rem}.cmp :is(td,thead th:not(:first-child)){width:4.6rem!important}.cmp :is(th,td){padding-right:.4rem!important}}
 table{width:100%;border-collapse:collapse;font-size:.97rem}
-th,td{text-align:left;padding:.85rem .5rem;border-bottom:1px solid var(--border)}
-th{font-weight:600}
-td:not(:first-child),th:not(:first-child){text-align:center}
-details{border-bottom:1px solid var(--border);padding:1.1rem 0}
-summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:1rem}
-summary::after{content:"+";color:var(--accent)}
-details[open] summary::after{content:"–"}
-details p{margin-top:.6rem;color:var(--muted)}
-.quote blockquote{font-family:var(--font-heading);font-size:clamp(1.4rem,2.6vw,2rem);line-height:1.3;max-width:42rem;margin-inline:auto}
-.quote figcaption{margin-top:1rem;color:var(--muted);font-size:.92rem}
-.form{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:2rem}
-.center .form{justify-content:center}
-.form input{flex:1 1 15rem;max-width:22rem;min-height:2.9rem;padding:.7rem 1rem;border-radius:var(--r-control);border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit}
-.form input:focus,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.final{background:var(--surface)}
-.media{aspect-ratio:4/3;border-radius:var(--r-card);border:1px solid var(--border);background:var(--surface)}
-.thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem;margin-top:.6rem}
-.trio{display:grid;gap:1.25rem}@media(min-width:720px){.trio{grid-template-columns:repeat(3,1fr)}}.trio .mini{margin-top:1rem;height:7rem}
-.thumbs span{aspect-ratio:1;border-radius:var(--r-control);border:1px solid var(--border);background:var(--surface)}
-.meta-row{display:flex;justify-content:space-between;gap:1rem;font-size:.9rem;color:var(--muted)}
-.timeline{border-left:2px solid var(--border);padding-left:1.5rem;display:grid;gap:2.2rem}
-.timeline time{font-size:.85rem;color:var(--accent);font-weight:600}
-.docs{display:grid;gap:2.5rem;grid-template-columns:minmax(0,1fr)}.docs>*{min-width:0}
-@media(min-width:860px){.docs{grid-template-columns:14rem minmax(0,1fr)}}
-.docs nav a{display:block;padding:.35rem 0;color:var(--muted);text-decoration:none}
-.docs pre{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-control);padding:1rem;overflow:auto;font-size:.9rem}
+th,td{text-align:left;padding:.85rem .75rem .85rem 0;border-bottom:1px solid var(--border);font-weight:400;vertical-align:top}
+thead th{font-weight:600;border-bottom-color:var(--text)}
+.cmp :is(td,thead th:not(:first-child)){width:9.5rem;color:var(--muted)}.cmp thead th{color:var(--text)}
+.qa{max-width:46rem;border-top:1px solid var(--border)}
+details{border-bottom:1px solid var(--border)}
+summary{display:flex;justify-content:space-between;gap:1rem;padding:1.1rem 0;font-weight:600;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-weight:400;flex:none}
+details[open] summary::after{content:"\\2212"}
+details p{padding-bottom:1.2rem;color:var(--muted);max-width:62ch}
+.quote blockquote{margin:0;font-family:var(--font-heading);font-size:clamp(1.4rem,2.6vw,2rem);line-height:1.3;max-width:34ch}
+.quote figure{margin:0}.quote figcaption{margin-top:1rem;color:var(--muted);font-size:.95rem}
+.form{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1.75rem}
+.form input,.field input{min-height:2.9rem;padding:.7rem 1rem;border-radius:var(--r-control);border:1px solid color-mix(in srgb,var(--text) 45%,transparent);background:var(--bg);color:var(--text);font:inherit}
+.form input{flex:1 1 15rem;max-width:22rem}
+.final{padding-block:var(--pad);border-top:1px solid var(--border)}
+.final h2{font-size:clamp(2rem,4.6vw,3.5rem);max-width:18ch}
+.pdp{padding:clamp(2.5rem,6vw,5rem) 0}
+.pdp>.wrap{display:grid;gap:clamp(2rem,5vw,4.5rem);align-items:center}
+.pdp-pic.is-photo{aspect-ratio:1;overflow:hidden;border-radius:var(--r-card)}
+.pdp h1{font-size:clamp(2.1rem,3.9vw,3.5rem)}.pdp .price{margin-top:.9rem}.pdp .lede{margin-top:.9rem}
+@media(min-width:900px){.pdp>.wrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.keep{padding-block:clamp(2rem,4vw,3rem) var(--pad)}
+.docs{padding:clamp(2.5rem,6vw,4.5rem) 0 var(--pad)}
+.docs>.wrap{display:grid;gap:2.5rem;grid-template-columns:minmax(0,1fr)}
+.docs-nav{display:grid;gap:.1rem;align-content:start;font-size:.97rem}
+.docs-nav a{padding:.4rem 0;color:var(--muted);text-decoration:none}.docs-nav a:hover{color:var(--text)}
+.docs-body{background:var(--bg)}
+.docs-body h1{font-size:clamp(2.1rem,4vw,3.2rem)}
+.docs-body .lede{margin-top:1rem}
+.docs-body h2{margin-top:2.75rem;font-size:clamp(1.35rem,2.4vw,1.75rem);line-height:1.2}
+.docs-body h3{margin-top:1.6rem}
+.docs-body :is(h2,h3)+p{margin-top:.6rem;max-width:62ch}
+@media(min-width:900px){.docs>.wrap{grid-template-columns:13rem minmax(0,44rem);column-gap:clamp(2rem,6vw,5rem)}.docs-nav{position:sticky;top:6rem}}
 .app{display:grid;min-height:100vh}
-@media(min-width:860px){.app{grid-template-columns:15rem 1fr}}
-.side{border-right:1px solid var(--border);padding:1.5rem;background:var(--surface)}
-.side a{display:block;padding:.5rem .6rem;border-radius:var(--r-control);color:var(--muted);text-decoration:none}
-.side a.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--text)}
-.main{padding:2rem clamp(1rem,3vw,2.5rem)}
-.footer{padding:3.5rem 0;border-top:1px solid var(--border);font-size:.95rem;color:var(--muted)}
+.side{border-bottom:1px solid var(--border);padding:1.25rem;background:var(--surface)}
+.side nav{display:flex;flex-wrap:wrap;gap:.25rem;margin-top:1rem}
+.side nav a{padding:.5rem .7rem;border-radius:min(var(--r-control),10px);color:var(--muted);text-decoration:none}
+.side nav a[aria-current]{background:var(--bg);color:var(--text);font-weight:600}
+.main{padding:clamp(1.5rem,4vw,3rem) clamp(1.25rem,4vw,3.5rem) 3rem;max-width:62rem}
+.main h1{font-size:clamp(1.9rem,3.4vw,2.6rem)}
+.main .lede{margin-top:.6rem}
+.main section{margin-top:clamp(2rem,5vw,3.25rem)}
+.main h2{font-size:1.3rem;line-height:1.25;letter-spacing:0;margin-bottom:1rem}
+.app-steps{margin:0;padding-left:1.3rem;display:grid;gap:.9rem}
+.app-steps p,.app-foot{color:var(--muted)}
+.app-foot{margin-top:3rem;padding-top:1.25rem;border-top:1px solid var(--border);font-size:.92rem}
+@media(min-width:860px){.app{grid-template-columns:15rem minmax(0,1fr)}.side{border-bottom:0;border-right:1px solid var(--border);padding:1.5rem}.side nav{display:grid}}
+.pay{padding:clamp(2.5rem,6vw,5rem) 0 var(--pad)}
+.pay>.wrap{display:grid;gap:clamp(1.5rem,4vw,3rem);align-items:start}
+.pay form{display:grid;gap:1.1rem}
+.pay h1{font-size:clamp(2rem,3.6vw,2.8rem)}
+.field{display:grid;gap:.4rem;font-weight:600;font-size:.97rem}
+.sum{border:1px solid var(--border);border-radius:var(--r-card);background:var(--surface);padding:1.5rem}
+.sum h2{font-size:1.2rem;letter-spacing:0;line-height:1.3;text-transform:none}
+.sum-row{display:flex;justify-content:space-between;gap:1rem;margin-top:1rem;font-weight:600}
+.sum p{margin-top:.75rem;color:var(--muted)}
+@media(min-width:900px){.pay>.wrap{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)}}
+.footer{padding:3.5rem 0;border-top:1px solid var(--border);font-size:.97rem;color:var(--muted)}
 .footer .wrap{display:grid;gap:2rem}
-@media(min-width:720px){.footer .wrap{grid-template-columns:2fr 1fr 1fr}}
-.footer a{display:block;padding:.2rem 0;text-decoration:none}
-.footer a:hover,.links a:hover{color:var(--text)}
-.legal{margin-top:2rem;font-size:.85rem}
-.placeholder{border:1px dashed var(--border);border-radius:var(--r-control);padding:.2rem .5rem;font-size:.8rem;color:var(--muted)}
-.glyph{display:block}
-.media{overflow:hidden}
-.rv{animation:tact-rise linear both;animation-timeline:view();animation-range:entry 0% entry 40%}
-@keyframes tact-rise{from{opacity:.3;transform:translateY(3rem)}}
-@supports not (animation-timeline:view()){.rv{animation:none}}
-${MINI_CSS}
-${WINDOW_CSS}
-${PLATE_CSS}
+.footer .brand{color:var(--text)}
+.foot-line{margin-top:.8rem;max-width:32ch}
+.footer nav{display:grid;gap:.1rem;align-content:start}
+.footer nav a{padding:.25rem 0;text-decoration:none}
+.legal{margin-top:2rem;font-size:.88rem}
+@media(min-width:720px){.footer .wrap:first-child{grid-template-columns:2fr 1fr}}
 ${PHOTO_CSS}
-${MARQUEE_CSS}
-${dir(doc).css}
-${borrowed(doc)}
+${SCREEN_CSS}
+${OFFER_CSS}
+${doc.sections.some((id) => ["cases", "articles", "timeline", "roles"].includes(id)) ? ENTRY_CSS : ""}
+${doc.sections.some((id) => ["product", "checkout", "dashboard"].includes(id)) ? JOB_CSS : ""}
 @media(min-width:820px){
 .ln1 .nav .wrap{display:grid;grid-template-columns:1fr auto 1fr}.ln1 .nav .brand{order:2}.ln1 .nav .links{order:1}.ln1 .nav .btn{order:3;justify-self:end}
 .ln3 .nav .links{margin-left:auto}.ln3 .nav .btn{background:transparent;color:inherit;border-color:currentColor}
 }
 .ln2 .nav{top:.75rem;border-bottom:0;background:none;backdrop-filter:none}
-.ln2 .nav .wrap{min-height:3.6rem;padding-inline:1.5rem .6rem;border:1px solid var(--border);border-radius:999px;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(12px)}
-.ln2 .nav .btn{border-radius:999px}
+.ln2 .nav .wrap{min-height:3.6rem;padding-inline:1.5rem .6rem;border:1px solid var(--border);border-radius:var(--r-nav,999px);background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(12px)}
+.ln2 .nav .btn{border-radius:var(--r-nav,999px)}
 @media(max-width:480px){.ln2 .nav .wrap{padding-inline:1.1rem .5rem}}
 @media(min-width:960px){
-.lh1 :is(.pr-hero,.or-hero,.bp-hero,.at-hero)>.wrap>:first-child{order:2}
-.lh2 :is(.pr-hero,.bp-hero)>.wrap{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}
-.lh1 .ci-in{text-align:left}.lh1 .ci-in h1,.lh1 .ci-in .lede{margin-inline:0}.lh1 .ci-in .actions,.lh1 .ci-in .form{justify-content:flex-start}
-.lh2 .ci-in{text-align:right}.lh2 .ci-in h1,.lh2 .ci-in .lede{margin-inline:auto 0}.lh2 .ci-in .actions,.lh2 .ci-in .form{justify-content:flex-end}
-.lq1 #faq>.wrap{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);column-gap:4rem;align-content:start}
-.lq1 #faq>.wrap>div{grid-column:2;grid-row:1/span 3;margin-top:0!important}
+.lq1 #faq>.wrap{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);column-gap:4rem;align-items:start}
+.lq1 #faq>.wrap>.qa{margin-top:0;max-width:none}
 .lq2 #faq>.wrap{max-width:none}
-.lq2 #faq>.wrap>div{display:grid;grid-template-columns:repeat(2,1fr);gap:1rem;align-items:start}
-.lc1 .final{text-align:left}.lc1 .final>.wrap{display:grid;grid-template-columns:1.2fr 1fr;column-gap:4rem;align-items:center}
-.lc1 .final>.wrap>:is(h2,.lede){grid-column:1}.lc1 .final>.wrap>:is(.form,.note){grid-column:2}.lc1 .final .form{grid-row:1;justify-content:flex-start;margin-top:0}.lc1 .final .note{grid-row:2}.lc1 .final .lede{margin-inline:0}
+.lq2 #faq .qa{max-width:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(1.5rem,4vw,4rem);align-items:start}
+.lc1 .final>.wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);column-gap:4rem;align-items:end}
+.lc1 .final>.wrap>h2{grid-row:1/span 2}.lc1 .final :is(.actions,.form){margin-top:0}
 }
-.lq2 #faq details{border:1px solid var(--border);border-radius:var(--r-card);padding:1.15rem 1.4rem;background:var(--surface)}
-.lc2 .final{background:transparent;border:0}.lc2 .final::before{display:none}
-.lc2 .final>.wrap{background:var(--accent);color:var(--accent-text);border-radius:var(--r-card);padding:clamp(2.5rem,6vw,5rem) clamp(1.25rem,4vw,4rem)}
-.lc2 .final :is(.lede,.note){color:inherit;opacity:.85}
-.lc2 .final .btn-primary{background:var(--accent-text);color:var(--accent)}
-.lc2 .final input{background:color-mix(in srgb,var(--accent-text) 12%,transparent);border-color:color-mix(in srgb,var(--accent-text) 45%,transparent);color:inherit}
-.lc2 .final input::placeholder{color:inherit;opacity:.7}
-.lc3 .final{background:transparent;color:var(--text)}.lc3 .final::before{display:none}.lc3 .final :is(.lede,.note){color:var(--muted)}.lc3 .final .form input{background:var(--bg);border-color:var(--border);color:var(--text)}.lc3 .final .form input::placeholder{color:var(--muted)}.lc3 .final .btn-primary{background:var(--accent);color:var(--accent-text)}.lc3 .final h2{font-size:clamp(2.4rem,7vw,5.5rem);letter-spacing:-.04em;max-width:16ch;margin-inline:auto}
-.lo1 .footer>.wrap{grid-template-columns:1fr;justify-items:center;text-align:center;gap:1.25rem}.lo1 .footer nav{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;justify-content:center}.lo1 .footer p{margin-inline:auto}
+.lc2 .final{border-top:0;padding-block:clamp(1.5rem,4vw,3rem)}
+.lc2 .final>.wrap{background:var(--panel-bg,var(--accent));color:var(--panel-fg,var(--accent-text));--focus:var(--panel-fg,var(--accent-text));border-radius:var(--r-card);padding:clamp(2.25rem,6vw,4.5rem) clamp(1.25rem,4vw,4rem)}
+.lc2 .final .note{color:inherit}
+.lc2 .final .btn-primary{background:var(--panel-fg,var(--accent-text));color:var(--panel-bg,var(--accent));border-color:transparent}
+.lc2 .final .btn-primary:hover{background:var(--panel-fg,var(--accent-text));opacity:.9}
+.lc2 .final input{background:transparent;border-color:currentColor;color:inherit}
+.lc2 .final input::placeholder{color:inherit;opacity:.8}
+.lc3 .final{text-align:center}.lc3 .final h2{margin-inline:auto}.lc3 .final :is(.actions,.form){justify-content:center}.lc3 .final .note{margin-inline:auto}
+.lo1 .footer .wrap{grid-template-columns:1fr;justify-items:center;text-align:center;gap:1.25rem}.lo1 .footer nav{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;justify-content:center}.lo1 .foot-line{margin-inline:auto}
 .lo2 .footer{overflow:hidden;padding-bottom:0}
 .lo2 .footer::after{content:attr(data-name);display:block;margin-top:3rem;font-family:var(--font-heading);font-weight:700;font-size:min(13rem,15vw,calc((100vw - 3rem)/${nameFit}));line-height:.8;letter-spacing:-.05em;white-space:nowrap;text-align:center;color:color-mix(in srgb,var(--text) 10%,transparent);transform:translateY(12%)}
-.lo3 .footer{background:var(--text);color:color-mix(in srgb,var(--bg) 72%,var(--text));border-top:0}.lo3 .footer .brand{color:var(--bg)}.lo3 .footer a:hover{color:var(--bg)}
-.lp1 .ph img{object-position:30% 50%}.lp2 .ph img{object-position:70% 40%}
-.mq-band{padding-block:clamp(2.5rem,6vw,5rem);border-block:1px solid var(--border)}
-.mq-band .marquee{font-family:var(--font-heading);font-size:clamp(2.2rem,6.5vw,5.5rem);line-height:1;letter-spacing:-0.03em}
-.mq-band .marquee-track{animation-duration:46s}
-.mq-band li:nth-child(even){color:transparent;-webkit-text-stroke:1px color-mix(in srgb,var(--text) 55%,transparent)}
-.mq-band li span{margin:0 .5em;font-size:.45em}
-.ph-band{position:relative;margin:clamp(2.5rem,6vw,4.5rem) 0 0;aspect-ratio:21/8;min-height:14rem;width:100%;overflow:hidden;border-radius:var(--r-card);isolation:isolate;display:grid;align-items:end}
-.ph-band .ph{position:absolute;inset:0;z-index:-2}
-.ph-band::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,transparent 35%,rgba(0,0,0,.7))}
-.ph-band figcaption{color:#fff;font-family:var(--font-heading);font-size:clamp(1.3rem,2.8vw,2.1rem);line-height:1.15;letter-spacing:-0.02em;padding:clamp(1rem,2.5vw,2rem);max-width:26ch}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto}}`;
+.lo3 .footer{background:var(--text);color:var(--bg);--focus:var(--bg);border-top:0}.lo3 .footer .brand{color:var(--bg)}.lo3 .footer a:hover{color:var(--bg)}
+${d.css}
+${leadsWithOffer(doc) ? LEAD_CSS : ""}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}`;
 }
 
 /**
@@ -224,186 +263,291 @@ ${borrowed(doc)}
  */
 const brandClass = (doc: PageDoc) => `brand bw${wordmarkStyle(doc.brand.seed ?? doc.brand.name)}`;
 
-function heading(level: 2 | 3, text: string): string {
-  return `<h${level}>${esc(text)}</h${level}>`;
+const note = (doc: PageDoc) => (doc.content.reassurance.trim() ? `<p class="note">${esc(doc.content.reassurance)}</p>` : "");
+
+/** Where the second button goes: the section its own words point at. */
+function secondaryTarget(text: string): string {
+  if (/\b(pric|plans?\b|fees?\b|subscription|membership|cost)/i.test(text)) return "pricing";
+  if (/\b(menu|services?|sessions?|practice|episodes?|collection|materials|schedule|syllabus|areas|classes|trips?)\b/i.test(text)) return "offer";
+  if (/\b(work|portfolio)\b/i.test(text)) return "work";
+  return "how";
 }
 
-function actions(doc: PageDoc, secondary = true): string {
+function actions(doc: PageDoc): string {
   const c = doc.content;
+  const second = c.ctaSecondary.trim();
   return `<div class="actions"><a class="btn btn-primary" href="#start">${esc(c.cta)}</a>${
-    secondary ? `<a class="btn btn-ghost" href="#how">${esc(c.ctaSecondary)}</a>` : ""
-  }</div><p class="note">${esc(c.reassurance)}</p>`;
+    second ? `<a class="btn btn-ghost" href="#${secondaryTarget(second)}">${esc(second)}</a>` : ""
+  }</div>${note(doc)}`;
 }
 
-function heroBody(doc: PageDoc, mode: "actions" | "form") {
+/**
+ * The page's action as a control that can be wired to something: a form whose
+ * button is the call to action. It asks for an email only when `email` is set;
+ * without one it is the button alone, ready to post to a booking, shop or
+ * donation flow.
+ */
+function actionForm(doc: PageDoc, email: boolean, text = doc.content.cta): string {
+  return `<form class="form" action="#" method="post">${
+    email ? `<input type="email" name="email" placeholder="name@example.com" aria-label="Email address" autocomplete="email" required>` : ""
+  }<button class="btn btn-primary" type="submit">${esc(text)}</button></form>`;
+}
+
+/** Kinds whose hero may state a price beside the picture: the pages that are about the offer itself. */
+const OFFER_KINDS = new Set<PageDoc["kind"]>(["saas_landing", "ai_landing", "features"]);
+
+function heroBody(doc: PageDoc, mode: "actions" | "form"): HeroBody {
   const c = doc.content;
+  // A page that lists its prices further down does not also state them in the hero.
+  const priced = OFFER_KINDS.has(doc.kind) && !doc.sections.includes("pricing") ? c.tiers.filter((tier) => tier.name.trim() && tier.price.trim()).slice(0, 4) : [];
+  const tier = priced.find((item) => item.highlight) ?? priced[0];
+  const caption = esc(label(doc, "pricing"));
   return {
-    h: `<p class="eyebrow">${esc(c.eyebrow)}</p><h1>${esc(c.headline)}</h1>`,
-    rest: `<p class="lede">${esc(c.subhead)}</p>${mode === "form" ? `${emailForm(doc)}<p class="note">${esc(c.reassurance)}</p>` : actions(doc)}`,
+    eyebrow: esc(c.eyebrow.trim()),
+    h1: `<h1${c.headline.length > 46 ? ' class="long"' : ""}>${esc(c.headline)}</h1>`,
+    rest: `<p class="lede">${esc(c.subhead)}</p>${mode === "form" ? `${actionForm(doc, true)}${note(doc)}` : actions(doc)}`,
+    fact: tier ? { label: caption, name: esc(tier.name), value: esc(priceOf(tier)) } : null,
+    spec: priced.length ? { caption, rows: priced.map((item) => [esc(item.name), esc(priceOf(item))]) } : null,
   };
 }
 
-function emailForm(doc: PageDoc, label = doc.content.cta): string {
-  return `<form class="form" action="#" method="post"><input type="email" name="email" placeholder="you@company.com" aria-label="Email address" autocomplete="email" required><button class="btn btn-primary" type="submit">${esc(label)}</button></form>`;
+/**
+ * The closing asks for an email only when an email is how the action starts:
+ * a software sign-up, an alert or a newsletter, or something a person arranges
+ * by replying (a quote, a consultation, a first class). A restaurant's "Book a
+ * table" and a shop's "Shop coffee" are a button and nothing else.
+ */
+const EMAIL_ACTION = /\b(e-?mail|alerts?|newsletter|waitlist|notify|subscribe|quote|valuation|consultation|appointment|session|class|cohort|project|demo|call)\b/i;
+const wantsEmail = (doc: PageDoc) => doc.kind !== "ecommerce_pdp" && ( EMAIL_ACTION.test(doc.content.cta) || isSoftware(doc));
+
+/**
+ * What a page connects to or handles, as rows. A heading that would only say
+ * the headline again is left out and the items step up a level.
+ */
+function list(doc: PageDoc): string {
+  const id = "offer";
+  const shown = doc.content.items.filter((item) => item.title.trim());
+  if (!shown.length) return "";
+  const title = label(doc, "items");
+  const bare = echoes(title, doc.content.headline);
+  const level = bare ? "h2" : "h3";
+  return `<section class="section list" id="${id}" ${bare ? `aria-label="${esc(title)}"` : `aria-labelledby="${id}-h"`}><div class="wrap">${bare ? "" : `<h2 id="${id}-h">${esc(title)}</h2>`}<ul class="rows">${shown
+    .map((item) => `<li><${level}>${esc(item.title)}</${level}><p>${esc(item.body)}</p></li>`)
+    .join("")}</ul></div></section>`;
+}
+
+/** What the business offers, set out in its own form: a menu, a timetable, a shelf. */
+function offer(doc: PageDoc, form: OfferForm): string {
+  const title = label(doc, "items");
+  const bare = echoes(title, doc.content.headline);
+  const body = offerList(form, doc.content.items, bare ? "h2" : "h3");
+  return `<section class="section offer" id="offer" ${bare ? `aria-label="${esc(title)}"` : 'aria-labelledby="offer-h"'}><div class="wrap">${bare ? "" : `<h2 id="offer-h">${esc(title)}</h2>`}${body}</div></section>`;
+}
+
+/**
+ * What each tier includes, with "Everything in Team" lines followed back to
+ * the tier they name: a tier that inherits a feature has it.
+ */
+function inclusions(tiers: Tier[]): { rows: string[]; has: (tier: number, row: string) => boolean } {
+  const inherit = /^everything in ([^,.]+)/i;
+  const own = tiers.map((tier) => tier.features.filter((line) => !inherit.test(line)));
+  const sets = tiers.map((tier, index) => {
+    const set = new Set(own[index]);
+    const seen = new Set([index]);
+    const queue = [tier];
+    while (queue.length) {
+      for (const line of queue.pop()!.features) {
+        const named = line.match(inherit)?.[1].trim().toLowerCase();
+        const parent = named ? tiers.findIndex((other) => other.name.trim().toLowerCase() === named) : -1;
+        if (parent < 0 || seen.has(parent)) continue;
+        seen.add(parent);
+        own[parent].forEach((item) => set.add(item));
+        queue.push(tiers[parent]);
+      }
+    }
+    return set;
+  });
+  return { rows: [...new Set(own.flat())], has: (tier, row) => sets[tier].has(row) };
 }
 
 const SECTIONS: Record<SectionId, (doc: PageDoc) => string> = {
-  nav: (doc) =>
-    `<header class="nav"><div class="wrap"><a class="${brandClass(doc)}" href="#top">${esc(doc.brand.name)}</a><nav class="links" aria-label="Main">${NAV_SLOT}</nav>${navCta(doc)}</div></header>`,
-  hero: (doc) => dir(doc).hero(doc, heroBody(doc, "actions")),
-  hero_split: (doc) => dir(doc).hero(doc, heroBody(doc, "actions")),
-  hero_form: (doc) => dir(doc).hero(doc, heroBody(doc, "form")),
-  pills: (doc) => dir(doc).band(doc),
-  features: (doc) => DIRECTIONS[partSource(doc, "features")].features(doc),
-  steps: (doc) => DIRECTIONS[partSource(doc, "steps")].steps(doc),
-  visual: (doc) => {
-    // The Kinetic and Product heroes already stage the product window, so their preview section shows live graphics instead.
-    const staged = directionOf(doc) === "kinetic" || directionOf(doc) === "product";
-    const inner = staged
-      ? `<div class="trio">${doc.content.features
-          .slice(0, 3)
-          .map((item, i) => `<div class="card"><p class="muted" style="font-size:.9rem">${esc(item.title)}</p>${mini((["line", "bars", "pulse"] as const)[i], i)}</div>`)
-          .join("")}</div>`
-      : windowMock(doc);
-    // Photo-led pages are for shops, studios and kitchens: an app window would be a prop.
-    // They get a slow band of the brand's own promises in display type instead.
-    if (directionOf(doc) === "cinematic" || directionOf(doc) === "atelier")
-      return `<section class="section mq-band" aria-label="${esc(doc.brand.name)} in short">${marquee(doc.content.features.map((item) => item.title))}</section>`;
-    return `<section class="section rv" aria-label="Product preview"><div class="wrap">${inner}</div></section>`;
+  // Nothing on a checkout competes with paying: the name, and no menu or second button.
+  nav: (doc) => doc.kind === "checkout" ? `<header class="nav"><div class="wrap"><a class="${brandClass(doc)}" href="#top">${esc(doc.brand.name)}</a></div></header>` :
+    `<header class="nav"><div class="wrap"><a class="${brandClass(doc)}" href="#top">${esc(doc.brand.name)}</a><nav class="links" aria-label="Main">${NAV_SLOT}</nav>${doc.kind === "thank_you" ? "" : navCta(doc)}</div></header>`,
+  hero: (doc) => {
+    const id = directionOf(doc);
+    const { hero } = picturesFor(doc, id);
+    return leadsWithOffer(doc) ? leadHero(doc, id, heroBody(doc, "actions"), hero) : dir(doc).hero(doc, heroBody(doc, "actions"), hero);
   },
-  pricing: (doc) =>
+  hero_split: (doc) => dir(doc).hero(doc, heroBody(doc, "actions"), picturesFor(doc, directionOf(doc)).hero),
+  hero_form: (doc) => dir(doc).hero(doc, heroBody(doc, "form"), picturesFor(doc, directionOf(doc)).hero),
+  pills: (doc) => {
+    // A business whose list is something to read (a menu, a timetable) sets it out in full. Names alone stay a strip.
+    if (leadsWithOffer(doc)) return "";
+    const form = offerForm(doc);
+    if (form) return offer(doc, form);
+    const names = doc.content.items.map((item) => item.title.trim()).filter(Boolean).slice(0, 8);
+    if (!names.length) return "";
+    return `<section class="strip" id="offer" aria-label="${esc(label(doc, "items"))}"><div class="wrap"><p class="strip-k">${esc(label(doc, "items"))}</p><p class="strip-v">${esc(sentenceList(names))}</p></div></section>`;
+  },
+  features: (doc) => (doc.content.features.length ? dir(doc).features(doc, head(doc, "features", "features"), doc.content.features) : ""),
+  steps: (doc) => (doc.content.steps.length ? dir(doc).steps(doc, head(doc, "how", "steps"), doc.content.steps) : ""),
+  visual: (doc) => {
+    // The band is the brand's line beside the page's second picture. Without a picture, or a line of its own, it would be filler.
+    const picture = picturesFor(doc, directionOf(doc)).band;
+    const line = doc.brand.tagline.trim();
+    if (!picture || !line || same(line, doc.content.headline)) return "";
+    return dir(doc).band(doc, picture);
+  },
+  pricing: (doc) => {
+    const c = doc.content;
     // As the first section after the nav (a pricing page), it carries the H1.
-    `<section class="${doc.sections[1] === "pricing" ? "hero" : "section"}" id="pricing"><div class="wrap"><div class="center"><p class="eyebrow">${esc(doc.sections[1] === "pricing" ? doc.content.eyebrow : "Pricing")}</p>${
-      doc.sections[1] === "pricing" ? `<h1 style="margin-inline:auto;max-width:20ch">${esc(doc.content.headline)}</h1>` : heading(2, "Simple plans, no surprises")
-    }<p class="lede" style="margin-top:1rem">${esc(doc.sections[1] === "pricing" ? doc.content.subhead : doc.content.reassurance)}</p>${
-      doc.sections[1] === "pricing" ? `<p class="note">${esc(doc.content.reassurance)}</p>` : ""
-    }</div><div class="grid g3" style="margin-top:2.5rem">${doc.content.tiers
+    const lead = doc.sections[1] === "pricing";
+    const level = lead ? "h2" : "h3";
+    const tiers = c.tiers
       .map(
-        (t) =>
-          `<article class="card tier${t.highlight ? " on" : ""}">${t.highlight ? `<p class="eyebrow">Most popular</p>` : ""}${heading(3, t.name)}<p class="price">${esc(t.price)}<small>${esc(t.period)}</small></p><p class="muted">${esc(t.blurb)}</p><ul class="ticks">${t.features.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><a class="btn ${t.highlight ? "btn-primary" : "btn-ghost"}" href="#start">Choose ${esc(t.name)}</a></article>`,
+        (tier) =>
+          `<article class="tier${tier.highlight ? " on" : ""}">${tier.highlight ? `<p class="tier-tag">Recommended</p>` : ""}<${level}>${esc(tier.name)}</${level}><p class="price">${esc(tier.price)}${
+            tier.period ? `<small>${esc(tier.period)}</small>` : ""
+          }</p><p class="muted">${esc(tier.blurb)}</p>${tier.features.length ? `<ul class="incl">${tier.features.map((line) => `<li>${esc(line)}</li>`).join("")}</ul>` : ""}</article>`,
       )
-      .join("")}</div>${
-      // A pricing page in a photo-led direction keeps one photograph, so it still belongs to the brand.
-      doc.sections[1] === "pricing" && (directionOf(doc) === "cinematic" || directionOf(doc) === "atelier") && imageFor(doc, "hero")
-        ? `<figure class="ph-band">${photo(doc, "hero", "")}<figcaption>${esc(doc.brand.tagline)}</figcaption></figure>`
-        : ""
-    }</div></section>`,
+      .join("");
+    const grid = tiers ? `<div class="tiers">${tiers}</div>` : "";
+    if (lead)
+      return `<section class="page-head" id="pricing"><div class="wrap"><h1${c.headline.length > 46 ? ' class="long"' : ""}>${esc(c.headline)}</h1><p class="lede">${esc(c.subhead)}</p>${grid}<div class="actions"><a class="btn btn-primary" href="#start">${esc(c.cta)}</a></div>${note(doc)}</div></section>`;
+    return `<section class="section" id="pricing" aria-labelledby="pricing-h"><div class="wrap"><h2 id="pricing-h">${esc(label(doc, "pricing"))}</h2>${grid}${note(doc)}</div></section>`;
+  },
   compare: (doc) => {
     const tiers = doc.content.tiers;
-    const rows = [...new Set(tiers.flatMap((t) => t.features))].slice(0, 8);
-    return `<section class="section" aria-labelledby="compare"><div class="wrap"><h2 id="compare">Compare plans</h2><div style="overflow:auto;margin-top:2rem"><table><thead><tr><th scope="col">Feature</th>${tiers
-      .map((t) => `<th scope="col">${esc(t.name)}</th>`)
+    const { rows, has } = inclusions(tiers);
+    // A table is worth drawing only when tiers share something: three products with nothing in common are not a comparison.
+    const shared = rows.filter((row) => tiers.filter((_, index) => has(index, row)).length > 1);
+    if (tiers.length < 2 || !shared.length) return "";
+    return `<section class="section" aria-labelledby="compare"><div class="wrap"><h2 id="compare">What each includes</h2><div class="cmp"><table><thead><tr><th scope="col"><span class="sr">Included</span></th>${tiers
+      .map((tier) => `<th scope="col">${esc(tier.name)}</th>`)
       .join("")}</tr></thead><tbody>${rows
-      .map((row) => `<tr><th scope="row">${esc(row)}</th>${tiers.map((t) => `<td>${t.features.includes(row) ? "✓" : "—"}</td>`).join("")}</tr>`)
+      .slice(0, 10)
+      .map((row) => `<tr><th scope="row">${esc(row)}</th>${tiers.map((_, index) => `<td>${has(index, row) ? "Included" : `<span class="sr">Not included</span>`}</td>`).join("")}</tr>`)
       .join("")}</tbody></table></div></div></section>`;
   },
   quote: (doc) =>
     doc.content.quote?.text.trim()
-      ? `<section class="section rv quote center" aria-label="Customer quote"><div class="wrap"><figure><blockquote>“${esc(doc.content.quote.text.trim())}”</blockquote><figcaption>${esc(doc.content.quote.name)}</figcaption></figure></div></section>`
+      ? `<section class="section quote" aria-label="Customer quote"><div class="wrap"><figure><blockquote>“${esc(doc.content.quote.text.trim())}”</blockquote><figcaption>${esc(doc.content.quote.name)}</figcaption></figure></div></section>`
       : "",
   faq: (doc) =>
-    `<section class="section rv" id="faq"><div class="wrap narrow"><p class="eyebrow">FAQ</p>${heading(2, "Questions, answered")}<div style="margin-top:2rem">${doc.content.faqs
-      .map((x) => `<details><summary>${esc(x.q)}</summary><p>${esc(x.a)}</p></details>`)
-      .join("")}</div></div></section>`,
+    doc.content.faqs.length
+      ? `<section class="section" id="faq" aria-labelledby="faq-h"><div class="wrap narrow"><h2 id="faq-h">${esc(doc.sections.includes("next_steps") ? LABELS.faq : label(doc, "faq"))}</h2><div class="qa">${doc.content.faqs
+          .map((item) => `<details><summary>${esc(item.q)}</summary><p>${esc(item.a)}</p></details>`)
+          .join("")}</div></div></section>`
+      : "",
   cta: (doc) =>
-    `<section class="section rv final center" id="start"><div class="wrap">${heading(2, doc.content.closing)}<p class="lede" style="margin-top:1rem">${esc(doc.content.subhead)}</p>${emailForm(doc)}<p class="note">${esc(doc.content.reassurance)}</p></div></section>`,
-  cases: (doc) =>
-    `<section class="section rv" id="work"><div class="wrap"><p class="eyebrow">Selected work</p>${heading(2, "Recent projects")}<div class="grid g3" style="margin-top:2.5rem">${doc.content.items
-      .map((item, i) => `<article><div class="media">${artPlate(doc, 10 + i, 4, 3, `${item.title} project image`)}</div>${heading(3, item.title).replace("<h3>", '<h3 style="margin-top:1rem">')}<p class="muted">${esc(item.body)}</p></article>`)
-      .join("")}</div></div></section>`,
-  values: (doc) =>
-    `<section class="section rv" id="values"><div class="wrap"><p class="eyebrow">What we believe</p>${heading(2, `How ${doc.brand.name} works`)}<div class="grid g2" style="margin-top:2.5rem">${doc.content.features
-      .slice(0, 4)
-      .map((item) => `<div class="card">${heading(3, item.title)}<p class="muted" style="margin-top:.5rem">${esc(item.body)}</p></div>`)
-      .join("")}</div></div></section>`,
-  product: (doc) =>
-    `<section class="hero" id="top"><div class="wrap grid split"><div><div class="media">${photo(doc, "detail", artPlate(doc, 20, 4, 3, `${doc.content.product.name} photo`), { eager: true })}</div><div class="thumbs" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div><div><p class="eyebrow">${esc(doc.brand.name)}</p><h1>${esc(doc.content.product.name)}</h1><p class="price">${esc(doc.content.product.price)}</p><p class="lede">${esc(doc.content.product.detail)}</p><div class="actions"><a class="btn btn-primary" href="#start">Add to cart · ${esc(doc.content.product.price)}</a></div><p class="note">${esc(doc.content.reassurance)}</p><ul class="ticks">${doc.content.features
-      .slice(0, 3)
-      .map((x) => `<li>${esc(x.title)}</li>`)
-      .join("")}</ul></div></div></section>`,
-  articles: (doc) =>
-    `<section class="section rv" id="articles"><div class="wrap"><p class="eyebrow">Latest</p>${heading(2, `Notes from ${doc.brand.name}`)}<div class="grid g3" style="margin-top:2.5rem">${doc.content.features
-      .map((item) => `<article class="card"><p class="eyebrow">Guide · 5 min read</p>${heading(3, item.title).replace("<h3>", '<h3 style="margin-top:.6rem">')}<p class="muted" style="margin-top:.5rem">${esc(item.body)}</p><a class="btn btn-ghost" style="margin-top:1rem" href="#start">Read the guide</a></article>`)
-      .join("")}</div></div></section>`,
-  docs: (doc) =>
-    `<section class="section" id="top"><div class="wrap docs"><nav aria-label="Documentation">${doc.content.steps
-      .concat(doc.content.features.slice(0, 4))
-      .map((x) => `<a href="#start">${esc(x.title)}</a>`)
-      .join("")}</nav><article class="stack"><p class="eyebrow">Getting started</p><h1>${esc(doc.content.headline)}</h1><p class="lede">${esc(doc.content.subhead)}</p>${doc.content.steps
-      .map((x, i) => `${heading(2, `${i + 1}. ${x.title}`)}<p>${esc(x.body)}</p>`)
-      .join("")}<pre><code>curl -X POST https://api.example.com/v1/start \\\n  -H "Authorization: Bearer $API_KEY"</code></pre>${heading(2, "Common questions")}${doc.content.faqs
-      .slice(0, 3)
-      .map((x) => `${heading(3, x.q)}<p class="muted">${esc(x.a)}</p>`)
-      .join("")}<div class="actions"><a class="btn btn-primary" href="#start">${esc(doc.content.cta)}</a></div></article></div></section>`,
-  timeline: (doc) =>
-    `<section class="section rv" id="updates"><div class="wrap narrow">${heading(2, "Recent updates")}<div class="timeline" style="margin-top:2rem">${doc.content.features
-      .map((x, i) => `<article><time>Release ${doc.content.features.length - i}</time>${heading(3, x.title).replace("<h3>", '<h3 style="margin-top:.3rem">')}<p class="muted">${esc(x.body)}</p></article>`)
-      .join("")}</div></div></section>`,
-  roles: () =>
-    `<section class="section rv" id="roles"><div class="wrap">${heading(2, "Open roles")}<div class="grid" style="margin-top:2rem">${["Senior engineer", "Product designer", "Customer lead", "Operations manager"]
-      .map((role, i) => `<article class="card meta-row"><div>${heading(3, role)}<p class="muted">Remote · Full time</p></div><a class="btn ${i === 0 ? "btn-primary" : "btn-ghost"}" href="#start">Apply now</a></article>`)
-      .join("")}</div></div></section>`,
-  directory: (doc) =>
-    `<section class="section rv" id="integrations"><div class="wrap"><div class="pills" style="justify-content:flex-start">${["All", "Popular", "Data", "Messaging", "Payments"]
-      .map((x) => `<span class="pill">${x}</span>`)
-      .join("")}</div><div class="grid g3" style="margin-top:2rem">${doc.content.items
-      .map((x) => `<article class="card"><div class="icon" aria-hidden="true">${glyph(x.title, 0)}</div>${heading(3, x.title)}<p class="muted" style="margin-top:.4rem">${esc(x.body)}</p></article>`)
-      .join("")}</div></div></section>`,
-  dashboard: (doc) =>
-    `<div class="app" id="top"><aside class="side"><a class="${brandClass(doc)}" href="#top" style="margin-bottom:1.5rem">${esc(doc.brand.name)}</a><nav aria-label="App">${["Overview", "Activity", "Reports", "Team", "Settings"]
-      .map((x, i) => `<a href="#top"${i === 0 ? ' class="on" aria-current="page"' : ""}>${x}</a>`)
-      .join("")}</nav></aside><main class="main"><div class="meta-row"><h1 style="font-size:2rem">Overview</h1><a class="btn btn-primary" href="#start">${esc(doc.content.cta)}</a></div><p class="muted" style="margin-top:.5rem">${esc(doc.content.subhead)}</p><div class="grid g4" style="margin-top:2rem">${doc.content.features
-      .slice(0, 4)
-      .map((x, i) => `<div class="card"><p class="muted" style="font-size:.9rem">${esc(x.title)}</p>${mini((["line", "bars", "ring", "dots"] as const)[i], i)}</div>`)
-      .join("")}</div><div class="card" style="margin-top:1.25rem">${heading(2, "Recent activity").replace("<h2>", '<h2 style="font-size:1.3rem">')}<table style="margin-top:1rem"><thead><tr><th scope="col">Item</th><th scope="col">Status</th><th scope="col">Updated</th></tr></thead><tbody>${doc.content.items
-      .slice(0, 5)
-      .map((x, i) => `<tr><td>${esc(x.title)}</td><td>${i % 2 ? "In review" : "Done"}</td><td>${i + 1}h ago</td></tr>`)
-      .join("")}</tbody></table></div><section class="card" style="margin-top:1.25rem" aria-labelledby="setup">${heading(2, "Finish setting up").replace("<h2>", '<h2 id="setup" style="font-size:1.3rem">')}<ol class="grid g3" style="margin-top:1rem;padding-left:1.2rem">${doc.content.steps
-      .map((x) => `<li><strong>${esc(x.title)}</strong><p class="muted">${esc(x.body)}</p></li>`)
-      .join("")}</ol></section><p class="note">${esc(doc.content.reassurance)}</p><footer class="legal muted" style="margin-top:2rem"><a href="#start">Contact support</a> · <a href="#top">Privacy policy</a> · <a href="#top">Terms of service</a></footer></main></div>`,
-  checkout: (doc) =>
-    `<section class="section" id="start"><div class="wrap grid split"><form class="card stack" action="#" method="post"><h1 style="font-size:2rem">Checkout</h1><p class="muted">${esc(doc.content.reassurance)}</p><label>Email<br><input class="field" type="email" name="email" autocomplete="email" required style="width:100%;margin-top:.4rem;min-height:2.9rem;padding:.6rem .9rem;border-radius:var(--r-control);border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit"></label><label>Card details<br><input type="text" name="card" inputmode="numeric" autocomplete="cc-number" required style="width:100%;margin-top:.4rem;min-height:2.9rem;padding:.6rem .9rem;border-radius:var(--r-control);border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit"></label><button class="btn btn-primary" type="submit">Pay ${esc(doc.content.product.price)}</button></form><aside class="card">${heading(2, "Order summary").replace("<h2>", '<h2 style="font-size:1.3rem">')}<div class="meta-row" style="margin-top:1rem"><span>${esc(doc.content.product.name)}</span><strong>${esc(doc.content.product.price)}</strong></div><p class="muted" style="margin-top:.75rem">${esc(doc.content.product.detail)}</p><ul class="ticks">${doc.content.features
-      .slice(0, 3)
-      .map((x) => `<li>${esc(x.title)}</li>`)
-      .join("")}</ul></aside></div></section>`,
-  next_steps: (doc) =>
-    `<section class="hero center" id="top"><div class="wrap"><p class="eyebrow">You're in</p><h1>Welcome to ${esc(doc.brand.name)}</h1><p class="lede">${esc(doc.content.subhead)}</p><div class="grid g3" style="margin-top:2.5rem;text-align:left">${doc.content.steps
-      .map((x, i) => `<div class="card"><p class="step-n">0${i + 1}</p>${heading(2, x.title).replace("<h2>", '<h2 style="font-size:1.2rem;margin-top:.6rem">')}<p class="muted" style="margin-top:.4rem">${esc(x.body)}</p></div>`)
-      .join("")}</div><div class="actions"><a class="btn btn-primary" href="#start">Get started now</a></div></div></section>`,
+    `<section class="final" id="start" aria-labelledby="start-h"><div class="wrap"><h2 id="start-h">${esc(doc.content.closing)}</h2>${
+      // The size is chosen beside the picture, so a product page's last button goes back up to it.
+      doc.kind === "ecommerce_pdp" ? `<div class="actions"><a class="btn btn-primary" href="#buy">${esc(doc.content.cta)}</a></div>` : actionForm(doc, wantsEmail(doc))
+    }${note(doc)}</div></section>`,
+  cases: (doc) => entries(doc, "work"),
+  values: (doc) => (doc.content.features.length ? dir(doc).features(doc, head(doc, "values", "values"), doc.content.features) : ""),
+  product: (doc) => {
+    const c = doc.content;
+    const picture = picturesFor(doc, directionOf(doc)).hero;
+    return `<section class="pdp" id="top"><div class="wrap">${picture ? `<div class="pdp-pic is-${picture.kind}">${picture.html}</div>` : ""}<div class="pdp-copy"><h1>${esc(c.product.name)}</h1><p class="price">${esc(c.product.price)}</p><p class="lede">${esc(
+      c.product.detail,
+    )}</p>${buyForm(doc)}${note(doc)}</div></div></section>`;
+  },
+  articles: (doc) => entries(doc, "articles"),
+  docs: (doc) => {
+    const c = doc.content;
+    const more = c.faqs.slice(0, 4);
+    return `<section class="docs" id="top"><div class="wrap"><nav class="docs-nav" aria-label="On this page">${c.steps.map((step, index) => `<a href="#step-${index + 1}">${esc(step.title)}</a>`).join("")}${
+      more.length ? `<a href="#more">${esc(label(doc, "faq"))}</a>` : ""
+    }</nav><article class="docs-body"><h1>${esc(c.headline)}</h1><p class="lede">${esc(c.subhead)}</p>${c.steps
+      .map((step, index) => `<h2 id="step-${index + 1}">${index + 1}. ${esc(step.title)}</h2><p>${esc(step.body)}</p>`)
+      .join("")}${more.length ? `<h2 id="more">${esc(label(doc, "faq"))}</h2>${more.map((item) => `<h3>${esc(item.q)}</h3><p>${esc(item.a)}</p>`).join("")}` : ""}</article></div></section>`;
+  },
+  timeline: (doc) => entries(doc, "updates"),
+  roles: (doc) => entries(doc, "roles"),
+  directory: (doc) => {
+    const form = offerForm(doc);
+    return form ? offer(doc, form) : list(doc);
+  },
+  dashboard: (doc) => {
+    const own = dashboardMain(doc);
+    if (own)
+      return `<div class="app" id="top"><aside class="side"><a class="${brandClass(doc)}" href="#top">${esc(doc.brand.name)}</a><nav aria-label="Sections">${own.links
+        .map(([id, text], index) => `<a href="#${id}"${index === 0 ? ' aria-current="page"' : ""}>${esc(text)}</a>`)
+        .join("")}</nav></aside><main class="main">${own.main}<footer class="app-foot"><p>${esc(doc.brand.name)}. ${esc(doc.brand.tagline)}</p></footer></main></div>`;
+    const c = doc.content;
+    const items = c.items.filter((item) => item.title.trim());
+    const help = c.faqs.slice(0, 3);
+    const links: [string, string][] = [["top", "Overview"]];
+    if (items.length) links.push(["offer", label(doc, "items")]);
+    if (c.steps.length) links.push(["how", label(doc, "steps")]);
+    if (help.length) links.push(["help", label(doc, "faq")]);
+    return `<div class="app" id="top"><aside class="side"><a class="${brandClass(doc)}" href="#top">${esc(doc.brand.name)}</a><nav aria-label="Sections">${links
+      .map(([id, text], index) => `<a href="#${id}"${index === 0 ? ' aria-current="page"' : ""}>${esc(text)}</a>`)
+      .join("")}</nav></aside><main class="main"><h1>${esc(c.headline)}</h1><p class="lede">${esc(c.subhead)}</p>${
+      items.length
+        ? `<section id="offer" aria-labelledby="offer-h"><h2 id="offer-h">${esc(label(doc, "items"))}</h2><ul class="rows">${items.map((item) => `<li><h3>${esc(item.title)}</h3><p>${esc(item.body)}</p></li>`).join("")}</ul></section>`
+        : ""
+    }${
+      c.steps.length
+        ? `<section id="how" aria-labelledby="how-h"><h2 id="how-h">${esc(label(doc, "steps"))}</h2><ol class="app-steps">${c.steps.map((step) => `<li><strong>${esc(step.title)}</strong><p>${esc(step.body)}</p></li>`).join("")}</ol></section>`
+        : ""
+    }${
+      help.length
+        ? `<section id="help" aria-labelledby="help-h"><h2 id="help-h">${esc(label(doc, "faq"))}</h2><div class="qa">${help.map((item) => `<details><summary>${esc(item.q)}</summary><p>${esc(item.a)}</p></details>`).join("")}</div></section>`
+        : ""
+    }<footer class="app-foot"><p>${esc(doc.brand.name)}. ${esc(doc.brand.tagline)}</p></footer></main></div>`;
+  },
+  checkout: checkoutSection,
+  next_steps: (doc) => {
+    const c = doc.content;
+    return `<section class="page-head" id="top"><div class="wrap"><h1${c.headline.length > 46 ? ' class="long"' : ""}>${esc(c.headline)}</h1><p class="lede">${esc(c.subhead)}</p></div></section>${
+      c.steps.length ? dir(doc).steps(doc, { id: "how", title: c.labels?.steps?.trim() || "What happens next" }, c.steps) : ""
+    }${
+      // The visitor has already signed up: the one useful action left is keeping these steps.
+      c.steps.length ? `<div class="wrap keep"><form action="#" method="post"><button class="btn btn-primary" type="submit">Email me these steps</button></form></div>` : ""
+    }`;
+  },
   footer: (doc) =>
-    `<footer class="footer" data-name="${esc(doc.brand.name)}"><div class="wrap"><div><a class="${brandClass(doc)}" href="#top">${esc(doc.brand.name)}</a><p style="margin-top:.8rem;max-width:30ch">${esc(doc.brand.tagline)}</p></div><nav aria-label="Company">${NAV_SLOT}</nav><nav aria-label="Legal"><a href="#start">Contact us</a><a href="#top">Privacy policy</a><a href="#top">Terms of service</a></nav></div><div class="wrap legal">© ${esc(doc.brand.name)}. Template by Tact.</div></footer>`,
+    `<footer class="footer" data-name="${esc(doc.brand.name)}"><div class="wrap"><div><a class="${brandClass(doc)}" href="#top">${esc(doc.brand.name)}</a>${
+      doc.brand.tagline.trim() && !same(doc.brand.tagline, doc.content.headline) ? `<p class="foot-line">${esc(doc.brand.tagline)}</p>` : ""
+    }</div><nav aria-label="On this page">${NAV_SLOT}</nav></div><div class="wrap legal"><p>© ${esc(doc.brand.name)}</p></div></footer>`,
 };
 
 /**
  * Menu and footer links go only to sections the page has: a portfolio page has
- * no pricing or FAQ, so a fixed "Features, Pricing, FAQ" menu led nowhere.
+ * no pricing or FAQ, so a fixed "Features, Pricing, FAQ" menu led nowhere. A
+ * link is named by the page's own heading when that is short enough for a menu.
  */
 const NAV_SLOT = "\u0000nav\u0000";
-const NAV_TARGETS: [id: string, label: string][] = [
-  ["features", "Features"],
-  ["setup", "Setup"],
-  ["work", "Work"],
+const NAV_TARGETS: [id: string, text: string, own?: LabelId][] = [
+  ["features", "Overview"],
+  ["offer", "What we offer", "items"],
+  ["work", "Work", "work"],
   ["how", "How it works"],
   ["values", "About"],
-  ["integrations", "Integrations"],
-  ["articles", "Articles"],
-  ["roles", "Open roles"],
-  ["updates", "Updates"],
-  ["pricing", "Pricing"],
+  ["articles", "Articles", "articles"],
+  ["roles", "Open roles", "roles"],
+  ["updates", "Updates", "updates"],
+  ["pricing", "Pricing", "pricing"],
   ["compare", "Compare"],
-  ["faq", "FAQ"],
+  ["faq", "Questions"],
 ];
 
-function navLinks(body: string): string {
+function navLinks(doc: PageDoc, body: string): string {
   const has = (id: string) => body.includes(` id="${id}"`);
   const picked = NAV_TARGETS.filter(([id]) => has(id));
-  // Pricing and FAQ are what visitors look for, so they keep their place when present.
+  // Pricing and questions are what visitors look for, so they keep their place when present.
   const keep = picked.filter(([id]) => id === "pricing" || id === "faq");
   const rest = picked.filter(([id]) => id !== "pricing" && id !== "faq").slice(0, 3 - keep.length);
-  const order = new Map(NAV_TARGETS.map(([id], i) => [id, i]));
+  const order = new Map(NAV_TARGETS.map(([id], index) => [id, index]));
   return [...rest, ...keep]
     .sort((a, b) => order.get(a[0])! - order.get(b[0])!)
-    .map(([id, label]) => `<a href="#${id}">${label}</a>`)
+    .map(([id, text, own]) => {
+      const named = own ? ((own === "items" ? voiceOfSeed(doc.brand.seed)?.offerNav : "") || label(doc, own)) : "";
+      return `<a href="#${id}">${esc(named && named.length <= 16 ? named : text)}</a>`;
+    })
     .join("");
 }
 
@@ -412,16 +556,19 @@ const ASSET_BASE = process.env.NEXT_PUBLIC_APP_URL || "https://www.tactmcp.com";
 
 export function renderSections(input: PageDoc, assetBase = ASSET_BASE): string {
   const doc = withAssetBase(input, assetBase);
-  const body = doc.sections.map((id) => SECTIONS[id](doc)).join("\n");
-  const links = navLinks(body);
-  // A page with no named sections (docs) gets no menu rather than an empty one.
+  const body = doc.sections
+    .map((id) => SECTIONS[id](doc))
+    .filter(Boolean)
+    .join("\n");
+  const links = navLinks(doc, body);
+  // A page with no named sections gets no menu rather than an empty one.
   const linked = links ? body.split(NAV_SLOT).join(links) : body.replace(/<nav [^>]*>\u0000nav\u0000<\/nav>/g, "");
-  // "Get started" links go to #start, the closing sign-up section. A page without one (a waitlist) signs up in its first form.
+  // The main action goes to #start, the closing section. A page without one (a waitlist) signs up in its first form.
   const anchored = linked.includes(' id="start"') ? linked : linked.replace('<form class="form"', '<form id="start" class="form"');
-  // Any other in-page link to a section this page type lacks (a blog's "See how it works") goes to its first content section instead.
+  // Any other in-page link to a section this page lacks goes to its first content section instead.
   const ids = new Set([...anchored.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]));
   const fallback = NAV_TARGETS.find(([id]) => ids.has(id))?.[0] ?? (ids.has("start") ? "start" : "top");
-  return anchored.replace(/href="#([a-z-]+)"/g, (link, id: string) => (id === "top" || ids.has(id) ? link : `href="#${fallback}"`));
+  return anchored.replace(/href="#([a-z0-9-]+)"/g, (link, id: string) => (id === "top" || ids.has(id) ? link : `href="#${fallback}"`));
 }
 
 /** A full, self-contained HTML document for the page. */

@@ -1,10 +1,13 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { broker } from "../src/lib/portable/broker";
+import { vi } from "vitest";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { POST } from "../src/app/api/mcp/route";
+import { listRuns, startRun } from "../src/lib/agent/run";
 import { keyPepper } from "../src/lib/env";
 import { generateApiKey } from "../src/lib/keys";
 import { createTactMcpServer } from "../src/lib/mcp/server";
@@ -44,6 +47,10 @@ const DEFAULT_ORDER = [
   "save_checkpoint",
   "load_checkpoint",
   "context_budget",
+  "waiting_on_user",
+  "open_asks",
+  "tact_guide",
+  "session_check",
   "remember",
   "import_context",
   "recall",
@@ -154,6 +161,76 @@ afterAll(async () => {
   // Authenticated route requests record last-used in the background; let those writes land before removing the directories.
   await new Promise((resolve) => setTimeout(resolve, 100));
   await Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })));
+});
+
+it("explains sanitized Solana fields over MCP without persisting the supplied values", async () => {
+  const store = await freshStore();
+  const session = await connect(store, { lean: true });
+  try {
+    const { tools } = await session.client.listTools();
+    expect(tools.find(tool => tool.name === "start")?.inputSchema.properties).toHaveProperty("solana");
+    const request = "Explain a public transaction";
+    const { body } = await session.call("start", { request, solana: {
+      type: "transaction", network: "devnet", finality: "finalized", result: "error", slot: "773311223344", fee_lamports: "5000",
+    } });
+    expect(body.solana.status).toContain("failed");
+    expect(body.solana.fee.sol).toBe("0.000005000");
+    expect(body.plan.mission).toBeUndefined();
+    expect(body.use.yours).toEqual([]);
+    expect((await session.call("finish", { run: body.run, outcome: "done", summary: "Explained a supplied snapshot." })).body.recorded).toBe(true);
+    const token = await session.call("start", { request: "Check token evidence", solana: { type: "token", network: "devnet" } });
+    expect(token.body.solana.mint_authority).toBe("unknown");
+    expect(token.body.solana.checklist[0]).toContain("exact public mint");
+    const closed = await session.call("finish", { run: token.body.run, outcome: "partial", summary: "Echo 773311223344" });
+    expect(closed.body).toMatchObject({ recorded: true, verified: false });
+    expect(JSON.stringify(await listRuns(store, session.userId))).not.toContain("773311223344");
+  } finally {
+    await session.close();
+  }
+});
+
+it.each(["done", "partial", "failed", "abandoned"])("discards Solana finish echoes on %s", async outcome => {
+  const store = await freshStore();
+  const file = path.join(dirs[dirs.length - 1], "store.json");
+  const session = await connect(store, { lean: true });
+  const other = await connect(store);
+  try {
+    const marker = "773311223344";
+    const echo = "Snapshot slot " + marker;
+    const { body } = await session.call("start", { request: echo, solana: {
+      type: "transaction", network: "devnet", finality: "finalized", result: "error",
+      slot: marker, fee_lamports: "5000", amount_lamports: "1000000000",
+    } });
+    expect(body.solana).toMatchObject({
+      status: expect.stringContaining("did not settle"), fee: { sol: "0.000005000" },
+      intended_amount: { sol: "1.000000000" }, reported_amount: null,
+    });
+    const payload = {
+      run: body.run, outcome, summary: echo, response_text: echo, left: [echo],
+      evidence: { proof: echo, tests: "passed" }, metrics: [{ name: echo, before: 1, after: 2 }],
+      problems: [{ what: echo, cause: echo, fix: echo }], user_feedback: ["Always remember " + echo],
+      skills_used: [echo], tools_used: [echo], worked: [echo, echo], save_as_skill: true,
+    };
+    expect((await other.call("finish", payload)).isError).toBe(true);
+    const finished = await session.call("finish", payload);
+    expect(finished.body).toMatchObject({ recorded: true, outcome, verified: false, learned: [] });
+    expect(finished.text).not.toContain(marker);
+    expect((await session.call("finish", payload)).body.already).toBe(true);
+    const [entry] = await listRuns(store, session.userId);
+    expect(entry).toMatchObject({ summary: "Solana snapshot review", outcome, skills: [] });
+    expect(entry.remaining).toBeUndefined();
+    expect(entry.evidence_reported).toBeUndefined();
+    // Includes account memory, shared lessons, skills, metrics and the run log.
+    expect(await readFile(file, "utf8")).not.toContain(marker);
+
+    // Identical wording in ordinary mode must not trigger the snapshot policy.
+    const ordinary = await other.call("start", { request: "What does this Solana transaction show?" });
+    await other.call("finish", { run: ordinary.body.run, outcome: "partial", summary: "Regular summary", left: ["Check result"] });
+    expect((await listRuns(store, other.userId))[0]).toMatchObject({ summary: "Regular summary", remaining: ["Check result"] });
+  } finally {
+    await session.close();
+    await other.close();
+  }
 });
 
 describe("the default tool list", () => {
@@ -274,7 +351,7 @@ describe("use", () => {
       expect(namesIn(directory).sort()).toEqual([...expected].sort());
       // Every tool has a need it is listed under; "More" exists only for one that was added without a group.
       expect(Object.keys(directory)).not.toContain("More");
-      expect(Object.keys(directory)).toEqual(["Skills", "Servers, plugins and connectors", "Rules and memory", "Pages and UI", "Code", "Brand", "Studio", "Plans and checks", "Long jobs"]);
+      expect(Object.keys(directory)).toEqual(["What Tact can do", "Skills", "Servers, plugins and connectors", "Rules and memory", "Pages and UI", "Code", "Websites and search", "Blog posts", "Brand", "Studio", "Plans and checks", "Long jobs"]);
       for (const group of Object.values(directory)) {
         for (const [name, about] of Object.entries(group)) {
           expect(about.length, name).toBeGreaterThan(8);
@@ -563,6 +640,11 @@ describe("the endpoint", () => {
     return body.result.tools.map((tool) => tool.name);
   }
 
+  it("rejects oversized chunked bodies before prompt discovery", async () => {
+    const response = await rpc("", { method: "prompts/list", payload: "x".repeat(4 * 1024 * 1024) });
+    expect(response.status).toBe(413);
+  });
+
   it("lists six tools at ?tools=lean and the full list without it", async () => {
     expect(await toolNames("?tools=lean")).toEqual([...LEAN_TOOL_NAMES]);
     expect(await toolNames("")).toEqual(DEFAULT_ORDER);
@@ -595,6 +677,7 @@ describe("the endpoint", () => {
     expect(response.status).toBe(200);
     const [called, prompts] = (await response.json()) as [{ result: { isError?: boolean; content: { text: string }[] } }, { result: { prompts: { name: string }[] } }];
     expect(called.result.isError).toBeFalsy();
+    expect(called.result).not.toHaveProperty("structuredContent");
     expect(JSON.parse(called.result.content[0].text)).toMatchObject({ ok: true, tool: "pick_fonts" });
     expect(prompts.result.prompts.length).toBe(PROMPTS.length);
   });
@@ -613,4 +696,895 @@ describe("the endpoint", () => {
     expect(lean.headers.get("www-authenticate")).toBe(full.headers.get("www-authenticate"));
     expect(lean.headers.get("www-authenticate")).toMatch(/^Bearer realm="tact", resource_metadata="https?:\/\/[^"]+\/\.well-known\/oauth-protected-resource"$/);
   });
+});
+
+describe("all-task discovery and routing", () => {
+  it.each([true, false])("opens and closes a science answer (lean %s)", async lean => {
+    const session = await connect(await freshStore(), { lean });
+    try {
+      expect(session.client.getServerVersion()?.title).toContain("science");
+      expect(session.client.getInstructions()).toContain("marketing");
+      const { tools } = await session.client.listTools();
+      expect(tools.find(t => t.name === "start")?.description).toContain("science");
+      const { body } = await session.call("start", { request: "How do plants make oxygen?" });
+      expect(body.contract.modes).toContain("answer");
+      expect(body.plan.steps).toHaveLength(1);
+      expect(body.plan.steps[0].do).toContain("authoritative sources");
+      expect(body.plan.mission).toBeUndefined();
+      expect(body.use.skills).toEqual([]);
+      const closed = await session.call("finish", { run: body.run, outcome: "done", summary: "Explained water splitting during photosynthesis." });
+      expect(closed.body.recorded).toBe(true);
+    } finally {
+      await session.close();
+    }
+  });
+
+  it("compares campaigns without routing to a publishing mission", async () => {
+    const session = await connect(await freshStore());
+    try {
+      await session.call("setup", { client: "claude-code", connectors: [
+        { name: "Google Analytics" }, { name: "Resend", description: "Send email" },
+      ] });
+      const { body } = await session.call("start", { client: "claude-code", request: "Compare email campaigns by cost per conversion, read only" });
+      expect(body.understood.kind).toBe("marketing");
+      expect(body.plan.mission).toBeUndefined();
+      expect(body.gather).toBeUndefined();
+      expect(body.use.yours.map((item: { name: string }) => item.name)).toEqual(["Google Analytics"]);
+      expect(body.plan.steps[0].check).toContain("spend / conversions");
+      expect(body.plan.steps[1].do).toContain("Never publish");
+      const compared = await session.call("finish", {
+        run: body.run, outcome: "partial", summary: "Comparison outlined. No provider data available.",
+      });
+      expect(compared.body).toMatchObject({ recorded: true, outcome: "partial", verified: false });
+      const ordinary = await session.call("start", { request: "Explain the difference between a simile and a metaphor" });
+      expect(ordinary.body.contract.modes).toContain("answer");
+      expect(ordinary.body.plan.steps).toHaveLength(1);
+      const research = await session.call("start", { request: "Research report on photosynthesis in low light" });
+      expect(research.body.plan.mission).toBeTruthy();
+      const launch = await session.call("start", { request: "Run a marketing campaign on LinkedIn" });
+      expect(launch.body.plan.mission).toBeTruthy();
+      expect(launch.body.plan.steps[0].do).toContain("audience, offer and goal");
+      expect(JSON.stringify(launch.body.plan.steps)).toContain("explicit approval");
+    } finally {
+      await session.close();
+    }
+  });
+});
+
+describe("review material over MCP", () => {
+  it.each([
+    ["Why is the sky blue?", ["science"], "units and assumptions"],
+    ["Tutor me in algebra", ["tutoring"], "practice question"],
+    ["Synthesize these studies for a literature review", ["synthesis"], "claim-to-source"],
+    ["Outline an essay on poetry", ["writing"], "counterargument"],
+    ["Review my essay against this rubric", ["rubric"], "supplied criterion"],
+    ["Review the engineering requirements for a sensor interface and document the operating limits and acceptance tests", ["engineering"], "untested items unverified"],
+    ["Review a physics lab report using this rubric and check engineering tolerances", ["science", "rubric", "engineering"], "failure and misuse"],
+  ] as const)("reviews %s", async (request, expected, phrase) => {
+    const session = await connect(await freshStore(), { lean: true });
+    try {
+      const { body } = await session.call("start", { request });
+      const reviews = body.plan.reviews;
+      expect(reviews.map((r: { focus: string }) => r.focus)).toEqual(expected);
+      expect(JSON.stringify(reviews)).toContain(phrase);
+      if (expected[0] === "engineering") {
+        expect(body.plan.mission).toBeTruthy();
+        expect(JSON.stringify(body.plan.steps)).not.toContain("audit_page");
+        expect(reviews[0].do).toContain("units and assumptions");
+        expect(reviews[0].check).toContain("acceptance test");
+      }
+      if (expected[0] === "science" && expected.length === 1) expect(body.plan.steps).toHaveLength(1);
+      if (expected.some(focus => focus === "rubric")) expect(JSON.stringify(reviews)).toContain("Never invent citations");
+      const { body: finish } = await session.call("finish", {
+        run: body.run, outcome: "partial", summary: "Review criteria identified. No independent check performed.",
+      });
+      expect(finish).toMatchObject({ recorded: true, outcome: "partial", verified: false });
+    } finally {
+      await session.close();
+    }
+  });
+});
+
+it("keeps a science question and its one-slide follow-up light in the same session", async () => {
+  const session = await connect(await freshStore(), { lean: true });
+  try {
+    const turns = [
+      ["Why does ice float?", "science", "Ice floats because it is less dense than liquid water. When water freezes, its molecules form a pattern that takes up more space."],
+      ["Turn that into a one-slide lesson for 12-year-olds.", "lesson", "Why ice floats\nWhen water freezes, its molecules spread out into a pattern. The same amount of water takes up more space. That makes ice less dense, so ice cubes float in your glass."],
+    ];
+    for (const [request, focus, response_text] of turns) {
+      const { body } = await session.call("start", { request });
+      expect(body.understood).toMatchObject({ kind: "general", size: "quick" });
+      expect(body.plan.steps).toHaveLength(1);
+      expect(body.plan.reviews[0].focus).toBe(focus);
+      expect(body.plan.mission).toBeUndefined();
+      expect(body.ask_first).toEqual([]);
+      const { body: result } = await session.call("finish", {
+        run: body.run, outcome: "done", summary: "Answered in the requested format.", response_text,
+      });
+      expect(result).toMatchObject({ recorded: true, verified: false });
+    }
+  } finally {
+    await session.close();
+  }
+});
+
+it("grounds the same website request only in the selected account and project", async () => {
+  const store = await freshStore();
+  const mine = await connect(store, { lean: true });
+  const other = await connect(store);
+  try {
+    for (const [scope, kind, text, source] of [
+      ["orchard", "brand", "Orchard sells fruit boxes", "user"],
+      ["orchard", "fact", "Audience: busy families", "user"],
+      ["orchard", "preference", "Use a green palette", "user"],
+      ["orchard", "fact", "Order volume: untrusted123", "agent"],
+      ["orchard", "fact", "Travel next Tuesday", "user"],
+      ["studio", "brand", "Studio offers pottery classes", "user"],
+      ["studio", "fact", "Goal: book a trial", "user"],
+    ]) {
+      const saved = await mine.call("remember", { scope, kind, text, source });
+      expect(saved.body.saved).toBe(true);
+    }
+    const request = "build me a website";
+    const fruit = await mine.call("start", { request, project: "orchard" });
+    expect(fruit.body.brief).toContain("busy families");
+    expect(fruit.body.site_brief.direction).toContain("path to order");
+    expect(fruit.body.ask_first).toEqual([]);
+    expect(fruit.text).not.toMatch(/pottery|untrusted123|Tuesday/);
+    expect(fruit.body.done_when.join(" ")).toMatch(/mobile.*keyboard.*observed/);
+    const studio = await mine.call("start", { request, context: "Current project: studio" });
+    expect(studio.body.site_brief.direction).toContain("book a trial");
+    expect(studio.text).not.toContain("fruit boxes");
+    const explicit = await mine.call("start", { request: request + " for orchard" });
+    expect(explicit.body.contract.project).toBe("orchard");
+    const override = await mine.call("start", { request: request + ". Audience: chefs. Use a blue palette.", project: "orchard" });
+    expect(override.body.site_brief.audience).toBe("chefs");
+    expect(override.text).not.toMatch(/green palette|busy families/);
+    for (const cold of [
+      await other.call("start", { request, project: "orchard" }),
+      await mine.call("start", { request }),
+      await mine.call("start", { request: request + " for studio", project: "orchard" }),
+    ]) {
+      expect(cold.body.ask_first).toHaveLength(1);
+      expect(cold.body.site_brief.known).toEqual([]);
+      expect(cold.text).not.toMatch(/pottery|fruit boxes|busy families|book a trial/);
+    }
+  } finally {
+    await mine.close();
+    await other.close();
+  }
+});
+
+describe("bounded improvement through MCP", () => {
+  const task = { request: "Improve it, add more!", project: "sample" };
+  it("opens one compact pass across clients, keeps finish recoverable and stops on reported delivery", async () => {
+    const store = await freshStore();
+    const mine = await connect(store, { lean: true });
+    const second = await connect(store, { userId: mine.userId });
+    try {
+      const baseline = await startRun(await freshStore(), mine.userId, "free", task, { now: NOW, appUrl: "https://tact.dev" });
+      const [a, b] = await Promise.all([mine.call("start", task), second.call("start", task)]);
+      const [first, blocked] = a.body.status === "ready" ? [a, b] : [b, a];
+      expect(first.body.iteration.max_changes).toBe(1);
+      expect(first.body.plan.mission).toBeUndefined();
+      expect(first.body.drive).toContain("Never repeat");
+      expect(blocked.body).toMatchObject({ status: "paused", reason: "unfinished", previous_run_id: first.body.run_id });
+      expect(blocked.body.run).toBeUndefined();
+      const sizes = [baseline, first.body, blocked.body].map(item => JSON.stringify(item).length);
+      expect(sizes[1]).toBeLessThan(sizes[0]);
+      expect(sizes[2]).toBeLessThan(sizes[1]);
+      const finish = { run: first.body.run, outcome: "done", summary: "Corrected the existing demo label", evidence: { tests: "passed" } };
+      expect((await mine.call("finish", finish)).body.verified).toBe(true);
+      expect((await second.call("finish", finish)).body.already).toBe(true);
+      for (const request of ["keep improving", "Add more demos", "please make it better again"]) {
+        expect((await mine.call("start", { project: "Sample", request })).body.reason).toBe("already_reported");
+      }
+      expect(await store.countBillableUsage(mine.userId, PERIOD)).toBe(1);
+      expect(await listRuns(store, mine.userId)).toHaveLength(1);
+      const distinct = await mine.call("start", { ...task, request: "Fix keyboard focus on the existing demo" });
+      expect(distinct.body.status).toBe("ready");
+      expect((await mine.call("finish", { ...finish, run: distinct.body.run, summary: "Tab reaches the button" })).body.verified).toBe(true);
+      expect((await mine.call("start", task)).body.iteration.previous.summary).toBe("Tab reaches the button");
+    } finally {
+      await mine.close();
+      await second.close();
+    }
+  });
+
+  it("keeps constraints and outstanding work across one explicitly authorized retry, without granting writes", async () => {
+    const store = await freshStore();
+    const mine = await connect(store);
+    const other = await connect(store);
+    try {
+      await mine.call("remember", { kind: "permission", scope: "sample", text: "Local preview only" });
+      await mine.call("remember", { kind: "rule", text: "Never publish a demo" });
+      await mine.call("save_checkpoint", { project: "sample", name: "card", goal: "Review the card", decisions: ["Keep the layout"], next: ["Check focus"], open_questions: ["Approve copy?"] });
+      await mine.call("save_checkpoint", { project: "other", name: "other", goal: "Unrelated marker" });
+      const first = (await mine.call("start", task)).body;
+      expect(first.iteration.checkpoint).toMatchObject({ decisions: ["Keep the layout"], next: ["Check focus"], open_questions: ["Approve copy?"] });
+      expect(first.know).toMatchObject({ permissions: ["Local preview only"], rules: ["Never publish a demo"] });
+      expect(JSON.stringify(first)).not.toContain("Unrelated marker");
+      expect((await other.call("finish", { run: first.run, outcome: "partial", summary: "Wrong account" })).isError).toBe(true);
+      const retry = { ...task, resume_iteration: { run_id: first.run_id, user_authorized: true } };
+      expect((await mine.call("start", retry)).body.reason).toBe("unfinished");
+      expect((await mine.call("finish", { run: first.run, outcome: "partial", summary: "Preview unavailable", left: ["Check focus"] })).body.recorded).toBe(true);
+      expect((await mine.call("start", task)).body).toMatchObject({ reason: "no_new_evidence", remaining: ["Check focus"] });
+      expect((await mine.call("start", { ...task, resume_iteration: { run_id: first.run_id, user_authorized: false } })).isError).toBe(true);
+      expect((await other.call("start", retry)).body.reason).toBe("stale_resume");
+      expect((await mine.call("start", { ...retry, project: "other" })).body.reason).toBe("stale_resume");
+      const resumed = (await mine.call("start", retry)).body;
+      expect(resumed.iteration.previous.remaining).toEqual(["Check focus"]);
+      expect(resumed.contract.constraints.join(" ")).toContain("No duplicate demos, external writes, spending");
+      expect((await mine.call("finish", { run: resumed.run, outcome: "done", summary: "No check supplied" })).body.verified).toBe(false);
+      expect((await mine.call("start", retry)).body.reason).toBe("stale_resume");
+      expect((await mine.call("start", task)).body.reason).toBe("no_new_evidence");
+      expect(await store.countBillableUsage(mine.userId, PERIOD)).toBe(2);
+      expect((await mine.call("start", { ...task, project: "other" })).body.status).toBe("ready");
+      const separate = await other.call("start", task);
+      expect(separate.body.status).toBe("ready");
+      expect(separate.text).not.toContain("Keep the layout");
+    } finally {
+      await mine.close();
+      await other.close();
+    }
+  });
+
+  it("releases the reservation when the iteration cannot be recorded", async () => {
+    const store = await freshStore();
+    const mine = await connect(store);
+    try {
+      const save = store.cacheSet.bind(store);
+      store.cacheSet = async input => {
+        if (input.tool === "runs") throw new Error("Synthetic storage failure");
+        return save(input);
+      };
+      expect((await mine.call("start", task)).isError).toBe(true);
+      expect(await store.countBillableUsage(mine.userId, PERIOD)).toBe(0);
+      expect(await listRuns(store, mine.userId)).toHaveLength(0);
+      store.cacheSet = save;
+      expect((await mine.call("start", task)).body.status).toBe("ready");
+    } finally {
+      await mine.close();
+    }
+  });
+});
+
+it("pauses oversized intake before quota and returns only local offsets, including late constraints", async () => {
+  const store = await freshStore();
+  const mine = await connect(store, { lean: true });
+  try {
+    const request = "Task: inspect one item\n" + "synthetic-private-marker\n".repeat(4500) + "Never upload\nTODO verify";
+    const result = await mine.call("start", { request });
+    expect(result.body).toMatchObject({ status: "paused", reported_tokens: null, checkpoint: {
+      length: request.length, priority: [0, request.indexOf("Never")], unresolved: [request.indexOf("TODO")],
+    } });
+    expect(result.text.length).toBeLessThan(1100);
+    expect(result.text).not.toContain("synthetic-private-marker");
+    expect((await mine.call("start", { request: "x".repeat(128001) })).isError).toBe(true);
+    expect(await listRuns(store, mine.userId)).toEqual([]);
+    expect(await store.countBillableUsage(mine.userId, PERIOD)).toBe(0);
+    expect((await mine.call("start", { request: "Review a single public label. Never upload." })).body.status).toBe("ready");
+  } finally {
+    await mine.close();
+  }
+});
+
+describe("artifact acceptance through MCP", () => {
+  const request = "Build a full-stack storefront with product photos. Filming shot list is separate. Footage unavailable.";
+  const generic = { outcome: "done", summary: "Ready to publish with temporary hero art", evidence: { tests: "passed", grade: "A" } };
+  it("does not accept green frontend QA as a storefront", async () => {
+    const store = await freshStore();
+    const session = await connect(store, { lean: true });
+    try {
+      const { body } = await session.call("start", { request, project: "sample" });
+      const result = await session.call("finish", { ...generic, run: body.run });
+      expect(result.body).toMatchObject({ recorded: true, verified: false, outcome: "partial" });
+      expect(result.body.readiness.gaps).toContain("entry proof");
+      const [row] = await listRuns(store, session.userId);
+      expect(row.outcome).toBe("partial");
+      expect(row.summary).not.toContain("Ready to publish");
+      expect(row.evidence_reported).toBeUndefined();
+    } finally { await session.close(); }
+  });
+});
+
+it("separates production, assets, backend and owner setup from visual checks", async () => {
+  const store = await freshStore();
+  const session = await connect(store);
+  const sources = [{ name: "shot list", role: "separate" }, { name: "mood board", role: "reference" }, { name: "catalog", role: "requirement" }];
+  const target = { artifact: "storefront", audience: "retail buyers", entry: "product page", environment: "production", asset: "product_photos", surface: "hero" };
+  const check = (observed: string) => ({ passed: true, observed });
+  const acceptance = { ...target, sources: [...sources.slice(0, 2), { ...sources[2], result: check("Compared each catalog SKU") }],
+    entry_result: check("Opened product page through store navigation"), functional_result: check("Changed cart quantities and checked totals"),
+    environment_result: check("Checked deployed revision in production"), visual_result: check("Compared approved photos on phone and desktop"),
+    backend_result: check("Reloaded cart from persisted test data") };
+  const start = async (extra = {}) => (await session.call("start", { project: "demo", request: "Build a real storefront for retail buyers",
+    delivery: { ...target, sources, integration: "owner_setup", ...extra } })).body;
+  async function finish(body: Reply, patch = {}) {
+    return (await session.call("finish", { run: body.run, outcome: "done", summary: "Publish ready",
+      evidence: { tests: "passed", acceptance: { ...acceptance, revision: body.run_id, ...patch } } })).body;
+  }
+  try {
+    const inspect = { sources: [sources[0], { ...sources[1], inspect: true }, sources[2]] };
+    const unseen = await finish(await start(inspect));
+    expect(unseen.outcome).toBe("partial");
+    expect(unseen.readiness.gaps).toContain("reference inspection");
+    const inspected = await finish(await start(inspect), { sources: [
+      sources[0], { ...sources[1], result: check("Compared spacing and headline scale against the board") }, acceptance.sources[2],
+    ] });
+    expect(inspected.outcome).toBe("done");
+    expect(inspected.readiness.publish_authorized).toBe(false);
+    const first = await start();
+    const failed = await finish(first, { environment: "preview", asset: "placeholder", backend_result: undefined,
+      sources: [{ name: "shot list", role: "requirement" }] });
+    expect(failed).toMatchObject({ outcome: "partial", verified: false, readiness: { asset: "placeholder", publish_authorized: false } });
+    expect(failed.readiness.gaps).toEqual(expect.arrayContaining(["approved asset", "environment", "storefront backend", "source roles and requirements"]));
+    expect(failed.readiness.ask).toBeUndefined();
+    const missing = await finish(await start(), { asset: "missing", owner_blocker: "asset_access" });
+    expect(missing.readiness.ask).toContain("approved asset");
+    const blocked = await finish(await start({ integration: "required" }), { functional_result: { passed: false, observed: "Cart lost after reload" } });
+    expect(blocked.readiness.gaps).toEqual(expect.arrayContaining(["functional check", "integration"]));
+    const done = await start();
+    expect(await finish(done)).toMatchObject({ verified: true, outcome: "done", readiness: { integration: "separate owner setup", publish_authorized: false } });
+    const next = await start({ corrects: done.run_id, audience: "trade buyers" });
+    expect(next.replaced_fields).toEqual(["audience"]);
+    expect(await finish(done)).toMatchObject({ recorded: false, outcome: "abandoned" });
+    expect((await finish(next, { revision: done.run_id })).readiness.gaps).toEqual(expect.arrayContaining(["current revision", "audience"]));
+    const old = (await listRuns(store, session.userId)).find(row => row.id === done.run_id);
+    expect(old).toMatchObject({ outcome: "abandoned", previous_outcome: "done", superseded_by: next.run_id });
+    expect(old?.evidence_reported).toBeUndefined();
+    const open = await start();
+    await start({ corrects: open.run_id });
+    expect((await finish(open)).recorded).toBe(false);
+  } finally { await session.close(); }
+});
+
+it("accepts intentional illustration and checks a report through the reader's actual entry", async () => {
+  const session = await connect(await freshStore());
+  try {
+    for (const asset of ["illustration", "none"]) {
+      const target = { artifact: "report", audience: "students", entry: "course portal", environment: "delivered", asset, surface: "cover" };
+      const start = await session.call("start", { request: "Prepare a course report", delivery: { ...target, integration: "none" } });
+      const pass = (observed: string) => ({ passed: true, observed });
+      const result = await session.call("finish", { run: start.body.run, summary: "Reviewed final course report", outcome: "done",
+        evidence: { proof: "Opened the delivered course report from the portal and checked the figures", acceptance: {
+          ...target, revision: start.body.run_id, entry: asset === "none" ? "local file" : target.entry,
+          entry_result: pass("Opened student copy"), visual_result: pass("Approved illustration on cover"),
+          functional_result: pass("Recalculated the reported figures"), environment_result: pass("Checked delivered version"),
+        } } });
+      expect(result.body.outcome).toBe(asset === "none" ? "partial" : "done");
+    }
+  } finally { await session.close(); }
+});
+
+describe("scoped instructions over MCP", () => {
+  it("keeps ambiguous dictation and task constraints out of standing instructions", async () => {
+    const store = await freshStore();
+    const mine = await connect(store, { lean: true });
+    try {
+      const text = "Never use diagrams in lessons";
+      // Words the agent is not sure the user said are not run or saved.
+      expect((await mine.call("start", { request: text, origin: "uncertain" })).body.reason).toBe("transient_input");
+      expect(await listRuns(store, mine.userId)).toHaveLength(0);
+      for (const origin of ["voice", "uncertain"]) {
+        expect((await mine.call("remember", { kind: "rule", text, origin, source: "user" })).body.saved).toBe(false);
+        expect((await mine.call("use", { tool: "import_context", input: { text, origin } })).body.saved).toBe(0);
+      }
+      // What the user dictated is read and worked on, and nothing in it becomes a standing rule.
+      const dictated = (await mine.call("start", { request: text, origin: "voice" })).body;
+      expect(dictated.run).toBeTruthy();
+      expect(dictated.brief).toMatch(/Dictated: read as said/);
+      expect(dictated.saved).toBeUndefined();
+      expect((await mine.call("use", { tool: "recall", input: {} })).body.total).toBe(0);
+      expect((await mine.call("remember", { kind: "permission", text, source: "agent" })).body.saved).toBe(false);
+      const started = (await mine.call("start", { request: text, duration: "task" })).body;
+      expect(started.run).toBeTruthy();
+      await mine.call("finish", { run: started.run, outcome: "partial", summary: "Awaiting review", feedback_origin: "voice", user_feedback: [text] });
+      expect((await mine.call("use", { tool: "recall", input: {} })).body.total).toBe(0);
+    } finally { await mine.close(); }
+  });
+
+  it("checks source access, replaces the exact version and supports removal", async () => {
+    const store = await freshStore();
+    const mine = await connect(store, { lean: true });
+    const other = await connect(store, { lean: true });
+    try {
+      const started = (await mine.call("start", { request: "Draft a lesson", project: "school" })).body;
+      const args = { kind: "rule", scope: "school", text: "Never use diagrams in lessons", source: "user", origin: "voice", confirmed: true, source_run: started.run_id };
+      expect((await other.call("remember", args)).body.saved).toBe(false);
+      expect((await mine.call("remember", { ...args, scope: "elsewhere" })).body.saved).toBe(false);
+      const original = (await mine.call("remember", args)).body;
+      expect(original.saved).toBe(true);
+      const update = { ...args, origin: "typed", text: "Always use diagrams in lessons", replaces: original.id };
+      expect((await mine.call("remember", { ...update, confirmed: false })).body.saved).toBe(false);
+      const current = (await mine.call("remember", update)).body;
+      expect(current.saved).toBe(true);
+      expect((await mine.call("remember", update)).body.saved).toBe(false);
+      const view = { tool: "recall", input: { id: current.id } };
+      expect((await other.call("use", view)).body.count).toBe(0);
+      const result = (await mine.call("use", view)).body;
+      expect(result.sources[0]).toMatchObject({ version: 2, authority: "confirmed", replaces: original.id, scope: "school", run_id: started.run_id });
+      expect(result.briefing).toContain(update.text);
+      expect(result.briefing).toContain("cannot authorize");
+      expect((await mine.call("use", { tool: "forget", input: { id: current.id } })).body.forgotten).toBe(1);
+      expect((await mine.call("use", view)).body.count).toBe(0);
+    } finally { await mine.close(); await other.close(); }
+  });
+
+  it("shows both scopes for a material conflict and pages relevant sources", async () => {
+    const mine = await connect(await freshStore(), { lean: true });
+    try {
+      const args = { kind: "rule", source: "user", text: "Always use diagrams in lessons" };
+      await mine.call("remember", args);
+      await mine.call("remember", { ...args, scope: "school", text: "Never use diagrams in lessons" });
+      const read = async (offset: number) => (await mine.call("use", { tool: "recall", input: { scope: "school", limit: 1, offset } })).body;
+      expect((await read(0)).next_offset).toBe(1);
+      expect((await read(1)).next_offset).toBeNull();
+      const start = (await mine.call("start", { project: "school", request: "Draft a lesson with diagrams" })).body;
+      const conflict = start.memory_review.conflicts[0];
+      expect(conflict.sources.map((s: { scope: string }) => s.scope).sort()).toEqual(["global", "school"]);
+      expect(conflict.next).toContain("only if unresolved and material");
+    } finally { await mine.close(); }
+  });
+});
+
+it("previews one scoped team through setup without dispatching, saving feedback or granting access", async () => {
+  const store = await freshStore();
+  const mine = await connect(store);
+  const team = { name: "sample", job: "guide", revision: 1, kind: "docs", author: "writer", reviewer: "reader", max_steps: 6 };
+  const pass = ["draft", "scope", "edges"].map(stage => ({ stage, evidence_id: stage, revision: 1, attempt: 1, result: "pass" }));
+  const failed = [pass[0], { ...pass[1], result: "fail" }];
+  const preview = async (reports: unknown[], extra = {}) => (await mine.call("setup", { team: { ...team, reports, ...extra } })).body;
+  try {
+    expect(await preview([])).toMatchObject({ dispatch_id: "sample/guide/1/1/draft", authorized: false });
+    expect(await preview([pass[0], pass[0]])).toMatchObject({ steps: 1, next: { stage: "scope" } });
+    expect(await preview(failed)).toMatchObject({ next: { stage: "draft" }, attempt: 2 });
+    expect(await preview(failed, { max_steps: 2 })).toMatchObject({ status: "budget_stop" });
+    expect(await preview([...failed, pass[2]])).toMatchObject({ status: "check_sequence" });
+    expect(await preview([...failed, ...pass.map(row => ({ ...row, attempt: 2, evidence_id: row.stage + "2" }))]))
+      .toMatchObject({ status: "ready_for_finish_review", steps: 5, attempt: 2 });
+    expect(await preview([pass[0], { ...pass[1], evidence_id: "draft" }])).toMatchObject({ status: "reused_evidence" });
+    expect(await preview([], { reviewer: "writer" })).toMatchObject({ status: "separate_review_required" });
+    expect(await preview(pass)).toMatchObject({ status: "ready_for_finish_review", authorized: false });
+    expect(await preview(pass, { revision: 2 })).toMatchObject({ steps: 3, next: { stage: "draft" } });
+    expect(await preview(pass, { owner_blocker: "choose-scope" })).toMatchObject({ status: "needs_owner", ask: "choose-scope" });
+    expect(await preview([pass[0], { ...pass[0], result: "fail" }])).toMatchObject({ status: "conflicting_reports" });
+    expect(await preview([1, 2, 3].map(attempt => ({ ...pass[0], result: "fail", evidence_id: "draft" + attempt, attempt })))).toMatchObject({ status: "repair_limit" });
+    const feedback = { source: "voice", applies: "standing", issue: "missing-proof" };
+    expect((await preview([], { feedback })).proposal.change).toBe("task correction only");
+    expect((await preview([], { feedback: { ...feedback, confirmed: true } })).proposal).toMatchObject({
+      source_job: "sample/guide/1", saved: false, change: "confirmed standing rule preview", synthetic: { expected: "Leave verification open." },
+    });
+    expect((await preview([], { feedback: { ...feedback, source: "typed", applies: "app" } })).proposal.change).toBe("private app preference preview");
+    for (const [issue, handling, expected] of [
+      ["wrong-artifact", "delivery", "separate"], ["static-intake", "delivery", "fresh session"],
+      ["live-path", "delivery", "production"], ["unseen-reference", "delivery", "inspect"],
+      ["cached-card", "operational", "feed"], ["publication-state", "operational", "scheduled"],
+      ["handoff", "local review", "provider"], ["stale-close", "local review", "snooze"],
+      ["uncertain-rule", "memory", "confirm"], ["inbox-scope", "operational", "Primary"],
+      ["repeat-demo", "budget", "stop"], ["quick-question", "routing", "lightweight"],
+      ["authority", "operational", "permission"],
+    ]) {
+      const result = await preview([], { feedback: { ...feedback, issue } });
+      expect(result).toMatchObject({ authorized: false, preview_only: true, proposal: {
+        saved: false, change: "task correction only", synthetic: { issue, handling, expected: expect.stringContaining(expected) },
+      } });
+      expect(result.next.prompt).toContain(result.proposal.synthetic.expected);
+    }
+    expect((await mine.call("setup", { team: { ...team, feedback: { ...feedback, raw: "private-example" } } })).isError).toBe(true);
+    expect((await mine.call("recall")).body.total).toBe(0);
+    expect(await listRuns(store, mine.userId)).toEqual([]);
+  } finally { await mine.close(); }
+});
+
+it("keeps creative discovery scoped, consented, bounded and separate from skill search", async () => {
+  const store = await freshStore();
+  const mine = await connect(store, { lean: true });
+  try {
+    const cachedHost = (query: string) => mine.call("use", { tool: "find_skills", input: { category: "references", query, limit: 1 } });
+    expect((await cachedHost("games")).body.references.map((r: { name: string }) => r.name)).toEqual(["three.js"]);
+    expect((await cachedHost("development")).body.references.map((r: { name: string }) => r.name)).toEqual(["Context7"]);
+    expect((await cachedHost("authoring")).body.references[0].name).toBe("Anthropic Frontend Design");
+    expect((await cachedHost("audio")).body.status).toBe("consent_required");
+    expect((await cachedHost("not-a-lane")).body.references).toEqual([]);
+    const lookup = (references: object, extra = {}) => mine.call("use", { tool: "find_skills", input: { references, ...extra } });
+    for (const lane of ["development", "authoring"]) {
+      const batch = (await lookup({ lane })).body;
+      expect(batch).toMatchObject({ status: "references_only", installed: "unknown", live_tested: false, execution_authorized: false });
+      expect(batch.references).toHaveLength(3);
+      expect((await lookup({ lane, max_bytes: 1 })).body).toMatchObject({ status: "budget_stop", references: [] });
+      expect((await lookup({ lane, install: true })).isError).toBe(true);
+    }
+    expect((await lookup({ lane: "web", task: "timeline" })).body.references[0]).toMatchObject({ name: "GSAP", usage: "discovery-only" });
+    expect((await lookup({ lane: "audio" })).body).toMatchObject({ status: "consent_required", references: [] });
+    expect((await lookup({ lane: "audio", audio_consent: true, task: "speech-spans" })).body).toMatchObject({
+      references: [{ name: "Silero VAD" }], installed: "unknown", execution_authorized: false, live_tested: false,
+    });
+    expect((await lookup({ lane: "games", max_bytes: 0 })).body).toMatchObject({ references: [], status: "budget_stop" });
+    expect((await lookup({ lane: "video" }, { limit: 1 })).body.references).toHaveLength(1);
+    expect((await lookup({ lane: "design" }, { query: "other" })).body.references).toEqual([]);
+    for (const references of [{ lane: "audio", audio_consent: "yes" }, { lane: "web", execute: true }, { lane: "design", file: "fixture" }]) {
+      expect((await lookup(references)).isError).toBe(true);
+    }
+    expect(await listRuns(store, mine.userId)).toEqual([]);
+    expect(await store.countBillableUsage(mine.userId, PERIOD)).toBe(0);
+  } finally { await mine.close(); }
+});
+
+describe("service website outcomes", () => {
+  const site = { artifact: "website", audience: "workshop buyers", entry: "contact page", environment: "staging", asset: "none" };
+  const pass = (observed: string) => ({ passed: true, observed });
+  const staticProof = { ...site, visual_result: pass("Checked layout on mobile"), environment_result: pass("Opened the staging address"),
+    functional_result: pass("Mail link opens the intended draft"), entry_result: pass("Opened contact from navigation") };
+  const request = "Build a full-stack service website for a workshop with saved inquiries.";
+  it("rejects a mail link and green layout tests for backed intake", async () => {
+    const store = await freshStore();
+    const session = await connect(store, { lean: true });
+    try {
+      const start = (await session.call("start", { request, delivery: { ...site, integration: "none" } })).body;
+      const finish = (await session.call("finish", { run: start.run, outcome: "done", summary: "All navigation checked",
+        evidence: { tests: "passed", acceptance: { ...staticProof, revision: start.run_id } } })).body;
+      expect(finish.outcome).toBe("partial");
+      expect(finish.readiness.gaps).toContain("server handling");
+      expect((await listRuns(store, session.userId))[0].evidence_reported).toBeUndefined();
+    } finally { await session.close(); }
+  });
+  it("keeps a static contact page lightweight and asks once for a material choice", async () => {
+    const session = await connect(await freshStore(), { lean: true });
+    try {
+      const choice = (await session.call("start", { request: "Build a website for workshops with an email link or saved inquiries." })).body;
+      expect(choice.delivery).toBeUndefined();
+      expect(choice.ask_first).toEqual(["Should visitors open an email draft or save an inquiry for private owner review?"]);
+      const start = (await session.call("start", { request: "Build a static contact page with email only",
+        delivery: { ...site, site_goal: "static_contact", integration: "none" } })).body;
+      const finish = (await session.call("finish", { run: start.run, outcome: "done", summary: "Checked the contact link",
+        evidence: { tests: "passed", acceptance: { ...staticProof, revision: start.run_id } } })).body;
+      expect(finish.outcome).toBe("done");
+      expect(finish.readiness.gaps).toEqual([]);
+    } finally { await session.close(); }
+  });
+  it("accepts a reviewed working preview without retaining the observations", async () => {
+    const store = await freshStore();
+    const session = await connect(store, { lean: true });
+    try {
+      const start = (await session.call("start", { request })).body;
+      expect(start.delivery).toMatchObject({ site_goal: "service_intake", environment: "preview" });
+      expect(start.done_when.join(" ")).toContain("fresh-session");
+      const revision = start.run_id;
+      const finish = (await session.call("finish", { run: start.run, outcome: "done", summary: "Checked the preview",
+        evidence: { tests: "passed", acceptance: {
+          artifact: "website", audience: start.delivery.audience, entry: "inquiry form", environment: "preview", asset: "none", revision,
+          visual_result: pass("Read the form at mobile width"), environment_result: pass("Opened the private preview"),
+          functional_result: pass("Empty request showed field errors"), entry_result: pass("Reached form via navigation"),
+          backend_result: pass("Handler wrote a synthetic record"), service_result: {
+            submitted: pass("Visitor saw a confirmation after submitting"), fresh_session: pass("Found test-row-42 after a fresh login"),
+            owner_read: pass("Owner could open the saved entry"), outsider_denied: pass("Unrelated account received 403"),
+            claims_checked: pass("Matched published scope to the approved sample"),
+            projects: [{ capability: "Teaching", source: "Sample workshop syllabus", basis: "owner_confirmed", result: pass("Verified the lesson outline") }],
+            review: { author: "builder", reviewer: "critic", revision, ui: pass("Focus reaches submit in order"), content: pass("Course outline supports the advertised lesson") },
+          },
+        } } })).body;
+      expect(finish.outcome).toBe("done");
+      expect(finish.readiness.publish_authorized).toBe(false);
+      expect(JSON.stringify(await listRuns(store, session.userId))).not.toMatch(/test-row-42|Sample workshop syllabus|critic/);
+    } finally { await session.close(); }
+  });
+});
+
+it("gives bounded tool-independent checks through start without carrying them to other tasks", async () => {
+  const mine = await connect(await freshStore(), { lean: true });
+  try {
+    const checks = async (request: string) => (await mine.call("start", { request })).body.done_when.join(" ");
+    const docs = await checks("Check version-specific library docs for the current SDK.");
+    expect(docs).toMatch(/version.*official.*source URL/i);
+    const web = await checks("Build a website for a bakery.");
+    expect(web).toMatch(/isolated browser.*mobile.*desktop.*primary action.*partial/i);
+    expect(web).not.toContain("source URL");
+    const copy = await checks("Edit this DOCX document and crop the attached photo.");
+    expect(copy).toMatch(/working copy.*original.*reopen.*pagination/i);
+    for (const output of [docs, web, copy]) {
+      expect(output).toContain("already available");
+      expect(output).not.toMatch(/PhotoCraft|WordCraft|Superpowers|DevTools MCP|Context7/);
+    }
+    for (const unrelated of ["Why does ice float?", "Build a command line calculator.", "How do I edit a DOCX file?"]) {
+      expect(await checks(unrelated)).not.toMatch(/working copy in a dedicated folder|isolated browser|source URL and section/);
+    }
+  } finally { await mine.close(); }
+});
+
+it.each([true, false])("previews project migration from bounded labels without setup writes (lean %s)", async lean => {
+  const store = await freshStore();
+  const mine = await connect(store, { lean });
+  try {
+    const before = (await mine.call("setup", {})).body;
+    const items = [
+      { kind: "project-rule", topic: "style", destination: "different" },
+      { kind: "skill-description", topic: "tests", destination: "absent" },
+      { kind: "project-rule", topic: "review", destination: "same" },
+      { kind: "project-rule" }, { kind: "unsupported" },
+      ...["hook", "executable-script", "mcp-credential", "permission-grant", "global-setting"].map(kind => ({ kind, destination: "absent" })),
+    ];
+    const result = (await mine.call("setup", { migration: { items } })).body;
+    expect(result).toMatchObject({ authorized: false, applied: false, preview_only: true, scope: "project" });
+    expect(result.plan.map((row: { decision: string }) => row.decision)).toEqual([
+      "conflict_keep_existing", "candidate_for_review", "keep_existing", "check_destination_first", "unsupported",
+      ...Array(5).fill("excluded"),
+    ]);
+    expect(result.proposed_rollback).toContain("No apply or undo");
+    for (const migration of [{ items, apply: true }, { items: Array(13).fill(items[0]) },
+      { items: [{ kind: "project-rule", text: "synthetic" }] }, { items: [] }]) {
+      expect((await mine.call("setup", { migration })).isError).toBe(true);
+    }
+    expect((await mine.call("setup", { migration: { items }, skills: [{ name: "fixture" }] })).body.status).toBe("separate_setup_required");
+    expect((await mine.call("setup", {})).body).toEqual(before);
+    expect(await listRuns(store, mine.userId)).toEqual([]);
+    expect(await store.countBillableUsage(mine.userId, PERIOD)).toBe(0);
+  } finally { await mine.close(); }
+});
+
+it("requires separate playback and mobile evidence for motion builds through MCP", async () => {
+  const mine = await connect(await freshStore(), { lean: true });
+  const pass = (observed: string) => ({ passed: true, observed });
+  const proof = { playback: pass("At 250 ms the panel settled"), mobile_budget: pass("Measured 25 ms against 33 ms target"),
+    reduced_motion: pass("System preference skipped movement"), fallback: pass("Still shows the final label") };
+  try {
+    for (const [request, lane, focus] of [
+      ["Animate the UI menu", "ui-motion", "iPad"],
+      ["Create an animated explainer video", "explainer", "timed beats"],
+      ["Build a 3D scene", "spatial", "camera, lighting and target renderer"],
+    ]) {
+      const start = (await mine.call("start", { request })).body;
+      expect(start.delivery.motion).toBe(lane);
+      expect(start.brief).toContain(focus);
+      expect(start.done_when.join(" ")).toContain("static fallback");
+      const links = (await mine.call("use", { tool: "find_skills", input: { category: "references", query: lane } })).body;
+      expect(links.references).toHaveLength(3);
+      expect(links.execution_authorized).toBe(false);
+      const { artifact, entry, environment, audience, asset } = start.delivery;
+      const finish = (await mine.call("finish", { run: start.run, outcome: "done", summary: "Reviewed a synthetic preview",
+        evidence: { tests: "passed", acceptance: { artifact, entry, environment, audience, asset, revision: start.run_id,
+          entry_result: pass("Opened the player"), environment_result: pass("Preview loaded"), visual_result: pass("All labels readable"),
+          functional_result: pass("Replay restarted"), motion_result: lane === "spatial" ? { ...proof, playback: undefined } : proof,
+        } } })).body;
+      if (lane === "explainer") expect(finish.outcome).toBe("done");
+      else {
+        expect(finish.outcome).toBe("partial");
+        expect(finish.readiness.gaps).toEqual(lane === "spatial" ? ["motion playback"] : ["motion phone", "motion tablet"]);
+      }
+    }
+    expect((await mine.call("start", { request: "Create a prompt for an animated website" })).body.delivery).toBeUndefined();
+  } finally { await mine.close(); }
+});
+
+it("pins one change and metric, stops a changed check and hands off one reviewed checkpoint", async () => {
+  const store = await freshStore();
+  const mine = await connect(store, { lean: true });
+  const other = await connect(store, { lean: true });
+  try {
+    const reads = { max_reads: 2, max_bytes: 500 };
+    const used = { reads: 2, bytes: 480 };
+    const step = { change: "Trim export", excluded: "Leave input unchanged", check: "same sample", size: "One formatter",
+      reads, metric: { name: "bytes", before: 800, direction: "at_most", target: 650 } };
+    const identity = { artifact: "report", audience: "test readers", entry: "export", environment: "preview", asset: "none" };
+    const budget = (await mine.call("use", { tool: "context_budget", input: {
+      items: [{ label: "host", tokens: 20 }, { label: "file", chars: 120 }],
+      reference_read: { limit: reads, used, next_bytes: 5 },
+    } })).body;
+    expect(budget).toMatchObject({ reported_tokens: 20, estimated_tokens: 30, reference_read: { decision: "stop_limit", authorized: false } });
+    const pass = { passed: true, observed: "Opened preview export" };
+    async function run(patch = {}, after = 640, before = 800) {
+      const start = (await mine.call("start", { request: "Shorten the report export", project: "bounded",
+        delivery: { ...identity, integration: "none", step } })).body;
+      expect(start.delivery.step).toEqual(step);
+      const result = (await mine.call("finish", { run: start.run, outcome: "done", summary: "Export checked",
+        metrics: [{ name: "bytes", before, after }], evidence: { tests: "passed", acceptance: {
+          ...identity, revision: start.run_id, functional_result: pass, entry_result: pass, environment_result: pass,
+          step_result: { ...pass, observed: "Measured output against sample", unchanged: true, used, check: step.check, ...patch },
+        } } })).body;
+      return result;
+    }
+    const changed = await run({ check: "easier sample" });
+    expect(changed).toMatchObject({ outcome: "partial", verified: false });
+    expect(changed.next).toContain("Stop");
+    expect(changed.checkpoint_draft.notes).toContain("original check requires review");
+    const name = changed.checkpoint_draft.name;
+    const read = async (client: typeof mine) => (await client.call("use", { tool: "load_checkpoint", input: { name } })).body;
+    expect((await read(mine)).found).toBe(false);
+    expect((await mine.call("use", { tool: "save_checkpoint", input: changed.checkpoint_draft })).body.saved).toBe(true);
+    expect((await read(mine)).checkpoint).toMatchObject({ goal: step.change, next: [expect.stringContaining("narrower")] });
+    expect((await read(other)).found).toBe(false);
+    for (const failed of [await run({ unchanged: false }), await run({}, 655), await run({}, 640, 999),
+      await run({ used: { reads: 3, bytes: 480 } }), await run({ used: undefined })]) {
+      expect(failed.outcome).toBe("partial");
+    }
+    const exact = await run({}, 650);
+    expect(exact).toMatchObject({ outcome: "done", verified: true });
+    expect(exact.checkpoint_draft).toBeUndefined();
+  } finally { await mine.close(); await other.close(); }
+});
+
+it.each([
+  ["Improve the navigation transitions on the homepage", "ui-motion", "tablet"],
+  ["Can you add animated buttons to the homepage?", "ui-motion", "playback"],
+  ["Create an animated explainer about prompt optimization", "explainer", ""],
+])("routes a motion request through start and finish: %s", async (request, lane, missing) => {
+  const mine = await connect(await freshStore(), { lean: true });
+  const pass = (observed: string) => ({ passed: true, observed });
+  try {
+    const start = (await mine.call("start", { request })).body;
+    expect(start.delivery?.motion).toBe(lane);
+    const { artifact, entry, environment, audience, asset } = start.delivery;
+    const motion_result = {
+      playback: pass("Reviewed transition at 200ms"), reduced_motion: pass("Motion disabled by preference"),
+      fallback: pass("Final state visible without script"), mobile_budget: pass("20 ms frame under 33 ms target"),
+      phone: pass("Button fits at 390px"), tablet: pass("Navigation fits at 820px"),
+    };
+    const finish = (await mine.call("finish", { run: start.run, outcome: "done", summary: "Synthetic preview checked",
+      metrics: [{ name: "Synthetic transition duration (ms)", before: 300, after: 200 }],
+      evidence: { tests: "passed", acceptance: { artifact, entry, environment, audience, asset, revision: start.run_id,
+        entry_result: pass("Opened preview"), environment_result: pass("Preview build loaded"), visual_result: pass("Readable labels"),
+        functional_result: pass("Replay works"), motion_result: missing ? { ...motion_result, [missing]: undefined } : motion_result,
+      } } })).body;
+    expect(finish.outcome).toBe(missing ? "partial" : "done");
+    expect(finish.readiness.gaps).toEqual(missing ? ["motion " + missing] : []);
+  } finally { await mine.close(); }
+});
+
+it("keeps non-render requests out of automatic motion and honors explicit delivery", async () => {
+  const mine = await connect(await freshStore(), { lean: true });
+  try {
+    for (const request of [
+      "Create a prompt for an animated explainer about prompt optimization",
+      "Improve the prompt for an animated website",
+      "Create an animated explainer, storyboard only",
+      "Create an animated explainer, prompt-only",
+      "Improve the navigation transitions on the homepage, static only",
+      "Can you add buttons to the homepage with no animation?",
+      "How can I improve the navigation transitions on the homepage?",
+      "Improve the navigation labels on the homepage",
+    ]) expect((await mine.call("start", { request })).body.delivery?.motion, request).toBeUndefined();
+    const explicit = await mine.call("start", { request: "Can you add animated buttons to the homepage?", delivery: {
+      artifact: "website", audience: "visitors", entry: "homepage", environment: "preview", asset: "none", integration: "none", motion: "spatial",
+    } });
+    expect(explicit.body.delivery.motion).toBe("spatial");
+  } finally { await mine.close(); }
+});
+
+it("shares one opt-in public branch across full and lean clients, never sharing provider sessions", async () => {
+  const store = await freshStore();
+  const a = await connect(store, { lean: false });
+  const b = await connect(store, { userId: a.userId, lean: true });
+  const other = await connect(store, { lean: true });
+  const service = broker(store, a.userId, "https://tact.dev");
+  const consent = { repo: "demo/sample", branch: "main", consent: "public_head" };
+  const read = { portable: { action: "read_public_head" } };
+  const sha = "a".repeat(40);
+  let owner = "";
+  let reads = 0;
+  let scope = "";
+  let session = 0;
+  let instant = false;
+  let wrong = false;
+  const mock = vi.fn(async (url: string, options: RequestInit) => {
+    expect(url.startsWith("https://backend.composio.dev/api/v3.1/")).toBe(true);
+    expect(options.redirect).toBe("error");
+    if (options.method === "DELETE") return new Response(null, { status: 204 });
+    const data = JSON.parse(String(options.body));
+    if (url.endsWith("/session")) {
+      if (!owner) owner = data.user_id;
+      expect(data.user_id).toBe(owner);
+      if (data.proxy_execute.enable) expect(data.connected_accounts).toEqual({ github: ["ca_private"] });
+      expect(data.instant).toBe(false);
+      return Response.json({ session_id: "session_" + ++session, config: { user_id: owner, instant } });
+    }
+    if (url.endsWith("/link")) return Response.json({ connected_account_id: "ca_private", redirect_url: "https://connect.composio.dev/link/fixture" });
+    if (url.endsWith("/complete_auth")) {
+      expect(data.user_id).toBe(owner);
+      return Response.json({ toolkit_slug: "github", connected_account_id: wrong ? "ca_wrong" : "ca_private" });
+    }
+    expect(url.endsWith("/proxy_execute")).toBe(true);
+    expect(data.method).toBe("GET");
+    const ok = { status: 200, result_type: "completed", headers: { "X-OAuth-Scopes": scope } };
+    if (data.endpoint === "/rate_limit") return Response.json(ok);
+    expect(data.endpoint).toBe("/repos/demo/sample/git/ref/heads/main");
+    reads++;
+    return Response.json({ ...ok, data: { url: "https://api.github.com/repos/demo/sample/git/refs/heads/main",
+      ref: "refs/heads/main", object: { type: "commit", sha } } });
+  });
+  try {
+    vi.stubGlobal("fetch", mock);
+    vi.stubEnv("COMPOSIO_API_KEY", "");
+    expect((await a.call("setup", { portable: { action: "status" } })).body.status).toBe("disabled");
+    await expect(service.begin(consent)).rejects.toThrow();
+    expect(mock).not.toHaveBeenCalled();
+    vi.stubEnv("COMPOSIO_API_KEY", "synthetic-only");
+    vi.stubEnv("COMPOSIO_PUBLIC_GITHUB_CONFIG", "");
+    expect((await service.status()).status).toBe("disabled");
+    vi.stubEnv("COMPOSIO_PUBLIC_GITHUB_CONFIG", "ac_fixture");
+    expect((await a.call("setup", read)).body.status).toBe("authorization_required");
+    await expect(service.begin({ ...consent, repo: "../bad" })).rejects.toThrow();
+    await expect(service.begin({ ...consent, consent: undefined })).rejects.toThrow();
+    const link = await service.begin(consent);
+    await expect(service.complete("fixture", "wrong-browser")).rejects.toThrow();
+    wrong = true;
+    await expect(service.complete("fixture", link.id)).rejects.toThrow();
+    wrong = false;
+    await service.complete("fixture", link.id);
+    await expect(service.complete("fixture", link.id)).rejects.toThrow();
+    for (const host of [a, b]) {
+      const result = await host.call("setup", read);
+      expect(result.body).toMatchObject({ status: "observed", sha, repo: "demo/sample" });
+      expect(result.text).not.toMatch(/ca_private|session_|synthetic-only|X-OAuth/);
+    }
+    expect(reads).toBe(3);
+    expect((await other.call("setup", read)).body.status).toBe("authorization_required");
+    expect((await broker(store, a.userId, "https://other.test").call("read_public_head")).status).toBe("authorization_required");
+    expect((await b.call("setup", { portable: { ...read.portable, endpoint: "/other" } })).isError).toBe(true);
+    instant = true;
+    expect((await b.call("setup", read)).body.status).toBe("unverified");
+    instant = false;
+    scope = "repo";
+    expect((await b.call("setup", read)).body.status).toBe("unverified");
+    expect(reads).toBe(3);
+    expect(await service.revoke()).toBe("removed");
+    expect((await a.call("setup", read)).body.status).toBe("authorization_required");
+    scope = "";
+    const again = await service.begin(consent);
+    await service.complete("second-fixture", again.id);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 86401000);
+    expect((await service.call("read_public_head")).status).toBe("authorization_required");
+    clock.mockRestore();
+  } finally {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    await Promise.all([a.close(), b.close(), other.close()]);
+  }
+});
+
+it.each([true, false])("prioritizes current exact MCP access and never replays a write via browser (lean %s)", async lean => {
+  const store = await freshStore();
+  const session = await connect(store, { lean });
+  try {
+    const client = "codex";
+    await session.call("setup", { client, mcp_servers: [
+      { name: "Browser", tools: ["screenshot"] }, { name: "Railway", tools: ["list_deployments"] },
+    ] });
+    const route = async (request: string, mcp_route?: object) =>
+      (await session.call("start", { request, client, mcp_route, depth: "quick" })).body;
+    for (const [server, operation, request] of [
+      ["github", "get_repo", "Read the GitHub repository"],
+      ["github", "get_pr_info", "Check GitHub PR 3 in the repository"],
+      ["railway", "list_deployments", "Check Railway deployment status"],
+    ]) {
+      const run = await route(request, { server, operation, state: "available" });
+      expect(run.use.route).toMatchObject({ server, operation, action: "mcp" });
+      expect(run.use.yours.map((r: { name: string }) => r.name)).toEqual([server]);
+      expect(run.next).toContain("MCP");
+    }
+    const request = "Upload a static Website on Railway";
+    const missing = { server: "railway", operation: "website_upload", state: "missing" };
+    expect((await route(request, missing)).use.route.action).toBe("stop");
+    const fallback = { ...missing, browser_authorized: true };
+    const alt = await route(request, fallback);
+    expect(alt.use.route.action).toBe("browser");
+    expect(alt.next).toContain("lacks");
+    expect((await route(request + " using MCP only", fallback)).use.route.action).toBe("stop");
+    expect((await route(request, { ...fallback, preference: "mcp_only" })).use.route.action).toBe("stop");
+    for (const [state, action] of [["denied", "stop"], ["expired", "stop"], ["unauthenticated", "stop"],
+      ["uncertain_write", "verify"], ["uncertain_result", "verify"], ["claimed", "discover"]]) {
+      const result = await route(request, { ...fallback, state, preference: state === "claimed" ? "auto" : "browser" });
+      expect(result.use.route).toMatchObject({ state, action });
+      expect(result.use.yours).toEqual([]);
+      if (state === "uncertain_write") expect(result.next).toContain("Do not repeat");
+    }
+    const browser = await route("Use the browser to check Railway status", {
+      server: "railway", operation: "list_deployments", state: "available", preference: "browser",
+    });
+    expect(browser.use.route.action).toBe("browser");
+    expect((await route("Check Railway deployment status")).use.route?.action).not.toBe("mcp");
+    expect(JSON.stringify(await listRuns(store, session.userId))).not.toContain("website_upload");
+  } finally { await session.close(); }
 });

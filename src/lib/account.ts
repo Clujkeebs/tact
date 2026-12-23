@@ -2,6 +2,7 @@ import type { Plan, SubscriptionRecord, UserRecord } from "./types";
 import type { Store } from "./store/types";
 import { isAdmin } from "./leads";
 import { getStore } from "./store";
+import { TRIAL_PLAN, trialFor, type Trial } from "./billing/trial";
 
 /**
  * Account resolution: which plan is this user on, right now.
@@ -26,16 +27,20 @@ export interface Account {
   /** Operator account: top plan, no monthly cap, higher Studio limits. */
   admin: boolean;
   giftUntil?: string;
+  /** The 14-day trial, while it is switched on and the account has no live subscription. */
+  trial?: Trial;
 }
 
 export async function loadAccount(store: Store, user: UserRecord): Promise<Account> {
   const subscription = await store.getSubscription(user.id);
   const admin = isAdmin(user.email);
-  const plan = admin ? "builder" : planForSubscription(subscription);
-  if (!user.deleted_at && plan === "free" && user.proGiftUntil && Date.parse(user.proGiftUntil) > Date.now()) {
+  if (!admin && !user.deleted_at && planForSubscription(subscription) === "free" &&
+      user.proGiftUntil && Date.parse(user.proGiftUntil) > Date.now()) {
     return { user, subscription, plan: "pro", admin, giftUntil: user.proGiftUntil };
   }
-  return { user, subscription, plan, admin };
+  const trial = admin ? null : trialFor(user, subscription);
+  const plan = admin ? "builder" : trial?.active ? TRIAL_PLAN : planForSubscription(subscription);
+  return { user, subscription, plan, admin, ...(trial ? { trial } : {}) };
 }
 
 /** UI entry point: owns the store lookup so pages never import the DB layer. */

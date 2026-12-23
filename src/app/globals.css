@@ -747,3 +747,586 @@
     animation: none !important;
   }
 }
+
+/* ==========================================================================
+   Site shell and shared building blocks.
+
+   Added on top of everything above: no class or token there was renamed or
+   removed. A class inside @layer components is emitted only when a source file
+   uses it, like any Tailwind class, so write its full name in the markup. A
+   Tailwind utility on the same element still wins over these.
+   ========================================================================== */
+
+@layer base {
+  :root {
+    /* Height of the sticky header. Read it instead of typing 4rem or 5rem. */
+    --nav-h: 4rem;
+    /* Space above and below a page section. */
+    --section-y: clamp(3.5rem, 8vw, 6rem);
+    /* The longest comfortable line of running text. */
+    --measure: 68ch;
+  }
+
+  @media (min-width: 1024px) {
+    :root {
+      --nav-h: 4.5rem;
+    }
+  }
+
+  /* Native checkboxes, radios, ranges and progress bars take the brand accent. */
+  input,
+  progress {
+    accent-color: var(--color-accent);
+  }
+
+  /* A field keeps its ring even where a component set outline-none and only
+     changes the border colour, which is too faint to find from the keyboard. */
+  :is(input, textarea, select):focus-visible:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+}
+
+@layer components {
+  /* ---- Type scale: one class per step, face, size, leading and colour. ---- */
+  .type-display {
+    @apply font-heading text-display text-ink;
+    font-weight: 400;
+  }
+
+  .type-h1 {
+    @apply font-heading text-h1 text-ink;
+    font-weight: 400;
+  }
+
+  .type-h2 {
+    @apply font-heading text-h2 text-ink;
+    font-weight: 400;
+  }
+
+  .type-h3 {
+    @apply font-heading text-h3 text-ink;
+    font-weight: 400;
+  }
+
+  /* Below h3 the serif stops: a sub-heading in the body face. */
+  .type-h4 {
+    @apply font-body text-body font-medium text-ink;
+    line-height: 1.35;
+  }
+
+  /* The paragraph under a page title. */
+  .type-lead {
+    @apply font-body text-muted;
+    font-size: clamp(1.0625rem, 0.95rem + 0.5vw, 1.25rem);
+    line-height: 1.55;
+    max-width: 60ch;
+  }
+
+  .type-body {
+    @apply font-body text-body text-muted;
+  }
+
+  .type-small {
+    @apply font-body text-small text-muted;
+  }
+
+  /* The smallest step, in sentence case with normal letterspacing. */
+  .type-caption {
+    @apply font-body text-xs font-medium normal-case text-muted;
+    line-height: 1.4;
+    letter-spacing: 0.01em;
+  }
+
+  /* ---- Rhythm ---- */
+  .section {
+    padding-block: var(--section-y);
+  }
+
+  .section-tight {
+    padding-block: calc(var(--section-y) / 2);
+  }
+
+  /* Even space between the children of a block. Set --flow to change it. */
+  .flow > * + * {
+    margin-top: var(--flow, 1rem);
+  }
+
+  .measure {
+    max-width: var(--measure);
+  }
+
+  .measure-narrow {
+    max-width: 52ch;
+  }
+
+  /* An anchor target that stops below the sticky header. */
+  .anchor-offset {
+    scroll-margin-top: calc(var(--nav-h) + 1.5rem);
+  }
+
+  /* A sticky sidebar that parks below the sticky header. */
+  .below-nav {
+    top: calc(var(--nav-h) + 1.5rem);
+  }
+
+  /* ---- Buttons and links ---- */
+  /* With btn-primary or btn-ghost: the compact size, still a 40px target. */
+  .btn-sm {
+    min-height: 2.5rem;
+    padding: 0.5rem 1rem;
+    font-size: 0.8125rem;
+  }
+
+  /* A third-rank action: reads as text, keeps the button target. */
+  .btn-quiet {
+    @apply btn px-3 text-muted hover:bg-elevated/70 hover:text-ink;
+  }
+
+  .btn:disabled,
+  .btn[aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  /* A link or button no smaller than a thumb. */
+  .tap-target {
+    @apply inline-flex min-h-10 min-w-10 items-center;
+  }
+
+  /* One link that makes its whole positioned parent the target. Put it on the
+     link, give the parent position: relative, and keep other text outside it. */
+  .stretch-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-sm);
+  }
+
+  .stretch-link:focus-visible {
+    outline: none;
+  }
+
+  .stretch-link:focus-visible::after {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+
+  /* A focus ring drawn inside the box, for a control whose parent clips. */
+  .focus-inset:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* ---- Lists, notes and small marks ---- */
+  /* Rows parted by hairlines instead of a grid of cards. */
+  .rule-list {
+    @apply divide-y divide-line/30 border-y border-line/30;
+  }
+
+  .rule-list > * {
+    @apply py-4;
+  }
+
+  /* A note set off by a rule on its left edge. */
+  .callout {
+    @apply border-l-2 border-accent/70 bg-surface/70 py-3 pl-4 pr-4 text-[15px] leading-relaxed text-muted;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  }
+
+  .callout :where(strong) {
+    @apply font-medium text-ink;
+  }
+
+  /* A state or a tag. Not a button. data-tone: ok, warn or bad. */
+  .chip {
+    @apply inline-flex min-h-6 items-center gap-1.5 whitespace-nowrap rounded-pill border border-line/60 px-2.5 text-xs font-medium leading-none text-muted;
+  }
+
+  .chip[data-tone="ok"] {
+    @apply border-success/40 text-success;
+  }
+
+  .chip[data-tone="warn"] {
+    @apply border-warning/40 text-warning;
+  }
+
+  .chip[data-tone="bad"] {
+    @apply border-danger/40 text-danger;
+  }
+
+  .kbd {
+    @apply inline-flex min-w-6 items-center justify-center rounded-[6px] border border-line/70 bg-elevated px-1.5 font-mono text-[11px] leading-5 text-ink;
+  }
+
+  /* A placeholder bar while content loads. */
+  .skeleton {
+    @apply rounded-control;
+    background: color-mix(in srgb, var(--color-border) 25%, transparent);
+    animation: skeleton-pulse 1.6s ease-in-out infinite;
+  }
+
+  /* Text that stays out of sight for the first seconds of a wait and then
+     appears in the room it already held, so nothing moves. Set --late. */
+  .show-late {
+    visibility: hidden;
+    animation: show-late 0s linear var(--late, 5s) forwards;
+  }
+
+  /* ---- Form controls ---- */
+  /* A label, its control, then a hint or an error, in that order. */
+  .field {
+    @apply grid gap-1.5;
+  }
+
+  .field-label {
+    @apply font-body text-[13px] font-medium leading-snug text-ink;
+  }
+
+  /* On input, select and textarea. 16px on a phone so iOS does not zoom in. */
+  .field-input {
+    @apply block min-h-11 w-full rounded-control border border-line/60 bg-background/60 px-3 py-2.5 font-body text-base leading-normal text-ink transition-colors sm:text-[15px];
+  }
+
+  .field-input::placeholder {
+    color: color-mix(in srgb, var(--color-text-muted) 80%, transparent);
+  }
+
+  .field-input:hover {
+    @apply border-line;
+  }
+
+  .field-input:focus-visible {
+    @apply border-accent;
+  }
+
+  .field-input[aria-invalid="true"] {
+    @apply border-danger;
+  }
+
+  .field-input:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  textarea.field-input {
+    min-height: 7rem;
+    resize: vertical;
+  }
+
+  .field-hint {
+    @apply text-[13px] leading-snug text-muted;
+  }
+
+  .field-error {
+    @apply text-[13px] leading-snug text-danger;
+  }
+
+  /* A checkbox or radio with its label on one 40px row. */
+  .check-row {
+    @apply flex min-h-10 items-center gap-3 text-sm text-ink;
+  }
+
+  .check-row input {
+    @apply h-[18px] w-[18px] shrink-0;
+  }
+
+  /* ---- Tables ---- */
+  /* The scroll box a wide table sits in, so the page never scrolls sideways. */
+  .table-wrap {
+    @apply overflow-x-auto rounded-card border border-line/50;
+  }
+
+  .data-table {
+    @apply w-full border-collapse text-left text-sm;
+  }
+
+  .data-table :where(caption) {
+    @apply px-4 py-3 text-left text-[13px] text-muted;
+  }
+
+  .data-table :where(th, td) {
+    @apply px-4 py-3 align-top;
+  }
+
+  .data-table :where(thead th) {
+    @apply whitespace-nowrap border-b border-line/50 text-[13px] font-medium text-muted;
+  }
+
+  .data-table :where(tbody th) {
+    @apply font-medium text-ink;
+  }
+
+  .data-table :where(tbody td) {
+    @apply text-muted;
+  }
+
+  .data-table :where(tbody tr + tr) > * {
+    @apply border-t border-line/30;
+  }
+
+  /* A column of figures: right aligned, digits of one width. */
+  .data-table :where(.num) {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---- Code ---- */
+  /* The frame, its title row with the copy button, and the code itself. */
+  .code-frame {
+    @apply rounded-card border border-line/50 bg-background/80;
+  }
+
+  .code-frame-head {
+    @apply flex min-h-12 items-center justify-between gap-3 border-b border-line/40 py-1 pl-4 pr-1.5;
+  }
+
+  .code-frame-title {
+    @apply min-w-0 truncate text-[13px] font-medium leading-snug text-muted;
+  }
+
+  .code-frame-body {
+    @apply overflow-auto p-4 font-mono text-[12.5px] leading-relaxed text-ink/90;
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+    tab-size: 2;
+  }
+
+  .code-frame-body:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .code-inline {
+    @apply rounded-[6px] border border-line/40 bg-elevated/70 px-1.5 py-0.5 font-mono text-[0.86em] text-ink;
+  }
+
+  /* ---- Prose: long text written once, styled here. .not-prose opts out. ---- */
+  .prose {
+    @apply font-body text-body text-muted;
+    max-width: var(--measure);
+  }
+
+  .prose :where(p, ul, ol, blockquote, pre, table, figure, hr):not(:where(.not-prose, .not-prose *)) {
+    margin-top: 1.1em;
+  }
+
+  .prose :where(h2):not(:where(.not-prose, .not-prose *)) {
+    @apply font-heading text-ink;
+    margin-top: 2.2em;
+    font-size: 1.75rem;
+    font-weight: 400;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+  }
+
+  .prose :where(h3):not(:where(.not-prose, .not-prose *)) {
+    @apply font-heading text-ink;
+    margin-top: 1.8em;
+    font-size: 1.375rem;
+    font-weight: 400;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+  }
+
+  .prose :where(h4):not(:where(.not-prose, .not-prose *)) {
+    @apply font-body font-medium text-ink;
+    margin-top: 1.6em;
+    font-size: 1em;
+    line-height: 1.4;
+  }
+
+  .prose :where(h2 + *, h3 + *, h4 + *):not(:where(.not-prose, .not-prose *)) {
+    margin-top: 0.6em;
+  }
+
+  .prose > :where(:first-child) {
+    margin-top: 0;
+  }
+
+  .prose :where(a):not(:where(.not-prose, .not-prose *)) {
+    @apply text-ink underline decoration-line underline-offset-4;
+  }
+
+  .prose :where(a):not(:where(.not-prose, .not-prose *)):hover {
+    @apply decoration-accent;
+  }
+
+  .prose :where(strong):not(:where(.not-prose, .not-prose *)) {
+    @apply font-medium text-ink;
+  }
+
+  .prose :where(ul):not(:where(.not-prose, .not-prose *)) {
+    @apply list-disc pl-5;
+  }
+
+  .prose :where(ol):not(:where(.not-prose, .not-prose *)) {
+    @apply list-decimal pl-5;
+  }
+
+  .prose :where(li):not(:where(.not-prose, .not-prose *)) {
+    margin-top: 0.4em;
+  }
+
+  .prose :where(li):not(:where(.not-prose, .not-prose *))::marker {
+    color: var(--color-text-muted);
+  }
+
+  .prose :where(blockquote):not(:where(.not-prose, .not-prose *)) {
+    @apply border-l-2 border-accent pl-4 text-ink;
+  }
+
+  .prose :where(code):not(:where(pre code, .not-prose, .not-prose *)) {
+    @apply rounded-[6px] border border-line/40 bg-elevated/70 px-1.5 py-0.5 font-mono text-[0.86em] text-ink;
+  }
+
+  .prose :where(pre):not(:where(.not-prose, .not-prose *)) {
+    @apply overflow-x-auto rounded-control border border-line/50 bg-background/80 p-4 font-mono text-[12.5px] leading-relaxed text-ink/90;
+  }
+
+  .prose :where(hr):not(:where(.not-prose, .not-prose *)) {
+    @apply border-line/40;
+    margin-block: 2.5em;
+  }
+
+  .prose :where(img, video):not(:where(.not-prose, .not-prose *)) {
+    @apply rounded-card;
+  }
+
+  .prose :where(figcaption):not(:where(.not-prose, .not-prose *)) {
+    @apply mt-2 text-[13px] text-muted;
+  }
+
+  .prose :where(table):not(:where(.not-prose, .not-prose *)) {
+    @apply w-full border-collapse text-left text-sm;
+  }
+
+  .prose :where(th, td):not(:where(.not-prose, .not-prose *)) {
+    @apply border-b border-line/30 px-3 py-2.5 align-top;
+  }
+
+  .prose :where(th):not(:where(.not-prose, .not-prose *)) {
+    @apply font-medium text-ink;
+  }
+
+  /* ---- Shell: skip link, consent bar, navigation ---- */
+  /* Hidden until it has focus, then a strip above the page. It takes its own
+     row, so it can never sit on top of the header. */
+  .skip-link {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .skip-link:focus {
+    @apply flex min-h-11 items-center justify-center bg-accent px-4 text-sm font-medium text-accent-ink;
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    outline: 2px solid var(--color-accent-text);
+    outline-offset: -5px;
+  }
+
+  /* The analytics question: one slim row above the header, in the page flow,
+     so it covers nothing. */
+  .consent-bar {
+    @apply border-b border-line/40 bg-surface text-[13px] leading-snug text-muted;
+  }
+
+  .consent-bar:focus {
+    outline: none;
+  }
+
+  /* Two bars that cross when the menu is open. */
+  .menu-icon {
+    position: relative;
+    display: inline-block;
+    width: 16px;
+    height: 10px;
+  }
+
+  .menu-icon::before,
+  .menu-icon::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 1.5px;
+    border-radius: 1px;
+    background: currentColor;
+    transition:
+      top 0.18s ease,
+      transform 0.18s ease;
+  }
+
+  .menu-icon::before {
+    top: 1px;
+  }
+
+  .menu-icon::after {
+    top: 7.5px;
+  }
+
+  .menu-icon[data-open]::before {
+    top: 4.25px;
+    transform: rotate(45deg);
+  }
+
+  .menu-icon[data-open]::after {
+    top: 4.25px;
+    transform: rotate(-45deg);
+  }
+
+  /* The phone menu: from the header's bottom edge to the bottom of the screen. */
+  .nav-sheet {
+    height: calc(100vh - var(--nav-sheet-top, var(--nav-h)));
+    height: calc(100dvh - var(--nav-sheet-top, var(--nav-h)));
+  }
+
+  /* A list that opens under a header button. */
+  .menu-in {
+    animation: menu-in 0.14s ease-out;
+  }
+}
+
+/* The consent row keeps its place from the first paint: a script in <head>
+   marks a visitor who has not chosen yet, and the row is reserved for them
+   only. Everyone else gets no row at all. */
+.consent-slot {
+  display: none;
+}
+
+html[data-consent="ask"] .consent-slot {
+  display: block;
+  visibility: hidden;
+}
+
+/* The page holds still behind the open phone menu. */
+html.nav-open {
+  overflow: hidden;
+}
+
+html.nav-open body {
+  padding-right: var(--scrollbar-gap, 0px);
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes show-late {
+  to {
+    visibility: visible;
+  }
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}

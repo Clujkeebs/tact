@@ -1,0 +1,52 @@
+name: Report a reproducible bug
+description: Show a repeatable mismatch with a fictional example.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Public issue.** Your GitHub identity, title, answers and any attachments become public when you submit.
+        For security problems, use [private reporting instructions](https://github.com/Clujkeebs/tact/blob/main/SECURITY.md) instead.
+        Use fictional examples only. No real prompts, chat history, workspace data, run records, identities, keys, files or screenshots.
+        This is a proposal for review. It grants no permissions and runs nothing.
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Intended outcome
+      description: Who needs this and what should happen?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps and observed result
+      description: Name the Tact screen or tool, client and version if known. Give minimal numbered steps with invented inputs and describe what happened.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Expected evidence
+      description: Describe one observable pass or fail check using invented data. Do not attach logs.
+    validations:
+      required: true
+  - type: input
+    id: permissions
+    attributes:
+      label: Permissions needed
+      description: State the minimum access and what needs approval. Write none if no access is needed.
+    validations:
+      required: true
+  - type: input
+    id: stop
+    attributes:
+      label: Stop conditions
+      description: When should the workflow or reproduction stop safely?
+    validations:
+      required: true
+  - type: checkboxes
+    id: review
+    attributes:
+      label: Public review
+      options:
+        - label: I reviewed the title and answers for public posting. I used only synthetic examples I can share and included no private data, attachments or security reports.
+          required: true

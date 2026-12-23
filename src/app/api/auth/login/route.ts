@@ -153,6 +153,7 @@ export async function POST(request: Request) {
     if (via) viaOf.set(request, via);
     const email = String(body.email ?? "").trim().toLowerCase();
     if (!EMAIL_PATTERN.test(email)) throw new ValidationError("Enter a valid email address.", []);
+    if (email.length > 254) throw new ValidationError("That email address is too long.", []);
 
     const code = String(body.code ?? "").trim();
     // Never trimmed: leading and trailing spaces are part of a password.

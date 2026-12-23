@@ -24,7 +24,7 @@ test("a referral link credits both accounts after the new account's first calls"
   const bob = await (await browser.newContext()).newPage();
   await bob.goto(link.replace(/^https?:\/\/[^/]+/, ORIGIN));
   await signIn(bob, `ref-bob-${stamp}@example.com`);
-  await bob.locator("summary").filter({ hasText: "API key for Grok Build, Freebuff, Codex and raw requests" }).click();
+  await bob.locator("summary").filter({ hasText: "API key for Cursor (Grok Build), Freebuff, Codex and raw requests" }).click();
   await bob.getByRole("button", { name: "Create API key" }).click();
   await expect(bob.locator("p.break-all").first()).toHaveText(/^tct_live_/);
   const key = (await bob.locator("p.break-all").first().textContent())?.trim();

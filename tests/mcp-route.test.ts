@@ -119,8 +119,9 @@ describe("POST /api/mcp protocol", () => {
       }),
     );
     expect(response.status).toBe(200);
-    const body = (await response.json()) as { result: { isError?: boolean; content: { text: string }[] } };
+    const body = (await response.json()) as { result: { isError?: boolean; structuredContent?: unknown; content: { text: string }[] } };
     expect(body.result.isError).toBeFalsy();
+    expect(body.result.structuredContent).toStrictEqual(JSON.parse(body.result.content[0].text));
     expect(JSON.parse(body.result.content[0].text)).toMatchObject({ ok: true, tool: "pick_fonts" });
   });
 });

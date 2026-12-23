@@ -2,6 +2,7 @@ import { wantsDraft } from "../prompts/optimize";
 import { z } from "zod";
 import { ValidationError } from "../errors";
 import { getSkill, searchSkills, type SkillStats } from "./skills";
+import { proofProblem } from "./proof";
 
 /**
  * Mission mode: Tact plans a job as a short list of concrete steps and hands
@@ -48,6 +49,8 @@ export const PROOF_MAX_LENGTH = 300;
 const GRADE_ORDER = ["F", "D", "C", "B", "A"] as const;
 /** Fix-and-recheck rounds a gate allows before it hands over to the user. */
 export const GATE_ATTEMPTS = 3;
+/** Times a step may be reported done without the evidence its gate asks for, before the mission stops and asks the user. */
+export const UNPROVEN_TRIES = 3;
 
 const RESEARCH_STEP: StepTemplate = {
   id: "research",
@@ -401,7 +404,7 @@ const PLANS: Record<MissionKind, StepTemplate[]> = {
       tools: ["create_project", "update_project", "export_project"],
       check: "The page renders at 375px and 1440px with no horizontal scroll and one h1.",
       skills: ["mobile.first", "a11y.semantics", "motion.entrance"],
-      fallback: "Start from list_templates and create_project with the closest template, then patch content.",
+      fallback: "Review the project brief and use create_project with a blank page kind, then patch approved content.",
     },
     VERIFY_STEP,
     {
@@ -630,46 +633,49 @@ const PLANS: Record<MissionKind, StepTemplate[]> = {
   marketing: [
     {
       id: "access",
-      do: "Get access to every channel: use what is connected (use.access, use.yours) and ask the user for all of gather.ask in one message. Do not wait for the answer: carry on with the next steps.",
+      do: "Define the audience, offer and goal. Pick one requested channel and a measurable action. Inspect authorized read-only reports or supplied data for a baseline, time window and denominator.",
       tools: [],
-      check: "Every channel is connected, or named once in a single message to the user.",
-      skills: ["marketing.channel-access", "marketing.channel-plan"],
-      fallback: "Start with the channels that are already connected and add the rest as access arrives.",
+      check: "The brief names a conversion, baseline or missing data, and a comparison window.",
+      skills: ["marketing.channel-plan"],
+      fallback: "Label assumptions. Work from supplied figures or propose a measurement plan without claiming results.",
     },
     {
       id: "position",
-      do: "Write the positioning: who it is for, the problem, what changes, why it is different, in one sentence under 20 words, plus one line of proof that already exists. Save it with remember as a brand fact.",
-      tools: ["optimize_copy", "remember"],
-      check: "One sentence under 20 words and one line of real proof, saved as a brand fact.",
+      do: "Write one promise for that audience backed by a fact the user can substantiate.",
+      tools: ["optimize_copy"],
+      check: "The offer addresses a specific need and each claim has support.",
       skills: ["marketing.positioning", "copy.no-fake-proof"],
-      fallback: "Use the live site's headline as the positioning and say so.",
+      fallback: "Mark unsupported claims for review.",
     },
     {
       id: "content",
-      do: "Make the content for each channel in its own shape: posts per network with an image each, a launch email, a community post and any listing text. One link per piece, tagged with UTM parameters.",
-      tools: ["optimize_copy", "make_creatives"],
-      check: "Every channel has its piece with one tagged link and an image at the right size.",
-      skills: ["marketing.social-posts", "marketing.utm-links", "marketing.community-post", "marketing.launch-email", "growth.product-hunt"],
-      fallback: "Make one strong post and adapt it to each channel.",
+      do: "Draft two variants for the selected channel. Change one variable, keep the call to action fixed and propose distinct campaign tags.",
+      tools: ["optimize_copy"],
+      check: "Each variant maps to the same conversion and a distinct tracking label.",
+      skills: ["marketing.utm-links"],
+      fallback: "Provide drafts only.",
     },
     {
       id: "publish",
-      do: "Show the user the whole batch in one message (where, when, the exact text and image) and get one yes. Then post or schedule every piece from their accounts without asking again, and record each live URL.",
+      do: "Only for requested writes, obtain explicit approval of the exact content, destination, schedule and spend limit. Check for duplicates and an available authorized tool before acting. Verify status with the provider.",
       tools: [],
-      check: "Every piece has a live URL or a scheduled time.",
+      check: "Report each item as draft, blocked, scheduled, published or delivered only as supported by provider evidence. A queue ID does not prove delivery.",
       skills: ["marketing.batch-approval"],
-      fallback: "Post on the connected channels now and hand the user the exact text for the rest.",
+      fallback: "Stop at drafts without approval or tools. If status is uncertain, read it back before retrying.",
       gate: "proof",
     },
     {
       id: "measure",
-      do: "Open one tagged link yourself and confirm the visit shows in analytics with the right source; then answer every reply and write down signups per channel.",
+      do: "Read authorized reports for the same period and attribution window. Compare conversions per visit and cost per conversion. Recommend one change.",
       tools: [],
-      check: "A test visit shows the right source, and signups per channel are written down.",
-      skills: ["marketing.follow-up", "analytics.events"],
-      fallback: "Record clicks per link from the link host if analytics is not set up yet.",
+      check: "Show counts, denominators and source. Mark missing or zero denominators unavailable.",
+      skills: ["analytics.events"],
+      fallback: "Give a measurement date and report missing evidence.",
     },
-    REPORT_STEP,
+    {
+      ...REPORT_STEP,
+      do: "Report drafts, approvals, confirmed actions and unknown delivery states separately. Include the measurement window.",
+    },
   ],
   research: [
     {
@@ -698,9 +704,9 @@ const PLANS: Record<MissionKind, StepTemplate[]> = {
     },
     {
       id: "recommend",
-      do: "Recommend one option with the reasons and sources; list the runners-up in one line each. Do not connect or install anything without the user's go-ahead.",
+      do: "Answer the question with sources, limitations and uncertainty. For a decision recommend one option and explain tradeoffs. Do not install anything without approval.",
       tools: [],
-      check: "The recommendation cites its sources.",
+      check: "The conclusion cites its sources.",
       skills: ["agent.report"],
       fallback: "Present the top two options side by side and let the user choose.",
     },
@@ -709,7 +715,7 @@ const PLANS: Record<MissionKind, StepTemplate[]> = {
     RESEARCH_STEP,
     {
       id: "plan",
-      do: "Break the goal into at most five concrete actions, each with a check you can run yourself.",
+      do: "Define what success looks like. Use the supplied criteria and any plan.reviews. Ask only if a missing criterion changes the result. Plan up to five actions with checks.",
       tools: [],
       check: "Every action has a check.",
       skills: ["agent.small-steps"],
@@ -723,8 +729,17 @@ const PLANS: Record<MissionKind, StepTemplate[]> = {
       skills: ["agent.small-steps", "agent.checkpoint"],
       fallback: "Do the smallest action that moves the goal and verify it.",
     },
-    VERIFY_STEP,
-    REPORT_STEP,
+    {
+      ...VERIFY_STEP,
+      do: "Compare each result with its success criterion. Apply any plan.reviews and separate observed results from assumptions.",
+      tools: [],
+      check: "Every claim has evidence or is explicitly unverified.",
+      fallback: "Identify what could not be checked and why.",
+    },
+    {
+      ...REPORT_STEP,
+      do: "Deliver the requested result with supporting evidence and limitations. Keep any follow-up within authorized scope.",
+    },
   ],
   ...CODE_PLANS,
 };
@@ -778,6 +793,17 @@ const BUG_HARD = anyOf(
   /\b(getting|gives?|giving|returns?|returning|throws?|throwing|raises?|seeing)\s+(?:\w+\s+){0,3}?(errors?|exceptions?)\b/,
   /\b\w*(error|exception):/,
 );
+/** What a person sees when something is broken. Naming the page it happens on does not make it design work. */
+const BUG_SEEN = anyOf(
+  /\b(does|do|did) nothing\b|\bnothing happens\b|\bstuck (on|at|in|loading)\b/,
+  /\b(throws?|throwing|returns?|returning|gives?|giving|shows?|showing|getting)\s+(me\s+)?(an?\s+)?((http\s+)?[45]\d\d\b|blank\b|empty (page|screen|file|list|response)\b)/,
+  /\b(saves?|downloads?|exports?|sends?|creates?)\s+an?\s+(empty|blank|corrupt\w*|broken)\b/,
+  /\b(doesn'?t|does not|won'?t|will not) (open|close|save|submit|send|show up|appear|respond|update|download|upload|play|scroll|log (me |us )?in)\b/,
+  /\b(isn'?t|is not|aren'?t|are not) (sending|saving|loading|showing( up)?|appearing|responding|updating|submitting|opening)\b/,
+  /\b(images?|buttons?|links?|forms?|pages?|emails?|videos?|fonts?|icons?|menus?|tabs?|notifications?)\b[^.!?]{0,40}\bdon'?t (load|work|open|save|send|show|appear|play|arrive|respond)\b/,
+);
+/** "Add a retry when the page returns a 500" asks for a new thing. */
+const ASKS_FOR_NEW = /^\W*(?:(?:please|can you|could you)\s+)?(?:add|build|create|make|write|design|implement|generate)\b/;
 /** Softer signs: a defect only when the request is not about how a page looks or reads. */
 const BUG_SOFT =
   /\b(fix(es|ed|ing)?|broken|breaks|errors?|exceptions?|regressions?|failed|failures?|flaky|hangs?|hanging|freez\w+|time(s|d)? ?out|timeouts?|timing out|leak\w*|slow|wrong|incorrect|unexpected\w*|troubleshoot\w*|diagnos\w+|repair)\b/;
@@ -817,6 +843,8 @@ const LEAD_MOVE = /^(rewrite|convert|port|migrate|replace|remove|delete|drop|mov
  * they had. Within the coding kinds the opening verb outranks nouns found
  * later in the sentence: "add retry when the request fails" is a feature.
  */
+/** "Think of features: deal finding, crypto trading" names topics to build for; it is not an order to trade. */
+const GOAL_UNLESS = new RegExp(`${PAGE_WORDS.source}|\\b(?:think of|come up with|brainstorm|add|build|write|create|make|design|list|more)\\b[^.!?]{0,160}\\b(?:features?|skills?|skill packs?|tools?|templates?|ideas|guides?|prompts?|rules)\\b`, PAGE_WORDS.flags);
 const KIND_KEYWORDS: KindRule[] = [
   // "My vibecoded app looks AI-built": make what exists look and convert like a real product.
   {
@@ -848,14 +876,16 @@ const KIND_KEYWORDS: KindRule[] = [
   { kind: "feature", lead: true, when: LEAD_MAKE, and: [CODE_OBJECTS], unless: DESIGN_OR_MCP },
   { kind: "feature", lead: true, when: LEAD_CHANGE, and: [CODE_WORDS], unless: DESIGN_WORDS },
   { kind: "bugfix", when: BUG_HARD },
+  { kind: "bugfix", when: BUG_SEEN, unless: ASKS_FOR_NEW },
   // "Make it so I can use X in Claude Duet": a capability to add to the product, not a page to audit.
   { kind: "feature", when: /\b(make it so|so (that )?(i|we|you|people|users) can (use|run)|(work|works|run|runs) (perfectly |right )?(in|inside|with) (claude|chatgpt|cursor|duet|codex|windsurf))\b/, unless: anyOf(DESIGN_WORDS, SCREEN_WORDS) },
   // "Make it so tact mcp can design cli things": a capability for the product, even when it names design or MCP. A named page stays a page job.
   { kind: "feature", when: /\bmake it so\b[^.]{0,40}\b(can|could|will|does|works?)\b/, unless: PAGE_WORDS },
-  { kind: "research", when: /\b(mcp|integration|integrate|connector|research|compare|which tool|find (a|an) (tool|server|library)|evaluate)\b/ },
+  { kind: "marketing", when: /\b(?:campaigns?|ad spend|paid ads|email funnel|marketing analytics|cost per acquisition|roas)\b/, unless: PAGE_WORDS },
+  { kind: "research", when: /\b(mcp|integration|integrate|connector|research|compare|which tool|find (a|an) (tool|server|library)|evaluate|literature review|systematic review|research report)\b/ },
   // An outcome to reach, not a thing to build: research, consensus, rules, access, run small, review and loop.
-  { kind: "goal", when: /\b(trad(e|ing) (crypto|stocks?|memecoins?|meme coins?|options|forex|for me)|(crypto|memecoin|meme coin|stock|options|forex) trading|make (me )?money|earn (me )?(money|\$?\d)|(get|reach|hit) (\d[\d,k]*|my first \d*) ?(\w+ )?(users|customers|followers|subscribers|sales|signups|dollars|\$)|grow (it|my \w+|the \w+) to \d|passive income|side income)\b/, unless: PAGE_WORDS },
-  // "I need marketing done", "promote it", "get users": the marketing plan (access, positioning, content, one-yes publish, measure), unless a page is being built.
+  { kind: "goal", when: /\b(trad(e|ing) (crypto|stocks?|memecoins?|meme coins?|options|forex|for me)|(crypto|memecoin|meme coin|stock|options|forex) trading|make (me )?money|earn (me )?(money|\$?\d)|(get|reach|hit) (\d[\d,k]*|my first \d*) ?(\w+ )?(users|customers|followers|subscribers|sales|signups|dollars|\$)|grow (it|my \w+|the \w+) to \d|passive income|side income)\b/, unless: GOAL_UNLESS },
+  // "I need marketing done", "promote it", "get users": the marketing plan (brief, positioning, content, approved writes, measurement), unless a page is being built.
   // "Give me a post about the launch" asks for words to post, not for the launch itself.
   { kind: "marketing", when: /\b(write|give me|draft|make|need)\b[^.]{0,30}\b(post|tweet|thread|announcement|caption|newsletter)s?\b|\b(tweet|x post|linkedin post|social post)s?\b/ },
   { kind: "marketing", when: /\b(marketing|market (it|this)|promot(e|es|ing|ion)|get (users|customers|signups|the word out)|grow (the )?(audience|user base)|go viral)\b/, unless: PAGE_WORDS },
@@ -1027,9 +1057,54 @@ const DRAFT_PLAN: StepTemplate[] = [
   },
 ];
 
-type PlanOptions = { k: MissionKind; draft?: 1; o?: 1; r?: 1 };
+/** The most asks a mission steps through, and the longest a job line is kept in its token. */
+export const MISSION_JOBS_MAX = 12;
+export const MISSION_JOB_CHARS = 80;
+
+/**
+ * A message with several asks runs one step per ask. Each ask completes only
+ * with proof, so none is skipped, summarised away or left for "next time".
+ */
+function jobsPlan(jobs: string[], later = 0): StepTemplate[] {
+  const total = jobs.length;
+  return [
+    {
+      id: "scope",
+      do: `Read all ${total} jobs of this mission before starting any (they are the job steps below, in the user's words). For each, write one line: what done looks like and the check that will prove it. List everything only the user can give for any of them (logins, keys, approvals, decisions), ask for all of it in one message, and start on the first job without waiting for the answer.`,
+      tools: ["review_plan"],
+      check: "Every job has a done line and a check, and everything only the user can give was asked for once.",
+      skills: ["agent.ask-once", "code.read-first", "agent.scope"],
+      fallback: "Write the done line for the first three jobs, start, and write the rest when you reach them.",
+    },
+    ...jobs.map((job, index): StepTemplate => ({
+      id: `job${index + 1}`,
+      do: `Job ${index + 1} of ${total}: ${job.replace(/[.\s]+$/, "")}${job.endsWith("…") ? ` (its full wording is job ${index + 1} of the list start returned)` : ""}. Do the whole job now: read what exists, make the change and run its check. Do not start another job, summarise or hand back until this one passes. If only the user can unblock it (a login, a payment, an approval, a decision), call next_step with outcome "blocked" and a note saying exactly what they must do: the mission moves on to the next job and the request stays on their waiting list until they do it.`,
+      tools: [],
+      check: `Job ${index + 1} does what was asked: you ran its check and saw the result.`,
+      skills: [],
+      fallback: "Cut the job to the smallest version that still does what was asked, finish that, and name what you left out in the note.",
+      gate: "proof",
+    })),
+    {
+      id: "sweep",
+      do: `Go back through the user's original message sentence by sentence and tick each ask against what you did. Do anything you missed now, however small.${later > 0 ? ` The user asked for ${later} more ${later === 1 ? "thing" : "things"} after the ${jobs.length} jobs (they follow the jobs in optimized_prompt and are held in asks): do each of them now, each with its own check.` : ""} Then run the full checks once more (tests, type check, lint and build, or the live check for work that is not code).`,
+      tools: [],
+      check: "Every ask is done with proof, or is named as blocked with exactly what the user must do.",
+      skills: ["agent.verify", "review.self"],
+      fallback: "List each ask with done, partly done or blocked beside it, and finish the partly done ones.",
+      gate: "proof",
+    },
+    {
+      ...CODE_REPORT_STEP,
+      do: `Write one report for all ${total} jobs: each job on one line with what changed and its proof, then anything blocked and exactly what the user must do to unblock it. Fix follow-ups you found before you report; never end with next steps.`,
+      check: "Every job appears once with its proof or its blocker.",
+    },
+  ];
+}
+
+type PlanOptions = { k: MissionKind; draft?: 1; o?: 1; r?: 1; j?: string[]; l?: number };
 function planOf(state: PlanOptions): StepTemplate[] {
-  const base = state.draft ? DRAFT_PLAN : state.o ? METRIC_PLAN : PLANS[state.k];
+  const base = state.j?.length ? jobsPlan(state.j, state.l) : state.draft ? DRAFT_PLAN : state.o ? METRIC_PLAN : PLANS[state.k];
   if (!state.r) return base;
   const report = base.findIndex(step => step.id === "report");
   const at = report < 0 ? base.length : report;
@@ -1042,13 +1117,13 @@ export function missionPlan(kind: MissionKind, measured = false, reviewed = fals
 
 export const MISSION_RULES = [
   "Work on your own. Ask the user only for things only they know (real proof, access, brand facts, money decisions), and ask them all at once.",
-  "Do one step at a time and run its check before you report it done.",
+  "Before a large step record one change, exclusions, rough budget and check. Run the original check. On failure stop and rescope. Re-review changes to the test or target.",
   "Confirm any outside fact with check_sources before you state it; cite the URL.",
   "If you lack a capability, call find_mcp_servers and recommend a server; never connect or install one without the user's go-ahead.",
   "Never invent testimonials, numbers, logos or ratings.",
-  "Quality gates are not optional: a gated step completes only with evidence (an audit_page grade of B or better, a verify_fix verdict that did not regress, or on coding work evidence.proof: the command you ran and what it printed). Below the bar, fix the top priorities and audit again.",
+  "Quality gates are not optional: a gated step completes only with evidence (an audit_page grade of B or better, a verify_fix verdict that did not regress, or on coding work evidence.proof: the command you ran and what it printed). Below the bar, pause and narrow scope before any approved fix and recheck.",
   "Stay on the current step. Do not start the next one, summarise early or hand work back to the user until next_step tells you to.",
-  "Protect the thread: call save_checkpoint (with this mission token) after each milestone, and load_checkpoint first if your context was compacted or the session is new.",
+  "When allowed, use save_checkpoint once at a milestone or stop with the mission token, result, dead end and next step. Resume via load_checkpoint. Start a fresh brief when the task changes.",
   "Report honestly: outcome failed is useful, it is how Tact learns which skills work.",
   "Learn the user: apply the memory briefing, and call remember when they state a rule, preference, tool choice or brand fact, or when you find the cause of a failure (kind lesson).",
   "Think past the literal ask: before a plan of more than three steps or anything risky, call review_plan and fix its must_fix gaps.",
@@ -1085,6 +1160,14 @@ const TokenSchema = z.object({
   o: z.literal(1).optional(),
   /** The last measured number: name, before, after. */
   m: z.tuple([z.string().max(80), z.number(), z.number()]).optional(),
+  /** Several asks in one message: the plan runs one proof-gated step per job. */
+  j: z.array(z.string().min(1).max(MISSION_JOB_CHARS)).min(2).max(MISSION_JOBS_MAX).optional(),
+  /** Job steps the mission moved past because only the user can unblock them. */
+  w: z.array(z.string().max(8)).max(MISSION_JOBS_MAX).optional(),
+  /** How many asks the message held after the last job: the closing sweep does each. */
+  l: z.number().int().min(1).max(99).optional(),
+  /** Times the current step was reported done without the evidence its gate asks for. */
+  u: z.number().int().min(1).max(9).optional(),
 });
 type MissionState = z.infer<typeof TokenSchema>;
 
@@ -1098,6 +1181,15 @@ function encode(state: MissionState): string {
     token = pack();
   }
   while (token.length > 2000) {
+    const longest = state.j ? state.j.reduce((at, job, index, jobs) => (Buffer.byteLength(job) > Buffer.byteLength(jobs[at]) ? index : at), 0) : -1;
+    // Jobs written in a script with several bytes a character can outgrow the token on their own.
+    if (!(state.issue && state.issue.length > 40) && state.j && Array.from(state.g).length <= 80 && Array.from(state.j[longest]).length > 16) {
+      const jobs = [...state.j];
+      jobs[longest] = `${Array.from(jobs[longest]).slice(0, -9).join("").replace(/[\s…]+$/, "")}…`;
+      state = { ...state, j: jobs };
+      token = pack();
+      continue;
+    }
     const field = state.issue && state.issue.length > 40 ? "issue" : "g";
     if (!state[field]) throw new ValidationError("Mission state exceeds the checkpoint limit.", null);
     state = { ...state, [field]: Array.from(state[field]!).slice(0, -24).join("") };
@@ -1126,6 +1218,34 @@ export function missionPosition(token: string): { kind: MissionKind; goal: strin
   }
 }
 
+/**
+ * Where a mission stands, read from its token without moving it: the current
+ * step in full, the whole plan as one line per step, and the count done.
+ * Null when the token cannot be read.
+ */
+export function missionView(token: string) {
+  try {
+    const state = decode(token);
+    const plan = planOf(state);
+    const done = state.d.length + state.s.length;
+    const complete = state.i >= plan.length;
+    return {
+      kind: state.k,
+      goal: state.g,
+      ...(state.p ? { project: state.p } : {}),
+      measured: state.o === 1,
+      reviewed: state.r === 1,
+      ...(state.j ? { jobs: state.j } : {}),
+      complete,
+      progress: `${done}/${plan.length}`,
+      steps: plan.map((step, index) => ({ n: index + 1, id: step.id, do: step.do, check: step.check, state: index < state.i ? ("done" as const) : index === state.i ? ("now" as const) : ("todo" as const) })),
+      ...(complete ? {} : { step: stepView(state, state.i) }),
+    };
+  } catch {
+    return null;
+  }
+}
+
 // ---------------------------------------------------------------- responses
 
 export const StartMissionInput = z.object({
@@ -1134,6 +1254,8 @@ export const StartMissionInput = z.object({
   kind: z.enum(MISSION_KINDS).optional().describe("Override the detected mission type"),
   project: z.string().trim().max(60).optional().describe("The project or repo name, so lessons from this mission stay in it"),
   measured: z.boolean().optional().describe("Improve something that is not a page: measure a number before and after"),
+  jobs: z.array(z.string().trim().min(3).max(300)).min(2).max(MISSION_JOBS_MAX).optional()
+    .describe("Several separate asks from one message, in the user's words. The mission then runs one step per ask, each completed only with proof, so none is skipped."),
 });
 export type StartMissionInput = z.input<typeof StartMissionInput>;
 
@@ -1203,15 +1325,28 @@ function stepView(state: MissionState, index: number, feedback?: string) {
     number: index + 1,
     of: plan.length,
     id: step.id,
-    do: step.do,
+    // The closing steps leave a waiting job alone and carry it into the report.
+    do: state.w?.length && (step.id === "sweep" || step.id === "report")
+      ? `${step.do} Waiting on the user: ${waitingJobs(state).join(", ")}. Leave those; the report says exactly what the user must do for each.`
+      : step.do,
     tools: step.tools,
     check: step.check,
     ...(step.gate ? { gate: gateText(step.gate) } : {}),
-    skills: step.skills
+    skills: (/^job\d+$/.test(step.id) && state.j ? jobSkills(state.j[Number(step.id.slice(3)) - 1] ?? "") : step.skills)
       .map((id) => getSkill(id))
       .filter((skill) => skill !== null)
       .map((skill) => ({ id: skill.id, title: skill.title, steps: skill.steps, check: skill.check })),
   };
+}
+
+/** "job 4 (Blog writing features)" for each job the mission moved past because only the user can unblock it. */
+function waitingJobs(state: MissionState): string[] {
+  return (state.w ?? []).map((id) => `job ${id.slice(3)} (${state.j?.[Number(id.slice(3)) - 1] ?? ""})`);
+}
+
+/** The two skills that best fit one job, found when its step is reached. */
+function jobSkills(job: string): string[] {
+  return searchSkills(job, { limit: 2 }).map((entry) => entry.skill.id);
 }
 
 function gateText(gate: NonNullable<StepTemplate["gate"]>): string {
@@ -1219,7 +1354,7 @@ function gateText(gate: NonNullable<StepTemplate["gate"]>): string {
     return "Measured gate: this step completes only with evidence.metric { name, before, after } from the same measurement. An unmoved number is reported as unchanged.";
   }
   if (gate === "proof") {
-    return `Proof gate: this step completes only when you call next_step with evidence.proof, one line (${PROOF_MIN_LENGTH} to ${PROOF_MAX_LENGTH} characters) naming the command you ran and what it printed. A claim without a command does not pass.`;
+    return `Proof gate: this step completes only when you call next_step with evidence.proof, one line (${PROOF_MIN_LENGTH} to ${PROOF_MAX_LENGTH} characters) naming the check you ran and what came back. "It works now", "should be fixed" and a list of what you changed do not pass.`;
   }
   return gate === "grade"
     ? `Quality gate: report evidence.grade from audit_page. ${GATE_MIN_GRADE} or better passes; anything lower sends you back to fix and re-audit.`
@@ -1241,7 +1376,7 @@ function reportsCurrentTestFailure(proof: string): boolean {
   const result = /^(?:npm|pnpm|yarn|bun|npx|vitest|pytest|jest|cargo test|go test|dotnet test)\b[^;]*?:\s+(.+)$/i.exec(proof)?.[1];
   if (!result) return false;
   if (/^exit (?:code )?[1-9]\d*(?=$|[\s,.;])/i.test(result)) return true;
-  return /^(?:exit (?:code )?0[,;]\s*)?(?:\d+\s+(?:passed|skipped)[,;]\s*)*[1-9]\d*\s+(?:failed|failures?|errors?)\b(?!\s+(?:expected|previously|earlier|in (?:a |the )?(?:prior|previous) run)\b)/i.test(result);
+  return /^(?:exit (?:code )?0[,;]\s*)?(?:\d+\s+(?:passed|skipped)[,;]\s*)*[1-9]\d*\s+(?:failed|failures?|errors?)\b(?!\s+(?:expected|previously|earlier|before|in (?:a |the )?(?:prior|previous) run)\b)/i.test(result);
 }
 
 /** Why a gated step cannot complete yet, or null when its evidence passes. */
@@ -1255,11 +1390,13 @@ function gateProblem(
       missing: true,
       hint: 'The supplied evidence reports that the current test failed. Call next_step with outcome "failed" and what failed, or correct the evidence if the check actually passed.',
     };
-    if (proof.length >= PROOF_MIN_LENGTH) return null;
-    const what = proof ? `evidence.proof "${proof}" is too short to name a command and its result.` : "This step is a proof gate.";
+    // A claim, a hope, a list of what changed and a check that never ran all stop here.
+    const flaw = proofProblem(proof, PROOF_MIN_LENGTH);
+    if (!flaw) return null;
+    const what = proof ? `evidence.proof does not pass this gate. ${flaw.why}` : "This step is a proof gate and no evidence.proof was sent.";
     return {
       missing: true,
-      hint: `${what} Run the check, then call next_step again with outcome "done" and evidence.proof: one line, ${PROOF_MIN_LENGTH} to ${PROOF_MAX_LENGTH} characters, with the command you ran and what it printed, for example evidence: { "proof": "<your test command>: exit code 0, 0 failed" }. Put the command you really ran in place of <your test command>.`,
+      hint: `${what} Run the check, then call next_step again with outcome "done" and evidence.proof: one line, ${PROOF_MIN_LENGTH} to ${PROOF_MAX_LENGTH} characters, naming the check and what came back. On code that is the command you ran and what it printed, for example evidence: { "proof": "<your test command>: exit code 0, 0 failed" } with the command you really ran. On other work it is what you opened or read and what it showed. If the check cannot run, report outcome "failed" and say what stopped it.`,
     };
   }
   if (gate === "metric") {
@@ -1305,9 +1442,28 @@ function instruction(status: MissionStatus, token: string): string {
   }
 }
 
-export function startMission(rawInput: StartMissionInput, stats: Record<string, SkillStats> = {}, drafting = false) {
+/** A job line short enough for the token, cut at a word. The full text stays in the start response and the saved mission. */
+function clipJob(job: string): string {
+  const text = job.replace(/\s+/g, " ").trim();
+  if (text.length <= MISSION_JOB_CHARS) return text;
+  const cut = text.slice(0, MISSION_JOB_CHARS - 1);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), MISSION_JOB_CHARS - 20)).replace(/[,;:\s]+$/, "")}…`;
+}
+
+/**
+ * The kind of a mission with one step per job: read from the jobs, not from the sentence that lists them,
+ * so three code jobs and a launch post are product work rather than marketing.
+ */
+function kindOfJobs(jobs: string[]): MissionKind {
+  const votes = jobs.map((job) => classifyGoal(job));
+  if (votes.every((vote) => vote === votes[0])) return votes[0];
+  const built = votes.filter((vote) => vote === "build" || vote === "improve" || (CODE_KINDS as readonly string[]).includes(vote)).length;
+  return built * 2 >= votes.length ? "feature" : "general";
+}
+
+export function startMission(rawInput: StartMissionInput, stats: Record<string, SkillStats> = {}, drafting = false, later = 0) {
   const input = StartMissionInput.parse(rawInput);
-  const kind = input.kind ?? classifyGoal(input.goal);
+  const kind = input.kind ?? (input.jobs && input.jobs.length >= 2 ? kindOfJobs(input.jobs) : classifyGoal(input.goal));
   const state: MissionState = {
     v: 1,
     k: kind,
@@ -1318,8 +1474,10 @@ export function startMission(rawInput: StartMissionInput, stats: Record<string, 
     d: [],
     s: [],
     ...(input.project && input.project !== "global" ? { p: input.project } : {}),
-    ...(input.measured ? { o: 1 as const } : {}),
+    ...(input.measured && !input.jobs ? { o: 1 as const } : {}),
     ...((input.review ?? needsReview(input.goal, kind, !!input.measured)) ? { r: 1 as const } : {}),
+    ...(input.jobs ? { j: input.jobs.map((job) => clipJob(job)) } : {}),
+    ...(input.jobs && later > 0 ? { l: Math.min(99, Math.round(later)) } : {}),
   };
   const token = encode(state);
   return {
@@ -1354,7 +1512,14 @@ export interface NextStepResult {
   rules?: string[];
   learning?: { outcome: string; skills: string[] };
   verified_repair?: { finding: string; fix: string };
+  /** A job the mission moved past because only the user can unblock it: what they must do. */
+  waiting_on_user?: { job: string; number: number; what: string };
+  /** A job the mission moved past because the user took it back, and their words. */
+  dropped?: { number: number; why: string };
 }
+
+/** "The user dropped this one: forget the headline": the note says who took the ask back. "Not needed" does not. */
+const DROPPED_BY_USER = /\b(?:the )?user\b[^.]{0,60}\b(?:dropped|cancell?ed|scrapped|took (?:it |this |that )?back|does(?:n't| not) want|no longer wants?|said (?:to )?(?:drop|skip|forget|cancel|scrap|leave)|told me to (?:drop|skip|forget|cancel|scrap|leave))\b/i;
 
 /** Failed attempts allowed on one step when each failure is different. The same failure twice stops at two. */
 const FAILURE_ATTEMPTS = 3;
@@ -1363,7 +1528,7 @@ function failureFingerprint(note: string): string {
   return note.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 60);
 }
 
-export function nextStep(rawInput: NextStepInput): NextStepResult {
+export function nextStep(rawInput: NextStepInput, ledger: { dropped?: boolean } = {}): NextStepResult {
   const input = NextStepInput.parse(rawInput);
   const state = decode(input.mission);
   const plan = planOf(state);
@@ -1394,9 +1559,37 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
   const duplicate = paired
     ? failureFingerprint(paired.requirements.note) === failureFingerprint(paired.regressions.note)
     : current === REVIEW_STEPS[1] && state.firstCheck === failureFingerprint(note);
-  const badProof = state.r && current.gate === "proof" && input.outcome === "done" &&
+  const job = state.j && !state.issue ? /^job(\d+)$/.exec(current.id) : null;
+  // One job's proof that also names an earlier failure is judged by its own gate, on its own step.
+  const badProof = state.r && !job && current.gate === "proof" && input.outcome === "done" &&
     /\b(?:[1-9]\d* (?:failed|failures?|errors?)|exit (?:code )?[1-9]\d*)\b/i.test(input.evidence?.proof ?? "");
-  if (state.r && input.outcome === "skipped" && (reviewing || state.issue || current.gate)) {
+  // The user took this ask back: Tact's ledger has it as dropped, or the note says so in their words.
+  const droppedByUser = !!job && (input.outcome === "skipped" || input.outcome === "blocked") && (ledger.dropped === true || DROPPED_BY_USER.test(input.note ?? ""));
+  let waiting: NextStepResult["waiting_on_user"];
+  let dropped: NextStepResult["dropped"];
+  if (job && droppedByUser) {
+    next.s.push(current.id);
+    next.i += 1;
+    next.a = 0;
+    delete next.f;
+    dropped = { number: Number(job[1]), why: (input.note ?? "").trim() };
+    status = next.i >= plan.length ? "complete" : "in_progress";
+  } else if (job && input.outcome === "blocked" && (input.note ?? "").trim().length < 10) {
+    status = "retry";
+    retryHint = `Say in note exactly what the user must do to unblock job ${job[1]} (the login, payment, approval or decision), then call next_step again with outcome "blocked".`;
+  } else if (job && input.outcome === "blocked") {
+    // Only the user can unblock this job: keep the request, and keep working on the rest.
+    next.w = [...(next.w ?? []), current.id];
+    next.s.push(current.id);
+    next.i += 1;
+    next.a = 0;
+    delete next.f;
+    waiting = { job: state.j![Number(job[1]) - 1], number: Number(job[1]), what: (input.note ?? "").trim() };
+    status = next.i >= plan.length ? "complete" : "in_progress";
+  } else if (job && input.outcome === "skipped") {
+    status = "retry";
+    retryHint = `Job ${job[1]} is one of the user's asks, so it is not skipped. Do it, or cut it to the smallest version that still does what was asked and say what you left out. If only the user can unblock it, report outcome "blocked" with exactly what they must do. If the user dropped it, skip it with their words in note: "The user dropped it: ...".`;
+  } else if (state.r && input.outcome === "skipped" && (reviewing || state.issue || current.gate)) {
     status = "retry";
     retryHint = "This check belongs to a reviewed mission. Run it or report the blocker with outcome blocked.";
   } else if (reviewing && input.outcome === "done" && duplicate && !findings?.length) {
@@ -1416,7 +1609,8 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
       // the old result and must be run again, even if one already passed.
       const reviewAt = plan.indexOf(REVIEW_STEPS[0]);
       const gate = plan.slice(0, reviewAt).map(step => !!step.gate).lastIndexOf(true);
-      next.i = gate < 0 ? reviewAt : gate;
+      // Back to the last gate, never forward past work that has not been done.
+      next.i = gate < 0 ? reviewAt : Math.min(gate, state.i);
       const keep = new Set(plan.slice(0, next.i).map(step => step.id));
       next.d = next.d.filter(id => keep.has(id));
       next.s = next.s.filter(id => keep.has(id));
@@ -1438,8 +1632,16 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
     next.a = 0;
     status = "in_progress";
   } else if (problem && problem.missing) {
-    status = "retry";
-    retryHint = problem.hint;
+    // An unproven "done" is not an attempt at the work, so it never unlocks a skip. It is still
+    // counted: a run that keeps saying done without a check is spinning, and the user should hear it.
+    next.u = Math.min(9, (state.u ?? 0) + 1);
+    if (next.u < UNPROVEN_TRIES) {
+      status = "retry";
+      retryHint = problem.hint;
+    } else {
+      status = "needs_user";
+      question = `Step "${current.id}" has been reported done ${next.u} times without the evidence its gate asks for. Stop repeating it. Tell the user what you did, that it is not checked yet and what stops the check, and ask how they want it verified. The step still completes the moment you send the evidence: ${problem.hint}`;
+    }
   } else if (problem) {
     next.a += 1;
     if (next.a < GATE_ATTEMPTS) {
@@ -1489,15 +1691,19 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
       retryHint = `A different failure this time, so the new approach got further. One more attempt: fix "${input.note}" specifically. ${current.fallback}`;
     } else {
       status = "needs_user";
+      // One of the user's asks is not skipped: it waits on them, and the rest goes on.
+      const moveOn = job ? 'call next_step with outcome "blocked" and a note saying exactly what the user must do or decide, to go on with the next job' : 'call next_step with outcome "skipped" to move on';
       question = sameAsBefore
-        ? `Step "${current.id}" failed the same way twice (${input.note}): the approach did not change. Tell the user what you tried and ask how to proceed, or call next_step with outcome "skipped" to move on.`
-        : `Step "${current.id}" failed ${next.a} times (last: ${input.note}). Tell the user what you tried and ask how to proceed, or call next_step with outcome "skipped" to move on.`;
+        ? `Step "${current.id}" failed the same way twice (${input.note}): the approach did not change. Tell the user what you tried and ask how to proceed, or ${moveOn}.`
+        : `Step "${current.id}" failed ${next.a} times (last: ${input.note}). Tell the user what you tried and ask how to proceed, or ${moveOn}.`;
     }
   } else {
     status = "needs_user";
     question = input.note ?? `Step "${current.id}" is blocked. Ask the user for what you need.`;
   }
 
+  // The count belongs to one step: it goes when the mission moves on or turns to a repair.
+  if (next.i !== state.i || next.issue !== state.issue) delete next.u;
   const feedback = status === "retry" ? [input.note, retryHint].filter(Boolean).join(" ")
     : next.r && !reviewing && status === "in_progress" ? proofLine(input.evidence?.proof ?? input.note) : undefined;
   const token = encode(next);
@@ -1509,6 +1715,8 @@ export function nextStep(rawInput: NextStepInput): NextStepResult {
     ...(retryHint ? { retry_hint: retryHint } : {}),
     ...(repair ? { verified_repair: repair } : {}),
     ...(question ? { ask_user: question } : {}),
+    ...(waiting ? { waiting_on_user: waiting } : {}),
+    ...(dropped ? { dropped } : {}),
     rules: status === "complete" ? undefined : MISSION_RULES,
     next: (next.r && (status === "retry" || status === "in_progress") ? "Follow step.prompt. " : "") + instruction(status, token),
     learning: { outcome: findings?.length || badProof ? "failed" : input.outcome, skills: input.skills_used ?? [] },
@@ -1541,8 +1749,11 @@ function summary(state: MissionState) {
     ...(state.q ? { best_grade: state.q } : {}),
     ...(state.m ? { metric: metricLine(state.m[0], state.m[1], state.m[2]) } : {}),
     ...(state.x?.length ? { gates_not_met: state.x } : {}),
+    ...(state.w?.length ? { waiting_on_user: waitingJobs(state) } : {}),
     note: state.x?.length
       ? skippedGateNote(state)
+      : state.w?.length
+        ? `${state.w.length} job${state.w.length === 1 ? " waits" : "s wait"} on the user. Say exactly what they must do for each, and end every reply with that request until they do it or tell you to stop.`
       : state.s.length > 0
         ? "Mention the skipped steps and why in the final report."
         : "Every step was completed.",

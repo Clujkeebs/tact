@@ -32,8 +32,10 @@ function bareDomainRedirects() {
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  // Inline the (Tailwind, ~50 KB) stylesheet: most visitors are first-time
+  // Inline the stylesheet (108 KB, 20 KB compressed): most visitors are first-time
   // visitors from links and ads, and this removes the render-blocking request.
+  // It doubles the HTML, and is still right. Measured 2026-12-22 on a throttled
+  // phone (150 ms, 1.6 Mbit/s): first paint 0.68 s inlined, 1.30 s linked.
   experimental: { inlineCss: true },
   serverExternalPackages: ["cheerio", "@modelcontextprotocol/sdk"],
   // `pg` loads its Workers socket (pg-cloudflare) through a `workerd` export
@@ -89,12 +91,13 @@ const nextConfig = {
           },
         ],
       },
-      {
-        // Only documents with an explicit speech input can request their own
-        // microphone. Camera, geolocation and third-party frames stay blocked.
-        source: "/:page(go|redesign|prompts)",
+      // Only documents with an explicit speech input can request their own
+      // microphone: the home page (the Speak button in the hero) and these
+      // three pages. Camera, geolocation and third-party frames stay blocked.
+      ...["/", "/:page(go|redesign|prompts)"].map((source) => ({
+        source,
         headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }],
-      },
+      })),
       {
         // Clickjacking: nothing may frame the site, except the template
         // previews below. frame-ancestors is the modern control; the

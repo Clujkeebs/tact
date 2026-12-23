@@ -19,4 +19,9 @@ export const BRAND_BRIEF = {
   // Ranked look 2: Newsreader with Inter Tight on espresso and amber. Each
   // variation is a different deterministic pairing; change it and regenerate.
   variation: 2,
+  // Pinned: better matching for other briefs must not restyle this site.
+  direction: "neutral",
+  font_pair: "newsreader-inter-tight",
+  palette: "black-coffee",
+  layout: "saas-hero-proof-cta",
 } as const;

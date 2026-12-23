@@ -1,9 +1,11 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import saved from "@/data/demo-tools.generated.json";
+import { AuditRegrade } from "../src/components/audit-regrade";
 import { EXAMPLE_FIRST_DRAFT, LogoResult, type LogoData } from "../src/components/demo-results";
 import { LiveDemo } from "../src/components/live-demo";
-import type { DemoTool } from "../src/lib/demo-tools";
+import type { SavedDemos } from "../src/lib/demo-tools";
 import { designLogo } from "../src/lib/tools/design-logo";
 import { DesignLogoInput } from "../src/lib/tools/schemas-brand";
 
@@ -18,32 +20,47 @@ const coach = (mark?: string) => designLogo(DesignLogoInput.parse(mark ? { ...in
 const render = (props: Omit<Parameters<typeof LogoResult>[0], "brand">) =>
   renderToStaticMarkup(React.createElement(LogoResult, { brand: input.brand, onReview: () => {}, ...props }));
 
-// LiveDemo's props argument has a default, which createElement's overloads read as "no props".
-const demo = (only?: DemoTool) => renderToStaticMarkup(React.createElement(LiveDemo as React.FC<{ only?: DemoTool }>, { only }));
+const tools = saved as unknown as SavedDemos;
+// The demo page's tour of every tool, and the logo coach page's own panel. Each
+// opens on a saved result, so a panel cannot be mounted without one.
+const tour = () =>
+  renderToStaticMarkup(React.createElement(LiveDemo, { saved: tools, audit: React.createElement(AuditRegrade, { level: 2, intro: false }) }));
+const logoPage = () => renderToStaticMarkup(React.createElement(LiveDemo, { only: "design_logo", saved: tools.design_logo }));
 
 const count = (text: string, pattern: RegExp) => (text.match(pattern) ?? []).length;
-const pictures = (html: string) => count(html, /<img|<svg|<canvas|<picture|data:image|background-image/g);
+// A logo reaches the screen as an image. The audit's grade ring is drawn inline and is not one.
+const logoPictures = (html: string) => count(html, /<img|<canvas|<picture|data:image|background-image/g);
 
 describe("the demo opens away from the logo coach", () => {
   it("selects the audit tab first and lists the logo coach last", () => {
-    const html = demo();
-    const tabs = [...html.matchAll(/<button[^>]*role="tab"[^>]*aria-selected="(true|false)"[^>]*>([^<]*)<\/button>/g)].map((tab) => ({
+    const html = tour();
+    // Each tab carries its name and, under it, what the demo proves.
+    const tabs = [...html.matchAll(/<button[^>]*role="tab"[^>]*aria-selected="(true|false)"[^>]*><span[^>]*>([^<]*)<\/span>/g)].map((tab) => ({
       label: tab[2],
       selected: tab[1] === "true",
     }));
     expect(tabs.map((tab) => tab.label)).toEqual(["Audit", "Fonts", "Colour", "Creatives", "Logos"]);
     expect(tabs.filter((tab) => tab.selected).map((tab) => tab.label)).toEqual(["Audit"]);
-    expect(html).toContain("Live call: audit_page");
-    expect(pictures(html)).toBe(0);
+    // The audit is what is on screen: its saved grade, and no other tool's form.
+    expect(html).toContain(">Apply the fixes</button>");
+    expect(html).not.toContain("POST /api/demo/");
+    expect(html).not.toContain("Three logos for");
+    expect(logoPictures(html)).toBe(0);
   });
 
-  it("offers logos on the logo coach page, with nothing drawn before a call", () => {
-    const html = demo("design_logo");
-    expect(html).toContain("Live call: design_logo");
+  it("opens the logo coach page on three saved logos, with no review and no files before a call", () => {
+    const html = logoPage();
+    expect(html).toContain("POST /api/demo/design_logo");
     expect(html).toContain(">Show me logos</button>");
     expect(html).toContain("Three logos built from the name");
     expect(html).not.toMatch(/run logo|generate|logo maker/i);
-    expect(pictures(html)).toBe(0);
+    // The saved result is the brief alone: three starters, each a lockup and a favicon.
+    expect(html).toContain("1. Three logos for Northwind");
+    expect(count(html, /<img/g)).toBe(6);
+    expect(html).toContain("Saved example for Northwind");
+    expect(html).toContain("Nothing sent yet.");
+    expect(html).not.toContain("2. The files");
+    expect(html).not.toContain("download=");
     // The request it shows an agent sends the fields alone: no drawing.
     expect(html).not.toContain("mark_svg");
   });

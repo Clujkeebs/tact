@@ -106,7 +106,7 @@ describe("health configuration probe", () => {
       storage: "supabase",
       auth: "supabase",
       app_url: "https://tact.example",
-      features: { stripe: false },
+      features: { stripe: false, github_branch_configured: false },
     });
     expect(body.warnings).toBeUndefined();
   });

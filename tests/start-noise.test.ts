@@ -1,0 +1,140 @@
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { namesIn, newcomerTopic } from "../src/lib/agent/intake";
+import { learnLesson, readMemories, remember } from "../src/lib/agent/memory";
+import { startRun } from "../src/lib/agent/run";
+import { saveSkill } from "../src/lib/agent/user-skills";
+import { LocalStore } from "../src/lib/store/local";
+
+/**
+ * What start got wrong for a real account on 2026-12-22, project tact-mcp. A start result that carries an
+ * unrelated number, lesson or skill teaches people to ignore the whole reply: with nothing that fits, it says nothing.
+ */
+const NOW = new Date("2026-12-22T12:00:00.000Z");
+const PROJECT = "tact-mcp";
+const LEAK = "signup forms that can leak the email into the URL";
+
+async function account() {
+  const store = new LocalStore(await mkdtemp(join(tmpdir(), "tact-noise-")));
+  await remember(store, "u", "builder", { kind: "fact", scope: PROJECT, text: `Key number: ${LEAK} = 0` }, { now: NOW });
+  await saveSkill(store, "u", "builder", {
+    title: "Ship a local helper script",
+    when: "The user needs a local script or helper that runs on their own machine",
+    steps: ["Write the script with no dependencies", "Run it on a sample project and read the message it prints", "Send it with a one-line install"],
+    check: "The script runs on a clean machine and prints the expected product",
+    scope: PROJECT,
+  }, { appUrl: "https://www.tactmcp.com", now: NOW });
+  await learnLesson(store, "u", "builder", { what: "A local next start served the old build", cause: "an earlier next-server still held the port", fix: "check the port before starting", scope: PROJECT, now: NOW });
+  await learnLesson(store, "u", "builder", { what: "The checkout webhook charged twice", cause: "no idempotency key", fix: "store the event id and skip repeats", scope: PROJECT, now: NOW });
+  return store;
+}
+
+const start = async (request: string) => startRun(await account(), "u", "builder", { request, project: PROJECT }, { appUrl: "https://www.tactmcp.com", now: NOW });
+
+const UNRELATED = [
+  "What do you honestly think of this product? Would you pay for it?",
+  "Give me your opinion on Tact as a product and what you would keep",
+  "Send a message to Sam saying the launch moved to Sunday",
+  "Write a message to my friend asking if they want to test the app",
+];
+
+describe("start returns only what fits the request", () => {
+  it.each(UNRELATED)("sends no unrelated number, skill or lesson: %s", async (request) => {
+    const run = await start(request);
+    if (run.status !== "ready") throw new Error("expected a ready run");
+    expect(JSON.stringify(run)).not.toContain(LEAK);
+    expect(run.use.skills.map((skill) => skill.title)).not.toContain("Ship a local helper script");
+    expect([...(run.know.lessons ?? []), ...(run.know.traps ?? [])]).toEqual([]);
+  });
+
+  it("still brings each one when the request is about it", async () => {
+    const forms = await start("Audit the signup forms so none can leak the email into the URL");
+    expect(forms.status === "ready" && forms.contract.success_metric).toContain(LEAK);
+    const script = await start("Write a local helper script that renames my photos");
+    expect(script.status === "ready" && script.use.skills.map((skill) => skill.title)).toContain("Ship a local helper script");
+    const webhook = await start("Fix the checkout webhook, it charged a customer twice again");
+    const lessons = webhook.status === "ready" ? webhook.know.lessons ?? [] : [];
+    expect(lessons.join(" ")).toContain("webhook charged twice");
+    expect(lessons.join(" ")).not.toContain("next-server");
+  });
+
+  it("knows a lesson by its subject, and how the project is worked on by the kind of job", async () => {
+    const store = await account();
+    await learnLesson(store, "u", "builder", { what: "Login redirects back to the sign-in page", cause: "the cookie has no Secure flag", fix: "set it", scope: PROJECT, now: NOW });
+    await learnLesson(store, "u", "builder", { what: "Left the changelog out", cause: "it is not in the readme", fix: "add a line under Unreleased", scope: PROJECT, now: NOW });
+    const lessons = async (request: string) => {
+      const run = await startRun(store, "u", "builder", { request, project: PROJECT }, { appUrl: "https://www.tactmcp.com", now: NOW });
+      return [...(run.know.lessons ?? []), ...(run.know.traps ?? [])].join(" ");
+    };
+    expect(await lessons("Fix the signup bug")).toContain("Secure flag");
+    const rename = await lessons("Add a function that lets customers change the name on their account");
+    expect(rename).toContain("changelog");
+    expect(rename).not.toContain("webhook");
+    for (const request of UNRELATED) expect(await lessons(request), request).toBe("");
+  });
+
+  it("does not take an ordinary word for a name to look up", () => {
+    for (const request of [
+      "Which would you keep features wise?",
+      "Do not remove features. Change what people see first",
+      "keep features simple",
+      "Tell me what to keep. What is keep?",
+      "cut features nobody uses",
+      "We need to hide features people ignore",
+    ]) expect(namesIn(request, []), request).toEqual([]);
+    expect(namesIn("add grokbot features", []).map((entry) => entry.name)).toEqual(["grokbot"]);
+    expect(namesIn("what is glama?", []).map((entry) => entry.name)).toEqual(["glama"]);
+  });
+
+  it("does not call the user new to a scrap of an earlier sentence", () => {
+    const memory = { id: "m", kind: "fact", scope: "global", text: "Skill level: new to discover something with you realistically", source: "run", created_at: NOW.toISOString() } as never;
+    expect(newcomerTopic("Turn Tact into something strangers pay for", [memory])).toBeUndefined();
+  });
+});
+
+describe("what the live account still got wrong after the first fix", () => {
+  async function owner() {
+    const store = await account();
+    await remember(store, "u", "builder", { kind: "fact", scope: PROJECT, text: "Key number: failing tests = 0" }, { now: NOW });
+    await remember(store, "u", "builder", { kind: "fact", scope: PROJECT, text: "Drafted posts are ready in the drafts folder" }, { now: NOW });
+    for (const text of ["yes yes yes, cook and yes push", "my agents dont get what this is", "make more features where the ai can look at images", "you see how i think of all these ideas", "Keep replies short and direct"])
+      await remember(store, "u", "builder", { kind: "preference", scope: "global", text }, { now: NOW });
+    return store;
+  }
+  const from = async (request: string) => {
+    const run = await startRun(await owner(), "u", "builder", { request, project: PROJECT }, { appUrl: "https://www.tactmcp.com", now: NOW });
+    if (run.status !== "ready") throw new Error("expected a ready run");
+    return run;
+  };
+
+  it("does not hear a complaint in an ordinary question", async () => {
+    expect((await from("What do you honestly think of this product, and what would you keep?")).contract).not.toHaveProperty("frustrated");
+    expect((await from("Fix the export, you keep breaking it")).contract.frustrated).toBeTruthy();
+  });
+
+  it("holds a message to no code number, no working habit and no loose fact", async () => {
+    const run = await from("Write a message to a friend asking if they want to try the app");
+    expect(run.contract.success_metric ?? "").not.toContain("failing tests");
+    expect([...run.use.skills, ...run.use.more_skills].map((skill) => skill.id)).toEqual([]);
+    expect(run.know.facts).toBeUndefined();
+    expect((await from("Fix the failing tests in the parser")).contract.success_metric).toBeTruthy();
+  });
+
+  it("gives back what the user wants, not scraps of chat", async () => {
+    expect((await from("Fix the export")).know.preferences).toEqual(["Keep replies short and direct"]);
+  });
+});
+
+describe("moving to a smaller plan", () => {
+  it("keeps what the account learned: one lesson goes for each new one, never the rest", async () => {
+    const store = new LocalStore(await mkdtemp(join(tmpdir(), "tact-smaller-")));
+    for (let index = 0; index < 60; index += 1) await learnLesson(store, "u", "pro", { what: `alpha${index} beta${index} gamma${index}`, fix: `delta${index} epsilon${index}`, now: NOW });
+    expect(await readMemories(store, "u")).toHaveLength(60);
+    await learnLesson(store, "u", "free", { what: "The map tiles load twice", fix: "cache them", now: NOW });
+    const left = await readMemories(store, "u");
+    expect(left).toHaveLength(60);
+    expect(left[0].text).toContain("map tiles");
+  });
+});

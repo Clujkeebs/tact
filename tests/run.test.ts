@@ -122,7 +122,7 @@ describe("start", () => {
     expect(run.gather?.ask.map((entry) => entry.need)).toEqual([expect.stringContaining("hosted")]);
   });
 
-  it("plans marketing as access, positioning, content, one-yes publish and measure, using connected accounts", async () => {
+  it("starts with a campaign brief and requires authorization and proof on connected accounts", async () => {
     const s = await freshStore();
     await syncSetup(
       s,
@@ -149,8 +149,8 @@ describe("start", () => {
       { need: "launch_sites", use: "Product Hunt" },
     ]);
     expect(run.gather?.ask.map((entry) => entry.need)).toEqual([expect.stringContaining("analytics account")]);
-    expect(run.plan.steps.map((step) => step.do.split(":")[0])).toContain("Get access to every channel");
-    expect(run.done_when).toContain("The user approved the public pieces once, as one batch.");
+    expect(run.plan.steps[0].do).toContain("Define the audience, offer and goal");
+    expect(run.done_when).toContain("External actions have exact approval and provider evidence or are clearly marked pending.");
   });
 
   it("runs an open goal as research, consensus, rules, access, a small run and review rounds, inside guardrails", async () => {
@@ -247,7 +247,8 @@ describe("start", () => {
     expect(await size({ request: "fix the typo in the footer" })).toBe("quick");
     expect(await size({ request: "fix the typo in the footer", depth: "full" })).toBe("job");
     expect(await size({ request: "fix the login bug and then add a regression test for it" })).toBe("job");
-    expect(await size({ request: "fix the bug where the settings form loses the saved value after a reload when the user is on the second tab" })).toBe("job");
+    expect(await size({ request: "fix the bug where the settings form loses the saved value after a reload when the user is on the second tab" })).toBe("quick");
+    expect(await size({ request: "fix the bug where the settings form loses the saved value after a reload, write a test for it, and update the changelog" })).toBe("job");
 
     const overridden = await startRun(s, "u1", "pro", { request: "tidy the date helpers", kind: "refactor" }, options);
     expect(overridden.understood.kind).toBe("refactor");
@@ -313,8 +314,8 @@ describe("start", () => {
     expect(run.know.traps).toEqual([
       "When the webhook signature check failed: the body was parsed as JSON first. Fix: read the raw body before verifying (seen 2 times)",
     ]);
-    expect(run.know.lessons).toEqual(["When the date picker breaks in Safari. Fix: use the native input"]);
-    expect(Object.keys(run.know).indexOf("traps")).toBeLessThan(Object.keys(run.know).indexOf("lessons"));
+    // A lesson about something else is not sent along to fill the room.
+    expect(run.know.lessons).toBeUndefined();
     expect(run.brief).toContain("1 known trap from earlier runs: read know.traps before you start.");
   });
 
@@ -513,7 +514,7 @@ describe("finish", () => {
       tools: { counted: [] },
       record: { runs: 1, done: 1, partial: 0, failed: 0, done_rate: 1 },
       memory: { count: 0, limit: 300 },
-      next: "Tell the user what changed and what you verified.",
+      next: "Tell the user what changed and what you verified. If they correct it in this chat, fix it and call finish again with the same run and user_feedback: no new start.",
     });
     expect((await readAccountSkillStats(s, "u1"))["debug.cause-first"]).toEqual({ wins: 1, losses: 0 });
     expect((await readSkillStats(s))["debug.cause-first"]).toEqual({ wins: 1, losses: 0 });
@@ -639,7 +640,10 @@ describe("finish", () => {
     expect(twice.next).toContain("This problem has now happened 2 times: ask the user whether to make it a rule.");
     expect(await readMemories(s, "u1")).toHaveLength(1);
 
-    const third = await startRun(s, "u1", "pro", { request: "add a changelog entry for the release" }, options);
+    // The trap is for work it is about: a changelog entry has nothing to do with it.
+    const other = await startRun(s, "u1", "pro", { request: "add a changelog entry for the release" }, options);
+    expect(other.know.traps).toBeUndefined();
+    const third = await startRun(s, "u1", "pro", { request: "verify the webhook signature on refunds too" }, options);
     expect(third.know.traps).toEqual([`${solved} (seen 2 times)`]);
     expect(third.know.lessons).toBeUndefined();
     expect(third.brief).toContain("1 known trap");
@@ -784,7 +788,7 @@ describe("finish", () => {
 
     expect(done.skill_draft).toEqual({ title: "Cut the 2.4 release of the billing API", when: request, steps: worked, check: "gh release view v2.4: published", scope: "billing-api", tools: ["GitHub"] });
     expect(done.skill_saved).toBeUndefined();
-    expect(done.next).toBe("Tell the user what changed and what you verified. This went well: call save_skill with skill_draft so it is reused.");
+    expect(done.next).toBe("Tell the user what changed and what you verified. If they correct it in this chat, fix it and call finish again with the same run and user_feedback: no new start. This went well: call save_skill with skill_draft so it is reused.");
     expect(await listUserSkills(s, "u1")).toEqual([]);
 
     // The draft is exactly what save_skill takes.
@@ -820,7 +824,7 @@ describe("finish", () => {
     expect(done.skill_saved).toMatchObject({ saved: true, id: "my.cut-the-2-4-release-of-the-billing-api", count: 1, limit: 100 });
     expect(done.skill_draft).toBeUndefined();
     expect(done.learned).toEqual([{ type: "skill", text: "Cut the 2.4 release of the billing API", id: "my.cut-the-2-4-release-of-the-billing-api" }]);
-    expect(done.next).toBe("Tell the user what changed and what you verified.");
+    expect(done.next).toBe("Tell the user what changed and what you verified. If they correct it in this chat, fix it and call finish again with the same run and user_feedback: no new start.");
 
     const next = await startRun(s, "u1", "pro", { request: "cut the 2.5 release of the billing API" }, options);
     expect(next.use.skills[0]).toMatchObject({ id: "my.cut-the-2-4-release-of-the-billing-api", source: "yours", steps: worked });

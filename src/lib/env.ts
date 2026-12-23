@@ -210,4 +210,10 @@ export const CACHE_TTL_SECONDS = {
   make_creatives: 60 * 60 * 24 * 30,
   design_cli: 60 * 60 * 24 * 30,
   map_code: 60 * 60 * 24 * 30,
+  plan_site: 60 * 60 * 24 * 30,
+  // Short: an agent fixes the page and grades it again.
+  audit_seo: 60 * 5,
+  make_seo_files: 60 * 60 * 24,
+  plan_post: 60 * 60 * 24 * 30,
+  grade_post: 60 * 60 * 24,
 } as const;

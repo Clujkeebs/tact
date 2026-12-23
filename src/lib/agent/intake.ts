@@ -19,8 +19,10 @@ import { designIntent } from "../prompts/design-directions";
  */
 import { cleanRequest, improvementGoal, wantsDraft, wantsPromptRewrite } from "../prompts/optimize";
 import { checkInFor, isCheckIn } from "./checkin";
+import { LONG_REQUEST_CHARS, dictatedGoal, isJobList, readSpoken, repairSpeech, spokenGoal, type Dictation } from "./dictation";
 import { memoriesInScope, words as topicWords, type Memory } from "./memory";
-import { classifyGoal, withoutApology, type MissionKind } from "./mission";
+import { taskReviews } from "./task-reviews";
+import { CODE_KINDS, classifyGoal, withoutApology, type MissionKind } from "./mission";
 import { isTune } from "./profile";
 
 export const MODES = ["loop", "lock_in", "optimize", "quick", "design", "check_in", "tune", "plan_only", "ask_first", "full_auto", "answer", "ideas", "see", "watch", "swarm", "budget"] as const;
@@ -40,7 +42,8 @@ export const DEFAULT_VOCAB: Word[] = [
   { says: /\b(swarm|sub[ -]?agents|(?:\d+|two|three|four|five|six|multiple|several|many) agents|agent (?:army|team)|clone army|in parallel)\b/, mode: "swarm", means: "split into parallel agents, capped, each with its own check" },
   { says: /\b(overspend\w*|spending too much|burn(?:ing|ed)? (?:through )?(?:tokens|credits|usage|money)|usage limit|token(?:s)? (?:cost|bill)|too expensive|on a budget)\b/, mode: "budget", means: "watch spend: estimate first, stop branches that are not moving" },
   { says: /\b(ideas?|brainstorm|what (?:else )?(?:could|should) (?:we|i) (?:add|build|do|try)|how (?:can|could) (?:we|i) (?:make|grow|get|stand out|be unique|win))\b/, mode: "ideas", means: "ideas: many concrete options, ranked, one bold" },
-  { says: /\b(i app?rove|app?roved|you have my (?:yes|ok|approval)|yes to (?:all|everything|the drafts?)|go ahead and (?:post|submit|send))\b/, mode: "loop", means: "approval: send or submit the drafted items that were waiting on the user's yes, then keep going" },
+  // "Approved" has to end its clause: "Approved orders should show a green badge" is work, and "I approved the invoice" is news.
+  { says: /\b(?<!\b(?:when|after|before|once|if|until|unless|that|and) )i app?roved?(?: (?:all|both|everything|it|them|this|these|(?:all )?(?:of )?(?:the|these|those|your) (?:drafts?|posts?)))?(?=[.,!;]|$| (?:so|now|and) )|^(?:(?:ok|okay|yes|yep|yeah|great|perfect|nice|good|cool|looks (?:good|great)|lgtm|all|it.?s|they.?re|they are|it is|everything(?: is|.s)?|the drafts are)[,.! ]+)*app?roved(?: (?:all|both|everything|them|it))?(?=[.,!;]|$| (?:so|now|and|send|post) )|\b(?:you have my (?:yes|ok|approval)|yes to (?:all|everything|the drafts?)|go ahead and (?:post|submit|send))\b/, mode: "loop", means: "approval: send or submit the drafted items that were waiting on the user's yes, then keep going" },
   { says: /\b(plan only|just (?:plan|a plan)|only plan|don'?t (?:change|touch|edit) anything|no changes|dry run|read[- ]only)\b/, mode: "plan_only", means: "plan only: read and propose, change nothing" },
   { says: /\b(ask (?:me )?(?:first|before (?:you )?(?:change|edit|writ|delet|push|deploy)\w*)|check with me (?:first|before)|confirm (?:with me )?before)\b/, mode: "ask_first", means: "ask before each change that writes, deletes, pushes or deploys" },
   { says: /\b(full auto|yolo|don'?t ask(?: me)?(?: anything)?|no questions|fully autonomous|just do (?:it|everything))\b/, mode: "full_auto", means: "full auto: no questions except what only the user can give" },
@@ -135,6 +138,9 @@ function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean
   // A project's key number fits the work it measures: a writing job ("write a post") is held to a
   // reach number (signups, visits) only, and a code number (tests, build, errors) never bars a goal.
   const writing = ["research", "launch", "marketing", "docs", "copy", "brand"].includes(kind);
+  // Public writing can move a reach number the request does not name. A message to one person, a document or research cannot.
+  const publicPiece = ["launch", "marketing"].includes(kind) || /\b(?:post|tweet|thread|ad|ads|announcement|newsletter|landing|campaign|tagline|headline)\b/i.test(text);
+  const toSomeone = /\b(?:send|write|draft|text|message|dm|email|reply)\b.{0,30}\b(?:message|text|dm|email|reply|note)?\s*to (?:my |our |him\b|her\b|them\b|a (?:friend|customer|client|colleague))/i.test(text) || /\b(?:message|text|dm)\b/i.test(text);
   // A run can save a measurement for a single experiment. Prefer a match
   // to this task, breaking ties in the existing newest-first order.
   const projectWords = new Set(topicWords(project ?? ""));
@@ -154,9 +160,17 @@ function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean
     if (writing && !growth.test(entry.name)) continue;
     if (kind === "goal" && /\b(tests?|lint|build|errors?|types?)\b/i.test(entry.name)) continue;
     if (dimension && !dimension.test(entry.name)) continue;
-    const matches = [...new Set(topicWords(entry.name))].filter((word) => terms.has(word)).length;
+    const named = [...new Set(topicWords(entry.name))];
+    const hits = named.filter((word) => terms.has(word)).length;
+    // "Setup" in a long request does not make "team preview configuration fields on setup" its number.
+    const matches = hits * 3 >= named.length ? hits : 0;
     const general = /^(?:(?:passing|failing|failed|total|open) )?(?:tests?|defects?|bugs?|errors?)$/i.test(entry.name);
-    if (!matches && !dimension && !writing && !continuing && !(general && !page)) continue;
+    // A reach number is a short name for a count ("signups", "weekly visits"), not a sentence that mentions one
+    // ("signup forms that can leak the email into the URL").
+    const reach = writing && publicPiece && !toSomeone && growth.test(entry.name) && countWords(entry.name) <= 5 && !/\b(?:that|which|can|leak\w*|forms?|fail\w*|broken|missing)\b/i.test(entry.name);
+    // A count of tests or errors stands for any work on the code, and for nothing else.
+    const onCode = general && !page && (kind === "improve" || modes.includes("optimize") || (CODE_KINDS as readonly string[]).includes(kind));
+    if (!matches && !dimension && !reach && !continuing && !onCode) continue;
     const score = matches + 1;
     if (score > best) {
       fits = entry;
@@ -191,12 +205,12 @@ function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean
     marketing: hit?.[1] ?? "signups from each channel",
     goal: hit?.[1] ?? "the number the user set",
   };
-  return { metric: byKind[kind] ?? "done_when holds" };
+  return { metric: byKind[kind] ?? "" };
 }
 
 const NUMBER_WORDS: Record<string, string> = { one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", twenty: "20", fifty: "50" };
 /** A part that sets a limit rather than a goal. */
-const LIMIT_START = /^(please )?(don'?t|do not|never|without|keep|only|no more than|at most|i (don'?t|do not) want (you )?to)\b/;
+const LIMIT_START = /^(please )?((?:don'?t|do not)(?! (?:know|understand|have|get it|seem|think|care|remember|realize|want|like|need|work)\b)|never|without|keep|only|no more than|at most|i (don'?t|do not) want (you )?to)\b/;
 
 /** Spoken self-corrections, as in dictation: "blue, no wait, red" keeps "red". */
 export function applyCorrections(text: string): string {
@@ -305,7 +319,7 @@ export function answerPrompt(question: string): string {
       : /\bhow (do|can|would|should) i\b/i.test(question)
         ? "Give the shortest working example and its expected result."
         : "Use one concrete example if it clarifies the answer.";
-  return `Answer directly in the first sentence. ${focus} Verify time-sensitive claims before answering.`;
+  return `Answer directly in the first sentence. ${focus} Check units and assumptions for calculations. Verify current, uncertain or disputed claims against authoritative sources when available. State uncertainty or unavailable checks and never invent citations.`;
 }
 
 const IMAGE_ASK = /\b(?:make|create|generate|add|draw|design|need|want|get|new|replace)\b(?:\s+\S+){0,4}?\s+(images?|pictures?|illustrations?|photos?|artwork|hero (?:image|shot)|product shots?|banners?|thumbnails?|mascot|drawings?)\b/;
@@ -342,6 +356,7 @@ export interface Contract {
   project: string;
   kind: MissionKind;
   modes: Mode[];
+  /** Empty when no number or check fits the request: start then leaves it out. */
   success_metric: string;
   constraints: string[];
   only_user_can: string[];
@@ -350,6 +365,10 @@ export interface Contract {
   original?: string;
   /** Several asks in one message, as a job list. */
   jobs?: string[];
+  /** A long message read sentence by sentence: its asks, scope notes, definitions and how to work. */
+  dictated?: Dictation;
+  /** A long message with one or two asks, read the same way: the asks whole and what else was said. */
+  spoken?: Dictation;
   /** Standing instructions said inside the request; start saves them as rules. */
   rules?: string[];
   /** The user saying the last result was wrong; start keeps it as a lesson. */
@@ -371,6 +390,8 @@ export interface Contract {
   notes?: string[];
   /** The user is fed up with earlier answers: shouting, swearing or "i said". */
   frustrated?: string;
+  /** The request named Tact as the tool ("use Tact MCP to build X"): real_goal is the job itself, and the brief states that, not the sentence around it. */
+  via_tact?: boolean;
   /** How sure intake is of its reading: high with nothing assumed, low when it had to guess the job or the project. */
   sure: "high" | "medium" | "low";
   /** The request carried no job of its own ("work", "continue"): run the project's opportunity list. */
@@ -395,7 +416,12 @@ const VOICE: { heard: RegExp; as: string }[] = [
   { heard: /\b(?:tagged|tac|tack|tak|tax|tacked|tact's)\s*(?:m\.?\s?c\.?\s?p|mcp|empty|n c p)\b/g, as: "tact mcp" },
   // "tack" and "tagged" are words too: only with the comma of an address ("tack, fix this").
   { heard: /^(?:(?:hey|ok|okay|yo)\s+)?(?:tac\b(?=[,:]?\s)|(?:tack|tak|tagged)\b(?=[,:]\s))/, as: "tact" },
-  { heard: /\b(?:use|ask|with|in|run|open|tell)\s+(?:tac|tack|tagged)\b/g, as: "$USE tact" },
+  { heard: /\b(?:use|ask|with|in|run|open|tell)\s+(?:tac|tack)\b/g, as: "$USE tact" },
+  // "tagged" is what voice typing writes most, and a real word: "use tagged to fix this", never "photos with tagged people".
+  { heard: /\b(?:use|using|ask|with|run|open|tell|call|let|improve|about)\s+tagged(?=\s*(?:[.,!?;:]|$)|\s+(?:to|and|for|on|first|again|now|please|with|about|what|if|how|do|is|handle)\b)/g, as: "$USE tact" },
+  { heard: /^(?:(?:hey|ok|okay|yo)\s+)?tagged(?=\s+(?:can|could|please|check in|improve|fix|build|make|write|find|help|do|is (?:mid|not working|broken|down|shit|bad|ass|trash)|does(?: not|n't) work)\b)/, as: "tact" },
+  // "Task is mid": a complaint about Tact that voice typing heard as "task".
+  { heard: /^task(?= is (?:just |still |so |really )?(?:mid|shit|buns|trash|garbage|bad|ass|broken|not (?:good|working|it))\b)/, as: "tact" },
 ];
 
 export function fixVoice(text: string): { text: string; fixed: boolean } {
@@ -464,6 +490,24 @@ export function splitAsks(request: string): string[] {
 
 /** Words that look like names but are ordinary requests. */
 const NOT_NAMES = new Set(["seo", "aeo", "geo", "all", "new", "more", "the", "app", "design", "scaling", "security", "these", "those", "some", "any", "other", "my", "our", "your", "type", "cool", "good", "better", "best", "free", "paid", "pro", "team", "core", "basic", "brain", "second brain", "second", "app type", "mission", "built-in"]);
+/**
+ * Ordinary words for what software does. "Blog writing features" and "setup features" name a
+ * kind of feature, not a product to look up; "grokbot features" does.
+ */
+const GENERIC_WORDS = new Set(
+  ("key keys main core big major important blog blogs post posts setup context website websites web site sites page pages prompt prompts search payment payments login auth chat voice video videos image images email emails analytics dashboard admin mobile social export import profile profiles checkout cart account accounts content deal deals crypto agent agents memory skill skills tool tools user users page store shop file files data code test tests report reports calendar map maps form forms table tables chart charts graph list lists feed comment comments review reviews invoice invoices order orders product products catalog inventory customer customers support ticket tickets help docs guide guides tutorial course quiz game games level score badge reward referral affiliate coupon discount subscription plan plans trial upgrade security privacy backup sync offline dark light theme themes color colors font fonts logo brand layout template templates component components widget plugin plugins extension integration integrations api webhook sdk cli bot bots model models speech text audio music photo photos camera location weather news finance budget expense health fitness travel delivery local rule rules goal goals task tasks project projects workflow workflows automation feature features level access role roles group groups link links share invite invites notification notifications alert alerts reminder reminders note notes draft drafts document documents folder folders tag tags filter filters sort history log logs audit backup editor preview demo sandbox trading shopping startup business enterprise marketing sales growth launch landing copy story stories quality speed performance accessibility comprehension activeness proactive design designs system systems agentic browser desktop terminal server servers client clients database cache queue storage upload download").split(" "),
+);
+/** Verbs and small words that sit in front of "features" in ordinary speech: "keep features", "not remove features". */
+const COMMON_WORDS = new Set(
+  ("keep keeps kept keeping remove removes removed cut cuts drop drops hide hides show shows move moves want wants need needs like likes love loves hate hates have has had get gets got give gives make makes made build builds built ship ships shipped fix fixes test tests change changes break breaks lose loses miss use uses used add adds put puts pick picks choose chooses see sees think thinks know knows say says said ask asks call calls look looks try tries stop stops start starts do does did done not never no yes only just also even still again too very much many few most least every each both either such same different which what who whose where when why how you your they them their she her him his its our ours mine one two three first second last next old other others another what's would should could can will shall may might must are was were been being and but for with from into onto over under about than then there here now today ideas idea thing things stuff people users nobody anyone everyone someone something nothing everything anything really maybe actually honestly right wrong true false real sure okay well good great nice bad best worst better worse worth fun big small little huge tiny simple easy hard fast slow quick extra missing hidden unused broken working useful useless popular existing current future possible unique killer").split(" "),
+);
+const GENERIC_SHAPE = /(?:ing|tion|sion|ment|ness|ity|ance|ence|ship|ics)$/;
+/** A word that names what the work is about ("webhook"), not one every request can hold ("app", "test", "start"). */
+export const namesSubject = (word: string) => !COMMON_WORDS.has(word) && !EVERYDAY.has(word) && !VAGUE_TOPIC.test(word) && word.length > 3;
+/** Words nearly every job on a product says. "Webhook" and "checkout" are not here: a lesson about one is about it. */
+const EVERYDAY = new Set("code file files test tests testing build built page pages site website user users customer customers product products project projects data error errors fail failed fails failing problem problems issue issues bug bugs message messages text write writes writing send sends sending check checks checked checking read reads local server version running runs live real task tasks request requests reply answer question team name names list lists open opens opened close closed save saves saved turn point part side line lines case cases result results opinion write pay friend friends asking told tell saying launch today tomorrow week month year".split(" "));
+const isGeneric = (word: string) => GENERIC_WORDS.has(word) || GENERIC_SHAPE.test(word);
+
 const NAME_PATTERNS: RegExp[] = [
   // A domain: freefall.run, tactmcp.com
   /\b([a-z0-9][a-z0-9-]{1,40}\.(?:run|com|ai|io|dev|app|so|co|sh|gg|xyz|net|org|tech|tools))\b/g,
@@ -485,9 +529,11 @@ export function namesIn(request: string, memories: Memory[]): { name: string; kn
   for (const pattern of NAME_PATTERNS) {
     for (const match of text.matchAll(pattern)) {
       let name = match[1].trim().replace(/^(?:add|adding|use|with|and|plus|also|of)\s+/, "");
-      const parts = name.split(" ").filter((part) => !NOT_NAMES.has(part));
+      const parts = name.split(" ").filter((part) => !NOT_NAMES.has(part) && !COMMON_WORDS.has(part));
       name = parts.join(" ");
       if (name.length < 3 || NOT_NAMES.has(name) || /^(tact|claude code|claude)$/.test(name)) continue;
+      // Every word an ordinary one: a kind of feature, not a name. A domain is always a name.
+      if (!name.includes(".") && parts.every(isGeneric)) continue;
       // "freefall.run features" also matches "run": a piece of a name already found is not a new name.
       if ([...found.values()].some((other) => other.includes(name))) continue;
       if (!found.has(squash(name))) found.set(squash(name), name);
@@ -524,17 +570,45 @@ export function notesIn(request: string): string[] {
  */
 export function complaintsIn(request: string): string[] {
   const text = request.replace(/[‘’]/g, "'");
-  const SYMPTOM = /\b(?:not|n't|no one|nobody|nothing|worse|hallucinat\w*|terrible|awful|broken|slow|crash\w*|wrong|fail\w*|forgets?|forgetting|lost|loses?|stuck|down)\b/i;
+  const SYMPTOM = /\b(?:not|no one|nobody|nothing|worse|hallucinat\w*|terrible|awful|broken|slow|crash\w*|wrong|fail\w*|forgets?|forgetting|lost|loses?|stuck|down)\b|n't\b/i;
+  // "You're gonna work and not stop" tells the agent what to do; it reports nothing broken.
+  const ORDER = /\byou(?:'re| are)(?: \w+)?(?: not)? (?:gonna|going to)\b|\b(?:i|we) (?:need|want) you to\b/i;
   const VENT = /^(?:(?:\w+ )?(?:is|are) (?:just )?(?:shit|crap|garbage|trash|bad|useless|the worst)|(?:it|this|the app|app) sucks|you'?re (?:just )?not (?:doing )?(?:good|great|well|it)|you have to\b|because you'?re\b|so fix\b|fix it\b|or i'?m\b|but fix\b|okay|ok)\b/i;
   const out: string[] = [];
   for (let piece of text.split(/[.!?;\n]+|,\s*(?=(?:or|but|because|so)\b)/i)) {
     piece = piece.trim().replace(/^(?:and|so|but|also|plus|then)\s+/i, "").replace(/\b(?:just|really|literally|anymore)\s+/gi, "").replace(/\s+/g, " ").trim();
-    if (piece.length < 6 || VENT.test(piece) || !SYMPTOM.test(piece)) continue;
+    if (piece.length < 6 || VENT.test(piece) || ORDER.test(piece) || !SYMPTOM.test(piece)) continue;
     piece = piece.replace(/^(?:it'?s|it is)\s+/i, "").replace(/,?\s*(?:so )?fix it\b.*$/i, "").trim();
     piece = piece.charAt(0).toLowerCase() === piece.charAt(0) || /^[A-Z][a-z]/.test(piece.split(" ")[0]) && !/^[A-Z]{2}/.test(piece) ? piece.charAt(0).toLowerCase() + piece.slice(1) : piece;
     if (piece && !out.some((seen) => seen.toLowerCase() === piece.toLowerCase())) out.push(piece);
   }
   return out.slice(0, 6);
+}
+
+/** The goal is worked out in lower case. Names go back to how the user wrote them: deleteCustomer, LoginForm.tsx, OAuth. */
+function keepCapitals(goal: string, request: string): string {
+  // Someone shouting is not naming things.
+  const spoken = request.match(/[A-Za-z]\w{2,}/g) ?? [];
+  if (spoken.filter((word) => word === word.toUpperCase()).length > spoken.length / 2) return goal;
+  const names = new Map<string, string>();
+  const openers = new Set<string>();
+  // "Google Ads" and "the draft ads" in one message: the word is written both ways, so neither is put on the other.
+  const plain = new Set(request.match(/(?<![\w$./-])[a-z][\w$]*(?:[./-][\w$]+)*/g) ?? []);
+  for (const match of request.matchAll(/[A-Za-z][\w$]*(?:[./-][\w$]+)*/g)) {
+    const word = match[0];
+    if (word === word.toLowerCase()) continue;
+    // CSV and STRIPE_KEY are names. "BUILD it" is a raised voice.
+    if (/^[A-Z]{5,}$/.test(word) || plain.has(word.toLowerCase())) continue;
+    const opens = /(?:^|[.!?:\n]\s*|["'(]\s*)$/.test(request.slice(0, match.index)) && /^[A-Z][a-z']*$/.test(word);
+    if (opens) openers.add(word.toLowerCase());
+    else if (!names.has(word.toLowerCase())) names.set(word.toLowerCase(), word);
+  }
+  return goal.replace(/[A-Za-z][\w$]*(?:[./-][\w$]+)*/g, (word, at: number) => {
+    const key = word.toLowerCase();
+    const name = names.get(key);
+    if (name && (at > 0 || /[A-Z]/.test(name.slice(1)) || /^[A-Z]/.test(name))) return name;
+    return openers.has(key) && /[.!?]\s+$/.test(goal.slice(0, at)) ? word.charAt(0).toUpperCase() + word.slice(1) : word;
+  });
 }
 
 /**
@@ -545,8 +619,12 @@ export function complaintsIn(request: string): string[] {
 export function isLastingPreference(text: string): boolean {
   const said = text.replace(/[‘’]/g, "'").trim();
   if (/\?\s*$/.test(said)) return false;
+  // "The days are wrong. Every report goes by the day in Lisbon" is a rule with a complaint in front of it.
+  const rule = /\b(?:every|each|all)\s+(?!time\b|day\b|of\b)(?:[\w-]+\s+){1,4}?(?:goes?|uses?|must|ha(?:s|ve) to|needs?|should|ends?|starts?)\b/i;
+  // A yes to one thing, a remark to the agent or an order for one piece of work is this moment's talk, not a taste.
+  if (/^(?:(?:yes|yep|yeah|ok(?:ay)?|sure|no|cook|go)\b[\s,.!]*)+(?:$|(?:and|cook|yes|push|go|do it)\b)/i.test(said) || /^(?:you see|as you can see|look)\b/i.test(said) || /^(?:make|add|build|create|write|give me|i need|we need) (?:\w+ )?more\b/i.test(said) || (/^(?:my|the|our) [\w ]{2,20} (?:don'?t|doesn'?t|do not|does not|can'?t|cannot|won'?t)\b/i.test(said) && !rule.test(said))) return false;
   const complaint = /\b(?:is|are|was|were|keeps?|it'?s|you'?re)\b[^.!?]{0,30}\b(?:not|n't|worse|terrible|awful|broken|hallucinat\w*|useless|bad|wrong|shit)\b|\bnot (?:saving|working|doing|listening)\b|\bgetting worse\b|\bsucks\b/i;
-  return !complaint.test(said) || /\b(always|never|from now on|prefer)\b/i.test(said);
+  return !complaint.test(said) || /\b(always|never|from now on|prefer)\b/i.test(said) || rule.test(said);
 }
 
 export function expertTopic(request: string): string | undefined {
@@ -554,6 +632,9 @@ export function expertTopic(request: string): string | undefined {
   const said = /\b(?:i'?m (?:a )?(?:pro|expert|senior|experienced)(?: (?:at|in|with))?|i know (?:how to )?|skip the basics(?: of| on)?|just (?:give me|show me) the (?:command|code) (?:for|to)|i'?ve (?:been using|done) )\s*([^.?!,\n]{3,40})/.exec(text);
   return said?.[1]?.replace(/^(?:a|an|the|to|my|this|it)\s+/, "").split(/\s+/).slice(0, 4).join(" ");
 }
+
+/** Words too general to tie a saved skill level to a later request. */
+const VAGUE_TOPIC = /^(?:something|anything|everything|nothing|someone|anyone|stuff|things?|ways?|better|best|good|great|more|really|realistically|properly|correctly|quickly|easily|work|works|working|make|makes|making|need|needs|want|wants|know|help|start|started|using|used|find|discover|learn|understand|right|well|time|people|agents?|apps?|sites?|pages?|features?|tools?)$/;
 
 export function newcomerTopic(request: string, memories: Memory[] = []): string | undefined {
   const text = request.toLowerCase().replace(/[‘’]/g, "'");
@@ -563,14 +644,17 @@ export function newcomerTopic(request: string, memories: Memory[] = []): string 
   const terms = new Set(topicWords(text));
   const level = (prefix: string) => memories.find((memory) => {
     if (!memory.text.toLowerCase().startsWith(prefix)) return false;
-    const subject = topicWords(memory.text.slice(prefix.length)).filter((word) => !/^(push|build|create|write|set|deploy|install|code|actually)$/.test(word));
+    // Only a word that names the subject counts. "something" or "better" is in every other request.
+    const subject = topicWords(memory.text.slice(prefix.length)).filter((word) => !/^(push|build|create|write|set|deploy|install|code|actually)$/.test(word) && !VAGUE_TOPIC.test(word));
     return subject.some((word) => terms.has(word));
   });
   const expert = level("skill level: expert at ");
-  const said = /\b(?:how (?:do|can|would) i|how to|i'?m new to|new to|first time (?:using|with|doing)?|never (?:used|done)|i don'?t know how to|explain like|beginner)\s+([^.?!,\n]{3,60})/.exec(text);
+  // "They need to know how to balance context" is an ask about someone else, not the user being new to it.
+  const said = /(?:\b(?:how (?:do|can|would) i|i'?m new to|i am new to|we'?re new to|first time (?:using|with|doing)?|i(?:'ve| have)? never (?:used|done)|i don'?t know how to|explain like|beginner)|(?:^|[.?!]\s+)(?:how to|new to|never (?:used|done)))\s+([^.?!,\n]{3,60})/.exec(text);
   const topic = said?.[1]?.replace(/^(?:a|an|the|to|my|this|it)\s+/, "").split(/\s+/).slice(0, 6).join(" ");
   if (expert) return undefined;
-  if (topic) return topic;
+  // "How do I get you to stop" or "how do I find something like that" names no subject to be new to.
+  if (topic && !/\b(?:you|your|yourself|something|anything|everything|nothing|someone|anyone)\b/.test(topic)) return topic;
   // A level saved earlier: "Skill level: new to github" applies whenever the topic comes up again.
   const prefix = "skill level: new to ";
   return level(prefix)?.text.slice(prefix.length);
@@ -583,7 +667,7 @@ export function frustrationIn(raw: string): string | undefined {
   // A capitalized heading or a couple of acronyms can introduce an ordinary request.
   const mostlyCaps = letters.replace(/[a-z]/g, "").length > letters.length / 2;
   const caps = mostlyCaps && letters.length >= 12 && (request.match(/\b[A-Z]{4,}\b/g) ?? []).length >= 2;
-  const said = /\b(i (?:already )?(?:said|told you|asked)|how many times|again\?|not what i (?:asked|want|wanted|meant)|you (?:keep|always|never|constantly)|stop (?:doing|making|saying)|yell\w*|messing up|wtf|what the fuck|fuck (?:you|this|that|off)|(?:this|that|it|you|your \w+)(?:'s| is| are)? (?:still |just |so )?(?:shit|buns|mid|trash|garbage)\b|(?:is|are|looks?) (?:still |just |so )?(?:shit|buns|mid|trash|garbage)\b)/i.exec(request);
+  const said = /\b(i (?:already )?(?:said|told you|asked)|how many times|again\?|not what i (?:asked|want|wanted|meant)|(?<!\b(?:would|do|did|should|could|can|will|what|if|when) )you (?:keep (?:\w+ing|on)\b|always|never|constantly)|stop (?:doing|making|saying)|yell\w*|messing up|wtf|what the fuck|fuck (?:you|this|that|off)|(?:this|that|it|you|your \w+)(?:'s| is| are)? (?:still |just |so )?(?:shit|buns|mid|trash|garbage)\b|(?:is|are|looks?) (?:still |just |so )?(?:shit|buns|mid|trash|garbage)\b)/i.exec(request);
   if (!caps && !said && !/[!?]{3,}/.test(request)) return undefined;
   return said ? `"${said[0]}"` : caps ? "writing in capitals" : "repeated punctuation";
 }
@@ -591,12 +675,18 @@ export function frustrationIn(raw: string): string | undefined {
 /** A standing instruction said inside a request: "from now on, never push to main". */
 const STANDING = /(?:^|[.!?]\s+|,\s*)((?:from now on|going forward|always|never|don'?t ever|do not ever|stop)\b[^.!?\n]{6,180})/gi;
 
+/** "For this email only", "just this time": the direction ends with the job, so it is not a standing rule. */
+const ONE_OFF = /\b(?:(?:for|in|on|with) (?:just |only )?(?:this|these) (?:[\w-]+ ){0,2}only|(?:just|only) (?:for |in |on )?(?:this|these) \w+|(?:just |only )?(?:for )?this (?:time|once)|(?:just |only )?for (?:now|today))\b/i;
+
 export function standingRules(request: string): string[] {
   const out: string[] = [];
   for (const match of request.matchAll(STANDING)) {
     const text = match[1].trim().replace(/^(from now on|going forward),?\s*/i, "");
     // A question or a one-off ("never mind") is not a rule.
     if (/^never mind\b/i.test(text) || /\?$/.test(match[0]) || text.split(/\s+/).length < 3) continue;
+    // Read in its whole sentence: "for this email only, never mention the price".
+    const from = Math.max(...[".", "!", "?", "\n"].map((stop) => request.lastIndexOf(stop, match.index))) + 1;
+    if (ONE_OFF.test(request.slice(from, match.index + match[0].length)) && !/\bfrom now on|going forward\b/i.test(match[1])) continue;
     out.push(text.charAt(0).toUpperCase() + text.slice(1));
   }
   return [...new Set(out)].slice(0, 3);
@@ -648,6 +738,15 @@ export function decisionsIn(request: string, dates: { said: string; date: string
 }
 
 /** Bare go-words: the request names no job, so the job is the project's next move. */
+/** "Do the rest", "carry on with what's left": says to go on and names no job. */
+const CARRY_ON = /^(?:(?:ok(?:ay)?|yes|yeah|alright|yo|hey|tact|please|now|so|and|just|then)\s+)*(?:(?:continue|carry on|keep going|keep working|go on|resume|proceed|finish|do|work)(?: (?:with|on))? (?:the rest|it all|them all|all of (?:it|them|that)|what(?:'s| is) left|the (?:remaining|other) (?:ones|asks|jobs|steps|tasks))|go on|proceed|keep working)(?:\s+(?:please|now|then|tact|of (?:it|them)))*$/;
+
+/** The whole message says to carry on with what is open: "continue", "keep going", "do the rest". */
+export function saysCarryOn(request: string): boolean {
+  const plain = normalizeContinuation(cleanRequest(request).toLowerCase().replace(/[‘’]/g, "'")).replace(/[.!?,]+/g, " ").replace(/\s+/g, " ").trim();
+  return BARE_LOOP.test(plain) || CARRY_ON.test(plain);
+}
+
 const BARE_LOOP = /^(?:(?:ok(?:ay)?|alright|yo|hey|tact|please|now|so|and|just|lets|let's|go|keep|on|it|this|that|the|project|again|more|then)\s+)*(work|continue|cook|keep going|keep cooking|grind|carry on|go|resume|next|keep at it)(?:\s+(?:on|it|this|that|please|now|again|then|tact|go))*$/;
 
 // Repair only a leading instruction. Leave quoted material, filenames and
@@ -656,7 +755,13 @@ export function normalizeContinuation(request: string): string {
   return request.replace(/^(\s*(?:(?:please|tact|ok|now)[,\s]+)*)(?:coutniue|contiune|contineu|conitnue|contnue|contiue)\b/i, "$1continue");
 }
 
-export function intake(request: string, context: IntakeContext): Contract {
+/** An ask to invent or add product features, skills or tools. */
+const FEATURE_ASK = /^(?:think of|come up with|brainstorm|add|build|design|make|create)\b[^.!?]{0,200}\b(?:features?|skills?|skill packs?|tools?)\b/i;
+
+export function intake(asSaid: string, context: IntakeContext): Contract {
+  // What the speaker corrected while talking is applied first: "of Claude ... not Claude, my bad, of Tact" is about Tact.
+  const repaired = repairSpeech(asSaid);
+  const request = repaired.fixes.length ? repaired.text : asSaid;
   const actionLimits = externalActionLimits(request);
   const voice = fixVoice(cleanRequest(request).toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim());
   const opener = /^(?:(?:um+|uh+|hey|okay|quick question|one quick question)[,.:!\s]+)+(?=(?:who|what|which|why|where|when|how|should|can|does|do|is|are|would|could)\b)/i;
@@ -693,11 +798,23 @@ export function intake(request: string, context: IntakeContext): Contract {
   let text = normalizeContinuation(raw);
   const assumptions: string[] = [];
   if (text !== raw) assumptions.push('Read the opening instruction as "continue".');
-  if (voice.fixed) assumptions.push(`Voice typing: read "tac" / "tagged" as Tact.`);
+  if (voice.fixed) assumptions.push(/^\W*task\b/i.test(request) ? `Voice typing: read "task" as Tact.` : `Voice typing: read "tac" / "tagged" as Tact.`);
   for (const word of own) {
     if (!text.includes(word.phrase)) continue;
     text = text.split(word.phrase).join(word.means.toLowerCase());
     assumptions.push(`"${word.phrase}" read as: ${word.means}.`);
+  }
+
+  // "Tact is mid, please improve. Use Tact MCP to build /mission": Tact is the tool and what follows is the job.
+  // The remark before it is why, not a second job, so it sets no mode of its own.
+  let whole = text;
+  const viaTact = /^(.*?)\b(?:please )?(?:just )?us(?:e|ing) (?:the )?tact(?: mcp)?(?: server| connector)?[,:]? to (?!(?:do|use|run|work|help)\b)(\w.{2,})$/s.exec(text);
+  if (viaTact && !isCheckIn(request)) {
+    text = viaTact[2].trim();
+    const why = viaTact[1].replace(/[\s,.;:!-]+$/, "").trim();
+    // Tact named as the tool does not make Tact the project; named in the remark or the job, it does.
+    whole = `${why} ${text}`;
+    assumptions.push(why ? `"use tact to": the job is what follows it ("${text.slice(0, 80)}"). "${why.slice(0, 80)}" is the reason, not a second job.` : `"use tact to": Tact is the tool; the job is "${text.slice(0, 80)}".`);
   }
 
   const modes: Mode[] = [];
@@ -705,6 +822,16 @@ export function intake(request: string, context: IntakeContext): Contract {
   if (checkIn) modes.push("check_in");
   const tune = isTune(raw);
   if (tune) modes.push("tune");
+  // A long message with several asks is read sentence by sentence: the asks are the job list, and
+  // shorthand ("lock in", "optimize") sets a mode only where it is said about the work, not inside an ask.
+  // A short request with a limit on it is that request, whole. A long message is still read for its asks: the limit is one sentence of it.
+  const long = request.length > LONG_REQUEST_CHARS;
+  const spoken = context.kind || viaTact || checkIn || tune || (actionLimits.length > 0 && !long) ? null : readSpoken(cleanRequest(request));
+  if (spoken) spoken.fixes = repaired.fixes;
+  const dictated = spoken && isJobList(spoken) ? spoken : null;
+  // One or two asks in a long message: the goal is the asks themselves, whole.
+  const plainSpoken = spoken && !dictated && spoken.jobs.length >= 1 ? spoken : null;
+  const said = dictated ? dictated.around.toLowerCase() : text;
   // A plain question ("what does git rebase do?", "is postgres or sqlite better?") is answered, not planned.
   // A question can also come after a remark: "i will do the posts, what is awesome claude code".
   const asked = /\?\s*$/.test(text.trim()) || /^(?:what|why|which|who|when|where|is|are|does|do|can|should|would|could|how (?:does|do|is|much|many|long))\b/.test(text.trim()) || /\b(?:what(?:'s| is| are| does)|who is|how much is|whats)\s+(?!going on|up\b)\w+/.test(text.trim());
@@ -712,19 +839,29 @@ export function intake(request: string, context: IntakeContext): Contract {
   const complaint = /\b(?:does ?n[o']?t work|doesn'?t work|not working|stopped working|is broken|broken|sucks|is down|keeps? (?:crashing|failing))\b/.test(text) && !/^(?:why|how)\b/.test(text.trim());
   const howTo = /^how (?:do|can|would|should) i\b/.test(text);
   const directive = /\b(fix|build|add|make|create|write|deploy|push|ship|redesign|change|update|remove|delete|set up|install|implement|refactor|execute|run|send|publish)\b(?! (?:it|this|that) (?:mean|do))/.test(text);
-  const question = (asked || howTo) && !complaint && !checkIn && !tune && countWords(text) <= 25 &&
-    !/^(?:do (?:it|that|this|not)\b|don'?t\b)/.test(text) && (howTo || !directive);
+  const explanation = /^(?:please )?(?:explain|define|tell me (?:why|how|what)|how (?:can|does|did|are|will))\b/.test(text.trim());
+  const informational = /\b(?:make|create|change)\b/.test(text) && /^(?:why|how|what|explain)\b/.test(text.trim()) && !/\b(?:you|please|then|also|and (?:build|write|send|publish|run|create))\b/.test(text);
+  const smallTurn = /^(?:hello|hey|thanks|thank you|good morning|good evening)[!. ]*$/.test(text.trim());
+  const question = (asked || howTo || explanation || smallTurn) && !complaint && !checkIn && !tune && countWords(text) <= 25 &&
+    !/^(?:do (?:it|that|this|not)\b|don'?t\b)/.test(text) && (howTo || informational || !directive) && !/\b(?:literature review|systematic review|research report|campaign audit)\b/.test(text);
   for (const word of DEFAULT_VOCAB) {
     if (question && ["swarm", "optimize", "loop", "full_auto"].includes(word.mode)) continue;
     if (tune && word.mode !== "quick") continue;
-    if (!word.says.test(text) || modes.includes(word.mode)) continue;
+    if (!word.says.test(said) || modes.includes(word.mode)) continue;
     if (actionLimits.length && word.means.startsWith("approval:")) continue;
     if (word.mode === "swarm" && /\b(?:without|no|don'?t|do not|never)\s+(?:(?:use|spawn|run|start|any|multiple|other|extra)\s+){0,3}(?:agents?|sub[ -]?agents?|swarms?|parallel)\b/.test(text)) continue;
     // "work on the login bug" is a job, not the loop word.
     if (word.mode === "loop" && /\bwork(s|ing|ed)? (on|with|for|in)\b/.test(text) && !/\b(cook|continue|keep going|grind)\b/.test(text)) continue;
     if (word.mode === "quick" && /\bquick(ly)? (look|question|check)\b/.test(text)) continue;
     modes.push(word.mode);
-    assumptions.push(`"${(word.says.exec(text) ?? [""])[0]}": ${word.means}.`);
+    assumptions.push(`"${(word.says.exec(said) ?? [""])[0]}": ${word.means}.`);
+  }
+  if (repaired.fixes.length) assumptions.unshift(`Corrected while speaking: ${repaired.fixes.join("; ")}.`);
+  if (dictated) {
+    assumptions.unshift(
+      `Read as ${dictated.jobs.length} asks (contract.jobs); the rest says how to work, not what to build.`,
+      ...dictated.definitions.slice(0, 1).map((word) => `"${word.phrase}" means ${word.means}: the user's own definition, applied as said.`),
+    );
   }
 
   if (question && !modes.includes("ideas")) {
@@ -736,16 +873,17 @@ export function intake(request: string, context: IntakeContext): Contract {
   const plain = text.replace(/[.!?,]+/g, " ").replace(/\s+/g, " ").trim();
   const again = AGAIN.test(plain);
   const bare = BARE_LOOP.test(plain);
-  let project = context.project && context.project !== "global" ? context.project : namedProject(text, projects.map((entry) => entry.name)) ?? "global";
+  let project = context.project && context.project !== "global" ? context.project : namedProject(whole, projects.map((entry) => entry.name)) ?? "global";
   // A check-in looks across every project; a bare "work" picks the most active one.
   if (project === "global" && bare && !checkIn && projects[0]) {
     project = projects[0].name;
     assumptions.push(`No project named: working on ${project}, the most active one.`);
   }
 
-  const ambition = !context.kind ? improvementGoal(raw, project) : undefined;
+  const ambition = !context.kind && !viaTact ? improvementGoal(raw, project) : undefined;
   if (ambition && !modes.includes("optimize")) modes.push("optimize");
-  const page = PAGE_HINT.test(text);
+  // One ask about a website among ten does not make the run page work.
+  const page = dictated ? PAGE_HINT.test(said) || dictated.jobs.filter((job) => PAGE_HINT.test(job.toLowerCase())).length * 2 > dictated.jobs.length : PAGE_HINT.test(text);
   let continues: Contract["continues"];
   let kind: MissionKind;
   let realGoal: string;
@@ -786,12 +924,24 @@ export function intake(request: string, context: IntakeContext): Contract {
     realGoal = project === "global" ? "Find the most valuable open work and do it" : `Keep ${project} moving: work its opportunity list from the top`;
     if (!modes.includes("loop")) modes.push("loop");
   } else {
-    const core = tidy(compress(text.replace(/\b(lock(ed)? in( and)?|cook(?: it)? up|cook|keep going|be quick( about it)?|asap)\b|\b(?:just )?use tact\b(?=\s*(?:[.,!]|to\b|$))|\b(?:with|using) tact\b(?=\s*(?:[.,!]|$))/g, " "), 30));
+    const core = plainSpoken ? spokenGoal(plainSpoken) : tidy(compress(text.replace(/\b(lock(ed)? in( and)?|cook(?: it)? up|cook|keep going|be quick( about it)?|asap)\b|\b(?:just )?use tact(?: mcp)?\b(?=\s*(?:[.,!]|to\b|$))|\b(?:with|using) tact\b(?=\s*(?:[.,!]|$))/g, " "), 30));
     if (context.kind) kind = context.kind;
+    else if (dictated) {
+      // Several asks on one product are product work; a mixed list with no product is general.
+      // A complaint to fix and a behaviour the product must have are product work too.
+      const built = dictated.jobs.filter((job) => {
+        const vote = classifyGoal(job);
+        return vote === "build" || vote === "improve" || (CODE_KINDS as readonly string[]).includes(vote) || /^Fix: /.test(job) || /^(?:the |my |our )?(?:agents?|ais?|tact|the app|the site|the product|it) (?:must|should|needs? to|has to|have to)\b/i.test(job);
+      }).length;
+      kind = built >= 2 && project !== "global" ? "feature" : "general";
+    }
     else if (/\b(?:add|put|write|move|tick|check off|cross off|remove)\b.{0,40}\b(?:to[- ]?do|todos?)(?: list| file)?\b/.test(text)) {
       kind = "general";
       modes.push("quick");
       assumptions.push("A to-do edit: change TODO.md at the project root (Waits on you / Agent work), keep each item one line with what done looks like, and commit it.");
+    }
+    else if (taskReviews(request).length && !/\b(?:code|software|repository|api|bug|app|website|marketing|campaign|deploy|implement|pull request|landing page|css|typescript|python|debug|refactor|game|logo|animation)\b/i.test(text)) {
+      kind = /\b(?:literature review|systematic review|research report|synthesi[sz]e|research synthesis)\b/i.test(text) ? "research" : "general";
     }
     else if (SPEC_JOB.test(text)) kind = "docs";
     else if (modes.includes("design")) kind = page || /\b(app|site)\b/.test(text) ? "improve" : "redesign";
@@ -799,23 +949,27 @@ export function intake(request: string, context: IntakeContext): Contract {
     else kind = classifyGoal(core || text);
     // "Build" with no page in sight, or about a project Tact already knows, is a feature of that product, not a new landing page.
     if (!context.kind && kind === "build" && (!page || project !== "global") && !/\b(landing|website|homepage|site)\b/.test(text)) kind = "feature";
+    // "Think of features for it: deal finding, crypto trading" on a known product is product work, whatever the features are about.
+    if (!context.kind && kind === "general" && project !== "global" && FEATURE_ASK.test(core)) kind = "feature";
     realGoal = kind === "docs" && SPEC_JOB.test(text) ? `Write it as a spec: ${core}` : core;
   }
-  const jobs = again || bare || tune || checkIn || actionLimits.length ? [] : splitAsks(request);
+  const split = again || bare || tune || checkIn || actionLimits.length || dictated ? [] : splitAsks(request);
+  const jobs = dictated ? dictated.jobs : split.length >= 2 || !plainSpoken || plainSpoken.jobs.length < 2 ? split : plainSpoken.jobs;
   // Several asks: the goal is the list of them, not the sentences around them.
-  if (jobs.length >= 2 && !context.kind) realGoal = jobs.map((job) => job.charAt(0).toLowerCase() + job.slice(1)).join("; ");
-  // A fed-up report is a list of problems to fix, not the sentences around them.
-  const reported = !context.kind && frustrationIn(request) ? complaintsIn(request) : [];
+  if (dictated) realGoal = dictatedGoal(dictated, project);
+  else if (jobs.length >= 2 && !context.kind) realGoal = jobs.map((job) => job.charAt(0).toLowerCase() + job.slice(1)).join("; ");
+  // A fed-up report is a list of problems to fix, not the sentences around them. A dictation already lists its problems as jobs.
+  const reported = !context.kind && !dictated && frustrationIn(request) ? complaintsIn(request) : [];
   if (reported.length >= 2) realGoal = `Fix what the user reports: ${reported.join("; ")}`;
   if (modes.includes("answer") && !continues) {
     // Keep case-sensitive identifiers such as env vars and API names intact.
     realGoal = request.trim().replace(opener, "");
     if (!context.kind) kind = "general";
-  } else if (!jobs.length && !reported.length && kind === "improve") {
+  } else if (!jobs.length && !reported.length && kind === "improve" && !plainSpoken) {
     const topics = spokenTopics(text);
     if (topics.length) realGoal = `Improve ${project === "global" ? "the product" : project}: ${topics.join(", ")}`;
   }
-  if (ambition) realGoal = ambition;
+  if (ambition && !dictated) realGoal = ambition;
   const drafting = kind === "marketing" && wantsDraft(request);
   if (drafting) realGoal = cleanRequest(request);
   const dates = datesIn(raw, context.now);
@@ -823,10 +977,14 @@ export function intake(request: string, context: IntakeContext): Contract {
     realGoal = realGoal.replace(new RegExp(`\\b${date.said}\\b(?! \\()`, "i"), `${date.said} (${date.date})`);
     assumptions.push(`"${date.said}" read as ${date.date}.`);
   }
-  realGoal = actionLimits.length ? request.trim() : realGoal.charAt(0).toUpperCase() + realGoal.slice(1);
+  realGoal = actionLimits.length && !dictated && !plainSpoken ? request.trim() : realGoal.charAt(0).toUpperCase() + realGoal.slice(1);
+
+  realGoal = keepCapitals(realGoal, request);
 
   const saved = project === "global" ? [] : keyNumbers(memories, project);
-  const metric = ambition ? { metric: "failures in the main user journey on the same inputs, before and after" } : metricFor(`${text} ${continues?.goal.toLowerCase() ?? ""}`, kind, modes, page, saved, project === "global" ? undefined : project);
+  const metric: { metric: string; assumed?: string } = dictated
+    ? { metric: `jobs done with a passing check, out of ${jobs.length} (0 now)` }
+    : ambition ? { metric: "failures in the main user journey on the same inputs, before and after" } : metricFor(`${text} ${continues?.goal.toLowerCase() ?? ""}`, kind, modes, page, saved, project === "global" ? undefined : project);
   if (metric.assumed) assumptions.push(metric.assumed);
   const topic = `${text} ${continues?.goal.toLowerCase() ?? ""}`;
   const only_user_can = drafting || modes.includes("answer") ? [] : ONLY_USER.filter((entry) => entry.when.test(topic)).map((entry) => entry.line).slice(0, 4);
@@ -844,20 +1002,23 @@ export function intake(request: string, context: IntakeContext): Contract {
   const expertAt = expertTopic(request);
   const frustrated = frustrationIn(request);
   // Guessing the job and the project is a low reading; one stated assumption is medium.
-  const guessed = assumptions.filter((line) => !line.startsWith("Voice typing")).length;
-  const sure: Contract["sure"] = (bare && !checkIn) || guessed >= 3 ? "low" : guessed >= 1 ? "medium" : "high";
+  const guessed = assumptions.filter((line) => !line.startsWith("Voice typing") && !line.startsWith("Corrected while speaking")).length;
+  const sure: Contract["sure"] = dictated ? "medium" : (bare && !checkIn) || guessed >= 3 ? "low" : guessed >= 1 ? "medium" : "high";
   return {
     real_goal: realGoal,
     project,
     kind,
     modes,
     success_metric: drafting ? "checked drafts ready for the user" : modes.includes("answer") ? "the first sentence answers it" : metric.metric,
-    constraints: [...new Set([...actionLimits, ...constraintsOf(request, modes, project)])],
+    constraints: [...new Set([...actionLimits, ...(dictated?.limits ?? []), ...constraintsOf(dictated ? dictated.around : request, modes, project)])].slice(0, 6),
     only_user_can,
     assumptions: assumptions.slice(0, 4),
-    ...(shortened ? { original: request } : {}),
+    ...(viaTact && !isCheckIn(request) ? { via_tact: true } : {}),
+    ...(shortened ? { original: asSaid } : {}),
     ...(continues ? { continues } : {}),
     ...(jobs.length > 0 ? { jobs } : {}),
+    ...(dictated ? { dictated } : {}),
+    ...(plainSpoken ? { spoken: plainSpoken } : {}),
     ...(rules.length > 0 ? { rules } : {}),
     ...(feedback.length > 0 ? { feedback } : {}),
     ...(decisions.length > 0 ? { decisions } : {}),
@@ -874,8 +1035,10 @@ export function intake(request: string, context: IntakeContext): Contract {
 
 /** How long the contract is, in words, not counting the original kept beside it. */
 export function contractWords(contract: Contract): number {
-  const { original, continues, page, kind, modes, project, sure, ...rest } = contract;
+  const { original, continues, page, kind, modes, project, sure, dictated, spoken, ...rest } = contract;
   void sure;
+  void dictated;
+  void spoken;
   void original;
   void continues;
   void page;

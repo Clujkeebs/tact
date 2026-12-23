@@ -314,7 +314,7 @@
         "size": "quick",
         "goal": "deploy this"
       },
-      "brief": "The job: deploy this. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. The last run of this kind here did not finish: read watch_out. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. First: say what will change and how to undo it before running anything.",
+      "brief": "The job: deploy this. 1 earlier ask from this user is still open here: read asks.still_open and asks.rule. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. The last run of this kind here did not finish: read watch_out. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. First: say what will change and how to undo it before running anything.",
       "know": {
         "rules": [
           "Never commit straight to main. Open a pull request.",
@@ -580,5 +580,815 @@
       "failed": 1
     },
     "next": "Do the work, prove it with the check, then call finish with run, outcome and what you learned."
-  }
+  },
+  "accounts": [
+    {
+      "id": "developer",
+      "who": "A developer working in Claude Code",
+      "history": [
+        {
+          "request": "fix the signup bug",
+          "outcome": "done"
+        },
+        {
+          "request": "add a rate limit to the signup form",
+          "outcome": "done"
+        },
+        {
+          "request": "fix the password reset bug",
+          "outcome": "failed"
+        },
+        {
+          "request": "write tests for the invoice total",
+          "outcome": "done"
+        },
+        {
+          "request": "fix the logout bug",
+          "outcome": "done"
+        },
+        {
+          "request": "review my PR",
+          "outcome": "done"
+        },
+        {
+          "request": "fix the failing build",
+          "outcome": "done"
+        },
+        {
+          "request": "improve the onboarding page",
+          "outcome": "done"
+        },
+        {
+          "request": "fix the duplicate invoice bug",
+          "outcome": "done"
+        },
+        {
+          "request": "deploy the billing fix",
+          "outcome": "partial"
+        }
+      ]
+    },
+    {
+      "id": "shop",
+      "who": "A small online shop working in the Claude app",
+      "history": [
+        {
+          "request": "write the product description for the speckled mug",
+          "outcome": "done"
+        },
+        {
+          "request": "compare postage prices for a 2 kg parcel",
+          "outcome": "done"
+        },
+        {
+          "request": "write the instagram post for the autumn bowls",
+          "outcome": "partial"
+        },
+        {
+          "request": "draft a reply to the customer with the chipped bowl",
+          "outcome": "done"
+        },
+        {
+          "request": "compare box prices from our two packaging suppliers",
+          "outcome": "done"
+        },
+        {
+          "request": "write the instagram posts for the winter sale",
+          "outcome": "done"
+        },
+        {
+          "request": "check last month's orders for late deliveries",
+          "outcome": "done"
+        },
+        {
+          "request": "write the facebook post for the seconds sale",
+          "outcome": "done"
+        },
+        {
+          "request": "compare glaze prices from our two glaze suppliers",
+          "outcome": "done"
+        },
+        {
+          "request": "send the wholesale price list to the cafe",
+          "outcome": "partial"
+        }
+      ]
+    }
+  ],
+  "versus": [
+    {
+      "id": "bug",
+      "label": "Fix a bug",
+      "account": "developer",
+      "request": "fix the signup bug",
+      "first": {
+        "request": "fix the signup bug",
+        "status": "ready",
+        "understood": {
+          "kind": "bugfix",
+          "size": "quick",
+          "goal": "fix the signup bug"
+        },
+        "brief": "The job: fix the signup bug. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. This touches money, people or other sites: follow every line under guard. First: reproduce the bug before changing any code.",
+        "know": {
+          "rules": [
+            "Never commit straight to main. Open a pull request.",
+            "No new dependencies without asking me first.",
+            "Run the type check and the tests before you say it is done."
+          ],
+          "permissions": [
+            "Ask before anything that touches production: deploys, migrations, environment variables."
+          ],
+          "stack": [
+            "Next.js on Vercel, Postgres on Supabase, Vitest for tests."
+          ],
+          "total": 5
+        },
+        "use": {
+          "skills": [
+            {
+              "id": "debug.reproduce",
+              "title": "Reproduce the bug, crash or failing build before touching code",
+              "source": "tact"
+            }
+          ],
+          "your_skills": [
+            {
+              "name": "systematic-debugging",
+              "why": "fits debugging"
+            }
+          ],
+          "yours": [
+            {
+              "name": "Sentry",
+              "type": "mcp_server",
+              "for": "Errors, logs and monitoring",
+              "why": "if the bug shows in production, the error and its stack trace are there"
+            }
+          ],
+          "tact": [],
+          "missing": []
+        },
+        "plan": {
+          "steps": [
+            {
+              "n": 1,
+              "do": "Reproduce the bug, find the cause, and make the smallest change that fixes it.",
+              "check": "You saw the bug happen, and you can say its cause in one sentence."
+            },
+            {
+              "n": 2,
+              "do": "Run the test or command that failed before the fix and show that it passes now, then run the rest of the tests.",
+              "check": "You can quote the command or tool you ran and what it returned."
+            },
+            {
+              "n": 3,
+              "do": "Call finish with run, the outcome, the evidence from step 2, what worked, what went wrong and its fix, and anything the user corrected.",
+              "check": "finish replied with recorded: true."
+            }
+          ]
+        },
+        "ask_first": [],
+        "done_when": [
+          "The bug is reproduced and its cause is named.",
+          "A test or command that failed before the fix passes after it.",
+          "The rest of the tests still pass."
+        ],
+        "setup": {
+          "synced": true,
+          "client": "claude-code",
+          "items": 21,
+          "age_days": 0
+        },
+        "next": "Do the work, prove it with the check, then call finish with run, outcome and what you learned."
+      },
+      "later": {
+        "request": "fix the signup bug",
+        "status": "ready",
+        "understood": {
+          "kind": "bugfix",
+          "size": "quick",
+          "goal": "fix the signup bug"
+        },
+        "brief": "The job: fix the signup bug. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. This touches money, people or other sites: follow every line under guard. First: reproduce the bug before changing any code.",
+        "know": {
+          "rules": [
+            "Never commit straight to main. Open a pull request.",
+            "No new dependencies without asking me first.",
+            "Run the type check and the tests before you say it is done."
+          ],
+          "permissions": [
+            "Ask before anything that touches production: deploys, migrations, environment variables."
+          ],
+          "traps": [
+            "When a test passes alone and fails in the full run: Two test files write the same user row. Fix: Create a fresh user in each test (seen 2 times)"
+          ],
+          "preferences": [
+            "Show me the failing test before you change the code."
+          ],
+          "stack": [
+            "Next.js on Vercel, Postgres on Supabase, Vitest for tests."
+          ],
+          "total": 7
+        },
+        "use": {
+          "skills": [
+            {
+              "id": "debug.reproduce",
+              "title": "Reproduce the bug, crash or failing build before touching code",
+              "source": "tact"
+            }
+          ],
+          "your_skills": [
+            {
+              "name": "systematic-debugging",
+              "why": "fits debugging; used on 4 verified runs of this kind"
+            }
+          ],
+          "yours": [
+            {
+              "name": "Sentry",
+              "type": "mcp_server",
+              "for": "Errors, logs and monitoring",
+              "why": "if the bug shows in production, the error and its stack trace are there; used on 3 verified runs of this kind"
+            },
+            {
+              "name": "Supabase",
+              "type": "mcp_server",
+              "for": "Database",
+              "why": "used on 2 verified runs of this kind"
+            }
+          ],
+          "tact": [],
+          "missing": []
+        },
+        "plan": {
+          "steps": [
+            {
+              "n": 1,
+              "do": "Reproduce the bug, find the cause, and make the smallest change that fixes it.",
+              "check": "You saw the bug happen, and you can say its cause in one sentence."
+            },
+            {
+              "n": 2,
+              "do": "Run the test or command that failed before the fix and show that it passes now, then run the rest of the tests.",
+              "check": "You can quote the command or tool you ran and what it returned."
+            },
+            {
+              "n": 3,
+              "do": "Call finish with run, the outcome, the evidence from step 2, what worked, what went wrong and its fix, and anything the user corrected.",
+              "check": "finish replied with recorded: true."
+            }
+          ]
+        },
+        "ask_first": [],
+        "done_when": [
+          "The bug is reproduced and its cause is named.",
+          "A test or command that failed before the fix passes after it.",
+          "The rest of the tests still pass."
+        ],
+        "setup": {
+          "synced": true,
+          "client": "claude-code",
+          "items": 21,
+          "age_days": 21
+        },
+        "record": {
+          "runs": 10,
+          "done": 8,
+          "partial": 1,
+          "failed": 1
+        },
+        "next": "Do the work, prove it with the check, then call finish with run, outcome and what you learned."
+      }
+    },
+    {
+      "id": "deploy",
+      "label": "Deploy",
+      "account": "developer",
+      "request": "deploy this",
+      "first": {
+        "request": "deploy this",
+        "status": "ready",
+        "understood": {
+          "kind": "ops",
+          "size": "quick",
+          "goal": "deploy this"
+        },
+        "brief": "The job: deploy this. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. First: say what will change and how to undo it before running anything.",
+        "know": {
+          "rules": [
+            "Never commit straight to main. Open a pull request.",
+            "No new dependencies without asking me first.",
+            "Run the type check and the tests before you say it is done."
+          ],
+          "permissions": [
+            "Ask before anything that touches production: deploys, migrations, environment variables."
+          ],
+          "stack": [
+            "Next.js on Vercel, Postgres on Supabase, Vitest for tests."
+          ],
+          "total": 5
+        },
+        "use": {
+          "skills": [
+            {
+              "id": "deploy.preview",
+              "title": "Review on a preview deploy",
+              "source": "tact"
+            }
+          ],
+          "your_skills": [
+            {
+              "name": "deploy-checklist",
+              "why": "fits deploys and operations"
+            }
+          ],
+          "yours": [
+            {
+              "name": "Vercel",
+              "type": "mcp_server",
+              "for": "Hosting and deploys",
+              "why": "the request mentions deploy"
+            }
+          ],
+          "tact": [],
+          "missing": []
+        },
+        "plan": {
+          "steps": [
+            {
+              "n": 1,
+              "do": "Say what will change and how to undo it, get the user's yes for anything destructive or public, then make the change.",
+              "check": "The change is made, and you wrote down the command that undoes it."
+            },
+            {
+              "n": 2,
+              "do": "Check the service after the change: its health check, its logs, or the command that shows the new state.",
+              "check": "You can quote the command or tool you ran and what it returned."
+            },
+            {
+              "n": 3,
+              "do": "Call finish with run, the outcome, the evidence from step 2, what worked, what went wrong and its fix, and anything the user corrected.",
+              "check": "finish replied with recorded: true."
+            }
+          ]
+        },
+        "ask_first": [],
+        "done_when": [
+          "The change is applied and the service is healthy afterwards.",
+          "You know how to roll it back.",
+          "Anything destructive or public had the user's yes first."
+        ],
+        "setup": {
+          "synced": true,
+          "client": "claude-code",
+          "items": 21,
+          "age_days": 0
+        },
+        "next": "Do the work, prove it with the check, then call finish with run, outcome and what you learned."
+      },
+      "later": {
+        "request": "deploy this",
+        "status": "ready",
+        "understood": {
+          "kind": "ops",
+          "size": "quick",
+          "goal": "deploy this"
+        },
+        "brief": "The job: deploy this. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. The last run of this kind here did not finish: read watch_out. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. First: say what will change and how to undo it before running anything.",
+        "know": {
+          "rules": [
+            "Never commit straight to main. Open a pull request.",
+            "No new dependencies without asking me first.",
+            "Run the type check and the tests before you say it is done."
+          ],
+          "permissions": [
+            "Ask before anything that touches production: deploys, migrations, environment variables."
+          ],
+          "traps": [
+            "When a test passes alone and fails in the full run: Two test files write the same user row. Fix: Create a fresh user in each test (seen 2 times)"
+          ],
+          "preferences": [
+            "Show me the failing test before you change the code."
+          ],
+          "stack": [
+            "Next.js on Vercel, Postgres on Supabase, Vitest for tests."
+          ],
+          "total": 7
+        },
+        "use": {
+          "skills": [
+            {
+              "id": "deploy.preview",
+              "title": "Review on a preview deploy",
+              "source": "tact"
+            }
+          ],
+          "your_skills": [
+            {
+              "name": "deploy-checklist",
+              "why": "fits deploys and operations"
+            }
+          ],
+          "yours": [
+            {
+              "name": "Vercel",
+              "type": "mcp_server",
+              "for": "Hosting and deploys",
+              "why": "the request mentions deploy; used on 1 verified run that needed it"
+            }
+          ],
+          "tact": [],
+          "missing": []
+        },
+        "plan": {
+          "steps": [
+            {
+              "n": 1,
+              "do": "Say what will change and how to undo it, get the user's yes for anything destructive or public, then make the change.",
+              "check": "The change is made, and you wrote down the command that undoes it."
+            },
+            {
+              "n": 2,
+              "do": "Check the service after the change: its health check, its logs, or the command that shows the new state.",
+              "check": "You can quote the command or tool you ran and what it returned."
+            },
+            {
+              "n": 3,
+              "do": "Call finish with run, the outcome, the evidence from step 2, what worked, what went wrong and its fix, and anything the user corrected.",
+              "check": "finish replied with recorded: true."
+            }
+          ]
+        },
+        "ask_first": [],
+        "done_when": [
+          "The change is applied and the service is healthy afterwards.",
+          "You know how to roll it back.",
+          "Anything destructive or public had the user's yes first."
+        ],
+        "watch_out": "The last ops run here was left partial: The preview is live. Production waits for your yes.",
+        "setup": {
+          "synced": true,
+          "client": "claude-code",
+          "items": 21,
+          "age_days": 21
+        },
+        "record": {
+          "runs": 10,
+          "done": 8,
+          "partial": 1,
+          "failed": 1
+        },
+        "next": "Do the work, prove it with the check, then call finish with run, outcome and what you learned."
+      }
+    },
+    {
+      "id": "post",
+      "label": "Write a launch post",
+      "account": "shop",
+      "request": "write the launch post for the new glaze range. do not publish it without my approval",
+      "first": {
+        "request": "write the launch post for the new glaze range. do not publish it without my approval",
+        "status": "ready",
+        "understood": {
+          "kind": "marketing",
+          "size": "job",
+          "goal": "write the launch post for the new glaze range. do not publish it without my approval"
+        },
+        "brief": "The job: write the launch post for the new glaze range. do not publish it without my approval. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. One of your own installed skills fits: use the first one under use.your_skills. This touches money, people or other sites: follow every line under guard. Start with plan.first and call next_step after each step.",
+        "know": {
+          "rules": [
+            "Say where each number came from.",
+            "Every price in pounds, delivery included.",
+            "Plain words. No exclamation marks."
+          ],
+          "permissions": [
+            "Never publish, send or order anything without my yes. Drafts only."
+          ],
+          "brand": [
+            "We sell hand-thrown mugs and bowls online. Our buyers are furnishing a first home."
+          ],
+          "total": 5
+        },
+        "use": {
+          "skills": [
+            {
+              "id": "marketing.community-post",
+              "title": "Post in a community without getting removed",
+              "source": "tact"
+            }
+          ],
+          "your_skills": [
+            {
+              "name": "social-content",
+              "why": "fits marketing"
+            }
+          ],
+          "yours": [],
+          "tact": [
+            "optimize_copy"
+          ],
+          "missing": []
+        },
+        "plan": {
+          "steps": [
+            {
+              "n": 1,
+              "do": "Identify the requested channel, audience, dates and a verified product example from context.",
+              "check": "Each claim has support or has been removed."
+            },
+            {
+              "n": 2,
+              "do": "Write distinct, ready-to-copy drafts only for the requested channels.",
+              "check": "Each draft fits its channel and has a clear purpose."
+            },
+            {
+              "n": 3,
+              "do": "Verify links, dates and length, then return the drafts with any suggested timing.",
+              "check": "The user has the exact copy and nothing was posted or scheduled."
+            }
+          ]
+        },
+        "ask_first": [],
+        "done_when": [
+          "Checked drafts delivered to the user.",
+          "Nothing posted or scheduled."
+        ],
+        "setup": {
+          "synced": true,
+          "client": "claude",
+          "items": 11,
+          "age_days": 0
+        },
+        "next": "Do plan.first. After each step call next_step with plan.mission. When the mission is complete, call finish with run."
+      },
+      "later": {
+        "request": "write the launch post for the new glaze range. do not publish it without my approval",
+        "status": "ready",
+        "understood": {
+          "kind": "marketing",
+          "size": "job",
+          "goal": "write the launch post for the new glaze range. do not publish it without my approval"
+        },
+        "brief": "The job: write the launch post for the new glaze range. do not publish it without my approval. 1 earlier ask from this user is still open here: read asks.still_open and asks.rule. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. One of your own installed skills fits: use the first one under use.your_skills. This touches money, people or other sites: follow every line under guard. Start with plan.first and call next_step after each step.",
+        "know": {
+          "rules": [
+            "Say where each number came from.",
+            "Every price in pounds, delivery included.",
+            "Plain words. No exclamation marks."
+          ],
+          "permissions": [
+            "Never publish, send or order anything without my yes. Drafts only."
+          ],
+          "traps": [
+            "When prices from suppliers or in a launch post turn out to be out of date: They were copied from an old email. Fix: Take every price from the newest quote or the live listing, and give its date (seen 2 times)"
+          ],
+          "preferences": [
+            "Mark anything you had to guess."
+          ],
+          "brand": [
+            "We sell hand-thrown mugs and bowls online. Our buyers are furnishing a first home."
+          ],
+          "total": 7
+        },
+        "use": {
+          "skills": [
+            {
+              "id": "marketing.community-post",
+              "title": "Post in a community without getting removed",
+              "source": "tact"
+            }
+          ],
+          "your_skills": [
+            {
+              "name": "social-content",
+              "why": "fits marketing; used on 2 verified runs of this kind"
+            }
+          ],
+          "yours": [],
+          "tact": [
+            "optimize_copy"
+          ],
+          "missing": []
+        },
+        "plan": {
+          "steps": [
+            {
+              "n": 1,
+              "do": "Identify the requested channel, audience, dates and a verified product example from context.",
+              "check": "Each claim has support or has been removed."
+            },
+            {
+              "n": 2,
+              "do": "Write distinct, ready-to-copy drafts only for the requested channels.",
+              "check": "Each draft fits its channel and has a clear purpose."
+            },
+            {
+              "n": 3,
+              "do": "Verify links, dates and length, then return the drafts with any suggested timing.",
+              "check": "The user has the exact copy and nothing was posted or scheduled."
+            }
+          ]
+        },
+        "ask_first": [],
+        "done_when": [
+          "Checked drafts delivered to the user.",
+          "Nothing posted or scheduled."
+        ],
+        "setup": {
+          "synced": true,
+          "client": "claude",
+          "items": 11,
+          "age_days": 21
+        },
+        "record": {
+          "runs": 10,
+          "done": 8,
+          "partial": 2,
+          "failed": 0
+        },
+        "next": "Do plan.first. After each step call next_step with plan.mission. When the mission is complete, call finish with run."
+      }
+    },
+    {
+      "id": "prices",
+      "label": "Compare supplier prices",
+      "account": "shop",
+      "request": "compare prices from our three clay suppliers",
+      "first": {
+        "request": "compare prices from our three clay suppliers",
+        "status": "ready",
+        "understood": {
+          "kind": "research",
+          "size": "quick",
+          "goal": "compare prices from our three clay suppliers"
+        },
+        "brief": "The job: compare prices from our three clay suppliers. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. One of your own installed skills fits: use the first one under use.your_skills. First: write the question as one sentence before searching.",
+        "know": {
+          "rules": [
+            "Say where each number came from.",
+            "Every price in pounds, delivery included.",
+            "Plain words. No exclamation marks."
+          ],
+          "permissions": [
+            "Never publish, send or order anything without my yes. Drafts only."
+          ],
+          "brand": [
+            "We sell hand-thrown mugs and bowls online. Our buyers are furnishing a first home."
+          ],
+          "total": 5
+        },
+        "use": {
+          "skills": [
+            {
+              "id": "research.compare-tools",
+              "title": "Compare tools or libraries with evidence",
+              "source": "tact"
+            }
+          ],
+          "your_skills": [
+            {
+              "name": "vendor-review",
+              "why": "matches compare, suppliers"
+            }
+          ],
+          "yours": [],
+          "tact": [],
+          "missing": []
+        },
+        "plan": {
+          "steps": [
+            {
+              "n": 1,
+              "do": "Write the question as one sentence, gather the options, and compare them on what the user cares about.",
+              "check": "The options are compared on the same points, and you can say which one you would pick."
+            },
+            {
+              "n": 2,
+              "do": "Confirm each outside fact with check_sources and keep the URL.",
+              "check": "You can quote the command or tool you ran and what it returned."
+            },
+            {
+              "n": 3,
+              "do": "Call finish with run, the outcome, the evidence from step 2, what worked, what went wrong and its fix, and anything the user corrected.",
+              "check": "finish replied with recorded: true."
+            }
+          ]
+        },
+        "ask_first": [],
+        "done_when": [
+          "The question is answered with one recommendation and the reasons.",
+          "Every outside fact has a source URL.",
+          "Nothing was installed or connected without the user's yes."
+        ],
+        "setup": {
+          "synced": true,
+          "client": "claude",
+          "items": 11,
+          "age_days": 0
+        },
+        "next": "Do the work, prove it with the check, then call finish with run, outcome and what you learned."
+      },
+      "later": {
+        "request": "compare prices from our three clay suppliers",
+        "status": "ready",
+        "understood": {
+          "kind": "research",
+          "size": "quick",
+          "goal": "compare prices from our three clay suppliers"
+        },
+        "brief": "The job: compare prices from our three clay suppliers. 1 earlier ask from this user is still open here: read asks.still_open and asks.rule. 3 rules from the user apply: follow every line under know.rules. Stay inside what the user allows: read know.permissions before you run or change anything. 1 known trap from earlier runs: read know.traps before you start. One of your own installed skills fits: use the first one under use.your_skills. Your own tools for this are under use.yours: use them before you look for anything new. First: write the question as one sentence before searching.",
+        "know": {
+          "rules": [
+            "Say where each number came from.",
+            "Every price in pounds, delivery included.",
+            "Plain words. No exclamation marks."
+          ],
+          "permissions": [
+            "Never publish, send or order anything without my yes. Drafts only."
+          ],
+          "traps": [
+            "When prices from suppliers or in a launch post turn out to be out of date: They were copied from an old email. Fix: Take every price from the newest quote or the live listing, and give its date (seen 2 times)"
+          ],
+          "preferences": [
+            "Mark anything you had to guess."
+          ],
+          "brand": [
+            "We sell hand-thrown mugs and bowls online. Our buyers are furnishing a first home."
+          ],
+          "total": 7
+        },
+        "use": {
+          "skills": [
+            {
+              "id": "research.compare-tools",
+              "title": "Compare tools or libraries with evidence",
+              "source": "tact"
+            }
+          ],
+          "your_skills": [
+            {
+              "name": "vendor-review",
+              "why": "matches compare, suppliers; used on 2 verified runs of this kind"
+            }
+          ],
+          "yours": [
+            {
+              "name": "Google Sheets",
+              "type": "connector",
+              "for": "Spreadsheets",
+              "why": "used on 3 verified runs of this kind"
+            },
+            {
+              "name": "Gmail",
+              "type": "connector",
+              "for": "Email",
+              "why": "used on 2 verified runs of this kind"
+            }
+          ],
+          "tact": [],
+          "missing": []
+        },
+        "plan": {
+          "steps": [
+            {
+              "n": 1,
+              "do": "Write the question as one sentence, gather the options, and compare them on what the user cares about.",
+              "check": "The options are compared on the same points, and you can say which one you would pick."
+            },
+            {
+              "n": 2,
+              "do": "Confirm each outside fact with check_sources and keep the URL.",
+              "check": "You can quote the command or tool you ran and what it returned."
+            },
+            {
+              "n": 3,
+              "do": "Call finish with run, the outcome, the evidence from step 2, what worked, what went wrong and its fix, and anything the user corrected.",
+              "check": "finish replied with recorded: true."
+            }
+          ]
+        },
+        "ask_first": [],
+        "done_when": [
+          "The question is answered with one recommendation and the reasons.",
+          "Every outside fact has a source URL.",
+          "Nothing was installed or connected without the user's yes."
+        ],
+        "setup": {
+          "synced": true,
+          "client": "claude",
+          "items": 11,
+          "age_days": 21
+        },
+        "record": {
+          "runs": 10,
+          "done": 8,
+          "partial": 2,
+          "failed": 0
+        },
+        "next": "Do the work, prove it with the check, then call finish with run, outcome and what you learned."
+      }
+    }
+  ]
 }

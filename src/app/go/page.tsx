@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { GoComposer } from "@/components/go-composer";
+import { MissionDemo } from "@/components/mission-demo";
+import mission from "@/data/demo-mission.generated.json";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
 import { claudeConnectorLink } from "@/lib/activation";
@@ -9,23 +11,17 @@ import { metadataFor, PAGE_SEO } from "@/lib/seo";
 
 export const metadata: Metadata = metadataFor(PAGE_SEO.go);
 
-const LOOP = [
-  ["Research", "It reads widely on how people reach the goal and keeps only what several sources agree on."],
-  ["Plan", "It writes the plan as rules with numbers and a stop rule, and checks it before acting."],
-  ["Respect the scope", "Questions get a direct answer. Drafts stay unpublished. Bigger jobs get a plan with checks."],
-  ["Do", "It uses your connected tools, and works sites with no connector through your own signed-in browser (Claude in Chrome or computer use). It runs small first, logs every action with its reason, and never crosses a limit you set."],
-  ["Adjust", "When results fall short it finds why, changes one thing and goes again, until the goal is met or a stop rule ends it."],
-] as const;
-
 export default function GoPage() {
   const connect = claudeConnectorLink(`${appUrl()}/mcp`);
+  // The demo's mission has one step per ask of its sample message.
+  const asks = mission.steps.filter((step) => "job" in step).length;
   return (
     <>
       <SiteNav />
       <main id="main-content" tabIndex={-1}>
         <section className="container-page py-12 lg:py-16">
-          <div className="grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-start">
-            <div>
+          <div className="grid gap-10 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-start">
+            <div className="min-w-0">
               <h1 className="font-heading text-4xl tracking-tight sm:text-5xl">Say the goal. Your agent keeps going until it is done.</h1>
               <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted">
                 Tact runs inside the agent you already use, in Claude, ChatGPT or your terminal. Give it a goal, not a list of steps.
@@ -40,22 +36,6 @@ export default function GoPage() {
                 </a>{" "}
                 or see <Link href="/docs" className="underline underline-offset-4 hover:text-ink">every other app</Link>.
               </p>
-            </div>
-            <div>
-              <h2 className="font-heading text-2xl tracking-tight">What happens after you press run</h2>
-              <ol className="mt-5 space-y-4">
-                {LOOP.map(([title, body], index) => (
-                  <li key={title} className="flex gap-4">
-                    <span className="font-heading text-lg text-accent" aria-hidden="true">
-                      {index + 1}
-                    </span>
-                    <div>
-                      <p className="font-medium">{title}</p>
-                      <p className="mt-1 text-sm leading-relaxed text-muted">{body}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
               <div className="mt-8 rounded-md border border-line/60 p-4 text-sm leading-relaxed text-muted">
                 <p className="font-medium text-ink">Lines it does not cross</p>
                 <p className="mt-2">
@@ -63,6 +43,13 @@ export default function GoPage() {
                   posts only from your own accounts after you approve the batch, and uses websites the way their terms allow.
                 </p>
               </div>
+            </div>
+            <div className="min-w-0">
+              <h2 className="font-heading text-2xl tracking-tight">It will not let your agent say done</h2>
+              <p className="mt-2 max-w-xl leading-relaxed text-muted">
+                One message with {asks} asks became a mission. Play the agent and try to finish without proof.
+              </p>
+              <MissionDemo className="mt-5" />
             </div>
           </div>
         </section>

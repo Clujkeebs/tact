@@ -5,11 +5,12 @@
  * plan's memory limit behave exactly as they do for one memory at a time.
  */
 import { z } from "zod";
-import { remember, type MemoryKind } from "./memory";
+import { Origin, remember, type MemoryKind } from "./memory";
 import type { Store } from "../store/types";
 import type { Plan } from "../types";
 
 export const ImportContextInput = z.object({
+  origin: Origin,
   text: z
     .string()
     .min(4)
@@ -75,13 +76,14 @@ export function linesOf(text: string): { text: string; kind: MemoryKind }[] {
 
 export async function importContext(store: Store, userId: string, plan: Plan, rawInput: ImportContextInput, options: { now?: Date; appUrl?: string } = {}) {
   const input = ImportContextInput.parse(rawInput);
+  if (input.origin && input.origin !== "typed") return { read: 0, saved: 0, duplicates: 0, by_kind: {}, next: "Do not import unconfirmed material. Use remember for individually confirmed summaries." };
   const lines = linesOf(input.text).slice(0, 500);
   const by_kind: Partial<Record<MemoryKind, number>> = {};
   let saved = 0;
   let duplicates = 0;
   let refused = 0;
   for (const line of lines) {
-    const result = await remember(store, userId, plan, { kind: line.kind, text: line.text, scope: input.scope }, { source: "user", ...options });
+    const result = await remember(store, userId, plan, { kind: line.kind, text: line.text, scope: input.scope }, { source: "user", via: "import", ...options });
     if (result.saved && result.duplicate) duplicates++;
     else if (result.saved) {
       saved++;

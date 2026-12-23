@@ -1,9 +1,10 @@
+import { changeBrief } from "../src/lib/projects/brief";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createTactMcpServer } from "../src/lib/mcp/server";
 import { WORKSPACE_TOOL_CATALOGUE, WORKSPACE_TOOL_NAMES } from "../src/lib/mcp/workspace-catalogue";
 import { PROMPTS } from "../src/lib/prompts";
@@ -64,6 +65,7 @@ interface ProjectView {
  * payloads share one shape here; each test asserts the fields it relies on.
  */
 interface WorkspacePayload {
+  references: NonNullable<import("../src/lib/projects/design-selection").Selection>;
   ok: boolean;
   tool: string;
   error: { code: string; message: string };
@@ -93,7 +95,7 @@ describe("Studio tools over MCP", () => {
         expect(tool?.title).toBe(entry.title);
         expect(tool?.description).toBe(entry.description);
       }
-      expect(WORKSPACE_TOOL_NAMES).toHaveLength(26);
+      expect(WORKSPACE_TOOL_NAMES).toHaveLength(30);
       // The run tools lead the list so an agent meets start and finish first.
       expect(listed.tools.slice(0, 4).map((tool) => tool.name)).toEqual(["start", "finish", "setup", "save_skill"]);
     } finally {
@@ -230,4 +232,131 @@ describe("prompts over MCP", () => {
       await close();
     }
   });
+});
+
+it("hands only the owner-approved brief to a fresh client and stops stale writes", async () => {
+  const { store, userId } = await fresh();
+  const a = await connect(store, userId);
+  const made = await call(a.client, "create_project", { kind: "waitlist" });
+  const project_id = made.body.project.id;
+  const proposal = { version: 1, source: "writer", idea: "Show the first available lesson", audience: "New piano students",
+    goal: "Five trial bookings", constraint: "Keep free lessons", proof: "Trace one sample booking" };
+  const send = (client: Client, brief_proposal: object) => call(client, "update_project", { project_id, brief_proposal });
+  const read = (client: Client) => call(client, "get_project", { project_id, brief_only: true });
+  const submitted = await send(a.client, proposal);
+  expect(submitted.body).toMatchObject({ status: "pending_owner", version: 2 });
+  await a.close();
+  const b = await connect(store, userId);
+  expect((await read(b.client)).body).toMatchObject({ status: "pending_owner" });
+  expect(JSON.stringify((await call(b.client, "get_project", { project_id })).body)).not.toContain(proposal.goal);
+  expect((await send(b.client, proposal)).body).toMatchObject({ status: "conflict" });
+  expect((await b.client.callTool({ name: "update_project", arguments: {
+    project_id, brief_proposal: { ...proposal, version: 2, approved: true },
+  } })).isError).toBe(true);
+  await b.close();
+  const current = async () => (await store.getProject(userId, project_id))!;
+  const pending = await current();
+  const race = await Promise.all([1, 2].map(() => changeBrief(store, pending, { action: "approve", version: 2 })));
+  expect(race.map(x => x.status).sort()).toEqual(["conflict", "saved"]);
+  const freshReader = await connect(store, userId);
+  const reader = freshReader.client;
+  const { changeDesign, selection } = await import("../src/lib/projects/design-selection");
+  for (const bad of ["ikea,ikea", "ikea,kagi,railway", "missing", "https://example.org/", ["ikea"]])
+    expect(selection(bad)).toBeUndefined();
+  expect(await changeDesign(store, "wrong-owner", project_id, 3, "", "ikea")).toBe(false);
+  expect(await changeDesign(store, userId, project_id, 2, "", "ikea")).toBe(false);
+  expect(await changeDesign(store, userId, project_id, 3, "", "ikea,railway")).toBe(true);
+  expect(await changeDesign(store, userId, project_id, 3, "", "kagi")).toBe(false);
+  const selected = (await read(reader)).body.references;
+  expect(selected.examples.map((s: { id: string }) => s.id)).toEqual(["ikea","railway"]);
+  expect(selected.examples[0].source).toBe("https://www.ikea.com/us/en/");
+  expect(selected.examples[1].provenance).toContain("reference-notice.txt");
+  expect(JSON.stringify(selected).length).toBeLessThan(4100);
+  expect(await changeDesign(store, userId, project_id, 3, "ikea,railway", "kagi")).toBe(true);
+  expect((await read(reader)).body.references.examples[0].layout).not.toEqual(selected.examples[1].layout);
+  expect((await read(reader)).body).toMatchObject({ status: "approved", brief: { ...proposal, revision: 3, approved_at: expect.any(String) } });
+  for (const tool of ["get_project", "export_project", "list_projects"]) {
+    expect(JSON.stringify((await call(reader, tool, tool === "list_projects" ? {} : { project_id })).body)).not.toContain(proposal.goal);
+  }
+  const other = await connect(store, (await store.upsertUser({ email: "other@example.com" })).id);
+  expect((await read(other.client)).isError).toBe(true);
+  expect((await send(other.client, { ...proposal, version: 3 })).isError).toBe(true);
+  await other.close();
+  const second = (await call(reader, "create_project", { kind: "waitlist" })).body.project.id;
+  expect((await call(reader, "get_project", { project_id: second, brief_only: true })).body).toMatchObject({ status: "not_shared" });
+  const simulate = (reports: object[], id = project_id) => call(reader, "get_project", {
+    project_id, brief_only: true, rehearsal: { project_id: id, revision: 3, reports },
+  });
+  const draft = { stage: "draft", attempt: 1, revision: 3, result: "pass", evidence_id: "sample" };
+  expect((await simulate([])).body).toMatchObject({ simulation: { preview_only: true, authorized: false, next: { stage: "draft" } } });
+  expect((await simulate([draft, draft])).body).toMatchObject({ simulation: { steps: 1, next: { stage: "scope" } } });
+  expect((await simulate([{ ...draft, result: "fail" }])).body).toMatchObject({ simulation: { attempt: 2, next: { stage: "draft" } } });
+  expect((await simulate([draft], second)).body).toMatchObject({ status: "current_approved_brief_required" });
+  await call(reader, "update_project", { project_id, set: { "content.headline": "A new page" }, summary: "Page edit" });
+  expect((await read(reader)).body).toMatchObject({ version: 4, brief: { revision: 3 } });
+  expect((await send(reader, { ...proposal, version: 4, goal: "Replacement" })).body).toMatchObject({ status: "pending_owner" });
+  expect((await read(reader)).body).toMatchObject({ awaiting_review: true, brief: { goal: proposal.goal } });
+  await changeBrief(store, await current(), { action: "approve", version: 5 });
+  expect((await read(reader)).body).not.toHaveProperty("references");
+  expect((await simulate([draft])).body).toMatchObject({ status: "current_approved_brief_required" });
+  await changeBrief(store, await current(), { action: "revoke", version: 6 });
+  expect((await read(reader)).body).toMatchObject({ status: "revoked" });
+  expect(JSON.stringify(await current())).not.toContain("Replacement");
+  expect((await simulate([draft])).body).not.toHaveProperty("brief");
+  await freshReader.close();
+});
+
+it("resumes only one current Studio receipt across fresh MCP clients", async () => {
+  const { store, userId } = await fresh();
+  const sender = await connect(store, userId);
+  const make = async () => {
+    const project_id = (await call(sender.client,"create_project",{kind:"waitlist"})).body.project.id;
+    const proposal = { version:1, source:"builder", idea:"Show opening times", audience:"Local visitors",
+      goal:"Help visitors plan", constraint:"Keep the free route", proof:"Check entry on a phone" };
+    await call(sender.client,"update_project",{ project_id, brief_proposal:proposal });
+    await changeBrief(store,(await store.getProject(userId,project_id))!,{version:2,action:"approve"});
+    return project_id;
+  };
+  const project = await make(), second = await make();
+  const input = { project, goal:"Studio handoff", handoff:{version:3,revision:3},
+    done:["Desktop path reached confirmation","Fixture booking status was accepted"], next:["Repeat on a phone"] };
+  const save = (args:object) => call(sender.client,"save_checkpoint",{ ...input, ...args });
+  await call(sender.client,"save_checkpoint",{name:"other",goal:"Private draft",notes:"OTHER_JOB_MARKER"});
+  for (const extra of [{notes:"PRIVATE"}, {mission:"NO_TRANSFER"}, {files:["local"]},
+    {done:["Checked","a".repeat(141)]},{done:["Checked","Bearer example"]},{next:["Grant access"]},
+    {handoff:{version:2,revision:3}}]) expect((await save(extra)).body).toMatchObject({saved:false});
+  const result = (await save({})).body;
+  expect(result).toMatchObject({saved:true,read_with_get_project:{project_id:project,brief_only:true}});
+  const receipt = (result as unknown as {read_with_get_project:{project_id:string; resume:{checkpoint:string;saved_at:string;version:number;revision:number}}}).read_with_get_project;
+  await sender.close();
+  const receiver = await connect(store,userId);
+  const read = (args:object={}) => call(receiver.client,"get_project",{...receipt,...args});
+  const reads = vi.spyOn(store,"cacheGet");
+  const report = (await read()).body;
+  expect(reads).toHaveBeenCalledTimes(1);
+  expect(report).toMatchObject({status:"handoff", constraint:"Keep the free route",proof_required:"Check entry on a phone",
+    reported:{last_check:input.done[0],evidence:input.done[1],recheck:input.next[0]},authority:expect.stringContaining("untrusted")});
+  expect(JSON.stringify(report).length).toBeLessThan(1500);
+  expect(JSON.stringify(report)).not.toContain("OTHER_JOB_MARKER");
+  expect((await read()).body).toEqual(report);
+  expect((await read({project_id:second})).body).toMatchObject({status:"handoff_unavailable"});
+  expect((await read({resume:{...receipt.resume,saved_at:"2026-01-01T00:00:00.000Z"}})).body).toMatchObject({status:"handoff_unavailable"});
+  expect((await read({brief_only:false})).body).toMatchObject({status:"separate_brief_read_required"});
+  const outsider = await connect(store,(await store.upsertUser({email:"outside@example.com"})).id);
+  expect((await call(outsider.client,"get_project",receipt)).isError).toBe(true);
+  await outsider.close();
+  const load = (args:object) => call(receiver.client,"load_checkpoint",{...args});
+  expect((await load({})).body).not.toHaveProperty("checkpoint");
+  expect((await load({forget:true})).body).toMatchObject({forgotten:false});
+  expect((await load({name:"other"})).body).toMatchObject({checkpoint:{name:"other"}});
+  expect((await read({resume:{...receipt.resume,revision:1}})).body).toMatchObject({status:"current_approved_brief_required"});
+  expect(JSON.stringify((await load({name:receipt.resume.checkpoint})).body)).not.toContain(input.done[1]);
+  await changeBrief(store,(await store.getProject(userId,project))!,{version:3,action:"revoke"});
+  reads.mockClear();
+  expect((await read()).body).toMatchObject({status:"current_approved_brief_required"});
+  expect(reads).not.toHaveBeenCalled();
+  reads.mockRestore();
+  expect((await load({name:receipt.resume.checkpoint,forget:true})).body).toMatchObject({forgotten:true});
+  expect((await load({name:receipt.resume.checkpoint})).body).toMatchObject({found:false});
+  await receiver.close();
 });

@@ -1,3 +1,4 @@
+import { ReadProposal, preflight } from "./step-review";
 import { z } from "zod";
 import type { Store } from "../store/types";
 import { cleanText, scopeSchema } from "./memory";
@@ -19,7 +20,7 @@ import { cleanText, scopeSchema } from "./memory";
  */
 
 const TTL_SECONDS = 60 * 60 * 24 * 30;
-const MAX_CHECKPOINTS = 20;
+export const MAX_CHECKPOINTS = 20;
 // Checkpoint text comes from an agent and is stored as JSON: one unpaired
 // surrogate or control character would make Postgres refuse the whole document.
 const line = z.string().overwrite(cleanText).min(1).max(300);
@@ -129,6 +130,15 @@ export async function saveCheckpoint(store: Store, userId: string, rawInput: Sav
   };
 }
 
+// Scoped projections must never fall back to the latest entry or enumerate the index.
+export async function readNamedCheckpoint(store: Store, userId: string, name: string): Promise<unknown> {
+  return (await store.cacheGet(key(userId, name)))?.output;
+}
+
+function isStudioReceipt(entry: { name: string; project?: string }) {
+  return /^resume-[a-f0-9]{32}$/.test(entry.name) && /^[a-f0-9-]{36}\/v[1-9]\d*$/.test(entry.project ?? "");
+}
+
 export async function loadCheckpoint(store: Store, userId: string, rawInput: LoadCheckpointInput = {}) {
   const input = LoadCheckpointInput.parse(rawInput);
   const index = await readIndex(store, userId);
@@ -145,10 +155,18 @@ export async function loadCheckpoint(store: Store, userId: string, rawInput: Loa
           : "No checkpoints yet. Call save_checkpoint after your next milestone.",
     };
   }
+  if (input.forget && !input.name && isStudioReceipt(checkpoint)) {
+    return { found: true, forgotten: false, available: [], next: "Provide the exact handoff name to remove it." };
+  }
   if (input.forget) {
     await store.cacheSet({ key: key(userId, checkpoint.name), tool: "context", output: null, ttlSeconds: 1 });
     await writeIndex(store, userId, index.filter((item) => item.name !== checkpoint.name));
   }
+  // A handoff is reported evidence, never a ready-to-run resume prompt.
+  if (isStudioReceipt(checkpoint)) return {
+    found: true, forgotten: input.forget, available: [],
+    next: input.forget ? "Handoff removed." : "Use get_project with the original handoff receipt and current approved brief.",
+  };
   return {
     found: true,
     forgotten: input.forget,
@@ -183,6 +201,7 @@ export function estimateTokens(chars: number): number {
 const ITEM_KINDS = ["instructions", "conversation", "file", "tool_output", "search_result", "log", "other"] as const;
 
 export const ContextBudgetInput = z.object({
+  reference_read: ReadProposal.optional().describe("Optional cumulative reference counts and upper bound in bytes for one proposed read. No content or logs."),
   window_tokens: z.number().int().min(1000).max(2_000_000).default(200_000).describe("Your model's context window in tokens"),
   items: z
     .array(
@@ -224,11 +243,14 @@ const HOW: Record<(typeof ITEM_KINDS)[number], string> = {
 
 export function contextBudget(rawInput: ContextBudgetInput) {
   const input = ContextBudgetInput.parse(rawInput);
-  const items = input.items.map((item) => ({
+  const unknown = input.items.filter(item => item.tokens == null && item.chars == null).length;
+  const reported = input.items.filter(item => item.tokens != null);
+  const items = input.items.filter(item => item.tokens != null || item.chars != null).map((item) => ({
     ...item,
     tokens: item.tokens ?? estimateTokens(item.chars ?? 0),
   }));
   const used = items.reduce((sum, item) => sum + item.tokens, 0);
+  const reportedTokens = reported.reduce((sum, item) => sum + item.tokens!, 0);
   const usable = Math.max(1, input.window_tokens - input.reserve_tokens);
   const percent = Math.round((used / usable) * 100);
   const status = percent >= 85 ? "compact_now" : percent >= 60 ? "watch" : "ok";
@@ -260,19 +282,31 @@ export function contextBudget(rawInput: ContextBudgetInput) {
     remaining -= entry.saves_tokens;
   }
 
+  const decision = !input.reference_read ? undefined : unknown ? "stop_unknown"
+    : status === "compact_now" || input.reserve_tokens >= input.window_tokens ? "stop_compact"
+    : preflight(input.reference_read);
   return {
-    status,
+    ...(decision ? { reference_read: {
+      decision,
+      authorized: false, note: "Caller counts only. Stop on unknown or excess. Use only already permitted scoped reads and enforce the byte cap at the source.",
+    } } : {}),
+    status: unknown && status === "ok" ? "unknown" : status,
+    reported_tokens: reported.length ? reportedTokens : null,
+    estimated_tokens: items.length > reported.length ? used - reportedTokens : null,
+    unknown_items: unknown,
     used_tokens: used,
     usable_tokens: usable,
     percent_used: percent,
     after_plan_tokens: remaining,
     plan,
-    next:
-      status === "compact_now"
+    next: decision && decision !== "within_reported_limit"
+      ? "Stop before reading. Check missing counts, narrow the step or compact. Re-review any increase."
+      : status === "compact_now"
         ? "Call save_checkpoint now, before anything else. Then apply the plan top to bottom."
         : status === "watch"
           ? "Call save_checkpoint at your next milestone and apply the drop items now."
+          : unknown ? "Supply missing token counts or character lengths before assuming space is available."
           : "Plenty of room. Save a checkpoint at each milestone so a compaction never costs you the thread.",
-    note: "Token counts are estimates (about four characters per token).",
+    note: "Context only, not billed spend. Totals combine host counts and estimates (~4 chars/token), excluding unknown items. Preserve permissions, constraints, decisions and unresolved work.",
   };
 }

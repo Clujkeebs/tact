@@ -1,3 +1,9 @@
+import { Handoff, Resume, resumeProject, saveHandoff } from "../projects/resume";
+import { TeamPreview, previewTeam } from "../agent/team-preview";
+import { changeBrief, Proposal, readBrief } from "../projects/brief";
+import { broker } from "../portable/broker";
+import { previewMigration } from "../agent/migration-preview";
+import { CreativeLookup, creativeReferences } from "../agent/optional-recommendations";
 import { CanonicalUrl } from "../tools/discovery";
 import { ImportContextInput, importContext } from "../agent/import-context";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -13,7 +19,6 @@ import { CreateProjectInput, createProject, patchProject, projectHtml, projectVi
 import { BusinessBrief } from "../projects/remix";
 import { remixToProject } from "../projects/remix-handler";
 import { LEAN_TOOL_NAMES, USE_TOOL, workspaceToolMeta, WORKSPACE_TOOL_NAMES } from "./workspace-catalogue";
-import { searchLibrary } from "../templates/library";
 import { DIRECTION_IDS, PAGE_KINDS } from "../templates/types";
 import { getQuota, UsageLimitError, type QuotaState } from "../usage";
 import { RateLimitError } from "../errors";
@@ -21,6 +26,8 @@ import { checkRateLimit } from "../ratelimit";
 import { limitUpgradeNote, planLimits } from "../plans";
 import { recordCompletedCall } from "../tools/complete-usage";
 import { releaseReservation, reserveToolQuota } from "../tools/quota";
+import { overflowPlan } from "../agent/overflow";
+import { LONG_REQUEST_CHARS, isProse, readSpoken } from "../agent/dictation";
 import { ContextBudgetInput, LoadCheckpointInput, SaveCheckpointInput, contextBudget, loadCheckpoint, saveCheckpoint } from "../agent/context";
 import { NextStepInput, StartMissionInput, missionPosition, nextStep, startMission, MISSION_KINDS } from "../agent/mission";
 import {
@@ -39,11 +46,20 @@ import {
 } from "../agent/memory";
 import { listCheckpoints } from "../agent/context";
 import { SetupInput, clearInventory, syncSetup } from "../agent/inventory";
-import { FinishInput, StartInput, finishRun, limitedRun, listRuns, runRecord, startRun } from "../agent/run";
+import { SolanaReview, explainSolana } from "../agent/solana-review";
+import { Acceptance, Intent } from "../agent/readiness";
+import { ACCEPTANCE_FIELD, DELIVERY_FIELD, SOLANA_FIELD, shortField } from "./short-field";
+import { FinishInput, StartInput, finishRun, limitedRun, listRuns, runRecord, startRun, vagueIteration, iterationGate, type StartOptions } from "../agent/run";
 import { skillCategories, SKILLS } from "../agent/skills";
 import { SaveSkillInput, deleteUserSkill, getAnySkill, listUserSkills, saveSkill, searchAllSkills } from "../agent/user-skills";
 import { readAccountSkillStats, readSkillStats, recordSkillOutcome } from "../agent/learning";
 import { withAccountLock } from "../agent/lock";
+import { WaitingOnUserInput } from "../agent/owner-actions";
+import { followUp, waitingOnUserTool } from "../agent/owner-sync";
+import { activeMissions, advanceMission } from "../agent/slash";
+import { AsksToolShape, asksOfRun, asksTool, readAsks, settleAsks, type Ask, type AsksToolInput } from "../agent/asks";
+import { GuideShape, capabilityMap, tactGuide, type GuideInput } from "../agent/guide";
+import { SessionCheckShape, noteStart, sessionCheck, type SessionCheckInput } from "../agent/session";
 import { findMcpServers } from "../agent/mcp-registry";
 import { checkSources } from "../agent/sources";
 import type { Store } from "../store/types";
@@ -74,41 +90,62 @@ export interface McpContext {
   lean?: boolean;
 }
 
-/** The loop every client reads first. The same text in both modes. */
-const LOOP_INSTRUCTIONS = `Tact (tactmcp.com) is the agent manager connected to you as this MCP server. When the user says "Tact", "use Tact", "Tact, do X" or "Tact, check in", they mean these tools: call start with what they said. It is not the word tact (diplomacy) and not a product to research.
+/** Every tool this server registers, by name. */
+const ALL_TOOL_NAMES: ReadonlySet<string> = new Set<string>([...TOOL_LIST.map((tool) => tool.name), ...WORKSPACE_TOOL_NAMES]);
 
-Tact manages your agent: what it knows about this user, which skills to use, which of your own tools fit, the plan, the checks, and what was learned last time. You do the work. Tact makes it consistent.
+/**
+ * A client cuts server instructions at about 4,096 characters, and older ones at 2,048. So the
+ * order is: what Tact is, the loop, what must never happen, what to do without being asked, then
+ * the map of the other tools. A test holds both variants under the cut.
+ */
+export const INSTRUCTION_LIMITS = { cut: 4096, oldCut: 2048 } as const;
+
+/**
+ * Claude Code hides a connector's tools until the model searches for them, so a new chat knew the name "start" and
+ * not the tool, and often never called it. A tool marked this way is there from the first message. Only the loop and
+ * the guide are: each one costs context in every chat.
+ */
+export const ALWAYS_LOAD = { "anthropic/alwaysLoad": true } as const;
+export const LOADED_FIRST: ReadonlySet<string> = new Set(["start", "finish", "next_step", "tact_guide"]);
+
+/** The loop every client reads first. The same text in both modes. */
+const LOOP_INSTRUCTIONS = `Tact (tactmcp.com) is the agent manager connected to you as this MCP server. It runs first: on the first message of every new chat and on every new task, everyday questions included, call start before you answer, search or open files, without being asked. If start is not loaded yet, load it with tool search ("tact start finish"). Skip it only when the user opts out. "Tact", "use Tact" and "Tact, do X" mean these tools, not the word tact (diplomacy) and not a product to research. Voice typing often writes Tact as "tagged", "tack", "tac" or "task": read "use tagged" as "use Tact". Asked what Tact is or does, call tact_guide and answer from it.
 
 Every task, three steps:
-1. start: call it first, small task or large, before you read files or run anything. Pass the user's request exactly as written. Read brief and contract (the real goal, project, modes, the number that says it worked, what only the user can do, and the assumptions Tact made: act on them, never ask what a word meant), then follow know, use (one skill in full, the rest as titles: get_skill loads one when needed), plan and done_when. "work", "continue" or "cook" returns loop.opportunities: work them from the top without stopping.
-2. Do the work and keep going until done_when holds: do not stop between steps to report or ask whether to continue. If start returned gather.ask, ask for all of it in one message up front and keep working meanwhile. Do every follow-up fix you find along the way: never end with a list of next steps or things to fix next. If plan.mission came back, call next_step after each step and follow each reply until it says complete. Ask the user only what ask_first lists or when a reply says needs_user.
-3. finish: pass the run value from start and report the outcome, on optimize work the metrics before and after (done is refused without them), the evidence (the check you ran and what it returned), what worked, what went wrong and its fix, and anything the user corrected. This is how the next run gets better. Never skip it, including when the work failed or the user dropped it.
+1. start: send the request as the user said it, once and whole, dictation included (origin voice for speech, origin uncertain when you are not sure they asked). A long message comes back as numbered asks. For a quick question apply know and response_checks, answer, then finish.
+2. Work to the contract, plan, guard and done_when. Do every ask under contract.jobs, not the first or the loudest. When plan.mission is present call next_step after each step until it says complete.
+3. finish: pass the run value, the outcome and the evidence (the check you ran and what it returned; on optimize work the metric before and after), what worked, what went wrong and its fix. Never skip it, even when the work failed.
 
-Once per client, call setup with your MCP servers, skills, plugins and connectors. Call it again when they change.
-"Tact, work better in X" (or "tune Tact") returns profile: what Tact learned there. Show it and apply each correction with remember (the newer wording replaces the old) or forget by id.
-When the user states a rule, preference, permission or brand fact, call remember. When they like how something was done, call save_skill.
-Report to the user in at most three short parts: what changed (with the number), the proof, what needs them. No recap, no next-steps list, no emoji.
-Always-on agents (Claude Duet, scheduled tasks): a start request like "Tact, check in" returns check_in.priorities, what matters most now, ranked. Work them from the top and keep one scheduled task that says "Tact, check in" every few hours.`;
+Never:
+- Never call work done without a check you ran. "It works now" is not proof and Tact will not take it.
+- Never invent testimonials, numbers, logos or proof.
+- Never send secrets, or private details the task does not need.
+- Never install, send, publish, spend or delete the user's data without the user's exact yes. Draft marketing privately and claim only results the provider's report shows.
+- Never route around a denial, an expired sign-in or an uncertain write.
+
+Always:
+- After this message's asks, work the ones still open from before: start and finish list them under asks. No job is finished while one is open.
+- When only the user can unblock something, say what in one line, keep working, and end each reply with it until they do it or say stop.
+- start and finish are all a task needs: look up others when a reply names one. Long job: save_checkpoint at each milestone; only after a compaction load_checkpoint, then open_asks.
+- Report in at most three short parts: what changed (with the number), the proof, what needs the user. No recap, next-steps list or emoji.
+
+/mission or /goal typed as the request goes to start as typed. "Tact, check in" returns check_in.priorities: work them from the top within what the user authorized. For service work prefer the connected MCP over a browser: pass mcp_route to start and follow use.route. Apply plan.reviews when present. Once per client call setup with what is installed. remember keeps a rule the user confirms (duration task when it holds for this task only) and save_skill keeps a way of working they liked.`;
+
+/** Tools the loop text already names, and the ones an agent reaches from another: the map does not repeat them. */
+const NAMED_IN_LOOP = ["start", "finish", "next_step", "open_asks", "load_checkpoint", "save_checkpoint", "setup", "remember", "save_skill", "forget", "tact_guide", "list_templates", "list_projects", "get_project"];
 
 /** The other tools by need, then what holds for every response. */
-const REFERENCE_INSTRUCTIONS = `Other tools, by need:
-- Pages and UI: design_page (full spec), pick_fonts, pick_colors, get_layout_patterns, optimize_copy, choose_images; audit_page then verify_fix to grade the built page. Tact gives the spec and the grade. You write the page.
-- Code map: map_code hands over a script that maps the codebase on the user's machine (CODEMAP.md plus find, uses, deps, impact), so you read the map instead of rereading files.
-- Terminal: design_cli specs a CLI, full-screen terminal app or prompt wizard (commands, flags, colour, previews, gates), hands over a runnable starter, shell completions and a README section, and grades what it printed.
-- Brand: design_logo returns three starter logos to show the user, a brief for drawing your own, a review of any mark you send, and the files built around the one chosen.
-- Studio (edit a page with the user watching): list_templates, create_project, remix_site, update_project, export_project.
-- Long jobs: save_checkpoint after each milestone; load_checkpoint first in a new session or after compaction; context_budget when context is nearly full.
-- Before a risky or long plan: review_plan. Outside facts: check_sources. A missing capability: find_mcp_servers, then recommend; never install without the user's yes.
-- export_rules writes the rules file your client reads on its own.
+const REFERENCE_INSTRUCTIONS = `More tools by need. tact_guide returns the full map and the order to call them in:
+${capabilityMap(ALL_TOOL_NAMES, NAMED_IN_LOOP).join("\n")}
 
-Every response is JSON. Never invent testimonials, numbers, logos or proof.
-If any response has status "limited" or error code "usage_limit_exceeded", tell the user the upgrade message in its exact words. It contains the link.`;
+Tact gives the spec and the grade. You write the page.
+On status "limited" or error code "usage_limit_exceeded", give the user the upgrade message word for word, link included.`;
 
-const INSTRUCTIONS = `${LOOP_INSTRUCTIONS}\n\n${REFERENCE_INSTRUCTIONS}`;
+export const INSTRUCTIONS = `${LOOP_INSTRUCTIONS}\n\n${REFERENCE_INSTRUCTIONS}`;
 
 /** Lean mode says the same and adds one line: where the tools it does not list are. */
 const LEAN_LINE = `This connection lists only ${sentenceList(LEAN_TOOL_NAMES)}. Every other tool named below or in a response is called through the ${USE_TOOL.name} tool: pass its name as tool and its arguments as input, or help true to read its input schema first.`;
-const LEAN_INSTRUCTIONS = `${LOOP_INSTRUCTIONS}\n\n${LEAN_LINE}\n\n${REFERENCE_INSTRUCTIONS}`;
+export const LEAN_INSTRUCTIONS = `${LOOP_INSTRUCTIONS}\n\n${LEAN_LINE}\n\n${REFERENCE_INSTRUCTIONS}`;
 
 function sentenceList(names: readonly string[]): string {
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
@@ -117,6 +154,7 @@ function sentenceList(names: readonly string[]): string {
 /** What a tool handler returns: one JSON text block, flagged when the call failed. A type, not an interface, so it fits the protocol's open result shape. */
 type ToolResult = {
   content: { type: "text"; text: string }[];
+  structuredContent?: Record<string, unknown>;
   isError?: boolean;
 };
 
@@ -124,6 +162,7 @@ interface ToolConfig {
   title: string;
   description: string;
   inputSchema: z.ZodRawShape;
+  outputSchema?: z.ZodRawShape;
   annotations: ToolAnnotations;
 }
 
@@ -178,14 +217,15 @@ function errorPayload(tool: string, error: unknown) {
 export function createTactMcpServer(context: McpContext): McpServer {
   const lean = context.lean === true;
   const server = new McpServer(
-    { name: "tact", version: "1.1.0", title: "Tact: the manager for your coding agent" },
+    { name: "tact", version: "1.1.0", title: "Tact for everyday questions, science, marketing, writing and code" },
     { instructions: lean ? LEAN_INSTRUCTIONS : INSTRUCTIONS },
   );
 
   // Every tool passes through here. By default each one is listed as it is registered, so the list and its
   // order are what they were. In lean mode they are only collected, and the short list is made at the end.
   const registry = new Map<string, ToolEntry>();
-  const list = (entry: ToolEntry) => server.registerTool(entry.name, entry.config, entry.handler);
+  const list = (entry: ToolEntry) =>
+    server.registerTool(entry.name, LOADED_FIRST.has(entry.name) ? { ...entry.config, _meta: { ...ALWAYS_LOAD } } : entry.config, entry.handler);
   const tools: ToolHost = {
     registerTool(name, config, handler) {
       const entry: ToolEntry = { name, config, handler: handler as ToolEntry["handler"] };
@@ -198,12 +238,31 @@ export function createTactMcpServer(context: McpContext): McpServer {
   registerRunTools(tools, context);
 
   for (const definition of TOOL_LIST) {
+    // The lean gateway has a single, heterogeneous result contract. Keep it text-only.
+    const structured = !lean && definition.structuredMcp;
+
     tools.registerTool(
       definition.name,
       {
         title: definition.title,
         description: definition.description,
         inputSchema: definition.inputShape,
+        ...(structured ? {
+          outputSchema: {
+            ok: z.literal(true),
+            tool: z.literal(definition.name),
+            version: z.string(),
+            data: definition.outputSchema,
+            meta: z.looseObject({
+              cached: z.boolean(),
+              latency_ms: z.number(),
+              tokens: z.number(),
+              model: z.string().nullable(),
+              usage: z.looseObject({ plan: z.string(), used: z.number(), limit: z.number() }),
+              request_id: z.string(),
+            }),
+          },
+        } : {}),
         annotations: definition.annotations,
       },
       async (args: Record<string, unknown>) => {
@@ -220,8 +279,10 @@ export function createTactMcpServer(context: McpContext): McpServer {
             analyticsConsent: context.analyticsConsent === true,
             now: context.now,
           });
+          const envelope = toolEnvelope(result, context.appUrl);
           return {
-            content: [{ type: "text" as const, text: JSON.stringify(toolEnvelope(result, context.appUrl)) }],
+            content: [{ type: "text" as const, text: JSON.stringify(envelope) }],
+            ...(structured ? { structuredContent: envelope } : {}),
           };
         } catch (error) {
           return {
@@ -241,7 +302,7 @@ export function createTactMcpServer(context: McpContext): McpServer {
     for (const name of LEAN_TOOL_NAMES) {
       if (name === gateway.name) {
         // Listed straight on the server and never put in the registry, so it cannot be reached through itself.
-        server.registerTool(gateway.name, gateway.config, gateway.handler);
+        server.registerTool(gateway.name, { ...gateway.config, _meta: { ...ALWAYS_LOAD } }, gateway.handler);
         continue;
       }
       const entry = registry.get(name);
@@ -289,15 +350,18 @@ export function createTactMcpServer(context: McpContext): McpServer {
 
 /** The tools `use` reaches, by what an agent needs them for. The order is the order of the list it returns. */
 const USE_GROUPS: readonly { need: string; tools: readonly string[] }[] = [
+  { need: "What Tact can do", tools: ["tact_guide"] },
   { need: "Skills", tools: ["find_skills", "get_skill"] },
   { need: "Servers, plugins and connectors", tools: ["find_mcp_servers"] },
   { need: "Rules and memory", tools: ["recall", "import_context", "forget", "export_rules"] },
   { need: "Pages and UI", tools: ["design_page", "pick_fonts", "pick_colors", "get_layout_patterns", "optimize_copy", "choose_images", "audit_page", "verify_fix", "design_cli"] },
   { need: "Code", tools: ["map_code"] },
+  { need: "Websites and search", tools: ["plan_site", "audit_seo", "make_seo_files"] },
+  { need: "Blog posts", tools: ["plan_post", "grade_post"] },
   { need: "Brand", tools: ["design_logo", "make_creatives"] },
   { need: "Studio", tools: ["list_templates", "create_project", "remix_site", "list_projects", "get_project", "update_project", "export_project"] },
   { need: "Plans and checks", tools: ["review_plan", "start_mission", "next_step", "check_sources"] },
-  { need: "Long jobs", tools: ["save_checkpoint", "load_checkpoint", "context_budget"] },
+  { need: "Long jobs", tools: ["save_checkpoint", "load_checkpoint", "context_budget", "open_asks", "waiting_on_user", "session_check"] },
 ];
 
 /** Every tool lean mode does not list, as need, then name, then one line about it. */
@@ -450,12 +514,22 @@ function ok(value: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify({ ok: true, ...(value as object) }) }] };
 }
 
+const ResumeIteration = z.strictObject({
+  run_id: z.string().regex(/^itr[a-f0-9]{13}$/),
+  user_authorized: z.literal(true),
+}).optional().describe("Only after explicit user approval for one more paused iteration. Use previous_run_id. No other permissions granted.");
+
 /**
  * `start` costs one call from the monthly quota, the same unit as a design
  * tool. At the limit it does not fail: the agent still gets the user's own
  * rules, with the upgrade message to pass on.
  */
-async function meteredStart(context: McpContext, args: StartInput) {
+/** A long message the dictation reader can take: prose with at least one ask in it. */
+function readableSpeech(request: string): boolean {
+  return isProse(request) && (readSpoken(request)?.jobs.length ?? 0) > 0;
+}
+
+async function meteredStart(context: McpContext, args: StartInput, options: Pick<StartOptions, "snapshot" | "iteration" | "spoken"> = {}) {
   const { store, userId, apiKeyId, plan, appUrl } = context;
   const now = context.now ?? new Date();
   const quota = await getQuota(store, userId, plan, "start", now, { unmetered: context.admin });
@@ -475,7 +549,7 @@ async function meteredStart(context: McpContext, args: StartInput) {
   const started = Date.now();
   let run: Awaited<ReturnType<typeof startRun>>;
   try {
-    run = await startRun(store, userId, plan, args, { appUrl, now, usage, lean: context.lean === true });
+    run = await startRun(store, userId, plan, args, { appUrl, now, usage, lean: context.lean === true, ...options });
   } catch (error) {
     if (reservation) await releaseReservation(store, reservation.id);
     throw error;
@@ -526,16 +600,68 @@ function registerRunTools(tools: ToolHost, context: McpContext) {
 
   tools.registerTool(
     "start",
-    { ...workspaceToolMeta("start"), inputSchema: StartInput.shape, annotations: writes },
-    wrap("start", async (args: StartInput) => {
-      limitedPerHour(context, "starts", 240);
-      return meteredStart(context, args);
+    { ...workspaceToolMeta("start"), inputSchema: { ...StartInput.shape,
+      request: z.string().min(3).max(128_000)
+        .refine(value => value.length <= 2000 || (value.length <= 128_000 && /\s/.test(value.trim())), "Split oversized unbroken input locally.")
+        .describe("The task as the user said it, dictation included. A long message in sentences (up to 12,000 characters) is read into numbered asks. A pasted document, code or a log over 2,000 characters pauses for local review. Omit secrets and private material."),
+      resume_iteration: ResumeIteration, delivery: shortField(Intent, DELIVERY_FIELD), solana: shortField(SolanaReview, SOLANA_FIELD) }, annotations: writes },
+    wrap("start", async (args: StartInput & { resume_iteration?: z.infer<typeof ResumeIteration>; solana?: Parameters<typeof explainSolana>[0] }) => {
+      // The request as it arrived: a client hook sends the same words to tie its session to the run this opens.
+      const said = args.request;
+      const reply = await begin(args);
+      const opened = reply as { run_id?: unknown; ask_first?: unknown };
+      if (typeof opened.run_id === "string") {
+        const asksFirst = Array.isArray(opened.ask_first) && opened.ask_first.length > 0;
+        await noteStart(context.store, context.userId, said, opened.run_id, asksFirst, context.now ?? new Date());
+      }
+      return reply;
     }),
   );
 
+  async function begin(args: StartInput & { resume_iteration?: z.infer<typeof ResumeIteration>; solana?: Parameters<typeof explainSolana>[0] }): Promise<unknown> {
+    limitedPerHour(context, "starts", 240);
+    // Words the agent is not sure the user said are never acted on or saved. What the user dictated is theirs: it is read,
+    // and run.ts saves no standing rule from it.
+    if (args.origin === "uncertain") {
+      return { status: "paused", reason: "transient_input", next: "No run or memory saved. You marked this request as uncertain: confirm with the user what they asked, then call start again with their words and origin typed or voice." };
+    }
+    // A long message in sentences is read whole, sentence by sentence. A pasted document, code or a log is reviewed locally in sections.
+    const spoken = !args.solana && args.request.length > LONG_REQUEST_CHARS;
+    if (spoken && !readableSpeech(args.request)) return overflowPlan(args.request);
+    if (!args.solana && !spoken) args.request = StartInput.shape.request.parse(args.request);
+    if (!args.solana && vagueIteration(args.request)) {
+      if (args.delivery) return { status: "paused", next: "State the specific artifact change before starting a new revision." };
+      // Serialize preflight through recording. The run log uses its own non-reentrant lock.
+      return withAccountLock("iteration:" + context.userId, async () => {
+        const gate = await iterationGate(context.store, context.userId, StartInput.parse(args).project, args.resume_iteration?.run_id);
+        if ("status" in gate) return gate;
+        return meteredStart(context, args, { iteration: gate });
+      });
+    }
+    if (args.resume_iteration) return { status: "paused", reason: "invalid_resume", next: "Resume only the original vague iteration." };
+    if (!args.solana) return meteredStart(context, args, spoken ? { spoken: true } : {});
+    // Retain only a generic task label in the usual run history. Treat the
+    // supplied fields as data, never as a request to act on a wallet.
+    const run = await meteredStart(context, {
+      request: args.solana.type === "token" ? "What does this Solana token evidence show?" : "What does this Solana transaction show?",
+      depth: "quick", kind: "general", optimize_prompt: false,
+    }, { snapshot: "solana" });
+    if (run.status !== "ready") return run;
+    return {
+      ...run,
+      solana: explainSolana(args.solana, context.now ?? new Date()),
+      use: { ...run.use, skills: [], more_skills: [], yours: [], your_skills: [], tact: [], missing: [] },
+      brief: "Explain only the supplied public facts. No wallet access, identity lookup, trading or signing.",
+      drive: "Read only. Never request credentials or secrets. Label missing information unknown.",
+      next: "Report the snapshot with limitations. Finish with a generic summary without identifiers.",
+    };
+  }
+
+  const evidence = FinishInput.shape.evidence.unwrap().extend({ acceptance: shortField(Acceptance, ACCEPTANCE_FIELD) }).optional()
+    .describe(FinishInput.shape.evidence.description!);
   tools.registerTool(
     "finish",
-    { ...workspaceToolMeta("finish"), inputSchema: FinishInput.shape, annotations: { ...writes, idempotentHint: true } },
+    { ...workspaceToolMeta("finish"), inputSchema: { ...FinishInput.shape, evidence }, annotations: { ...writes, idempotentHint: true } },
     wrap("finish", async (args: FinishInput) => {
       limitedPerHour(context, "finishes", 240);
       return finishRun(context.store, context.userId, context.plan, args, { appUrl: context.appUrl, now: context.now });
@@ -547,6 +673,18 @@ function registerRunTools(tools: ToolHost, context: McpContext) {
     { ...workspaceToolMeta("setup"), inputSchema: SetupInput.shape, annotations: writes },
     wrap("setup", async (args: SetupInput) => {
       limitedPerHour(context, "setup calls", 60);
+      if (args.portable) {
+        if (Object.keys(args).some(k => k !== "portable")) return { status: "separate_setup_required" };
+        return broker(context.store, context.userId, context.appUrl).call(args.portable.action).catch(() => ({ status: "unavailable" }));
+      }
+      if (args.migration) {
+        if (Object.keys(args).some(key => key !== "migration")) return { status: "separate_setup_required" };
+        return previewMigration(args.migration);
+      }
+      if (args.team) {
+        if (args.mcp_servers || args.skills || args.plugins || args.connectors) return { status: "separate_setup_required" };
+        return previewTeam(SetupInput.parse(args).team!);
+      }
       const finishedRuns = runRecord(await listRuns(context.store, context.userId, planLimits(context.plan).agent.runHistory)).runs;
       // finish writes the same document (what was used), so the two never interleave for one account.
       return withAccountLock(context.userId, () =>
@@ -591,15 +729,11 @@ function registerWorkspaceTools(tools: ToolHost, context: McpContext) {
       },
       annotations: readOnly,
     },
-    wrap("list_templates", async (args: { kind?: string; industry?: string; style?: string; q?: string; page?: number }) => {
-      const result = searchLibrary(args);
-      return ok({
-        total: result.total,
-        page: result.page,
-        pages: result.pages,
-        templates: result.entries.map((entry) => ({ slug: entry.slug, title: entry.title, grade: entry.grade, score: entry.score })),
-      });
-    }),
+    wrap("list_templates", async () => ok({
+      retired: true, templates: [], total: 0, page: 1, pages: 0,
+      references: context.appUrl.replace(/\/$/, "") + "/references",
+      next: "Study design references, then start with create_project using kind. No template slugs are available.",
+    })),
   );
 
   tools.registerTool(
@@ -657,15 +791,41 @@ function registerWorkspaceTools(tools: ToolHost, context: McpContext) {
     }),
   );
 
+  const rehearsal = z.strictObject({
+    project_id: z.string().uuid(), revision: TeamPreview.shape.revision,
+    reports: TeamPreview.shape.reports,
+  });
   tools.registerTool(
     "get_project",
     {
       ...workspaceToolMeta("get_project"),
-      inputSchema: { project_id: z.string().uuid() },
+      inputSchema: { project_id: z.string().uuid(), brief_only: z.boolean().optional(), resume: Resume.optional(), rehearsal: rehearsal.optional() },
       annotations: readOnly,
     },
-    wrap("get_project", async (args: { project_id: string }) => {
+    wrap("get_project", async (args: { project_id: string; brief_only?: boolean; resume?: z.output<typeof Resume>; rehearsal?: z.output<typeof rehearsal> }) => {
       const project = await requireProject(context.store, context.userId, args.project_id);
+      if (args.resume) {
+        if (!args.brief_only || args.rehearsal) return ok({ status: "separate_brief_read_required" });
+        return ok(await resumeProject(context.store, project, args.resume));
+      }
+      if (args.rehearsal) {
+        const state = readBrief(project);
+        const { project_id, revision, reports } = args.rehearsal;
+        if (!args.brief_only || project_id !== project.id || !("brief" in state) || state.brief?.revision !== revision ||
+            reports.some(r => r.revision !== revision)) return ok({ status: "current_approved_brief_required" });
+        const simulation = previewTeam({
+          name: "brief", job: "p" + project.id.replaceAll("-", "").slice(0, 31), revision,
+          kind: "goal", author: "builder", reviewer: "reviewer", max_steps: 6, reports,
+        });
+        return ok({ ...state, simulation });
+      }
+      if (args.brief_only) {
+        const state = readBrief(project);
+        if (!("brief" in state) || !state.brief) return ok(state);
+        const { selectedDesign } = await import("../projects/design-selection");
+        const references = await selectedDesign(context.store, project);
+        return ok(references ? { ...state, references } : state);
+      }
       return ok({ project: projectView(project, { appUrl: context.appUrl }) });
     }),
   );
@@ -676,6 +836,7 @@ function registerWorkspaceTools(tools: ToolHost, context: McpContext) {
       ...workspaceToolMeta("update_project"),
       inputSchema: {
         project_id: z.string().uuid(),
+        brief_proposal: Proposal.optional().describe("Only after explicit instruction to propose a brief. No raw chats, secrets or private notes. Use the current project version."),
         set: z.record(z.string(), z.unknown()).optional(),
         restyle: z
           .object({
@@ -692,7 +853,13 @@ function registerWorkspaceTools(tools: ToolHost, context: McpContext) {
       },
       annotations: write,
     },
-    wrap("update_project", async (args: { project_id: string; set?: Record<string, unknown>; restyle?: unknown; kind?: string; summary?: string }) => {
+    wrap("update_project", async (args: { project_id: string; brief_proposal?: z.infer<typeof Proposal>; set?: Record<string, unknown>; restyle?: unknown; kind?: string; summary?: string }) => {
+      if (args.brief_proposal) {
+        if (Object.keys(args).some(k => !["project_id", "brief_proposal"].includes(k))) return ok({ status: "separate_edit_required" });
+        const current = await requireProject(context.store, context.userId, args.project_id);
+        const result = await changeBrief(context.store, current, args.brief_proposal);
+        return ok({ ...result, review_url: context.appUrl + "/studio/" + current.id + "/brief" });
+      }
       const { project_id: id, ...patch } = args;
       const { project, warnings } = await patchProject(context.store, context.userId, id, patch, "agent");
       return ok({ project: projectView(project, { includeDoc: false, appUrl: context.appUrl }), warnings });
@@ -788,7 +955,60 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
     { ...workspaceToolMeta("next_step"), inputSchema: NextStepInput.shape, annotations: { ...local, idempotentHint: false } },
     wrap("next_step", async (args: NextStepInput) => {
       const position = missionPosition(args.mission);
-      const result = nextStep(args);
+      const jobNumber = Number(/^job(\d+)$/.exec(position?.step ?? "")?.[1] ?? 0);
+      // The run a mission of several asks belongs to: its asks are on the ledger under that run.
+      let run: string | undefined;
+      let taken: Ask | undefined;
+      if (/^(?:scope|job\d+|sweep|report|repair)$/.test(position?.step ?? "")) {
+        try {
+          run = (await activeMissions(context.store, context.userId)).find((entry) => entry.token === args.mission)?.run;
+          if (run && jobNumber > 0) taken = asksOfRun(await readAsks(context.store, context.userId), run).find((ask) => ask.n === jobNumber);
+        } catch (error) {
+          console.warn("[tact] mission run not found", error);
+        }
+      }
+      // An ask the user took back is not worked: its step can be passed over.
+      const result = nextStep(args, { dropped: taken?.state === "dropped" });
+      // A job step that passed its proof gate closes that ask on the ledger; one that waits on the user is marked waiting.
+      if (jobNumber > 0) {
+        try {
+          const waiting = result.waiting_on_user?.number === jobNumber ? result.waiting_on_user.what : undefined;
+          const dropped = result.dropped?.number === jobNumber && taken?.state !== "dropped" ? result.dropped.why : undefined;
+          const passed = args.outcome === "done" && result.status !== "retry" && missionPosition(result.mission)?.step !== position?.step;
+          if (run && (waiting || dropped || passed)) {
+            await withAccountLock(context.userId, () =>
+              settleAsks(context.store, context.userId, {
+                run,
+                trusted: true,
+                updates: [{ n: jobNumber, state: waiting ? "waiting" : dropped ? "dropped" : "done", proof: waiting ?? dropped ?? args.evidence?.proof ?? args.note ?? "Passed the job's proof gate" }],
+              }, context.now),
+            );
+          }
+        } catch (error) {
+          console.warn("[tact] ask not settled", error);
+        }
+      }
+      // The saved copy follows the mission, so "/mission" in a later session resumes at this step, not an earlier one.
+      try {
+        // What the user was asked stays with it too, so the stop check does not push an agent that is waiting for the answer.
+        // A failed step's note is the agent's own report. What the user has to do about it is to choose the way on.
+        const asked =
+          result.status !== "needs_user" ? undefined
+          : args.outcome === "blocked" ? args.note ?? result.ask_user
+          : `Decide how to go on: the "${position?.step ?? "current"}" step did not pass`;
+        await withAccountLock(context.userId, () => advanceMission(context.store, context.userId, args.mission, result.mission, result.status === "complete", context.now, asked, args.outcome === "blocked" && !args.note));
+      } catch (error) {
+        console.warn("[tact] saved mission not updated", error);
+      }
+      if (result.status === "needs_user" || (jobNumber > 0 && result.waiting_on_user?.number === jobNumber)) {
+        try {
+          // The mission waits: the user hears it in this reply, and again in each later one until they act or say stop.
+          const follow = await withAccountLock(context.userId, () => followUp(context.store, context.userId, position?.project ?? "global", context.now ?? new Date(), run ? { run } : {}));
+          if (follow.remind) Object.assign(result, { remind: follow.remind });
+        } catch (error) {
+          console.warn("[tact] reminder not made", error);
+        }
+      }
       // Learn from mistakes: a failed or blocked step with a reason becomes a lesson in this account's memory.
       // The same failure a second time is counted on that lesson, which makes it a known trap in every later start.
       // Waiting on the user (a sign-in, an account, a key, a yes, a budget) is the plan working, not a mistake to learn from.
@@ -815,6 +1035,26 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
               ? `This has now happened ${lesson.seen} times. It is in memory as a known trap: change the approach, and call remember with kind lesson once you know the fix.`
               : "This is now in memory. When you find the cause or the fix, call remember with kind lesson so it is not repeated.",
           });
+        }
+      }
+      // A long run forgets what it was asked. So each reply ends with the job that is up now in the user's
+      // words and how many asks of the message are still owed, where it is read last.
+      if (run && result.status !== "complete") {
+        try {
+          const mine = asksOfRun(await readAsks(context.store, context.userId), run);
+          if (mine.length >= 2) {
+            const upNext = missionPosition(result.mission)?.step ?? "";
+            const upJob = Number(/^job(\d+)$/.exec(upNext)?.[1] ?? 0);
+            const ask = mine.find((entry) => entry.n === upJob);
+            const open = mine.filter((entry) => entry.state === "open");
+            Object.assign(result, {
+              ...(ask ? { ask: { n: ask.n, of: Math.max(...mine.map((entry) => entry.n)), said: ask.text, ...(ask.state === "dropped" ? { dropped: "The user took this one back: call next_step with outcome skipped and their words." } : {}) } } : {}),
+              ...(upNext === "sweep" && open.length > 0 ? { not_done_yet: open.slice(0, 24).map((entry) => ({ n: entry.n, said: entry.text })) } : {}),
+              still_open: open.length,
+            });
+          }
+        } catch (error) {
+          console.warn("[tact] asks not added to the step", error);
         }
       }
       const repair = result.verified_repair;
@@ -846,9 +1086,15 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
 
   tools.registerTool(
     "save_checkpoint",
-    { ...workspaceToolMeta("save_checkpoint"), inputSchema: SaveCheckpointInput.shape, annotations: { ...local, readOnlyHint: false } },
-    wrap("save_checkpoint", async (args: SaveCheckpointInput) => {
+    { ...workspaceToolMeta("save_checkpoint"), inputSchema: { ...SaveCheckpointInput.shape, handoff: Handoff.optional() }, annotations: { ...local, readOnlyHint: false } },
+    wrap("save_checkpoint", async (args: SaveCheckpointInput & { handoff?: z.output<typeof Handoff> }) => {
       limitedPerHour(context, "checkpoints", 120);
+      if (args.handoff) {
+        const id = z.string().uuid().safeParse(args.project);
+        if (!id.success) return { saved: false, status: "studio_project_id_required" };
+        const project = await requireProject(context.store, context.userId, id.data);
+        return saveHandoff(context.store, project, args, args.handoff);
+      }
       return saveCheckpoint(context.store, context.userId, args);
     }),
   );
@@ -865,6 +1111,47 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
     wrap("context_budget", async (args: ContextBudgetInput) => contextBudget(args)),
   );
 
+  tools.registerTool(
+    "waiting_on_user",
+    { ...workspaceToolMeta("waiting_on_user"), inputSchema: WaitingOnUserInput.shape, annotations: { ...local, readOnlyHint: false } },
+    wrap("waiting_on_user", async (args: WaitingOnUserInput) => {
+      limitedPerHour(context, "asks", 240);
+      return withAccountLock(context.userId, () => waitingOnUserTool(context.store, context.userId, args, { now: context.now ?? new Date() }));
+    }),
+  );
+
+  tools.registerTool(
+    "open_asks",
+    { ...workspaceToolMeta("open_asks"), inputSchema: AsksToolShape, annotations: { ...local, readOnlyHint: false, idempotentHint: true } },
+    wrap("open_asks", async (args: AsksToolInput) => {
+      limitedPerHour(context, "asks", 240);
+      return withAccountLock(context.userId, () => asksTool(context.store, context.userId, args, context.now ?? new Date()));
+    }),
+  );
+
+  tools.registerTool(
+    "tact_guide",
+    { ...workspaceToolMeta("tact_guide"), inputSchema: GuideShape, annotations: local },
+    wrap("tact_guide", async (args: GuideInput) => tactGuide(args, ALL_TOOL_NAMES)),
+  );
+
+  // Called by a client's hooks, never by the agent. The reply is the bare JSON a hook reads, so it is not wrapped,
+  // and whatever goes wrong the answer is {}: a hook that cannot reach Tact must never keep a session from stopping.
+  tools.registerTool(
+    "session_check",
+    { ...workspaceToolMeta("session_check"), inputSchema: SessionCheckShape, annotations: { ...local, readOnlyHint: false } },
+    async (args: SessionCheckInput) => {
+      let answer: unknown = {};
+      try {
+        limitedPerHour(context, "session-checks", 1800);
+        answer = await sessionCheck(context.store, context.userId, args, context.now ?? new Date());
+      } catch (error) {
+        if (!(error instanceof RateLimitError)) console.warn("[tact] session_check failed open", error);
+      }
+      return { content: [{ type: "text" as const, text: JSON.stringify(answer) }] };
+    },
+  );
+
   const writes = { ...local, readOnlyHint: false, idempotentHint: false };
 
   tools.registerTool(
@@ -873,7 +1160,15 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
     wrap("remember", async (args: RememberInput) => {
       limitedPerHour(context, "memories", 120);
       // An agent often saves several memories in one turn: queued per account, none of them overwrites another.
-      return withAccountLock(context.userId, () => remember(context.store, context.userId, context.plan, args, { appUrl: context.appUrl, now: context.now }));
+      return withAccountLock(context.userId, async () => {
+        if (args.source_run) {
+          const runs = await listRuns(context.store, context.userId, planLimits(context.plan).agent.runHistory);
+          if (!runs.some(r => r.id === args.source_run && r.scope === RememberInput.parse(args).scope && !r.superseded_by)) {
+            return { saved: false, next: "Source unavailable in this project. Check the reference." };
+          }
+        }
+        return remember(context.store, context.userId, context.plan, args, { appUrl: context.appUrl, now: context.now });
+      });
     }),
   );
 
@@ -889,7 +1184,7 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
   tools.registerTool(
     "recall",
     { ...workspaceToolMeta("recall"), inputSchema: RecallInput.shape, annotations: local },
-    wrap("recall", async (args: RecallInput) => recall(context.store, context.userId, args)),
+    wrap("recall", async (args: RecallInput) => recall(context.store, context.userId, args, context.now)),
   );
 
   tools.registerTool(
@@ -938,13 +1233,23 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
     {
       ...workspaceToolMeta("find_skills"),
       inputSchema: {
+        references: CreativeLookup.optional(),
         query: z.string().trim().max(200).default("").describe("What you are about to do, e.g. 'pricing page copy' or 'fix low contrast'"),
         category: z.string().max(40).optional().describe("Limit to one category ('yours' for the user's saved skills); leave out to search all"),
         limit: z.number().int().min(1).max(25).default(8),
       },
       annotations: local,
     },
-    wrap("find_skills", async (args: { query?: string; category?: string; limit?: number }) => {
+    wrap("find_skills", async (args: { query?: string; category?: string; limit?: number; references?: z.input<typeof CreativeLookup> }) => {
+      if (args.references) {
+        if (args.query || args.category) return { status: "separate_lookup_required", references: [] };
+        return creativeReferences(args.references, args.limit);
+      }
+      // Older hosts cache the original three find_skills fields. Accept an exact lane only.
+      if (args.category === "references") {
+        const lookup = CreativeLookup.safeParse({ lane: args.query });
+        return lookup.success ? creativeReferences(lookup.data, args.limit) : { status: "no_match", references: [] };
+      }
       const [stats, accountStats, userSkills] = await Promise.all([
         readSkillStats(context.store),
         readAccountSkillStats(context.store, context.userId),

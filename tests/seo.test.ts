@@ -17,7 +17,6 @@ import {
   PAGE_SEO,
   pricingSchema,
   ROBOTS_DISALLOW,
-  SITE_TITLE,
   SITEMAP_PAGE_KEYS,
   softwareApplicationSchema,
   websiteSchema,
@@ -113,7 +112,9 @@ describe("search metadata", () => {
       expect.objectContaining({ url: "/design-directions.png", width: 1536, height: 864 }),
     ]);
     const home = metadataFor(PAGE_SEO.home);
-    expect(home.openGraph?.title).toBe(SITE_TITLE);
+    // The home page leads with its promise, on the page and in search and link previews.
+    expect(home.openGraph?.title).toBe(PAGE_SEO.home.title);
+    expect(PAGE_SEO.home.title).toMatch(/your AI stops making the same mistake twice/i);
     expect(String(home.openGraph?.title)).not.toContain("Tact — design judgement for AI agents · Tact");
   });
 
@@ -258,7 +259,7 @@ describe("crawl surface", () => {
     expect(urls).toContain("https://tact.test/compare");
     for (const page of [...ANSWERS, ...COMPARISONS]) expect(urls).toContain(`https://tact.test${guidePath(page)}`);
 
-    // Match the path, not the whole URL: /templates/dashboard--… is public.
+    // Match the path of private pages.
     const paths = urls.map((url) => new URL(url).pathname);
     expect(paths.some((path) => path.startsWith("/dashboard"))).toBe(false);
     expect(paths.some((path) => path.startsWith("/login"))).toBe(false);
@@ -304,8 +305,8 @@ describe("crawl surface", () => {
     expect(new Set(NAMED_CRAWLERS).size).toBe(NAMED_CRAWLERS.length);
   });
 
-  it("keeps the template library, answers and llms files crawlable", () => {
-    const open = ["/templates", "/templates/dashboard--coffee--signature", "/answers", "/compare", "/llms.txt", "/llms-full.txt", "/mcp"];
+  it("lets crawlers follow retired links and read references, answers and llms files", () => {
+    const open = ["/references", "/templates", "/templates/dashboard--coffee--signature", "/answers", "/compare", "/llms.txt", "/llms-full.txt", "/mcp"];
     for (const path of open) {
       // Robots rules are prefix matches: "/dashboard" must not catch "/templates/dashboard--…".
       expect(ROBOTS_DISALLOW.some((rule) => path.startsWith(rule)), path).toBe(false);
@@ -356,5 +357,26 @@ describe("product structured data", () => {
         { "@type": "Question", name: "Do cache hits count?", acceptedAnswer: { "@type": "Answer", text: "No." } },
       ],
     });
+  });
+});
+
+describe("organic share cards", () => {
+  it.each([
+    ["/", "home"],
+    ["/docs", "home"],
+    ["/prompts", "prompts"],
+    ["/blog/resume-ai-coding-task-after-compaction", "article"],
+  ])("uses a single versioned, full-size PNG for %s", async (path, name) => {
+    const { readFileSync } = await import("node:fs");
+    const meta = metadataFor(PAGE_SEO.home, { path });
+    const url = `/share-${name}-v2.png`;
+    const alt = expect.stringMatching(/.{30,}/);
+    expect(meta.alternates?.canonical).toBe(path);
+    expect(meta.openGraph?.images).toEqual([{ url, width: 1200, height: 630, alt }]);
+    expect(meta.twitter).toMatchObject({ card: "summary_large_image", images: [{ url, alt }] });
+    const bytes = readFileSync("public" + url);
+    expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1200, 630]);
+    expect(bytes.length).toBeLessThan(1_000_000);
   });
 });

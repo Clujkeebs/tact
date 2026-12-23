@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { Choice } from "./install-choice";
+import { installClients, installDashboard, type InstallClient } from "@/lib/install-client";
+import { Fragment, useContext, useId, useRef, useState, type ReactNode } from "react";
 import { ACTIVATION_KEY_ENV, ACTIVATION_KEY_PLACEHOLDER, LEAN_TOOLS } from "@/lib/activation";
 import { CopyButton } from "./copy-button";
 
@@ -19,22 +21,34 @@ export interface InstallSnippets {
   claudeCodePlugin: string;
   claudeCode: string;
   mcpJson: string;
+  codexCli: string;
   codexToml: string;
   freebuffJson: string;
   freebuffRules: string;
   curl: string;
 }
 
-const TABS = ["Claude app", "Claude Code", "Grok Build", "Freebuff", "Codex and others", "curl"] as const;
-type Tab = (typeof TABS)[number];
+const TABS = Object.keys(installClients) as InstallClient[];
+
+/** Cursor users look for "Cursor", so its tab carries both names. */
+const TAB_NAME: Record<InstallClient, string> = { ...installClients, grok: `Cursor (${installClients.grok})` };
 
 interface Block {
-  /** What the snippet is and whether it needs a key, in a few words. */
-  label: string;
+  /** What this way of connecting is, in a few words. */
+  title: string;
+  /** Whether it signs in or sends an API key. */
+  access: "No key needed" | "Uses your API key" | "Optional";
   code: string;
+  /** Where a config file goes or where a long command runs. Shown above a multi-line snippet. */
+  file?: string;
   /** Slash commands run one at a time, so each line gets its own copy button. */
   perLine?: boolean;
-  note: ReactNode;
+  /** Who this is for or what the snippet is, when the title alone does not say. */
+  lead?: ReactNode;
+  /** What to do with the snippet, in order. One step is set as a sentence. */
+  steps?: ReactNode[];
+  /** Worth knowing, but not a step. */
+  notes?: ReactNode[];
   /** A one-click way to do what the snippet does, shown above it. */
   action?: { href: string; label: string };
 }
@@ -44,25 +58,57 @@ function Mono({ children, className = "" }: { children: ReactNode; className?: s
 }
 
 const CODE = "font-mono text-[12px] leading-relaxed text-ink/85";
+const PROSE = "max-w-prose text-[13px] leading-relaxed text-muted";
 
 /**
- * How to connect each client, keyless first. Claude Code and Claude sign in
- * through the server's OAuth flow and need no key; Grok Build, Codex and a raw
- * request send an API key. The snippets are built once in `lib/activation`, so
- * this component holds the instructions around them and no second copy of a URL.
+ * Code that may carry the key the user just created. Until they choose to show
+ * it the key is blurred on screen. The text stays in the page, so the copy
+ * button and a manual selection both still give the real key.
+ */
+function Code({ text, secret, shown }: { text: string; secret?: string | null; shown: boolean }) {
+  if (!secret || shown || !text.includes(secret)) return <>{text}</>;
+  return (
+    <>
+      {text.split(secret).map((part, index) => (
+        <Fragment key={index}>
+          {index > 0 ? <span className="blur-[5px]">{secret}</span> : null}
+          {part}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+/**
+ * Show sign-in first where supported. The snippets are built once in
+ * lib/activation so this component does not copy endpoint URLs.
  */
 export function InstallTabs({
   snippets,
   onNeedKey,
+  initialClient,
+  secret = null,
+  secretShown = true,
 }: {
+  initialClient?: InstallClient;
   snippets: InstallSnippets;
   /**
    * On the dashboard the key is on the same page: the "your API key" link
    * becomes a button that reveals it. Elsewhere it links to the dashboard.
    */
   onNeedKey?: () => void;
+  /** The key inside the snippets, when the dashboard wants it covered on screen. */
+  secret?: string | null;
+  /** False keeps that key blurred. Copying is not affected. */
+  secretShown?: boolean;
 }) {
-  const [tab, setTab] = useState<Tab>("Claude app");
+  const choice = useContext(Choice);
+  const [tab, select] = useState<InstallClient>(initialClient ?? "claude");
+  function setTab(value: InstallClient) {
+    select(value);
+    choice?.select(value);
+  }
+  const dashboard = installDashboard(tab);
   const baseId = useId();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -71,7 +117,7 @@ export function InstallTabs({
       your API key
     </button>
   ) : (
-    <Link href="/dashboard" className="link-underline text-ink">
+    <Link href={dashboard} className="link-underline text-ink">
       your API key
     </Link>
   );
@@ -84,136 +130,197 @@ export function InstallTabs({
     </>
   );
 
-  const blocksByTab: Record<Tab, Block[]> = {
-    "Claude app": [
+  const blocksByTab: Record<InstallClient, Block[]> = {
+    claude: [
       {
-        label: "One click. No key.",
+        title: "Add Tact as a connector",
+        access: "No key needed",
         code: snippets.mcpUrl,
         action: { href: snippets.claudeConnectorUrl, label: "Add to Claude" },
-        note: "For claude.ai, the Claude desktop app and the Claude phone app: a connector added once shows up in all three. Add to Claude opens Claude's connector window with the name and URL filled in. Check the URL is this one, click Add, then Connect, sign in to Tact and click Allow access. In a chat, turn Tact on from the tools menu. To do it by hand: Customize, Connectors, Add custom connector, name it Tact and paste the URL. Claude's Free plan allows one custom connector: if Add is greyed out or refused, remove the one you have, or use the Claude Code tab, which has no such limit.",
+        lead: "For claude.ai, the Claude desktop app and the Claude phone app. A connector added once shows up in all three.",
+        steps: [
+          "Choose Add to Claude. Claude's connector window opens with the name and URL filled in.",
+          "Check the URL is the one shown here, then click Add.",
+          "Click Connect, sign in to Tact and click Allow access.",
+          "In a chat, turn Tact on from the tools menu.",
+        ],
+        notes: [
+          "To do it by hand: Customize, Connectors, Add custom connector, name it Tact and paste the URL.",
+          "Claude's Free plan allows one custom connector: if Add is greyed out or refused, remove the one you have, or use the Claude Code tab, which has no such limit.",
+          "Ask Claude to use Tact start and finish for everyday questions, science, marketing and code. The client decides whether to call tools.",
+        ],
       },
     ],
-    "Claude Code": [
+    "claude-code": [
       {
-        label: "Terminal, one line. Recommended. No key.",
+        title: "Install the plugin from a terminal (recommended)",
+        access: "No key needed",
         code: snippets.claudeCodeTerminal,
-        note: (
+        steps: [
+          "Paste it into your terminal, not inside Claude.",
           <>
-            Paste it into your terminal, not inside Claude. Then start <Mono>claude</Mono>, run <Mono>/mcp</Mono>,
-            choose tact and sign in. Restart any Claude Code session that was already open.
-          </>
-        ),
+            Start <Mono>claude</Mono>, run <Mono>/mcp</Mono>, choose tact and sign in.
+          </>,
+          "Restart any Claude Code session that was already open.",
+        ],
+        notes: [
+          <>
+            The plugin adds hooks that remind your agent to call start, bring back open asks after a compaction, and
+            can keep a turn going while asks are open. To turn them off, disable the plugin under{" "}
+            <Mono>/plugin</Mono>. It also adds the <Mono>/tact:setup</Mono>, <Mono>/tact:run</Mono> and{" "}
+            <Mono>/tact:mission</Mono> skills.
+          </>,
+        ],
       },
       {
-        label: "Inside Claude Code. No key.",
+        title: "Install the same plugin inside Claude Code",
+        access: "No key needed",
         code: snippets.claudeCodePlugin,
         perLine: true,
-        note: (
+        steps: [
+          "Type the two lines inside Claude Code, in a terminal or the desktop app, one at a time.",
           <>
-            The same plugin, typed inside Claude Code in a terminal or the desktop app, one line at a time. Then run{" "}
-            <Mono>/mcp</Mono>, choose tact and sign in. The plugin also
-            installs two hooks that remind the agent to call start on every task and after a compaction, and the{" "}
-            <Mono>/tact:setup</Mono> and <Mono>/tact:run</Mono> skills.
-          </>
-        ),
+            Run <Mono>/mcp</Mono>, choose tact and sign in.
+          </>,
+        ],
       },
       {
-        label: "Without the plugin. No key.",
+        title: "Add the server without the plugin",
+        access: "No key needed",
         code: snippets.claudeCode,
-        note: (
+        steps: [
+          "Run it in a terminal.",
           <>
-            Run it in a terminal, then <Mono>/mcp</Mono> inside Claude Code to sign in. To send an API key instead of
-            signing in, add <Mono>{`--header "Authorization: Bearer ${ACTIVATION_KEY_ENV}"`}</Mono>.
-          </>
-        ),
+            Run <Mono>/mcp</Mono> inside Claude Code and sign in.
+          </>,
+        ],
+        notes: [
+          <>
+            To send an API key instead of signing in, add{" "}
+            <Mono>{`--header "Authorization: Bearer ${ACTIVATION_KEY_ENV}"`}</Mono>.
+          </>,
+        ],
       },
     ],
-    "Grok Build": [
+    codex: [
       {
-        label: "Config file, with your API key",
+        title: "Sign in with the Codex CLI",
+        access: "No key needed",
+        code: snippets.codexCli,
+        steps: [
+          <>
+            Run it in a terminal. If sign-in does not start, run <Mono>codex mcp login tact</Mono>.
+          </>,
+          "Open the link from Codex, sign in to Tact and choose Allow access.",
+          <>
+            Run <Mono>codex mcp list</Mono> and check that tact shows OAuth.
+          </>,
+          "Start a new Codex session and ask it to call Tact start on your first task.",
+        ],
+      },
+      {
+        title: "Use an API key instead",
+        access: "Uses your API key",
+        code: snippets.codexToml,
+        file: "~/.codex/config.toml",
+        steps: [
+          <>
+            Add or replace the <Mono>[mcp_servers.tact]</Mono> section in <Mono>~/.codex/config.toml</Mono>.
+          </>,
+          <>
+            Set <Mono>{keyVariable}</Mono> to {keyLink} in the environment that launches Codex.
+          </>,
+          "Restart Codex.",
+        ],
+        notes: ["Keep the key out of the file."],
+      },
+    ],
+    grok: [
+      {
+        title: "Add a config file",
+        access: "Uses your API key",
         code: snippets.mcpJson,
-        note: (
+        file: ".cursor/mcp.json",
+        lead: "The same file works whether your app says Cursor or Grok Build.",
+        steps: [
           <>
             Save it as <Mono>.cursor/mcp.json</Mono> in the project, or <Mono>~/.cursor/mcp.json</Mono> for every
-            project. Grok Build was Cursor until 30 November 2026 and still reads that path. {keyInFile}
-          </>
-        ),
+            project.
+          </>,
+        ],
+        notes: [keyInFile],
       },
     ],
-    Freebuff: [
+    freebuff: [
       {
-        label: "Config file, with your API key",
+        title: "Add a config file",
+        access: "Uses your API key",
         code: snippets.freebuffJson,
-        note: (
+        file: "~/.agents/mcp.json",
+        steps: [
           <>
             Save it as <Mono>~/.agents/mcp.json</Mono> for every project, or <Mono>.agents/mcp.json</Mono> in one
-            project, then restart <Mono>freebuff</Mono> from inside the project folder.{" "}
-            {snippets.includesKey ? (
-              "The key you just created is already in it, so keep the file private."
-            ) : (
-              <>
-                Export <Mono>{keyVariable}</Mono> with {keyLink} in the shell that starts Freebuff; it fills in the
-                header.
-              </>
-            )}
-          </>
-        ),
+            project.
+          </>,
+          ...(snippets.includesKey
+            ? []
+            : [
+                <>
+                  Export <Mono>{keyVariable}</Mono> with {keyLink} in the shell that starts Freebuff. It fills in the
+                  header.
+                </>,
+              ]),
+          <>
+            Restart <Mono>freebuff</Mono> from inside the project folder.
+          </>,
+        ],
+        notes: snippets.includesKey
+          ? ["The key you just created is already in it, so keep the file private."]
+          : undefined,
       },
       {
-        label: "One line for AGENTS.md",
+        title: "Add one line to AGENTS.md",
+        access: "Optional",
         code: snippets.freebuffRules,
-        note: (
+        lead: (
           <>
-            Freebuff reads <Mono>AGENTS.md</Mono> and <Mono>CLAUDE.md</Mono> in the project. With this line it calls
-            start on every task without being asked. The tools show up as <Mono>tact__start</Mono>,{" "}
-            <Mono>tact__finish</Mono> and so on.
+            Freebuff reads <Mono>AGENTS.md</Mono> and <Mono>CLAUDE.md</Mono> in the project. This line asks it to call
+            start on every task without being asked.
           </>
         ),
+        notes: [
+          <>
+            The tools show up as <Mono>tact__start</Mono>, <Mono>tact__finish</Mono> and so on.
+          </>,
+        ],
       },
     ],
-    "Codex and others": [
+    other: [
       {
-        label: "Codex config, with your API key",
-        code: snippets.codexToml,
-        note: snippets.includesKey ? (
-          <>
-            Add it to <Mono>~/.codex/config.toml</Mono>. The key you just created is already in the header.
-          </>
-        ) : (
-          <>
-            Add it to <Mono>~/.codex/config.toml</Mono>, then export <Mono>{keyVariable}</Mono> with {keyLink} in the
-            shell that starts Codex.
-          </>
-        ),
-      },
-      {
-        label: "Any other MCP client",
+        title: "Any other MCP client",
+        access: "Uses your API key",
         code: snippets.mcpJson,
-        note: (
-          <>
-            Most clients take this shape: the server URL and an Authorization header. The server speaks streamable
-            HTTP, so there is nothing to install. {keyInFile}
-          </>
-        ),
+        file: "MCP config",
+        lead: "Most clients take this shape: the server URL and an Authorization header. The server speaks streamable HTTP, so there is nothing to install.",
+        notes: [keyInFile],
       },
     ],
     curl: [
       {
-        label: "One start call, with your API key",
+        title: "Send one start call",
+        access: "Uses your API key",
         code: snippets.curl,
-        note: (
-          <>
-            No MCP client: one JSON-RPC request to the same endpoint. The reply is the brief and the plan your agent
-            would get, and it counts as one call.{" "}
-            {snippets.includesKey ? (
-              "The key you just created is already in the command."
-            ) : (
-              <>
-                Export <Mono>{keyVariable}</Mono> with {keyLink} first.
-              </>
-            )}
-          </>
-        ),
+        file: "Terminal",
+        lead: "No MCP client: one JSON-RPC request to the same endpoint. The reply is the brief and the plan your agent would get, and it counts as one call.",
+        notes: [
+          snippets.includesKey ? (
+            "The key you just created is already in the command."
+          ) : (
+            <>
+              Export <Mono>{keyVariable}</Mono> with {keyLink} first.
+            </>
+          ),
+        ],
       },
     ],
   };
@@ -242,8 +349,9 @@ export function InstallTabs({
 
   return (
     <div className="min-w-0 overflow-hidden rounded-panel border border-line/40 bg-surface/60">
+      {/* Three to a row on a phone, so every client is in view without scrolling sideways. */}
       <div
-        className="flex flex-wrap gap-1 border-b border-line/40 px-2 py-1.5"
+        className="grid grid-cols-3 gap-1 border-b border-line/40 p-1.5 sm:flex sm:flex-wrap"
         role="tablist"
         aria-label="Client"
         onKeyDown={onKeyDown}
@@ -263,11 +371,13 @@ export function InstallTabs({
               aria-controls={panelId}
               tabIndex={selected ? 0 : -1}
               onClick={() => setTab(item)}
-              className={`min-h-10 rounded-control px-3 text-[13px] transition ${
-                selected ? "bg-elevated text-ink" : "text-muted hover:text-ink"
+              className={`min-h-10 rounded-control border px-2 text-[13px] leading-tight transition sm:px-3 ${
+                selected
+                  ? "border-line/70 bg-elevated text-ink"
+                  : "border-transparent text-muted hover:bg-elevated/50 hover:text-ink"
               }`}
             >
-              {item}
+              {TAB_NAME[item]}
             </button>
           );
         })}
@@ -277,44 +387,85 @@ export function InstallTabs({
         {blocks.map((block, blockIndex) => {
           // A command on one line gets its copy button beside it, like the plugin lines.
           const lines = block.perLine || !block.code.includes("\n");
+          const steps = block.steps ?? [];
           return (
-          <div key={block.label} className={blockIndex > 0 ? "border-t border-line/40" : undefined}>
-            {block.action ? (
+            <div key={block.title} className={blockIndex > 0 ? "border-t border-line/40" : undefined}>
               <div className="px-4 pt-4">
-                <a href={block.action.href} target="_blank" rel="noopener noreferrer" className="btn-primary w-full sm:w-auto">
-                  {block.action.label}
-                </a>
-              </div>
-            ) : null}
-            <div className="flex min-h-[52px] items-center justify-between gap-3 py-1.5 pl-4 pr-1.5">
-              <p className="min-w-0 text-[13px] font-medium leading-snug text-muted">{block.label}</p>
-              {lines ? null : <CopyButton value={block.code} />}
-            </div>
-            {lines ? (
-              <ol className="border-y border-line/30 bg-background/60">
-                {block.code.split("\n").map((line, lineIndex) => (
-                  <li
-                    key={line}
-                    className={`flex items-center gap-3 py-1.5 pl-4 pr-1.5 ${lineIndex > 0 ? "border-t border-line/20" : ""}`}
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <p className="text-sm font-medium text-ink">{block.title}</p>
+                  <p className="meta">{block.access}</p>
+                </div>
+                {block.lead ? <p className={`mt-1.5 ${PROSE}`}>{block.lead}</p> : null}
+                {block.action ? (
+                  <a
+                    href={block.action.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-primary mt-3 w-full sm:w-auto"
                   >
-                    {/* One short command a line: wrap it so a phone shows the whole command. */}
-                    <pre className={`min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere] ${CODE}`}>
-                      <code>{line}</code>
-                    </pre>
-                    <CopyButton value={line} />
-                  </li>
+                    {block.action.label}
+                  </a>
+                ) : null}
+              </div>
+
+              {lines ? (
+                <ol className="mt-3 border-y border-line/30 bg-background/60">
+                  {block.code.split("\n").map((line, lineIndex) => (
+                    <li
+                      key={line}
+                      className={`flex items-center gap-3 py-1.5 pl-4 pr-1.5 ${lineIndex > 0 ? "border-t border-line/20" : ""}`}
+                    >
+                      {/* One short command a line: wrap it so a phone shows the whole command. */}
+                      <pre className={`min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere] ${CODE}`}>
+                        <code>
+                          <Code text={line} secret={secret} shown={secretShown} />
+                        </code>
+                      </pre>
+                      <CopyButton value={line} />
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <div className="mt-3 border-y border-line/30 bg-background/60">
+                  <div className="flex items-center justify-between gap-3 border-b border-line/20 py-1.5 pl-4 pr-1.5">
+                    <p className="min-w-0 font-mono text-[11.5px] text-muted [overflow-wrap:anywhere]">{block.file}</p>
+                    <CopyButton value={block.code} />
+                  </div>
+                  {/* A config file keeps its shape and scrolls. */}
+                  <pre tabIndex={0} className={`overflow-x-auto p-4 ${CODE}`}>
+                    <code>
+                      <Code text={block.code} secret={secret} shown={secretShown} />
+                    </code>
+                  </pre>
+                </div>
+              )}
+
+              <div className="space-y-2.5 px-4 pb-4 pt-3">
+                {steps.length > 1 ? (
+                  <ol className={`list-decimal space-y-1 pl-5 marker:text-muted ${PROSE}`}>
+                    {steps.map((step, stepIndex) => (
+                      <li key={stepIndex} className="pl-1">
+                        {step}
+                      </li>
+                    ))}
+                  </ol>
+                ) : steps.length === 1 ? (
+                  <p className={PROSE}>{steps[0]}</p>
+                ) : null}
+                {block.notes?.map((note, noteIndex) => (
+                  <p key={noteIndex} className="max-w-prose text-xs leading-relaxed text-muted">
+                    {note}
+                  </p>
                 ))}
-              </ol>
-            ) : (
-              // A config file keeps its shape and scrolls.
-              <pre tabIndex={0} className={`overflow-x-auto border-y border-line/30 bg-background/60 p-4 ${CODE}`}>
-                <code>{block.code}</code>
-              </pre>
-            )}
-            <p className="px-4 py-3 text-xs leading-relaxed text-muted">{block.note}</p>
-          </div>
+              </div>
+            </div>
           );
         })}
+        {!onNeedKey && (
+          <div className="border-t border-line/40 p-4">
+            <Link href={dashboard} className="btn-ghost w-full sm:w-auto">Continue setup in Tact</Link>
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line/40 bg-background/30 px-4 py-3">

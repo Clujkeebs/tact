@@ -6,7 +6,7 @@ import { COMPARISONS } from "@/content/comparisons";
 import { guidePath } from "@/content/guides";
 import { SEO_PAGES, seoPath } from "@/content/seo-pages";
 import { absoluteUrl, PAGE_SEO, SITE_UPDATED, SITEMAP_PAGE_KEYS } from "@/lib/seo";
-import { allLibraryEntries } from "@/lib/templates/library";
+import { sites } from "@/lib/design-references";
 
 const UPDATED = new Date(`${SITE_UPDATED}T00:00:00Z`);
 
@@ -43,9 +43,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.8,
   }));
 
-  const templates = allLibraryEntries().map((entry) => ({
-    url: absoluteUrl(`/templates/${entry.slug}`),
-    lastModified: UPDATED,
+  const references = sites.map((entry) => ({
+    url: absoluteUrl(`/references/${entry.slug}`),
+    lastModified: new Date(entry.checked),
     changeFrequency: "monthly" as const,
     priority: 0.6,
   }));
@@ -64,5 +64,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.7,
   }));
 
-  return [...pages, ...tools, ...guides, ...templates, ...posts];
+  return [...pages, ...tools, ...guides, ...references, ...posts];
 }

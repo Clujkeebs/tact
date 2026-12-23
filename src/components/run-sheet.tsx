@@ -25,8 +25,8 @@ export function RunSheet({ runs, id }: { runs: StartOutput[]; id?: string }) {
   const [active, setActive] = useState(0);
   const baseId = useId();
   const tabs = useRef<Array<HTMLButtonElement | null>>([]);
-  const current = runs[active];
-  const opening = runs[0].request;
+  const current = runs[active] ?? runs[0];
+  const opening = runs[0]?.request ?? "";
   const typed = TYPE_START + opening.length * TYPE_STEP + TYPE_REST;
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -46,6 +46,9 @@ export function RunSheet({ runs, id }: { runs: StartOutput[]; id?: string }) {
     setActive(next);
     tabs.current[next]?.focus();
   }
+
+  // The file behind the sheet is regenerated with the agent code: with no run to print, print nothing.
+  if (!current) return null;
 
   return (
     <div className="sheet-stack">
@@ -111,9 +114,16 @@ export function RunSheet({ runs, id }: { runs: StartOutput[]; id?: string }) {
               })}
             </div>
           </div>
-          <p className="sheet-read">
-            Tact reads it as <code className="sheet-code">{current.understood.kind}</code>, <code className="sheet-code">{current.understood.size}</code>
-          </p>
+          {current.understood?.kind ? (
+            <p className="sheet-read">
+              Tact reads it as <code className="sheet-code">{current.understood.kind}</code>
+              {current.understood.size ? (
+                <>
+                  , <code className="sheet-code">{current.understood.size}</code>
+                </>
+              ) : null}
+            </p>
+          ) : null}
         </header>
 
         <div className="grid">

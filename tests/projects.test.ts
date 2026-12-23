@@ -71,7 +71,12 @@ describe("patches", () => {
 
 describe("shared editing", () => {
   it("lands a person's and an agent's simultaneous edits to different fields", async () => {
-    const project = await createProject(store, user.id, { template: "saas-landing--coffee--signature", by: "user" });
+    // Seed a pre-retirement record directly, as if loaded from an older version.
+    const template = "saas-landing--coffee--signature";
+    const project = (await store.createProject({
+      userId: user.id, name: "Existing project", doc: doc(), template,
+      sourceUrl: null, by: "user", summary: "Legacy project",
+    }, PROJECT_LIMIT))!;
     await Promise.all([
       patchProject(store, user.id, project.id, { set: { "content.headline": "From the person" } }, "user"),
       patchProject(store, user.id, project.id, { set: { "content.cta": "From the agent" }, summary: "Agent changed the CTA" }, "agent"),
@@ -81,11 +86,13 @@ describe("shared editing", () => {
     expect(finalDoc.content.headline).toBe("From the person");
     expect(finalDoc.content.cta).toBe("From the agent");
     expect(final.version).toBe(3);
+    expect(final.template).toBe(template);
     expect(final.activity.map((a) => a.by).sort()).toEqual(["agent", "user", "user"]);
   });
 
   it("enforces the project limit and refuses unpublished templates", async () => {
     await expect(createProject(store, user.id, { template: "nope--x--y", by: "user" })).rejects.toMatchObject({ code: "not_found" });
+    await expect(createProject(store, user.id, { template: "saas-landing--coffee--signature", by: "user" })).rejects.toMatchObject({ code: "not_found" });
     for (let i = 0; i < PROJECT_LIMIT; i += 1) await createProject(store, user.id, { kind: "waitlist", by: "user" });
     await expect(createProject(store, user.id, { kind: "waitlist", by: "user" })).rejects.toMatchObject({ code: "project_limit_reached" });
   });
@@ -136,7 +143,7 @@ describe("remix", () => {
 });
 
 describe("MCP workspace tools", () => {
-  it("lets an agent find a template, create, edit, read and export a project", async () => {
+  it("retires MCP template browsing while preserving project creation, editing, reading and export", async () => {
     const server = createTactMcpServer({ store, userId: user.id, apiKeyId: null, plan: "free", appUrl: "https://tact.dev" });
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     await server.connect(serverTransport);
@@ -148,8 +155,8 @@ describe("MCP workspace tools", () => {
     };
     try {
       const found = await call("list_templates", { kind: "waitlist", industry: "fashion" });
-      expect(found.templates.length).toBe(8);
-      const created = await call("create_project", { template: found.templates[0].slug });
+      expect(found).toMatchObject({ retired: true, templates: [], total: 0 });
+      const created = await call("create_project", { kind: "waitlist" });
       expect(created.project.studio_url).toBe(`https://tact.dev/studio/${created.project.id}`);
       const updated = await call("update_project", { project_id: created.project.id, set: { "content.headline": "Knitwear that lasts a decade" }, summary: "Sharper headline" });
       expect(updated.project.version).toBe(2);
@@ -175,7 +182,7 @@ describe("project routes", () => {
     new Request(url, { ...init, headers: { "content-type": "application/json", "sec-fetch-site": "same-origin", ...(init.headers ?? {}) } });
 
   it("creates, patches and polls a project for the signed-in user", async () => {
-    const created = await createRoute(req("https://tact.test/api/projects", { method: "POST", body: JSON.stringify({ template: "pricing--legal--minimal" }) }));
+    const created = await createRoute(req("https://tact.test/api/projects", { method: "POST", body: JSON.stringify({ kind: "pricing" }) }));
     expect(created.status).toBe(201);
     const { project } = await created.json();
     const ctx = { params: Promise.resolve({ id: project.id }) };

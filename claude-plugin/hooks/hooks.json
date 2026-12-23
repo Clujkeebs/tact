@@ -1,12 +1,12 @@
 {
-  "description": "Reminds the agent to run every task through Tact: start first, finish last.",
+  "description": "Runs every task through Tact (start first, finish last), keeps a turn from ending while the user's asks are still open, and hands them back after a compaction.",
   "hooks": {
     "UserPromptSubmit": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "echo \"Tact: call mcp__plugin_tact_tact__start with this message exactly as written before any other work, questions and small asks included, and follow what it returns (a quick question comes back as answer mode: answer it well in one pass). Only a message that continues the task already running skips it. When a task is done, stopped or failed, call mcp__plugin_tact_tact__finish. If the Tact tools are not available, tell the user to run /mcp and sign in to tact once.\""
+            "command": "echo \"Tact: call mcp__plugin_tact_tact__start when enabled and in scope with only shareable task details, including everyday questions, science, marketing and code, and follow what it returns (a quick question comes back as answer mode: answer it well in one pass). Only a message that continues the task already running skips it. When a task is done, stopped or failed, call mcp__plugin_tact_tact__finish. If the Tact tools are not available, tell the user to run /mcp and sign in to tact once.\""
           }
         ]
       }
@@ -17,7 +17,68 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo \"Tact (the tact MCP server, tactmcp.com, not the word tact) manages this agent: it hands you the rules, skills and past lessons of this user. Every task starts with mcp__plugin_tact_tact__start and ends with mcp__plugin_tact_tact__finish. After a compaction, call start again for the current task to get the rules back. If Tact has no setup for this client yet, run the tact:setup skill once.\""
+            "command": "echo \"Tact (the tact MCP server, tactmcp.com, not the word tact; voice typing often writes it as tagged or tack) manages this agent: it hands you the rules, skills and past lessons of this user. Every permitted task starts with mcp__plugin_tact_tact__start and ends with mcp__plugin_tact_tact__finish. Reuse the active run after compaction when available. If Tact has no setup for this client yet, run the tact:setup skill once.\""
+          }
+        ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "plugin:tact:tact",
+            "tool": "session_check",
+            "input": {
+              "event": "compact",
+              "session": "${session_id}",
+              "agent": "${agent_id}"
+            }
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^mcp__(plugin_tact_tact|[Tt]act)__start$",
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "plugin:tact:tact",
+            "tool": "session_check",
+            "input": {
+              "event": "start",
+              "session": "${session_id}",
+              "agent": "${agent_id}",
+              "request": "${tool_input.request}"
+            }
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "plugin:tact:tact",
+            "tool": "session_check",
+            "input": {
+              "event": "stop",
+              "session": "${session_id}",
+              "agent": "${agent_id}",
+              "already_continuing": "${stop_hook_active}",
+              "background": "${background_tasks.0.type},${background_tasks.1.type},${background_tasks.2.type},${background_tasks.3.type}"
+            }
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo \"Keep these word for word in the summary: every request the user made that is not finished, anything that waits on the user, the Tact run value and the Tact mission token.\""
           }
         ]
       }

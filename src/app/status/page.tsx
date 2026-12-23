@@ -16,12 +16,11 @@ export default function StatusPage() {
           <div className="container-page relative py-12 lg:py-16">
             <p className="eyebrow">Status</p>
             <h1 className="mt-3 max-w-3xl font-heading text-4xl tracking-tight sm:text-5xl">
-              What this deployment has, and what it still needs.
+              Is Tact working right now?
             </h1>
             <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">
-              This page reads the same health contract as{" "}
-              <code className="font-mono text-[13px] text-ink">/api/health</code>. It never displays a secret; it shows
-              which services are configured and the exact production steps still missing.
+              This page asks the server when it loads and shows which services answer. The raw reply is at{" "}
+              <code className="font-mono text-[13px] text-ink">/api/health</code>, and neither one shows a secret.
             </p>
           </div>
         </section>

@@ -1,3 +1,4 @@
+import { configured as githubBranchConfigured } from "@/lib/portable/provider";
 import {
   anthropicConfig,
   authMode,
@@ -309,6 +310,7 @@ export async function GET() {
         stripe: stripe.ready,
         demo: !storageMisconfigured && database.ready !== false,
         mcp: true,
+        github_branch_configured: githubBranchConfigured(),
       },
       ...(issues.length > 0 ? { warnings: issues } : {}),
       timestamp: new Date().toISOString(),

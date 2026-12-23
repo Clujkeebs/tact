@@ -4,6 +4,68 @@
 
 Product changes to Tact, newest first. Also at /changelog and /changelog.xml.
 
+## 2026-12-22: Tact keeps every ask until it is done, and /mission runs long jobs
+
+Say several things in one long message and Tact numbers each ask, keeps it on the server and will not take "done" until every one is accounted for. Type /mission and a goal and Tact runs it as a plan, one checked step at a time, and carries on from the right step in a new session.
+
+### Added
+
+- A long or dictated message is read sentence by sentence. Every ask is kept in your words and numbered under contract.jobs, the talk around it is dropped, and a correction made while speaking ("not that, my bad, this") is applied before anything is read. The same reading powers the prompt optimizer on the site.
+- A message with several asks opens a mission with one checked step per ask, then a sweep and one report. An ask that needs you is marked waiting and the rest carry on.
+- The asks ledger: Tact keeps everything you asked for, per project, until it is done with proof, waiting on you, or dropped in your own words. start shows what is still open from earlier messages, most repeated first. An ask that was reported done and asked for again is reopened and flagged.
+- finish takes asks, one entry per ask with its state and proof. A run whose message had several asks is not accepted as done while one is unaccounted for, and the reply names the ones missing.
+- open_asks lists what is still open in a project or everywhere, and closes or reopens an ask with a reason. Agents call it after a compaction, before saying a job is finished, or when you ask what is left.
+- /goal is the same command as /mission.
+- /mission <goal> opens a mission from any client: the request goes to start as typed, and the reply has mission_status with the steps and one line to tell the user. In Claude Code the plugin adds it as /tact:mission; other clients list it as the mission MCP prompt.
+- /mission with nothing after it resumes the saved mission at the step it reached, with the finished steps marked done so they are not repeated. /mission status shows the steps without starting work, and /mission stop drops the mission.
+- A long message is read whole, up to 12,000 characters, when it is sentences and not a pasted document, code or a log. The first twelve asks become mission steps and up to 24 more are kept in your words, numbered on in the prompt and held as open asks.
+- Proof has to look like proof. A mission step, an ask and a finished run now close only on a line that names a check and what came back. "It works fine now", "should be fixed", a list of what was changed and "no tests found" are refused, and the reply says which of those the line was. Work with no test suite still passes on what was looked at and how it stands.
+- Every mission step of a long message ends with the job that is up now in your own words and how many of your asks are still open, so a long run does not drift from what you said.
+- tact_guide: the map of Tact. Each thing you can want, the tools that answer it and the order to call them in. start also names the Tact tools your own words call for and gives the agent one line to offer you.
+- Claude Code plugin 1.3: a stop check. When Claude ends a turn while something you asked for is still open, Tact sends it back once with the list in your words. If nothing has moved when it stops again, the turn ends. It never holds a turn while a background agent or workflow is running, after a task was reported failed or dropped, or when Tact cannot be reached. A background shell command does not count as background work. Update the plugin to get it.
+- What waits on you is shown as a turn ends in Claude Code, and keeps coming back until it is done or you say to stop asking.
+- After Claude Code compacts a conversation, the plugin hands the session its open asks, its run value and the step its mission is on, so nothing you said is lost. The hooks send ids, task kinds and the same request text start was just given, which Tact turns into a fingerprint and does not store from the hook. The privacy page lists what is kept.
+- A benchmark: 20 coding tasks with nothing, with Claude Code's own memory and with Tact, 240 runs in all. Tact repeated 0 of 27 corrected mistakes and cost 80% more than using nothing. The losses, the tasks and every result are at /benchmark.
+- audit_seo grades a page for search, answer engines and AI citations, and make_seo_files writes robots.txt, sitemap.xml, llms.txt, head tags and JSON-LD from your real facts.
+- plan_post gives your agent a brief to write a blog post from, and grade_post marks the draft line by line: unsourced numbers, stock phrases and a missing answer.
+- plan_site lists the pages a site needs and a setup checklist from the domain to the month after launch, with what only the owner can do.
+- Agents keep on at you until you act. When something needs your approval, sign-in or payment, every reply ends with one line saying so, in later chats too, until you do it. Answer in your own words: done, later or stop. waiting_on_user lists and changes what is waiting.
+
+### Improved
+
+- Every mission that start opens is now saved per project and follows next_step, so a job is no longer lost when the session ends or the context is compacted.
+- Dictation goes straight in. A request marked origin voice is read like any other and nothing said by voice is saved as a standing rule; only a request marked uncertain still pauses. Before, voice input was paused and agents were told not to send it.
+- The instructions every agent reads on connecting are rewritten to fit inside the 4,096 characters a client keeps. The loop and the never-rules come first, then what an agent does without being asked: work open asks first, keep asking you for what only you can give until you do it or say stop, and reload the open asks after a compaction.
+- The tool definitions your client sends with every message are 37% shorter: 17,500 characters instead of 27,800. Every field still works and is checked the same way.
+- The home page now shows the core loop first: a lesson saved by finish and handed back by start. The design tools, logos, code map and Solana review are further down, under Also included.
+- Navigation, sign-in, the dashboard, pricing and the demos were rebuilt, for phones too. The first prompt to paste is shorter.
+- Voice typing writes Tact as "tagged" or "tack". Agents are now told so up front, and "use tagged to fix this" is read as "use Tact".
+- Tact keeps the dates an account connected, finished its first run, reused a lesson and used Tact, so we can see where people get stuck. Dates only. It is listed on the privacy page and removed with the account.
+- design_page reads what the business is. A yoga studio, a law firm and a crypto wallet now get different art directions, heroes, section orders, typefaces and palettes, each with one signature move and a list of what to avoid. variation returns a different direction for the same brief, and direction, layout, font_pair and palette can be pinned. If the subject is not recognised, it says so.
+- 72 font pairs instead of 49, and 53 palettes. pick_fonts, pick_colors, get_layout_patterns and optimize_copy take a brief and agree with design_page.
+- audit_page runs 53 checks instead of 34. The new ones look for the habits of generated pages: a label above every heading, the same card grid again and again, decorative gradients, numbers and quotes nobody can check, and low contrast. A test page built from those habits went from 100 to 52, and an honest restaurant page from 76 to 99. Missing testimonials no longer cost points, so nothing pushes an agent to invent one.
+- Pages in Studio are drawn around the business. A restaurant opens on its menu and a studio on its timetable, checkout and dashboard are real layouts, and the invented activity tables and stock charts are gone. Saved projects keep your words and pick up the new layout.
+- design_logo starts from the trade: a drawing of it, the initial cut from the wordmark's own typeface, and the name alone. make_creatives composes each size on its own and never cuts your headline: a size it cannot fit is listed instead.
+- llms.txt lists its pages as links under sections, the way the format asks.
+- One small change is one sitting. A request for one function or one fix, told in a few sentences, gets a three-step plan instead of a six-step mission. Work on a whole app, a list of parts or a system-sized feature still gets the mission. Of the 30 requests in our benchmark, 7 now open one; 25 did before.
+
+### Fixed
+
+- A request to build features, skills or tools is no longer treated as live trading or spending because of the subjects it names, and a mission's kind is read from its jobs instead of from one summary sentence.
+- "Use Tact MCP to build X" is read as the job X with Tact as the tool. A remark before it, such as a complaint, is kept as the reason and no longer turns a build request into a measured improvement run with an unrelated metric.
+- A mission step reported done without evidence could be retried without limit. After the third time the mission stops and tells the agent to say so to you, and it still completes the moment real evidence arrives.
+- Tact is there from the first message of a new chat. Claude Code hides a connector's tools until the model searches for them, so agents often never called start. The loop is now marked to load up front, and the first line of the instructions says to call it before answering. On five fresh chats the old version was used in none and the new one in all five.
+- start only brings what fits the request. A saved number, skill or past lesson about something else is left out instead of filling the space, and an ordinary word such as "keep" is no longer reported as a name to look up.
+- A lesson learned about the login now also warns a job about the signup, and the same for payments, deploys and email. How your project is worked on, such as its tests or its changelog, comes back on any coding job there and stays out of questions and messages.
+- An account that moves to a smaller plan keeps every lesson it learned. Before, the next lesson saved could remove the older ones.
+- A question that says "you keep" is no longer read as a complaint. A message to one person is not held to a test count, and gets no skill or fact when none fits. Passing remarks saved as preferences stay out of the reply.
+- A page that is broken is a bug. Requests like "the export button saves an empty file" or "the login page throws a 500" were planned as design work with an audit grade to reach. They now get a bug plan: reproduce it, fix the cause, show the failing case passing.
+- start no longer sends agents on lookups it has already done. In 54 benchmark chats 24 made an extra tool search, mostly to load open asks or memories that start had already checked. It now says what was left out and why.
+- audit_page grades heavy pages. It refused any page over 586 KB, so the pages that most needed the finding about heavy HTML never got a grade. The limit is now 3 MB, and the finding says how much is scripts, styles and pictures.
+- audit_page no longer asks for lazy loading or dimensions on pictures written into the HTML that already carry their size.
+- Names in your code keep their capitals in the goal: deleteCustomer and LoginForm.tsx, not deletecustomer and loginform.tsx.
+- A correction made after the work was reported is kept. The agent calls finish again on the same run, the lesson is saved and the run is still counted once. Before, that second call was dropped. A rule that opens with a complaint ("the days are wrong, every report goes by the day in Lisbon") is saved too.
+
 ## 2026-12-20: Check an answer against the original request
 
 Try a real prompt on the homepage. On /prompts, paste an answer, see which limits it missed and copy a follow-up that asks for just those fixes.

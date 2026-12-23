@@ -1,51 +1,126 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, type ReactNode, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { optimizePrompt } from "@/lib/prompts/optimize";
-import { CopyButton } from "./copy-button";
+import { Dictation } from "./dictation";
+import { askSpans, PromptPaper, readingOf, useHeldHeight, VOICE_NOTE } from "./prompt-reading";
 
 const SAMPLES = [
+  ["Voice note", VOICE_NOTE],
   ["Bug fix", "Um, checkout fails when I tap twice on mobile. Keep the Stripe setup unchanged."],
   ["Quick question", "Should I use SQLite or Postgres for a local app?"],
   ["Launch post", "Draft a post for X about our new app. Under 200 characters. No hashtags."],
 ];
+const LIMIT = 2000;
+const isSample = (value: string) => SAMPLES.some(([, sample]) => sample === value);
+
+/**
+ * The words are set once and drawn twice: a silent copy sizes the box and carries the marks,
+ * the text box on top of it is what the visitor edits. Both must wrap alike, so they share
+ * every measure. iOS pads a text box by 3px a side that no style removes: there the copy is
+ * padded to match and the marks are left off, because they could not be checked on a phone.
+ * The box grows with the words up to seventeen lines on a phone and ten on a wider screen,
+ * which shows the opening sample whole down to a 320px screen, and scrolls after that.
+ */
+const WORDS =
+  "col-start-1 row-start-1 min-h-[5.25rem] max-h-[27.5rem] whitespace-pre-wrap break-words px-4 py-3 font-heading text-[17px] italic leading-[1.42] [scrollbar-gutter:stable] sm:max-h-[16.75rem]";
+
+const noSubscribe = () => () => {};
+
+/** A page reached by a link inside the site keeps the microphone rule of the page it came from. */
+function microphoneAllowed(): boolean {
+  const policy = (document as Document & { featurePolicy?: { allowsFeature(feature: string): boolean } }).featurePolicy;
+  try {
+    return policy ? policy.allowsFeature("microphone") : true;
+  } catch {
+    return true;
+  }
+}
 
 export function PromptPreview() {
-  const [request, setRequest] = useState(SAMPLES[0][1]);
+  const [request, setRequest] = useState(VOICE_NOTE);
+  const [voiceSession, setVoiceSession] = useState(0);
+  const speech = useSyncExternalStore(noSubscribe, microphoneAllowed, () => true);
+  const copyOfWords = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  // The sheet holds its tallest height while a message is being written.
+  const [paper, release] = useHeldHeight<HTMLDivElement>();
   const result = optimizePrompt(request);
-  const added = result.prompt.slice(result.goal.length).trim();
+  const spans = askSpans(request, readingOf(result)?.jobs ?? []);
+
+  // The marks stay under their words when a long message scrolls inside the box.
+  useLayoutEffect(() => {
+    if (copyOfWords.current && box.current) copyOfWords.current.scrollTop = box.current.scrollTop;
+  });
+
+  function write(value: string) {
+    if (!value) release();
+    setRequest(value);
+  }
+
+  const marked: ReactNode[] = [];
+  let at = 0;
+  for (const [start, end] of spans) {
+    marked.push(
+      <Fragment key={start}>
+        {request.slice(at, start)}
+        <mark className="rounded-[2px] bg-accent/25 text-transparent supports-[-webkit-touch-callout:none]:bg-transparent">{request.slice(start, end)}</mark>
+      </Fragment>,
+    );
+    at = end;
+  }
+
   return (
     <div className="relative isolate min-w-0" role="group" aria-label="Try the prompt optimizer">
-      <div aria-hidden="true" className="absolute inset-1 -z-10 rotate-[2deg] rounded-2xl border border-line/70 bg-elevated" />
+      <div aria-hidden="true" className="absolute inset-1 -z-10 rotate-[1deg] rounded-2xl border border-line/70 bg-elevated" />
       <div className="rounded-2xl border border-line/60 bg-surface p-4 shadow-2xl sm:p-6">
         <div className="flex flex-wrap gap-1.5">
           {SAMPLES.map(([name, value]) => (
-            <button key={name} type="button" aria-pressed={request === value} onClick={() => setRequest(value)}
+            <button key={name} type="button" aria-pressed={request === value}
+              onClick={() => { release(); setRequest(value); setVoiceSession(n => n + 1); }}
               className="min-h-10 rounded-full border border-transparent px-2.5 text-sm text-muted hover:text-ink aria-pressed:border-line aria-pressed:bg-elevated aria-pressed:text-accent sm:px-4">
               {name}
             </button>
           ))}
         </div>
-        <div className="mb-4 mt-5">
-          <label htmlFor="home-task" className="text-sm text-muted">Your words</label>
-          <textarea value={request} id="home-task" maxLength={2000} spellCheck={false} rows={2}
-            className="mt-2 block w-full resize-y rounded-lg border border-line/50 bg-background px-4 py-3 text-base leading-relaxed sm:text-lg"
-            onChange={e => setRequest(e.target.value)} placeholder="Type your own request…" />
-        </div>
-        <div className="rounded-lg bg-ink p-5 text-accent-ink">
-          <div className="flex items-center gap-2 border-b border-line/30 pb-3 text-sm font-medium">
-            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-              <path d="m2 5 2 2 3-4M10 5h8M2 14l2 2 3-4m3 2h8" />
-            </svg>
-            What Tact adds
-          </div>
-          <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed [overflow-wrap:anywhere] sm:min-h-28">
-            {added || "Try a request to see how Tact would guide your agent."}
+
+        <div className="mt-4 flex items-baseline justify-between gap-3">
+          <label htmlFor="home-task" className="whitespace-nowrap text-sm text-muted">Your words</label>
+          <p className={`text-right text-xs leading-tight text-muted ${spans.length ? "" : "invisible"} supports-[-webkit-touch-callout:none]:hidden`}>
+            <span aria-hidden="true" className="mr-1.5 inline-block h-2.5 w-5 rounded-[2px] bg-accent/25 align-[-1px]" />
+            Marked words became an ask
           </p>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#66482e]">{result.prompt ? result.kind + " prompt" : "Local preview"}</span>
-            {result.prompt && <CopyButton key={result.prompt} label="Copy full prompt" value={result.prompt} className="!border-transparent !bg-background !text-ink" />}
+        </div>
+        <div className="mt-2 grid rounded-lg border border-line/50 bg-background focus-within:border-accent/70">
+          <div ref={copyOfWords} aria-hidden="true" className={`${WORDS} overflow-hidden text-transparent forced-colors:invisible supports-[-webkit-touch-callout:none]:px-[19px]`}>
+            {marked}
+            {request.slice(at)}
+            {"\u200b"}
           </div>
+          <textarea ref={box} value={request} id="home-task" maxLength={LIMIT} spellCheck={false} rows={1}
+            className={`${WORDS} h-full w-full resize-none overflow-y-auto rounded-lg bg-transparent text-ink placeholder:text-muted/70`}
+            onChange={event => write(event.target.value)}
+            onScroll={event => { if (copyOfWords.current) copyOfWords.current.scrollTop = event.currentTarget.scrollTop; }}
+            placeholder="Say it the way you would say it out loud…" />
+        </div>
+
+        <div className="mt-3 min-h-[4.25rem] sm:min-h-11">
+          {speech ? (
+            <Dictation key={voiceSession}
+              remaining={isSample(request) ? LIMIT : LIMIT - request.length - (request ? 1 : 0)}
+              onText={text => {
+                // Speech replaces a sample and adds to the visitor's own words.
+                if (isSample(request)) release();
+                setRequest(value => (isSample(value) ? text : [value, text].filter(Boolean).join(" ").slice(0, LIMIT)));
+              }} />
+          ) : (
+            <p className="text-xs leading-relaxed text-muted">For voice input, use your keyboard’s dictation button.</p>
+          )}
+        </div>
+
+        {/* Tall enough for the longest short sample, so a first sentence does not move the page below. */}
+        <div ref={paper} className="mt-1 flex flex-col">
+          <PromptPaper request={request} result={result} copy="Copy full prompt" className="min-h-[25.25rem] flex-1 sm:min-h-[18.25rem]" />
         </div>
       </div>
     </div>

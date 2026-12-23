@@ -33,8 +33,36 @@ describe("dashboard work focus", () => {
     expect(runFocusView(runs, "unfinished", undefined).rows.map(({ id }) => id)).toEqual(["still-failed", "other-project-failed"]);
     expect(runFocusView(runs, "done", undefined).rows.map(({ id }) => id)).toEqual(["later-done"]);
     const html = renderToStaticMarkup(createElement(DashboardWorkFocus, { runs }));
-    expect(html).toContain("Failed attempt · review or retry");
+    expect(html).toContain("Failed attempt, review or retry");
     expect(html).not.toContain("No finish recorded");
+  });
+
+  it("drops superseded instructions without hiding newer work or another project", () => {
+    const old = "2026-12-19T12:00:00Z";
+    const runs = [
+      make("sent", { goal: "Send notice", finished_at: date, outcome: "done" }),
+      make("waiting", {
+        goal: "Check delivery", finished_at: date, outcome: "partial",
+        remaining: ["Wait for provider receipt"],
+      }),
+      make("draft", {
+        goal: " SEND   notice ", started_at: old, finished_at: old, outcome: "partial",
+        remaining: ["Send the notice now"],
+      }),
+      make("open", { goal: "Send notice", started_at: old }),
+      make("enabled", {
+        goal: "Check delivery", started_at: old, finished_at: old, outcome: "done",
+        evidence_reported: true, summary: "Action enabled",
+      }),
+      make("other", { goal: "Send notice", scope: "another", started_at: old }),
+    ];
+    const view = runFocusView(runs, "unfinished", undefined);
+    expect(view.rows.map(({ id }) => id)).toEqual(["waiting", "other"]);
+    expect(view.counts).toEqual({ unfinished: 2, done: 2 });
+    const html = renderToStaticMarkup(createElement(DashboardWorkFocus, { runs }));
+    expect(html).toContain("Wait for provider receipt");
+    expect(html).not.toContain("Send the notice now");
+    expect(runFocusView(runs, "done", undefined).rows.map(({ id }) => id)).toEqual(["sent", "enabled"]);
   });
 
   it("handles invalid, duplicate or obsolete query values", () => {
@@ -56,4 +84,21 @@ describe("dashboard work focus", () => {
     expect(html).not.toContain("<script>Finish review");
     expect(html).not.toContain("do-not-show-in-focus");
   });
+});
+
+it("separates reported outcomes from accepted evidence without copying client text into receipts", () => {
+  const render = (row: RunEntry) => renderToStaticMarkup(createElement(DashboardWorkFocus, {
+    runs: [row], filter: row.outcome === "done" ? "done" : "unfinished",
+  }));
+  const done = { ...closed("example", "done"), original: "raw-request", summary: "opaque-payload", client: "private-alias" };
+  const unchecked = render(done);
+  expect(unchecked).toContain("No qualifying proof on record");
+  const accepted = render({ ...done, evidence_reported: true });
+  expect(accepted).toContain("Client report accepted");
+  expect(accepted).toContain("Confirm external results");
+  for (const text of ["raw-request", "opaque-payload", "private-alias"]) expect(accepted).not.toContain(text);
+  expect(render({ ...done, evidence_reported: true, finished_at: "invalid" })).toContain("Execution unknown");
+  expect(render(make("open", { outcome: "failed" }))).not.toContain("Failed attempt");
+  expect(render(closed("failed", "failed"))).toContain("Review the failed check");
+  expect(render(closed("partial", "partial"))).toContain("Confirm what remains");
 });

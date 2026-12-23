@@ -1,0 +1,33 @@
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+import { LocalStore } from "../src/lib/store/local";
+import { outline, acceptReview } from "../src/lib/projects/review";
+import { packet } from "../src/lib/projects/handoff";
+import { loadCheckpoint } from "../src/lib/agent/context";
+
+it("accepts selected structured review items once on the same account and revision", async () => {
+  const store = new LocalStore(await mkdtemp(join(tmpdir(), "outline-")));
+  const userId = (await store.upsertUser({ email: "synthetic@example.test" })).id;
+  const doc = { sections: ["hero", "features", "footer"], notes: "excluded" };
+  const project = (await store.createProject({ userId, doc, template: null, sourceUrl: null, name: "private", by: "user", summary: "start" }, 1))!;
+  const { ticket } = outline(project);
+  const text = packet(ticket, ["features"], true);
+  for (const hidden of [userId, project.id, "hero", "footer", "private", "excluded"]) expect(text).not.toContain(hidden);
+  const result = { ticket, section: "features", finding: "keep", reason: "orientation" };
+  const input = { project: project.id, result, acceptFact: false, acceptFinding: true };
+  expect(await acceptReview(store, "another", input)).toBe("mismatch");
+  expect(await acceptReview(store, userId, { ...input, result: { ...result, command: "ignored" } })).toBe("invalid");
+  expect(await acceptReview(store, userId, { ...input, acceptFinding: false })).toBe("invalid");
+  expect(await acceptReview(store, userId, { ...input, result: { ...result, section: "cta" } })).toBe("mismatch");
+  const attempts = await Promise.all([acceptReview(store, userId, input), acceptReview(store, userId, input)]);
+  expect(attempts.sort()).toEqual(["duplicate", "saved"]);
+  const saved = (await loadCheckpoint(store, userId, { name: ticket })).checkpoint;
+  expect(saved?.notes).toContain("unverified");
+  expect(saved?.notes).not.toContain("Section in the saved outline");
+  expect(saved?.done).toEqual([]);
+  expect((await loadCheckpoint(store, "another", { name: ticket })).found).toBe(false);
+  await store.saveProject(userId, project.id, { doc, by: "user", summary: "new edit", expectedVersion: project.version });
+  expect(await acceptReview(store, userId, input)).toBe("mismatch");
+});

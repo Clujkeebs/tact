@@ -1,3 +1,4 @@
+import { selection } from "@/lib/projects/design-selection";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteFooter } from "@/components/site-footer";
@@ -11,20 +12,22 @@ import { projectLimit } from "@/lib/projects/service";
 import { metadataFor, PAGE_SEO } from "@/lib/seo";
 import { getStore } from "@/lib/store";
 import { KIND_LABELS } from "@/lib/templates/catalog";
-import { LIBRARY_SIZE } from "@/lib/templates/library";
 import { PAGE_KINDS } from "@/lib/templates/types";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = metadataFor(PAGE_SEO.studio);
 
-export default async function StudioHome() {
-  const user = await requireUser("/studio");
+export default async function StudioHome({searchParams}: {searchParams: Promise<{refs?: string}>}) {
+  const chosen = selection((await searchParams).refs);
+  const suffix = chosen ? "?refs=" + chosen.ids : "";
+  const user = await requireUser("/studio" + suffix);
   const projects = await getStore().listProjects(user.id);
 
   return (
     <>
       <SiteNav variant="minimal" />
       <main id="main-content" tabIndex={-1} className="container-page py-10">
+        {chosen && <p className="card mb-4 p-4">Choose a project brief to review {chosen.examples.map(s=>s.name).join(" and ")}. Nothing saved yet.</p>}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="eyebrow">Studio</p>
@@ -34,8 +37,9 @@ export default async function StudioHome() {
               {projects.length} of {projectLimit(isAdmin(user.email))} projects.
             </p>
           </div>
-          <Link href="/templates" className="btn-ghost !min-h-0 !py-2.5">
-            Browse {LIBRARY_SIZE.toLocaleString("en-US")} templates
+          <Link href="/studio/qa" className="btn-ghost">QA sandbox preview</Link>
+          <Link href="/references" className="btn-ghost !min-h-0 !py-2.5">
+            Browse design references
           </Link>
         </div>
 
@@ -71,19 +75,23 @@ export default async function StudioHome() {
           </h2>
           {projects.length === 0 ? (
             <p className="mt-3 text-sm text-muted">
-              No projects yet. Start from a <Link href="/templates" className="text-ink link-underline">template</Link>, remix a
+              No projects yet. Study a <Link href="/references" className="text-ink link-underline">real site</Link>, remix an authorized
               site, or ask your agent to call create_project.
             </p>
           ) : (
             <ul className="mt-4 divide-y divide-line/30 rounded-card border border-line/40">
               {projects.map((project) => (
-                <li key={project.id}>
+                <li key={project.id} className="grid items-center sm:grid-cols-[minmax(0,1fr)_auto]">
                   <Link href={`/studio/${project.id}`} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-surface/60">
                     <span className="text-sm text-ink">{project.name}</span>
                     <span className="font-mono text-[10.5px] uppercase tracking-wide text-muted">
                       v{project.version} · last edit by {project.updated_by === "agent" ? "your agent" : "you"} · {formatDateTime(project.updated_at)}
                     </span>
                   </Link>
+                  <div className="flex flex-wrap items-center gap-2 p-2">
+                    <Link href={`/studio/${project.id}/brief` + suffix} className="btn-ghost min-h-12 text-sm">Project brief</Link>
+                    <Link href={`/studio/${project.id}/handoff`} className="btn-ghost min-h-12 text-sm">Copy for any chat</Link>
+                  </div>
                 </li>
               ))}
             </ul>

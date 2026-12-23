@@ -1,0 +1,752 @@
+[
+  {
+    "canonical": "raspberrypi.com",
+    "aliases": [],
+    "slug": "raspberrypi",
+    "name": "Raspberry Pi",
+    "industry": "Electronics",
+    "screen": "Product highlights",
+    "source": "https://raspberrypi.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "bf79a8a5b7234852b72193ef22d4ac59ee51e2db6d7df633879e741d51b463b5",
+      "updated": "2026-08-10",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "Light sections and large hardware photographs alternate with news cards below a persistent navigation bar.",
+      "type": "The guide gives Roboto a regular weight for banner titles."
+    },
+    "proposal": {
+      "adapt": "Place a short compatibility note beside the board image before listing new releases.",
+      "cost": "Product photography can obscure differences between models. Test choosing a compatible board.",
+      "flow": [
+        "Board",
+        "Compatibility",
+        "Release notes"
+      ]
+    }
+  },
+  {
+    "canonical": "fairphone.com",
+    "aliases": [],
+    "slug": "fairphone",
+    "name": "Fairphone",
+    "industry": "Electronics",
+    "screen": "Feature grouping",
+    "source": "https://fairphone.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "bc49ba6c85caae03a183d8565ebfaf3b8880f3967e6a78ebebff3509c1863f2c",
+      "updated": "2026-08-10",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "Dark green accents connect navigation and feature cards against warm, pale surfaces.",
+      "type": "The guide pairs large Bricolage Grotesque headlines with tight line spacing."
+    },
+    "proposal": {
+      "adapt": "Group repair information by the part a visitor needs to replace.",
+      "cost": "A sparse grid leaves room for a product story but can hide parts. Test finding a battery.",
+      "flow": [
+        "Device",
+        "Repair options",
+        "Parts"
+      ]
+    }
+  },
+  {
+    "canonical": "asml.com",
+    "aliases": [],
+    "slug": "asml",
+    "name": "ASML",
+    "industry": "Industry",
+    "screen": "Engineering overview",
+    "source": "https://asml.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "fb82cf5de6a34463d2ca26b56e7a877e8cc185631380f19b99ae9e01028e4e41",
+      "updated": "2026-08-10",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "Navigation leads into machinery and cleanroom photography with supporting information cards.",
+      "type": "A single type family uses three weights to mark levels of information."
+    },
+    "proposal": {
+      "adapt": "Pair each machine view with a human-scale detail and an explanation of its function.",
+      "cost": "A technical photograph can lack scale. Check comprehension with the caption alone.",
+      "flow": [
+        "Equipment",
+        "Scale",
+        "Function"
+      ]
+    }
+  },
+  {
+    "canonical": "nzxt.com",
+    "aliases": [],
+    "slug": "nzxt",
+    "name": "NZXT",
+    "industry": "Electronics",
+    "screen": "Hardware merchandising",
+    "source": "https://nzxt.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "dbc3bcd51bde13cd340e9210057eb25958c2e538417ee39bb12bc1c0f466ba1c",
+      "updated": "2026-08-10",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "A gaming hardware banner gives way to discrete product cards with a separate footer region.",
+      "type": "The guide describes bold Gotham headings with comparatively open leading."
+    },
+    "proposal": {
+      "adapt": "Keep component compatibility visible when moving from a complete setup to individual parts.",
+      "cost": "Immersive imagery competes with specifications. Test comparing two similar builds.",
+      "flow": [
+        "Setup",
+        "Parts",
+        "Compatibility"
+      ]
+    }
+  },
+  {
+    "canonical": "ouraring.com",
+    "aliases": [],
+    "slug": "ouraring",
+    "name": "Oura",
+    "industry": "Wearables",
+    "screen": "Product introduction",
+    "source": "https://ouraring.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "3d7d4f2f00bf40841209d778d7a28ef029d8383c3008c70f9819127051fa1d0b",
+      "updated": "2026-10-12",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "A small label leads into a cream opening with product photography and one blue action.",
+      "type": "The analysis distinguishes Editorial New display type from quieter sans-serif text."
+    },
+    "proposal": {
+      "adapt": "Keep one selection action near the product view and link sizing guidance alongside it.",
+      "cost": "One prominent button can rush a choice. Verify sizing is easy to find before checkout.",
+      "flow": [
+        "Product",
+        "Sizing",
+        "Selection"
+      ]
+    }
+  },
+  {
+    "canonical": "superpower.com",
+    "aliases": [],
+    "slug": "superpower",
+    "name": "Superpower",
+    "industry": "Health",
+    "screen": "Data presentation",
+    "source": "https://superpower.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "f56a36cab223d32a9c7d773e3f0674b0d1bda1ee755953050676be04935d16bb",
+      "updated": "2026-08-10",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "A lead photograph and a separate visualization card distinguish lifestyle imagery from data.",
+      "type": "The guide sets major headings in regular weight with close line spacing."
+    },
+    "proposal": {
+      "adapt": "Label each chart with what it measures and separate demonstration data from personal results.",
+      "cost": "An attractive chart can imply medical certainty. Check units, source and uncertainty labels.",
+      "flow": [
+        "Measure",
+        "Source",
+        "Limitations"
+      ]
+    }
+  },
+  {
+    "canonical": "drinkag1.com",
+    "aliases": [],
+    "slug": "drinkag1",
+    "name": "AG1",
+    "industry": "Nutrition",
+    "screen": "Ingredient sections",
+    "source": "https://drinkag1.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "d03fe5ed3db36398096103933cb5fdcf0bf75dee836030673253743609f407ca",
+      "updated": "2026-08-08",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "Dark review sections, white information areas and green ingredient panels alternate on the page.",
+      "type": "Oversized headings and prominent numerals contrast with compact labels."
+    },
+    "proposal": {
+      "adapt": "Separate the ingredient list from endorsements and give each statement a traceable source.",
+      "cost": "Testimonials can look like evidence. Ask readers to locate the actual ingredient quantities.",
+      "flow": [
+        "Ingredients",
+        "Quantities",
+        "Sources"
+      ]
+    }
+  },
+  {
+    "canonical": "humantouch.com",
+    "aliases": [],
+    "slug": "humantouch",
+    "name": "Human Touch",
+    "industry": "Home",
+    "screen": "Customer stories",
+    "source": "https://humantouch.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "f798a86e50cad4abedcf96abb6b288f569a4193044f8bb5ac9d46ba258bf666a",
+      "updated": "2026-08-10",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "A dark green setting brings together testimonial panels and cards linking to longer articles.",
+      "type": "The analysis uses Taviraj to emphasize the names in customer stories."
+    },
+    "proposal": {
+      "adapt": "Distinguish a customer account from an editorial article with an explicit content label.",
+      "cost": "Strong name styling can eclipse the story. Check that attribution remains visible at large text sizes.",
+      "flow": [
+        "Story",
+        "Attribution",
+        "Article"
+      ]
+    }
+  },
+  {
+    "canonical": "speak.com",
+    "aliases": [],
+    "slug": "speak",
+    "name": "Speak",
+    "industry": "Education",
+    "screen": "Language practice",
+    "source": "https://speak.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "4a81573f9594aa2c90364621c3eecd592fcbf6dd021b99791aa9f1b23f9760a8",
+      "updated": "2026-08-10",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "An electric blue theme links the opening statement with separate features and statistics cards.",
+      "type": "The guide describes bold Axiforma titles with closely spaced letters."
+    },
+    "proposal": {
+      "adapt": "Offer a short practice activity beside the explanation of the learning method.",
+      "cost": "Large statistics can distract from trying the lesson. Test starting without reading the figures.",
+      "flow": [
+        "Lesson",
+        "Practice",
+        "Feedback"
+      ]
+    }
+  },
+  {
+    "canonical": "oreilly.com",
+    "aliases": [],
+    "slug": "oreilly",
+    "name": "O'Reilly",
+    "industry": "Education",
+    "screen": "Learning materials",
+    "source": "https://oreilly.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "796a275efe33a08c2cc8aedb08613e0148f38eb6971e971c2a1006dcac66d506",
+      "updated": "2026-08-10",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "Blue actions recur on light reading surfaces, gradient sections and dark banners.",
+      "type": "The guide uses bold Guardian Text Sans Web for page headlines."
+    },
+    "proposal": {
+      "adapt": "Give a sample chapter and a full course separate actions with comparable time estimates.",
+      "cost": "The same button colour can blur different commitments. Check which route starts a preview.",
+      "flow": [
+        "Sample",
+        "Duration",
+        "Course"
+      ]
+    }
+  },
+  {
+    "canonical": "hellotalk.com",
+    "aliases": [],
+    "slug": "hellotalk",
+    "name": "HelloTalk",
+    "industry": "Education",
+    "screen": "Language exchange",
+    "source": "https://hellotalk.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "fd23d5b52fcd64bd3fc0c1946f720814232e84f433dfc4b2b7fe16f876cfd8a2",
+      "updated": "2026-08-10",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "People photography and purple actions stand out on a light introduction beside darker app views.",
+      "type": "The guide contrasts tightly spaced Gellix headings with Inter interface text."
+    },
+    "proposal": {
+      "adapt": "Show a fictional exchange with clear language labels before inviting a conversation.",
+      "cost": "A realistic example can look like a live message. Confirm the sample is clearly identified.",
+      "flow": [
+        "Language",
+        "Example",
+        "Participation"
+      ]
+    }
+  },
+  {
+    "canonical": "drawabox.com",
+    "aliases": [],
+    "slug": "drawabox",
+    "name": "Drawabox",
+    "industry": "Education",
+    "screen": "Guided practice",
+    "source": "https://drawabox.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "66bc90f97b3bba01ee020764da9818bfce9ca59348335b8e85c4f4a5a327d818",
+      "updated": "2026-08-10",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "Lesson headings, an audio player and sidebar actions organize an orange-accented drawing lesson.",
+      "type": "The guide describes bold Open Sans for lesson titles and page headings."
+    },
+    "proposal": {
+      "adapt": "Keep materials and the current exercise next to the audio instructions with a written equivalent.",
+      "cost": "A sidebar can disappear on phones. Test resuming the exercise without the audio player.",
+      "flow": [
+        "Materials",
+        "Exercise",
+        "Resume"
+      ]
+    }
+  },
+  {
+    "canonical": "kanadojo.com",
+    "aliases": [],
+    "slug": "kanadojo",
+    "name": "KanaDojo",
+    "industry": "Education",
+    "screen": "Character study",
+    "source": "https://kanadojo.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "573339e15cce26527090bff50df0aa4ada6945957b252abdecaf1e2102446f5b",
+      "updated": "2026-08-10",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "A study card and navigation sidebar divide character practice from the larger study sequence.",
+      "type": "The guide uses regular Zen Maru Gothic for prominent Japanese titles."
+    },
+    "proposal": {
+      "adapt": "Show the active character on its own before revealing a reading and a worked example.",
+      "cost": "A focused card can hide progress. Test returning to the right character after a break.",
+      "flow": [
+        "Character",
+        "Reading",
+        "Example"
+      ]
+    }
+  },
+  {
+    "canonical": "rains.com",
+    "aliases": [],
+    "slug": "rains",
+    "name": "Rains",
+    "industry": "Retail",
+    "screen": "Campaign shopping",
+    "source": "https://rains.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "e33034cd5b3b6910fe5e7aec2e744b4780d6478129ce03753d6294e4c7fd010f",
+      "updated": "2026-08-10",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "A restrained campaign layout combines product cards with a persistent shopping bar.",
+      "type": "The guide gives large campaign headlines unusually tight line spacing."
+    },
+    "proposal": {
+      "adapt": "Keep colour and size visible beside the persistent shopping action as images change.",
+      "cost": "A fixed bar can cover product details. Test the final line of the size chart at high zoom.",
+      "flow": [
+        "Campaign",
+        "Size chart",
+        "Selection"
+      ]
+    }
+  },
+  {
+    "canonical": "allbirds.com",
+    "aliases": [],
+    "slug": "allbirds",
+    "name": "Allbirds",
+    "industry": "Retail",
+    "screen": "Collection browsing",
+    "source": "https://allbirds.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "d74f43b8b6fefe903b030dfeb2b8a9e4da99c2d84d7041841e6e238ac617fd84",
+      "updated": "2026-08-03",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "A campaign opening and story cards lead to product browsing with a separate collection toolbar.",
+      "type": "The guide distinguishes Self Modern display type from small utility labels."
+    },
+    "proposal": {
+      "adapt": "Preserve a shopper's filters when they return from a product story.",
+      "cost": "Editorial detours can cost a shopper their place. Test returning to the same filtered row.",
+      "flow": [
+        "Story",
+        "Filters",
+        "Product row"
+      ]
+    }
+  },
+  {
+    "canonical": "tentree.com",
+    "aliases": [],
+    "slug": "tentree",
+    "name": "tentree",
+    "industry": "Retail",
+    "screen": "Category navigation",
+    "source": "https://tentree.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "041d8efb653c7b977e470756cf8e3f6cf211a92695596571ab441b8e8c9fce78",
+      "updated": "2026-08-10",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "Forest green accents link category cards, individual products and a promotional footer panel.",
+      "type": "The guide assigns medium-weight Reforesta to mission statements."
+    },
+    "proposal": {
+      "adapt": "Connect a sourcing claim to its supporting evidence before the product grid.",
+      "cost": "A strong mission statement can overshadow basic product facts. Test locating material details.",
+      "flow": [
+        "Mission",
+        "Materials",
+        "Products"
+      ]
+    }
+  },
+  {
+    "canonical": "dedcool.com",
+    "aliases": [],
+    "slug": "dedcool",
+    "name": "DedCool",
+    "industry": "Retail",
+    "screen": "Store hierarchy",
+    "source": "https://dedcool.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "4dbe96b02d760b6bbb9890e1eaa4a2b042d8cc3a90e3750c2d8fd61dc6580c36",
+      "updated": "2026-08-08",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "A thin ticker and compact uppercase navigation leave space for an oversized headline and rewards cards.",
+      "type": "The guide gives the main title heavy Universal Sans with close tracking."
+    },
+    "proposal": {
+      "adapt": "Keep optional reward information below the core product choice and price.",
+      "cost": "A moving promotion may disrupt reading. Check the static version with reduced motion enabled.",
+      "flow": [
+        "Product",
+        "Price",
+        "Rewards"
+      ]
+    }
+  },
+  {
+    "canonical": "davidprotein.com",
+    "aliases": [],
+    "slug": "davidprotein",
+    "name": "David",
+    "industry": "Nutrition",
+    "screen": "Bundle selection",
+    "source": "https://davidprotein.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "72874ab0467f57652da37a9fe8120cf529f552c0c23368f16661f0c182e4ae98",
+      "updated": "2026-08-08",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "A single wrapper stands out on a dark opening before the store switches to light bundle cards.",
+      "type": "The guide describes Instrument Serif headings with tightly spaced lines."
+    },
+    "proposal": {
+      "adapt": "Show the quantity and unit price in the same position on every bundle.",
+      "cost": "A dramatic opening can delay comparison. Check whether a shopper can identify the smallest pack.",
+      "flow": [
+        "Product",
+        "Pack size",
+        "Unit price"
+      ]
+    }
+  },
+  {
+    "canonical": "pentagram.com",
+    "aliases": [],
+    "slug": "pentagram",
+    "name": "Pentagram",
+    "industry": "Portfolio",
+    "screen": "Studio navigation",
+    "source": "https://pentagram.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "39e513a06875acdfdd3cf3669b7ae42de49fe9ca10330901aa434bb6e2c98a22",
+      "updated": "2026-08-10",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "A persistent identity at upper left balances horizontal section links at upper right above partner and news cards.",
+      "type": "The guide describes regular-weight display headings with close leading."
+    },
+    "proposal": {
+      "adapt": "Link each project to its contributors and give the portfolio a stable return path.",
+      "cost": "A compact menu leaves room for work but can obscure credits. Test finding a collaborator.",
+      "flow": [
+        "Project",
+        "Contributors",
+        "Portfolio"
+      ]
+    }
+  },
+  {
+    "canonical": "ogilvy.com",
+    "aliases": [],
+    "slug": "ogilvy",
+    "name": "Ogilvy",
+    "industry": "Portfolio",
+    "screen": "Work filters",
+    "source": "https://ogilvy.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "354d0106f56275e1869dfc25191dcfeaed00032feaff38f98196274c515307a6",
+      "updated": "2026-08-10",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "Large display lettering and red sections alternate with a filter bar and sparse arrow controls.",
+      "type": "The guide uses condensed line spacing for oversized outlined headings."
+    },
+    "proposal": {
+      "adapt": "Show selected disciplines in plain text above the filtered projects and offer a reset.",
+      "cost": "An expressive title can overpower filter state. Test recognizing a zero-result selection.",
+      "flow": [
+        "Discipline",
+        "Projects",
+        "Reset"
+      ]
+    }
+  },
+  {
+    "canonical": "joshwcomeau.com",
+    "aliases": [],
+    "slug": "joshwcomeau",
+    "name": "Josh W. Comeau",
+    "industry": "Publishing",
+    "screen": "Technical reading",
+    "source": "https://joshwcomeau.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "b21d1766c47eb8c9ca264b9f16d02b04daa4e79d85597fc578f0c1a01e4faad3",
+      "updated": "2026-08-10",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "Layers of near-black surfaces separate technical reading content from bright points of emphasis.",
+      "type": "The guide pairs bold Wotfard headlines with tighter letter spacing."
+    },
+    "proposal": {
+      "adapt": "Reserve a consistent emphasis treatment for examples that readers can interact with.",
+      "cost": "Vivid decoration can resemble an active control. Test the reading order with a keyboard.",
+      "flow": [
+        "Article",
+        "Example",
+        "Explanation"
+      ]
+    }
+  },
+  {
+    "canonical": "wearecollins.com",
+    "aliases": [],
+    "slug": "wearecollins",
+    "name": "COLLINS",
+    "industry": "Portfolio",
+    "screen": "Case study context",
+    "source": "https://wearecollins.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "c918427e320a0d0e20f3080fb88fe877c3240bb33d0c16c44fc00c6ac1cc7413",
+      "updated": "2026-08-10",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "A compact metadata group accompanies a large media panel within a case study.",
+      "type": "Portrait Text Web handles editorial text while Graphik Web handles interface labels."
+    },
+    "proposal": {
+      "adapt": "Place the audience, problem and actual project role beside the first piece of work.",
+      "cost": "A large image can hide project context. Check whether the role is clear before playback.",
+      "flow": [
+        "Brief",
+        "Role",
+        "Work"
+      ]
+    }
+  },
+  {
+    "canonical": "kagi.com",
+    "aliases": [],
+    "slug": "kagi",
+    "name": "Kagi",
+    "industry": "Search",
+    "screen": "Plan selection",
+    "source": "https://kagi.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "e5c9845d9b018bbeadd46f290c251a474414f4c414c80ccbd982af31903b5f95",
+      "updated": "2026-08-10",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "A grouped switch and information banner sit alongside plan cards with account links in the header.",
+      "type": "The guide describes bold Lufga titles with a single line of leading."
+    },
+    "proposal": {
+      "adapt": "Keep the billing interval in each plan label while the visitor switches views.",
+      "cost": "A compact switch saves space but can hide the total. Compare both billing intervals aloud.",
+      "flow": [
+        "Interval",
+        "Plan",
+        "Total"
+      ]
+    }
+  },
+  {
+    "canonical": "trustpilot.com",
+    "aliases": [],
+    "slug": "trustpilot",
+    "name": "Trustpilot",
+    "industry": "Reviews",
+    "screen": "Review navigation",
+    "source": "https://trustpilot.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "ea0cb7938f335d5f3c171a7a3283914c63a13c49a6c790466de6a288338be4f6",
+      "updated": "2026-08-10",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "A prominent search area leads to category browsing, review cards and a rating breakdown.",
+      "type": "The analysis gives the search heading a heavier weight than its supporting text."
+    },
+    "proposal": {
+      "adapt": "Place review volume and the date range beside any aggregate score.",
+      "cost": "A single score is quick to scan but hides variation. Test reaching the full distribution.",
+      "flow": [
+        "Search",
+        "Review count",
+        "Distribution"
+      ]
+    }
+  },
+  {
+    "canonical": "liverpoolfc.com",
+    "aliases": [],
+    "slug": "liverpoolfc",
+    "name": "Liverpool FC",
+    "industry": "Sport",
+    "screen": "Club history",
+    "source": "https://liverpoolfc.com/",
+    "checked": "2026-12-21",
+    "rights": "opendesignmd-mit",
+    "evidence": {
+      "method": "publisher",
+      "sha256": "185f53ac8b8f1c3c012e035227686055e91ff1bd6fb24997a77984c4f5f3776b",
+      "updated": "2026-08-10",
+      "externalAssets": "none"
+    },
+    "reported": {
+      "layout": "A row of trophies, a memorial panel and a quotation block give club history several distinct reading formats.",
+      "type": "The guide pairs a bold condensed serif for quotations with sans-serif fine print."
+    },
+    "proposal": {
+      "adapt": "Keep dates and captions beside each milestone and provide a plain chronological view.",
+      "cost": "A visual trophy row can exclude screen readers. Check that every milestone has a text equivalent.",
+      "flow": [
+        "History",
+        "Milestones",
+        "Chronology"
+      ]
+    }
+  }
+]

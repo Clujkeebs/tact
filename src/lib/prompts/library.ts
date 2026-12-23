@@ -88,7 +88,7 @@ export const PROMPTS: WorkflowPrompt[] = [
           "Loop",
           [
             "If you have not called `setup` in this client, call it now with the MCP servers (and their tool names), skills, plugins and connectors you have installed. Once is enough. Call it again only when that list changes.",
-            "Call `start` with `request` set to the task above, exactly as written. Do not summarise it or improve it.",
+            "Call `start` with `request` set to the task above, exactly as written where safe. Omit secrets and private details. For a quick question answer directly and finish.",
             "Follow what comes back: the rules and lessons first, then the skills, the tools it routes you to, and the plan. Run each step's check before you move on.",
             "Call `finish` at the end with the `run` value from start, the `outcome`, a `summary`, what worked, what went wrong and what fixed it, and anything the user corrected. Call it when the task failed or was dropped too.",
           ],
@@ -138,6 +138,42 @@ export const PROMPTS: WorkflowPrompt[] = [
           ...RULES,
         ]),
       ]),
+  },
+  {
+    name: "mission",
+    title: "/mission: open, resume or check a mission",
+    description:
+      "Type a goal to open a mission, or nothing to carry on the saved one from the step it reached. Also takes status and stop. The mission is saved, so it survives a new session or a compacted context.",
+    category: "loop",
+    arguments: [
+      { name: "goal", description: "The job in your words. Leave empty to resume; or type status or stop", required: false, example: "add a waitlist page to the app" },
+    ],
+    tools: ["start", "next_step", "finish"],
+    render: (args) => {
+      const typed = clean(args.goal);
+      const request = typed ? `/mission ${typed}` : "/mission";
+      return lines([
+        "## /mission",
+        `Call \`start\` with \`request\` set to exactly: ${request}`,
+        "",
+        section(
+          "Then",
+          [
+            "Read `mission_status` and tell the user `mission_status.say` in one line.",
+            "`started` or `resumed`: do `plan.first` now. Steps whose check reads \"Done.\" are finished: never redo them.",
+            "`status`, `stopped` or `none`: show `mission_status.steps` if present, then stop. These start no work.",
+            "After each step run its check, then call `next_step` with the newest `mission` token, `outcome`, a one-line `note` and the evidence a gate asks for. Follow `next` every time.",
+            "When `status` is `complete`, call `finish` with the `run` value from `start`, the outcome and the proof.",
+          ],
+          true,
+        ),
+        "",
+        section("Rules", [
+          "Ask the user only when `status` is `needs_user`, and ask for everything at once.",
+          "Report failures honestly; a failed step is retried with a different approach, not hidden.",
+        ]),
+      ]);
+    },
   },
   {
     name: "design_directions",

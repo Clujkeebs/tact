@@ -1,3 +1,4 @@
+import { accountQuery, pageSize, signupSnapshot, statuses } from "@/lib/operator";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LeadStatusButton } from "@/components/lead-status-button";
@@ -7,101 +8,146 @@ import { requireUser } from "@/lib/auth/server";
 import { formatDateTime } from "@/lib/format";
 import { isAdmin } from "@/lib/leads";
 import { metadataFor, PAGE_SEO } from "@/lib/seo";
-import { getStore } from "@/lib/store";
+import { getStore, type Store } from "@/lib/store";
 import { channelReport } from "@/lib/channels";
+import { JourneyPanel } from "@/components/journey-panel";
+import { journeyReport } from "@/lib/agent/journey";
+import { listRuns } from "@/lib/agent/run";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = metadataFor(PAGE_SEO.admin);
 
-/** Operator view of waitlist sign-ups and contact messages. Admins only (the owner plus ADMIN_EMAILS). */
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
+type Params = { view?: string; kind?: string; page?: string; status?: string };
+
+/** A link that switches the view or the filter: the current one is marked, none of them is a call to action. */
+const SWITCH = "inline-flex min-h-10 items-center gap-2 rounded-control border px-3 text-sm transition hover:text-ink";
+const SWITCH_ON = "border-line/70 bg-elevated text-ink";
+const SWITCH_OFF = "border-line/40 text-muted";
+const QUIET_LINK = "inline-flex min-h-10 items-center rounded-control border border-line/60 px-4 text-[13px] font-medium text-ink transition hover:border-ink/40";
+
+export default async function AdminPage({ searchParams }: { searchParams: Promise<Params> }) {
   const user = await requireUser("/admin");
   if (!isAdmin(user.email)) notFound();
-  const requested = (await searchParams).kind;
-  const kind = requested === "waitlist" || requested === "contact" ? requested : undefined;
+  const params = await searchParams;
+  const leads = params.view === "leads" || !!params.kind;
   const store = getStore();
-  const [counts, leads, channels] = await Promise.all([store.countLeads(), store.listLeads({ kind, limit: 200 }), channelReport(store).catch(() => [])]);
-  const filters = [
-    { label: `All · ${counts.waitlist + counts.contact}`, href: "/admin", active: !kind },
-    { label: `Waitlist · ${counts.waitlist}`, href: "/admin?kind=waitlist", active: kind === "waitlist" },
-    { label: `Contact · ${counts.contact}`, href: "/admin?kind=contact", active: kind === "contact" },
-  ];
-
   return (
     <>
       <SiteNav variant="minimal" />
-      <main id="main-content" tabIndex={-1} className="container-page py-10">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="eyebrow">Operator</p>
-            <h1 className="mt-2 font-heading text-3xl tracking-tight">Leads</h1>
-            <p className="mt-1 text-sm text-muted">Waitlist sign-ups from /pricing and messages from /contact.</p>
+      <main id="main-content" tabIndex={-1} className="container-page py-8 sm:py-10">
+        <header className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0">
+            <p className="text-sm text-muted">
+              <a href="/dashboard" className="link-underline hover:text-ink">Dashboard</a>
+              <span className="mx-2 text-line" aria-hidden="true">/</span>
+              Operator
+            </p>
+            <h1 className="mt-1 font-heading text-4xl tracking-tight">{leads ? "Lead inbox" : "Accounts"}</h1>
           </div>
-          {/* A file download, not a page: a plain anchor. */}
-          <a href={`/api/admin/leads?format=csv${kind ? `&kind=${kind}` : ""}`} className="btn-ghost !min-h-0 !py-2 text-sm">
-            Export CSV
-          </a>
+          <nav aria-label="Operator views" className="flex flex-wrap gap-2">
+            <a href="/admin/gifts" className={SWITCH}>Gifts</a>
+            <a href="/admin" aria-current={!leads ? "page" : undefined} className={`${SWITCH} ${leads ? SWITCH_OFF : SWITCH_ON}`}>Accounts</a>
+            <a href="/admin?view=leads" aria-current={leads ? "page" : undefined} className={`${SWITCH} ${leads ? SWITCH_ON : SWITCH_OFF}`}>Leads</a>
+          </nav>
+        </header>
+        {leads ? <Leads store={store} requested={params.kind} /> : <Accounts store={store} params={params} />}
+      </main>
+      <SiteFooter />
+    </>
+  );
+}
+
+const utc = (stamp: string) => new Date(stamp).toISOString().slice(0, 16).replace("T", " ");
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+async function Accounts({ store, params }: { store: Store; params: Params }) {
+  const query = accountQuery(params.page, params.status);
+  const page = query.offset / pageSize + 1;
+  const href = (n: number) => `/admin?page=${n}${query.status ? "&status=" + query.status : ""}`;
+  const now = new Date();
+  const [journey, snapshot, rows, channels] = await Promise.all([
+    page === 1 && !query.status ? journeyReport(store, (from, id) => listRuns(from, id, 200), now).catch(() => null) : undefined,
+    signupSnapshot(store, now),
+    store.accountPage(query).catch(() => null),
+    page === 1 && !query.status ? channelReport(store, now).catch(() => null) : undefined,
+  ]);
+  return (
+    <>
+      {journey !== undefined && <JourneyPanel report={journey} />}
+      <section aria-label="Account overview" className={journey === undefined ? undefined : "mt-10"}>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <h2 className="font-heading text-xl tracking-tight">New registrations</h2>
+          <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted">
+            <span>As of {utc(snapshot.until)} UTC</span>
+            <a className="inline-flex min-h-10 items-center link-underline hover:text-ink" href={href(page)}>Refresh</a>
+          </p>
         </div>
-
-        <nav aria-label="Filter leads" className="mt-6 flex flex-wrap gap-2">
-          {filters.map((filter) => (
-            <a
-              key={filter.href}
-              href={filter.href}
-              aria-current={filter.active ? "page" : undefined}
-              className={`rounded-full border px-3 py-1.5 text-sm ${filter.active ? "border-accent bg-accent text-accent-ink" : "border-line/50 text-muted hover:text-ink"}`}
-            >
-              {filter.label}
-            </a>
+        {/* One band of figures, not a card each: the two that cannot be measured are a note under it. */}
+        <dl className="mt-3 grid grid-cols-2 divide-x divide-line/40 rounded-card border border-line/60 bg-surface/80 sm:max-w-md">
+          {snapshot.windows.map(({ days, count }) => (
+            <div key={days} className="p-4">
+              <dt className="text-sm text-muted">Last {days} days</dt>
+              <dd className={count === null ? "mt-2 text-sm" : "mt-1 font-heading text-4xl leading-none"}>{count ?? "Unavailable"}</dd>
+            </div>
           ))}
-        </nav>
-
-        {leads.length === 0 ? (
-          <p className="mt-8 text-sm text-muted">No leads yet.</p>
-        ) : (
-          <ul className="mt-6 divide-y divide-line/30 rounded-card border border-line/40">
-            {leads.map((lead) => (
-              <li key={lead.id} className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
-                <div className="min-w-0">
-                  <p className="text-sm text-ink">
-                    <a href={`mailto:${lead.email}`} className="link-underline">
-                      {lead.email}
-                    </a>
-                    {lead.name ? <span className="text-muted"> · {lead.name}</span> : null}
-                  </p>
-                  <p className="font-mono text-[10.5px] uppercase tracking-wide text-muted">
-                    {lead.kind}
-                    {lead.plan ? ` · ${lead.plan}` : ""}
-                    {lead.topic ? ` · ${lead.topic}` : ""}
-                    {lead.source ? ` · from ${lead.source}` : ""} · {formatDateTime(lead.created_at)}
-                  </p>
-                  {lead.message ? <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-muted">{lead.message}</p> : null}
-                </div>
-                <LeadStatusButton id={lead.id} initial={lead.status} />
+        </dl>
+        <ul className="mt-3 space-y-1 text-sm text-muted">
+          <li><span className="text-ink">Active paying</span> Counted above from stored subscriptions; Stripe holds the verified total.</li>
+        </ul>
+        <p className="mt-3 max-w-prose text-sm leading-relaxed text-muted">Distinct app accounts created in each rolling window, excluding deleted accounts. Internal and test accounts may be included. Lifetime history is incomplete.</p>
+      </section>
+      <section aria-labelledby="directory" className="mt-10">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 id="directory" className="font-heading text-xl tracking-tight">Registered accounts</h2>
+          <form action="/admin" className="flex flex-wrap items-end gap-2">
+            <label className="grid gap-1 text-sm">Subscription status
+              <select name="status" defaultValue={query.status ?? ""} className="min-h-10 rounded-control border border-line/50 bg-background px-3">
+                <option value="">All statuses</option>
+                {statuses.map(s => <option key={s} value={s}>{sentence(s.replaceAll("_", " "))}</option>)}
+              </select>
+            </label>
+            <button className={QUIET_LINK}>Apply</button>
+          </form>
+        </div>
+        <p className="my-3 max-w-prose text-sm leading-relaxed text-muted">Newest first, times in UTC. Registration does not confirm login access. Stored subscriptions may be stale. Evidence dates reflect agent reports in retained work, without independent verification.</p>
+        {rows === null ? <p className="text-sm">Account source unavailable. Refresh to retry.</p> : rows.length === 0 ? <p className="text-sm">No accounts on this page.</p> :
+          <ul className="divide-y divide-line/30 rounded-card border border-line/40">
+            {rows.slice(0, pageSize).map(row => (
+              <li key={row.email} className="grid gap-x-6 gap-y-2 p-4 text-sm sm:grid-cols-[minmax(0,1.4fr)_1fr_1fr]">
+                <div className="min-w-0 [overflow-wrap:anywhere]"><strong className="font-medium">{row.email}</strong><p className="text-muted">Registered {utc(row.created_at)}</p></div>
+                <div>{row.subscription ? <><p>{sentence(row.subscription.plan)}, {row.subscription.status.replaceAll("_", " ")}</p>
+                  <p className="text-muted">Updated {utc(row.subscription.updated_at)}</p></> : <p className="text-muted">No subscription record</p>}</div>
+                <div><p className="text-muted">Latest evidence</p>{row.evidence === undefined ? "Unavailable" : row.evidence ? utc(row.evidence) : "None retained"}</div>
               </li>
             ))}
-          </ul>
-        )}
+          </ul>}
+        <nav aria-label="Account pages" className="mt-4 flex flex-wrap items-center justify-end gap-3 text-sm">
+          {page > 1 && <a className={QUIET_LINK} href={href(page - 1)}>Previous</a>}
+          Page {page}
+          {rows && rows.length > pageSize && <a className={QUIET_LINK} href={href(page + 1)}>Next</a>}
+        </nav>
+      </section>
+      {channels !== undefined && (
         <section className="mt-10" aria-labelledby="channels-heading">
           <h2 id="channels-heading" className="font-heading text-xl tracking-tight">
-            Signups by channel
+            Signup attribution
           </h2>
-          <p className="mt-1 text-sm text-muted">
-            Where each new account came from: the campaign in its first link (utm_source / medium / campaign), a
-            referral link, or direct. Counts only.
+          <p className="mt-1 max-w-prose text-sm leading-relaxed text-muted">
+            Monthly campaign counters, in UTC. Coverage can be partial. These counts may include deleted accounts and can lag registrations.
           </p>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
-            {channels.map((month) => (
+            {channels === null && <p className="text-sm">Channel source unavailable. Reload to retry.</p>}
+            {channels?.map((month) => (
               <div key={month.month} className="card p-4">
                 <h3 className="text-sm font-medium text-ink">{month.month}</h3>
                 {month.rows.length === 0 ? (
-                  <p className="mt-2 text-sm text-muted">No signups counted yet.</p>
+                  <p className="mt-2 text-sm text-muted">No channel data recorded.</p>
                 ) : (
                   <table className="mt-2 w-full text-sm">
                     <tbody>
                       {month.rows.map((row) => (
                         <tr key={row.channel} className="border-t border-line/40">
-                          <td className="py-1.5 text-muted">{row.channel}</td>
+                          <td className="py-1.5 text-muted [overflow-wrap:anywhere]">{row.channel}</td>
                           <td className="py-1.5 text-right tabular-nums text-ink">{row.signups}</td>
                         </tr>
                       ))}
@@ -112,8 +158,75 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             ))}
           </div>
         </section>
-      </main>
-      <SiteFooter />
+      )}
+    </>
+  );
+}
+
+async function Leads({ store, requested }: { store: Store; requested?: string }) {
+  const kind = requested === "waitlist" || requested === "contact" ? requested : undefined;
+  const [counts, leads] = await Promise.all([store.countLeads(), store.listLeads({ kind, limit: 200 })]);
+  const filters = [
+    { label: "All", count: counts.waitlist + counts.contact, href: "/admin?view=leads", active: !kind },
+    { label: "Waitlist", count: counts.waitlist, href: "/admin?kind=waitlist", active: kind === "waitlist" },
+    { label: "Contact", count: counts.contact, href: "/admin?kind=contact", active: kind === "contact" },
+  ];
+
+  return (
+    <>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="font-heading text-xl tracking-tight">Waitlist and contact</h2>
+            <p className="mt-1 max-w-prose text-sm leading-relaxed text-muted">Waitlist entries are requests for access. Contact messages need a reply. Follow up separately, then mark done. Showing the latest 200 in this view.</p>
+          </div>
+          {/* A file download, not a page: a plain anchor. */}
+          <a href={`/api/admin/leads?format=csv${kind ? `&kind=${kind}` : ""}`} className={QUIET_LINK}>
+            Export leads CSV
+          </a>
+        </div>
+
+        <nav aria-label="Filter leads" className="mt-6 flex flex-wrap gap-2">
+          {filters.map((filter) => (
+            <a
+              key={filter.href}
+              href={filter.href}
+              aria-current={filter.active ? "page" : undefined}
+              className={`${SWITCH} ${filter.active ? SWITCH_ON : SWITCH_OFF}`}
+            >
+              {filter.label} <span className="text-xs tabular-nums">{filter.count}</span>
+            </a>
+          ))}
+        </nav>
+
+        {leads.length === 0 ? (
+          <p className="mt-8 max-w-prose text-sm leading-relaxed text-muted">
+            No leads in this view. Waitlist requests and contact messages are listed here as they arrive.
+          </p>
+        ) : (
+          <ul className="mt-6 divide-y divide-line/30 rounded-card border border-line/40">
+            {leads.map((lead) => (
+              <li key={lead.id} className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                <div className="min-w-0 [overflow-wrap:anywhere]">
+                  <p className="text-sm text-ink">
+                    <a href={`mailto:${lead.email}`} className="link-underline">
+                      {lead.email}
+                    </a>
+                    {lead.name ? <span className="ml-2 text-muted">{lead.name}</span> : null}
+                  </p>
+                  <p className="meta mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+                    <span className="text-ink/85">{sentence(lead.kind)}</span>
+                    {lead.plan ? <span>Plan: {lead.plan}</span> : null}
+                    {lead.topic ? <span>Topic: {lead.topic}</span> : null}
+                    {lead.source ? <span>From {lead.source}</span> : null}
+                    <span>{formatDateTime(lead.created_at)} UTC</span>
+                  </p>
+                  {lead.message ? <p className="mt-2 max-w-prose whitespace-pre-wrap text-sm leading-relaxed text-muted">{lead.message}</p> : null}
+                </div>
+                <LeadStatusButton id={lead.id} initial={lead.status} />
+              </li>
+            ))}
+          </ul>
+        )}
     </>
   );
 }

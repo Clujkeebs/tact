@@ -40,8 +40,11 @@ export const SETUP_PROMPT = "Call Tact setup with the MCP servers, skills, plugi
 /** The part of the first prompt the user replaces with their own task. */
 export const FIRST_TASK_PLACEHOLDER = "<what you want done>";
 
-/** The first thing to paste into a connected agent: setup once, then the loop on every task. */
-export const FIRST_PROMPT = `${SETUP_PROMPT} From now on, start every task with Tact start and end it with Tact finish. First task: ${FIRST_TASK_PLACEHOLDER}.`;
+/**
+ * The first thing to paste into a connected agent: one real task through the loop. Setup waits, because `start`
+ * asks for it when it is missing: listing every server first put minutes between a new user and their first run.
+ */
+export const FIRST_PROMPT = `Use Tact: call start before each task and finish after it. First task: ${FIRST_TASK_PLACEHOLDER}.`;
 
 /** What a user pastes to state a rule. The agent saves it with `remember`; `start` hands it back. */
 export const RULE_PROMPT = "Remember this rule with Tact: <one thing you always or never want done>.";
@@ -76,7 +79,8 @@ export interface ActivationSnippets {
   claudeCodeKey: string;
   /** Grok Build and any client that reads an `mcpServers` JSON file. */
   mcpJson: string;
-  /** Codex: its `config.toml` table. */
+  /** Codex CLI sign-in and the optional environment-based fallback. */
+  codexCli: string;
   codexToml: string;
   /** Freebuff (Codebuff): `~/.agents/mcp.json`, a remote server needs `type: "http"`. */
   freebuffJson: string;
@@ -141,14 +145,14 @@ export function buildActivationSnippets(input: ActivationSnippetInput): Activati
     null,
     2,
   );
-  const freebuffRules = `${TACT_IS} Use it on every task: call tact__start first with my request exactly as written, follow what it returns, and call tact__finish when the task is done, stopped or failed.`;
+  const freebuffRules = `${TACT_IS} Use it on every task: call tact__start first with only shareable task details, follow what it returns, and call tact__finish when the task is done, stopped or failed.`;
 
-  // Codex reads the token from an environment variable by name. A key created
-  // on this page is written as a static header instead, so the copy works as pasted.
+  // Even after key creation, keep the secret out of Codex's config file.
+  const codexCli = `codex mcp add tact --url ${mcpUrl}`;
   const codexToml = [
     "[mcp_servers.tact]",
     `url = "${mcpUrl}"`,
-    key ? `http_headers = { "Authorization" = "Bearer ${key}" }` : `bearer_token_env_var = "${ACTIVATION_KEY_ENV.slice(1)}"`,
+    `bearer_token_env_var = "${ACTIVATION_KEY_ENV.slice(1)}"`,
   ].join("\n");
 
   const call = {
@@ -176,6 +180,7 @@ export function buildActivationSnippets(input: ActivationSnippetInput): Activati
     claudeCode,
     claudeCodeKey,
     mcpJson,
+    codexCli,
     codexToml,
     freebuffJson,
     freebuffRules,

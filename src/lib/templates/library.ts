@@ -52,7 +52,33 @@ function mixed(entries: LibraryEntry[]): LibraryEntry[] {
   return entries.map((_, i) => entries[(i * stride) % size]);
 }
 
-const BROWSE = mixed(ENTRIES);
+/**
+ * Shown first when nothing is filtered or searched: pages looked at by eye at
+ * phone and desktop size, one per business, spread over kinds and directions.
+ */
+const REVIEWED = [
+  "saas-landing--restaurant--cinematic",
+  "saas-landing--fitness--poster",
+  "ecommerce-pdp--fashion--atelier",
+  "dashboard--energy--atelier",
+  "ai-landing--accounting--cinematic",
+  "saas-landing--travel--editorial",
+  "portfolio--studio--poster",
+  "saas-landing--clinic--kinetic",
+  "careers--devtools--editorial",
+  "ai-landing--wellness--cinematic",
+  "saas-landing--coffee--product",
+  "ai-landing--real-estate--cinematic",
+  "portfolio--furniture--product",
+  "saas-landing--podcast--kinetic",
+  "ai-landing--logistics--cinematic",
+  "saas-landing--course--organic",
+];
+
+const BROWSE = (() => {
+  const first = REVIEWED.map((slug) => ENTRIES.find((entry) => entry.slug === slug)).filter((entry): entry is LibraryEntry => entry !== undefined);
+  return [...first, ...mixed(ENTRIES.filter((entry) => !REVIEWED.includes(entry.slug)))];
+})();
 
 export const LIBRARY_SIZE = ENTRIES.length;
 export const PAGE_SIZE = 24;

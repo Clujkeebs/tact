@@ -1,5 +1,8 @@
-import { FONT_PAIRS, TYPE_SCALES, type FontPairSeed, type TypeScaleKey } from "../../data/font-pairs";
-import { fontStack, googleFontsUrl, normalize, seededUnit, titleCase, tokenize } from "../text";
+import type { FontPairSeed } from "../../data/font-pairs";
+import { fontStack, googleFontsUrl, titleCase } from "../text";
+import { directionById, directionScale, legacyScale, rankDirections, scaleKeyFor, type DesignDirection } from "./design-direction";
+import { rankFonts, voiceLabel, type RankedPair } from "./design-looks";
+import { readSubject, type SubjectReading } from "./design-subject";
 import type { z } from "zod";
 import type { PickFontsInput, PickFontsOutput } from "./schemas";
 
@@ -7,28 +10,12 @@ type Input = z.infer<typeof PickFontsInput>;
 type Output = z.infer<typeof PickFontsOutput>;
 
 /**
- * pick_fonts — deterministic ranking over 49 curated Google Fonts pairings.
+ * pick_fonts: deterministic ranking over a curated set of Google Fonts pairings.
  *
- * No LLM: the value is a curated dataset plus a consistent, explainable score, so
- * the same brief always returns the same pairings (and the cache actually hits).
+ * No model call. The industry or brief says what the page is about, that and the
+ * vibe choose an art direction, and the direction asks for a kind of voice. The
+ * same input always returns the same pairings.
  */
-
-const PAIRING_HINTS: Record<string, FontPairSeed["pairing"][]> = {
-  bold: ["bold", "contrast"],
-  loud: ["bold"],
-  editorial: ["editorial", "contrast"],
-  premium: ["editorial", "contrast"],
-  luxury: ["contrast", "editorial"],
-  technical: ["technical", "contrast"],
-  developer: ["technical"],
-  warm: ["warm", "harmony"],
-  friendly: ["warm", "harmony"],
-  playful: ["warm", "bold"],
-  minimal: ["harmony", "contrast"],
-  clean: ["harmony", "contrast"],
-  modern: ["contrast", "harmony", "technical"],
-  elegant: ["editorial", "contrast"],
-};
 
 const USE_CASE_LABELS: Record<string, string> = {
   landing: "marketing landing page",
@@ -40,79 +27,6 @@ const USE_CASE_LABELS: Record<string, string> = {
   portfolio: "portfolio",
   mobile: "mobile app",
 };
-
-function scorePair(pair: FontPairSeed, input: Input, tokens: string[]): number {
-  const vibe = normalize(input.vibe);
-  let score = 0;
-
-  for (const tag of pair.vibes) {
-    if (vibe.includes(tag)) score += 3;
-    else if (tag.split(" ").some((part) => tokens.includes(part))) score += 2;
-  }
-
-  if (input.industry) {
-    const industry = normalize(input.industry);
-    const industryTokens = tokenize(input.industry);
-    if (pair.industries.some((entry) => entry === industry || industry.includes(entry) || entry.includes(industry))) {
-      score += 6;
-    } else if (
-      pair.industries.some((entry) => tokenize(entry).some((token) => industryTokens.includes(token)))
-    ) {
-      score += 2.5;
-    }
-  }
-
-  if (input.use_case && pair.useCases.includes(input.use_case)) score += 4;
-
-  for (const [hint, pairings] of Object.entries(PAIRING_HINTS)) {
-    if (vibe.includes(hint) && pairings.includes(pair.pairing)) score += 2;
-  }
-
-  // Slight preference for pairs that suit the requested surface.
-  if (input.use_case === "docs" && pair.bodyCategory === "mono") score += 2;
-
-  return score;
-}
-
-function scaleKeyFor(pair: FontPairSeed, useCase: string | undefined): TypeScaleKey {
-  if (useCase === "dashboard" || useCase === "docs") return "compact";
-  if (useCase === "blog") return "editorial";
-  if (pair.headingCategory === "serif" || pair.headingCategory === "display") return "editorial";
-  return "product";
-}
-
-function nearestWeight(weights: number[], desired: number): number {
-  if (weights.length === 0) return desired;
-  return weights.reduce((best, weight) =>
-    Math.abs(weight - desired) < Math.abs(best - desired) ? weight : best,
-  );
-}
-
-function buildScale(pair: FontPairSeed, key: TypeScaleKey) {
-  const scale = TYPE_SCALES[key];
-  const steps: { name: keyof typeof scale; usage: string }[] = [
-    { name: "display", usage: "hero headline only" },
-    { name: "h1", usage: "page title" },
-    { name: "h2", usage: "section headline" },
-    { name: "h3", usage: "card / sub-section title" },
-    { name: "body", usage: "paragraph copy" },
-    { name: "small", usage: "captions, labels, table cells" },
-    { name: "caption", usage: "eyebrow / overline, uppercase" },
-  ];
-  return steps.map(({ name, usage }) => {
-    const step = scale[name];
-    const isHeading = name === "display" || name === "h1" || name === "h2" || name === "h3";
-    const weight = nearestWeight(isHeading ? pair.headingWeights : pair.bodyWeights, step.weight);
-    return {
-      name,
-      size: step.size,
-      line_height: step.lineHeight,
-      letter_spacing: step.letterSpacing,
-      weight,
-      usage,
-    };
-  });
-}
 
 function familyOut(family: string, category: string, weights: number[]) {
   return {
@@ -134,83 +48,79 @@ function avoidList(pair: FontPairSeed): string[] {
   return generic;
 }
 
-export function pickFonts(input: Input): Output {
-  const tokens = tokenize([input.vibe, input.industry ?? "", input.use_case ?? "", input.tone ?? ""].join(" "));
-  const excluded = new Set((input.exclude ?? []).map((value) => normalize(value)));
-
-  const ranked = FONT_PAIRS.filter((pair) => {
-    const families = [pair.id, pair.heading, pair.body].map(normalize);
-    return !families.some((name) => excluded.has(name));
-  })
-    .map((pair) => ({
-      pair,
-      score: scorePair(pair, input, tokens),
-      tiebreak: seededUnit(`${pair.id}:${normalize(input.vibe)}:${normalize(input.industry ?? "")}`),
-    }))
-    .sort((a, b) => b.score - a.score || a.tiebreak - b.tiebreak || (a.pair.id < b.pair.id ? -1 : 1));
-
-  // Diversity: do not return three pairs that share the same body family.
-  const chosen: { pair: FontPairSeed; score: number }[] = [];
-  for (const candidate of ranked) {
-    if (chosen.length >= input.count) break;
-    const clashes = chosen.some(
-      (picked) =>
-        picked.pair.body === candidate.pair.body || picked.pair.heading === candidate.pair.heading,
-    );
-    if (clashes && ranked.length > input.count + 2) continue;
-    chosen.push(candidate);
+/** Why this pairing, tied to the subject and the direction, or an honest "nothing matched". */
+function fitReason(entry: RankedPair, subject: SubjectReading, directionName: string): string {
+  const voice = voiceLabel(entry.voice);
+  if (entry.fits && subject.id) {
+    return `For ${subject.label}, the ${directionName} direction asks for ${voice}${entry.vibes.length > 0 ? `; matches ${entry.vibes.join(", ")}` : ""}.`;
   }
-  if (chosen.length === 0) chosen.push({ pair: ranked[0] ? ranked[0].pair : FONT_PAIRS[0], score: 0 });
+  if (entry.vibes.length > 0 || entry.fits) {
+    return `${voice.charAt(0).toUpperCase()}${voice.slice(1)} for the ${directionName} direction${entry.vibes.length > 0 ? `; matches ${entry.vibes.join(", ")}` : ""}.`;
+  }
+  return `A wider option: ${voice}. No vibe word matched it, so choose it for contrast, not by default.`;
+}
 
-  const scaleKey = scaleKeyFor(chosen[0].pair, input.use_case);
-  const pairs = chosen.map(({ pair }) => {
-    const scale = buildScale(pair, scaleKey);
-    const heading = familyOut(pair.heading, pair.headingCategory, pair.headingWeights);
-    const body = familyOut(pair.body, pair.bodyCategory, pair.bodyWeights);
-    return {
-      id: pair.id,
-      heading,
-      body,
-      scale,
-      rationale: pair.rationale,
-      best_for: [...pair.useCases.slice(0, 4).map((use) => USE_CASE_LABELS[use] ?? use), ...pair.industries.slice(0, 2)],
-      avoid_when: avoidList(pair),
-      contrast: `${pair.headingCategory} display + ${pair.bodyCategory} body (${pair.pairing})`,
-      css: {
-        heading: `--font-heading: ${heading.stack};`,
-        body: `--font-body: ${body.stack};`,
-      },
-      tailwind: {
-        fontFamily: {
-          heading: [pair.heading, ...fontStack(pair.heading, pair.headingCategory).split(", ").slice(1).map((s) => s.replace(/^"|"$/g, ""))],
-          body: [pair.body, ...fontStack(pair.body, pair.bodyCategory).split(", ").slice(1).map((s) => s.replace(/^"|"$/g, ""))],
-        },
-      },
-    };
-  });
+/** One ranked pairing as pick_fonts returns it. design_page uses the same function, so the two never disagree. */
+export function fontPairOut(
+  entry: RankedPair,
+  context: { subject: SubjectReading; direction: DesignDirection; useCase: string },
+): Output["pairs"][number] {
+  const { subject, direction, useCase } = context;
+  const { pair } = entry;
+  const compact = useCase === "docs" || useCase === "dashboard";
+  const scale = compact || direction.id === "neutral" ? legacyScale(pair, scaleKeyFor(pair, useCase)) : directionScale(pair, direction);
+  const heading = familyOut(pair.heading, pair.headingCategory, pair.headingWeights);
+  const body = familyOut(pair.body, pair.bodyCategory, pair.bodyWeights);
+  const family = (name: string, category: string) => [
+    name,
+    ...fontStack(name, category).split(", ").slice(1).map((part) => part.replace(/^"|"$/g, "")),
+  ];
+  return {
+    id: pair.id,
+    heading,
+    body,
+    scale,
+    rationale: `${fitReason(entry, subject, direction.name)} ${pair.rationale}`,
+    direction: direction.id,
+    best_for: [...pair.useCases.slice(0, 4).map((use) => USE_CASE_LABELS[use] ?? use), ...pair.industries.slice(0, 2)],
+    avoid_when: avoidList(pair),
+    contrast: `${pair.headingCategory} display + ${pair.bodyCategory} body (${pair.pairing})`,
+    css: {
+      heading: `--font-heading: ${heading.stack};`,
+      body: `--font-body: ${body.stack};`,
+    },
+    tailwind: {
+      fontFamily: { heading: family(pair.heading, pair.headingCategory), body: family(pair.body, pair.bodyCategory) },
+    },
+  };
+}
 
-  const top = pairs[0];
-  const matchedVibes = chosen[0].pair.vibes.filter((tag) => normalize(input.vibe).includes(tag));
-  const why = [
-    `Best fit for "${input.vibe}"${input.industry ? ` in ${input.industry}` : ""}.`,
-    matchedVibes.length > 0 ? `Matched on ${matchedVibes.join(", ")}.` : "",
-    chosen[0].pair.rationale,
-  ]
-    .filter(Boolean)
-    .join(" ");
+export function pickFonts(input: Input): Output {
+  const subject = readSubject({ brief: input.brief, industry: input.industry });
+  const direction = (input.direction && directionById(input.direction)) || rankDirections(subject, input.vibe)[0]!.direction;
+  const useCase = input.use_case ?? "landing";
+  const brief = { vibe: input.vibe, industry: input.industry, useCase, subject, direction };
+  let ranked = rankFonts(brief, input.exclude);
+  // Excluding everything still has to answer with something.
+  if (ranked.length === 0) ranked = rankFonts(brief);
+  const chosen = ranked.slice(0, input.count);
 
+  const pairs = chosen.map((entry) => fontPairOut(entry, { subject, direction, useCase }));
+
+  const top = pairs[0]!;
+  const unread = subject.id ? "" : " The subject was not recognised, so this rests on the vibe alone: pass industry or brief for a closer match.";
   return {
     query: {
       vibe: input.vibe,
       industry: input.industry ?? null,
-      use_case: input.use_case ?? "landing",
+      use_case: useCase,
       tone: input.tone ?? "light",
     },
     pairs,
-    recommendation: { pair_id: top.id, why },
+    recommendation: { pair_id: top.id, why: `${top.rationale}${unread}` },
     next: [
-      `pick_colors with mood "${input.vibe}"${input.industry ? ` and industry "${input.industry}"` : ""}`,
-      `get_layout_patterns with page_type "${input.use_case === "pricing" ? "pricing" : input.use_case === "ecommerce" ? "ecommerce_pdp" : "saas_landing"}"`,
+      `pick_colors with mood "${input.vibe}"${input.industry ? `, industry "${input.industry}"` : ""} and direction "${direction.id}"`,
+      `get_layout_patterns with page_type "${useCase === "pricing" ? "pricing" : useCase === "ecommerce" ? "shop_home" : "saas_landing"}"${input.industry ? ` and industry "${input.industry}"` : ""}`,
       `optimize_copy for the hero headline, using the ${titleCase(top.heading.family)} / ${titleCase(top.body.family)} pairing`,
     ],
   };

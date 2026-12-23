@@ -5,7 +5,18 @@ import { CREATIVE_FORMATS, DesignLogoInput, DesignLogoOutput, MakeCreativesInput
 import { contrastRatio } from "../src/lib/wcag";
 
 const logo = (input: Record<string, unknown>) => designLogo(DesignLogoInput.parse(input));
-const creatives = (input: Record<string, unknown>) => makeCreatives(MakeCreativesInput.parse(input));
+/** Every size asked for: an answer holds about four, so this asks again for what was left out, as an agent would. */
+const creatives = (input: Record<string, unknown>) => {
+  const out = makeCreatives(MakeCreativesInput.parse(input));
+  const all = [...out.creatives];
+  for (let left = out.left_out; left.length; ) {
+    const next = makeCreatives(MakeCreativesInput.parse({ ...input, formats: left }));
+    all.push(...next.creatives);
+    left = next.left_out;
+  }
+  const order = MakeCreativesInput.parse(input).formats;
+  return { ...out, left_out: [], notes: out.notes.filter((note) => !/left out to keep this answer/.test(note)), creatives: all.sort((a, b) => order.indexOf(a.format) - order.indexOf(b.format)) };
+};
 
 function wellFormed(svg: string) {
   expect(svg.startsWith("<svg xmlns=\"http://www.w3.org/2000/svg\"")).toBe(true);
@@ -28,7 +39,7 @@ describe("design_logo without a mark", () => {
     expect(DesignLogoOutput.parse(out)).toBeTruthy();
     expect(Object.keys(out)).toEqual(["starters", "brief", "review", "kit", "install", "next"]);
     expect(out).toMatchObject({ review: null, kit: null, install: null });
-    expect(out.starters.map((s) => s.id)).toEqual(["signed", "tile", "geometric"]);
+    expect(out.starters.map((s) => s.id)).toEqual(["idea", "letter", "wordmark"]);
     for (const starter of out.starters) {
       // A starter sent back is accepted as it is: every gate passes and the kit is built.
       const sent = logo({ ...base, mark_svg: starter.mark_svg });
@@ -37,9 +48,9 @@ describe("design_logo without a mark", () => {
       expect(starter.horizontal).toContain("<svg");
       expect(starter.horizontal).not.toContain("<text");
     }
-    // Deterministic, and different names get different geometric marks.
+    // Deterministic, and another business gets another drawing.
     expect(logo(base)).toEqual(out);
-    expect(logo({ ...base, brand: "Pylon" }).starters[2].mark_svg).not.toBe(out.starters[2].mark_svg);
+    expect(logo({ ...base, industry: "bakery" }).starters[0].mark_svg).not.toBe(out.starters[0].mark_svg);
   });
 
   it("briefs the agent on the name, the business and what to avoid", () => {
@@ -56,10 +67,11 @@ describe("design_logo without a mark", () => {
     expect(logo({ brand: "Fixit", industry: "bike repair" }).brief.avoid.join(" ")).not.toMatch(/brain|robot/i);
   });
 
-  it("describes the loop: show the starters, pick or draw, send, fix, use the files", () => {
+  it("describes the loop: draw first, show it beside the starters, send, fix, use the files", () => {
     const { brief, next } = logo(base);
-    expect(next[0]).toMatch(/starters/);
-    expect(next.map((step) => step.split(":")[0])).toEqual(expect.arrayContaining(["Picked one", "Drawing your own", "Use the files"]));
+    expect(next[0]).toMatch(/^Draw first: .*brief\.directions/);
+    expect(next[1]).toMatch(/starters/);
+    expect(next.map((step) => step.split(":")[0])).toEqual(expect.arrayContaining(["Draw first", "Send the mark", "Use the files"]));
     expect(next.join(" ")).toMatch(/mark_svg/);
     expect(next.join(" ")).toMatch(/review\.fixes/);
     expect(brief.submit).toMatch(/mark_svg/);
@@ -97,16 +109,24 @@ describe("design_logo with the agent's mark", () => {
     expect(out.review?.checks.map((check) => check.id)).toEqual(out.brief.gates.map((gate) => gate.id));
     const kit = out.kit!;
     expect(Object.keys(kit)).toEqual(["colors", "font", "contrast", "svg", "usage"]);
-    expect(Object.keys(kit.svg)).toEqual(["mark", "horizontal", "stacked", "app_icon", "favicon", "mono"]);
+    expect(Object.keys(kit.svg)).toEqual(["mark", "horizontal", "stacked", "app_icon", "favicon", "mono", "wordmark"]);
     for (const file of Object.values(kit.svg)) wellFormed(file);
+    // The name on its own carries no part of the mark.
+    expect(kit.svg.wordmark).not.toMatch(/<rect|<text/);
     expect(kit.colors.primary).toBe(mark.toUpperCase());
     expect(kit.contrast.passes).toBe(true);
     expect(kit.svg.favicon).toContain('width="32" height="32"');
     expect(kit.svg.app_icon).toContain('width="512" height="512"');
     // On the app icon the mark is reversed, and its cut-out takes the tile colour.
     expect(kit.svg.app_icon).toContain(`<rect x="18" y="14" width="28" height="28" rx="6" fill="${mark}"/>`);
-    expect(out.install?.files.map((file) => file.from)).toEqual(["kit.svg.horizontal", "kit.svg.mark", "kit.svg.favicon", "kit.svg.app_icon"]);
-    expect(out.next[0]).toMatch(/passes all 9 gates/);
+    expect(out.install?.files.map((file) => file.from)).toEqual(["kit.svg.horizontal", "kit.svg.mark", "kit.svg.favicon", "kit.svg.app_icon", "public/icon-512.svg, rasterised at 512 by 512"]);
+    // Every file the head asks for is one of the files it says to write.
+    for (const [, href] of out.install!.head.matchAll(/href="\/([^"]+)"/g)) expect(out.install!.files.map((file) => file.path)).toContain(`public/${href}`);
+    // Passing means the file is sound. The idea is asked about, never scored.
+    expect(out.next[0]).toMatch(/passes all 9 production checks\. That is not a verdict on the idea/);
+    expect(out.review?.concept.questions).toHaveLength(4);
+    expect(out.review?.concept.questions[0]).toContain("a whole keyboard outline");
+    expect(out.review?.concept.flags.join(" ")).toMatch(/one shape sitting inside a tile/);
     expect(logo({ ...base, mark_svg: svg })).toEqual(out);
   });
 
@@ -156,9 +176,9 @@ describe("design_logo with the agent's mark", () => {
     const shape = `<rect x="6" y="6" width="52" height="52" rx="12" fill="${mark}"/>`;
     const wrap = (extra: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${extra}${shape}</svg>`;
     const nothingHidden = (out: ReturnType<typeof logo>) => {
-      for (const file of Object.values(out.kit!.svg)) {
+      for (const [name, file] of Object.entries(out.kit!.svg)) {
         wellFormed(file);
-        expect(file).toContain('rx="12"');
+        if (name !== "wordmark") expect(file).toContain('rx="12"');
         expect(file).not.toMatch(/<!--|<!\[CDATA\[|<\?|alert|example\.com/);
       }
     };
@@ -210,7 +230,8 @@ describe("design_logo with the agent's mark", () => {
     const out = logo({ ...hostile, mark_svg: cleanMark(mark, paper) });
     for (const svg of Object.values(out.kit!.svg)) wellFormed(svg);
     expect(out.kit!.svg.horizontal).toContain("&lt;script&gt;");
-    expect(out.kit!.svg.stacked).toContain("a&lt;b");
+    // The tagline is typeset as outlines like the name, so none of it is markup.
+    expect(out.kit!.svg.stacked).not.toMatch(/a<b|<text/);
   });
 
   it("flags too many shapes, too many colours and artwork outside the canvas", () => {
@@ -237,7 +258,39 @@ describe("make_creatives", () => {
       expect(creative.checks.find((check) => check.rule.startsWith("Text contrast"))?.ok).toBe(true);
       expect(creative.checks.find((check) => check.rule.startsWith("Button contrast"))?.ok).toBe(true);
     }
-    expect(makeCreatives(MakeCreativesInput.parse({ ...base, formats: [...CREATIVE_FORMATS], url: "tact.dev" }))).toEqual(out);
+    expect(creatives({ ...base, formats: [...CREATIVE_FORMATS], url: "tact.dev" })).toEqual(out);
+    // Nine placements, and no composition is another one scaled.
+    expect(new Set(out.creatives.map((c) => c.layout.split("-")[0])).size).toBe(6);
+    expect(out.creatives.every((c) => c.checks.every((check) => check.ok))).toBe(true);
+  });
+
+  it("stays short enough for an agent to read, and says what it left out", () => {
+    const one = makeCreatives(MakeCreativesInput.parse(base));
+    expect(one.creatives.map((c) => c.format)).toEqual(["og", "instagram_square"]);
+    expect(JSON.stringify(one).length).toBeLessThan(45_000);
+    const many = makeCreatives(MakeCreativesInput.parse({ ...base, formats: [...CREATIVE_FORMATS] }));
+    expect(JSON.stringify(many).length).toBeLessThan(75_000);
+    expect(many.left_out.length).toBeGreaterThan(0);
+    expect([...many.creatives.map((c) => c.format), ...many.left_out].sort()).toEqual([...CREATIVE_FORMATS].sort());
+    expect(many.notes.join(" ")).toContain("Call again with only");
+    // Each letter is written once and placed again, never repeated.
+    const ids = [...one.creatives[0].svg.matchAll(/<path id="([^"]+)" d="([^"]+)"/g)];
+    expect(new Set(ids.map((match) => match[2])).size).toBe(ids.length);
+    for (const [, id] of one.creatives[0].svg.matchAll(/<use href="#([^"]+)"/g)) expect(ids.some((match) => match[1] === id)).toBe(true);
+  });
+
+  it("takes the brand's own colours, type and picture", () => {
+    const palette = { background: "#F4F7F8", text: "#12303B", accent: "#0F5C73" };
+    const out = creatives({ ...base, palette, fonts: { heading: "Archivo", body: "Inter" }, image: { url: "https://example.com/a.jpg?w=1&h=2", focus: "top" } });
+    expect(out.brand.palette).toMatchObject({ ...palette, accent_text: "#FFFFFF" });
+    expect(out.brand.font).toMatchObject({ heading: "Archivo", body: "Inter" });
+    for (const { svg } of out.creatives) {
+      wellFormed(svg);
+      expect(svg).toContain('<image href="https://example.com/a.jpg?w=1&amp;h=2"');
+      expect(svg).toContain("xMidYMin slice");
+    }
+    expect(MakeCreativesInput.safeParse({ ...base, image: { url: 'https://x.example/"onload=' } }).success).toBe(false);
+    expect(MakeCreativesInput.safeParse({ ...base, image: { url: "javascript:alert(1)" } }).success).toBe(false);
   });
 
   it("writes headlines only from the user's words and prints proof only when given", () => {
@@ -249,10 +302,43 @@ describe("make_creatives", () => {
     expect(withProof.creatives[0].svg).toContain("Used by 40 design teams");
   });
 
-  it("flags a headline that is too long for a small placement", () => {
-    const long = creatives({ ...base, headline: "A remarkably long headline that will never fit inside a medium rectangle ad unit at all", formats: ["display_mrec"] });
-    const checks = long.creatives[0].checks;
-    expect(checks.find((check) => check.rule.startsWith("Headline ≤"))?.ok).toBe(false);
+  it("sets the whole headline and never cuts the sentence", () => {
+    const every = (headline: string, extra = {}) => creatives({ product: "Tact", headline, cta: "Start free", formats: [...CREATIVE_FORMATS], ...extra });
+    for (const headline of ["The gas bill, split before the kettle boils", "Know what the contract says before you sign it", "Sourdough out of the oven at seven", "The manager for your coding agent.", "A remarkably long headline that still fits inside a medium rectangle ad unit"]) {
+      const out = every(headline);
+      expect(out.needs_headline, headline).toEqual([]);
+      for (const creative of out.creatives) {
+        expect(creative.headline, creative.format).toBe(headline);
+        // Over the advisory length it is still set whole; the length check says so and nothing else fails.
+        expect(creative.checks.filter((check) => !check.ok && !check.rule.startsWith("Headline ≤")), creative.format).toEqual([]);
+        expect(creative.checks.find((check) => check.rule.startsWith("Headline ≤"))?.ok).toBe(headline.length <= FORMAT_SPECS[creative.format].headlineLimit);
+      }
+      expect(out.copy.headline_variants.join(" ")).not.toContain("Meet Tact");
+    }
+  });
+
+  it("uses another whole sentence of the user's, marked for review, or leaves the size out", () => {
+    const word = "Donaudampfschifffahrtsgesellschaftskapitaene";
+    const at = (extra: object) => creatives({ product: "Tact", headline: word, cta: "Start free", formats: ["display_skyscraper"], ...extra });
+    const borrowed = at({ benefit: "boats that run on time" }).creatives[0];
+    expect(borrowed.headline).toBe("Boats that run on time");
+    expect(borrowed.checks.find((check) => check.rule === "Your headline, whole")).toMatchObject({ ok: false });
+    const none = at({});
+    expect(none.creatives).toEqual([]);
+    expect(none.left_out).toEqual([]);
+    expect(none.needs_headline).toEqual(["display_skyscraper"]);
+    expect(none.notes.join(" ")).toContain("Ask the user for a shorter headline");
+  });
+
+  it("keeps the brand on every size, with a picture and without", () => {
+    for (const extra of [{}, { image: { url: "https://example.com/a.jpg" } }]) {
+      const out = creatives({ ...base, formats: [...CREATIVE_FORMATS], ...extra });
+      for (const creative of out.creatives) expect(creative.checks.find((check) => check.rule === "Brand is visible"), creative.format).toMatchObject({ ok: true, detail: "The name is on it." });
+    }
+  });
+
+  it("does not invent a line under the headline from the audience", () => {
+    expect(creatives({ product: "Ledger", headline: "Books closed by Friday", audience: "freelancers" }).copy.subhead).toBeNull();
   });
 
   it("requires a headline or a benefit and escapes text", () => {
@@ -276,7 +362,7 @@ describe("make_creatives and the brand's mark", () => {
     for (const creative of out.creatives) {
       wellFormed(creative.svg);
       // Backgrounds, the button and type outlines; no symbol, monogram tile or other drawn mark.
-      expect(creative.svg).not.toMatch(/<circle|<ellipse|<polygon|<image|<use|<text/);
+      expect(creative.svg).not.toMatch(/<circle|<ellipse|<polygon|<image|<text/);
       expect(creative.svg).not.toContain('rx="12"');
     }
   });
@@ -291,9 +377,8 @@ describe("make_creatives and the brand's mark", () => {
       wellFormed(creative.svg);
       // The agent's two shapes are in every creative, and they are the only shapes added.
       expect(creative.svg).toContain('rx="12"');
-      const added = count(creative.svg, /<rect/g) - count(plain.creatives[index].svg, /<rect/g);
-      expect(added).toBeGreaterThanOrEqual(1);
-      expect(creative.svg).not.toMatch(/<circle|<ellipse|<polygon|<image|<use/);
+      expect(plain.creatives[index].svg).not.toContain('rx="12"');
+      expect(creative.svg).not.toMatch(/<circle|<ellipse|<polygon|<image/);
     });
     expect(creatives({ ...base, mark_svg: agentMark })).toEqual(out);
   });
@@ -333,8 +418,8 @@ describe("make_creatives and the brand's mark", () => {
 describe("audit_page form counting", () => {
   it("does not count honeypot or hidden fields as visible form fields", async () => {
     const { auditPage } = await import("../src/lib/tools/audit-page");
-    const fields = (extra: string) => `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width"><title>Contact us today</title></head><body><main><h1>Contact</h1>
-      <form><input name="name"><input type="email" name="email"><select name="topic"><option>a</option></select><textarea name="m"></textarea>${extra}<button>Send</button></form>
+    const fields = (extra: string) => `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width"><title>Create your account</title></head><body><main><h1>Create an account</h1>
+      <form><input name="name"><input type="email" name="email"><input name="role"><input type="password" name="password">${extra}<button>Create account</button></form>
       <p>${"Words about the product and how support works. ".repeat(20)}</p></main></body></html>`;
     const honeypot = await auditPage({ html: fields('<input name="website" aria-hidden="true" tabindex="-1">'), goal: "signup" });
     expect(honeypot.findings.some((finding) => finding.id === "form-too-long")).toBe(false);

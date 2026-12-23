@@ -2,6 +2,10 @@ import { z } from "zod";
 import { CACHE_TTL_SECONDS } from "../env";
 import type { Plan } from "../types";
 import { auditPage } from "./audit-page";
+import { auditSeo, AUDIT_SEO_DESCRIPTION, AUDIT_SEO_EXAMPLE, AUDIT_SEO_TITLE, AuditSeoInput, AuditSeoOutput, AuditSeoShape } from "./audit-seo";
+import { gradePost, GRADE_POST_DESCRIPTION, GRADE_POST_EXAMPLE, GRADE_POST_TITLE, GradePostInput, GradePostOutput, GradePostShape, planPost, PLAN_POST_DESCRIPTION, PLAN_POST_EXAMPLE, PLAN_POST_TITLE, PlanPostInput, PlanPostOutput, PlanPostShape } from "./blog";
+import { planSite, PLAN_SITE_DESCRIPTION, PLAN_SITE_EXAMPLE, PLAN_SITE_TITLE, PlanSiteInput, PlanSiteOutput, PlanSiteShape } from "./plan-site";
+import { makeSeoFiles, MAKE_SEO_FILES_DESCRIPTION, MAKE_SEO_FILES_EXAMPLE, MAKE_SEO_FILES_TITLE, MakeSeoFilesInput, MakeSeoFilesOutput, MakeSeoFilesShape } from "./seo-files";
 import { chooseImages } from "./choose-images";
 import { designCli } from "./design-cli";
 import { mapCode, MapCodeInput, MapCodeOutput, MapCodeShape } from "./map-code";
@@ -66,11 +70,16 @@ export const TOOL_NAMES = [
   "make_creatives",
   "design_cli",
   "map_code",
+  "plan_site",
+  "audit_seo",
+  "make_seo_files",
+  "plan_post",
+  "grade_post",
 ] as const;
 
 export type ToolName = (typeof TOOL_NAMES)[number];
 
-export const TOOL_VERSION = "2026-12-19";
+export const TOOL_VERSION = "2026-12-22";
 
 export interface ToolContext {
   appUrl: string;
@@ -100,6 +109,8 @@ export interface ToolDefinition {
   inputSchema: z.ZodTypeAny;
   inputShape: Record<string, z.ZodTypeAny>;
   outputSchema: z.ZodTypeAny;
+  /** Publish the existing data schema inside the direct MCP success envelope. */
+  structuredMcp?: boolean;
   cacheTtlSeconds: number;
   /** `deterministic` tools never call a model; `claude` may, with a fallback. */
   engine: "deterministic" | "claude";
@@ -122,6 +133,81 @@ export function isToolName(value: string): value is ToolName {
 }
 
 export const TOOLS: Record<ToolName, ToolDefinition> = {
+  plan_site: {
+    name: "plan_site",
+    title: PLAN_SITE_TITLE,
+    description: PLAN_SITE_DESCRIPTION,
+    inputSchema: PlanSiteInput,
+    inputShape: PlanSiteShape,
+    outputSchema: PlanSiteOutput,
+    cacheTtlSeconds: CACHE_TTL_SECONDS.plan_site,
+    engine: "deterministic",
+    examples: [PLAN_SITE_EXAMPLE],
+    planGate: { unlimitedFor: [] },
+    rateCost: 1,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (input) => ({ output: planSite(PlanSiteInput.parse(input)), tokensIn: 0, tokensOut: 0, model: null }),
+  },
+  audit_seo: {
+    name: "audit_seo",
+    title: AUDIT_SEO_TITLE,
+    description: AUDIT_SEO_DESCRIPTION,
+    inputSchema: AuditSeoInput,
+    inputShape: AuditSeoShape,
+    outputSchema: AuditSeoOutput,
+    cacheTtlSeconds: CACHE_TTL_SECONDS.audit_seo,
+    engine: "deterministic",
+    examples: [AUDIT_SEO_EXAMPLE],
+    planGate: { unlimitedFor: [] },
+    rateCost: 1,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    run: async (input) => ({ output: await auditSeo(AuditSeoInput.parse(input)), tokensIn: 0, tokensOut: 0, model: null }),
+  },
+  make_seo_files: {
+    name: "make_seo_files",
+    title: MAKE_SEO_FILES_TITLE,
+    description: MAKE_SEO_FILES_DESCRIPTION,
+    inputSchema: MakeSeoFilesInput,
+    inputShape: MakeSeoFilesShape,
+    outputSchema: MakeSeoFilesOutput,
+    cacheTtlSeconds: CACHE_TTL_SECONDS.make_seo_files,
+    engine: "deterministic",
+    examples: [MAKE_SEO_FILES_EXAMPLE],
+    planGate: { unlimitedFor: [] },
+    rateCost: 1,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (input) => ({ output: makeSeoFiles(MakeSeoFilesInput.parse(input)), tokensIn: 0, tokensOut: 0, model: null }),
+  },
+  plan_post: {
+    name: "plan_post",
+    title: PLAN_POST_TITLE,
+    description: PLAN_POST_DESCRIPTION,
+    inputSchema: PlanPostInput,
+    inputShape: PlanPostShape,
+    outputSchema: PlanPostOutput,
+    cacheTtlSeconds: CACHE_TTL_SECONDS.plan_post,
+    engine: "deterministic",
+    examples: [PLAN_POST_EXAMPLE],
+    planGate: { unlimitedFor: [] },
+    rateCost: 1,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (input) => ({ output: planPost(PlanPostInput.parse(input)), tokensIn: 0, tokensOut: 0, model: null }),
+  },
+  grade_post: {
+    name: "grade_post",
+    title: GRADE_POST_TITLE,
+    description: GRADE_POST_DESCRIPTION,
+    inputSchema: GradePostInput,
+    inputShape: GradePostShape,
+    outputSchema: GradePostOutput,
+    cacheTtlSeconds: CACHE_TTL_SECONDS.grade_post,
+    engine: "deterministic",
+    examples: [GRADE_POST_EXAMPLE],
+    planGate: { unlimitedFor: [] },
+    rateCost: 1,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (input) => ({ output: gradePost(GradePostInput.parse(input)), tokensIn: 0, tokensOut: 0, model: null }),
+  },
   pick_fonts: {
     name: "pick_fonts",
     title: "Pick Google Fonts pairings",
@@ -130,6 +216,7 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
     inputSchema: PickFontsInput,
     inputShape: PickFontsShape,
     outputSchema: PickFontsOutput,
+    structuredMcp: true,
     cacheTtlSeconds: CACHE_TTL_SECONDS.pick_fonts,
     engine: "deterministic",
     examples: [
@@ -183,7 +270,7 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
     name: "optimize_copy",
     title: "Rewrite headlines, CTAs and value props",
     description:
-      "Rewrite a headline, CTA, value prop or subheadline using named conversion frameworks (PAS, AIDA, specificity, social proof, FAB, risk reversal, curiosity, loss aversion, JTBD, before-after-bridge, 4U, benefit-led). Returns variants with the framework, rationale, best-fit industries and word count. Never invents proof: pass real numbers or testimonials in `proof` / `number`. Uses a language model when the deployment has one configured, curated formulas otherwise.",
+      "Rewrite a headline, CTA, value prop or subheadline using plain and named patterns (plain, direct, benefit-led, FAB, PAS, before-after-bridge, loss aversion, JTBD, specificity, curiosity, risk reversal, social proof, AIDA, 4U). A pattern that needs a fact you did not pass is left out. Returns variants with the framework, rationale, best-fit industries and word count. Never invents proof: pass real numbers or testimonials in `proof` / `number`. Uses a language model when the deployment has one configured, curated formulas otherwise.",
     inputSchema: OptimizeCopyInput,
     inputShape: OptimizeCopyShape,
     outputSchema: OptimizeCopyOutput,
@@ -249,7 +336,7 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
     name: "audit_page",
     title: "Audit a page for conversion and design",
     description:
-      "Score a live URL or raw HTML from 0-100 across hierarchy, CTA, trust, clarity, mobile and speed, then return prioritized fixes with evidence. The discovery report checks canonical URLs, indexing restrictions, visible answers, reference links and JSON-LD separately. Runs 34 deterministic checks on the parsed document (headings, CTA placement and wording, trust signals, forms, viewport, fixed widths, image dimensions, script and stylesheet counts, TTFB). Does not render the page, so colour contrast and real layout shift are out of scope.",
+      "Score a live URL or raw HTML from 0-100 across hierarchy, CTA, trust, clarity, mobile and speed, then return prioritized fixes with evidence. The discovery report checks canonical URLs, indexing restrictions, visible answers, reference links and JSON-LD separately. Runs 53 deterministic checks on the parsed document (headings, CTA placement and wording, forms, viewport, fixed widths, image dimensions, script counts, TTFB, and common generated-page looks). Text contrast is measured on plain colours; in URL mode the page's stylesheets are read too. Missing customer proof is listed as skipped, not scored. Does not render the page: text over pictures and layout shift are out of scope. An A means no known faults, not good design.",
     inputSchema: AuditPageInput,
     inputShape: AuditPageShape,
     outputSchema: AuditPageOutput,
@@ -320,7 +407,7 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
     name: "get_layout_patterns",
     title: "Get a page layout pattern",
     description:
-      "Return the curated section order for a page type (saas_landing, ai_landing, pricing, ecommerce_pdp, waitlist, docs, blog_post, portfolio, dashboard, about, features, integrations, changelog, careers, checkout, thank_you), with the job of each section, components, copy notes, conversion tips, Tailwind example markup and a pre-launch checklist. Use before building or restructuring a page.",
+      "Return the section order for a page type (saas_landing, ai_landing, shop_home, pricing, ecommerce_pdp, waitlist, docs, blog_post, portfolio, dashboard, about, features, integrations, changelog, careers, checkout, thank_you), chosen for the subject when you pass `brief` or `industry`, with the hero form, the job of each section, components, copy notes, conversion tips, Tailwind example markup and a pre-launch checklist. Use before building or restructuring a page.",
     inputSchema: GetLayoutPatternsInput,
     inputShape: GetLayoutPatternsShape,
     outputSchema: GetLayoutPatternsOutput,
@@ -347,7 +434,7 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
     name: "design_page",
     title: "Design a complete page from one brief",
     description:
-      "Return a discovery plan for search, direct answers and evidence with every design. Compose a complete page design from one brief: the curated layout pattern and section order, a Google Fonts pairing with a full type scale, a WCAG-checked palette, a 4px spacing scale, CSS variables, a Tailwind theme, per-section layout recipes with Tailwind classes, a page-level grid with regions and form classes where the pattern needs an input, and hero art direction. Deterministic: the same brief returns the same spec, and the font and palette match pick_fonts and pick_colors for that brief. It returns a specification, not rendered HTML; use audit_page on the built page and verify_fix to prove a fix.",
+      "Compose a complete page design from one brief. It reads the subject, so a yoga studio and a crypto wallet get different pages, and returns an art direction with one signature move, a hero concept, a copy angle from the brief's own words, what to avoid, the section order, a Google Fonts pairing with a type scale, a WCAG-checked palette, CSS variables and ds- classes, a Tailwind theme, per-section layout recipes with Tailwind classes and named parts, hero art direction and image direction, plus a discovery plan for search, direct answers and evidence. `variation` 0, 1, 2 or 3 returns a different direction for the same brief, or pin `direction`, `layout`, `font_pair` or `palette`. `goal` is optional and includes contact (call or write) and visit (come in person) for local businesses. If the subject is not recognised the notes say so: pass `industry` or `vibe`. Deterministic: the same brief returns the same spec. It returns a specification, not rendered HTML; use audit_page on the built page and verify_fix to prove a fix.",
     inputSchema: DesignPageInput,
     inputShape: DesignPageShape,
     outputSchema: DesignPageOutput,
@@ -379,7 +466,7 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
     name: "design_logo",
     title: "Coach a logo: brief, review, files from your mark",
     description:
-      "Logos for a brand. Call it with the brand to get `starters`: three finished marks built from the name and palette (a signed initial, a tile, a geometric mark), each passing all nine gates and each with a `horizontal` lockup to show the user. It also returns `brief` for drawing your own: what is particular about the name, three directions, the clichés to avoid, construction rules (64 grid, stroke, radius, colours) and the gates. Send the chosen starter's `mark_svg`, or your own drawing, back in `mark_svg`: Tact returns `review` (each gate, pass or fail, with the fix) and `kit`, one file set built around your mark: horizontal and stacked lockups with the name typeset and outlined in the real typeface, a 512px app icon, a favicon and a one-colour version, plus `install` paths. Apply `review.fixes` and send it again until `review.passes` is true, then use the files. If no mark can be read from the SVG, `kit` stays null and only the fixes come back. Colours and typeface come from the same engines as pick_colors and pick_fonts. Deterministic and cached.",
+      "Logos for a brand. Call it with the brand to get `starters`: three quick starting points (a drawing of the trade, the initial, the name alone), each passing every gate and each with a `horizontal` lockup to show the user. Send `industry`: without a field it knows, Tact says so and draws nothing about the business. It also returns `brief` for drawing your own: what is particular about the name, three directions, the clichés to avoid, construction rules (64 grid, stroke, radius, colours) and the gates. Send the chosen starter's `mark_svg`, or your own drawing, back in `mark_svg`: Tact returns `review` (each gate, pass or fail, with the fix) and `kit`, one file set built around your mark: horizontal and stacked lockups with the name typeset and outlined in the real typeface, a 512px app icon, a favicon and a one-colour version, plus `install` paths. Apply `review.fixes` and send it again until `review.passes` is true, then use the files. If no mark can be read from the SVG, `kit` stays null and only the fixes come back. Colours and typeface come from the same engines as pick_colors and pick_fonts. Deterministic and cached.",
     inputSchema: DesignLogoInput,
     inputShape: DesignLogoShape,
     outputSchema: DesignLogoOutput,
@@ -396,7 +483,7 @@ export const TOOLS: Record<ToolName, ToolDefinition> = {
     name: "make_creatives",
     title: "Make social and ad creatives around your copy and mark",
     description:
-      "Produce on-brand social and ad images as SVG at each placement's exact size: Open Graph, X, LinkedIn, Instagram square and story, Reddit, and Google Display (300×250, 728×90, 160×600). Headlines are wrapped and sized to fit inside each platform's safe zone, and every creative reports contrast, headline length and truncation checks. Copy variants are built only from the supplied headline, benefit and audience; proof is printed only if supplied. Tact draws no brand mark: pass your own in `mark_svg` (it goes through the same review as design_logo and is placed in one colour), or leave it out and the creative carries the product name in type only. Use for launch posts, ads and link previews. Deterministic and cached.",
+      "Produce on-brand social and ad images as SVG at each placement's exact size: Open Graph, X, LinkedIn, Instagram square and story, Reddit, and Google Display (300×250, 728×90, 160×600). Headlines are wrapped and sized to fit inside each platform's safe zone, and every creative reports contrast, headline length and brand checks. The headline is set whole as sent and never cut; a size where it cannot be read is listed in `needs_headline` instead of drawn. Copy variants are built only from the supplied headline, benefit and audience; proof is printed only if supplied. Tact draws no brand mark: pass your own in `mark_svg` (it goes through the same review as design_logo and is placed in one colour), or leave it out and the creative carries the product name in type only. Use for launch posts, ads and link previews. Deterministic and cached.",
     inputSchema: MakeCreativesInput,
     inputShape: MakeCreativesShape,
     outputSchema: MakeCreativesOutput,

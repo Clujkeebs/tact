@@ -15,7 +15,7 @@ describe("audit_page grades a page by what it is for", () => {
   it("detects an article and skips landing-only checks, saying why", async () => {
     const out = await auditPage({ html: article, goal: "signup" });
     expect(out.page.kind).toBe("article");
-    expect(out.page.detected_from).toBe("article markup");
+    expect(out.page.detected_from).toContain("og:type article");
     const ids = out.findings.map((f) => f.id);
     for (const id of LANDING_ONLY) expect(ids).not.toContain(id);
     expect(out.page.skipped.map((s) => s.id)).toEqual(expect.arrayContaining(LANDING_ONLY));
@@ -25,8 +25,10 @@ describe("audit_page grades a page by what it is for", () => {
   it("still applies every check when the same page is declared a landing page", async () => {
     const asLanding = await auditPage({ html: article, goal: "signup", kind: "landing" });
     const asArticle = await auditPage({ html: article, goal: "signup" });
-    expect(asLanding.page.skipped).toEqual([]);
-    expect(asLanding.findings.map((f) => f.id)).toEqual(expect.arrayContaining(["testimonials-missing", "social-proof-missing"]));
+    // Having no testimonial is not a fault, so it is noted, never scored.
+    expect(asLanding.page.skipped.map((s) => s.id)).toEqual(["social-proof-missing", "testimonials-missing"]);
+    expect(asLanding.page.skipped.every((s) => s.why.startsWith("Not a fault"))).toBe(true);
+    expect(asLanding.findings.map((f) => f.id)).not.toContain("testimonials-missing");
     expect(asArticle.scores.overall).toBeGreaterThan(asLanding.scores.overall);
   });
 
@@ -40,11 +42,18 @@ describe("audit_page grades a page by what it is for", () => {
     expect(app.findings.map((f) => f.id)).not.toContain("thin-content");
   });
 
+  it("does not call a front page an article for one article tag", async () => {
+    const front = article.replace('content="article"', 'content="website"');
+    expect((await auditPage({ html: front, goal: "signup" })).page.kind).toBe("landing");
+    const oneSign = article.replace('<meta property="og:type" content="article">', "");
+    expect((await auditPage({ html: oneSign, goal: "signup" })).page.kind).toBe("landing");
+  });
+
   it("verify_fix grades both sides as the same kind", async () => {
     const before = article;
     const after = article.replace('<meta property="og:type" content="article">', "").replace(/<\/?article>/g, "");
     const out = await verifyFix({ before_html: before, after_html: after, goal: "signup" });
     // Without alignment the after page would be graded as a landing page and pick up landing-only findings.
-    expect(out.introduced.map((f) => f.id)).not.toEqual(expect.arrayContaining(["testimonials-missing"]));
+    for (const id of LANDING_ONLY) expect(out.introduced.map((f) => f.id)).not.toContain(id);
   });
 });

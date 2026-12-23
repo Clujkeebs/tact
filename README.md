@@ -1,41 +1,37 @@
 # Tact
 
-**Your coding agent forgets. Tact remembers.** One MCP server that hands your agent your rules, the right skills, a plan with checks and the lessons from last time, at the start of every task, then records what happened at the end.
+Give your agent a short request and get a plan you can check. Try this in a connected chat.
 
-Free to self-host. Or use the hosted service, which learns from every account. [Pricing](https://www.tactmcp.com/pricing) · [Docs](https://www.tactmcp.com/docs) · [Run your own](SELF_HOSTING.md)
+> Use Tact start. Build me a website for Orchard. We sell fruit boxes to busy families. Show me the first screen, test the main button and tell me what you checked. Finish with the real outcome.
 
-[![Eight pages from the Tact template library](public/readme-templates.jpg)](https://www.tactmcp.com/templates)
+With `project` set to `orchard` and those facts saved by the user, even “build me a website” returns a brief for busy families. In the [synthetic MCP test](tests/mcp-lean.test.ts) Tact proposed **“Show products and a path to order.”** A pottery studio got a trial booking goal instead. The agent still has to build and test the site.
 
-## The problem
+[Connect Tact](https://www.tactmcp.com/docs) · [Hosted plans](https://www.tactmcp.com/pricing) · [Self-host](SELF_HOSTING.md)
 
-- You told your agent a rule last week. After a few compactions it's gone.
-- You installed skills. They never fire.
-- The agent hit the same bug twice and fixed it the same slow way twice.
-- Thirty MCP servers are loaded and nobody knows which ones earn their place.
+## Connect once
 
-Tact doesn't write your code. Your agent does. Tact makes it do the job your way, every time.
-
-## Try it
-
-**Hosted, in Claude Code.** No key to paste. Sign-in happens inside `/mcp`:
+**Claude chat** — Add `https://www.tactmcp.com/mcp` as a custom connector, sign in and enable Tact in the chat’s tools menu. For Claude Code run these commands inside Claude, then use `/mcp` to sign in.
 
 ```
 /plugin marketplace add clujkeebs/tact
 /plugin install tact@tact
 ```
 
-The plugin's hooks tell your agent to open every task with Tact and close it at the end, so there is no first prompt to paste. Free: 50 calls a month, no card.
+**Codex CLI** — Run `codex mcp add tact --url https://www.tactmcp.com/mcp` in a terminal. If sign-in does not start, run `codex mcp login tact`. Sign in, choose **Allow access** and check that `codex mcp list` shows OAuth. Start a new session.
 
-**Any other MCP client:** `https://www.tactmcp.com/mcp`. Snippets for Codex, Grok Build and others are in the [docs](https://www.tactmcp.com/docs).
+**API key fallback** — Create a key in the [dashboard](https://www.tactmcp.com/dashboard). Set `TACT_API_KEY` privately in the environment that starts Codex. Add this to `~/.codex/config.toml` and restart Codex.
 
-**Self-hosted, with no account anywhere:**
-
-```bash
-git clone https://github.com/Clujkeebs/tact.git && cd tact
-npm install && TACT_UNMETERED=true npm run dev
+```toml
+[mcp_servers.tact]
+url = "https://www.tactmcp.com/mcp"
+bearer_token_env_var = "TACT_API_KEY"
 ```
 
-Then follow [SELF_HOSTING.md](SELF_HOSTING.md) to connect your agent (two minutes).
+Check the chat’s tool activity for `start` and `finish`. The client decides which tools to call. Starts use quota and can save task details. Leave secrets and private information out. A recorded finish alone does not verify a result.
+
+**Run locally** — [Use Node 24 and the self-hosting guide](SELF_HOSTING.md). The code is source-available under [FSL-1.1-ALv2](LICENSE.md). Competing use is restricted. The Apache 2.0 grant takes effect two years after the applicable version was made available.
+
+[Explore real website design references and prepare a brief for your agent](https://www.tactmcp.com/references)
 
 ## How it works
 
@@ -49,21 +45,25 @@ Every task is start, work, finish.
 | End, including failures | `finish` | Records the outcome, what worked, what broke and what fixed it. The next `start` begins with that lesson. |
 | Any time | `remember`, `save_skill` | Keep a rule, preference or lesson, or a way of doing a job. `start` hands it back when it applies. |
 
-Tact also ships design tools that grade and specify pages (`audit_page`, `verify_fix`, `design_page`, `pick_fonts`, `pick_colors`, `optimize_copy`), a template library and Studio. The full list is in the [reference](docs/REFERENCE.md#the-tools).
+Tact also ships design tools that grade and specify pages (`audit_page`, `verify_fix`, `design_page`, `pick_fonts`, `pick_colors`, `optimize_copy`), a design reference library and Studio. The full list is in the [reference](docs/REFERENCE.md#the-tools).
 
 ## Free vs paid
 
 | | Self-hosted | Hosted Free | Pro | Builder |
 | --- | --- | --- | --- | --- |
-| Price | $0 | $0 | $7 a month | $19 a month |
-| Calls | Unlimited | 50 a month | 2,000 a month | 10,000 a month |
-| Rules, memory, lessons, your skills | Yes | Yes | Yes | Yes |
+| Price | Your hosting costs | $0 | $7 a month | $19 a month |
+| Calls | Unmetered with TACT_UNMETERED=true | 50 a month | 2,000 a month | 10,000 a month |
+| Saved memories | Configured plan | 25 | 300 | 1,000 |
 | Skill ranking | From your runs | From every account | From every account | From every account |
 | Servers to run | Yours | None | None | None |
 
 The hosted ranking is the difference: every account's reported outcomes move the shared table (each account's influence is capped), so the skills that actually work come first for everyone.
 
 ## Docs
+
+- [Optional open-source tools by task](docs/optional-recommendations.md)
+
+- [Read a public Solana snapshot](docs/solana-review.md) with MCP start.
 
 - [SELF_HOSTING.md](SELF_HOSTING.md): run your own copy, alone or for a team.
 - [docs/REFERENCE.md](docs/REFERENCE.md): every tool, environment variable, the API, metering and security.

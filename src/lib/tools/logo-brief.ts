@@ -1,10 +1,9 @@
 import { hashString, initials } from "./svg";
 
 /**
- * The coaching half of design_logo. Tact is not the designer and returns no
- * artwork here: the agent (or a person) draws the mark, and this brief gives
+ * The coaching half of design_logo. It returns no artwork here: the agent (or a person) draws the mark, and this brief gives
  * them what a good art director would: what is particular about the name,
- * three directions worth drawing, the clichés to stay away from, the
+ * three directions worth drawing (the starters follow the same three), the clichés to stay away from, the
  * construction rules, and the gates the finished SVG is checked against.
  *
  * Everything in the brief is words and numbers. It must never contain markup
@@ -55,6 +54,7 @@ export const LOGO_GATES: { id: string; rule: string }[] = [
 ];
 
 interface Subject {
+  id: string;
   match: string[];
   /** Things worth drawing: specific, physical, and not the first thing everyone draws. */
   ideas: string[];
@@ -64,16 +64,18 @@ interface Subject {
 
 const SUBJECTS: Subject[] = [
   {
-    match: ["keyboard", "keeb", "keycap", "switch", "typing"],
+    id: "keyboard",
+    match: ["keyboard", "keeb", "keycap", "key switch", "mechanical switch", "typing"],
     ideas: [
       "one keycap seen from above: a rounded square inside a slightly larger one, offset toward the top like a sculpted cap",
-      "the cross of a switch stem, with the brand's initial fitted into one arm",
+      "the cross of a switch stem, with one arm cut short",
       "three keys in a staggered row, the middle one pressed (shorter, or filled)",
     ],
     cliches: ["a whole keyboard outline", "a generic computer monitor", "WASD keys"],
   },
   {
-    match: ["developer", "devtool", "api", "code", "cli", "terminal", "mcp", "agent", "open source", "sdk"],
+    id: "developer",
+    match: ["developer", "devtool", "api", "code", "cli", "terminal", "mcp", "coding agent", "ai agent", "open source", "sdk"],
     ideas: [
       "a text cursor or caret doing the job of one stroke of the initial",
       "a diff: two bars, one shifted or shortened, forming the letter",
@@ -82,7 +84,8 @@ const SUBJECTS: Subject[] = [
     cliches: ["angle brackets </>", "a gear", "a robot head", "a lightning bolt", "a hexagon with a letter in it"],
   },
   {
-    match: ["ai", "machine learning", "model", "llm", "assistant", "copilot"],
+    id: "ai",
+    match: ["ai", "machine learning", "language model", "llm", "assistant", "copilot"],
     ideas: [
       "a shape being corrected: a rough arc next to its clean version",
       "one dot answering another: two marks of different size in conversation",
@@ -91,7 +94,8 @@ const SUBJECTS: Subject[] = [
     cliches: ["a four-point sparkle", "a brain", "a circuit board", "a neural-network node graph", "a robot"],
   },
   {
-    match: ["coffee", "cafe", "café", "roast", "espresso", "tea", "bakery"],
+    id: "coffee",
+    match: ["coffee", "cafe", "café", "roast", "espresso", "tea"],
     ideas: [
       "the ring a cup leaves on a table, open where the initial's counter would be",
       "one line of steam that doubles as the letter's stroke",
@@ -100,7 +104,8 @@ const SUBJECTS: Subject[] = [
     cliches: ["a cup with three steam lines", "a plain coffee bean", "a barista apron badge with crossed tools"],
   },
   {
-    match: ["finance", "fintech", "bank", "payment", "invest", "accounting", "bookkeeping", "budget", "crypto"],
+    id: "finance",
+    match: ["finance", "fintech", "bank", "payment", "payroll", "invest", "accounting", "bookkeeping", "budget", "insurance"],
     ideas: [
       "two equal blocks in balance on a shared edge",
       "a ledger line: the initial sitting on a baseline rule that runs past it",
@@ -109,16 +114,18 @@ const SUBJECTS: Subject[] = [
     cliches: ["a rising line chart with an arrow", "a dollar sign", "a shield", "a piggy bank", "a globe"],
   },
   {
-    match: ["health", "wellness", "clinic", "therapy", "care", "yoga", "fitness", "spa", "skincare", "beauty"],
+    id: "health",
+    match: ["health", "clinic", "therapy", "therapist", "healthcare", "care home", "social care", "medical", "doctor", "dental", "dentist", "nurse", "patients", "patient care", "physio"],
     ideas: [
-      "a breath: one arc that opens wider on the way out",
+      "a plaster, at the angle one ends up on a knee",
       "two rounded forms leaning on each other, sharing an edge",
-      "the initial drawn with a single soft stroke that never closes",
+      "the tab torn from an appointment card, one edge straight and one not",
     ],
     cliches: ["a heart with a pulse line", "a medical cross", "a lotus", "cupped hands", "a leaf"],
   },
   {
-    match: ["food", "restaurant", "kitchen", "bar", "bistro", "pizza", "catering", "grocery"],
+    id: "food",
+    match: ["food", "restaurant", "kitchen", "bar", "bistro", "pizza", "catering", "grocery", "chef", "dining", "wine"],
     ideas: [
       "the house's signature ingredient reduced to one cut shape",
       "a plate seen from above with a single wedge removed",
@@ -127,6 +134,7 @@ const SUBJECTS: Subject[] = [
     cliches: ["a crossed fork and knife", "a chef's hat", "a cloche", "a steaming bowl"],
   },
   {
+    id: "logistics",
     match: ["logistics", "delivery", "freight", "shipping", "transport", "courier", "fleet", "supply"],
     ideas: [
       "a route: two points and the one bend between them",
@@ -136,6 +144,7 @@ const SUBJECTS: Subject[] = [
     cliches: ["a truck silhouette", "a speed-lines arrow", "a globe with a ring", "a map pin"],
   },
   {
+    id: "fashion",
     match: ["fashion", "apparel", "clothing", "atelier", "boutique", "jewellery", "jewelry", "luxury"],
     ideas: [
       "a single stitch or seam line crossing the initial",
@@ -145,7 +154,8 @@ const SUBJECTS: Subject[] = [
     cliches: ["a coat hanger", "a crown", "a diamond", "a script signature"],
   },
   {
-    match: ["real estate", "property", "architecture", "construction", "interior", "home"],
+    id: "property",
+    match: ["real estate", "property", "architect", "construction", "estate agent", "letting", "homes"],
     ideas: [
       "a floor-plan corner: two walls and a door swing",
       "a window with one pane open, built from the initial's counter",
@@ -154,6 +164,7 @@ const SUBJECTS: Subject[] = [
     cliches: ["a house roofline", "a key", "a skyline", "a building inside a circle"],
   },
   {
+    id: "education",
     match: ["education", "course", "school", "learning", "tutor", "coaching", "training"],
     ideas: [
       "a margin note: a short bracket or tick beside a block",
@@ -163,7 +174,8 @@ const SUBJECTS: Subject[] = [
     cliches: ["a graduation cap", "an open book", "a lightbulb", "an owl", "a pencil"],
   },
   {
-    match: ["music", "audio", "podcast", "sound", "radio", "studio"],
+    id: "audio",
+    match: ["music", "audio", "podcast", "sound", "radio", "recording"],
     ideas: [
       "one waveform period, cut flat at the top like a clipped signal",
       "a fader: a line and one offset stop",
@@ -172,7 +184,8 @@ const SUBJECTS: Subject[] = [
     cliches: ["headphones", "a microphone", "an equaliser of five bars", "a treble clef", "a play button"],
   },
   {
-    match: ["security", "privacy", "compliance", "identity", "auth", "insurance"],
+    id: "security",
+    match: ["security", "privacy", "compliance", "identity", "auth", "threat"],
     ideas: [
       "a closed loop with exactly one deliberate gap",
       "two interlocking notches, like a tally or a seal broken in half",
@@ -181,7 +194,8 @@ const SUBJECTS: Subject[] = [
     cliches: ["a shield", "a padlock", "a fingerprint", "an eye"],
   },
   {
-    match: ["travel", "hotel", "outdoor", "adventure", "tour", "camp"],
+    id: "travel",
+    match: ["travel", "hotel", "outdoor", "adventure", "tour", "camping", "trip", "holiday"],
     ideas: [
       "a horizon line with one interruption",
       "a trail switchback: a single line turning twice",
@@ -190,7 +204,8 @@ const SUBJECTS: Subject[] = [
     cliches: ["a paper plane", "a mountain pair with a sun", "a map pin", "a globe"],
   },
   {
-    match: ["design", "creative", "agency", "studio", "marketing", "brand", "media"],
+    id: "design",
+    match: ["design", "creative", "agency", "marketing", "branding", "media"],
     ideas: [
       "a grid cell with one corner pulled out of alignment",
       "a crop mark or registration mark used as the letter's serif",
@@ -198,9 +213,278 @@ const SUBJECTS: Subject[] = [
     ],
     cliches: ["a pen nib", "a paint splash", "a lightbulb", "a rainbow colour wheel", "a megaphone"],
   },
+  {
+    id: "crypto",
+    match: ["crypto", "blockchain", "defi", "web3", "token", "bitcoin", "ethereum", "crypto wallet", "digital wallet", "stablecoin", "on-chain", "onchain"],
+    ideas: [
+      "one coin split in two and slipped, so neither half works without the other",
+      "two blocks that share a corner, each holding on to the one before",
+      "a signature: one stroke that crosses itself exactly once",
+    ],
+    cliches: ["a hexagon", "a chain link", "a coin with a letter in it", "a cube drawn in lines", "a rocket or a moon"],
+  },
+  {
+    id: "books",
+    match: ["bookshop", "bookstore", "bookseller", "books", "publisher", "publishing", "library", "literary"],
+    ideas: [
+      "two books upright and one leaning, with the gap where a copy was taken",
+      "the corner of a page folded down to keep a place",
+      "a shelf seen end on: spines of different heights that also read as the initial",
+    ],
+    cliches: ["an open book", "a pair of reading glasses", "a quill", "a bookmark ribbon", "a stack of books"],
+  },
+  {
+    id: "retail",
+    match: ["shop", "retail", "store", "ecommerce", "e-commerce", "market", "homeware", "gifts", "stationery", "toys"],
+    ideas: [
+      "the awning over the shop window, reduced to its stripes",
+      "the thing sold most, in outline, with its price tag's hole as the only detail",
+      "a shop counter seen from the customer's side: one long edge and one object on it",
+    ],
+    cliches: ["a shopping bag", "a shopping cart", "a price tag with a percent sign", "a storefront icon"],
+  },
+  {
+    id: "garden",
+    match: ["florist", "flower", "garden", "plant", "nursery garden", "landscap", "botanic", "farm", "seeds"],
+    ideas: [
+      "one flower cut from paper: a cup and a stem, nothing else",
+      "the first two leaves of a seedling, one ahead of the other",
+      "a stem tied with a single band, seen as three lines and a cross-stroke",
+    ],
+    cliches: ["a rose", "a leaf in a circle", "a wreath around the name", "a tree with a round crown", "a watering can"],
+  },
+  {
+    id: "children",
+    match: ["children", "child", "kids", "baby", "toddler", "nursery", "preschool", "childcare", "toy", "parent"],
+    ideas: [
+      "three toy blocks, a square, a ball and an arch, balanced the way a child stacks them",
+      "a height mark on a door frame: three short lines and one longer",
+      "the initial drawn the way it is first learned, with one stroke too long",
+    ],
+    cliches: ["a handprint", "a rainbow", "a teddy bear", "a smiling sun", "letters in four primary colours"],
+  },
+  {
+    id: "movement",
+    match: ["yoga", "pilates", "meditation", "breathwork", "mindfulness", "wellness", "movement", "dance", "skincare", "beauty"],
+    ideas: [
+      "a body arched over a mat, in one curve",
+      "a breath: wide lines getting shorter on the way out",
+      "the initial drawn with a single soft stroke that never closes",
+    ],
+    cliches: ["a lotus", "a seated figure", "stacked stones", "a leaf", "a mandala"],
+  },
+  {
+    id: "fitness",
+    match: ["fitness", "gym", "strength", "crossfit", "personal train", "weightlifting", "boxing", "running", "cycling", "sport"],
+    ideas: [
+      "a loaded bar from the front, plates tight to the collars",
+      "chalk marks for a set: four strokes and the one across them",
+      "the initial leaning into a start, cut flat where it meets the floor",
+    ],
+    cliches: ["a flexed arm", "a dumbbell with a letter in it", "a flame", "a running figure", "a shield"],
+  },
+  {
+    id: "bakery",
+    match: ["bakery", "baker", "bread", "sourdough", "pastry", "patisserie", "cake"],
+    ideas: [
+      "a loaf with the cuts a baker makes across the crust",
+      "a stamp in flour: the initial as the clean space it leaves",
+      "one slice, its crust drawn twice as thick as the rest",
+    ],
+    cliches: ["a wheat ear", "a rolling pin", "a chef's hat", "a cupcake", "a croissant outline"],
+  },
+  {
+    id: "furniture",
+    match: ["furniture", "joinery", "joiner", "carpent", "woodwork", "cabinet", "upholster", "interior"],
+    ideas: [
+      "a chair in profile, one thickness all the way round",
+      "a joint about to close: the tongue on one board and the slot it fits",
+      "the end of a board, with the saw's one straight line across it",
+    ],
+    cliches: ["a tree ring", "a saw", "a sofa icon", "a house roofline"],
+  },
+  {
+    id: "photography",
+    match: ["photograph", "photo", "portrait", "camera", "videograph", "film-maker", "filmmaker"],
+    ideas: [
+      "the four corners of a viewfinder closing on one point",
+      "a contact strip with one frame circled",
+      "two rectangles, one crop inside the other",
+    ],
+    cliches: ["a camera", "an aperture of blades", "a lens with a glint", "a script signature"],
+  },
+  {
+    id: "legal",
+    match: ["law", "legal", "lawyer", "solicitor", "attorney", "barrister", "notary", "contract review", "contract law", "contract management", "contracts"],
+    ideas: [
+      "three lines of a contract, the middle one set in",
+      "the line someone signs on, and the small cross at its start",
+      "two initials divided by a single upright rule, as on a brass plate",
+    ],
+    cliches: ["scales of justice", "a gavel", "a column", "a shield", "a quill"],
+  },
+  {
+    id: "energy",
+    match: ["solar", "energy", "renewable", "heat pump", "battery", "wind power", "electricity", "ev charg"],
+    ideas: [
+      "four cells of a roof panel, seen at the angle you see it from the garden",
+      "a dial with its needle past the middle",
+      "a roof edge with the sun's line drawn along it, not above it",
+    ],
+    cliches: ["a sun with rays", "a lightning bolt", "a leaf with a plug", "a wind turbine", "a lightbulb"],
+  },
+  {
+    id: "data",
+    match: ["analytics", "data", "dashboard", "metrics", "reporting", "business intelligence", "forecast"],
+    ideas: [
+      "the widths of a funnel: how many started, stayed and finished",
+      "one bar out of a row, measured by the line beside it",
+      "a before and after: two marks at different heights on one scale",
+    ],
+    cliches: ["a rising bar chart", "a line chart with an arrow", "a pie chart", "an eye", "connected dots"],
+  },
+  {
+    id: "hiring",
+    match: ["recruit", "hiring", "talent", "staffing", "applicant", "human resources", "hr", "jobs"],
+    ideas: [
+      "an empty chair, side on: the seat someone is about to take",
+      "a row of marks with one gap",
+      "a name badge reduced to its clip and one line",
+    ],
+    cliches: ["a magnifying glass over a person", "a handshake", "a briefcase", "abstract people in a circle"],
+  },
+  {
+    id: "community",
+    match: ["charity", "nonprofit", "non-profit", "community", "volunteer", "foundation", "food bank", "mutual aid", "donat"],
+    ideas: [
+      "two hooks holding on to each other",
+      "a crate with one side open",
+      "many short strokes that make one long line",
+    ],
+    cliches: ["a heart", "cupped hands", "a globe held up", "people holding hands in a ring", "a ribbon"],
+  },
+  {
+    id: "trades",
+    match: ["repair", "plumb", "electrician", "mechanic", "garage", "roofing", "builder", "handyman", "engineering", "workshop", "bike"],
+    ideas: [
+      "a hex nut, flat to the bench",
+      "a level: one long bar and the bubble resting in the middle",
+      "the part most often replaced, drawn whole",
+    ],
+    cliches: ["crossed spanners", "a hard hat", "a gear", "a house with a tool in it", "a lightning bolt"],
+  },
+  {
+    id: "hair",
+    match: ["hair", "barber", "hairdress", "salon", "colourist", "beard"],
+    ideas: ["a comb, teeth down", "the parting: two falls of hair and the line between them", "one lock cut straight across"],
+    cliches: ["scissors", "a striped pole", "a face in profile with flowing hair", "a moustache"],
+  },
+  {
+    id: "pets",
+    match: ["dog", "cat", "pet", "groomer", "vet", "veterinar", "puppy", "kennel", "cattery", "horse", "equestrian"],
+    ideas: ["a collar with its tag", "a bowl, full to the brim", "the shape a dog leaves in its bed"],
+    cliches: ["a paw print", "a bone", "a dog and cat in silhouette", "a heart with an ear"],
+  },
+  {
+    id: "brewery",
+    match: ["brewery", "brewing", "brewer", "beer", "taproom", "distillery", "cider", "ale", "gin"],
+    ideas: ["a pint with its head on", "a barrel on its end", "the ring a glass leaves on a bar top"],
+    cliches: ["a hop cone", "crossed barley", "a bottle cap with a letter in it", "a beer mug with foam running over"],
+  },
+  {
+    id: "cleaning",
+    match: ["cleaning", "cleaner", "janitor", "laundry", "laundrette", "window clean", "housekeeping"],
+    ideas: ["a squeegee at the top of a clean window", "a bucket with its handle up", "one clear stripe through a dull square"],
+    cliches: ["a sparkle or a gleam", "a mop and bucket cartoon", "a bubble", "a house with a shine on it"],
+  },
+  {
+    id: "funeral",
+    match: ["funeral", "undertaker", "cremat", "memorial", "bereave", "hospice"],
+    ideas: ["a light left on in a doorway", "two lines side by side, one of which stops", "an open gate"],
+    cliches: ["a dove", "a lily", "a cross on a hill", "an angel", "folded hands"],
+  },
+  {
+    id: "bells",
+    match: ["bell", "bellring", "carillon", "bell foundry", "bell hanging"],
+    ideas: ["the path two bells take as they change places in the row", "a bell in section, heavy at the lip", "the wheel and rope that swing it"],
+    cliches: ["a bell with sound waves", "a church tower", "a ribbon and bell", "a musical note"],
+  },
+  {
+    id: "church",
+    match: ["church", "chapel", "parish", "ministry", "diocese", "synagogue", "mosque", "temple", "faith"],
+    ideas: ["the door of the building, standing open", "a pair of its windows, one taller than the other", "the pattern in its floor"],
+    cliches: ["a plain cross in a circle", "a dove", "praying hands", "a steeple", "a flame"],
+  },
+  {
+    id: "bees",
+    match: ["bee", "beekeep", "honey", "apiary", "hive"],
+    ideas: ["a hive in the corner of a field: boxes, a roof and the way in", "a frame lifted out, partly filled", "the line of a bee going out and coming back"],
+    cliches: ["a hexagon", "a cartoon bee", "a honey dipper", "a dripping edge"],
+  },
+  {
+    id: "wedding",
+    match: ["wedding", "bridal", "bride", "event planner", "event planning", "party", "celebrant"],
+    ideas: ["two chairs drawn up to face each other", "the aisle between two blocks of seats", "a table plan with one name moved"],
+    cliches: ["interlocking rings", "a heart", "an ampersand in script", "a floral wreath", "a champagne glass"],
+  },
+  {
+    id: "cars",
+    match: ["car wash", "car", "valeting", "vehicle", "motor", "tyre", "driving", "automotive", "dealership", "van hire"],
+    ideas: ["a windscreen after one pass of the wiper", "a wheel from the side, reduced to tyre and hub", "the lane markings on a bend"],
+    cliches: ["a car in side view", "a speedometer", "a chequered flag", "wings", "a water drop with a car in it"],
+  },
+  {
+    id: "sauna",
+    match: ["sauna", "steam room", "hot tub", "bathhouse", "cold plunge", "spa"],
+    ideas: ["the ladle that throws water on the stones", "two benches, the top one hotter", "the small window in the door"],
+    cliches: ["three wavy steam lines", "a flame", "a water drop", "a log cabin", "a leaf"],
+  },
+  {
+    id: "museum",
+    match: ["museum", "gallery", "exhibition", "heritage", "archive", "sculpture", "art"],
+    ideas: ["one object on a plinth, with space around it", "a picture and the small card beside it", "the plan of the building"],
+    cliches: ["a classical column", "a picture frame on its own", "a palette and brush", "a temple front"],
+  },
+  {
+    id: "gaming",
+    match: ["gaming", "game", "esports", "arcade", "board game", "tabletop"],
+    ideas: ["the last block falling into place", "two ledges and the jump between them", "the move that wins it: one piece out of line"],
+    cliches: ["a controller", "a joystick", "a pixel ghost", "a mascot with an angry face", "a dice"],
+  },
+  {
+    id: "tickets",
+    match: ["ticket", "box office", "theatre", "theater", "concert", "festival", "cinema", "live event", "venue"],
+    ideas: ["a ticket and its stub, just after the tear", "two rows of seats, and yours", "a curtain a hand wide open"],
+    cliches: ["a ticket with a star on it", "a spotlight", "comedy and tragedy masks", "a crowd in silhouette"],
+  },
+  {
+    id: "weather",
+    match: ["weather", "climate", "meteorolog", "rainfall", "storm"],
+    ideas: ["the sign for a front, as weather maps draw it", "a rain gauge after a wet night", "the lines of equal pressure closing on one point"],
+    cliches: ["a sun behind a cloud", "a raindrop", "an umbrella", "a lightning bolt", "a thermometer"],
+  },
+  {
+    id: "ceramics",
+    match: ["ceramic", "pottery", "potter", "stoneware", "porcelain", "clay", "tableware", "glassware"],
+    ideas: ["a footed bowl, thrown in one go", "a jar with the line a finger leaves in the clay", "a glaze line that stops short of the foot"],
+    cliches: ["a vase with a flower in it", "hands on a wheel", "a kiln flame", "a brush-drawn circle"],
+  },
+  {
+    id: "watches",
+    match: ["watchmak", "watch", "clock", "horolog", "timepiece"],
+    ideas: ["the crown, pulled out to set the time", "five marks from the edge of a dial, the last one longer", "one tooth of the escape wheel"],
+    cliches: ["a clock face", "a pair of hands at ten past ten", "a gear train", "an hourglass", "a crown for a king"],
+  },
+  {
+    id: "hobby",
+    match: ["model railway", "model shop", "scale model", "model kit", "miniature", "hobby", "craft", "sewing", "knitting", "yarn", "haberdash"],
+    ideas: ["the points: a line and the branch leaving it", "two parts of a kit, still on the frame", "the smallest tool on the bench, drawn largest"],
+    cliches: ["a steam engine in side view", "a paintbrush", "a ball of wool with needles", "a magnifying glass"],
+  },
 ];
 
 const DEFAULT_SUBJECT: Subject = {
+  id: "",
   match: [],
   ideas: [
     "the one physical object or gesture a customer would name first, reduced to two shapes",
@@ -210,19 +494,46 @@ const DEFAULT_SUBJECT: Subject = {
   cliches: ["a globe", "a swoosh around a letter", "a lightbulb", "a generic abstract person", "a letter inside a hexagon or circle"],
 };
 
-function subjectFor(text: string): Subject {
-  const lower = text.toLowerCase();
+/** Words match from their start ("roast" finds "roastery"); short ones only whole, or "repair" becomes an AI company. */
+const matches = (word: string, text: string) => new RegExp(`(?<![a-z0-9])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${word.length <= 4 ? "s?(?![a-z0-9])" : ""}`).test(text);
+
+/** Words that name a way of trading, not a trade. Any word that names the trade itself beats them: a model railway shop is about railways. */
+const GENERAL = new Set(["clinic", "shop", "store", "retail", "market", "ecommerce", "e-commerce", "training", "coaching", "design", "creative", "media", "agency", "repair", "workshop", "engineering", "delivery", "community", "supply", "care", "assistant", "data", "reporting", "luxury", "craft", "art", "party", "builder", "motor", "salon", "garage", "bar", "homes", "interior", "jobs"]);
+
+/**
+ * The kind of business, from what the business says it is. The vibe never
+ * decides: "patient" describes a watchmaker's manner, not a clinic. It only
+ * settles a tie. A field that was named and not recognised stays unknown,
+ * because a drawing of the wrong trade is worse than none.
+ */
+export function subjectFor(input: { brand: string; industry?: string; vibe: string }): Subject {
+  const industry = (input.industry ?? "").toLowerCase().trim();
+  const brand = input.brand.toLowerCase();
+  const vibe = input.vibe.toLowerCase();
+  const points = (subject: Subject, text: string) => subject.match.filter((word) => matches(word, text)).reduce((sum, word) => sum + (GENERAL.has(word) ? 1 : 3), 0);
   let best = DEFAULT_SUBJECT;
   let bestScore = 0;
   for (const subject of SUBJECTS) {
-    // Short tokens ("ai", "bar") only count as whole words, or "repair" becomes an AI company.
-    const score = subject.match.filter((word) => (word.length <= 3 ? new RegExp(`\\b${word}\\b`).test(lower) : lower.includes(word))).length;
+    const said = points(subject, industry || brand);
+    if (said === 0) continue;
+    const score = said + (industry ? Math.min(0.9, points(subject, brand) * 0.2) : 0) + Math.min(0.09, points(subject, vibe) * 0.01);
     if (score > bestScore) {
       best = subject;
       bestScore = score;
     }
   }
   return best;
+}
+
+/** What to ask about a finished mark. No program can answer these, so they are never scored. */
+export function conceptQuestions(input: { brand: string; industry?: string; vibe: string }): string[] {
+  const { id, cliches } = subjectFor(input);
+  return [
+    `Would someone call it ${cliches.slice(0, 4).join(", or ")}? ${id ? "Those are what everyone in the field draws." : "Those are what people draw for any company."}`,
+    `Could a competitor use it by changing the name? If so, what in it is only true of ${input.brand}?`,
+    "Shown for two seconds and taken away, could someone describe it in a few words?",
+    "Is anything in it there only to fill space? Take that part out and look again.",
+  ];
 }
 
 const LETTER_NOTES: Record<string, string> = {
@@ -314,7 +625,7 @@ function feelFor(vibe: string, industry: string): Feel {
 
 export function logoBrief(input: LogoBriefInput): LogoBrief {
   const industry = input.industry ?? "";
-  const subject = subjectFor(`${industry} ${input.brand} ${input.vibe}`);
+  const subject = subjectFor(input);
   const feel = feelFor(input.vibe, industry);
   const marks = initials(input.brand);
   // Rotate the subject ideas by brand, so two brands in one industry lead with different ideas.
@@ -323,7 +634,7 @@ export function logoBrief(input: LogoBriefInput): LogoBrief {
   const gridNote = `Snap every point to the ${4}-unit grid and keep strokes ${feel.stroke} units wide.`;
 
   return {
-    summary: `Draw the mark for "${input.brand}" yourself as SVG, using one of the directions below, then call design_logo again with it in \`mark_svg\`. Tact checks it against the gates and returns \`kit\`: the lockups, app icon and favicon built around your mark, with the name set in ${input.fontFamily}. Or start from one of the three marks in \`starters\` and send that instead.`,
+    summary: `Draw the mark for "${input.brand}" yourself as SVG, using one of the directions below, then call design_logo again with it in \`mark_svg\`. Tact checks it against the gates and returns \`kit\`: the lockups, app icon and favicon built around your mark, with the name set in ${input.fontFamily}. \`starters\` holds three quick starting points, not finished drawings of the directions below.${subject.id ? "" : ` Tact does not know ${industry ? `the field "${industry}"` : "what this business does"}, so the ideas and warnings here are general: ask the user what a customer sees, holds or hears first, and draw from that.`}`,
     name_notes: nameNotes(input.brand, input.fontFamily),
     directions: [
       {
@@ -358,7 +669,7 @@ export function logoBrief(input: LogoBriefInput): LogoBrief {
       },
     ],
     avoid: [
-      ...subject.cliches.map((cliche) => `${cliche[0].toUpperCase()}${cliche.slice(1)}: the first thing everyone in this field draws.`),
+      ...subject.cliches.map((cliche) => `${cliche[0].toUpperCase()}${cliche.slice(1)}: ${subject.id ? "the first thing everyone in this field draws" : "a stand-in used for any company"}.`),
       "A letter dropped inside a circle, square or hexagon with nothing done to the letter.",
       "Detail that disappears at 16px: thin outlines, small gaps, more than three separate parts.",
     ],

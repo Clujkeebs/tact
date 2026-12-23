@@ -3,7 +3,9 @@ import { expect, test } from "@playwright/test";
 const ORIGIN = "http://127.0.0.1:3101";
 
 const ROUTES = [
-  { path: "/", h1: /Turn rough prompts into checked work/i },
+  { path: "/agents", h1: /How does an agent use Tact/i },
+  { path: "/demos", h1: /See Tact grade a page, then fix it/i },
+  { path: "/", h1: /^Your AI stops making the same mistake twice\.$/ },
   { path: "/pricing", h1: /Pay for calls/i },
   { path: "/docs", h1: /The loop, then every tool/i },
   { path: "/blog", h1: /How to get better work from your coding agent/i },
@@ -17,7 +19,7 @@ const ROUTES = [
   { path: "/landing-page-audit", h1: /Landing page audit/i },
   { path: "/privacy", h1: /Privacy, cookies and analytics consent/i },
   { path: "/logo-coach", h1: /Your agent draws the logo/i },
-  { path: "/login", h1: /Sign in or create a free account/i },
+  { path: "/login", h1: /Connect your agent to Tact/i },
 ];
 
 test("every public page is 200 with unique title, description and canonical", async ({ page }) => {
@@ -98,8 +100,14 @@ test("blog posts and SEO pages expose a visible breadcrumb and a matching Breadc
 });
 
 test("blog posts link into SEO pages and the SEO pages link back", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Blog" }).click();
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  // The bar's lists open on a press, so wait until the page is interactive.
+  await expect(page.getByLabel("Analytics consent")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  // Blog sits in the Docs list of the grouped bar: open the list, then follow the link.
+  const main = page.getByRole("navigation", { name: "Main" });
+  await main.getByRole("button", { name: "Docs", exact: true }).click();
+  await main.getByRole("link", { name: "Blog", exact: true }).click();
   await expect(page).toHaveURL(/\/blog$/);
 
   await page.getByRole("link", { name: /MCP call sequence/i }).first().click();
@@ -148,8 +156,8 @@ test("sitemap and robots expose the public surface", async ({ request }) => {
   ]) {
     expect(xml).toContain(`<loc>${ORIGIN}${path}</loc>`);
   }
-  // App routes stay out. Match the route itself: template slugs such as
-  // /templates/dashboard--devtools--cinematic are public pages and belong here.
+  expect(xml).not.toContain(ORIGIN + "/templates");
+  expect(xml).toContain(ORIGIN + "/references/apple");
   for (const path of ["/dashboard", "/login", "/status"]) {
     expect(xml).not.toMatch(new RegExp(`<loc>${ORIGIN}${path}(/[^<]*)?</loc>`));
   }
@@ -189,7 +197,7 @@ test("signed-out or forged dashboard requests get a real 307", async ({ request 
 test("status page renders the live health contract and setup gaps", async ({ page }) => {
   const response = await page.goto("/status", { waitUntil: "domcontentloaded" });
   expect(response?.status()).toBe(200);
-  await expect(page.locator("h1")).toHaveText(/What this deployment has, and what it still needs/i);
+  await expect(page.locator("h1")).toHaveText(/Is Tact working right now/i);
   await expect(page.getByText("Needs configuration", { exact: true })).toBeVisible();
   await expect(page.getByText(/ALLOW_DEV_AUTH is enabled in production/i)).toBeVisible();
   await expect(page.getByText("Production database", { exact: true })).toBeVisible();
@@ -299,6 +307,7 @@ test("homepage preview carries an edited request into the optimizer privately an
   const sent: string[] = [];
   page.on("request", r => { if ((r.url() + r.postData()).includes("HOME_ONLY")) sent.push(r.url()); });
   await page.goto("/", { waitUntil: "networkidle" });
+  await page.getByText("A rambling message, read into a job list").click();
   const preview = page.getByRole("group", { name: "Try the prompt optimizer" });
   await preview.getByRole("button", { name: "Quick question" }).click();
   await expect(preview).toContainText("deciding tradeoff");
@@ -342,10 +351,11 @@ test("a missed requirement leads to a specific follow-up and a measured revision
 
 test("dictation replaces the example, keeps speech corrections editable and handles denial", async ({ page, request, context }) => {
   await context.addCookies([{ name: "tact_analytics_consent", value: "denied", url: ORIGIN }]);
-  for (const path of ["/", "/prompts", "/go", "/redesign", "/login"]) {
+  // Only the pages with a Speak button may ask for their own microphone: every other page stays blocked.
+  for (const path of ["/", "/prompts", "/go", "/redesign", "/login", "/pricing"]) {
     const response = await request.get(path);
     expect(response.headers()["permissions-policy"]).toContain(
-      ["/prompts", "/go", "/redesign"].includes(path) ? "microphone=(self)" : "microphone=()"
+      ["/", "/prompts", "/go", "/redesign"].includes(path) ? "microphone=(self)" : "microphone=()"
     );
   }
   await page.addInitScript(() => {
@@ -374,4 +384,122 @@ test("dictation replaces the example, keeps speech corrections editable and hand
   await expect(view.getByRole("alert")).toContainText("Microphone access is blocked");
   await view.getByLabel("Your request").fill("What is DNS?");
   await expect(view).toContainText("Question prompt");
+});
+
+test("keyboard visitors can explore a sample before opening an account at phone and tablet widths", async ({ page, context }) => {
+  await context.addCookies([{ name: "tact_analytics_consent", value: "denied", url: ORIGIN }]);
+  for (const width of [375, 768]) {
+    await page.setViewportSize({ width, height: 1024 });
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.getByRole("link", { name: "See what your agent gets back", exact: true }).press("Enter");
+    await expect(page.locator("#try-tact")).toBeFocused();
+    await page.keyboard.press("Tab");
+    const tabs = page.getByRole("tablist", { name: "Sample requests" }).getByRole("tab");
+    await expect(tabs.first()).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("link", { name: "Create free account" }).first().press("Enter");
+    await expect(page.getByRole("heading", { name: "Connect your agent to Tact" })).toBeVisible();
+    await expect(page.getByLabel("Email", { exact: true })).toHaveValue("");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  }
+});
+
+test("Twitterbot sees a single canonical and fetchable card without hydration", async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, userAgent: "Twitterbot/1.0" });
+  for (const [path, card] of [
+    ["/", "home"],
+    ["/docs", "home"],
+    ["/prompts", "prompts"],
+    ["/blog/resume-ai-coding-task-after-compaction", "article"],
+  ]) {
+    const target = ORIGIN + path;
+    await page.goto(target + "?utm_source=x&utm_medium=organic&utm_campaign=launch");
+    const canonical = page.locator('link[rel="canonical"]');
+    await expect(canonical).toHaveCount(1);
+    expect(new URL((await canonical.getAttribute("href"))!).href).toBe(target);
+    const url = ORIGIN + "/share-" + card + "-v2.png";
+    for (const selector of ['meta[property="og:image"]', 'meta[name="twitter:image"]']) {
+      await expect(page.locator(selector)).toHaveCount(1);
+      await expect(page.locator(selector)).toHaveAttribute("content", url);
+    }
+    await expect(page.locator('meta[name="twitter:image:alt"]')).toHaveAttribute("content", /sample|failure/i);
+    const png = await page.request.get(url);
+    expect(png.status()).toBe(200);
+    expect(png.headers()["content-type"]).toContain("image/png");
+    const data = await png.body();
+    expect([data.readUInt32BE(16), data.readUInt32BE(20)]).toEqual([1200, 630]);
+  }
+  await page.close();
+});
+
+test("Contribute explains disclosure and opens only the chosen blank issue form", async ({ page }) => {
+  const outbound: { url: string; method: string; referrer?: string }[] = [];
+  // Stop before GitHub. No real account, issue or third-party request.
+  await page.route("https://github.com/Clujkeebs/tact/issues/**", async route => {
+    const request = route.request();
+    outbound.push({ url: request.url(), method: request.method(), referrer: request.headers().referer });
+    await route.fulfill({ status: 204 });
+  });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("contentinfo").getByRole("link", { name: "Contribute" }).click();
+  await expect(page).toHaveURL(/\/docs#contribute$/);
+  const section = page.getByRole("region", { name: "Help improve Tact" });
+  await expect(section).toContainText("GitHub issues are public");
+  await expect(section).toContainText("Review your draft");
+  await expect(section).toContainText("FSL-1.1-ALv2");
+  await expect(section.locator("form, input, textarea")).toHaveCount(0);
+  expect(outbound).toHaveLength(0);
+  for (const [index, [width, height, slug]] of ([[375, 812, "workflow"], [820, 1180, "bug"]] as const).entries()) {
+    await page.setViewportSize({ width, height });
+    const link = section.getByRole("link", { name: "Open " + slug + " form on GitHub" });
+    await expect(link).toBeVisible();
+    expect(await link.evaluate(el => el.getBoundingClientRect().height >= 44 && el.getBoundingClientRect().right <= innerWidth)).toBe(true);
+    expect(await section.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await link.click();
+    await expect.poll(() => outbound.length).toBe(index + 1);
+    expect(outbound[index]).toEqual({ method: "GET", referrer: undefined,
+      url: "https://github.com/Clujkeebs/tact/issues/new?template=" + slug + ".yml" });
+  }
+});
+
+test("entry links work without JavaScript and demos wait for a deliberate call", async ({ page, browser }) => {
+  const reader = await browser.newPage({ javaScriptEnabled: false });
+  await reader.goto(ORIGIN + "/agents");
+  await expect(reader.locator("main")).toContainText("tools/list");
+  await expect(reader.getByRole("link", { name: "Full reference" })).toHaveAttribute("href", "/llms-full.txt");
+  await reader.close();
+  let calls = 0;
+  page.on("request", request => { if (request.url().includes("/api/demo/")) calls++; });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/#demo");
+  await page.getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("link", { name: "Open tool demos" }).click();
+  await expect(page.getByText("Nothing sent yet.")).toBeVisible();
+  expect(calls).toBe(0);
+  await page.route("**/api/demo/audit_page", route => route.fulfill({ status: 429, json: { error: { message: "Sample limit reached" } } }));
+  // The audit opens on a saved grade. A visitor's own page is sent only when they ask.
+  await page.getByLabel("Page address").fill("example.com");
+  await page.getByRole("button", { name: "Grade my page" }).click();
+  await expect(page.getByText("Sample limit reached")).toBeVisible();
+  await page.getByRole("tab", { name: "Colour" }).click();
+  // The saved result already answers the example, so a press spends no call on it. A changed field does.
+  await page.getByRole("button", { name: "Run colour" }).click();
+  await expect(page.getByText("No call was used.")).toBeVisible();
+  expect(calls).toBe(1);
+  await page.getByLabel("Brand", { exact: true }).fill("Harbour");
+  await page.getByRole("button", { name: "Run colour" }).click();
+  await expect(page.getByText(/result ready below/i)).toBeVisible();
+  expect(calls).toBe(2);
+  // The audit keeps its place behind the open tab, so its message is off screen and not gone.
+  await expect(page.getByText("Sample limit reached")).toBeHidden();
+  for (const width of [375, 820, 1280]) {
+    await page.setViewportSize({ width, height: 1000 });
+    for (const path of ["/demos", "/agents"]) {
+      await page.goto(path);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), path + width).toBe(true);
+    }
+  }
 });

@@ -4,7 +4,7 @@ import { runCheckoutFlow, type BillingStripe } from "@/lib/billing/checkout-flow
 import { getStripe, priceIdForPlan } from "@/lib/billing/stripe";
 import { appUrl, stripeReadiness } from "@/lib/env";
 import { AuthError, ServiceError, ValidationError } from "@/lib/errors";
-import { isPlan } from "@/lib/plans";
+import { forSale, isPlan } from "@/lib/plans";
 import { getStore } from "@/lib/store";
 
 export const runtime = "nodejs";
@@ -36,6 +36,8 @@ export async function POST(request: Request) {
         [],
       );
     }
+
+    if (!forSale(plan)) throw new ValidationError("This plan is no longer sold. Builder is the one to choose.", []);
 
     const result = await runCheckoutFlow({
       store: getStore(),

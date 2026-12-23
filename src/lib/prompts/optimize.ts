@@ -1,3 +1,4 @@
+import { dictatedGoal, dictatedPrompt, isJobList, readSpoken, repairSpeech, spokenGoal, spokenPrompt, type Dictation } from "../agent/dictation";
 import { designIntent, DESIGN_COMPARE, DESIGN_RESEARCH, DESIGN_STOP, SOURCE_RULE, sourceBrief, sourcesFor, usesDesignReferences } from "./design-directions";
 /** Stateless and browser safe. Never send the text in the playground to an API. */
 export function wantsDraft(text: string) {
@@ -88,9 +89,64 @@ function specificCheck(kind: keyof typeof profiles, text: string) {
   if (kind === "Draft" && /\b(X|Twitter|tweets?)\b/i.test(text)) return "Check the dates and claims. Count each post against the requested limit or 280 characters, allowing 23 per link. Leave everything unpublished and unscheduled.";
 }
 
+/**
+ * A long message as the parts a reader can show one by one: each ask, what was said just before it,
+ * the limits, how to work, and what the speaker corrected. The prompt text is built from the same parts.
+ */
+export interface PromptReading {
+  headline?: string;
+  jobs: { text: string; said?: string; also?: string }[];
+  limits: string[];
+  scope: string[];
+  how: string[];
+  details: string[];
+  corrected: string[];
+  words: { phrase: string; means: string }[];
+  /** Asks said after the last one kept. */
+  dropped: number;
+  /** Size of the message as typed or spoken. */
+  counted: { words: number; chars: number };
+}
+
+function readingOf(read: Dictation): PromptReading {
+  return {
+    ...(read.headline ? { headline: read.headline } : {}),
+    jobs: read.jobs.map((text, index) => ({ text, ...(read.context[index] ? { said: read.context[index] } : {}), ...(read.also[index] ? { also: read.also[index] } : {}) })),
+    limits: read.limits,
+    scope: read.scope,
+    how: [...new Set(read.drive)],
+    details: read.details,
+    corrected: read.fixes,
+    words: read.definitions,
+    dropped: read.dropped,
+    counted: { words: read.words, chars: read.chars },
+  };
+}
+
 export function optimizePrompt(request: string, detail: "auto" | "brief" | "review" = "auto", project?: string) {
-  const cleaned = cleanRequest(request);
-  const kind = profile(cleaned);
+  // What the speaker corrected while talking ("not Claude, my bad, Tact") is applied before anything is read.
+  const written = cleanRequest(request);
+  const repaired = repairSpeech(written);
+  const kind = profile(repaired.text);
+  // A prompt that is already a prompt passes through exactly as written, typographic marks included.
+  const verbatim = kind === "Rewrite" || kind === "Proposals" || kind === "References";
+  const cleaned = verbatim ? written : repaired.text;
+  const spoken = verbatim ? null : readSpoken(cleaned);
+  if (spoken) spoken.fixes = repaired.fixes;
+  // A long message with several asks becomes a numbered prompt: every ask kept, the talk around them dropped.
+  const read = spoken && isJobList(spoken) ? spoken : null;
+  if (read) {
+    const check = "Compare the result with every numbered job. Show the check you ran for each and name anything not done.";
+    const prompt = [dictatedPrompt(read, project ?? "global"), ...(detail === "brief" ? [] : [check])].join("\n\n");
+    return { kind: "Task" as const, goal: dictatedGoal(read, project ?? "global"), constraints: [...read.limits, ...read.scope], prompt, vague: false, check, jobs: read.jobs, reading: readingOf(read) };
+  }
+  // A long message with one or two asks: the asks whole, then what else was said, never the ramble pasted back.
+  const plain = spoken && spoken.jobs.length >= 1 && kind !== "Question" && !improvementGoal(cleaned, project) ? spoken : null;
+  if (plain) {
+    const check = specificCheck(kind, cleaned) ?? profiles[kind][1];
+    const prompt = [spokenPrompt(plain), ...(detail === "brief" ? [] : [profiles[kind][0], check])].join("\n\n");
+    return { kind, goal: spokenGoal(plain), constraints: [...plain.limits, ...plain.scope], prompt, vague: false, check, ...(plain.jobs.length >= 2 ? { jobs: plain.jobs } : {}), reading: readingOf(plain) };
+  }
   const goal = improvementGoal(cleaned, project) ?? cleaned;
   const [approach, defaultCheck] = profiles[kind];
   const method = kind === "Question" && /\b(compare|versus|vs|better|or)\b/i.test(goal)

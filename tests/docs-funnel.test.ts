@@ -22,10 +22,11 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, refresh: () => {} }),
 }));
 
-import { ActivationPanel } from "../src/components/activation-panel";
+import { ActivationPanel, READY_FIRST_PROMPT } from "../src/components/activation-panel";
 import { DocsAgentTools } from "../src/components/docs-agent-tools";
 import { DocsLimits, cacheGroups, cacheLifetime } from "../src/components/docs-limits";
 import { DocsLoop, loopFields } from "../src/components/docs-loop";
+import { LoginForm } from "../src/components/login-form";
 import { PricingCards } from "../src/components/pricing-cards";
 import demoRuns from "../src/data/demo-runs.generated.json";
 import { SetupInput } from "../src/lib/agent/inventory";
@@ -206,16 +207,20 @@ describe("the activation panel", () => {
     expect(text).toContain("Connect your agent");
     expect(text).toContain("Connect your client");
     expect(text).toContain("Paste the first prompt");
-    expect(text).toContain("Call Tact setup with the MCP servers, skills, plugins and connectors you have installed.");
+    expect(text).toContain("Use Tact: call start before each task and finish after it.");
     expect(text).toContain("Waiting for your agent's first start call");
     expect(text).toContain("https://www.tactmcp.com/mcp");
-    expect(text).not.toContain("Your agent ran its first task");
-    // The first mention of Grok Build on the page says what it was.
-    expect(text.indexOf("Grok Build (the app that was Cursor until 30 November 2026)")).toBe(text.indexOf("Grok Build"));
+    expect(text).not.toContain("Tact received a start");
+    // The first mention of Grok Build on the page carries the name Cursor users look for.
+    expect(text.indexOf("Cursor (Grok Build)")).toBe(text.indexOf("Grok Build") - "Cursor (".length);
+    // The prompt in view works as pasted. The one with a placeholder waits behind "Use my own task".
+    expect(READY_FIRST_PROMPT).not.toMatch(/[<>]/);
+    expect(text.indexOf(READY_FIRST_PROMPT)).toBeGreaterThan(-1);
+    expect(text.indexOf("Use my own task instead")).toBeGreaterThan(text.indexOf(READY_FIRST_PROMPT));
   });
 
   it("keeps the key behind a closed disclosure until the account has one", () => {
-    const summary = "API key for Grok Build, Freebuff, Codex and raw requests";
+    const summary = "API key for Cursor (Grok Build), Freebuff, Codex and raw requests";
     const closed = render({});
     expect(closed).toContain(summary);
     expect(closed).not.toMatch(/<details[^>]*\sopen/);
@@ -226,7 +231,7 @@ describe("the activation panel", () => {
 
   it("says the first run arrived and gives the two next steps", () => {
     const text = textOf(render({ activated: true, runs: 1 }));
-    expect(text).toContain("Connected. Your agent ran its first task.");
+    expect(text).toContain("Tact received a start.");
     expect(text).toContain("State a rule");
     expect(text).toContain("Remember this rule with Tact:");
     expect(text).toContain("Run a second task");
@@ -236,14 +241,14 @@ describe("the activation panel", () => {
 
   it("marks each next step from the account's own data and drops the list once both are done", () => {
     const one = render({ activated: true, runs: 1, rules: 1 });
-    expect(textOf(one)).toContain("Connected. Your agent ran its first task.");
+    expect(textOf(one)).toContain("Tact received a start.");
     // The rule exists, so its prompt is gone and only the second run is left to do.
     expect(textOf(one)).not.toContain("Remember this rule with Tact:");
     expect(one.match(/>Done</g)).toHaveLength(1);
     expect(one.match(/>Next</g)).toHaveLength(1);
 
     const settled = render({ activated: true, runs: 2, rules: 1 });
-    expect(settled).toContain(">Connected</h2>");
+    expect(settled).toContain(">Start calls recorded</h2>");
     expect(settled).not.toContain("What to do next");
     expect(textOf(settled)).toContain("Connect another client or manage your API key");
   });
@@ -268,6 +273,28 @@ describe("plan cards", () => {
     expect(html).toContain(">Choose Pro<");
     expect(html).toContain(">Choose Builder<");
     expect(html).not.toContain(">Manage plan<");
+  });
+
+  it("opens the create-account form from Start free, where accounts have passwords", () => {
+    const html = renderToStaticMarkup(React.createElement(PricingCards, { billingEnabled: true }));
+    const href = html.match(/href="([^"]+)"[^>]*>Start free</)?.[1].replaceAll("&amp;", "&");
+    const url = new URL(href ?? "", "https://www.tactmcp.com");
+    expect(url.pathname).toBe("/login");
+    expect(url.searchParams.get("next")).toBe("/dashboard");
+    const form = (signup: boolean) =>
+      renderToStaticMarkup(
+        React.createElement(LoginForm, { mode: "password", next: "/dashboard", supportEmail: "hello@tactmcp.com", signup }),
+      );
+    const chosen = (page: string) => page.match(/<input[^>]*type="radio"[^>]*checked[^>]*\/>([^<]+)</)?.[1];
+    expect(chosen(form(url.searchParams.get("mode") === "signup"))).toBe("Create account");
+    expect(chosen(form(false))).toBe("Sign in");
+  });
+
+  it("names the paid buttons for the waitlist while paid plans are closed", () => {
+    const html = renderToStaticMarkup(React.createElement(PricingCards, { billingEnabled: false }));
+    expect(html).toContain(">Join Pro waitlist<");
+    expect(html).toContain(">Join Builder waitlist<");
+    expect(html).not.toContain(">Choose ");
   });
 
   it("marks the plan the account is on and does not sell it again", () => {

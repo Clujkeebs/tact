@@ -1,0 +1,139 @@
+/* One brand name, three page directions, and what the design tools return
+   for that name. Every picture sits in a box whose size is known before it
+   loads, and the status line keeps its height, so nothing below moves when
+   the name changes. */
+
+.kit {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
+}
+
+/* The longest message takes three lines on the narrowest phones, two on other
+   phones and tablets, and one from 900px. That much is always kept, so the
+   pictures below never move when the message changes. */
+.status {
+  min-height: 4.35em;
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+
+/* An action inside the status line. The tap area reaches past the text without
+   making the line taller, so the line keeps its height when the action appears. */
+.act {
+  position: relative;
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  white-space: nowrap;
+}
+.act::after { content: ""; position: absolute; inset: -0.75rem -0.5rem; }
+
+.blocks { display: grid; gap: 1.5rem; margin-top: 0.75rem; }
+
+.label {
+  margin-bottom: 0.625rem;
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+/* Pictures drawn for an earlier name dim until the new ones arrive. */
+.frames { transition: opacity 180ms ease-out; }
+.stale { opacity: 0.45; }
+
+.logos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The hairline keeps a dark logo tile or a dark ad apart from the dark page. */
+.tile {
+  position: relative;
+  display: block;
+  aspect-ratio: 5 / 3;
+  overflow: hidden;
+  border-radius: 8px;
+  outline: 1px solid color-mix(in srgb, var(--color-border) 45%, transparent);
+  outline-offset: -1px;
+}
+.tile img {
+  position: absolute;
+  inset: 16% 11%;
+  width: 78%;
+  height: 68%;
+  object-fit: contain;
+}
+.caption {
+  display: block;
+  margin-top: 0.4rem;
+  overflow: hidden;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.size { margin-top: 0; font-family: "JetBrains Mono", monospace; font-size: 0.6875rem; }
+
+.band {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  height: 3.5rem;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
+  border-radius: 8px;
+}
+
+/* The four sizes keep one height so their proportions can be compared. On a
+   phone the row is swiped; from 900px the height is worked out from the row
+   width, so all four fit on one line. */
+.ads { min-width: 0; container-type: inline-size; }
+.adrow {
+  --h: 9.5rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+  margin: -4px;
+  padding: 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  list-style: none;
+  scroll-padding-inline: 4px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.adrow::-webkit-scrollbar { display: none; }
+.adrow > li { flex: none; width: min-content; scroll-snap-align: start; }
+.adrow img {
+  display: block;
+  width: auto;
+  max-width: none;
+  height: var(--h);
+  border-radius: 4px;
+  outline: 1px solid color-mix(in srgb, var(--color-border) 45%, transparent);
+  outline-offset: -1px;
+}
+
+@media (min-width: 360px) {
+  .status { min-height: 2.9em; }
+}
+
+/* From 900px the message sits on the left and the calls left, or the action,
+   on the right of the same line. */
+@media (min-width: 900px) {
+  .status { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 2rem; min-height: 1.45em; }
+  .blocks { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1.75rem 2.5rem; }
+  .ads { grid-column: 1 / -1; }
+  .adrow {
+    --h: min(15rem, calc((100cqw - var(--gaps)) / var(--ratio)));
+    overflow: visible;
+  }
+}

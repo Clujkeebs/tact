@@ -1,4 +1,7 @@
+import { featured } from "@/lib/reference-picks";
+import { selection } from "@/lib/projects/design-selection";
 import { DesignDirections } from "@/components/design-directions";
+import { BRIEFS } from "@/components/design-strip";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { GoComposer } from "@/components/go-composer";
@@ -33,13 +36,24 @@ const EXAMPLES = [
   "Polish my SaaS dashboard: type, colour, spacing and empty states",
 ] as const;
 
-export default function RedesignPage() {
+/** A brand name typed in the home page demo arrives as plain text: one line, no longer than the Brand field allows. */
+function carried(value: string | string[] | undefined) {
+  if (typeof value !== "string") return undefined;
+  return value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 26) || undefined;
+}
+
+export default async function RedesignPage({searchParams}: {searchParams: Promise<{refs?: string; kind?: string | string[]; brand?: string | string[]}>}) {
+  const { refs, kind, brand } = await searchParams;
+  const chosen = selection(refs);
+  const example = BRIEFS.findIndex(brief => brief.photo === kind);
   const connect = claudeConnectorLink(`${appUrl()}/mcp`);
   return (
     <>
       <SiteNav />
       <main id="main-content" tabIndex={-1}>
-        <DesignDirections />
+        {refs && !chosen && <p role="alert" className="container-page py-4">Unknown or duplicate selection. Choose up to two reviewed references.</p>}
+        <DesignDirections briefs={BRIEFS} initial={{ kind: example < 0 ? 0 : example, brand: carried(brand) }}
+          chosen={chosen} options={chosen ? featured.map(({name, slug}) => ({ name, slug })) : []} />
         <section id="review" className="container-page border-t border-line/60 py-12 lg:py-16">
           <div className="grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-start">
             <div>
@@ -107,7 +121,7 @@ export default function RedesignPage() {
                 Use the comparison prompt when you want your agent to explore alternatives. After you choose,
                 keep DESIGN.md in your repository so another session can follow the same decisions.
               </p>
-              <a href="#directions" className="link-underline mt-4 inline-block text-accent">Compare directions</a>
+              <a href="#directions" className="link-underline mt-4 inline-flex min-h-10 items-center text-accent">Compare directions</a>
             </div>
             <table aria-label="Design exports" className="w-full table-fixed border-collapse text-left text-sm [overflow-wrap:anywhere]">
               <thead>

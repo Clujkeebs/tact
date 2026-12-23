@@ -37,7 +37,7 @@ async function call(tool: string, body: unknown, ip = "198.51.100.9") {
     }),
     { params: Promise.resolve({ tool }) },
   );
-  return { status: response.status, body: (await response.json()) as { ok: boolean; error?: { code: string }; meta?: { cached: boolean; demo: { calls_remaining_today: number; calls_limit_per_day: number } } } };
+  return { status: response.status, body: (await response.json()) as { ok: boolean; error?: { code: string; message: string; upgrade?: string }; meta?: { cached: boolean; demo: { calls_remaining_today: number; calls_limit_per_day: number } } } };
 }
 
 const fonts = (vibe: string) => ({ vibe, count: 1 });
@@ -63,8 +63,22 @@ describe("demo route", () => {
     expect(over.status).toBe(429);
     expect(over.body.error?.code).toBe("demo_limit_reached");
 
+    // The upgrade link is its own field, so the sentence a visitor reads carries no address.
+    expect(over.body.error?.message).not.toMatch(/https?:/);
+    expect(over.body.error?.upgrade).toMatch(/\/login$/);
+
+    const saved = await call("pick_fonts", fonts("warm and human"));
+    expect(saved.status).toBe(200);
+    expect(saved.body.meta).toMatchObject({ cached: true, demo: { calls_remaining_today: 0 } });
+
     // Another visitor is not affected.
     expect((await call("pick_fonts", fonts("playful and loud"), "203.0.113.4")).status).toBe(200);
+  });
+
+  it("explains input the tool cannot read and does not count it", async () => {
+    for (let i = 0; i < 5; i += 1) expect((await call("pick_fonts", { count: "many" })).status).toBe(400);
+    const next = await call("pick_fonts", fonts("editorial, confident"));
+    expect(next.body.meta).toMatchObject({ cached: false, demo: { calls_remaining_today: 2 } });
   });
 
   it("has a per-minute ceiling that cached answers do not get around", async () => {

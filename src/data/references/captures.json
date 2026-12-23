@@ -1,0 +1,247 @@
+[
+  {
+    "slug": "tact",
+    "name": "Tact",
+    "canonical": "tactmcp.com",
+    "source": "https://www.tactmcp.com/",
+    "aliases": [],
+    "industry": "Developer tools",
+    "screen": "Agent setup and a sample task",
+    "checked": "2026-12-22",
+    "rights": "original-notes-only",
+    "pattern": "columns",
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "viewport-capture",
+      "externalAssets": "none"
+    },
+    "observed": {
+      "layout": "The headline and trial links sit beside a worked example that contrasts a short request with a more detailed assignment.",
+      "mobile": "The example drops below the trial links and the navigation contracts into a menu beside the setup action.",
+      "type": "The headline requests Newsreader with a serif fallback and steps from about 72 to 48 CSS pixels."
+    },
+    "proposal": {
+      "adapt": "Pair one sample input with the exact improvement a visitor can expect to see on their first task.",
+      "cost": "A long example can hide the benefit below the fold on phones. Keep the first comparison short.",
+      "flow": [
+        "Read the promise",
+        "Inspect the task",
+        "Try a first call"
+      ]
+    }
+  },
+  {
+    "slug": "tcg",
+    "name": "TCG Speed Shipper",
+    "canonical": "tcgspeedshipper.com",
+    "source": "https://tcgspeedshipper.com/",
+    "aliases": [],
+    "industry": "Commerce",
+    "screen": "Order upload and sample data",
+    "checked": "2026-12-22",
+    "rights": "original-notes-only",
+    "pattern": "tiles",
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "viewport-capture",
+      "externalAssets": "none"
+    },
+    "observed": {
+      "layout": "A centered shipping promise leads to the green upload control beside a quieter sample option. Compact capability cards follow.",
+      "mobile": "Upload and sample actions stack above an explanation, with a two-column row of features further down.",
+      "type": "The display heading calls for DM Serif Display at 38 pixels on desktop and 28 on the narrow screen."
+    },
+    "proposal": {
+      "adapt": "Offer a sample file next to the upload control so a merchant can evaluate the workflow before sharing an order.",
+      "cost": "The quieter trial action risks being overlooked when surrounded by dense file instructions.",
+      "flow": [
+        "Check input format",
+        "Try sample orders",
+        "Review label options"
+      ]
+    }
+  },
+  {
+    "slug": "semver",
+    "name": "Semantic Versioning",
+    "canonical": "semver.org",
+    "source": "https://semver.org/",
+    "aliases": [],
+    "industry": "Developer tools",
+    "screen": "Reading a version specification",
+    "checked": "2026-12-22",
+    "rights": "original-notes-only",
+    "pattern": "index",
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "viewport-capture",
+      "externalAssets": "none"
+    },
+    "observed": {
+      "layout": "A centered version title opens a narrow article. A numbered summary sets up the longer introduction beneath it.",
+      "mobile": "The title breaks into three centered lines. The summary still uses left-aligned numbered rules beneath its heading.",
+      "type": "The heading requests Helvetica or Arial at 43 pixels at both widths, with smaller 24 pixel section titles."
+    },
+    "proposal": {
+      "adapt": "Put the three most frequent decisions ahead of the full specification and link exceptions to the relevant section.",
+      "cost": "A large fixed title pushes the most useful rule out of the initial phone view when translations wrap.",
+      "flow": [
+        "Identify version",
+        "Scan summary",
+        "Consult full rule"
+      ]
+    }
+  },
+  {
+    "slug": "choose",
+    "name": "Choose a License",
+    "canonical": "choosealicense.com",
+    "source": "https://choosealicense.com/",
+    "aliases": [],
+    "industry": "Developer tools",
+    "screen": "Choosing a license by situation",
+    "checked": "2026-12-22",
+    "rights": "original-notes-only",
+    "pattern": "columns",
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "viewport-capture",
+      "externalAssets": "none"
+    },
+    "observed": {
+      "layout": "Three illustrated situations line up under a central question, followed by a second set of less common options.",
+      "mobile": "The options become a single column with each symbol above a centered scenario and its explanation.",
+      "type": "Chivo heads the CSS stack. The main heading contracts from 60 to 33 pixels while the question shrinks to 17."
+    },
+    "proposal": {
+      "adapt": "Describe each route using the decision the visitor faces before introducing technical option names.",
+      "cost": "Equal weight can imply that the common routes cover every case. Make exceptions easy to find.",
+      "flow": [
+        "Identify situation",
+        "Compare choices",
+        "Check exceptions"
+      ]
+    }
+  },
+  {
+    "slug": "commits",
+    "name": "Conventional Commits",
+    "canonical": "conventionalcommits.org",
+    "source": "https://www.conventionalcommits.org/en/v1.0.0/",
+    "aliases": [],
+    "industry": "Developer tools",
+    "screen": "Choosing the depth of a technical introduction",
+    "checked": "2026-12-22",
+    "rights": "original-notes-only",
+    "pattern": "feature",
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "viewport-capture",
+      "externalAssets": "none"
+    },
+    "observed": {
+      "layout": "A warm gradient sets three outline links opposite a vertical branch diagram. The white specification panel overlaps the lower edge.",
+      "mobile": "Without the branching diagram, the headline wraps to two lines and the links divide across two rows.",
+      "type": "The title requests Helvetica, changing from about 58 pixels to 42 while the specification title stays near 37."
+    },
+    "proposal": {
+      "adapt": "Offer the quick explanation and full specification together so experienced readers can skip the overview.",
+      "cost": "Identical outlines can hide the starting point. Test whether a newcomer can find the short route first.",
+      "flow": [
+        "Choose depth",
+        "Read summary",
+        "Consult specification"
+      ]
+    }
+  },
+  {
+    "slug": "comments",
+    "name": "Conventional Comments",
+    "canonical": "conventionalcomments.org",
+    "source": "https://conventionalcomments.org/",
+    "aliases": [],
+    "industry": "Developer tools",
+    "screen": "Learning a review convention by comparison",
+    "checked": "2026-12-22",
+    "rights": "original-notes-only",
+    "pattern": "story",
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "viewport-capture",
+      "externalAssets": "none"
+    },
+    "observed": {
+      "layout": "A compact heading introduces a narrow sequence of sample comments. Explanations alternate with framed examples from the same speaker.",
+      "mobile": "The sample blocks stay in reading order and the explanations wrap above each example without adding a side column.",
+      "type": "The CSS requests Roboto and then Arial. The introductory heading drops from 36 to 24 pixels as the examples wrap."
+    },
+    "proposal": {
+      "adapt": "Show a single ambiguous review comment and revise just its label to teach what response the author expects.",
+      "cost": "Similar examples can blur on a quick scan. Confirm readers notice the changed label without relying on color.",
+      "flow": [
+        "Read original",
+        "Compare labels",
+        "Select review intent"
+      ]
+    }
+  },
+  {
+    "slug": "oss",
+    "name": "Open Source Guides",
+    "canonical": "opensource.guide",
+    "source": "https://opensource.guide/",
+    "aliases": [],
+    "industry": "Developer tools",
+    "screen": "Choosing a project maintenance guide",
+    "checked": "2026-12-22",
+    "rights": "original-notes-only",
+    "pattern": "tiles",
+    "evidence": {
+      "method": "chromium-static",
+      "widths": [
+        1300,
+        390
+      ],
+      "assets": "viewport-capture",
+      "externalAssets": "none"
+    },
+    "observed": {
+      "layout": "Large illustrations anchor two white guide tiles beneath an introduction. Short centered descriptions clarify the task behind each title.",
+      "mobile": "The phone view presents one full-width guide at a time with the language picker still above the introduction.",
+      "type": "The heading requests InterUI with system fallbacks and measures 48 pixels on desktop and 40 on the phone."
+    },
+    "proposal": {
+      "adapt": "Name each guide for the maintainer decision it supports and give the short description a distinct outcome.",
+      "cost": "Tall illustrations push later topics off screen. Check how quickly a phone reader can locate a less common task.",
+      "flow": [
+        "Identify maintenance task",
+        "Compare descriptions",
+        "Open guide"
+      ]
+    }
+  }
+]

@@ -16,7 +16,7 @@ import { DIRECTION_IDS, PAGE_KINDS, SECTION_IDS, type PageDoc } from "../templat
 
 const HEX = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a 6-digit hex colour like #1F6FEB.");
 const text = (max: number) => z.string().trim().max(max);
-const item = z.object({ title: text(120), body: text(400) });
+const item = z.object({ title: text(120), body: text(400), date: text(40).optional() });
 
 const RolesSchema = z.object({
   background: HEX,

@@ -101,6 +101,10 @@ Humans only use the website to sign up, pay, create a key, and watch usage.
 | `find_mcp_servers`, `check_sources` | Search the official MCP Registry; confirm a quote is on the page it is cited from |
 | `review_plan`, `start_mission`, `next_step` | Check a plan before work starts; run a goal one checked step at a time |
 | `save_checkpoint`, `load_checkpoint`, `context_budget` | Carry a long job across compactions and sessions |
+| `waiting_on_user` | What only the user can do. The reminder comes back in every reply until they do it, say later or say stop |
+| `open_asks` | Everything the user asked for that is not done yet, per project; closes or reopens an ask with a reason |
+| `tact_guide` | The map of Tact: each need, the tools that answer it and the order to call them in |
+| `session_check` | Called by a client's hooks, not by the agent: ties a session to its run, holds a turn while asks are open, reloads them after a compaction |
 | `list_templates`, `create_project`, `remix_site`, `list_projects`, `get_project`, `update_project`, `export_project` | Studio: a page you and your agent edit together |
 
 **Keeping a long job in the right project**
@@ -198,6 +202,11 @@ Here `done` means both reviews finished. The second finding triggers a repair. F
 | `choose_images` | Art direction, Unsplash and Pexels search URLs, alt text, generation prompt | Deterministic |
 | `audit_page` | A score from 0 to 100 across six categories, with prioritised fixes | Deterministic |
 | `verify_fix` | Before and after audit diff: score change, resolved, persisting and new findings | Deterministic |
+| `plan_site` | Pages to build, a setup checklist with pass or fail checks, and the owner's part | Deterministic |
+| `audit_seo` | Grade for search, answer engines and AI citations, and what to fix first | Fetches the page, robots.txt and llms.txt when given a URL |
+| `make_seo_files` | robots.txt, sitemap.xml, llms.txt, head tags and JSON-LD from the facts you pass | Deterministic |
+| `plan_post` | A brief for a blog post: format, titles, outline, proof each section needs | Deterministic |
+| `grade_post` | A draft marked line by line, with the first fixes to make | Deterministic |
 | `get_layout_patterns` | Section order for a page type, copy notes, Tailwind markup | Deterministic |
 | `design_page` | One complete page spec: page grid and regions, layout, type scale, WCAG palette, spacing tokens, form and section classes, hero art direction | Deterministic |
 | `design_logo` | A brief for the mark your agent draws, a review of that mark, and the logo files built around it | Deterministic |
@@ -224,9 +233,9 @@ Every successful response uses the same envelope:
 
 ---
 
-## Templates, Studio and remix
+## Design references, Studio and remix
 
-**Audited templates.** `src/lib/templates/identity.ts` gives each template a unique name, set in type in one of six wordmark settings, and a seeded layout (navigation, hero, FAQ, closing section, footer, section order). A template has no logo: drawing a mark is the job of whoever builds on the page. Its feature and step sections are drawn by any of the eight directions. `src/lib/templates/catalog.ts` builds a page from a page kind, a content pack and an art direction: 16 kinds × 24 industries × 8 directions (Cinematic, Atelier, Editorial, Kinetic, Product, Poster, Organic, Blueprint). Photo-led directions use the generated photography in `public/photos/`; a page's `images.hero` and `images.detail` slots carry a prompt so an agent with an image tool can replace them. Nothing is stored: the slug rebuilds the exact page from the same `pick_colors` and `pick_fonts` engines the API uses. `npm run templates:index` audits every one with `audit_page` and publishes only grades A and B to `src/data/templates.generated.json`. Browse and filter them at `/templates`; each page has a live preview, its grade, its tokens, a download and a copy-ready agent prompt.
+**Design references.** See [the review procedure](reference-review.md). Generated template pages are retired. Old template HTML and REST listings return 410. The legacy `list_templates` tool returns an empty retirement notice. Existing Studio documents keep their saved content.
 
 **Studio is the shared workspace.** A project is one `PageDoc` in Postgres (`projects`, migration `0012_projects.sql`) with a version and an activity feed. A person edits it at `/studio/{id}` with a live preview; their agent edits the same project over MCP. Both send small patches (`src/lib/projects/patch.ts`), the server applies each patch to the latest version and retries a version conflict, so edits to different fields both land. Every path is allow-listed and the result is re-validated before it is saved.
 
@@ -412,6 +421,7 @@ Every capability is defined once in `src/lib/tools/` and exposed through four ge
 - `GET /openapi.json` — OpenAPI 3.1 for every tool, including request examples and response schemas.
 - `GET /llms.txt` — the agent-readable map of tools, endpoints, plans and examples.
 - `node bin/tact.mjs` — a CLI that reads the catalogue instead of keeping its own tool list.
+- [Bounded local intake and GitHub, GitLab or Bitbucket reads](scoped-reads.md)
 
 ```bash
 node bin/tact.mjs tools

@@ -1,0 +1,278 @@
+[
+  {
+    "root": "adobe.com",
+    "group": "company",
+    "record": "https://ror.org/059tvcg64",
+    "status": 200,
+    "outcome": "hold",
+    "reason": "Missing title"
+  },
+  {
+    "root": "airbus.com",
+    "group": "company",
+    "record": "https://ror.org/0509tgg56",
+    "status": 301,
+    "outcome": "hold",
+    "reason": "No direct success"
+  },
+  {
+    "root": "ericsson.com",
+    "group": "company",
+    "record": "https://ror.org/04tr57w63",
+    "status": 301,
+    "outcome": "hold",
+    "reason": "No direct success"
+  },
+  {
+    "root": "nokia.com",
+    "group": "company",
+    "record": "https://ror.org/05nh5td39",
+    "status": 200,
+    "sha256": "f2cba114ad5b5dadaf40cc0eab0094feb2566c0061918ea461b0d0b2730ae62e",
+    "outcome": "study",
+    "checked": "2026-12-22",
+    "widths": [
+      1300,
+      390
+    ],
+    "slug": "nokia"
+  },
+  {
+    "root": "roche.com",
+    "group": "company",
+    "record": "https://ror.org/02s7j3326",
+    "status": 200,
+    "sha256": "ecd758562327241a798835835d9725d87064d32f2af920b8e16630cee486b1ca",
+    "outcome": "study",
+    "checked": "2026-12-22",
+    "widths": [
+      1300,
+      390
+    ],
+    "slug": "roche"
+  },
+  {
+    "root": "unilever.com",
+    "group": "company",
+    "record": "https://ror.org/00ejs3f24",
+    "status": 200,
+    "sha256": "8e9b4df7028a02d6e366f6753730bd5a92c104dcd01e5150bd687f72f9ef36f4",
+    "outcome": "study",
+    "checked": "2026-12-22",
+    "widths": [
+      1300,
+      390
+    ],
+    "slug": "unilever"
+  },
+  {
+    "root": "artic.edu",
+    "group": "museum",
+    "record": "https://ror.org/03kyqs312",
+    "status": 403,
+    "outcome": "hold",
+    "reason": "No direct success"
+  },
+  {
+    "root": "clevelandart.org",
+    "group": "museum",
+    "record": "https://ror.org/057j98494",
+    "status": 307,
+    "outcome": "hold",
+    "reason": "No direct success"
+  },
+  {
+    "root": "designmuseum.org",
+    "group": "museum",
+    "record": "https://ror.org/03x7gzh76",
+    "status": 301,
+    "outcome": "hold",
+    "reason": "No direct success"
+  },
+  {
+    "root": "fieldmuseum.org",
+    "group": "museum",
+    "record": "https://ror.org/00mh9zx15",
+    "status": 200,
+    "sha256": "abcdb5ca58b42049cb393cc16656827dbadfc538dabc29e1ab02870c1f218157",
+    "outcome": "study",
+    "checked": "2026-12-22",
+    "widths": [
+      1300,
+      390
+    ],
+    "slug": "fieldmuseum"
+  },
+  {
+    "root": "lacma.org",
+    "group": "museum",
+    "record": "https://ror.org/00f60z765",
+    "status": 200,
+    "sha256": "bab7fc72376a69e9145a2c0111ad3735eb4fef8ee981835cb2905caf39af07fc",
+    "outcome": "study",
+    "checked": "2026-12-22",
+    "widths": [
+      1300,
+      390
+    ],
+    "slug": "lacma"
+  },
+  {
+    "root": "whitney.org",
+    "group": "museum",
+    "record": "https://ror.org/01g1t6g78",
+    "status": 301,
+    "outcome": "hold",
+    "reason": "No direct success"
+  },
+  {
+    "root": "aalto.fi",
+    "group": "university",
+    "record": "https://ror.org/020hwjq30",
+    "status": 301,
+    "outcome": "hold",
+    "reason": "No direct success"
+  },
+  {
+    "root": "brown.edu",
+    "group": "university",
+    "record": "https://ror.org/05gq02987",
+    "status": 200,
+    "sha256": "c7ac0bb78ee45b000657be1e2d0ca074d2826e437bb7e6de4268f6524771a998",
+    "outcome": "link",
+    "checked": "2026-12-22",
+    "widths": [
+      1300,
+      390
+    ],
+    "reason": "Navigation headings obscured the desktop hierarchy in the static pass."
+  },
+  {
+    "root": "cornell.edu",
+    "group": "university",
+    "record": "https://ror.org/05bnh6r87",
+    "status": 200,
+    "sha256": "a55858b6624df8161fd71964d581d4de2d84f896a8dc930ab917d40b748b48d0",
+    "outcome": "study",
+    "checked": "2026-12-22",
+    "widths": [
+      1300,
+      406
+    ],
+    "slug": "cornell"
+  },
+  {
+    "root": "helsinki.fi",
+    "group": "university",
+    "record": "https://ror.org/040af2s02",
+    "status": 302,
+    "outcome": "hold",
+    "reason": "No direct success"
+  },
+  {
+    "root": "ualberta.ca",
+    "group": "university",
+    "record": "https://ror.org/0160cpw27",
+    "status": 301,
+    "outcome": "hold",
+    "reason": "No direct success"
+  },
+  {
+    "root": "yale.edu",
+    "group": "university",
+    "record": "https://ror.org/03v76x132",
+    "status": 200,
+    "sha256": "9aed7fef3696fd8eea3602f0990982502409b0a5b53ccdc51d24ea3df30c415a",
+    "outcome": "link",
+    "checked": "2026-12-22",
+    "widths": [
+      1300,
+      390
+    ],
+    "reason": "The institutional heading fell back to a browser serif face."
+  },
+  {
+    "root": "care.org",
+    "group": "community",
+    "record": "https://ror.org/038espn32",
+    "status": 200,
+    "sha256": "b848c886e9f803b22cfc97e6b4b9e5da4e077f4925270ada11ea1ef2502a2cfa",
+    "outcome": "link",
+    "checked": "2026-12-22",
+    "widths": [
+      1300,
+      683
+    ],
+    "reason": "The narrow document measured 683px in a 390px viewport."
+  },
+  {
+    "root": "worldvision.org",
+    "group": "community",
+    "record": "https://ror.org/01s0tbj55",
+    "status": 200,
+    "sha256": "f2e3eb5aa9bd9124d9d2f8bd280cc6ea455857b4e429f1966f39beed8b56d606",
+    "outcome": "link",
+    "checked": "2026-12-22",
+    "widths": [
+      1728,
+      1728
+    ],
+    "reason": "The narrow document measured 1728px with limited CSS."
+  },
+  {
+    "root": "hopkinsmedicine.org",
+    "group": "community",
+    "record": "https://ror.org/037zgn354",
+    "status": 200,
+    "sha256": "3f1a48c11c9510a2d5e9abcdfcd10e27c7b9556756999176ad012d2698b23317",
+    "outcome": "study",
+    "checked": "2026-12-22",
+    "widths": [
+      1300,
+      390
+    ],
+    "slug": "hopkinsmedicine"
+  },
+  {
+    "root": "mountsinai.org",
+    "group": "community",
+    "record": "https://ror.org/01h9y0t02",
+    "status": 200,
+    "sha256": "39e283ee3b65f15b521fe6eb26d3697d83611bfb3023c356c5a74f71ee806a13",
+    "outcome": "study",
+    "checked": "2026-12-22",
+    "widths": [
+      1300,
+      390
+    ],
+    "slug": "mountsinai"
+  },
+  {
+    "root": "nashville.gov",
+    "group": "community",
+    "record": "nashville.gov",
+    "status": 200,
+    "sha256": "01359787e6549d6c0027bdb486f701f2c78925b4137e8c83446e2303fd5ae063",
+    "outcome": "study",
+    "checked": "2026-12-22",
+    "widths": [
+      1300,
+      390
+    ],
+    "slug": "nashville"
+  },
+  {
+    "root": "minneapolismn.gov",
+    "group": "community",
+    "record": "minneapolismn.gov",
+    "status": 200,
+    "sha256": "187f5959df04bb9bf66b092b002892626a5a8f59adbab441d1055ef3e05de285",
+    "outcome": "link",
+    "checked": "2026-12-22",
+    "widths": [
+      1300,
+      390
+    ],
+    "reason": "The first help heading appeared more than 11000px down the static document."
+  }
+]

@@ -205,8 +205,8 @@ describe("verify_fix execution", () => {
     });
 
     expect(mocks.safeFetchHtml).toHaveBeenCalledTimes(2);
-    expect(mocks.safeFetchHtml).toHaveBeenCalledWith("https://before.example.com");
-    expect(mocks.safeFetchHtml).toHaveBeenCalledWith("https://after.example.com");
+    expect(mocks.safeFetchHtml).toHaveBeenCalledWith("https://before.example.com", { maxBytes: 3_000_000 });
+    expect(mocks.safeFetchHtml).toHaveBeenCalledWith("https://after.example.com", { maxBytes: 3_000_000 });
     expect(output.before.source).toBe("url");
     expect(output.before.status).toBe(200);
     expect(output.before.ttfb_ms).toBe(42);
@@ -282,7 +282,7 @@ describe("verify_fix execution", () => {
     expect(output.comparison.verdict).toBe("unchanged");
     expect(output.comparison.excluded_findings).toEqual(["slow-ttfb"]);
     expect(output.comparison.delta_basis).toBe("full_audit");
-    expect(output.comparison.summary.startsWith("Unchanged —")).toBe(true);
+    expect(output.comparison.summary.startsWith("Unchanged. ")).toBe(true);
     expect(output.delta.overall).toBeGreaterThan(0);
     expect(output.next[0]).toContain("response-time-only");
   });

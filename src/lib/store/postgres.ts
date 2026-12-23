@@ -1,3 +1,6 @@
+import { giftAdmin } from "../gift-admin";
+import { isAdmin } from "../leads";
+import { pageSize, type AccountQuery, type AccountRow } from "../operator";
 import type {
   Acquisition,
   AnalyticsEventName,
@@ -158,10 +161,10 @@ function toUsage(row: Row): UsageRecord {
 }
 
 // Never `select *` from users: that would carry password_hash into a record.
+const GIFT_END = "((pro_gift_at at time zone 'UTC') + interval '3 months') at time zone 'UTC'";
 const USER_COLUMNS =
   `id, email, created_at, stripe_customer_id, analytics_consent, acquisition, deleted_at,
-   case when pro_gift_at <= now() then
-     ((pro_gift_at at time zone 'UTC') + interval '3 months') at time zone 'UTC'
+   case when pro_gift_at <= now() and pro_gift_revoked_at is null then ${GIFT_END}
    end as pro_gift_until`;
 
 export class PostgresStore implements Store {
@@ -202,6 +205,40 @@ export class PostgresStore implements Store {
       email.trim().toLowerCase(),
     ]);
     return row ? toUser(row) : null;
+  }
+
+  /** One conditional UPDATE. A revoke preserves the grant and cannot reopen eligibility. */
+  async proGift(actor: UserRecord, email: string, command:
+    | { action: "check" }
+    | { action: "grant"; id: string }
+    | { action: "revoke"; id: string; ticket: string }) {
+    if (!giftAdmin(actor) || isAdmin(email)) return null;
+    const target = "u.email = $1 and u.deleted_at is null and u.password_hash is not null";
+    const eligible = `u.stripe_customer_id is null and u.pro_gift_at is null
+      and not exists (select 1 from public.subscriptions s where s.user_id = u.id)
+      and not exists (select 1 from public.checkout_locks l where l.user_id = u.id and l.locked_until >= now())`;
+    if (command.action !== "check") {
+      const grant = command.action === "grant";
+      const updated = await this.one(
+        `update public.users u set ${grant
+          ? "pro_gift_at = date_trunc('milliseconds', statement_timestamp()), pro_gift_by = $3, pro_gift_ticket = gen_random_uuid()"
+          : "pro_gift_revoked_at = statement_timestamp(), pro_gift_revoked_by = $3"}
+         where ${target} and u.id = $2 and u.id <> $3 and
+         ${grant ? eligible : "u.pro_gift_ticket = $4 and u.pro_gift_revoked_at is null and " + GIFT_END + " > now()"}
+         returning u.id`,
+        grant ? [email,command.id,actor.id] : [email,command.id,actor.id,command.ticket],
+      );
+      if (!updated) return null;
+    }
+    const row = await this.one(
+      `select u.id, pro_gift_ticket, pro_gift_at, pro_gift_revoked_at, ${GIFT_END} as expires,
+        (${eligible}) as eligible from public.users u where ${target}`, [email]);
+    if (!row || (command.action !== "check" && row.id !== command.id)) return null;
+    return {
+      id: String(row.id), ticket: row.pro_gift_ticket as string | null,
+      started: isoOrNull(row.pro_gift_at), expires: isoOrNull(row.expires),
+      revoked: isoOrNull(row.pro_gift_revoked_at), eligible: row.eligible === true,
+    };
   }
 
   async setStripeCustomer(userId: string, customerId: string | null): Promise<void> {
@@ -363,6 +400,33 @@ export class PostgresStore implements Store {
     return rows.map(toLead);
   }
 
+  async countRegistrations(since: string, until: string): Promise<number> {
+    const row = await this.one("select count(*) as n from users where deleted_at is null and created_at >= $1 and created_at < $2", [since, until]);
+    return Number(row?.n);
+  }
+
+  async accountPage({ offset, status }: AccountQuery): Promise<AccountRow[]> {
+    // Project only a timestamp from the retained run log, only for this page.
+    const rows = await this.all(`with page as materialized (
+      select u.id, u.email, u.created_at, s.plan, s.status, s.updated_at
+      from users u left join subscriptions s on s.user_id = u.id
+      where u.deleted_at is null and ($1::text is null or s.status = $1)
+      order by u.created_at desc, u.id desc limit $2 offset $3
+    )
+    select p.email, p.created_at, p.plan, p.status, p.updated_at,
+      (select max(r->>'finished_at') from cache c,
+        lateral jsonb_array_elements(case when jsonb_typeof(c.output)='array' then c.output else '[]'::jsonb end) r
+        where c.key = 'runs:v1:' || p.id::text and c.tool = 'runs' and c.expires_at > now()
+          and r->'evidence_reported' = 'true'::jsonb and r->>'outcome' = 'done'
+          and r->>'finished_at' like '____-__-__T%Z') as evidence
+    from page p order by p.created_at desc, p.id desc`, [status ?? null, pageSize + 1, offset]);
+    return rows.map(r => ({
+      email: String(r.email), created_at: iso(r.created_at),
+      subscription: r.status ? { plan: String(r.plan), status: String(r.status), updated_at: iso(r.updated_at) } : null,
+      evidence: r.evidence && Number.isFinite(Date.parse(String(r.evidence))) ? iso(r.evidence) : null,
+    }));
+  }
+
   async countLeads(): Promise<Record<LeadKind, number>> {
     const rows = await this.all("select kind, count(*)::int as n from leads group by kind");
     const counts: Record<LeadKind, number> = { waitlist: 0, contact: 0 };
@@ -393,7 +457,8 @@ export class PostgresStore implements Store {
        events as (update analytics_events set user_id = null where user_id = $1),
        tombstone as (
          update users set deleted_at = now(), password_hash = null, acquisition = null,
-           pro_gift_at = null, pro_gift_by = null, pro_gift_ticket = null
+           pro_gift_at = null, pro_gift_by = null, pro_gift_ticket = null,
+           pro_gift_revoked_at = null, pro_gift_revoked_by = null
          where id = $1 and deleted_at is null
          returning id
        )

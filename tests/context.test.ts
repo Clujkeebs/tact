@@ -96,3 +96,42 @@ describe("context budget", () => {
     expect(result.next).toContain("save_checkpoint now");
   });
 });
+
+it("distinguishes supplied, estimated and missing context sizes without double counting", () => {
+  const items = [{ label: "host", tokens: 21, chars: 800 }, { label: "draft", chars: 81 }, { label: "unknown" }];
+  expect(contextBudget({ items })).toMatchObject({
+    status: "unknown", reported_tokens: 21, estimated_tokens: 21, unknown_items: 1, used_tokens: 42,
+  });
+  expect(contextBudget({ items: [{ label: "unknown" }] })).toMatchObject({ status: "unknown", reported_tokens: null, estimated_tokens: null });
+  expect(contextBudget({ items: [{ label: "empty", tokens: 0 }] }).reported_tokens).toBe(0);
+});
+
+it("resumes the published checkout example by name without marking mobile complete", async () => {
+  const { getPost } = await import("../src/content/blog");
+  const sample = getPost("resume-ai-coding-task-after-compaction")?.blocks.find(b => b.type === "code");
+  if (!sample || sample.type !== "code") throw Error("Missing checkpoint example");
+  const s = store();
+  await saveCheckpoint(s, "reader", JSON.parse(sample.code));
+  await saveCheckpoint(s, "reader", { name: "other", goal: "Different task" });
+  const input = { name: "guest-checkout-mobile" };
+  const loaded = await loadCheckpoint(s, "reader", input);
+  expect(loaded.checkpoint?.done).toEqual(["Desktop guest checkout passed in the test environment."]);
+  expect(loaded.resume_prompt).toContain("phone width");
+  expect(loaded.resume_prompt).toContain("Leave billing unchanged.");
+  expect((await loadCheckpoint(s, "another", input)).found).toBe(false);
+});
+
+it("stops reference reads before exceeding cumulative limits, on missing counts or unavailable context", () => {
+  const proposal = { limit: { max_reads: 2, max_bytes: 100 }, used: { reads: 1, bytes: 80 }, next_bytes: 20 };
+  const check = (patch = {}, items = [{ label: "fixture", chars: 40 } as { label: string; chars?: number }]) =>
+    contextBudget({ items, reference_read: { ...proposal, ...patch } });
+  expect(check().reference_read).toMatchObject({ decision: "within_reported_limit", authorized: false });
+  expect(check({ next_bytes: 21 }).reference_read?.decision).toBe("stop_limit");
+  expect(check({ used: { reads: 2, bytes: 0 } }).reference_read?.decision).toBe("stop_limit");
+  for (const result of [check({ used: undefined }), check({ next_bytes: undefined }), check({}, [{ label: "unknown" }])]) {
+    expect(result.reference_read?.decision).toBe("stop_unknown");
+    expect(result.next).toContain("Stop before reading");
+  }
+  expect(check({}, [{ label: "large", chars: 800000 }]).reference_read?.decision).toBe("stop_compact");
+  expect(() => check({ next_bytes: -2 })).toThrow();
+});

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { appUrl } from "./env";
-import { PLANS, PLAN_ORDER } from "./plans";
+import { PLANS, plansShown, TRIAL_DAYS, trialIsLive } from "./plans";
 import { X_HANDLE, X_URL } from "./support";
 
 /**
@@ -10,11 +10,11 @@ import { X_HANDLE, X_URL } from "./support";
  */
 
 export const SITE_NAME = "Tact";
-export const SITE_TAGLINE = "The manager for your coding agent";
+export const SITE_TAGLINE = "The manager for your AI agent";
 export const SITE_BYLINE = "Tact MCP by Cluj Keebs";
-export const SITE_TITLE = "Tact MCP: the manager for your coding agent";
+export const SITE_TITLE = "Tact MCP: the manager for your AI agent";
 export const SITE_DESCRIPTION =
-  "One MCP server that manages your coding agent: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time.";
+  "Give your connected AI agent relevant rules, skills and past decisions. Tact helps it plan the work, check results and pick up where it left off.";
 
 /** The product name as it appears in directories and the footer byline. */
 export const SITE_PRODUCT_NAME = "Tact MCP";
@@ -36,13 +36,27 @@ export interface PageSeo {
 export const PAGE_SEO = {
   home: {
     path: "/",
-    title: SITE_TITLE,
-    description: SITE_DESCRIPTION,
+    title: "Tact: your AI stops making the same mistake twice",
+    description: `Tact gives Claude Code, Cursor or any MCP client your rules and past lessons before each task, and keeps what went wrong after it. ${calls("free")} calls a month free.`,
   },
   pricing: {
     path: "/pricing",
-    title: `Pricing: ${calls("free")} calls a month free, then $${PLANS.pro.priceMonthly} a month`,
-    description: `Free: ${calls("free")} calls a month. Pro: $${PLANS.pro.priceMonthly} a month for ${calls("pro")} calls. Builder: $${PLANS.builder.priceMonthly} a month for ${calls("builder")} calls. A run is one call.`,
+    title: trialIsLive()
+      ? `Pricing: ${TRIAL_DAYS} days free, then $${PLANS.builder.priceMonthly} a month`
+      : `Pricing: ${calls("free")} calls a month free, then $${PLANS.pro.priceMonthly} a month`,
+    description: trialIsLive()
+      ? `Every tool free for ${TRIAL_DAYS} days, no card. Then $${PLANS.builder.priceMonthly} a month for ${calls("builder")} calls, or stay on Free with ${calls("free")}. A run is one call.`
+      : `Free: ${calls("free")} calls a month. Pro: $${PLANS.pro.priceMonthly} a month for ${calls("pro")} calls. Builder: $${PLANS.builder.priceMonthly} a month for ${calls("builder")} calls. A run is one call.`,
+  },
+  agents: {
+    path: "/agents",
+    title: "Tact for agents: connect, call tools and check results",
+    description: "Connect an MCP client to Tact, make a first call, check what was recorded and find the tool catalogue, evidence guide and reference files.",
+  },
+  demos: {
+    path: "/demos",
+    title: "Try Tact tools: public demos without an account",
+    description: "Try deterministic page checks, logo starters, type pairings, colours and social graphics. Inspect the result without signing in or connecting an AI agent.",
   },
   docs: {
     path: "/docs",
@@ -53,7 +67,7 @@ export const PAGE_SEO = {
   login: {
     path: "/login",
     title: "Sign in or create your account",
-    description: `Create a Tact account with your email and a password, connect your coding agent and start with ${calls("free")} free calls a month.`,
+    description: `Create a Tact account with your email and a password, connect your AI agent and start with ${calls("free")} free calls a month.`,
     noindex: true,
   },
   blog: {
@@ -73,6 +87,12 @@ export const PAGE_SEO = {
     title: "Compare: Tact and the alternatives, by category",
     description:
       "When Tact is the right tool and when a component library, a rules file, an AI website builder, a design system server or a designer is the better choice.",
+  },
+  benchmark: {
+    path: "/benchmark",
+    title: "Benchmark: 20 tasks with and without Tact",
+    description:
+      "Does an agent repeat a mistake it was corrected on? The same 20 coding tasks with nothing, with Claude Code's own memory and with Tact, with time, tokens and losses.",
   },
   terms: {
     path: "/terms",
@@ -98,17 +118,17 @@ export const PAGE_SEO = {
     description:
       "Every product change to Tact, newest first: new tools, prompts, fixes and security updates. Also available as an RSS feed.",
   },
-  templates: {
-    path: "/templates",
-    title: "Website templates in eight art directions, every one audited",
+  references: {
+    path: "/references",
+    title: "Design references from real websites and app screens",
     description:
-      "Landing pages, pricing, docs, dashboards and checkouts in eight art directions, each with its own layout, graphics and motion. All pass audit_page at grade A or B. Remix in Studio or with your agent.",
+      "Browse original design notes from real websites. Compare navigation and phone layouts, test a colour pair and prepare a design brief for your agent.",
   },
   redesign: {
     path: "/redesign",
     title: "Compare three website designs and export DESIGN.md",
     description:
-      "Preview three layouts with your own headline and call to action. Choose design references, compare tradeoffs and download a DESIGN.md for your coding agent.",
+      "Preview three layouts with your own headline and call to action. Choose design references, compare tradeoffs and download a DESIGN.md for your AI agent.",
   },
   go: {
     path: "/go",
@@ -120,7 +140,7 @@ export const PAGE_SEO = {
     path: "/skills",
     title: "Skills library: playbooks for coding and page work",
     description:
-      "Playbooks your coding agent can call over MCP for debugging, code, tests, review, git, ops, docs, design and copy, each with steps and a check it runs itself. Save your own too.",
+      "Playbooks your AI agent can call over MCP for debugging, code, tests, review, git, ops, docs, design and copy, each with steps and a check it runs itself. Save your own too.",
   },
   studio: {
     path: "/studio",
@@ -130,7 +150,7 @@ export const PAGE_SEO = {
   },
   about: {
     path: "/about",
-    title: "About Tact: why a coding agent needs a manager",
+    title: "About Tact: why an AI agent needs a manager",
     description:
       "Why Tact exists, what it manages and what it leaves to your agent, the principles behind it, and how this site takes its fonts and colours from its own tools.",
   },
@@ -149,7 +169,7 @@ export const PAGE_SEO = {
   admin: {
     path: "/admin",
     title: "Operator",
-    description: "Waitlist sign-ups and contact messages for this Tact deployment.",
+    description: "Private operator workspace for this deployment.",
     noindex: true,
   },
   dashboard: {
@@ -173,13 +193,16 @@ export const SITEMAP_PAGE_KEYS = [
   "redesign",
   "pricing",
   "docs",
-  "templates",
+  "agents",
+  "demos",
+  "references",
   "skills",
   "prompts",
   "changelog",
   "blog",
   "answers",
   "compare",
+  "benchmark",
   "about",
   "contact",
   "security",
@@ -197,7 +220,7 @@ export const ROBOTS_DISALLOW = ["/dashboard", "/admin", "/studio", "/api/", "/lo
 /**
  * Search and AI crawlers that are named explicitly. A crawler that finds its own
  * group ignores the "*" group, so the named group repeats the same disallow
- * list: every public page (including the template library, the answers and
+ * list: every public page (including design references, the answers and
  * llms.txt) is open to them, and the account surfaces stay closed.
  */
 export const NAMED_CRAWLERS = [
@@ -247,17 +270,31 @@ interface MetadataOptions {
   keywords?: string[];
 }
 
+// New paths let link unfurlers fetch revised artwork without changing canonical page URLs.
+function previewFor(path: string) {
+  const card = (url: string, alt: string) => ({ url, width: 1200, height: 630, alt });
+  switch (path) {
+    case "/":
+    case "/docs":
+      return card("/share-home-v2.png", "From prompt to plan. Tact suggests reproducing a failure and tracing its cause before making a fix.");
+    case "/prompts":
+      return card("/share-prompts-v2.png", "Did it follow the brief? Tact flags a sample answer with two bullets instead of three and a line over the word limit.");
+    case "/blog/resume-ai-coding-task-after-compaction":
+      return card("/share-article-v2.png", "Resume after compaction. A sample checkpoint preserves guest checkout and leaves billing unchanged.");
+    case "/redesign":
+      return { url: "/design-directions.png", width: 1536, height: 864, alt: "The same headline in Tact’s Editorial, Index and Cinema website previews." };
+    default:
+      return card("/opengraph-image.png", `${SITE_NAME}. ${SITE_TAGLINE}.`);
+  }
+}
+
 export function metadataFor(page: PageSeo, options: MetadataOptions = {}): Metadata {
   const title = options.title ?? page.title;
   const description = options.description ?? page.description;
   const path = options.path ?? page.path;
   const noindex = options.noindex ?? page.noindex ?? false;
   const ogTitle = title.includes(SITE_NAME) ? title : `${title} · ${SITE_NAME}`;
-  const image = path === "/prompts"
-    ? { url: "/prompt-optimizer.png", width: 1600, height: 900, alt: "Tact. Start with a messy prompt. Give your coding agent a task it can check." }
-    : path === "/redesign"
-    ? { url: "/design-directions.png", width: 1536, height: 864, alt: "The same headline in Tact’s Editorial, Index and Cinema website previews." }
-    : { url: "/opengraph-image.png", width: 1200, height: 630, alt: `${SITE_NAME}. ${SITE_TAGLINE}.` };
+  const image = previewFor(path);
 
   const openGraph: NonNullable<Metadata["openGraph"]> = {
     title: ogTitle,
@@ -288,7 +325,7 @@ export function metadataFor(page: PageSeo, options: MetadataOptions = {}): Metad
       creator: `@${X_HANDLE}`,
       title: ogTitle,
       description,
-      images: [image.url],
+      images: [{ url: image.url, alt: image.alt }],
     },
     robots: noindex ? { index: false, follow: false } : { index: true, follow: true },
   };
@@ -339,7 +376,7 @@ export function articleSchema(input: {
     author: { "@type": "Organization", name: SITE_NAME, url: absoluteUrl("/") },
     publisher: { "@type": "Organization", name: SITE_NAME, url: absoluteUrl("/") },
     isPartOf: { "@type": "WebSite", name: SITE_NAME, url: absoluteUrl("/") },
-    image: absoluteUrl("/opengraph-image.png"),
+    image: absoluteUrl(previewFor(input.path).url),
   };
 }
 
@@ -382,7 +419,7 @@ export function organizationSchema() {
  * never quote a price the pricing page does not charge.
  */
 export function planOffers() {
-  return PLAN_ORDER.map((id) => {
+  return plansShown().map((id) => {
     const plan = PLANS[id];
     return {
       "@type": "Offer",
@@ -424,7 +461,7 @@ export function softwareApplicationSchema() {
 
 /** Product and offers for the pricing page. */
 export function pricingSchema() {
-  const prices = PLAN_ORDER.map((id) => PLANS[id].priceMonthly);
+  const prices = plansShown().map((id) => PLANS[id].priceMonthly);
   return {
     "@context": "https://schema.org",
     "@type": "Product",

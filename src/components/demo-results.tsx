@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { CopyButton } from "./copy-button";
+import type { FontSpecimen, SpecimenLine } from "@/lib/demo-tools";
 
 /**
- * Visual renderers for the live demo. Each takes a tool's `data` exactly as the
- * API returns it. SVG from the API is shown through <img src="data:…">, which
- * renders it as an image with scripts disabled — never injected into the DOM.
+ * Visual renderers for the demo. Each takes a tool's `data` exactly as the API
+ * returns it, whether it came from a call or from the saved first results. SVG
+ * from the API is shown through <img src="data:…">, which renders it as an
+ * image with scripts disabled. It is never injected into the DOM. The page
+ * audit has its own component, audit-regrade.tsx.
  */
 
 export function svgDataUrl(svg: string): string {
@@ -19,7 +21,7 @@ function Download({ svg, name, label = "SVG" }: { svg: string; name: string; lab
       href={svgDataUrl(svg)}
       download={name}
       aria-label={`Download ${label}`}
-      className="inline-flex min-h-10 items-center rounded-full border border-line/50 px-3.5 text-xs text-muted transition hover:border-ink/40 hover:text-ink"
+      className="inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full border border-line/50 px-3.5 text-xs text-muted transition hover:border-ink/40 hover:text-ink"
     >
       {label === "SVG" ? "Download SVG" : label}
     </a>
@@ -30,40 +32,101 @@ function Download({ svg, name, label = "SVG" }: { svg: string; name: string; lab
 
 export interface FontsData {
   pairs?: {
-    heading: { family: string; stack: string; category: string };
+    heading: { family: string; stack: string; category: string; weights?: number[] };
     body: { family: string; stack: string; category: string };
-    scale: { name: string; size: string; line_height: string }[];
+    scale: { name: string; size: string; line_height: string; weight?: number }[];
     rationale: string;
   }[];
 }
 
-export function FontsResult({ data }: { data: FontsData }) {
+/** A fluid size in words: its smallest and largest step. A fixed size is shown as it is. The JSON view has the full clamp. */
+function sizeRange(size: string): string {
+  const fluid = /^clamp\(\s*([^,]+),.*,\s*([^,]+?)\s*\)$/.exec(size);
+  return fluid ? `${fluid[1]} to ${fluid[2]}` : size;
+}
+
+/** One line of the saved specimen, drawn from the face's own outlines. */
+function Specimen({ line, className }: { line: SpecimenLine; className: string }) {
+  return (
+    <svg
+      viewBox={`0 -800 ${line.width} 1050`}
+      preserveAspectRatio="xMinYMid meet"
+      role="img"
+      aria-label={`${line.text} Set in ${line.family} ${line.weight}.`}
+      fill="currentColor"
+      className={className}
+    >
+      {line.glyphs.map((glyph, index) => (
+        <path key={index} d={glyph.d} transform={glyph.x ? `translate(${glyph.x} 0)` : undefined} />
+      ))}
+    </svg>
+  );
+}
+
+/**
+ * `loaded` says the pair's web fonts are on the page, which is only true after
+ * a visitor ran the tool. A saved result shows `specimen` instead: the real
+ * letterforms as outlines, with nothing fetched. With neither, the pair is
+ * named and not drawn, so a fallback font never passes for the real face.
+ */
+export function FontsResult({
+  data,
+  loaded = true,
+  specimen,
+  action = "Run fonts",
+}: {
+  data: FontsData;
+  loaded?: boolean;
+  specimen?: FontSpecimen | null;
+  /** The name of the button that runs the tool, for the line that says how to load the fonts. */
+  action?: string;
+}) {
   const pair = data.pairs?.[0];
   if (!pair) return null;
+  // The headline is set at the weight the scale gives its largest step, when the face has it.
+  const display = pair.scale[0]?.weight;
+  const weight = display && pair.heading.weights?.includes(display) ? display : 500;
   return (
     <div className="space-y-4">
       <div className="rounded-card border border-line/40 bg-background/50 p-6">
         <p className="meta">
           {pair.heading.family} / {pair.body.family}
         </p>
-        <p className="mt-3 text-4xl leading-[1.05] tracking-tight" style={{ fontFamily: pair.heading.stack, fontWeight: 500 }}>
-          Design that ships.
-        </p>
-        <p className="mt-3 max-w-md text-sm leading-relaxed text-muted" style={{ fontFamily: pair.body.stack }}>
-          Body copy set in {pair.body.family}. The pairing is {pair.heading.category} display against a {pair.body.category} body.
-        </p>
+        {loaded ? (
+          <>
+            <p className="mt-3 text-4xl leading-[1.05] tracking-tight" style={{ fontFamily: pair.heading.stack, fontWeight: weight }}>
+              Design that ships.
+            </p>
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-muted" style={{ fontFamily: pair.body.stack }}>
+              Body copy set in {pair.body.family}. The pairing is {pair.heading.category} display against a {pair.body.category} body.
+            </p>
+          </>
+        ) : specimen ? (
+          <>
+            <Specimen line={specimen.heading} className="mt-3 h-11 w-full max-w-md text-ink sm:h-12" />
+            <Specimen line={specimen.body} className="mt-2 h-5 w-full max-w-md text-muted" />
+            <p className="mt-4 max-w-[52ch] text-xs leading-relaxed text-muted">
+              These are outlines of {specimen.heading.family} {specimen.heading.weight} and {specimen.body.family}{" "}
+              {specimen.body.weight}. Nothing loads from Google Fonts until you press {action}.
+            </p>
+          </>
+        ) : (
+          <p className="mt-3 max-w-md text-sm leading-relaxed text-muted">
+            The pairing is {pair.heading.category} display against a {pair.body.category} body. Press {action} to load both
+            faces from Google Fonts and see a sample set in them.
+          </p>
+        )}
       </div>
       <div className="grid gap-2 sm:grid-cols-4">
         {pair.scale.slice(0, 4).map((step) => (
           <div key={step.name} className="rounded-control border border-line/30 bg-surface/60 px-3 py-2">
             <p className="meta first-letter:uppercase">{step.name}</p>
-            <p className="mt-1 truncate font-mono text-[11px] text-ink/80">
-              {step.size} / {step.line_height}
-            </p>
+            <p className="mt-1 text-[13px] text-ink">{sizeRange(step.size)}</p>
+            <p className="text-xs text-muted">Line height {step.line_height}</p>
           </div>
         ))}
       </div>
-      <p className="text-xs leading-relaxed text-muted">
+      <p className="max-w-[58ch] text-xs leading-relaxed text-muted">
         <span className="text-ink">Why:</span> {pair.rationale}
       </p>
     </div>
@@ -108,9 +171,10 @@ export function ColorsResult({ data }: { data: ColorsData }) {
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {PALETTE_ROLES.map((role) => (
           <div key={role} className="flex items-center gap-2 rounded-control border border-line/30 px-2.5 py-2">
-            <span className="h-4 w-4 shrink-0 rounded-sm border border-line/40" style={{ background: palette.roles[role] }} />
-            <span className="truncate font-mono text-[10.5px] text-muted">
-              {role} {palette.roles[role]}
+            <span className="h-8 w-8 shrink-0 rounded-sm border border-line/40" style={{ background: palette.roles[role] }} />
+            <span className="min-w-0 text-xs leading-snug text-muted">
+              <span className="block first-letter:uppercase">{role === "textMuted" ? "muted text" : role}</span>
+              <span className="block select-all font-mono text-ink">{palette.roles[role]}</span>
             </span>
           </div>
         ))}
@@ -167,16 +231,32 @@ type Brief = NonNullable<LogoData["brief"]>;
 type Review = NonNullable<LogoData["review"]>;
 type Kit = NonNullable<LogoData["kit"]>;
 
-/** Step 1: three finished logos built from the brand. Pick one to get every file built around it. */
+/**
+ * Why a starter looks as it does, in the form's words. The tool's note is
+ * written for an agent and asks for a field by name; here the visitor either
+ * filled that field in and Tact has no drawing for it, or left it empty.
+ */
+function starterWhy(why: string, industry?: string): string {
+  return why.replace(
+    /Tact could not tell what .*? does, so this says nothing about it: send `industry` for a drawing of the subject\./,
+    industry
+      ? `Tact has no drawing for "${industry}" yet, so this one is only the letter.`
+      : "Fill in Industry and Tact looks for a drawing of the subject.",
+  );
+}
+
+/** Step 1: three starters for the brand. Pick one to get every file built around it. */
 function LogoStarters({
   starters,
   brand,
+  industry,
   chosen,
   busy,
   onPick,
 }: {
   starters: LogoStarter[];
   brand: string;
+  industry?: string;
   chosen?: string;
   busy?: boolean;
   onPick?: (starter: LogoStarter) => void;
@@ -184,7 +264,7 @@ function LogoStarters({
   return (
     <section className="rounded-card border border-line/40 bg-surface/60 p-4">
       <h3 className="text-sm text-ink">1. Three logos for {brand}</h3>
-      <p className="mt-0.5 max-w-[62ch] text-xs leading-relaxed text-muted">
+      <p className="mt-0.5 max-w-[58ch] text-xs leading-relaxed text-muted">
         Built from the name and the palette, each passing every gate. Pick one and Tact builds the lockups, app icon and
         favicon around it.
       </p>
@@ -205,7 +285,7 @@ function LogoStarters({
                 <img src={svgDataUrl(starter.favicon)} alt="" className="h-4 w-4" />
                 <span>{starter.title}</span>
               </div>
-              <p className="mt-1 flex-1 text-[11px] leading-relaxed text-neutral-600">{starter.why}</p>
+              <p className="mt-1 flex-1 text-[11px] leading-relaxed text-neutral-600">{starterWhy(starter.why, industry)}</p>
               {onPick ? (
                 <button
                   type="button"
@@ -231,7 +311,7 @@ function LogoBrief({ brief }: { brief: Brief }) {
     <details className="group overflow-hidden rounded-card border border-line/40">
       <summary className="cursor-pointer list-none bg-surface/60 px-4 py-3">
         <span className="text-sm text-ink">Or have your agent draw its own</span>
-        <span className="mt-0.5 block max-w-[62ch] text-xs leading-relaxed text-muted">
+        <span className="mt-0.5 block max-w-[58ch] text-xs leading-relaxed text-muted">
           The brief it draws from: directions for this name, what to avoid, and the grid. Open to read it.
         </span>
       </summary>
@@ -270,15 +350,20 @@ function LogoBrief({ brief }: { brief: Brief }) {
   );
 }
 
+/** A gate the review could not measure from the markup. The tool reports it as passed and says so in the detail. */
+const unmeasured = (check: { ok: boolean; detail: string }) => check.ok && /^not measured\b/i.test(check.detail);
+
 /** The review of the draft that was sent: the draft itself, then every gate with what to fix. */
-function LogoReview({ review, submitted, paper, gates }: { review: Review; submitted?: SubmittedMark | null; paper: string; gates?: number }) {
+function LogoReview({ review, submitted, picked, paper, gates }: { review: Review; submitted?: SubmittedMark | null; picked?: boolean; paper: string; gates?: number }) {
   const failed = review.checks.filter((check) => !check.ok).length;
-  const whose = submitted?.sample ? "This example draft" : "This draft";
+  const unknown = review.checks.filter(unmeasured).length;
+  const passed = review.checks.length - failed - unknown;
+  const whose = submitted?.sample ? "This example draft" : picked ? "The mark you picked" : "This draft";
   // With nothing to draw, the review stops early: the remaining gates have nothing to measure.
   const tally =
     gates && review.checks.length < gates
       ? "The other gates need a shape to measure."
-      : `${review.checks.length - failed} of ${review.checks.length} gates pass.`;
+      : `${passed} of ${review.checks.length} gates pass${unknown ? `, ${unknown} not measured` : ""}.`;
   return (
     <div className="mt-4 grid gap-4 sm:grid-cols-[132px_minmax(0,1fr)]" aria-live="polite">
       {submitted ? (
@@ -287,30 +372,34 @@ function LogoReview({ review, submitted, paper, gates }: { review: Review; submi
             {/* eslint-disable-next-line @next/next/no-img-element -- the draft that was sent, shown as an image so nothing in it can run */}
             <img
               src={svgDataUrl(submitted.svg)}
-              alt={submitted.sample ? "The example first draft, as it was sent" : "The draft that was sent"}
+              alt={submitted.sample ? "The example first draft, as it was sent" : picked ? "The mark you picked" : "The draft that was sent"}
               className="max-h-full max-w-full"
             />
           </div>
           <figcaption className="mt-1.5 text-[11px] leading-relaxed text-muted">
             {submitted.sample
               ? "An example first draft, standing in for your agent’s. It is not a logo from Tact."
-              : "The draft as it was sent."}
+              : picked
+                ? "The mark you picked."
+                : "The draft as it was sent."}
           </figcaption>
         </figure>
       ) : null}
       <div className={submitted ? "" : "sm:col-span-2"}>
         <p className="text-sm text-ink">
           {review.passes
-            ? `${whose} passes all ${review.checks.length} gates.`
+            ? unknown
+              ? `${whose} passes ${passed} of ${review.checks.length} gates, ${unknown} not measured.`
+              : `${whose} passes all ${review.checks.length} gates.`
             : `${whose} needs ${failed} ${failed === 1 ? "fix" : "fixes"} before a person sees it. ${tally}`}
         </p>
         <ul className="mt-2 space-y-2">
           {review.checks.map((check) => (
             <li key={check.id} className="flex gap-2 text-xs leading-relaxed">
-              <span className={`w-8 shrink-0 font-medium ${check.ok ? "text-success" : "text-danger"}`}>
-                {check.ok ? "Pass" : "Fix"}
+              <span className={`w-8 shrink-0 font-medium ${unmeasured(check) ? "text-warning" : check.ok ? "text-success" : "text-danger"}`}>
+                {unmeasured(check) ? "?" : check.ok ? "Pass" : "Fix"}
               </span>
-              <span className={check.ok ? "text-muted" : "text-ink"}>{check.detail}</span>
+              <span className={`max-w-[58ch] ${check.ok ? "text-muted" : "text-ink"}`}>{check.detail}</span>
             </li>
           ))}
         </ul>
@@ -333,7 +422,7 @@ function LogoKit({ kit, brand }: { kit: Kit; brand: string }) {
     <section className="overflow-hidden rounded-card border border-line/40">
       <div className="bg-surface/60 px-4 py-3">
         <h3 className="text-sm text-ink">2. The files, built around that mark</h3>
-        <p className="mt-0.5 max-w-[62ch] text-xs leading-relaxed text-muted">
+        <p className="mt-0.5 max-w-[58ch] text-xs leading-relaxed text-muted">
           The mark you picked or sent. Tact set the name beside it in {kit.font.family} and sized it for each use.
         </p>
       </div>
@@ -385,12 +474,15 @@ function LogoKit({ kit, brand }: { kit: Kit; brand: string }) {
 export function LogoResult({
   data,
   brand,
+  industry,
   busy,
   submitted,
   onReview,
 }: {
   data: LogoData;
   brand: string;
+  /** What the visitor typed in Industry, for the note on a starter Tact has no drawing for. */
+  industry?: string;
   busy?: boolean;
   submitted?: SubmittedMark | null;
   onReview?: (mark: SubmittedMark) => void;
@@ -410,6 +502,7 @@ export function LogoResult({
         <LogoStarters
           starters={starters}
           brand={brand}
+          industry={industry}
           busy={busy}
           chosen={submitted && !submitted.sample ? submitted.svg : undefined}
           onPick={onReview ? (starter) => onReview({ svg: starter.mark_svg, sample: false }) : undefined}
@@ -419,12 +512,13 @@ export function LogoResult({
       <LogoBrief brief={brief} />
       <section className="rounded-card border border-line/40 bg-background/40 p-4">
         <h3 className="text-sm text-ink">Check a mark your agent drew</h3>
-        <p className="mt-0.5 max-w-[62ch] text-xs leading-relaxed text-muted">
+        <p className="mt-0.5 max-w-[58ch] text-xs leading-relaxed text-muted">
           Paste the mark your agent drew, as SVG. Tact checks it against {gates ? `${gates} gates` : "its gates"} and lists what to fix. No drawing yet? Send an
           example first draft to see a review.
         </p>
         {onReview ? (
           <form
+            method="post"
             className="mt-3 space-y-2"
             onSubmit={(event) => {
               event.preventDefault();
@@ -447,7 +541,8 @@ export function LogoResult({
               <button
                 type="submit"
                 disabled={busy || draft.trim().length < 20}
-                className="rounded-control border border-accent px-4 py-2 text-sm text-accent transition hover:bg-accent hover:text-accent-ink disabled:opacity-40"
+                aria-describedby="logo-mark-hint"
+                className="min-h-10 rounded-control border border-accent px-4 py-2 text-sm text-accent transition hover:bg-accent hover:text-accent-ink disabled:opacity-40"
               >
                 Check this mark
               </button>
@@ -455,16 +550,19 @@ export function LogoResult({
                 type="button"
                 disabled={busy}
                 onClick={() => onReview({ svg: EXAMPLE_FIRST_DRAFT, sample: true })}
-                className="rounded-control border border-line/50 px-4 py-2 text-sm text-ink transition hover:border-accent disabled:opacity-50"
+                className="min-h-10 rounded-control border border-line/50 px-4 py-2 text-sm text-ink transition hover:border-accent disabled:opacity-50"
               >
                 Send an example first draft
               </button>
             </div>
+            <p id="logo-mark-hint" className="text-xs text-muted">
+              {draft.trim().length < 20 ? "Paste an <svg> first to check it." : ""}
+            </p>
           </form>
         ) : null}
-        {review ? <LogoReview review={review} submitted={submitted} paper={brief.construction.colors.paper} gates={gates} /> : null}
+        {review ? <LogoReview review={review} submitted={submitted} picked={starters.some((starter) => starter.mark_svg === submitted?.svg)} paper={brief.construction.colors.paper} gates={gates} /> : null}
         {review && !review.passes ? (
-          <p className="mt-3 text-xs leading-relaxed text-muted">
+          <p className="mt-3 max-w-[58ch] text-xs leading-relaxed text-muted">
             The files appear here once a mark passes every gate. Until then, keep the brand name in plain type.
           </p>
         ) : null}
@@ -475,35 +573,64 @@ export function LogoResult({
 
 /* --------------------------------------------------------------- creatives */
 
+/**
+ * What a size did to the visitor's headline, or null when it is set as sent.
+ * The tool never cuts a headline. Where the whole of it cannot be read it may
+ * use another complete sentence the visitor wrote, so the card says so and
+ * never calls that size all clear.
+ */
+export function headlineChange(sent: string | undefined, drawn: string | undefined): string | null {
+  if (!sent || !drawn || sent === drawn) return null;
+  const words = (text: string) => ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+  return words(sent).includes(words(drawn))
+    ? `This size uses one sentence of your headline: "${drawn}"`
+    : `Your headline is too long for this size, so the image uses another of your sentences: "${drawn}"`;
+}
+
 export interface CreativesData {
   copy?: { headline: string; headline_variants: string[] };
-  creatives?: { format: string; platform: string; width: number; height: number; file_name: string; svg: string; checks: { rule: string; ok: boolean; detail: string }[] }[];
+  needs_headline?: string[];
+  creatives?: { format: string; platform: string; headline?: string; width: number; height: number; file_name: string; svg: string; checks: { rule: string; ok: boolean; detail: string }[] }[];
 }
 
 export function CreativesResult({ data }: { data: CreativesData }) {
   const creatives = data.creatives ?? [];
+  const unread = data.needs_headline ?? [];
   return (
     <div className="space-y-4">
+      {unread.length > 0 ? (
+        <p className="text-sm leading-relaxed text-warning">
+          Your headline is too long to read at {unread.map((format) => format.replaceAll("_", " ")).join(", ")}, so {unread.length === 1 ? "that size was" : "those sizes were"} not drawn. Send a shorter one.
+        </p>
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
         {creatives.map((creative) => {
           const failed = creative.checks.filter((check) => !check.ok);
+          const changed = headlineChange(data.copy?.headline, creative.headline);
+          const open = failed.length + (changed ? 1 : 0);
           return (
             <figure key={creative.format} className="overflow-hidden rounded-card border border-line/40 bg-background/50">
               <div className="flex items-center justify-center bg-elevated/40 p-3" style={{ minHeight: 140 }}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- generated SVG */}
                 <img
                   src={svgDataUrl(creative.svg)}
-                  alt={`${creative.platform} creative`}
+                  alt={`${creative.platform} image${creative.headline ? `: ${creative.headline}` : ""}`}
                   className="max-h-60 max-w-full rounded-sm shadow-sm"
                   style={{ aspectRatio: `${creative.width} / ${creative.height}` }}
                 />
               </div>
               <figcaption className="flex items-center justify-between gap-2 px-3 py-2">
                 <span className="min-w-0">
-                  <span className="block truncate text-xs text-ink">{creative.platform}</span>
-                  <span className={`font-mono text-[10px] ${failed.length ? "text-warning" : "text-muted"}`}>
-                    {creative.width}×{creative.height}, {failed.length ?`${failed.length} check${failed.length > 1 ? "s" : ""} to fix` : "all checks pass"}
+                  <span className="block text-xs leading-snug text-ink">{creative.platform}</span>
+                  <span className={`font-mono text-[11px] ${open ? "text-warning" : "text-muted"}`}>
+                    {creative.width}×{creative.height}, {open ? `${open} to look at` : "all checks pass"}
                   </span>
+                  {changed ? <span className="block text-[11px] leading-relaxed text-warning">{changed}</span> : null}
+                  {failed.map((check) => (
+                    <span key={check.rule} className="block text-[11px] leading-relaxed text-warning">
+                      {check.rule}: {check.detail}
+                    </span>
+                  ))}
                 </span>
                 <Download svg={creative.svg} name={creative.file_name} />
               </figcaption>
@@ -519,107 +646,6 @@ export function CreativesResult({ data }: { data: CreativesData }) {
               <li key={variant}>“{variant}”</li>
             ))}
           </ul>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------- audit */
-
-export interface AuditData {
-  grade?: string;
-  scores?: Record<string, number>;
-  findings?: { id: string; severity: string; title: string; fix: string }[];
-  priorities?: { finding_id: string }[];
-  source?: { value: string; ttfb_ms: number | null };
-}
-
-export interface RepromptMeta {
-  status: string;
-  summary: string;
-  prompt: string;
-}
-
-const CATEGORIES = ["hierarchy", "cta", "trust", "clarity", "mobile", "speed"] as const;
-
-function Ring({ value, grade }: { value: number; grade: string }) {
-  const radius = 42;
-  const circumference = 2 * Math.PI * radius;
-  return (
-    <svg viewBox="0 0 100 100" className="h-28 w-28" role="img" aria-label={`Score ${value} of 100, grade ${grade}`}>
-      <circle cx="50" cy="50" r={radius} fill="none" stroke="currentColor" strokeOpacity="0.15" strokeWidth="8" />
-      <circle
-        cx="50"
-        cy="50"
-        r={radius}
-        fill="none"
-        stroke="var(--color-accent)"
-        strokeWidth="8"
-        strokeLinecap="round"
-        strokeDasharray={`${(value / 100) * circumference} ${circumference}`}
-        transform="rotate(-90 50 50)"
-      />
-      <text x="50" y="47" textAnchor="middle" fontSize="24" fill="currentColor">
-        {value}
-      </text>
-      <text x="50" y="66" textAnchor="middle" fontSize="11" fill="currentColor" opacity="0.7">
-        grade {grade}
-      </text>
-    </svg>
-  );
-}
-
-export function AuditResult({ data, reprompt }: { data: AuditData; reprompt?: RepromptMeta }) {
-  const overall = Math.round(data.scores?.overall ?? 0);
-  const ranked = new Map((data.priorities ?? []).map((item, index) => [item.finding_id, index]));
-  const findings = [...(data.findings ?? [])].sort((a, b) => (ranked.get(a.id) ?? 99) - (ranked.get(b.id) ?? 99)).slice(0, 5);
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-6 rounded-card border border-line/40 bg-background/50 p-5">
-        <div className="text-ink">
-          <Ring value={overall} grade={data.grade ?? "?"} />
-        </div>
-        <div className="grid flex-1 gap-2 sm:grid-cols-2">
-          {CATEGORIES.map((category) => {
-            const score = Math.round(data.scores?.[category] ?? 0);
-            return (
-              <div key={category}>
-                <div className="flex justify-between text-xs text-muted">
-                  <span className="first-letter:uppercase">{category === "cta" ? "Main button" : category}</span>
-                  <span className="text-ink">{score}</span>
-                </div>
-                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-line/30">
-                  <div className={`h-full rounded-full ${score < 60 ? "bg-warning" : "bg-accent"}`} style={{ width: `${score}%` }} />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-      {findings.length > 0 ? (
-        <ol className="space-y-2">
-          {findings.map((finding, index) => (
-            <li key={finding.id} className="rounded-control border border-line/30 px-3 py-2.5 text-sm">
-              <p className="text-ink">
-                <span className="mr-2 font-mono text-[10px] text-muted">{index + 1}</span>
-                {finding.title}
-                <span className="ml-2 text-xs capitalize text-warning">{finding.severity}</span>
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-muted">{finding.fix}</p>
-            </li>
-          ))}
-        </ol>
-      ) : null}
-      {reprompt ? (
-        <div className="overflow-hidden rounded-card border border-accent/40">
-          <div className="flex items-center justify-between gap-3 border-b border-line/30 bg-accent/10 py-1.5 pl-3 pr-1.5">
-            <span className="text-[13px] font-medium text-ink">
-              Next prompt: {reprompt.status.replace("_", " ")}
-            </span>
-            <CopyButton value={reprompt.prompt} label="Copy next prompt" />
-          </div>
-          <p className="px-3 py-2.5 text-xs leading-relaxed text-muted">{reprompt.summary}</p>
         </div>
       ) : null}
     </div>

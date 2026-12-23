@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
+import type { z } from "zod";
 import { ApiError, ValidationError } from "../errors";
 import { TOOL_VERSION, TOOLS, type ToolName } from "./index";
+import { makeAllSeoParts, type MakeSeoFilesOutput, noSuchPart, SEO_TOKEN_EXPIRED } from "./seo-files";
+import type { MakeSeoFilesInput } from "./schemas-seo-files";
 import type { Plan } from "../types";
 import type { Store } from "../store/types";
 import { hashInput } from "../keys";
@@ -16,6 +19,9 @@ import { releaseReservation, reserveToolQuota } from "./quota";
  *
  * Cache hits are logged but are never billable: they cost no tokens and no CPU
  * worth charging for, and making them free is what keeps the free tier viable.
+ *
+ * make_seo_files is the one tool that answers in parts, and all parts of one
+ * input are one billed call. See openSeoParts.
  */
 
 export interface ExecuteOptions {
@@ -89,6 +95,65 @@ function formatZodIssues(error: {
   }));
 }
 
+const cacheKeyOf = (tool: ToolName, input: unknown) => hashInput({ tool, version: TOOL_VERSION, input });
+
+/** How long a token from part 1 works. The texts of make_seo_files say 24 hours. */
+const SEO_PASS_SECONDS = 24 * 60 * 60;
+
+interface SeoParts {
+  /** What this account sends for the later parts. Only shown once part 1 is billed. */
+  token: string;
+  /** The cache key of each part, in order, or null when part 1 was not billed to this account. */
+  keys: string[] | null;
+  /** This call is covered by an earlier billed one. */
+  paid: boolean;
+  byToken: boolean;
+  passKey: (part: number) => string;
+}
+
+/**
+ * Finds what an account already paid for in make_seo_files. A billed part 1
+ * leaves a pass in the cache, under a key made from the account and the token,
+ * so a token from another account finds nothing. The pass holds only the cache
+ * keys of the parts, never the input. A later part billed on its own, without
+ * part 1, leaves a pass for that part alone.
+ */
+async function openSeoParts(options: ExecuteOptions, input: z.output<typeof MakeSeoFilesInput>): Promise<SeoParts> {
+  const { part, token: given, ...facts } = input;
+  const account = { tool: "make_seo_files", version: TOOL_VERSION, user: options.userId };
+  const token = given ?? hashInput({ ...account, facts }).slice(0, 24);
+  const passKey = (number: number) => hashInput({ ...account, token, pass: number });
+  const keys = ((await options.store.cacheGet(passKey(1)))?.output ?? null) as string[] | null;
+  if (given && !keys) throw new ApiError(400, "seo_files_token_expired", SEO_TOKEN_EXPIRED);
+  if (given && keys && part > keys.length) throw noSuchPart(keys.length);
+  const paid = keys !== null || (part > 1 && (await options.store.cacheGet(passKey(part))) !== null);
+  return { token, keys, paid, byToken: given !== undefined, passKey };
+}
+
+/** Saves what a billed call paid for: after part 1 every later part, then the pass that opens them. */
+async function saveSeoParts(store: Store, seo: SeoParts, input: z.output<typeof MakeSeoFilesInput>, output: MakeSeoFilesOutput): Promise<void> {
+  if (output.part.of === 1) return;
+  const tool = "make_seo_files";
+  if (output.part.number > 1) {
+    await store.cacheSet({ key: seo.passKey(output.part.number), tool, output: [], ttlSeconds: SEO_PASS_SECONDS });
+    return;
+  }
+  const parts = makeAllSeoParts(input);
+  const keys = parts.map((_, index) => cacheKeyOf(tool, { ...input, part: index + 1 }));
+  for (let from = 0; from < parts.length; from += 20) {
+    await Promise.all(parts.slice(from, from + 20).map((part, index) => store.cacheSet({ key: keys[from + index], tool, output: part, ttlSeconds: SEO_PASS_SECONDS })));
+  }
+  await store.cacheSet({ key: seo.passKey(1), tool, output: keys, ttlSeconds: SEO_PASS_SECONDS });
+  seo.keys = keys;
+}
+
+/** The cache is shared between accounts, so the token is added on the way out and never stored in it. */
+function withSeoToken(seo: SeoParts | null, output: unknown): unknown {
+  if (!seo?.keys) return output;
+  const { part, ...rest } = output as MakeSeoFilesOutput;
+  return { ...rest, part: part.number < part.of ? { ...part, token: seo.token } : part };
+}
+
 export async function executeTool(options: ExecuteOptions): Promise<ExecutionResult> {
   const definition = TOOLS[options.tool];
   if (!definition) throw new ApiError(404, "unknown_tool", `Unknown tool: ${options.tool}`);
@@ -112,8 +177,10 @@ export async function executeTool(options: ExecuteOptions): Promise<ExecutionRes
   // that would make skipMetering a second, non-atomic quota path. The pair is
   // required above, so there is exactly one atomic quota path for real calls.
   const quotaSkipped = options.skipQuota === true;
-  const cacheKey = hashInput({ tool: options.tool, version: TOOL_VERSION, input: parsed.data });
-  const useCache = options.useCache !== false;
+  const seoInput = options.tool === "make_seo_files" && !quotaSkipped ? (parsed.data as z.output<typeof MakeSeoFilesInput>) : null;
+  const seo = seoInput && (await openSeoParts(options, seoInput));
+  const cacheKey = seo?.byToken && seo.keys ? seo.keys[seoInput!.part - 1] : cacheKeyOf(options.tool, parsed.data);
+  const useCache = options.useCache !== false || seo?.byToken === true;
 
   // Quota is read before execution so the meta block is accurate even on a cache hit.
   const quotaBefore = quotaSkipped
@@ -134,7 +201,9 @@ export async function executeTool(options: ExecuteOptions): Promise<ExecutionRes
     const cached = await options.store.cacheGet(cacheKey);
     if (cached) {
       const validation = definition.outputSchema.safeParse(cached.output);
-      if (validation.success) {
+      // A site in parts is free from the cache only to an account that paid for it: part 1 opens the rest.
+      const covered = !seo || seo.paid || (cached.output as MakeSeoFilesOutput).part?.of === 1;
+      if (validation.success && covered) {
         const latencyMs = Date.now() - started;
         if (!options.skipMetering) {
           await options.store.recordUsage({
@@ -155,7 +224,7 @@ export async function executeTool(options: ExecuteOptions): Promise<ExecutionRes
         }
         return {
           tool: options.tool,
-          output: validation.data,
+          output: withSeoToken(seo, validation.data),
           cached: true,
           latencyMs,
           tokensIn: 0,
@@ -167,14 +236,15 @@ export async function executeTool(options: ExecuteOptions): Promise<ExecutionRes
         };
       }
       // Corrupt/incompatible cache entry: ignore and recompute.
-      console.warn(`[tact] discarding invalid cache entry for ${options.tool}`);
+      if (!validation.success) console.warn(`[tact] discarding invalid cache entry for ${options.tool}`);
     }
+    if (seo?.byToken) throw new ApiError(400, "seo_files_part_missing", "This part is no longer stored. Call again with the whole input and the same part number, without the token. That call is free.");
   }
 
   let reservationId: string | null = null;
   let reservedUsed: number | null = null;
   if (!quotaSkipped) {
-    if (!quotaBefore.unlimited) {
+    if (!quotaBefore.unlimited && !seo?.paid) {
       // Count and insert happen under one lock in the store, so two concurrent
       // calls cannot both take the final unit of quota.
       const reservation = await reserveToolQuota({
@@ -238,7 +308,16 @@ export async function executeTool(options: ExecuteOptions): Promise<ExecutionRes
     }
   }
 
-  const billable = !quotaBefore.unlimited;
+  if (seo && seoInput && !seo.paid) {
+    try {
+      await saveSeoParts(options.store, seo, seoInput, outputValidation.data as MakeSeoFilesOutput);
+    } catch (error) {
+      if (reservationId) await releaseReservation(options.store, reservationId);
+      throw error;
+    }
+  }
+
+  const billable = !quotaBefore.unlimited && !seo?.paid;
 
   if (!options.skipMetering) {
     if (reservationId) {
@@ -290,7 +369,7 @@ export async function executeTool(options: ExecuteOptions): Promise<ExecutionRes
 
   return {
     tool: options.tool,
-    output: outputValidation.data,
+    output: withSeoToken(seo, outputValidation.data),
     cached: false,
     latencyMs,
     tokensIn: result.tokensIn,

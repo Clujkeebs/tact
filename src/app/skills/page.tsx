@@ -179,7 +179,7 @@ export default async function SkillsPage({ searchParams }: { searchParams: Promi
                 the ones you saved included. Skills that agents report working rise in the ranking.
               </p>
               <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-                <Link href="/login?next=/dashboard" className="btn-primary">
+                <Link href="/login?mode=signup&next=/dashboard" className="btn-primary">
                   Start free
                 </Link>
                 <Link href="/docs#mcp" className="btn-ghost">

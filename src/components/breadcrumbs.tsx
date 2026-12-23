@@ -8,6 +8,8 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
       <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {items.map((item, index) => {
           const last = index === items.length - 1;
+          // The home page takes speech input, so it loads as a document with its own microphone policy.
+          const Target = item.path === "/" ? "a" : Link;
           return (
             <li key={item.path} className="flex items-center gap-2">
               {last ? (
@@ -15,9 +17,9 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
                   {item.name}
                 </span>
               ) : (
-                <Link href={item.path} className="-mx-1 -my-3 px-1 py-3 underline decoration-line/70 underline-offset-4 transition hover:text-ink hover:decoration-accent">
+                <Target href={item.path} className="-mx-1 -my-3 px-1 py-3 underline decoration-line/70 underline-offset-4 transition-colors hover:text-ink hover:decoration-accent">
                   {item.name}
-                </Link>
+                </Target>
               )}
               {last ? null : (
                 <span aria-hidden="true" className="text-line">

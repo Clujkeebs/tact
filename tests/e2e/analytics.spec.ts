@@ -53,7 +53,7 @@ async function signIn(page: Page, email: string, consent: "grant" | "decline") {
 
 /** The key is for clients that cannot sign in, so a new account finds it behind a disclosure. */
 async function openKeyPanel(page: Page) {
-  await page.locator("summary").filter({ hasText: "API key for Grok Build, Freebuff, Codex and raw requests" }).click();
+  await page.locator("summary").filter({ hasText: "API key for Cursor (Grok Build), Freebuff, Codex and raw requests" }).click();
   await expect(page.getByText("No active key yet.")).toBeVisible();
 }
 
@@ -74,7 +74,7 @@ test("consent gates upgrade_click and can be changed from the footer", async ({ 
   const cookieAfterDecline = await page.evaluate(() => document.cookie);
   expect(cookieAfterDecline).toContain("tact_analytics_consent=denied");
 
-  await page.getByRole("button", { name: "Choose Pro" }).click();
+  await page.getByRole("button", { name: "Join Pro waitlist" }).click();
   await page.waitForTimeout(500);
   expect(analyticsRequests).toHaveLength(0);
 
@@ -84,7 +84,7 @@ test("consent gates upgrade_click and can be changed from the footer", async ({ 
   await expect(banner).toBeHidden();
   expect(await page.evaluate(() => document.cookie)).toContain("tact_analytics_consent=granted");
 
-  await page.getByRole("button", { name: "Choose Pro" }).click();
+  await page.getByRole("button", { name: "Join Pro waitlist" }).click();
   await expect.poll(() => analyticsRequests.length, { timeout: 10_000 }).toBeGreaterThan(0);
   expect(analyticsRequests[0]).toMatchObject({ name: "upgrade_click", properties: { plan: "pro" } });
 });
@@ -192,7 +192,7 @@ test("new account: empty states, key, first API call, upgrade click and upgrade 
     if (request.url().includes("/api/analytics/events")) upgradeRequests.push(request.postDataJSON());
   });
   await page.goto("/pricing", { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Choose Pro" }).click();
+  await page.getByRole("button", { name: "Join Pro waitlist" }).click();
   await expect.poll(() => upgradeRequests.length, { timeout: 10_000 }).toBeGreaterThan(0);
 
   await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
@@ -245,7 +245,7 @@ test("declining consent records no signup and sends no browser events", async ({
   await page.getByRole("button", { name: "Create API key" }).click();
   await expect(page.locator("p.break-all").first()).toContainText("tct_live_");
   await page.goto("/pricing", { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Choose Pro" }).click();
+  await page.getByRole("button", { name: "Join Pro waitlist" }).click();
   await page.waitForTimeout(500);
 
   expect(requests).toEqual([]);

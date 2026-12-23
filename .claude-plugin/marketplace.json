@@ -1,12 +1,12 @@
 {
   "name": "tact",
   "owner": { "name": "Cluj Keebs" },
-  "description": "Tact: the manager for your coding agent",
+  "description": "Tact: the manager for your AI agent",
   "plugins": [
     {
       "name": "tact",
       "source": "./claude-plugin",
-      "description": "Connects Claude Code to Tact and makes every task start with your rules, skills and tools and end with a lesson kept.",
+      "description": "Connects Claude Code to Tact and asks every task to start with your rules, skills and tools and end with a lesson kept.",
       "category": "productivity",
       "tags": ["mcp", "memory", "skills", "agent"]
     }

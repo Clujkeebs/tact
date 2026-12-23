@@ -19,11 +19,10 @@ export const FRESH =
   "Your training data is older than today.date. Check versions, release dates, prices and where a button or setting is against a current source and say how old it is; if you cannot check, say so.";
 
 export const DRIVE =
-  "Keep going until done_when holds; the request is the go-ahead, so never stop to report or ask whether to continue. " +
-  "Ask only for what only the user can give (a login, a key, a payment, a yes on a public post or a spend), all of it in one message, and keep working meanwhile. " +
-  "Use your own tools (use.yours, use.access) first. Never ask what a word means: state the assumption and go. " +
-  "Never tell the user something cannot be done until you have tried it and searched for a tool, API or workaround; if it truly cannot, say what you tried. " +
-  "Report once at the end: what changed (with the number), the proof, what needs the user. No recap, no next-steps list, no emoji.";
+  "Keep going until done_when holds within scope. Use authorized tools first. State assumptions. " +
+  "Ask only for essential owner actions, all of it in one message. Keep working meanwhile. Require explicit approval for posts or spend. " +
+  "Never tell the user something cannot be done until you have tried it within scope and checked alternatives. " +
+  "Report once with changes, numbers, proof, attempts and any owner blocker. No recap, list or emoji.";
 
 interface Need {
   id: string;
@@ -43,7 +42,7 @@ const NEEDS: Need[] = [
     id: "social",
     when: /\b(marketing|market it|promot\w*|social|posts?|posting|tweets?|twitter|x\.com|linkedin|reddit|instagram|tiktok|threads|audience|followers|growth|launch(ing)?|announce\w*)\b/i,
     kinds: ["launch", "marketing"],
-    ask: "Which social accounts to post from (X, LinkedIn, Reddit, others), and a login or connection for each",
+    ask: "Which social accounts to post from (X, LinkedIn, Reddit, others), and which connections the user can enable privately",
     why: "posting and scheduling need the account itself",
     covered: /postiz|buffer|typefully|hypefury|windsor|twitter|linkedin|reddit|social/i,
   },
@@ -150,7 +149,7 @@ export function gatherFor(request: string, kind: string, inventory: Inventory, c
   const installed = (setup?.items ?? []).map((item) => `${item.name} ${item.description ?? ""}`);
   const stack = memories.filter((memory) => memory.kind === "stack").map((memory) => memory.text);
   const gather: Gather = { ask: [], have: [] };
-  if (CODE_KINDS.has(kind) && !OPERATE.test(request)) return gather;
+  if ((CODE_KINDS.has(kind) || /\b(?:think of|come up with|brainstorm|add|build|write|create|make|design|list|more)\b[^.!?]{0,200}\b(?:features?|skills?|skill packs?|tools?|templates?|ideas|guides?|prompts?|rules)\b/i.test(request)) && !OPERATE.test(request)) return gather;
   for (const need of NEEDS) {
     if (!need.when.test(request) && !need.kinds?.includes(kind)) continue;
     const tool = setup?.items.find((item) => need.covered.test(`${item.name} ${item.description ?? ""}`));
@@ -224,9 +223,12 @@ export function placesTrades(text: string): boolean {
 }
 
 /** The guardrails that apply to this request, as plain rules. Empty when nothing risky is touched. */
+/** Inventing features, skills or guides about trading or outreach is not trading or reaching out. */
+const MAKING_THINGS = /\b(?:think of|come up with|brainstorm|add|build|write|create|make|design|list|more)\b[^.!?]{0,200}\b(?:features?|skills?|skill packs?|tools?|templates?|ideas|guides?|prompts?|rules)\b/i;
+
 export function guardsFor(request: string, kind: string): string[] {
   // Editing code about trades or emails is not trading or emailing anyone.
-  if (CODE_KINDS.has(kind) && !OPERATE.test(request)) return [];
+  if ((CODE_KINDS.has(kind) || MAKING_THINGS.test(request)) && !OPERATE.test(request)) return [];
   return GUARDS.filter((guard) => guard.when.test(request)).flatMap((guard) => guard.rules);
 }
 
