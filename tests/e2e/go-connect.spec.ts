@@ -19,9 +19,18 @@ test("goal setup offers key-free client steps, keeps the goal and returns throug
     await expect(panel).not.toContainText("tct_live_");
     await expect(goal).toHaveValue("Plan the test day");
   }
-  await select.selectOption("manual");
+  await page.setViewportSize({width:390,height:844});
+  await select.selectOption("chatgpt");
+  await expect(panel).toContainText("Business or Enterprise/Edu");
+  await expect(panel).toContainText("mobile app can’t create one");
+  await expect(panel).toContainText("skip to step 2");
+  await panel.getByRole("button",{name:"Use manual handoff"}).press("Enter");
+  await expect(select).toBeFocused();
+  await expect(select).toHaveValue("manual");
+  await expect(panel.getByRole("button",{name:"Copy standalone task"})).toBeVisible();
+  await expect(goal).toHaveValue("Plan the test day");
   await expect(panel).toContainText("manual handoff");
-  await expect(panel.getByText(/check your first start/)).toHaveCount(0);
+  await expect(panel.getByText(/Sign in to check/)).toHaveCount(0);
   await select.selectOption("codex");
   await panel.getByRole("link",{name:/Sign in to check/}).click();
   expect(new URL(page.url()).searchParams.get("next")).toBe("/go?client=codex");
@@ -42,8 +51,12 @@ test("goal setup offers key-free client steps, keeps the goal and returns throug
   });
   expect((await start.json()).result.isError).toBeFalsy();
   await panel.getByRole("button",{name:"Check for start"}).click();
-  await expect(panel).toContainText("Tact received a start");
-  await expect(panel).toContainText("doesn’t identify the client");
+  await expect(panel).toContainText("Most recent start on this account");
+  // A previous start stays account-scoped when a different app is selected.
+  await page.goto("/go?client=chatgpt");
+  await expect(panel).toContainText("Most recent start on this account");
+  await expect(panel).toContainText("doesn’t prove the selected app called Tact or that a task finished");
+  await expect(panel).not.toContainText("Tact received a start");
   await expect(panel).not.toContainText("tct_live_");
   await page.route("**/api/activation", route=>route.fulfill({json:{ok:true,activated:true,latest:null}}));
   await panel.getByRole("button",{name:"Check for start"}).click();
@@ -52,5 +65,5 @@ test("goal setup offers key-free client steps, keeps the goal and returns throug
   await page.unroute("**/api/activation");
   await panel.getByRole("button",{name:"Check for start"}).click();
   await expect(panel).toContainText("Sign in to check");
-  await expect(panel).not.toContainText("Tact received a start");
+  await expect(panel).not.toContainText("Most recent start on this account");
 });
