@@ -929,6 +929,25 @@ function pieces(request: string): string[] {
 /** An ask keeps every word up to this many. Only a longer one is shortened, and then by whole clauses, which can cost it its point. */
 const JOB_WORDS = 45;
 
+/** An order that names nothing: "fix that", "check it", "update them on the site". What it is about was said just before. */
+const POINTS_BACK = /^(?:please |also |then |and )*[a-z]+(?: up| out)? (?:it|that|this|those|these|them|both)\b/i;
+
+/** Something said to be wrong, in the words people use. */
+const TROUBLE = /\b(?:wrong|broken?|broke|dead|down|blurry|ugly|slow|missing|stuck|crash\w*|fail\w*|errors?|bug(?:gy|s)?|overlap\w*|flicker\w*|undefined|nan|[45]\d\d|does ?n[o']?t (?:work|load|show|open|save|send|do)|(?:do|does|did|is|are|wo|ca)n'?t|nothing (?:happens|shows|loads)|does nothing|returns nothing)\b/i;
+
+/**
+ * The orders in a message. A problem told just before one stays with it, so "the menu overlaps the logo, fix that,
+ * and make the footer sticky" does not come back as "fix that".
+ */
+function withReports(parts: string[]): string[] {
+  return parts.flatMap((part, index) => {
+    if (!ACTION.test(part) || part.split(/\s+/).length < 2) return [];
+    const told = parts[index - 1];
+    if (!told || ACTION.test(told) || countWords(told) < 3 || countWords(told) > 25 || LIMIT_START.test(told.toLowerCase())) return [part];
+    return POINTS_BACK.test(part) || TROUBLE.test(told) ? [`${told}, ${part}`] : [part];
+  });
+}
+
 /**
  * Several asks in one message become a job list: a numbered or bulleted list,
  * or sentences that each start with a verb ("Fix the login. Add dark mode.").
@@ -939,7 +958,7 @@ export function splitAsks(request: string): string[] {
     .split(/\r?\n/)
     .map((line) => /^\s*(?:\d+[.)]|[-*•])\s+(.{4,})$/.exec(line)?.[1]?.trim())
     .filter((line): line is string => Boolean(line));
-  const asks = listed.length >= 2 ? listed : pieces(request).filter((part) => ACTION.test(part) && part.split(/\s+/).length >= 2);
+  const asks = listed.length >= 2 ? listed : withReports(pieces(request));
   if (asks.length < 2) return [];
   return asks.slice(0, 7).map((ask) => compress(ask.toLowerCase(), JOB_WORDS)).map((ask) => ask.charAt(0).toUpperCase() + ask.slice(1));
 }
