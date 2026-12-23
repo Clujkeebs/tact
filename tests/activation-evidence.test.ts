@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evidenceBackedRunCount, hasRecordedEvidence, type RunEntry } from "../src/lib/agent/run";
+import { latestRunReceipt, evidenceBackedRunCount, hasRecordedEvidence, type RunEntry } from "../src/lib/agent/run";
 
 const start: RunEntry = {
   id: "first-run",
@@ -30,4 +30,14 @@ describe("evidence in retained run history", () => {
     expect(evidenceBackedRunCount([evidenced, { ...evidenced }])).toBe(1);
     expect(evidenceBackedRunCount([evidenced, { ...evidenced }, { ...evidenced, id: "second-run" }])).toBe(2);
   });
+});
+
+it("does not promote an earlier finish into the receipt for a new task", () => {
+  const older = { ...evidenced, id: "prior" };
+  expect(latestRunReceipt([])).toBe("unknown");
+  expect(latestRunReceipt([start, older])).toBe("waiting");
+  expect(latestRunReceipt([done, older])).toBe("unchecked");
+  expect(latestRunReceipt([{ ...done, outcome: "partial" }, older])).toBe("incomplete");
+  expect(latestRunReceipt([{ ...done, outcome: "abandoned" }, older])).toBe("abandoned");
+  expect(latestRunReceipt([evidenced])).toBe("reported");
 });

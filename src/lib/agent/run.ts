@@ -165,6 +165,15 @@ export function hasRecordedEvidence(run: Pick<RunEntry, "evidence_reported" | "o
   return run.evidence_reported === true && run.outcome === "done" && Number.isFinite(Date.parse(run.finished_at ?? ""));
 }
 
+/** Run logs are newest first. Earlier evidence belongs to that earlier task. */
+export function latestRunReceipt([latest]: readonly RunEntry[]) {
+  if (!latest) return "unknown";
+  if (hasRecordedEvidence(latest)) return "reported";
+  if (latest.outcome === "abandoned") return "abandoned";
+  if (!latest.finished_at) return "waiting";
+  return latest.outcome === "done" ? "unchecked" : "incomplete";
+}
+
 /** Distinct evidence-backed finishes in the retained log; not a lifetime metric. */
 export function evidenceBackedRunCount(runs: RunEntry[]): number {
   return new Set(runs.filter(hasRecordedEvidence).map((run) => run.id)).size;

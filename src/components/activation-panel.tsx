@@ -63,7 +63,7 @@ export function ActivationPanel({
   /** How many runs the account's run log holds. Marks "run a second task" done. */
   runs: number;
   initialClient?: InstallClient;
-  result?: "reported" | "incomplete" | "waiting";
+  result?: ReturnType<typeof import("@/lib/agent/run").latestRunReceipt>;
   /** How many rules the account has stated. Marks "state a rule" done. */
   rules: number;
 }) {
