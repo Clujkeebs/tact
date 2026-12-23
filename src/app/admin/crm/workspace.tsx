@@ -70,7 +70,7 @@ export default function Workspace() {
     );
   return (
     <section className="mt-6">
-      <form
+      <form method="post"
         className="flex flex-wrap items-end gap-2"
         onSubmit={(e) => {
           e.preventDefault();
@@ -213,7 +213,7 @@ function Editor({ row, close }: { row: Contact | null; close: (saved: boolean) =
         ← All contacts
       </button>
       <div className="mt-5 grid gap-6 md:grid-cols-2">
-        <form
+        <form method="post"
           className="min-w-0 space-y-4 rounded-control border border-line p-4"
           onSubmit={async (e) => {
             e.preventDefault();
