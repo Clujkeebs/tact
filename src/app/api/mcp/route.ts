@@ -1,7 +1,7 @@
 import { isInternal, markJourney } from "@/lib/agent/journey";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { loadAccount } from "@/lib/account";
-import { authenticateApiRequest, CORS_HEADERS, json, preflight, type AuthResult } from "@/lib/api/http";
+import { authenticateApiRequest, clientIp, CORS_HEADERS, json, preflight, type AuthResult } from "@/lib/api/http";
 import { appUrl, sessionSecret } from "@/lib/env";
 import { requestOrigin } from "@/lib/hosts";
 import { extractApiKey } from "@/lib/keys";
@@ -10,6 +10,7 @@ import { planLimits } from "@/lib/plans";
 import { checkRateLimit } from "@/lib/ratelimit";
 import type { Store } from "@/lib/store/types";
 import { logSuppressed } from "@/lib/suppressed";
+import { isDirectoryCheck } from "@/lib/mcp/directory-check";
 import { createTactMcpServer } from "@/lib/mcp/server";
 import { getStore } from "@/lib/store";
 
@@ -151,6 +152,12 @@ function wantsLean(request: Request): boolean {
 
 async function handle(request: Request): Promise<Response> {
   const store = getStore();
+  if (await isDirectoryCheck(request)) {
+    const rate = checkRateLimit(`directory:${clientIp(request)}`, 30, 60_000);
+    if (!rate.allowed) return withCors(json({ ok: false, error: { code: "rate_limited", message: "Too many checks. Try again in a minute." } }, 429, { "Retry-After": String(rate.retryAfterSeconds) }), request);
+    // No account behind it: only the tool list can be read (see directory-check.ts), and nothing is stored.
+    return answer(request, createTactMcpServer({ store, userId: "directory-check", apiKeyId: null, plan: "free", appUrl: appUrl(), lean: wantsLean(request) }));
+  }
   const auth = await authenticate(request, store);
   if (!auth.ok) return withCors(auth.response, request);
 
@@ -170,6 +177,10 @@ async function handle(request: Request): Promise<Response> {
     savedPrompts: (await wantsPrompts(request)) ? await store.listSavedPrompts(auth.user.id) : [],
     lean: wantsLean(request),
   });
+  return answer(request, server);
+}
+
+async function answer(request: Request, server: ReturnType<typeof createTactMcpServer>): Promise<Response> {
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

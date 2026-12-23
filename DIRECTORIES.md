@@ -88,7 +88,11 @@ Free forms only: no login, payment, human check or link exchange. Contact hello@
 | Toolhunt | https://toolhunt.io/submit/ | In review, not live yet. Filed under Productivity (no Developer Tools category exists) |
 | Startup Buffer | https://startupbuffer.com/site/submit | In free review; no paid package chosen. Used a screenshot of the Tact homepage. Test fills also left two unfinished drafts there (77835 and 77839), so a reminder email about them is possible |
 | MCP.Pub | https://mcp.pub/submit/ | In review, not live yet |
-| MCPRepository | https://mcprepository.com/submit | Queued. The expected page still returned 404 when last checked |
+| MCPRepository | https://mcprepository.com/submit | Live at https://mcprepository.com/clujkeebs/tact (checked 23 Dec) |
+
+About 30 directories and checkers ask `/mcp` for its tools each day. Until 23 Dec they got a sign-in challenge, so their
+listings had no tools. One that names itself as a checker in its user agent can now read the tool list
+(`src/lib/mcp/directory-check.ts`), and `/.well-known/mcp.json` serves `server.json`. Apps still get the sign-in challenge.
 
 Also found live already, imported from the official registry: LobeHub (lobehub.com/mcp/clujkeebs-tact), MCP Marketplace
 (mcp-marketplace.io/server/io-github-clujkeebs-tact) and Skills Hub (skills-hub.ai/mcp-servers/io-github-clujkeebs-tact).
