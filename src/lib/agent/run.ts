@@ -1607,7 +1607,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const reviews = contract.continues || looping || textOnly ? [] : taskReviews(request);
   const guided = reviews.length > 0 && (kind === "general" || kind === "research");
   const search: SkillSearch = { userSkills, stats, accountStats, scope };
-  const picked = answering || guided || reviewCampaign ? [] : pickSkills(topic, input.context, skillKind, search);
+  // "What is wrong with my landing page?" is a question, and the one skill for that problem answers it.
+  const problem = answering ? getAnySkill(craftSkillFor(topic) ?? "", userSkills) : undefined;
+  const picked = problem ? [problem] : answering || guided || reviewCampaign ? [] : pickSkills(topic, input.context, skillKind, search);
   const social = drafting && /\b(?:x|twitter|linkedin|instagram|tweets?|social)\b/i.test(request);
   const discovery = kind === "launch" && /\b(?:seo|aeo|geo)\b/i.test(request);
   const priority = answering || guided || reviewCampaign ? []

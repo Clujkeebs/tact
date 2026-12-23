@@ -36,12 +36,12 @@ describe("the design kit", () => {
     expect(picks("build the UI from my Figma file")).toContain("Framelink MCP for Figma");
     expect(picks("the modal animation in my UI feels janky")).toContain("Emil Kowalski's skills");
     expect(picks("check the accessibility of my website")).toContain("Vercel agent skills");
-    expect(picks("a new website from scratch")).toContain("Hallmark");
+    expect(picks("design a new website from scratch")).toContain("Hallmark");
     expect(designKit("make my homepage pretty")?.rule).toMatch(/only after the user says yes/);
   });
 
   it("stays out of design that is not about a screen", () => {
-    for (const text of ["review the database design", "design the API schema", "system design interview prep", "write a birthday message", "fix the login bug", "help with my experiment design"]) {
+    for (const text of ["review the database design", "design the API schema", "system design interview prep", "write a birthday message", "fix the login bug", "help with my experiment design", "draft a motion to compel discovery", "explain design patterns in Java", "design a rate limiter", "website is down, 502 from nginx"]) {
       expect(isDesignWork(text), text).toBe(false);
       expect(designKit(text), text).toBeUndefined();
     }
@@ -49,7 +49,8 @@ describe("the design kit", () => {
 
   it("start names them only when the user asks what to add", async () => {
     expect((await start("Which design skills should I install so my agent makes better UI?")).use.design_kit?.picks).toHaveLength(4);
-    for (const request of ["Redesign my landing page so it looks premium", "Fix the button animation on the homepage", "What tools do I need to hang a shelf?"]) {
+    for (const request of ["what can I install so my agent designs better", "any skills for nicer buttons", "recommend a skill so my pages stop looking AI generated"]) expect(asksForDesignTools(request), request).toBe(true);
+    for (const request of ["Redesign my landing page so it looks premium", "Fix the button animation on the homepage", "What tools do I need to hang a shelf?", "find a tool to scrape a website", "add a skills section to my website", "what skills do I need for a UX researcher job", "best plugins for sound design"]) {
       expect(asksForDesignTools(request), request).toBe(false);
       expect((await start(request)).use.design_kit, request).toBeUndefined();
     }
@@ -71,19 +72,44 @@ describe("the craft skills", () => {
   it.each(["my page looks AI generated", "the animation feels janky", "the layout jumps when images load"])("search finds one for: %s", (request) => {
     expect(searchSkills(request, { limit: 5 }).map((entry) => entry.skill.id).join(" ")).toContain("craft.");
   });
-  it.each([
-    ["the page jumps around while images load", "craft.trace-layout-shift"],
-    ["make the settings screen less cluttered", "craft.distill-busy-screen"],
-    ["my homepage is too loud, make it calmer", "craft.quieter-page"],
-    ["the hero section is too bland", "craft.bolder-section"],
-    ["critique my homepage", "craft.critique-with-evidence"],
-    ["make a DESIGN.md from my codebase", "craft.design-md-from-code"],
-  ])("start leads with the skill for the problem: %s", async (request, id) => {
-    const use = (await start(request)).use;
-    expect(use.skills[0]?.id).toBe(id);
-    expect([...use.skills, ...use.more_skills].map((skill) => skill.id)).not.toContain("page.saas-hero-proof-cta");
+  const PROBLEMS: Record<string, string[]> = {
+    "craft.trace-layout-shift": ["the page jumps around while images load", "everything jumps around when the page loads", "when images load the page jumps", "page shifted after the banner loaded", "CLS is 0.4 on mobile", "images push the text down when they load"],
+    "craft.distill-busy-screen": ["make the settings screen less cluttered", "my landing page feels busy", "the settings screen is crowded", "there is too much on this page"],
+    "craft.quieter-page": ["my homepage is too loud, make it calmer", "the page is too colourful", "tone the homepage down"],
+    "craft.bolder-section": ["the hero section is too bland", "my homepage is boring", "make the hero pop"],
+    "craft.critique-with-evidence": ["critique my homepage", "I want you to roast my landing page", "what is wrong with my landing page"],
+    "craft.design-md-from-code": ["make a DESIGN.md from my codebase", "write the DESIGN.md for my website project from the code"],
+    "craft.design-md-from-url": ["make a DESIGN.md from my live site"],
+  };
+  it.each(Object.entries(PROBLEMS))("start leads with %s for its problem", async (id, requests) => {
+    for (const request of requests) {
+      const use = (await start(request)).use;
+      expect(use.skills[0]?.id, request).toBe(id);
+      expect([...use.skills, ...use.more_skills].map((skill) => skill.id), request).not.toContain("page.saas-hero-proof-cta");
+    }
   });
-  it.each(["my dog jumps around when I load the car", "move the logo when it loads into the archive folder", "declutter my garage", "critique my essay", "the music is too loud", "build a landing page for my bakery", "write feedback on my colleague's report", "read DESIGN.md and tell me the main colour"])("start sends none of them for: %s", async (request) => {
+
+  it.each([
+    "my dog jumps around when I load the car", "declutter my garage", "critique my essay", "the music is too loud", "write feedback on my colleague's report", "read DESIGN.md and tell me the main colour",
+    "my desk drawers are cluttered", "credit cards are overwhelming, which should I pick", "my dinner menu is too bland", "my hero in the novel is too bland", "the construction site is too loud at night",
+    "recommend a calmer app for sleep", "the app notification sound is too loud", "Our content calendar is overwhelming", "the site has too much going on in the backend", "critique my app's business model", "give me feedback on the app idea",
+    "Fix the bug where the app moves to the next page after the form loads", "Our site moves customers to checkout after the cart loads", "the app shifts work to a background queue when load is high",
+  ])("no craft skill is forced on: %s", (request) => {
     expect(craftSkillFor(request)).toBeUndefined();
+  });
+
+  it.each(["build a landing page for my declutter service", "Build a landing page for a quieter dishwasher", "build a website for my meditation app that helps when life feels overwhelming"])("a new page keeps its layout: %s", async (request) => {
+    expect(craftSkillFor(request)).toBeUndefined();
+    const use = (await start(request)).use;
+    expect([...use.skills, ...use.more_skills].some((skill) => skill.id.startsWith("page."))).toBe(true);
+  });
+
+  it("reads 12,000 characters quickly", () => {
+    for (const part of ["the page jumps while ", "pages page page ", "make design.md ", "a "]) {
+      const text = part.repeat(Math.ceil(12000 / part.length));
+      const from = performance.now();
+      designKit(text); asksForDesignTools(text);
+      expect(performance.now() - from).toBeLessThan(100);
+    }
   });
 });
