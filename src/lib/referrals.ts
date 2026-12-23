@@ -24,6 +24,8 @@ export const MAX_REWARDED = 20;
 const KEEP = 60 * 60 * 24 * 365 * 10;
 const codeKey = (code: string) => `ref:code:${code}`;
 const byKey = (userId: string) => `ref:by:${userId}`;
+/** Everyone who joined with an account's link, so deleting that account can take its id out of their records. */
+const joinedKey = (userId: string) => `ref:joined:${userId}`;
 const activeKey = (userId: string) => `ref:active:${userId}`;
 const CODE = /^[a-z2-7]{10}$/;
 
@@ -79,12 +81,21 @@ export async function recordReferral(store: Store, newUserId: string, code: stri
   if (!owner || owner === newUserId) return null;
   if ((await store.cacheGet(byKey(newUserId)))?.output) return null;
   await store.cacheSet({ key: byKey(newUserId), tool: "referral", output: { referrer: owner, active: false }, ttlSeconds: KEEP });
+  await withAccountLock(`referral:${owner}`, async () => {
+    const ids = await listAt(store, joinedKey(owner));
+    if (!ids.includes(newUserId)) await store.cacheSet({ key: joinedKey(owner), tool: "referral", output: { ids: [...ids, newUserId] }, ttlSeconds: KEEP });
+  });
   return owner;
 }
 
 interface ByRecord {
-  referrer: string;
+  /** Null once that account is deleted. The bonus of the one it referred stays. */
+  referrer: string | null;
   active: boolean;
+}
+
+async function listAt(store: Store, key: string): Promise<string[]> {
+  return ((await store.cacheGet(key))?.output as { ids?: string[] } | null | undefined)?.ids ?? [];
 }
 
 /**
@@ -95,12 +106,15 @@ export async function activateIfDue(store: Store, userId: string, used: number):
   if (used < 1 || used > 3) return;
   const record = (await store.cacheGet(byKey(userId)))?.output as ByRecord | undefined;
   if (!record || record.active) return;
-  await store.cacheSet({ key: byKey(userId), tool: "referral", output: { ...record, active: true }, ttlSeconds: KEEP });
+  // A deleted account has no code any more. Nothing is written under its id again, and its id goes from here.
+  const referrer = record.referrer && (await referralOwner(store, referralCodeFor(record.referrer))) ? record.referrer : null;
+  await store.cacheSet({ key: byKey(userId), tool: "referral", output: { referrer, active: true }, ttlSeconds: KEEP });
+  if (!referrer) return;
   // Two friends can become active at the same moment: queued, so neither is lost from the list.
-  await withAccountLock(`referral:${record.referrer}`, async () => {
-    const list = ((await store.cacheGet(activeKey(record.referrer)))?.output as { ids?: string[] } | undefined)?.ids ?? [];
+  await withAccountLock(`referral:${referrer}`, async () => {
+    const list = await listAt(store, activeKey(referrer));
     if (!list.includes(userId)) {
-      await store.cacheSet({ key: activeKey(record.referrer), tool: "referral", output: { ids: [...list, userId] }, ttlSeconds: KEEP });
+      await store.cacheSet({ key: activeKey(referrer), tool: "referral", output: { ids: [...list, userId] }, ttlSeconds: KEEP });
     }
   });
 }
@@ -125,13 +139,20 @@ export async function referralStanding(store: Store, userId: string): Promise<Re
 /** Account deletion: drop who referred this account, its place in the referrer's count, and its own code. */
 export async function clearReferrals(store: Store, userId: string): Promise<void> {
   const record = (await store.cacheGet(byKey(userId)))?.output as ByRecord | undefined;
-  if (record?.referrer) {
-    const ids = ((await store.cacheGet(activeKey(record.referrer)))?.output as { ids?: string[] } | undefined)?.ids ?? [];
-    if (ids.includes(userId)) {
-      await store.cacheSet({ key: activeKey(record.referrer), tool: "referral", output: { ids: ids.filter((id) => id !== userId) }, ttlSeconds: KEEP });
-    }
+  const referrer = record?.referrer;
+  if (referrer) {
+    await withAccountLock(`referral:${referrer}`, async () => {
+      for (const key of [activeKey(referrer), joinedKey(referrer)]) {
+        const ids = await listAt(store, key);
+        if (ids.includes(userId)) await store.cacheSet({ key, tool: "referral", output: { ids: ids.filter((id) => id !== userId) }, ttlSeconds: KEEP });
+      }
+    });
   }
-  for (const key of [byKey(userId), activeKey(userId), codeKey(referralCodeFor(userId))]) {
+  for (const id of new Set([...(await listAt(store, joinedKey(userId))), ...(await listAt(store, activeKey(userId)))])) {
+    const theirs = (await store.cacheGet(byKey(id)))?.output as ByRecord | undefined;
+    if (theirs?.referrer === userId) await store.cacheSet({ key: byKey(id), tool: "referral", output: { ...theirs, referrer: null }, ttlSeconds: KEEP });
+  }
+  for (const key of [byKey(userId), activeKey(userId), joinedKey(userId), codeKey(referralCodeFor(userId))]) {
     await store.cacheSet({ key, tool: "referral", output: null, ttlSeconds: 1 });
   }
 }

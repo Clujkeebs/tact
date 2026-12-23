@@ -4,7 +4,7 @@ import { noteTask, setMentions, takeMention } from "./account";
 import { growthOpen, growthState } from "./offer";
 import { inviteLine, isGoodMoment, stopsInvites, type FinishMoment } from "./words";
 
-export const INVITES_STOPPED = "Invite notes are off for good. Tell the user in one short sentence. They can turn them on again on the dashboard.";
+export const INVITES_STOPPED = "Invite notes are off for good. Tell the user in one short sentence. They can turn them on again on the dashboard. If they meant messages in their own project, call start again and name the project in the request.";
 
 /** Turn the agent's invite line off for good when the user asked for that. False, and nothing read, while the offer is off. */
 export async function stoppedInvites(store: Store, userId: string, text: string): Promise<boolean> {

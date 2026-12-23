@@ -95,4 +95,25 @@ describe("referral rewards", () => {
     expect((await referralStanding(store, "alice")).bonus_calls).toBe(0);
     expect((await referralStanding(store, "bob")).referred).toBe(false);
   });
+
+  it("deleting the referrer leaves its id nowhere, and the people it referred keep their bonus", async () => {
+    const code = await ensureReferralCode(store, "alice");
+    await recordReferral(store, "bob", code);
+    await recordReferral(store, "carol", code);
+    await activateIfDue(store, "bob", 1);
+    await clearReferrals(store, "alice");
+    for (const id of ["bob", "carol"]) expect(JSON.stringify((await store.cacheGet(`ref:by:${id}`))?.output)).not.toContain("alice");
+    await activateIfDue(store, "carol", 1);
+    for (const id of ["bob", "carol"]) expect((await referralStanding(store, id)).bonus_calls).toBe(REFERRAL_BONUS);
+    expect((await store.cacheGet("ref:active:alice"))?.output ?? null).toBeNull();
+    expect((await store.cacheGet("ref:joined:alice"))?.output ?? null).toBeNull();
+  });
+
+  it("a record from before the list of joined accounts forgets a deleted referrer at the first call", async () => {
+    await store.cacheSet({ key: "ref:by:dave", tool: "referral", output: { referrer: "gone", active: false }, ttlSeconds: 1000 });
+    await activateIfDue(store, "dave", 1);
+    expect(JSON.stringify((await store.cacheGet("ref:by:dave"))?.output)).not.toContain("gone");
+    expect(await store.cacheGet("ref:active:gone")).toBeNull();
+    expect((await referralStanding(store, "dave")).bonus_calls).toBe(REFERRAL_BONUS);
+  });
 });

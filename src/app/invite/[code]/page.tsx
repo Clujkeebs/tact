@@ -13,6 +13,8 @@ import { getStore } from "@/lib/store";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
+  // The missing page keeps its own title while there is no offer.
+  if (growthState() === "off") notFound();
   const { code } = await params;
   return metadataFor(PAGE_SEO.invite, { path: `/invite/${isReferralCode(code) ? code : ""}` });
 }

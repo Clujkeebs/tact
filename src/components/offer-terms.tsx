@@ -3,10 +3,11 @@ import { REALLY_USE } from "@/lib/growth/words";
 import { foundingTerms } from "./founding-panel";
 
 /** The terms of the invite offer and the founding places. On the terms page while the offer is on, and in the owner's preview. */
-export function OfferTerms() {
+export function OfferTerms({ ended = false }: { ended?: boolean }) {
   return (
     <>
       <h3 id="invites">Invites</h3>
+      {ended ? <p>The offer has ended. Nobody new gets the gift or a founding place. What follows still holds for days already given, for friends who joined before the end and for places already taken.</p> : null}
       <ul>
         <li>Someone who creates their first account through your link gets {INVITE.friendDays} days of Pro. It needs no card, never renews and never turns into a charge. Then the account is on Free.</li>
         <li>You get {INVITE.rewardDays} days of Pro for each of them who really uses Tact: {REALLY_USE}. The days are added {INVITE.holdDays} days after that, for up to {INVITE.perMonth} friends in any 30 days and {INVITE.perYear} in any 365. More than that wait their turn.</li>

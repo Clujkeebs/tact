@@ -21,7 +21,10 @@ import PricingPage from "../src/app/pricing/page";
 import PrivacyPage from "../src/app/privacy/page";
 import TermsPage from "../src/app/terms/page";
 import LoginPage from "../src/app/login/page";
-import InvitePage from "../src/app/invite/[code]/page";
+import InvitePage, { generateMetadata as inviteMetadata } from "../src/app/invite/[code]/page";
+import * as privacyPage from "../src/app/privacy/page";
+import * as termsPage from "../src/app/terms/page";
+import { POST as setInvites } from "../src/app/api/account/invites/route";
 import AdminPage from "../src/app/admin/page";
 import DashboardPage from "../src/app/dashboard/page";
 import sitemap from "../src/lib/sitemap";
@@ -75,6 +78,10 @@ describe("while the offer is off", () => {
     const user = await getStore().upsertUser({ email: "maker@mail.dev" });
     const code = await ensureReferralCode(getStore(), user.id);
     await expect(InvitePage({ params: Promise.resolve({ code }) })).rejects.toThrow("404");
+    // The title of the missing page must not give the offer away either.
+    await expect(inviteMetadata({ params: Promise.resolve({ code }) })).rejects.toThrow("404");
+    const answer = await setInvites(new Request("https://tact.test/api/account/invites", { method: "POST", headers: { origin: "https://tact.test" }, body: "{}" }));
+    expect(answer.status).toBe(404);
   });
 
   it("keeps the dashboard as it was: the referral card, no panel, plan Free", async () => {
@@ -102,6 +109,18 @@ describe("while the offer is on", () => {
     const privacy = words(await render(PrivacyPage()));
     expect(privacy).toContain("one-way code of each new account's email address for 400 days");
     expect(privacy).toContain("open a referral link or sign in");
+  });
+
+  it("has the legal pages read the date at every request, so no visitor gets the page from before", () => {
+    for (const page of [termsPage, privacyPage]) expect((page as { dynamic?: string }).dynamic).toBe("force-dynamic");
+  });
+
+  it("says in the terms that the offer has ended, once it has", async () => {
+    expect(words(await render(TermsPage()))).not.toContain("has ended");
+    open("2027-01-01/2027-01-20");
+    const terms = words(await render(TermsPage()));
+    expect(terms).toContain("The offer has ended");
+    expect(terms).toContain("Nobody new gets the gift or a founding place");
   });
 
   it("shows a friend the page for a real link only, and a different button to someone with an account", async () => {

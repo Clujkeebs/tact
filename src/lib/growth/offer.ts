@@ -4,19 +4,33 @@ import type { Plan } from "../types";
  * The growth offer: a month of Pro for a friend, a month for whoever invited them, and the founding places.
  *
  * Everything here is off unless GROWTH_OFFER_STARTS_AT holds a date. Then it starts on that date. A second date
- * after a slash ("2027-01-05/2027-06-01") ends it: nobody new is let in, and what was already earned still runs,
- * which is what the terms promise. Unset, in the future or unreadable means off, and nothing is read or written.
+ * after a slash ("2027-01-05/2027-06-01") is its last day: after it nobody new is let in, and what was already
+ * earned still runs, which is what the terms promise. Unset, in the future or unreadable means off, and nothing is
+ * read or written. Days are UTC. A time needs its zone. Date.parse alone reads "0" and "1" as years, so a value
+ * meant as "no" would open the offer.
  */
 export type GrowthState = "off" | "open" | "closed";
 
+const WHEN = /^(\d{4}-\d{2}-\d{2})(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2}))?$/;
+
+/** The moment a date or a time with a zone names, or NaN. As an end, a date means the end of that day. */
+function moment(text: string, end: boolean): number {
+  const [, date, time] = text.trim().match(WHEN) ?? [];
+  const midnight = Date.parse(`${date}T00:00:00Z`);
+  // JavaScript reads 30 February as 2 March.
+  if (!Number.isFinite(midnight) || new Date(midnight).toISOString().slice(0, 10) !== date) return NaN;
+  return time ? Date.parse(text.trim()) : midnight + (end ? 86_400_000 : 0);
+}
+
 function dates(): { from: number; to: number | null } {
-  const [from, to] = (process.env.GROWTH_OFFER_STARTS_AT?.trim() ?? "").split("/");
-  return { from: Date.parse(from), to: to === undefined ? null : Date.parse(to) };
+  const parts = (process.env.GROWTH_OFFER_STARTS_AT ?? "").split("/");
+  const from = parts.length > 2 ? NaN : moment(parts[0], false);
+  return { from, to: parts.length === 1 ? null : moment(parts[1], true) };
 }
 
 export function growthState(now: Date = new Date()): GrowthState {
   const { from, to } = dates();
-  if (!Number.isFinite(from) || from > now.getTime() || (to !== null && !Number.isFinite(to))) return "off";
+  if (!Number.isFinite(from) || from > now.getTime() || (to !== null && !(to > from))) return "off";
   return to !== null && to <= now.getTime() ? "closed" : "open";
 }
 

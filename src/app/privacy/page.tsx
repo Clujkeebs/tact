@@ -22,8 +22,8 @@ import type { Plan } from "@/lib/types";
 
 export const metadata: Metadata = metadataFor(PAGE_SEO.privacy);
 
-/** Read again each hour, so a date in the environment that has come is on the page. */
-export const revalidate = 3600;
+/** Made at every request: a kept copy would go to the first visitor after an offer starts, without its terms. */
+export const dynamic = "force-dynamic";
 
 const crumbs = breadcrumbs([{ name: "Privacy", path: "/privacy" }]);
 

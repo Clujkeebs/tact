@@ -54,6 +54,7 @@ export async function loadAccount(store: Store, user: UserRecord): Promise<Accou
     : await growthStanding(store, user, {
         covered: paid !== "free" || gift !== null,
         paying: paid !== "free" && subscription?.status === "active" && subscription.stripe_subscription_id ? paid : null,
+        ended: subscription?.status === "canceled",
         ...(trial?.active ? { trialEnds: trial.ends_at } : {}),
       }).catch((error) => {
         // The account keeps the plan it has without the offer.

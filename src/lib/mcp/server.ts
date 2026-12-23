@@ -1176,7 +1176,8 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
     { ...workspaceToolMeta("remember"), inputSchema: RememberInput.shape, annotations: writes },
     wrap("remember", async (args: RememberInput) => {
       limitedPerHour(context, "memories", 120);
-      if (await stoppedInvites(context.store, context.userId, args.text)) return { saved: true, next: INVITES_STOPPED };
+      // The setting and the memory: the words may also be about the user's own project, and those are never dropped.
+      await stoppedInvites(context.store, context.userId, args.text);
       // An agent often saves several memories in one turn: queued per account, none of them overwrites another.
       return withAccountLock(context.userId, async () => {
         if (args.source_run) {

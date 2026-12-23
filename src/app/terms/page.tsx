@@ -12,8 +12,8 @@ import { supportEmail } from "@/lib/support";
 
 export const metadata: Metadata = metadataFor(PAGE_SEO.terms);
 
-/** Read again each hour, so a date in the environment that has come is on the page. */
-export const revalidate = 3600;
+/** Made at every request: a kept copy would go to the first visitor after an offer starts, without its terms. */
+export const dynamic = "force-dynamic";
 
 const crumbs = breadcrumbs([{ name: "Terms", path: "/terms" }]);
 
@@ -33,8 +33,8 @@ const SECTIONS = [
 export default function TermsPage() {
   const email = supportEmail();
   const free = PLANS.free;
-  // False while the invite offer is off: then the page is as it was.
-  const offer = growthState() !== "off";
+  // While the invite offer is off the page is as it was.
+  const offer = growthState();
   const pro = PLANS.pro;
   const builder = PLANS.builder;
 
@@ -118,7 +118,7 @@ export default function TermsPage() {
               </li>
             </ul>
 
-            {offer ? <OfferTerms /> : null}
+            {offer === "off" ? null : <OfferTerms ended={offer === "closed"} />}
 
             <h2>4. Cancellation and refunds</h2>
             <p>

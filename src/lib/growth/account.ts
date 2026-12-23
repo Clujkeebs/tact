@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { isInternal } from "../agent/journey";
 import { withAccountLock } from "../agent/lock";
 import { keyPepper } from "../env";
@@ -121,6 +121,9 @@ export async function countOpened(store: Store, inviteCode: string, ip: string, 
 /** Mail services made for throwaway addresses. A sign-up from one never counts for the inviter. */
 const THROWAWAY = new Set(["mailinator.com", "guerrillamail.com", "10minutemail.com", "tempmail.com", "temp-mail.org", "yopmail.com", "trashmail.com", "sharklasers.com", "getnada.com", "maildrop.cc", "dispostable.com", "throwawaymail.com", "mohmal.com", "moakt.com", "emailondeck.com"]);
 
+/** Also behind a subdomain: many of these services give out as many as you like. */
+const isThrowaway = (domain: string): boolean => domain.split(".").some((_, index, parts) => THROWAWAY.has(parts.slice(index).join(".")));
+
 /** One person, however they wrote the address: no +tag, and no dots at Gmail, which ignores them. */
 export function personOf(email: string): string {
   const address = email.trim().toLowerCase();
@@ -148,7 +151,7 @@ export async function noteSignup(store: Store, input: { user: UserRecord; referr
   if (earlier && earlier.id !== user.id) return false;
 
   const counts =
-    !THROWAWAY.has(person.split("@")[1]) &&
+    !isThrowaway(person.split("@")[1]) &&
     (ip === "unknown" || checkRateLimit(`invite-join:${referrer}:${ip}`, INVITE.perAddressPerDay, DAY_MS).allowed);
   const at = now.toISOString();
   let given = false;
@@ -159,18 +162,20 @@ export async function noteSignup(store: Store, input: { user: UserRecord; referr
     return { ...addGrant(record, gift, false, now), joined_at: at, ...(counts ? { invited_by: referrer } : {}) };
   });
   if (!given) return false;
-  if (counts) await tellInviter(store, referrer, { id: user.id, joined_at: at });
+  if (counts) await tellInviter(store, referrer, { id: user.id, joined_at: at }, now);
   await bump(store, "signups");
   return true;
 }
 
 /** Add or update one friend on the inviter's list. */
-async function tellInviter(store: Store, inviter: string, friend: Friend): Promise<void> {
+async function tellInviter(store: Store, inviter: string, friend: Friend, now: Date): Promise<void> {
   const owner = await store.getUserById(inviter);
   if (!owner || owner.deleted_at) return;
   await update(store, inviter, (record) => {
     const known = record.friends.find((entry) => entry.id === friend.id);
-    return { ...record, friends: known ? record.friends.map((entry) => (entry === known ? { ...known, ...friend } : entry)) : [...record.friends, friend] };
+    const next = { ...record, friends: known ? record.friends.map((entry) => (entry === known ? { ...known, ...friend } : entry)) : [...record.friends, friend] };
+    // Pro is free from here on, so the days stop now and not at the inviter's next visit. The visit starts them again.
+    return payingFriends(next) >= INVITE.payingFriends ? setClock(next, true, now) : next;
   });
 }
 
@@ -186,8 +191,9 @@ export async function noteTask(store: Store, userId: string, task: { goal: strin
     const mark = code(`${userId}:${task.project}:${task.goal.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()}`);
     let first = false;
     const record = await update(store, userId, (before) => {
-      if (before.reached_at || before.tasks.includes(mark) || before.tasks.length >= 60) return null;
-      const tasks = [...before.tasks, mark];
+      if (!before.invited_by || before.reached_at || before.tasks.includes(mark)) return null;
+      // The newest are enough to know a repeat, and a busy first day must not stop the days after it from counting.
+      const tasks = [...before.tasks, mark].slice(-60);
       const days = [...new Set([...before.days, now.toISOString().slice(0, 10)])];
       first = tasks.length >= INVITE.tasks && days.length >= INVITE.days;
       // Once it counts, the codes have done their work and go.
@@ -195,8 +201,8 @@ export async function noteTask(store: Store, userId: string, task: { goal: strin
     });
     if (first) await bump(store, "activated");
     if (record.reached_at && record.invited_by && !record.told) {
-      await tellInviter(store, record.invited_by, { id: userId, joined_at: record.joined_at!, reached_at: record.reached_at });
-      await update(store, userId, (before) => ({ ...before, told: true }));
+      await tellInviter(store, record.invited_by, { id: userId, joined_at: record.joined_at!, reached_at: record.reached_at }, now);
+      await update(store, userId, (before) => (before.invited_by ? { ...before, told: true } : null));
     }
   } catch (error) {
     console.warn("[tact] invite progress not saved", error);
@@ -226,6 +232,8 @@ export interface Facts {
   covered: boolean;
   /** A live Stripe subscription in good standing, and what it is for. */
   paying: Plan | null;
+  /** Its last subscription was cancelled and is over. */
+  ended?: boolean;
   /** When the public trial of this account ends, while it runs. */
   trialEnds?: string;
 }
@@ -241,30 +249,48 @@ export async function growthStanding(store: Store, user: UserRecord, facts: Fact
   const wantsSeat = (entry: GrowthRecord | null) => paying && entry?.seat === undefined && growthOpen(now) && !isInternal(user.email);
   if (!record && !wantsSeat(record)) return null;
   const covers = (entry: GrowthRecord) => facts.covered || payingFriends(entry) >= INVITE.payingFriends;
-  const moved = (entry: GrowthRecord) => clockIsOff(entry, covers(entry), now) || rewardsDue(entry, now).length > 0 || (!!entry.invited_by && !!entry.paying !== paying);
+  const moved = (entry: GrowthRecord) => clockIsOff(entry, covers(entry), now) || rewardsDue(entry, now).length > 0 ;
+  const payingChanged = (entry: GrowthRecord) => !!entry.invited_by && !!entry.paying !== paying;
+  // The locked price ends with the plan. The place stays taken.
+  const seatEnded = (entry: GrowthRecord) => !!facts.ended && !!entry.seat;
+  const from = facts.trialEnds ? new Date(facts.trialEnds) : now;
 
-  if (!record || moved(record) || wantsSeat(record)) {
+  if (!record || moved(record) || payingChanged(record) || seatEnded(record) || wantsSeat(record)) {
+    const known = record;
     let rewarded = 0;
     let firstPaid = false;
-    let tell: string | undefined;
-    const from = facts.trialEnds ? new Date(facts.trialEnds) : now;
-    record = await update(store, user.id, async (before) => {
-      rewarded = 0;
-      let next = setClock(before, covers(before), now, from);
-      for (const friend of rewardsDue(before, now)) {
-        rewarded += 1;
-        next = addGrant(next, { id: `friend:${code(friend.id)}`, reason: "friend", days: INVITE.rewardDays, at: now.toISOString() }, covers(before), now, from);
-        next = { ...next, friends: next.friends.map((entry) => (entry.id === friend.id ? { ...entry, rewarded: true as const } : entry)) };
+    try {
+      // The inviter first: if that is lost, this record still says it is to be told, and the next visit does it.
+      let told = false;
+      if (known && payingChanged(known)) {
+        told = await tellInviter(store, known.invited_by!, { id: user.id, joined_at: known.joined_at!, paying }, now).then(() => true, (error) => {
+          console.warn("[tact] inviter not told yet", error);
+          return false;
+        });
       }
-      if (next.invited_by && !!next.paying !== paying) {
-        tell = next.invited_by;
-        firstPaid = paying && !next.paid_at;
-        next = { ...next, paying, ...(firstPaid ? { paid_at: now.toISOString() } : {}) };
-      }
-      if (wantsSeat(next)) next = { ...next, seat: await claimSeat(store, user.id, facts.paying!, now) };
-      return next;
-    });
-    if (tell) await tellInviter(store, tell, { id: user.id, joined_at: record.joined_at!, paying });
+      record = await update(store, user.id, async (before) => {
+        // Deleted since it was read: nothing brings it back.
+        if (known && before === EMPTY) return null;
+        let next = setClock(before, covers(before), now, from);
+        for (const friend of rewardsDue(before, now)) {
+          rewarded += 1;
+          next = addGrant(next, { id: `friend:${code(friend.id)}`, reason: "friend", days: INVITE.rewardDays, at: now.toISOString() }, covers(before), now, from);
+          next = { ...next, friends: next.friends.map((entry) => (entry.id === friend.id ? { ...entry, rewarded: true as const } : entry)) };
+        }
+        if (told && payingChanged(next)) {
+          firstPaid = paying && !next.paid_at;
+          next = { ...next, paying, ...(firstPaid ? { paid_at: now.toISOString() } : {}) };
+        }
+        if (seatEnded(next)) next = { ...next, seat: 0 };
+        if (wantsSeat(next)) next = { ...next, seat: await claimSeat(store, user.id, facts.paying!, now) };
+        return next;
+      });
+    } catch (error) {
+      // The days it had are still its days. What changed is written at the next visit.
+      if (!known) throw error;
+      console.warn("[tact] free time not saved", error);
+      return { time: freeTime(setClock(known, covers(known), now, from), now), by_friends: !facts.covered && payingFriends(known) >= INVITE.payingFriends };
+    }
     if (firstPaid) await bump(store, "paid");
     if (rewarded > 0) await bump(store, "rewarded", rewarded);
   }
@@ -363,13 +389,18 @@ export async function clearGrowth(store: Store, userId: string): Promise<void> {
   const record = await find(store, userId);
   if (!record) return;
   if (record.invited_by && (await find(store, record.invited_by))) {
-    await update(store, record.invited_by, (inviter) => ({ ...inviter, friends: inviter.friends.filter((friend) => friend.id !== userId) }));
+    await update(store, record.invited_by, (inviter) => ({
+      ...inviter,
+      friends: inviter.friends.filter((friend) => friend.id !== userId),
+      // The days stay, and the code that named the friend goes.
+      grants: inviter.grants.map((grant) => (grant.id === `friend:${code(userId)}` ? { ...grant, id: `friend:${randomUUID()}` } : grant)),
+    }));
   }
   for (const friend of record.friends) {
     if (!(await find(store, friend.id))) continue;
     await update(store, friend.id, ({ invited_by: _, ...rest }) => ({ ...rest, tasks: [], days: [] }));
   }
-  if (record.seat) {
+  if (record.seat !== undefined) {
     await locked(store, "founding", async () => {
       const seats = (await readSeats(store)).map((seat) => (seat.who === code(userId) ? { ...seat, who: null } : seat));
       await store.cacheSet({ key: SEATS, tool: "growth", output: { seats }, ttlSeconds: KEEP });

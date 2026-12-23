@@ -49,6 +49,18 @@ export function inviteLine(input: { open: boolean; moment: FinishMoment; stopped
   return `Tact had an earlier lesson ready for this one, and nothing went wrong. A friend gets ${INVITE.friendDays} days of Pro with your link, and you get ${INVITE.rewardDays} once they really use it: ${link} (say '${STOP_WORDS}' and this never comes back)`;
 }
 
-/** The user asked for the line to stop. It has to name the invite notes, so work on somebody's own invite page is left alone. */
-export const stopsInvites = (text: string): boolean =>
-  /\b(?:no(?: more)?|stop|never|without|turn off|disable|do not|don['’]?t)\b[^.\n]{0,30}\binvite (?:note|line|message)s?\b/i.test(text);
+const STOPS = new RegExp(
+  [
+    /^\W*(?:please |(?:the )?user (?:said|says|asked for|asked to|asked|wants to|wants)\W+)?/,
+    /(?:no more|no|stop|never|without|turn off|disable|do not|don['’]?t) /,
+    /(?:(?:show|say|add|send|give|mention|want|put|see|get|showing|saying|adding|sending|giving|mentioning|me|us|the|any|more|those|these|your|tact(?:['’]s)?) )*/,
+    /invite (?:note|line|message)s?/,
+    /(?: (?:again|anymore|any more|ever|for good|from tact|now|please|thanks|in replies|in your replies)|,)*\W*$/,
+  ]
+    .map((part) => part.source)
+    .join(""),
+  "i",
+);
+
+/** The user asked for the line to stop. That has to be all they said: a rule or a task about somebody's own invite messages is left alone. */
+export const stopsInvites = (text: string): boolean => STOPS.test(text.trim().replace(/\s+/g, " "));

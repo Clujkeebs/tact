@@ -2,6 +2,7 @@ import { clientIp, errorResponse, isSameOrigin, json, readJsonObject } from "@/l
 import { getSessionUser } from "@/lib/auth/server";
 import { AuthError, ServiceError, ValidationError } from "@/lib/errors";
 import { setMentions } from "@/lib/growth/account";
+import { growthState } from "@/lib/growth/offer";
 import { checkRateLimit } from "@/lib/ratelimit";
 import { getStore } from "@/lib/store";
 
@@ -11,6 +12,8 @@ export const dynamic = "force-dynamic";
 /** Whether the agent may mention the account's invite link after a task that went well. */
 export async function POST(request: Request) {
   try {
+    // Before any other answer: while the offer is off there is nothing here.
+    if (growthState() === "off") throw new ServiceError("not_available", "Invites are not open.", 404);
     if (!isSameOrigin(request)) throw new AuthError("Cross-origin request rejected.", 403, "invalid_origin");
     const bucket = checkRateLimit(`account-invites:${clientIp(request)}`, 30, 60_000);
     if (!bucket.allowed) {

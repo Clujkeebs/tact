@@ -57,7 +57,7 @@ async function realFriend(name: string, inviter: UserRecord, startDay: number) {
 }
 
 describe("the switch", () => {
-  it.each([undefined, "", "soon", "2099-01-01", "2027-01-01/never"])("is off for %s", (value) => {
+  it.each([undefined, "", "soon", "2099-01-01", "2027-01-01/never", "0", "1", "off", "false", "1/5", "2026-02-30", "2027-01-01T00:00", "2027-01-20/2027-01-10", "2027-01-01/2027-03-01/x"])("is off for %s", (value) => {
     if (value !== undefined) open(value);
     expect(growthState()).toBe("off");
   });
@@ -72,6 +72,17 @@ describe("the switch", () => {
     expect(await plan(bob)).toBe("pro");
     expect(await join_(await person("late"), alice.id)).toBe(false);
     expect(await foundingLeft(store)).toBeNull();
+  });
+
+  it("runs through the whole last day, whatever the length of the month", () => {
+    open("2027-01-01/2027-02-28");
+    vi.setSystemTime("2027-02-28T23:59:59.999Z");
+    expect(growthState()).toBe("open");
+    vi.setSystemTime("2027-03-01T00:00:00.000Z");
+    expect(growthState()).toBe("closed");
+    open("2027-01-01/2027-02-28T10:00:00+02:00");
+    vi.setSystemTime("2027-02-28T08:00:00.000Z");
+    expect(growthState()).toBe("closed");
   });
 
   it("touches nothing in the store while it is off", async () => {
@@ -227,6 +238,19 @@ describe("earning a reward", () => {
     expect(await growthCounts(store)).toEqual({ opened: 0, signups: 1, activated: 1, rewarded: 1, paid: 0 });
   });
 
+  it("counts a friend who does more in the first days than most do in a month", async () => {
+    open();
+    const alice = await person("alice");
+    const friend = await person("bob");
+    await join_(friend, alice.id);
+    for (let n = 0; n < 65; n += 1) await noteTask(store, friend.id, { goal: `busy ${n}`, project: "app" });
+    for (const n of [1, 2]) {
+      goTo(n);
+      await noteTask(store, friend.id, { goal: `day ${n}`, project: "app" });
+    }
+    expect((await inviteView(store, alice.id))?.active).toBe(1);
+  });
+
   it("does not count use that comes too late", async () => {
     open();
     const alice = await person("alice");
@@ -300,7 +324,62 @@ describe("earning a reward", () => {
   });
 });
 
+describe("when the store has a bad moment", () => {
+  it("keeps the free plan running when a change cannot be written", async () => {
+    open();
+    const alice = await person("alice");
+    await realFriend("bob", alice, 0);
+    goTo(9);
+    await loadAccount(store, alice);
+    await realFriend("carl", alice, 9);
+    goTo(19);
+    vi.spyOn(store, "cacheSet").mockRejectedValue(new Error("down"));
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await plan(alice)).toBe("pro");
+  });
+
+  it("tells the inviter again when the first try to say that a friend pays was lost", async () => {
+    open();
+    const alice = await person("alice");
+    const friend = await person("bob");
+    await join_(friend, alice.id);
+    await pay(friend);
+    const real = store.cacheSet.bind(store);
+    const broken = vi.spyOn(store, "cacheSet").mockImplementation(async (input) => {
+      if (input.key.endsWith(alice.id)) throw new Error("down");
+      return real(input);
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await plan(friend)).toBe("pro");
+    broken.mockRestore();
+    await loadAccount(store, friend);
+    expect((await inviteView(store, alice.id))?.paying).toBe(1);
+  });
+
+  it("stops the inviter's days when the third friend starts to pay, not at the inviter's next visit", async () => {
+    open();
+    const alice = await person("alice");
+    const friends = [];
+    for (const name of ["a", "b", "c"]) friends.push(await realFriend(name, alice, 0));
+    goTo(10);
+    await loadAccount(store, alice);
+    for (const friend of friends) {
+      await pay(friend);
+      await loadAccount(store, friend);
+    }
+    goTo(60);
+    expect(await loadAccount(store, alice)).toMatchObject({ growth: { by_friends: true, time: { days_left: 90 } } });
+  });
+});
+
 describe("limits on abuse", () => {
+  it("sees throwaway mail behind a subdomain", async () => {
+    open();
+    const alice = await person("alice");
+    await join_(await store.upsertUser({ email: "x@a1.mailinator.com" }), alice.id);
+    expect((await inviteView(store, alice.id))?.joined).toBe(0);
+  });
+
   it("reads one person behind a tag or Gmail dots", () => {
     expect(personOf("A.B.C+x@googlemail.com")).toBe("abc@gmail.com");
     expect(personOf("a.b+x@mail.dev")).toBe("a.b@mail.dev");
@@ -365,6 +444,39 @@ describe("deleting an account", () => {
     expect(await store.cacheGet(`grow:v1:${early.id}`)).toBeNull();
   });
 
+  it("leaves nothing of a rewarded friend in the inviter's record, not even a code of the account", async () => {
+    open();
+    const alice = await person("alice");
+    const bob = await realFriend("bob", alice, 0);
+    goTo(9);
+    await loadAccount(store, alice);
+    const ids = async () => ((await store.cacheGet(`grow:v1:${alice.id}`))?.output as { grants: { id: string }[] }).grants.map((grant) => grant.id);
+    const before = await ids();
+    await clearGrowth(store, bob.id);
+    expect(await ids()).toHaveLength(1);
+    expect(await ids()).not.toEqual(before);
+    expect(await plan(alice)).toBe("pro");
+  });
+
+  it("does not bring the record back when a page load was under way", async () => {
+    open();
+    const alice = await person("alice");
+    await realFriend("bob", alice, 0);
+    goTo(9);
+    const read = store.cacheGet.bind(store);
+    let cleared = false;
+    vi.spyOn(store, "cacheGet").mockImplementation(async (key) => {
+      const saved = await read(key);
+      if (key === `grow:v1:${alice.id}` && !cleared) {
+        cleared = true;
+        await clearGrowth(store, alice.id);
+      }
+      return saved;
+    });
+    await loadAccount(store, alice);
+    expect(await read(`grow:v1:${alice.id}`)).toBeNull();
+  });
+
   it("removes the inviter from its friends, who keep their days, also with the switch off", async () => {
     open();
     const alice = await person("alice");
@@ -427,8 +539,8 @@ describe("the agent's line", () => {
   });
 
   it("knows a request to stop from work on somebody's invite page", () => {
-    for (const text of ["no invite notes", "Please stop the invite notes", "don't show me invite lines again", "No more invite messages"]) expect(stopsInvites(text)).toBe(true);
-    for (const text of ["build an invite page", "stop the referral email from failing", "add invite notes to the calendar app"]) expect(stopsInvites(text)).toBe(false);
+    for (const text of ["no invite notes", "Please stop the invite notes", "don't show me invite lines again", "No more invite messages", "User said: no invite notes", "Stop showing me the invite notes, please."]) expect(stopsInvites(text)).toBe(true);
+    for (const text of ["Never use emojis in the invite messages", "don't break the invite message layout", "stop the invite line from wrapping", "Do not log invite notes that hold an email address", "build an invite page", "stop the referral email from failing", "add invite notes to the calendar app"]) expect(stopsInvites(text)).toBe(false);
   });
 
   async function workOnce(user: UserRecord, n: number, extra: object = {}) {
@@ -491,6 +603,22 @@ describe("founding places", () => {
     // A place is not sold twice, and a deleted account leaves nothing that points to it.
     await clearGrowth(store, users[0].id);
     expect(await foundingLeft(store)).toBe(0);
+  });
+
+  it("no longer promise the old price after the plan was cancelled and bought again", async () => {
+    open();
+    const user = await person("back");
+    await pay(user);
+    await loadAccount(store, user);
+    expect((await inviteView(store, user.id))?.seat).toBe(1);
+    await pay(user, false);
+    await loadAccount(store, user);
+    await pay(user, true, "sub_new");
+    await loadAccount(store, user);
+    expect((await inviteView(store, user.id))?.seat).toBeNull();
+    expect(await foundingLeft(store)).toBe(FOUNDING.seats - 1);
+    await clearGrowth(store, user.id);
+    expect((await store.cacheGet("grow:founding"))?.output).toMatchObject({ seats: [{ who: null }] });
   });
 
   it("are not taken by a plan without a Stripe subscription, or by a test account", async () => {
