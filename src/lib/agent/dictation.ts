@@ -324,6 +324,10 @@ export function spokenPrompt(read: Dictation, constraints: string[] = []): strin
   return lines.join("\n");
 }
 
+/** "Failing tests first, then check it live" is an order about how to work, not a report that tests fail. */
+export const testsFirst = (text: string) =>
+  text.replace(/(^|[.!?;]\s+)(?:the )?(failing|regression) (tests?)(?:,? | come | go )first\b/gi, (_, before: string, which: string, tests: string) => `${before}Write the ${which.toLowerCase()} ${tests.toLowerCase()} first`);
+
 /**
  * Every long message read sentence by sentence, however many asks it holds.
  * `asks` counts the jobs that are requests rather than complaints.
@@ -411,7 +415,7 @@ export function readSpoken(request: string): (Dictation & { asks: number }) | nu
   };
 
   const classify = (sentence: string, depth = 0): "job" | "other" => {
-    let text = clean(sentence);
+    let text = testsFirst(clean(sentence));
     if (!text) return "other";
     const whole = text;
     if (depth === 0) {

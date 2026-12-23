@@ -22,7 +22,7 @@ import { designIntent } from "../prompts/design-directions";
 import { cleanRequest, improvementGoal, wantsDraft, wantsPromptRewrite } from "../prompts/optimize";
 import { wantsSpeed } from "../prompts/speed";
 import { checkInFor, isCheckIn } from "./checkin";
-import { LONG_REQUEST_CHARS, dictatedGoal, isJobList, readSpoken, repairSpeech, spokenGoal, type Dictation } from "./dictation";
+import { LONG_REQUEST_CHARS, dictatedGoal, isJobList, readSpoken, repairSpeech, spokenGoal, type Dictation, testsFirst } from "./dictation";
 import { memoriesInScope, words as topicWords, type Memory } from "./memory";
 import { taskReviews } from "./task-reviews";
 import { CODE_KINDS, classifyGoal, withoutApology, type MissionKind } from "./mission";
@@ -757,11 +757,14 @@ const ACTION = /^(?:please\s+|also\s+|then\s+|and\s+)*(fix|add|make|build|write|
 
 /** A message cut into its asks, each without its lead-in ("we're going to", "yes", "let's") or a nod to Tact itself. */
 function pieces(request: string): string[] {
-  return request
+  return testsFirst(request)
     .split(/(?<=[.!?;])\s+|(?:\s+(?:and also|also|and then|then)\s+|,\s+(?:and\s+)?)(?=(?:fix|add|make|build|write|update|remove|deploy|ship|change|create|test|check|improve|launch|send|post|draft|research|refactor|design|connect|submit|publish|schedule|move)\b)/i)
     .map((part) => part.trim().replace(/[.!?;,]+$/, "").replace(/[‘’]/g, "'").replace(LEAD_IN, "").replace(/\s+(?:with|using) tact$/i, ""))
     .filter(Boolean);
 }
+
+/** An ask keeps every word up to this many. Only a longer one is shortened, and then by whole clauses, which can cost it its point. */
+const JOB_WORDS = 45;
 
 /**
  * Several asks in one message become a job list: a numbered or bulleted list,
@@ -775,7 +778,7 @@ export function splitAsks(request: string): string[] {
     .filter((line): line is string => Boolean(line));
   const asks = listed.length >= 2 ? listed : pieces(request).filter((part) => ACTION.test(part) && part.split(/\s+/).length >= 2);
   if (asks.length < 2) return [];
-  return asks.slice(0, 7).map((ask) => compress(ask.toLowerCase(), 14)).map((ask) => ask.charAt(0).toUpperCase() + ask.slice(1));
+  return asks.slice(0, 7).map((ask) => compress(ask.toLowerCase(), JOB_WORDS)).map((ask) => ask.charAt(0).toUpperCase() + ask.slice(1));
 }
 
 /** Words that look like names but are ordinary requests. */
