@@ -342,6 +342,42 @@ function readSignals(tokens: string[]): TextSignals {
   return signals;
 }
 
+/** Nouns for a place people go to. A phrase that ends on one is a business with an address: "escape room", "bowling alley". */
+const VENUE =
+  /(?:\b(?:funeral|nursing|care|retirement|rest) homes?|(?<!\b(?:chat|server|news|clean|show) )\brooms?|(?<!\b(?:ad|head|disk|cloud|web|outer|like|for) )\bspaces?|\b(?:alley|rink|arcade|museum|theatre|theater|cinema|casino|crematorium|planetarium|aquarium|zoo|hall|venue)s?|(?<!\b(?:call|data|test) )\b(?:centre|center)s?|\b(?:rentals?|hire))$/;
+const BOOKED = /(?:room|space|rental|hire)s?$/;
+const RENTS_OUT = /^(?:we|i) (?:also )?(?:rent|hire out)\b/;
+const NOT_A_PLACE = /\b(?:online|virtual|digital|remote|app|apps|software|platform|plugin|website|websites|api|tool|not|no|without|never)\b/;
+/** Words that end the noun phrase for the business itself. "Run" and "we" come before it instead. */
+const HEAD_ENDS = new Set([...BOUNDARIES].filter((word) => !["run", "runs", "running", "is", "are", "was", "we", "our", "i", "my"].includes(word)));
+const NOT_PLACES = `${LANGUAGES}|january|february|march|april|may|june|july|august|september|october|november|december|spring|summer|autumn|winter|python|java|javascript|typescript|react|rust|excel|figma|wordpress|shopify`.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+/** "in Boston", with the capital, at the end of its phrase. "In Python", "in May" and "in Victorian furniture" are not places. */
+const IN_PLACE = new RegExp(
+  `\\bin ((?:the )?(?!(?:${NOT_PLACES})\\b)(?:UK|USA|US|UAE|NYC|LA|DC|\\p{Lu}(?=[\\p{L}.'\u2019-]*\\p{Ll})[\\p{L}.'\u2019-]+)(?: \\p{Lu}[\\p{L}.'\u2019-]+){0,3})(?=\\s*(?:$|[,.;:!?()\\n]|\\b(?:and|with|for|that|which|who|since|offering|serving|selling|near|open|by|we)\\b))`,
+  "u",
+);
+
+/** With no type to say so, read from the text whether customers come to a place and whether they book. */
+function needsWithoutType(signals: TextSignals, tokens: string[], business: string): TextSignals["needs"] {
+  const needs: TextSignals["needs"] = {};
+  const sentences = tokens.join(" ").split("|").map((part) => part.trim()).filter(Boolean);
+  const heads = sentences.map((sentence) => {
+    const words = sentence.split(" ");
+    const end = words.findIndex((word) => HEAD_ENDS.has(word));
+    return words.slice(0, end < 0 ? words.length : end).join(" ");
+  });
+  const usable = (head: string) => !NOT_A_PLACE.test(head) && !head.split(" ").some((word) => WORK_VERBS.has(word));
+  const venue = heads.filter(usable).flatMap((head) => (VENUE.test(head) ? [head.split(" ").filter((word) => !FILLER.has(word) && !BOUNDARIES.has(word)).slice(-2).join(" ")] : (RENTS_OUT.exec(head)?.slice(0, 1) ?? [])))[0];
+  const place = IN_PLACE.exec(business);
+  const before = place ? tokenize(business.slice(0, place.index)) : [];
+  const own = before.slice(before.lastIndexOf("|") + 1);
+  const inPlace = place && usable(own.join(" ")) && !own.some((word) => AUDIENCE_WORDS.has(word) || TOPIC_WORDS.has(word)) && !/^(?:made|manufactured|grown|printed|designed)$/.test(own.at(-1) ?? "") ? place[0] : undefined;
+  const words = signals.onlineOnly ? undefined : (venue ?? inPlace);
+  if (words) needs.local = { on: true, words };
+  if (venue && !signals.onlineOnly && (BOOKED.test(venue) || RENTS_OUT.test(venue))) needs.takes_bookings = { on: true, words: venue };
+  return needs;
+}
+
 /** Keep the needs from the text that make sense for the type. The type decides what "online shops" in its text can mean. */
 function needsFromText(type: SiteBusinessType, signals: TextSignals, tokens: string[]): TextSignals["needs"] {
   const needs = { ...signals.needs };
@@ -550,7 +586,7 @@ function nextStep(items: SiteSetupItem[], detailed: number, input: PlanSiteInput
     choice.certainty === "guess"
       ? `The type (${choice.type.id}) is a guess: confirm it with the person before you build, and call plan_site again with type if it is wrong.`
       : choice.certainty === "none"
-        ? "No business type fits the text: call plan_site again with type if one does."
+        ? "No business type fits the text: call plan_site again with type if one does. Pass local, takes_bookings or sells_online if they apply."
         : "";
   const badEntries = unmatched > 0 ? "The entries under unmatched name no item: pass an id from order or an area name." : "";
   if (items.length === 0) return ["Every item that applies is marked done. Run the checks you have not run yet, then build each page with design_page.", confirm, badEntries].filter(Boolean).join(" ");
@@ -599,7 +635,8 @@ export function planSite(input: PlanSiteInput): PlanSiteOutput {
   const signals = readSignals(tokens);
   const choice: TypeChoice = input.type ? { type: typeById(input.type), matched_on: "the type argument", certainty: "given" } : detectType(tokens, signals);
   const { type, matched_on, certainty } = choice;
-  const text = needsFromText(type, signals, tokens);
+  const read = needsFromText(type, signals, tokens);
+  const text = type.id === FALLBACK_TYPE ? { ...needsWithoutType(signals, tokens, input.business), ...Object.fromEntries(Object.entries(read).filter(([, need]) => need)) } : read;
   const needs = resolveNeeds(type, input, text);
   const fromText = SITE_NEEDS.flatMap((need) => {
     const said = text[need];

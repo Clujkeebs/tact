@@ -747,3 +747,47 @@ describe("plan_site contract", () => {
     for (const text of [PLAN_SITE_TITLE, PLAN_SITE_DESCRIPTION, ...Object.values(PlanSiteShape).map((field) => field.description)]) expect(text).not.toMatch(BANNED);
   });
 });
+
+describe("plan_site with no matching type", () => {
+  it.each([
+    ["Electric bike rental in Amsterdam", "local takes_bookings"],
+    ["Funeral home in Boston", "local -takes_bookings"],
+    ["funeral home in boston", "local -takes_bookings"],
+    ["Escape room in Prague", "local takes_bookings"],
+    ["Coworking space in Berlin", "local takes_bookings"],
+    ["Event space for weddings", "local takes_bookings"],
+    ["Bowling alley in Ohio", "local"],
+    ["Nursing home in Ohio", "local -takes_bookings"],
+    ["Luna, an escape room", "local takes_bookings"],
+    ["We rent kayaks in Split", "local takes_bookings"],
+    ["Funeral directors in New York, open daily", "local"],
+    ["Museum", "local"],
+    ["Escape room, walk-ins only", "local -takes_bookings"],
+    ["Online escape room", "-local"],
+    ["Fabric for yoga studios in Paris", "-local"],
+    ["Tool that helps restaurants in Leeds", "-local"],
+    ["Specialists in Python", "-local"],
+    ["Dealers in Victorian furniture", "-local"],
+    ["We design escape rooms", "-local -takes_bookings"],
+    ["Smart home gadgets", "-local"],
+    ["Data center", "-local"],
+    ["Shoes made in Italy", "-local"],
+    ["Candles that smell like home", "-local"],
+    ["Zorbling with my cousins", "-local -takes_bookings"],
+  ])("reads %s with needs %s", (business, needs) => {
+    const output = run({ business });
+    expect(output.type).toMatchObject({ id: "small_business", certainty: "none" });
+    for (const need of needs.split(" ")) expect(output.needs.includes(need.replace("-", "") as never), need).toBe(!need.startsWith("-"));
+  });
+
+  it("adds the local items, says why, and lets a flag overrule it", () => {
+    const output = run({ business: "Funeral home in Boston" });
+    expect(orderedIds(output)).toEqual(expect.arrayContaining(["local.nap", "local.listings", "local.markup", "local.reviews"]));
+    expect(output.needs_from_text).toEqual(['local on, from "funeral home"']);
+    expect(run({ business: "Funeral home in Boston", local: false }).needs).not.toContain("local");
+  });
+
+  it("names the flags to pass", () => {
+    expect(run({ business: "Zorbling with my cousins" }).next).toContain("Pass local, takes_bookings or sells_online if they apply.");
+  });
+});

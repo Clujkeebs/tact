@@ -188,6 +188,8 @@ function normalizeUrl(raw: string): URL {
   return url;
 }
 
+const sizeText = (bytes: number) => (bytes >= 1_000_000 ? `${Number((bytes / 1_000_000).toFixed(1))} MB` : `${Math.round(bytes / 1000)} KB`);
+
 async function readCapped(response: Response, maxBytes: number): Promise<{ text: string; bytes: number }> {
   if (!response.body) return { text: "", bytes: 0 };
   const reader = response.body.getReader();
@@ -200,7 +202,7 @@ async function readCapped(response: Response, maxBytes: number): Promise<{ text:
     total += value.byteLength;
     if (total > maxBytes) {
       await reader.cancel().catch((error) => logSuppressed("response body cancel", error));
-      throw new UnsafeUrlError(`Page is larger than ${Math.round(maxBytes / 1024)}KB; audit a lighter page or pass HTML directly.`);
+      throw new UnsafeUrlError(`Page is larger than ${sizeText(maxBytes)}. Pass its HTML instead: take out inline scripts, styles and data, keep the JSON-LD, and send what is left, at most 1,000,000 characters.`);
     }
     chunks.push(value);
   }

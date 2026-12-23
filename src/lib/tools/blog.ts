@@ -134,6 +134,8 @@ interface Subject {
   question: boolean;
   /** The answer is an amount or a time ("how much does a website cost"), so the post explains what moves it. */
   amount: boolean;
+  /** The topic asks for a recipe, so the outline needs ingredients and `task` is to make the dish. */
+  recipe: boolean;
   /** One item of a list of advice ("tip", "mistake"). Empty when a list holds things to pick between. */
   advice: string;
   plural: boolean;
@@ -286,6 +288,24 @@ function termOf(typed: string): string {
   return match && !CLAUSE_LEAD.test(match[1]) ? match[1] : typed;
 }
 
+/** "Recipe for banana bread" and "banana bread recipe", but not a recipe app or a recipe for disaster. */
+const RECIPE = /^(?:(?:an?|the|my|our|easy|simple|quick|best) ){0,3}recipe (?:for|to make) (?!(?:disaster|success|failure|trouble|chaos|happiness|growth)\b)(\S.*)$|^(?!(?:how|why|what|when|where|is|are|write|writing)\b)(\S.*?) recipe(?=$|[:,(]| (?:for|with|without|in|from|using)\b)(?! for (?:disaster|success|failure|trouble|chaos|happiness|growth)\b)(.*)$/i;
+/** Dishes named after a place or a person keep their capital. */
+const DISH_NAME = /(?:ish|ese|[iae]an)$|^(?:French|Greek|Thai|Welsh|Dutch|Czech|Swiss|Caesar|Victoria|Yorkshire|Christmas|Easter|Bakewell|Basque|Waldorf|Eton)$/;
+
+/** What the cook makes: "make banana bread". Empty when the topic is not a recipe. */
+function dishTask(topic: string): string {
+  const match = RECIPE.exec(topic);
+  if (!match) return "";
+  const dish = strip(squash(match[1] ?? `${match[2]}${match[3]}`)).replace(/^(?:an?|the)\s+/i, "");
+  const first = dish.split(" ", 1)[0];
+  const lower = /^[A-Z][a-z]+$/.test(first) && !DISH_NAME.test(first);
+  return `make ${lower ? first.toLowerCase() + dish.slice(first.length) : dish}`;
+}
+
+/** "Things to do", "places to eat": the reader picks one, so these are not advice. */
+const PICK_LEAD = /^(?:(?!to\b)[\w'-]+ ){0,3}(?:things|places|spots|activities) to (?:do|see|eat|visit|try|buy|go|stay|drink|shop|explore|watch|play|work|swim|hike|camp)\b/i;
+
 function readSubject(input: Plan, format: Format): Subject {
   const typed = tidy(input.topic).replace(/[\s?.!:;,]+$/, "");
   const topic = termOf(typed);
@@ -304,9 +324,10 @@ function readSubject(input: Plan, format: Format): Subject {
   const thing = clause || gerund ? lowered : midSentence(stripped);
   const bare = thing.replace(/^(?:a|an|the)\s+/i, "");
   // "What is a read replica" has a verb only in its frame.
-  const statement = !clause && !asked && FINITE.test(stripped.replace(/\bto (?:do|get|keep|have)\b/gi, " "));
+  const statement = !clause && !asked && FINITE.test(stripped.replace(PICK_LEAD, " ").replace(/\bto (?:do|get|keep|have)\b/gi, " "));
   const verbFirst = TASK_VERBS.has(topic.split(" ")[0].toLowerCase()) && !statement;
-  const task = asked || gerund || (format === "how_to" && verbFirst ? lowered : "");
+  const dish = format === "how_to" && !asked ? dishTask(topic) : "";
+  const task = asked || gerund || dish || (format === "how_to" && verbFirst ? lowered : "");
 
   const verb = clause ? "" : (/^what(?:'s| (is|are))\s/i.exec(topic)?.[1] ?? (/^what's\s/i.test(topic) ? "is" : "")).toLowerCase();
   const plain = !clause && !statement && !sides && !NOT_A_PHRASE.test(thing);
@@ -318,6 +339,7 @@ function readSubject(input: Plan, format: Format): Subject {
     asked: typed,
     topic,
     task,
+    recipe: Boolean(dish),
     thing,
     bare,
     sides,
@@ -326,7 +348,7 @@ function readSubject(input: Plan, format: Format): Subject {
     question: clause && QUESTION_LEAD.test(topic) && !topic.includes("?"),
     amount: clause && AMOUNT_LEAD.test(topic),
     // "Best things to do in Rome" are places to pick between. "5 things nobody tells you" are not.
-    advice: SAYS_BEST.test(topic) && /^things\b/i.test(bare) ? "" : adviceNoun(bare),
+    advice: (SAYS_BEST.test(topic) && /^things\b/i.test(bare)) || PICK_LEAD.test(bare) ? "" : adviceNoun(bare),
     plural,
     count: count >= 2 && count <= 100 ? count : null,
     best: SAYS_BEST.test(topic),
@@ -368,7 +390,9 @@ function midSentence(phrase: string): string {
   const first = phrase.split(" ", 1)[0];
   // "Renting" and "Inflation" are words, not names. The few names that end the same way are kept.
   const word = /^[A-Z][a-z]+(?:ing|ation)$/.test(first) && !/^(?:Spring|Bing|Boeing|Beijing|Ring|Sterling|King|Notion)$/.test(first);
-  return (word || PLAIN_OPENERS.has(first.toLowerCase())) && first === cap(first.toLowerCase()) ? first.toLowerCase() + phrase.slice(first.length) : phrase;
+  // "Podcasts for founders": a plural that opens such a phrase is a plain noun.
+  const plural = /^[A-Z][a-z]{2,}s (?:for|to|in|near|under) /.test(phrase) && !SINGULAR_S.has(first.toLowerCase());
+  return (word || plural || PLAIN_OPENERS.has(first.toLowerCase())) && first === cap(first.toLowerCase()) ? first.toLowerCase() + phrase.slice(first.length) : phrase;
 }
 
 /** The topic without the words that only frame it ("a guide to", "best", "review"). */
@@ -384,7 +408,9 @@ function strip(topic: string): string {
 
 /** Topic wording that points at a format, most specific first. `reads` finishes the sentence "which reads as ...". */
 const FORMAT_SIGNALS: { format: Format; pattern: RegExp; reads: string }[] = [
-  { format: "comparison", pattern: /\b(?:vs\.?|versus|compared (?:to|with)|difference between|alternatives? to)(?=\s|$)/i, reads: "a comparison: the reader is choosing between options" },
+  { format: "comparison", pattern: /\b(?:vs\.?|versus|compared (?:to|with)|difference between|alternative to)(?=\s|$)/i, reads: "a comparison: the reader is choosing between options" },
+  { format: "how_to", pattern: RECIPE, reads: "a recipe: the reader wants the ingredients and the steps" },
+  { format: "list", pattern: /^(?!(?:how|why)\b).*\balternatives to\b|^(?!(?:how|why)\b).*\S alternatives(?=$| (?:for|in)\b)/i, reads: "a list: the reader wants several options and why each made the cut" },
   { format: "how_to", pattern: /^how (?:to|do i|do you|can i|can you)\b|^(?:what(?:'s| is) )?(?:the )?best way to\b|\bstep[- ]by[- ]step\b|\btutorial\b/i, reads: "a how-to: the reader wants steps they can follow" },
   { format: "case_study", pattern: /\bcase study\b|^how (?:we|i)\b|\b(?:lessons from|what (?:i|we) learned)\b|\bpost[- ]?mortem\b/i, reads: "a case study: one team's account of what it did and what happened" },
   // "review" counts only as the last word or the frame, and never in "code review" or its kin, which name a practice.
@@ -396,6 +422,30 @@ const FORMAT_SIGNALS: { format: Format; pattern: RegExp; reads: string }[] = [
   { format: "explainer", pattern: /^(?:why|how (?:does|do))\b|\bexplain(?:ed|er)?\b|\bguide to\b|\bintroduction to\b|\boverview\b|\bbasics\b/i, reads: "an explainer: the reader wants to understand how or why" },
   { format: "list", pattern: /\b(?:tips|ideas|examples|mistakes|best practices|ways)\b(?=\s(?:for|to|in|of|when|with|from)\b|$)/i, reads: "a list: the reader wants several items they can act on" },
 ];
+
+const PICKS =
+  "podcasts|books|audiobooks|apps|tools|gifts|presents|games|toys|movies|films|shows|songs|newsletters|courses|plugins|extensions|templates|fonts|recipes|snacks|meals|dishes|drinks|cocktails|exercises|stretches|workouts|hobbies|jobs|careers|shoes|boots|laptops|phones|headphones|cameras|desks|chairs|mattresses|backpacks|plants|flowers|breeds|vitamins|supplements|hustles|outfits|names|destinations|websites";
+const PLACES = "restaurants|cafes|bars|pubs|hotels|hostels|museums|galleries|parks|playgrounds|beaches|hikes|walks|trails|campsites|villages|towns|markets|shops|bakeries|breweries|attractions|getaways|gyms";
+/** Things a reader picks between, followed by who or where they are for. */
+const PICKED = new RegExp(`^(?:[\\w'-]+ ){0,4}?(?:(?:${PICKS}) (?:for|under)|(?:${PLACES}) (?:for|in|near|around|under)|recipes(?=$| (?:with|without|from|in)\\b))(?=$|\\s)`, "i");
+/** Plurals that are explained or looked up, not picked from: "interest rates for savers". */
+const EXPLAINED = /^(?:rates|rules|laws|costs|prices|fees|requirements|deadlines|guidelines|standards|instructions|odds|basics|joins|indexes|types|classes|permissions|migrations|transactions|microservices|visas)$/i;
+/** An action, not a thing: "choosing shoes for flat feet". */
+const DOING = /^(?:choosing|picking|making|building|writing|designing|buying|selling|finding|creating|testing|publishing|developing|marketing|recording|planning|wrapping|giving|getting|using)$/i;
+
+/** The words that make a topic with no other signal a roundup, or "" when it is not one. */
+function picksIn(topic: string): string {
+  const first = topic.split(" ", 1)[0].toLowerCase();
+  if (TASK_LEAD.test(topic) || CLAUSE_LEAD.test(topic) || TASK_VERBS.has(first) || DOING.test(first) || FINITE.test(topic.replace(PICK_LEAD, ""))) return "";
+  const known = PICK_LEAD.exec(topic) ?? /^(?:[\w'-]+ ){0,3}things to [a-z]+/i.exec(topic) ?? PICKED.exec(topic);
+  if (known) return known[0];
+  // "<plural noun> for <people>".
+  const match = /^((?:[\w'-]+ ){0,3}[\w'-]+) for ((?:[\w'-]+ ){0,3}[\w'-]+)$/i.exec(topic);
+  if (!match || NOT_A_PHRASE.test(match[1]) || mayHideVerb(match[1])) return "";
+  const head = headNoun(match[1]).toLowerCase();
+  if (!isPlural(head) || MECHANISMS.test(head) || EXPLAINED.test(head) || /^(?:beginners|dummies|newcomers)$/i.test(match[2])) return "";
+  return isPlural(headNoun(match[2]).toLowerCase()) || /\b(?:kids|children|women|men|people)$/i.test(match[2]) ? match[0] : "";
+}
 
 const FORMAT_BY_GOAL: Record<Goal, Format> = { rank: "explainer", answer: "explainer", convert: "explainer", announce: "news", teach: "how_to" };
 
@@ -416,6 +466,8 @@ function pickFormat(input: Plan): { format: Format; why: string } {
   if (taskFromGerund(topic)) {
     return { format: "how_to", why: `The topic opens with "${topic.split(" ")[0].toLowerCase()}", which reads as a how-to: the reader wants steps they can follow. Pass format to override.` };
   }
+  const picks = input.goal === "announce" ? "" : picksIn(topic);
+  if (picks) return { format: "list", why: `The topic says "${picks.toLowerCase()}", which reads as a list: the reader wants several options and why each made the cut. Pass format to override.` };
   const format = FORMAT_BY_GOAL[input.goal];
   return { format, why: `No word in the topic points at a format, so the default for goal "${input.goal}" is used: ${format}. Pass format to override.` };
 }
@@ -473,7 +525,7 @@ function plainTitles(s: Subject): TitleRow[] {
 
 /** A list of things to choose between, such as apps. Books "every founder should read" are named by a sentence, so they are quoted instead. */
 function picksBetween(s: Subject): boolean {
-  return !s.advice && !s.clause && !s.sides && !s.statement && !NOT_A_PHRASE.test(s.bare) && !mayHideVerb(s.bare) && (s.best || s.plural);
+  return !s.advice && !s.clause && !s.sides && !s.statement && !NOT_A_PHRASE.test(s.bare.replace(PICK_LEAD, "")) && !mayHideVerb(s.bare) && (s.best || s.plural);
 }
 
 function titleRows(format: Format, s: Subject): TitleRow[] {
@@ -621,8 +673,8 @@ function titleRows(format: Format, s: Subject): TitleRow[] {
   }
 }
 
-const SLUG_SKIP = new Set(["a", "an", "the", "of", "and", "or", "your", "my"]);
-const SLUG_DANGLING = new Set(["to", "for", "in", "on", "with", "from", "vs", "by", "at", "is", "are", "how", "why", "what", "when"]);
+const SLUG_SKIP = new Set(["a", "an", "the", "your"]);
+const SLUG_DANGLING = new Set(["to", "for", "in", "on", "with", "from", "vs", "by", "at", "is", "are", "how", "why", "what", "when", "of", "and", "or", "not", "my"]);
 
 /** Lower case words joined by hyphens, 60 characters at most, in the topic's own script, never ending on a word that needs the one cut off after it. */
 function slugFor(text: string): string {
@@ -667,6 +719,15 @@ function questionsFor(format: Format, s: Subject): PlanPostOutput["questions"]["
     ];
   }
   const replaced = replacedBy(s);
+  if (s.recipe) {
+    const task = lead(s.task, 70);
+    return [
+      { pattern: "what", question: `What do you need to ${task}?` },
+      { pattern: "how", question: `How do you ${task}?` },
+      { pattern: "mistakes", question: `What are common mistakes when you ${task}?` },
+      { pattern: "time", question: `How long does it take to ${task}?` },
+    ];
+  }
   const texts = s.sides ? sideQuestions(s.sides) : replaced ? alternativeQuestions(lead(replaced, 40)) : s.task ? taskQuestions(lead(s.task, 70)) : null;
   if (texts) return QUESTION_PATTERNS.map((pattern, i) => ({ pattern, question: cap(texts[i]) }));
   if (format === "list" && picksBetween(s)) return listQuestions(s);
@@ -706,7 +767,8 @@ function questionsFor(format: Format, s: Subject): PlanPostOutput["questions"]["
 
 /** What the reader wants to leave, when the topic asks for alternatives to it. */
 function replacedBy(s: Subject): string {
-  return s.sides ? "" : (/\balternatives? to (.+)$/i.exec(s.topic)?.[1] ?? "");
+  if (s.sides) return "";
+  return (/\balternatives? to (.+)$/i.exec(s.topic) ?? /^(?:(?:free|paid|cheap|cheaper|good|better|affordable) )*(\S.*?) alternatives(?: (?:for|in)\b.*)?$/i.exec(s.bare))?.[1] ?? "";
 }
 
 const ADVICE_ASKS = ["which one matters most?", "what does each one look like in practice?", "what does it cost to get this wrong?", "which ones can you skip?", "who does this apply to?", "what do people get wrong?", "how long before you see a difference?"];
@@ -718,7 +780,7 @@ function listQuestions(s: Subject): PlanPostOutput["questions"]["items"] {
     { pattern: "how", question: ask("how do you choose?") },
     { pattern: "cost", question: ask(`what ${s.plural ? "do they" : "does it"} cost?`) },
     { pattern: "vs", question: ask("how do the top picks compare?") },
-    { pattern: "best_for", question: ask("which one suits a beginner?") },
+    { pattern: "best_for", question: ask(PICK_LEAD.test(s.bare) ? "which one should you start with?" : "which one suits a beginner?") },
     { pattern: "mistakes", question: ask("what do people get wrong when choosing?") },
   ];
 }
@@ -830,6 +892,17 @@ function outlineRows(format: Format, s: Subject): Row[] {
   const does = s.plural ? "do" : "does";
   switch (format) {
     case "how_to":
+      if (s.recipe) {
+        return [
+          [`Ingredients to ${V}`, "h2", "List every ingredient with its amount, in the order it is used, then the pan or tool the recipe needs.", "What do I need?", "The amounts you used, and the number of servings they made.", 2],
+          [`How to ${V}, step by step`, "h2", "Say how many steps there are and how long it takes, with the oven or hob setting.", `How do I ${V}?`, "A step count that matches the H3s under this heading, and a time you measured.", 1],
+          ["Step 1: [the first action, verb first]", "h3", "One action per step: what to do, for how long, and what it should look like.", "What do I do first?", "A photo or note from a batch you made.", 3],
+          ["Step 2: [the next action, verb first]", "h3", "Same shape as step 1. Add an H3 for every further step.", "What do I do next?", "A photo or note from a batch you made.", 3],
+          ["Step 3: [the last action, verb first]", "h3", "End on the action that finishes the dish.", "What is the last thing to do?", "A photo or note from a batch you made.", 3],
+          ["How to tell it is done", "h2", "Give one sign to look for, so the reader knows when to stop.", "How do I know it is done?", "The look, feel or temperature of the batch you made.", 2],
+          ["Swaps, storage and common mistakes", "h2", "Name the swaps that work, how to keep it, and what goes wrong with the fix for each.", "Can I change or store it?", "Only swaps and storage times you tried or can link to a source.", 3],
+        ];
+      }
       return [
         [V ? `What you need before you ${V}` : "What you need before you start", "h2", "List every tool, version, account and permission, so nobody gets stuck halfway.", V ? `What do I need before I ${V}?` : "What do I need before I start?", "The exact versions and settings you used, each linked to its official page.", 2],
         [V ? `How to ${V}, step by step` : `${X}${off("step by step")}`, "h2", "Say in one or two sentences how many steps there are and what the reader has at the end.", V ? `How do I ${V}?` : "How do I do this?", "A step count that matches the H3s under this heading.", 1],
@@ -1051,7 +1124,7 @@ const GUIDES: Record<Format, FormatGuide> = {
     done: ["Every step is one action, starts with a verb and says what the reader should see", "A reader can check the result without asking you"],
   },
   list: {
-    wants: (s) => (picksBetween(s) && s.plural ? `A short list of ${s.bare} they can trust, and the reason each one is on it.` : `A list they can trust, with the reason each item is on it: ${quotable(s)}.`),
+    wants: (s) => (replacedBy(s) ? `To replace ${replacedBy(s)} with something that fits their own case.` : picksBetween(s) && s.plural ? `A short list of ${s.bare} they can trust, and the reason each one is on it.` : `A list they can trust, with the reason each item is on it: ${quotable(s)}.`),
     stops: "They have picked one or two to try and know why.",
     opening: (s) => [s.advice ? `The ${s.advice} that matters most, and why` : "Your top pick and who it is for", "How many items are on the list and the main criterion you used"],
     research: ["Set the criteria before you pick", "Write the selection criteria first, then check every candidate against them. Record why each one stays or goes."],
@@ -1962,6 +2035,16 @@ const NAMED_SOURCE =
 const OWN_MEASURE =
   /\b(?:we|i|our|my)\b[^.!?]{0,60}\b(?:measured|tested|timed|counted|tracked|recorded|benchmarked|logged|ran|saw|found|cut|reduced|grew|dropped|spent|paid|saved|went from|took)\b|\bin (?:our|my) (?:tests?|testing|data|logs|case|experience|benchmarks?|own)\b|\b(?:our|my) (?:own )?(?:data|numbers|logs|analytics|records|tests?|benchmarks?|measurements?|bill|invoice)\b/i;
 
+/** Says where the figures around it come from, and that the writer collected them: "These figures come from 41 kitchens my crew finished". */
+const OWN_FIGURES =
+  /\b(?:these|those|the|all|both|my|our) (?:[a-z]+ )?(?:figures?|numbers?|percentages?|shares?|averages?|amounts?|results?|data|costs?|times?) (?:here |above |below )?(?:all )?(?:come|comes|came|are|is|were|was) (?:taken |drawn |worked out )?(?:from|based on) (?![^.!?]{0,80}\b(?:stud(?:y|ies)|surveys?|reports?|articles?|research|websites?|online|internet|blogs?|posts?)\b)[^.!?]{0,80}\b(?:we|i|our|my)\b/i;
+/** A count of the writer's own work: "across 41 kitchens we finished", "from our last 41 jobs". */
+const OWN_SAMPLE =
+  /\b(?:from|across|over|on) (?:the |all |these )?(?:last |past )?\d[\d,]* (?:[a-z-]+ ){1,3}(?:that )?(?:we|i|(?:our|my) (?:[a-z]+ )?(?:crew|team|shop|firm|company|staff|studio|clinic)) (?:have |had )?(?:finished|completed|built|did|installed|fitted|made|shipped|ran|served|handled|treated|delivered|baked|repaired|sold|worked on)\b|\b(?:from|across|over) (?:our|my) (?:own |last |past |first |previous )*\d/i;
+/** The writer's own number moving. It vouches for its own sentence only, and never for a market or for other people. */
+const OWN_CHANGE =
+  /\b(?:our|my) (?!(?:[a-z]+ )?(?:industry|sector|market|economy|country|nation|city|state|region|government|world|society|generation|field|profession)\b)(?!(?:competitors?|customers|clients|users|readers|neighbou?rs|peers)\b)(?:[a-z-]+ ){1,4}(?:fell|rose|climbed|jumped|slipped|improved|increased|decreased|doubled|tripled|halved|averaged|shrank|went (?:up|down)) (?:from |to |by |at |about |around |only |nearly |almost )*[$\u20ac\u00a3]?\d/i;
+
 /** Wording that puts a price or a fee on something the reader can buy. */
 const PRICE_WORD =
   /\b(?:costs?|costing|priced?|prices?|pricing|fees?|charges?|charged|deposits?|discounts?|commission|tickets?|refunds?|plans?|sells? for|starts? (?:at|from)|starting (?:at|from)|free (?:over|above|under)|orders? (?:over|above|under)|each|apiece|pay|off|vat|tax)\b|\b(?:per|an?|every) (?:month|year|week|day|night|hour|person|seat|user|transaction|charge|order|item|loaf|bag|box|kg|kilo|lb|pound|litre|slice|class|session|visit)\b|\/ ?(?:mo|month|yr|year|week|day|night|hour|user|seat|kg|lb)\b/i;
@@ -1989,7 +2072,7 @@ function isOwnPrice(sentence: Sentence, figure: string, index: number): boolean 
 /** A reader can trace a figure in this sentence: a link, a citation mark, a named source or the writer's own measurement. Only the first 600 characters are read, which bounds the work on a runaway sentence. */
 function isSourced(sentence: Sentence): boolean {
   const text = sentence.text.slice(0, 600);
-  return sentence.linked || SOURCE_PHRASE.test(text) || NAMED_SOURCE.test(text) || OWN_MEASURE.test(text);
+  return sentence.linked || SOURCE_PHRASE.test(text) || NAMED_SOURCE.test(text) || OWN_MEASURE.test(text) || OWN_SAMPLE.test(text);
 }
 
 /** A rule-based syllable count. Good enough for a reading ease estimate, and the reply says it is one. */
@@ -2094,11 +2177,17 @@ interface Facts {
 
 const MONTH = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
 const DATE_TEXT = new RegExp(`\\b\\d{4}-\\d{2}-\\d{2}\\b|\\b\\d{1,4}/\\d{1,2}/\\d{2,4}\\b|\\b${MONTH}\\.? \\d{1,2}(?:st|nd|rd|th)?,? \\d{4}\\b|\\b\\d{1,2}(?:st|nd|rd|th)? ${MONTH}\\.?,? \\d{4}\\b`, "i");
-const BYLINE = /^(?:(?:[Ww]ritten|[Pp]osted|[Rr]eviewed|[Ee]dited) )?[Bb]y:?\s+(\p{Lu}[\p{L}.'-]{0,30}(?:\s+\p{Lu}[\p{L}.'-]{0,30}){0,4})|^[Aa]uthor:\s*(\S.{0,80})/u;
+/** A group that signs a post: "the Tempo team", "the editors". It must end the byline, so "By the end the team had moved" is a sentence. */
+const TEAM = "(?:[Tt]he|[Oo]ur) (?:[\\p{L}\\p{N}&.'-]{1,30} ){0,4}(?:[Tt]eam|[Ss]taff|[Ee]ditors|[Nn]ewsroom)(?=\\s*(?:$|[,|\u00b7\u2022(\u2013\u2014-]|on\\b|\\d))";
+const BYLINE = new RegExp(`^(?:(?:[Ww]ritten|[Pp]osted|[Pp]ublished|[Rr]eviewed|[Ee]dited) )?[Bb]y:?\\s+(${TEAM}|\\p{Lu}[\\p{L}.'-]{0,30}(?:\\s+\\p{Lu}[\\p{L}.'-]{0,30}){0,4})|^[Aa]uthor:\\s*(\\S.{0,80})`, "u");
 const DATE_LINE = /^(?:first published|published|updated|last updated|last reviewed|posted|date)\b/i;
 /** The name after "by" in a line already known to be a byline or date line. */
-const BY_NAME = /\b[Bb]y\s+(\p{Lu}[\p{L}.'-]{0,30}(?:\s+\p{Lu}[\p{L}.'-]{0,30}){0,4})/u;
+const BY_NAME = new RegExp(`\\b[Bb]y\\s+(${TEAM}|\\p{Lu}[\\p{L}.'-]{0,30}(?:\\s+\\p{Lu}[\\p{L}.'-]{0,30}){0,4})`, "u");
 const MONTH_YEAR = new RegExp(`\\b${MONTH} \\d{4}\\b`, "i");
+/** "By tempo, 12 December 2026": the date is certain even when the name is not one we can read. */
+const BY_WITH_DATE = new RegExp(`^by\\b[^,|.!?]{1,60}[,|]\\s*(?:${DATE_TEXT.source})$`, "i");
+/** "12 December 2026 by Mira Shah". */
+const DATE_THEN_BY = new RegExp(`^(?:${DATE_TEXT.source})[\\s,|]*by\\s`, "i");
 const SPECIALIST = /\b(?:engineers?|developers?|programmers?|researchers?|scientists?|doctors?|clinicians?|physicians?|lawyers?|attorneys?|academics?|experts?|specialists?|professionals?|admins?|administrators?|devops|sres?|analysts?|architects?|technical)\b/i;
 
 /** A short line near the top or the end that only names the author or the date. It is metadata, not the opening paragraph. */
@@ -2108,7 +2197,8 @@ function isMetaLine(block: Block): boolean {
   const named = BYLINE.exec(text);
   // "By Friday we had it done" is a sentence: a byline names a person and little else.
   if (named) return ((named[1] ?? named[2] ?? "").split(/\s+/).length >= 2 || block.words <= 4) && (block.words <= 8 || DATE_TEXT.test(text));
-  return DATE_LINE.test(text) ? DATE_TEXT.test(text) || MONTH_YEAR.test(text) : DATE_TEXT.test(text) && block.words <= 6;
+  if (BY_WITH_DATE.test(text)) return true;
+  return DATE_LINE.test(text) ? DATE_TEXT.test(text) || MONTH_YEAR.test(text) : DATE_TEXT.test(text) && (block.words <= 6 || (block.words <= 12 && DATE_THEN_BY.test(text) && BY_NAME.test(text)));
 }
 
 function round1(value: number): number {
@@ -2132,7 +2222,7 @@ function readFacts(input: Grade): Facts {
     const line = block.text.slice(0, 200);
     const named = BYLINE.exec(line) ?? BY_NAME.exec(line);
     if (!author && named) author = squash(named[1] ?? named[2] ?? "");
-    if (DATE_TEXT.test(line) || (DATE_LINE.test(line) && MONTH_YEAR.test(line))) dated = true;
+    if (DATE_TEXT.test(line) || ((DATE_LINE.test(line) || BYLINE.test(line)) && MONTH_YEAR.test(line))) dated = true;
   }
   const body = parsed.blocks.filter((block) => block !== titleBlock && !metaLines.has(block));
 
@@ -2177,8 +2267,10 @@ function readFacts(input: Grade): Facts {
   for (const block of prose) {
     const own = sentencesIn.get(block) ?? [];
     const sourced = own.map(isSourced);
+    // "These figures come from 41 kitchens we finished" speaks for the whole paragraph.
+    const allOwn = own.some((sentence) => OWN_FIGURES.test(sentence.text.slice(0, 600)));
     own.forEach((sentence, i) => {
-      const near = sourced[i] || Boolean(sourced[i - 1]) || Boolean(sourced[i + 1]);
+      const near = allOwn || sourced[i] || OWN_CHANGE.test(sentence.text.slice(0, 600)) || Boolean(sourced[i - 1]) || Boolean(sourced[i + 1]);
       for (const match of sentence.text.slice(0, 2000).matchAll(FIGURE)) {
         const at = sentence.at + match.index;
         // A figure inside code is a setting or an example value, not a claim.
@@ -2394,6 +2486,21 @@ const ANNOUNCES =
 const DODGES =
   /\bit (?:all |really )?depends\b|\bthere(?:'s|\u2019s| is) no (?:one|single|simple|easy|right|one-size-fits-all|definitive) (?:answer|solution|way)\b|\bthe answer (?:is not|isn't|isn\u2019t) (?:simple|straightforward|easy|clear)\b|\b(?:many|several|a number of|various) factors\b/i;
 const POINTS_ELSEWHERE = /^(?:this(?! (?:week|month|year)\b)|it|that|these(?! days\b)|those|they|here|as (?:mentioned|we|you|noted|discussed)|so|and|but)\b/i;
+/** Where the subject of "This ... takes" ends. */
+const OPENING_VERB =
+  /^(?:is|are|was|were|has|have|had|can|could|will|would|should|must|may|might|does|do|takes?|makes?|means?|gives?|shows?|helps?|works?|needs?|uses?|covers?|explains?|lets?|turns?|keeps?|gets?|goes|comes?|happens?|depends?|lasts?|costs?|walks?|tells?|became|made|took|gave)$/;
+/** Words that name the post, not what it is about. */
+const POST_WORDS = new Set(["guide", "post", "article", "page", "list", "tutorial", "recipe", "review", "piece", "blog", "story"]);
+
+/** "This banana bread takes 70 minutes" names its subject: a main word of the title comes before the verb. */
+function namesSubject(f: Facts, sentence: string): boolean {
+  if (!/^th(?:is|ese)\s/i.test(sentence)) return false;
+  const words = sentence.slice(0, 200).toLowerCase().split(/[^\p{L}\p{N}]+/u).slice(1, 9);
+  const verb = words.findIndex((word) => OPENING_VERB.test(word));
+  const subject = words.slice(0, verb < 0 ? 6 : verb).map(stem);
+  return keyWords(f.title).some((word) => !POST_WORDS.has(word) && subject.includes(word));
+}
+
 const STALLS =
   /^(?:in this section|now that|now, let|let(?:'s|\u2019s| us)|as (?:mentioned|we mentioned|discussed|noted|we saw)|before we|when it comes to|first things first|it(?:'s|\u2019s| is) (?:important|worth|essential|crucial) to)\b/i;
 const DEFINES = /\b(?:is|are|was|were|means|refers to|describes|stands for)\b/i;
@@ -2481,7 +2588,7 @@ const ANSWER_RULES: Rule[] = [
     skip: needsOpening,
     test: (f) => {
       const first = firstSentence(f, f.opening);
-      return first && POINTS_ELSEWHERE.test(first.text) ? cite(f, [{ block: first.block, text: first.text }]) : null;
+      return first && POINTS_ELSEWHERE.test(first.text) && !namesSubject(f, first.text) ? cite(f, [{ block: first.block, text: first.text }]) : null;
     },
   },
   {
@@ -2862,7 +2969,7 @@ const CREDIBILITY_RULES: Rule[] = [
     title: "No author is named",
     pass: "The draft names its author",
     fix: "Add a byline with a real name, linked to a page about the author. If the site template adds it, put author in the front matter so it can be checked.",
-    test: (f) => (!f.author ? "No byline, author field or author markup was found in the draft." : /^(?:admin|administrator|editor|staff|team|author|user|guest)$/i.test(f.author) ? `The author is given as ${quoted(f.author, 40)}, which names nobody.` : null),
+    test: (f) => (!f.author ? "No byline, author field or author markup was found in the draft." : /^(?:the |our )?(?:admin|administrator|editor|staff|team|author|user|guest)$/i.test(f.author) ? `The author is given as ${quoted(f.author, 40)}, which names nobody.` : null),
   },
   {
     id: "date-missing",

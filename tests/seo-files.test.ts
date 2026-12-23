@@ -1,9 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
+import { LocalStore } from "@/lib/store/local";
 import { auditSeo } from "@/lib/tools/audit-seo";
+import { type ExecuteOptions, executeTool } from "@/lib/tools/execute";
 import { inputJsonSchema, outputJsonSchema } from "@/lib/tools/json-schema";
 import {
   MAKE_SEO_FILES_DESCRIPTION,
@@ -14,6 +16,7 @@ import {
   MakeSeoFilesShape,
   makeSeoFiles,
 } from "@/lib/tools/seo-files";
+import { currentPeriod } from "@/lib/usage";
 
 type Input = MakeSeoFilesInput;
 type Output = MakeSeoFilesOutput;
@@ -320,8 +323,10 @@ describe("make_seo_files contract", () => {
   it("converts both schemas to JSON Schema for the catalogue", () => {
     const input = inputJsonSchema(MakeSeoFilesInput) as Json;
     expect(input.type).toBe("object");
-    expect(input.required).toEqual(["site", "pages"]);
-    expect(Object.keys(input.properties as Json)).toEqual(["site", "business", "pages", "ai_crawlers", "disallow", "stack", "part"]);
+    // site and pages are required by the parser unless a token stands in for them.
+    expect(input.required ?? []).toEqual([]);
+    expect(issues({})).toEqual(["site: Give the site, or a token from part 1", "pages: Give the pages, or a token from part 1"]);
+    expect(Object.keys(input.properties as Json)).toEqual(["site", "business", "pages", "ai_crawlers", "disallow", "stack", "part", "token"]);
     const output = outputJsonSchema(MakeSeoFilesOutput) as Json;
     expect(Object.keys(output.properties as Json)).toEqual(["files", "head", "warnings", "verify", "submit", "part", "next"]);
   });
@@ -983,13 +988,14 @@ describe("the size of a reply", () => {
       out.files.forEach(() => files.shift());
       if (index === all.length - 1) {
         expect(out.part.left).toBe("nothing");
-        expect(out.next).not.toContain("Call again with the same input");
+        expect(out.next).not.toContain("Call again");
         return;
       }
       for (const name of files) expect(out.part.left).toContain(name);
       expect(out.part.left).toContain(seen === 49 ? "page 50 of 50" : `pages ${seen + 1} to 50 of 50`);
       expect(out.next).toContain(out.part.left);
-      expect(out.next).toContain(`Call again with the same input and part ${index + 2}`);
+      expect(out.next).toContain(index === 0 ? "Call again with only the token in part.token and part 2" : `Call again with only the token from part 1 and part ${index + 2}`);
+      if (index === 0) expect(out.next).toContain(`This is part 1 of ${all.length}. ${all.length === 2 ? "Part 2 is" : `Parts 2 to ${all.length} are`} free`);
     });
     const small = makeSeoFiles({ site: SITE, pages: [HOME] });
     expect(small.part).toEqual({ number: 1, of: 1, left: "nothing" });
@@ -1022,10 +1028,162 @@ describe("the size of a reply", () => {
   it("refuses a part that does not exist, and says how many there are", () => {
     const input: Input = { site: SITE, pages: many(50, post) };
     const count = parts(input).length;
-    expect(() => makeSeoFiles({ ...input, part: count + 1 })).toThrow(`This input has ${count} parts. Pass a part from 1 to ${count}, with the same input as in part 1.`);
+    expect(() => makeSeoFiles({ ...input, part: count + 1 })).toThrow(`This input has ${count} parts. Pass a part from 1 to ${count}.`);
     expect(() => makeSeoFiles({ site: SITE, pages: [HOME], part: 2 })).toThrow("This input has 1 part. Leave part out.");
     for (const part of [0, -1, 1.5, 1000]) expect(issues({ site: SITE, pages: [HOME], part })).toHaveLength(1);
     expect(makeSeoFiles({ ...input, part: 1 })).toEqual(makeSeoFiles(input));
+  });
+});
+
+describe("make_seo_files parts are billed once", () => {
+  const dir = mkdtempSync(join(tmpdir(), "tact-seo-parts-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  const shop = (pages: number): Input => ({
+    site: SITE,
+    business: { type: "store" },
+    pages: [HOME, ...Array.from({ length: pages - 1 }, (_, index) => page(`/planes/no-${index}`, "product", { price: 20 + index, currency: "USD" }))],
+  });
+  let count = 0;
+  async function accounts() {
+    count += 1;
+    const file = join(dir, String(count));
+    const store = new LocalStore(file);
+    const add = async (name: string) => {
+      const { id } = await store.upsertUser({ email: `${name}@example.com` });
+      return {
+        id,
+        call: async (input: unknown, extra: Partial<ExecuteOptions> = {}) => {
+          const result = await executeTool({ tool: "make_seo_files", input, store, userId: id, apiKeyId: null, plan: "free", appUrl: "https://tact.example", ...extra });
+          return { ...result, output: result.output as Output };
+        },
+        billed: () => store.countBillableUsage(id, currentPeriod(new Date())),
+      };
+    };
+    return { store, file, ada: await add("ada"), bob: await add("bob") };
+  }
+
+  it("bills 200 pages once and takes a token in place of the input", async () => {
+    const { ada } = await accounts();
+    const input = shop(200);
+    const first = (await ada.call(input)).output;
+    expect(first.part.of).toBeGreaterThan(15);
+    const { token } = first.part;
+    expect(token).toMatch(/^[0-9a-f]{24}$/);
+    const all = [first];
+    for (let part = 2; part <= first.part.of; part += 1) all.push((await ada.call({ token, part })).output);
+    expect(all.map(({ part }) => ({ ...part, token: undefined }))).toEqual(parts(input).map(({ part }) => ({ ...part, token: undefined })));
+    expect(all.flatMap((out) => out.head)).toEqual(whole(input).head);
+    expect(all.flatMap((out) => out.files)).toEqual(whole(input).files);
+    expect(await ada.billed()).toBe(1);
+    // Part 1 again, by token or by input, and a later part by input are free as well.
+    expect((await ada.call({ token })).output).toEqual(first);
+    expect((await ada.call(input)).output).toEqual(first);
+    expect((await ada.call({ ...input, part: 3 })).output.head).toEqual(all[2].head);
+    expect((await ada.call({ ...input, part: 3 }, { useCache: false })).output.head).toEqual(all[2].head);
+    expect(await ada.billed()).toBe(1);
+  }, 60_000);
+
+  it("gives the later parts to an account whose month is used up by part 1", async () => {
+    const { ada, store } = await accounts();
+    for (let used = 0; used < 49; used += 1) {
+      await store.recordUsage({ user_id: ada.id, api_key_id: null, tool: "pick_fonts", tokens_in: 0, tokens_out: 0, latency_ms: 0, cached: false, billable: true, period_month: currentPeriod(new Date()), created_at: new Date().toISOString() });
+    }
+    const { token } = (await ada.call(shop(50))).output.part;
+    expect((await ada.call({ token, part: 2 })).output.part.number).toBe(2);
+    await expect(ada.call(shop(51))).rejects.toMatchObject({ status: 429 });
+  });
+
+  it("bills part 2 when part 1 was not billed to that account", async () => {
+    const { ada, bob } = await accounts();
+    const input = shop(50);
+    const cold = await ada.call({ ...input, part: 2 });
+    expect(cold.output.part.token).toBeUndefined();
+    expect(await ada.billed()).toBe(1);
+    // The same part again is a repeat, another part is not.
+    await ada.call({ ...input, part: 2 });
+    expect(await ada.billed()).toBe(1);
+    await ada.call({ ...input, part: 3 });
+    expect(await ada.billed()).toBe(2);
+    await ada.call(input);
+    expect(await ada.billed()).toBe(3);
+    // Another account's paid parts do not make them free here.
+    await bob.call({ ...input, part: 2 });
+    expect(await bob.billed()).toBe(1);
+    const own = (await bob.call(input)).output;
+    expect(await bob.billed()).toBe(2);
+    await bob.call({ token: own.part.token, part: 3 });
+    expect(await bob.billed()).toBe(2);
+  });
+
+  it("bills a changed input as a new one", async () => {
+    const { ada } = await accounts();
+    const before = (await ada.call(shop(50))).output.part.token;
+    const after = (await ada.call(shop(51))).output.part.token;
+    expect(after).not.toBe(before);
+    expect(await ada.billed()).toBe(2);
+  });
+
+  it("does not open a token for another account, and says when one has expired", async () => {
+    const { ada, bob, store, file } = await accounts();
+    const { part } = (await ada.call(shop(50))).output;
+    const expired = { status: 400, code: "seo_files_token_expired", message: expect.stringMatching(/not found for this account.*24 hours.*whole input.*Nothing was billed/) };
+    await expect(bob.call({ token: part.token, part: 2 })).rejects.toMatchObject(expired);
+    await expect(bob.call({ token: part.token })).rejects.toMatchObject(expired);
+    // Two accounts with one input hold two tokens.
+    expect((await bob.call(shop(50))).output.part.token).not.toBe(part.token);
+    await expect(ada.call({ token: part.token, part: part.of + 1 })).rejects.toThrow(`This input has ${part.of} parts. Pass a part from 1 to ${part.of}.`);
+    await store.purgeExpiredCache(new Date(Date.now() + 25 * 60 * 60 * 1000));
+    await expect(ada.call({ token: part.token, part: 2 })).rejects.toMatchObject(expired);
+    expect(await ada.billed()).toBe(1);
+    expect(await bob.billed()).toBe(1);
+    expect(readFileSync(join(file, "store.json"), "utf8")).not.toContain(part.token);
+  });
+
+  it("keeps the output and not the raw input, as the privacy page says", async () => {
+    const { ada, store } = await accounts();
+    const saved: unknown[] = [];
+    const set = store.cacheSet.bind(store);
+    store.cacheSet = async (entry) => {
+      saved.push(entry.output);
+      await set(entry);
+    };
+    await ada.call({ ...shop(50), business: { type: "store", phone: "+1 512 555 0100" } });
+    expect(saved.length).toBeGreaterThan(3);
+    for (const entry of saved) expect(Object.keys(entry as Json)).not.toEqual(expect.arrayContaining(["site"]));
+  });
+
+  it("does not bill part 1 when the later parts could not be saved", async () => {
+    const { ada, store } = await accounts();
+    const set = store.cacheSet.bind(store);
+    let calls = 0;
+    store.cacheSet = async (entry) => {
+      calls += 1;
+      if (calls === 3) throw new Error("cache down");
+      await set(entry);
+    };
+    await expect(ada.call(shop(50))).rejects.toThrow("cache down");
+    expect(await ada.billed()).toBe(0);
+    const { token } = (await ada.call(shop(50))).output.part;
+    expect((await ada.call({ token, part: 2 })).output.part.number).toBe(2);
+    expect(await ada.billed()).toBe(1);
+  });
+
+  it("gives no token for a site that fits in one reply, and repeats of it stay free", async () => {
+    const { ada, bob } = await accounts();
+    const input = { site: SITE, pages: [HOME] };
+    expect((await ada.call(input)).output.part).toEqual({ number: 1, of: 1, left: "nothing" });
+    expect((await bob.call(input)).cached).toBe(true);
+    expect([await ada.billed(), await bob.billed()]).toEqual([1, 0]);
+  });
+
+  it("refuses a token next to facts, so a changed fact is never dropped without a word", () => {
+    const token = "a".repeat(24);
+    expect(issues({ token, part: 2 })).toEqual([]);
+    expect(issues({ token, part: 2, ai_crawlers: "allow_all" })).toEqual([]);
+    for (const extra of [{ site: SITE }, { pages: [HOME] }, { business: { type: "store" } }, { disallow: ["/x"] }, { stack: "nextjs" }, { ai_crawlers: "block_all" }]) {
+      expect(issues({ token, part: 2, ...extra })).toEqual(["token: Send the token with part and nothing else. To change a fact, send the whole input without a token"]);
+    }
+    expect(issues({ token: "x", part: 2 })).toHaveLength(1);
   });
 });
 

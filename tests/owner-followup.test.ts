@@ -7,7 +7,8 @@ import { openOwnerActions } from "../src/lib/agent/owner-actions";
 import { waitingOnUserTool as waitingOnUser } from "../src/lib/agent/owner-sync";
 import { noteStart, sessionCheck } from "../src/lib/agent/session";
 import { finishRun, startRun } from "../src/lib/agent/run";
-import { advanceMission, trackMission } from "../src/lib/agent/slash";
+import { advanceMission, rebindMission, trackMission } from "../src/lib/agent/slash";
+import { intake } from "../src/lib/agent/intake";
 import { LocalStore } from "../src/lib/store/local";
 
 /** "When there's an email that needs to be approved, they're gonna keep telling me till I tell them to shut up." */
@@ -230,6 +231,69 @@ describe("an answer beside other words is for the agent to judge", () => {
   });
 });
 
+describe("only plain answers are acted on", () => {
+  /** One item waiting, put there by the agent. */
+  async function one(items: string[], message: string) {
+    const dir = await mkdtemp(path.join(tmpdir(), "tact-followup-"));
+    dirs.push(dir);
+    const store = new LocalStore(dir);
+    await waitingOnUser(store, "u", { action: "add", items: items.map((what) => ({ what })), project: "shop" }, { now: at(0).now });
+    return (await startRun(store, "u", "pro", { request: message, project: "shop" }, at(2))) as unknown as Started;
+  }
+  const EMAIL = "Approve the launch email";
+  it.each([
+    "can you approve it", "please approve it", "approve it", "is email approved", "is launch email approved", "has email been approved", "were emails approved",
+    "claude approved the email", "tact approved it", "tact did it", "done for today", "ok done for today", "done by friday", "done for now", "done later", "done soon", "approved by friday",
+    "I approve it tomorrow", "I approve it monday", "stop asking me for approval", "don't ask me for approval", "stop asking for approval", "stop asking me to approve things",
+    "I got it approved", "i aproved the email", "approved in resend", "mark the email as done", "cancel the launch email", "skip the email, fix the login page", "I'm not doing that", "looks approved to me",
+  ])("%j is for the agent to judge", async (message) => {
+    const reply = await one([EMAIL], message);
+    expect((reply.answered ?? []).filter((entry) => entry.as !== "later")).toEqual([]);
+    if (!reply.answered) expect(reply.maybe_answered?.items.map((item) => item.what)).toEqual([EMAIL]);
+  });
+  it.each([
+    ["I approved the launch email", "done"], ["ok I just approved it", "done"], ["I've approved the email this morning", "done"], ["the email is approved", "done"], ["it's done", "done"], ["done, thanks", "done"], ["did it", "done"],
+    ["later", "later"], ["not now", "later"], ["tomorrow", "later"], ["remind me about the email in 2 hours", "later"],
+    ["stop reminding me", "stopped"], ["shut up", "stopped"], ["shut up about the email", "stopped"], ["don't remind me about the email", "stopped"], ["no more reminders", "stopped"],
+  ] as const)("%j is %s", async (message, as) => expect((await one([EMAIL], message)).answered?.map((entry) => entry.as)).toEqual([as]));
+  it.each([
+    ["Confirm the shipping prices", "please confirm"], ["Confirm the shipping prices", "can you confirm"], ["Send the logo file", "is logo sent"], ["Pay the hosting invoice", "is invoice paid"], ["Pay the hosting invoice", "paid by friday"],
+    ["Get the Stripe API key", "ok got it"], ["Get the Stripe API key", "got it thanks"], ["Get the Stripe API key", "got you"],
+  ])("with %j waiting, %j closes nothing", async (item, message) => expect((await one([item], message)).answered).toBeUndefined());
+  it("a bare answer with several waiting names them all", async () => {
+    for (const message of ["done", "later", "all done", "not now", "done\nfix the login page"]) {
+      const reply = await one([EMAIL, "Pay the hosting invoice"], message);
+      expect(reply.answered, message).toBeUndefined();
+      expect(reply.maybe_answered?.items, message).toHaveLength(2);
+    }
+  });
+  it("ordinary work is not mentioned as a possible answer", async () => {
+    for (const message of ["Fix the broken search box", "Build a pricing page with three plans", "What is our refund policy", "The checkout button is broken on mobile", "Write a post about our new roast", "Rename the orders table and update the tests"]) {
+      expect((await one([EMAIL, "Pay the hosting invoice", "Add the DNS record for mail"], message)).maybe_answered, message).toBeUndefined();
+    }
+  });
+  it("an answer about another project than the work is still passed on", async () => {
+    const { store } = await waiting();
+    await startRun(store, "u", "pro", { request: "Set up the blog footer", project: "blog" }, at(1));
+    const reply = (await startRun(store, "u", "pro", { request: "I approved the launch email, now fix the blog footer on phones" }, at(2))) as unknown as Started;
+    expect(reply.maybe_answered?.items).toHaveLength(1);
+  });
+  it("an ask that was finished no longer takes the answer meant for another", async () => {
+    const { store, start } = await waiting();
+    await waitingOnUser(store, "u", { action: "add", items: [{ what: "Pay the hosting invoice" }], project: "shop" }, { now: at(1).now });
+    await settleAsks(store, "u", { updates: [{ id: (await email(store)).id, state: "done", proof: "Provider shows 1 sent" }] }, at(2).now);
+    expect((await start("done", 3)).answered?.map((entry) => entry.what)).toEqual(["Pay the hosting invoice"]);
+  });
+});
+
+describe("approved as a go-ahead", () => {
+  it("only when it ends the thought", async () => {
+    const modes = (request: string) => intake(request, { memories: [], runs: [], now: at(0).now } as never).modes;
+    for (const text of ["great, approved", "looks good, approved", "Perfect, approved. Send them", "they are approved", "I approved all the drafts, send them", "I approve", "approved", "approved, go ahead"]) expect(modes(text), text).toContain("loop");
+    for (const text of ["Approved badge is broken on mobile, fix it", "Approved orders should show a green badge", "All approved orders should show a green badge", "Approved users can't log in", "Email the customer after I approve the order", "It's approved by legal, so add the terms to the footer", "I approved the launch email. Build a landing page"]) expect(modes(text), text).not.toContain("loop");
+  });
+});
+
 describe("what was marked waiting between replies", () => {
   it("is heard the first time it is answered", async () => {
     for (const [message, as] of [["I approved the launch email", "done"], ["stop reminding me about the launch email", "stopped"], ["done", "done"], ["later", "later"]] as const) {
@@ -252,6 +316,9 @@ describe("what was marked waiting between replies", () => {
     await trackMission(store, "u", { project: "shop", goal: "Add csv export", kind: "feature", token: "one", run: "r1" }, at(0).now);
     await advanceMission(store, "u", "one", "one", false, at(1).now, "Approve the new database table");
     expect((await start("Fix the broken search box", 2)).remind?.say).toMatch(/approve the new database table/);
+    // Picking it back up does not give the approval.
+    await rebindMission(store, "u", "one", "r2", at(2.5).now);
+    expect((await start("Fix the broken search box", 2.6)).remind?.say).toMatch(/approve the new database table/);
     await advanceMission(store, "u", "one", "two", false, at(3).now);
     expect((await start("Fix the broken search box", 4)).remind).toBeUndefined();
   });

@@ -19,7 +19,7 @@ export {
 } from "./schemas-seo-files";
 
 type Facts = z.output<typeof MakeSeoFilesInput>;
-type PageFacts = Facts["pages"][number];
+type PageFacts = NonNullable<Facts["pages"]>[number];
 type PageType = PageFacts["type"];
 type Mode = Facts["ai_crawlers"];
 type Stack = NonNullable<Facts["stack"]>;
@@ -924,7 +924,7 @@ function nextSteps(stack: Stack | undefined, part: MakeSeoFilesOutput["part"], h
   const more = part.number < part.of;
   return [
     hasWarnings && "First act on each warning you have the facts for, and call again if any input changed.",
-    more && `This is part ${part.number} of ${part.of}. Still to come: ${part.left}. Call again with the same input and part ${part.number + 1} to get the next ones, and go on until part ${part.of}. If you change the input, start again at part 1.`,
+    more && `This is part ${part.number} of ${part.of}. ${part.of === 2 ? "Part 2 is" : `Parts 2 to ${part.of} are`} free. Still to come: ${part.left}. Call again with only the token in part.token and part ${part.number + 1}, not the whole input, and go on until part ${part.of}. If you change the input, start again at part 1.`,
     "Save each file where its where text says.",
     (stack && HEAD_HOW[stack]) ?? "Paste html inside the head of each page and the json_ld blocks right after it.",
     part.of > 1 ? "After the last part, deploy, then run the verify commands from every part and compare the output with expect." : "Deploy, then run every verify command and compare the output with expect.",
@@ -940,7 +940,7 @@ function nextSteps(stack: Stack | undefined, part: MakeSeoFilesOutput["part"], h
 /** What a later part says: the reader has part 1, so only what changed. */
 function nextInLaterPart(part: MakeSeoFilesOutput["part"]): string {
   return part.number < part.of
-    ? `Use these the way part 1 says. This is part ${part.number} of ${part.of}. Still to come: ${part.left}. Call again with the same input and part ${part.number + 1}.`
+    ? `Use these the way part 1 says. This is part ${part.number} of ${part.of}. Still to come: ${part.left}. Call again with only the token from part 1 and part ${part.number + 1}.`
     : "This is the last part. Use these the way part 1 says, then deploy, run the verify commands from every part and compare the output with expect. The warnings and the submit steps are in part 1.";
 }
 
@@ -1006,8 +1006,25 @@ function leftAfter(slices: Slice[], index: number, heads: Head[]): string {
 
 /* --------------------------------- run --------------------------------- */
 
-export function makeSeoFiles(raw: MakeSeoFilesInput): MakeSeoFilesOutput {
-  const facts = MakeSeoFilesInput.parse(raw);
+export const SEO_TOKEN_EXPIRED =
+  "This token was not found for this account. A token works for 24 hours after part 1. Call again with the whole input, without token and part, to get part 1 and a new token. Nothing was billed for this call.";
+
+export function noSuchPart(count: number): ApiError {
+  return new ApiError(400, "seo_files_no_such_part", count === 1 ? "This input has 1 part. Leave part out." : `This input has ${count} parts. Pass a part from 1 to ${count}.`);
+}
+
+export function makeSeoFiles(raw: z.input<typeof MakeSeoFilesInput>): MakeSeoFilesOutput {
+  const all = makeAllSeoParts(raw);
+  const out = all[(raw.part ?? 1) - 1];
+  if (!out) throw noSuchPart(all.length);
+  return out;
+}
+
+/** Every part of the reply to one input, in order. */
+export function makeAllSeoParts(raw: z.input<typeof MakeSeoFilesInput>): MakeSeoFilesOutput[] {
+  const parsed = MakeSeoFilesInput.parse(raw);
+  if (!parsed.site || !parsed.pages) throw new ApiError(400, "seo_files_token_expired", SEO_TOKEN_EXPIRED);
+  const facts = { ...parsed, site: parsed.site, pages: parsed.pages };
   const origin = new URL(facts.site.url).origin;
   const site: Site = {
     name: oneLine(facts.site.name),
@@ -1092,12 +1109,5 @@ export function makeSeoFiles(raw: MakeSeoFilesInput): MakeSeoFilesOutput {
   const empty: Slice = { files: [], heads: [], from: 0 };
   const fixed = bytes(verifyHeads(heads.slice(0, 1), []));
   const slices = split(files, heads, bytes(reply([empty, { files, heads, from: 0 }], 0)) + fixed, bytes(reply([empty, empty, { files, heads, from: 0 }], 1)) + fixed);
-  if (facts.part > slices.length) {
-    throw new ApiError(
-      400,
-      "seo_files_no_such_part",
-      slices.length === 1 ? "This input has 1 part. Leave part out." : `This input has ${slices.length} parts. Pass a part from 1 to ${slices.length}, with the same input as in part 1.`,
-    );
-  }
-  return reply(slices, facts.part - 1);
+  return slices.map((_, index) => reply(slices, index));
 }

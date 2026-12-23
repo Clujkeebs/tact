@@ -1424,7 +1424,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       return commandBrief({ command: "/mission", state: "stopped", ...where, say: `Stopped the mission "${clip(view.goal, 120)}" at ${view.progress} steps. Nothing was undone.${older || ` ${MISSION_HELP}`}` }, saved.project, input.client, now, options);
     }
     if (command.action === "status") {
-      return commandBrief({ command: "/mission", state: "status", ...where, say: `Mission "${clip(view.goal, 120)}": ${view.progress} steps done, now on step ${view.step?.number} (${view.step?.id}). Type /mission to carry on, or /mission stop to drop it.` }, saved.project, input.client, now, options);
+      return commandBrief({ command: "/mission", state: "status", ...where, say: `Mission "${clip(view.goal, 120)}": ${view.progress} steps done, now on step ${view.step?.number} (${view.step?.id}). ${saved.needs_user && !saved.needs_user.unsaid ? `It waits on you: ${clip(saved.needs_user.what, 160)}${/[.!?]$/.test(saved.needs_user.what) ? "" : "."} ` : ""}Type /mission to carry on, or /mission stop to drop it.` }, saved.project, input.client, now, options);
     }
     // The token keeps each job shortened; the saved mission has them in full.
     resumed = { token: saved.token, view, jobs: saved.jobs?.length === view.jobs?.length ? saved.jobs : view.jobs, ...(saved.run ? { run: saved.run } : {}) };
@@ -1689,7 +1689,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   // What waits on the user is said again in every reply, a quick question's too, until they do it or say stop.
   const remind = options.iteration || options.snapshot ? undefined : (await safely(() => withAccountLock(userId, () => followUp(store, userId, scope, now, { run: id })), undefined))?.remind;
   const quiet = await safely(() => quietAsks(store, userId, now), () => false);
-  const maybe = maybeView(heard.maybe, scope);
+  const maybe = maybeView(heard.maybe);
   let asks = recorded ? startView({ ...recorded, earlier: recorded.earlier.filter((ask) => !quiet(ask)) }, now) : null;
   // A check-in with no project named looks across every project.
   if (tracksAsks && checkIn && scope === "global") {

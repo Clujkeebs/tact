@@ -325,14 +325,15 @@ const Page = z.object({
 });
 
 export const MakeSeoFilesShape = {
-  site: Site.describe("The site the files are for."),
+  site: Site.optional().describe("The site the files are for. Required, unless you pass a token."),
   business: Business.optional().describe("What stands behind the site. It decides the JSON-LD type on the home page. Leave out for a plain organization."),
   pages: z
     .array(Page)
     .min(1)
     .max(MAX_PAGES)
+    .optional()
     .describe(
-      "The pages to cover, 1 to 200, in the order they should be listed. sitemap.xml and llms.txt cover all of them, and every page gets head tags and JSON-LD. A larger site comes back in parts: see part.",
+      "Required, unless you pass a token. The pages to cover, 1 to 200, in the order they should be listed. sitemap.xml and llms.txt cover all of them, and every page gets head tags and JSON-LD. A larger site comes back in parts: see part.",
     ),
   ai_crawlers: z
     .enum(AI_CRAWLER_MODES)
@@ -363,17 +364,31 @@ export const MakeSeoFilesShape = {
     .min(1)
     .max(MAX_PARTS)
     .default(1)
-    .describe("Which part of the reply to return. Leave it out on the first call. When part.of in the reply is above 1, call again with the same input and part 2, then 3, up to part.of."),
+    .describe("Which part of the reply to return. Leave it out on the first call. When part.of in the reply is above 1, call again with only token and part 2, then 3, up to part.of."),
+  token: z
+    .string()
+    .regex(/^[0-9a-f]{24}$/, "Pass part.token exactly as part 1 gave it")
+    .optional()
+    .describe("part.token from part 1. Send it with part and nothing else to get a later part, free and without the whole input again. It works for your account only, for 24 hours."),
 };
 
 export const MakeSeoFilesInput = z.object(MakeSeoFilesShape).superRefine((input, ctx) => {
+  if (input.token !== undefined) {
+    // ai_crawlers has a default that some clients fill in, so only a changed value counts as a fact.
+    const facts = [input.site, input.pages, input.business, input.disallow, input.stack].some((value) => value !== undefined) || input.ai_crawlers !== "allow_all";
+    if (facts) ctx.addIssue({ code: "custom", path: ["token"], message: "Send the token with part and nothing else. To change a fact, send the whole input without a token" });
+    return;
+  }
+  for (const name of ["site", "pages"] as const) {
+    if (input[name] === undefined) ctx.addIssue({ code: "custom", path: [name], message: `Give the ${name}, or a token from part 1` });
+  }
   const business = input.business;
   if (business && (business.latitude === undefined) !== (business.longitude === undefined)) {
     ctx.addIssue({ code: "custom", path: ["business", "longitude"], message: "Give latitude and longitude together, or neither" });
   }
   // Field checks that fail do not stop this one from running, so it only reads paths that already passed theirs.
   const seen = new Map<string, string>();
-  input.pages.slice(0, MAX_PAGES).forEach((page, index) => {
+  input.pages?.slice(0, MAX_PAGES).forEach((page, index) => {
     if (!isSitePath(page.path)) return;
     const route = normalPath(page.path);
     const first = seen.get(route);
@@ -381,7 +396,9 @@ export const MakeSeoFilesInput = z.object(MakeSeoFilesShape).superRefine((input,
     else ctx.addIssue({ code: "custom", path: ["pages", index, "path"], message: `Two pages point at the same URL (${first}). List each page once` });
   });
 });
-export type MakeSeoFilesInput = z.input<typeof MakeSeoFilesInput>;
+type RawInput = z.input<typeof MakeSeoFilesInput>;
+/** A whole input. The call that sends a token instead is answered from the cache, in execute.ts. */
+export type MakeSeoFilesInput = RawInput & Required<Pick<RawInput, "site" | "pages">>;
 
 export const MakeSeoFilesOutput = z.object({
   files: z
@@ -412,8 +429,9 @@ export const MakeSeoFilesOutput = z.object({
       number: z.number().int().describe("The part this reply is."),
       of: z.number().int().describe("How many parts there are."),
       left: z.string().describe('What the parts after this one hold, or "nothing".'),
+      token: z.string().optional().describe("Send this with the next part number, and nothing else, to get the next part. It works for 24 hours."),
     })
-    .describe("A reply is kept small, so a larger site comes in parts. Call again with the same input and the next part number."),
+    .describe("A reply is kept small, so a larger site comes in parts. One call is billed for all of them."),
   next: z.string(),
 });
 export type MakeSeoFilesOutput = z.infer<typeof MakeSeoFilesOutput>;
@@ -421,7 +439,7 @@ export type MakeSeoFilesOutput = z.infer<typeof MakeSeoFilesOutput>;
 export const MAKE_SEO_FILES_TITLE = "Write robots.txt, sitemap, llms.txt and page head tags";
 
 export const MAKE_SEO_FILES_DESCRIPTION =
-  "Use when a site is about to launch, gained pages, or is hard to find in search or AI answers, and you know its facts: name, https origin and what each page is. Returns robots.txt, sitemap.xml and llms.txt ready to save (plus an llms-full.txt outline when there are docs or articles), head tags and JSON-LD script blocks for every page, warnings on weak titles, descriptions and missing facts, curl checks for each file and tag, and where to submit the sitemap. A larger site comes in parts: part says what is left. Then act on the warnings, call again for each part left, save each file where its where text says, put each page's html and json_ld into that page, deploy, run every verify command, and pass the submit steps marked user to the site owner. It writes files and tags from the facts you give. It never invents ratings, dates or prices and it does not promise rankings or traffic.";
+  "Use when a site is about to launch, gained pages, or is hard to find in search or AI answers, and you know its facts: name, https origin and what each page is. Returns robots.txt, sitemap.xml and llms.txt ready to save (plus an llms-full.txt outline when there are docs or articles), head tags and JSON-LD script blocks for every page, warnings on weak titles, descriptions and missing facts, curl checks for each file and tag, and where to submit the sitemap. A larger site comes in parts, billed as one call. Then act on the warnings, get each part left with part.token, save each file where its where text says, put each page's html and json_ld into that page, deploy, run every verify command, and pass the submit steps marked user to the site owner. It writes files and tags from the facts you give. It never invents ratings, dates or prices and it does not promise rankings or traffic.";
 
 export const MAKE_SEO_FILES_EXAMPLE: MakeSeoFilesInput = {
   site: {

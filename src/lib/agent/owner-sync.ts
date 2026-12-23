@@ -14,7 +14,7 @@ import {
   type WaitingAsk,
   type WaitingOnUserResult,
 } from "./owner-actions";
-import { activeMissions } from "./slash";
+import { activeMissions, type ActiveMission } from "./slash";
 
 /**
  * Joins the two lists that know about waiting: the asks ledger (what the user asked for, some of it stuck on them)
@@ -50,14 +50,17 @@ export interface MaybeAnswered {
   next: string;
 }
 
-export function maybeView(items: OwnerAction[], project: string): MaybeAnswered | undefined {
-  const near = items.filter(shownIn(project)).slice(0, 5);
+export function maybeView(items: OwnerAction[]): MaybeAnswered | undefined {
+  const near = items.slice(0, 5);
   if (near.length === 0) return undefined;
   return {
     items: near.map((item) => ({ id: item.id, what: item.what })),
     next: "The user may have answered this. Read their message. If it says one is done, dropped or put off, call waiting_on_user with that id, the action (done, stop or snooze) and their words in said, and leave its reminder out of your reply. If it does not, change nothing.",
   };
 }
+
+/** What a stopped mission waits for, as an id. The run changes when it is resumed, so it is not part of it. */
+export const missionNeed = (mission: Pick<ActiveMission, "project" | "started_at">) => `mission:${mission.project}:${mission.started_at}`;
 
 /** Everything in a project that waits on the user: asks on the ledger, and a mission that stopped for them. */
 async function waitingIn(store: Store, userId: string, project?: string): Promise<Map<string, WaitingAsk[]>> {
@@ -67,8 +70,8 @@ async function waitingIn(store: Store, userId: string, project?: string): Promis
     if (ask.state === "waiting") add(ask.project, { id: ask.id, what: ask.note ?? ask.text, why: ask.text, changed_at: ask.changed_at ?? ask.last_said_at });
   }
   for (const mission of await activeMissions(store, userId)) {
-    if (mission.needs_user && (project === undefined || mission.project === project)) {
-      add(mission.project, { id: `mission:${mission.run ?? mission.started_at}`, what: mission.needs_user.what, changed_at: mission.needs_user.at });
+    if (mission.needs_user && !mission.needs_user.unsaid && (project === undefined || mission.project === project)) {
+      add(mission.project, { id: missionNeed(mission), what: mission.needs_user.what, changed_at: mission.needs_user.at });
     }
   }
   return found;
@@ -96,13 +99,18 @@ async function settle(store: Store, userId: string, items: OwnerAction[], as: "d
 export async function hearOwner(store: Store, userId: string, project: string, request: string, now: Date): Promise<Heard> {
   const within = shownIn(project);
   // An ask may have been marked waiting since the last reply, by open_asks or a mission step.
-  for (const [scope, waiting] of await waitingIn(store, userId, project === "global" ? undefined : project)) await syncOwnerActions(store, userId, scope, waiting, { now });
+  const waiting = await waitingIn(store, userId, project === "global" ? undefined : project);
+  // And one that was finished since must not take the answer meant for another.
+  const linked = (await allOwnerActions(store, userId, now)).filter((item) => within(item) && item.asks).map((item) => item.project);
+  for (const scope of new Set([...waiting.keys(), ...linked])) {
+    if (scope !== "global" || waiting.has(scope)) await syncOwnerActions(store, userId, scope, waiting.get(scope) ?? [], { now });
+  }
   const items = (await allOwnerActions(store, userId, now)).filter(within);
   const open = (await openOwnerActions(store, userId, project, now)).filter(within);
   const snoozed = items.filter((item) => item.state === "snoozed");
   // What was put off is still answered: "I approved it" before the reminder is back.
   const reply = ownerReply(request, open) ?? ownerReply(request, snoozed);
-  if (!reply || reply.mixed) return { answered: [], onlyAnswer: false, maybe: mayAnswer(request, [...open, ...snoozed]) };
+  if (!reply || reply.guess) return { answered: [], onlyAnswer: false, maybe: mayAnswer(request, [...open, ...snoozed]) };
   const changed = await applyOwnerReply(store, userId, reply, now, within);
   const answered: OwnerAnswer[] = [];
   for (const [ids, as] of [[changed.done, "done"], [changed.stopped, "stopped"], [changed.snoozed, "later"]] as const) {
@@ -121,11 +129,11 @@ export async function followUp(store: Store, userId: string, project: string, no
   return { ...(reminder ? { remind: { say: reminder.say, rule: reminder.rule } } : {}), unkept: unkept.length };
 }
 
-/** The asks to leave out of every list for now: the user said later, or stop. */
+/** The asks to leave out of every list for now: the user did it, said later, or said stop. */
 export async function quietAsks(store: Store, userId: string, now: Date): Promise<(ask: Pick<Ask, "id" | "state">) => boolean> {
   const items = await allOwnerActions(store, userId, now);
   const loud = new Set(items.filter((item) => item.state === "open").flatMap((item) => item.asks ?? []));
-  const quiet = new Set(items.filter((item) => item.state === "snoozed" || item.state === "stopped").flatMap((item) => item.asks ?? []));
+  const quiet = new Set(items.filter((item) => item.state !== "open").flatMap((item) => item.asks ?? []));
   return (ask) => ask.state === "waiting" && quiet.has(ask.id) && !loud.has(ask.id);
 }
 

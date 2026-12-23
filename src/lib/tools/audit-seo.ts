@@ -1362,11 +1362,24 @@ const SEO_RULES: Rule[] = [
     fix: "Keep exactly one canonical link, inside the head, with a full address and no # part.",
     test: (f) => {
       if (f.canonicals.length === 0) return SKIP;
-      if (f.canonicals.length > 1) return `Found ${f.canonicals.length} canonical links: ${list(f.canonicals.map((link) => quote(link.href, 60)), 2)}.`;
-      const [link] = f.canonicals;
+      const different = distinctCanonicals(f);
+      if (different.length > 1) return `Found ${different.length} different canonical links: ${list(different.map((href) => quote(href, 60)), 2)}.`;
+      const link = f.canonicals.find((entry) => entry.inHead) ?? f.canonicals[0];
       if (!f.canonical) return `The canonical is not a full address: ${quote(link.href)}.`;
       if (link.href.includes("#")) return `The canonical has a # part: ${quote(link.href)}.`;
       return link.inHead ? null : `The canonical ${quote(link.href)} is outside the head.`;
+    },
+    grep: { pattern: "<link[^>]*canonical[^>]*>" },
+  },
+  {
+    id: "canonical-repeated", area: "seo", impact: 1, effort: 1, notFor: [], title: "Canonical link is repeated",
+    fix: "Keep one canonical link, inside the head, and remove the copies.",
+    test: (f) => {
+      const count = f.canonicals.length;
+      // Different addresses are the canonical-invalid finding.
+      if (count === 0 || distinctCanonicals(f).length > 1) return SKIP;
+      if (count === 1) return null;
+      return `The same canonical appears ${count === 2 ? "twice, remove one" : `${count} times, keep one`}: ${quote(f.canonicals[0].href)}.`;
     },
     grep: { pattern: "<link[^>]*canonical[^>]*>" },
   },
@@ -2142,6 +2155,16 @@ const TECHNICAL_RULES: Rule[] = [
     grep: { pattern: "\"@(context|type)\"[^,]*" },
   },
 ];
+
+/** The canonical links that name different addresses, as written: two spellings of one address count once. */
+function distinctCanonicals(f: Facts): string[] {
+  const seen = new Map<string, string>();
+  for (const { href } of f.canonicals) {
+    const address = parseUrl(href)?.href ?? href;
+    if (!seen.has(address)) seen.set(address, href);
+  }
+  return [...seen.values()];
+}
 
 const RULES: readonly Rule[] = [...SEO_RULES, ...AEO_RULES, ...GEO_RULES, ...TECHNICAL_RULES];
 export const AUDIT_SEO_RULE_COUNT = RULES.length;

@@ -108,7 +108,7 @@ export const CAPABILITIES: readonly Capability[] = [
     need: "Which pages a website needs, and everything to set up around them",
     tools: ["plan_site"],
     how: "plan_site returns the pages to build, a setup checklist from the domain to the month after launch with a pass or fail check on each item, and what only the owner can do. Send the owner their part first, then build each page with design_page.",
-    when: /\b(?:(?:build|make|create|plan|start|launch|set ?up|need|want)(?: (?:me|us|my|our|a|an|the|new|whole|full|simple|small|business|company|portfolio)){1,5} (?:web ?site)(?! (?:scraper|checker|monitor|crawler|header|footer|banner))|what pages[^.!?]{0,30}\b(?:web ?site|site)|(?:web ?site|site) (?:launch )?checklist)\b/,
+    when: /\b(?:(?:build|make|create|plan|start|launch|set ?up|need|want)(?: (?:me|us|my|our|a|an|new|whole|full|simple|small|business|company|portfolio)){1,5} web ?site(?! (?:scraper|checker|monitor|crawler|header|footer|banner|log ?in|test|faster|load))|what pages[^.!?]{0,30}\b(?:web ?site|site)|(?:web ?site|site) (?:launch )?checklist)\b/,
     offer: "I can plan the whole site first: the pages, the setup checklist and what only you can do.",
   },
   {
@@ -117,7 +117,7 @@ export const CAPABILITIES: readonly Capability[] = [
     need: "Get found on Google and quoted by ChatGPT, Claude and Perplexity",
     tools: ["audit_seo", "make_seo_files"],
     how: "audit_seo grades one page for search, answer engines and AI citations and lists what to fix first. make_seo_files writes robots.txt, sitemap.xml, llms.txt, head tags and JSON-LD from the site's real facts. Fix in order, then grade again. Neither promises rankings.",
-    when: /\b(?:seo|aeo|generative engine|rank(?:ing|s)?\b[^.!?]{0,30}\b(?:google|search|bing)|google rank(?:ing)?s?|search engines?|llms\.txt|robots\.txt|sitemap|json-?ld|schema markup|meta (?:tags?|description)|(?:cited|quoted|found|show up) (?:by|on|in) (?:google|chatgpt|claude|perplexity|ai))\b/,
+    when: /\b(?:seo|aeo|generative engine|rank(?:ing|s)?\b[^.!?]{0,30}\b(?:google|search|bing)|google rank(?:ing)?s?|search engines?|llms\.txt|robots\.txt|sitemap(?! of\b)|json-?ld|schema markup|meta (?:tags?|description)|(?:cited|quoted|found|show up) (?:by|on|in) (?:google|chatgpt|claude|perplexity|ai))\b/,
     offer: "I can grade the page for search and AI answers and say what to fix first.",
   },
   {
@@ -126,7 +126,7 @@ export const CAPABILITIES: readonly Capability[] = [
     need: "Write a post worth reading, with nothing made up",
     tools: ["plan_post", "grade_post"],
     how: "plan_post returns the brief to write from: format, titles, a direct answer, an outline with the proof each section needs and what only the author can add. Write it, then grade_post on the draft, fix the first five and grade again.",
-    when: /\b(?:blog ?posts?|(?:write|draft|plan|publish|grade|edit|outline)\b(?: (?!and\b|to\b|from\b|in\b|on\b|for\b|about\b)[\w'-]+){0,4} (?:blog|article|tutorial|newsletter|how-to))\b/,
+    when: /\b(?:(?<!\b(?:delete|remove|archive|migrate|import|list|fetch) (?:my |the |all |our |old )*)blog ?posts?|(?:write|draft|plan|publish|grade|edit|outline)\b(?: (?!and\b|to\b|from\b|in\b|on\b|for\b|about\b)[\w'-]+){0,4} (?:blog|article|tutorial|newsletter|how-to)(?! (?:summary|component|page|model|table)))\b/,
     offer: "I can plan the post and grade the draft before it goes out.",
   },
   {
@@ -135,7 +135,7 @@ export const CAPABILITIES: readonly Capability[] = [
     need: "Design and build a web page that does not look generic",
     tools: ["design_page", "pick_fonts", "pick_colors", "get_layout_patterns", "optimize_copy", "choose_images"],
     how: "design_page returns the whole spec from a brief: sections in order, type scale, palette with contrast checked, spacing and classes. The smaller tools return one part each. Tact gives the spec and you write the page.",
-    when: /\b(?:landing page|web ?page|website|web ?site|homepage|home page|hero section|pricing page|redesign|fonts?|typography|colou?rs?|palette|layout|headline)\b/,
+    when: /\b(?:landing page|web ?page|(?:design|redesign|build|make|create|style|restyle)\b(?: (?!to\b|that\b|for\b|script\b)[\w-]+){0,4} web ?site|web ?site (?:design|layout|header|footer)|homepage|home page|hero section|pricing page|redesign|fonts?|typography|colou?rs?|palette|layout|headline)\b/,
     offer: "I can get a full page spec first (layout, type, palette, copy) so the page does not come out generic.",
   },
   {
@@ -144,7 +144,7 @@ export const CAPABILITIES: readonly Capability[] = [
     need: "Is this page good, and did the fix help",
     tools: ["audit_page", "verify_fix"],
     how: "audit_page grades the built page A to F and lists what to change, most important first. Fix the top findings, then verify_fix compares before and after and says improved, unchanged, mixed or regressed.",
-    when: /\b(?:audit|grade|score|review (?:my|the|this) (?:page|site|landing)|convert\w*|conversion|bounce|looks? (?:bad|off|cheap|generic)|not converting)\b/,
+    when: /\b(?:audit|grade|score|review (?:my|the|this) (?:page|site|landing)|(?:page|site|visitors?|traffic|funnel)\b[^.!?]{0,30}\bconvert\w*|convert(?:s|ing)? (?:better|more)|conversions?(?: rate)?|bounce|looks? (?:bad|off|cheap|generic)|not converting)\b/,
     offer: "I can grade the built page and prove the fixes with a before and after.",
   },
   {

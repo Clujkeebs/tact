@@ -991,8 +991,12 @@ function registerMissionTools(tools: ToolHost, context: McpContext) {
       // The saved copy follows the mission, so "/mission" in a later session resumes at this step, not an earlier one.
       try {
         // What the user was asked stays with it too, so the stop check does not push an agent that is waiting for the answer.
-        const asked = result.status === "needs_user" ? args.note ?? result.ask_user : undefined;
-        await withAccountLock(context.userId, () => advanceMission(context.store, context.userId, args.mission, result.mission, result.status === "complete", context.now, asked));
+        // A failed step's note is the agent's own report. What the user has to do about it is to choose the way on.
+        const asked =
+          result.status !== "needs_user" ? undefined
+          : args.outcome === "blocked" ? args.note ?? result.ask_user
+          : `Decide how to go on: the "${position?.step ?? "current"}" step did not pass`;
+        await withAccountLock(context.userId, () => advanceMission(context.store, context.userId, args.mission, result.mission, result.status === "complete", context.now, asked, args.outcome === "blocked" && !args.note));
       } catch (error) {
         console.warn("[tact] saved mission not updated", error);
       }

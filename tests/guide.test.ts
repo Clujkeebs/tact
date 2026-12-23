@@ -54,7 +54,10 @@ describe("site, search and blog tools are offered only for that work", () => {
     "use structured data types in my python code", "build a bash script to check if a website is up",
     "build a python scraper for a website", "Make a script that logs in to the website", "write tests for the article model",
     "read the tutorial and fix the import", "fix the website header",
+    "make the website faster", "create a website login test in playwright", "write an article summary for class", "delete my blog posts older than 2020", "make a sitemap of the park",
   ])("not for %j", (request) => expect(picked(request)).toEqual([]));
+  it.each(["Convert these geo coordinates to an address", "convert this pdf to word", "convert 10 miles to km", "build a python scraper for a website", "Make a script that logs in to the website"])("offers nothing for %j", (request) =>
+    expect(fitsFor(request).offer).toEqual([]));
   it.each([
     ["build me a website for my bakery", "site"], ["I need a new website for my dental clinic", "site"], ["what pages does my website need", "site"],
     ["improve the SEO of my home page", "search"], ["make my shop rank higher on Google", "search"], ["add JSON-LD and a sitemap", "search"], ["how do I get cited by ChatGPT", "search"],

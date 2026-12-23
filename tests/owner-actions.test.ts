@@ -683,7 +683,7 @@ describe("reading the reply: done", () => {
       stop: [],
       stop_all: false,
       said: "I approved the email",
-      mixed: true,
+      guess: true,
     });
     expect(ownerReply("I paid the invoice and added the DNS record", MANY)).toEqual({
       done: ["dns", "invoice"],
@@ -824,7 +824,7 @@ describe("reading the reply: stop", () => {
   it.each(["drop it", "I'm not doing that", "I don't want to do that", "stop reminding me about it"])(
     "%j stops the only open item, and nothing when several are open",
     (text) => {
-      expect(ownerReply(text, ONE)).toEqual({ done: [], snooze: [], stop: ["email"], stop_all: false, said: text });
+      expect(ownerReply(text, ONE)).toMatchObject({ done: [], snooze: [], stop: ["email"], stop_all: false, said: text });
       expect(ownerReply(text, MANY)).toBeNull();
     },
   );

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import type { AuditSeoOutput as Output } from "../src/lib/tools/audit-seo";
-import { FetchStatusError, UnsafeUrlError } from "../src/lib/fetch-safe";
+import { FetchStatusError, safeFetchHtml, UnsafeUrlError } from "../src/lib/fetch-safe";
 import { AUDIT_SEO_MAX_BYTES,
   AI_CRAWLERS,
   AUDIT_SEO_DESCRIPTION,
@@ -249,6 +249,24 @@ describe("audit_seo page rules", () => {
     expect(await run('<link rel="canonical" href="https://a.example/x#top">')).toContain("canonical-invalid");
     expect(await run('<link rel="canonical" href="https://a.example/x">')).not.toContain("canonical-invalid");
     expect(await run('<link rel="canonical" href="http://a.example/x">')).toContain("https-missing");
+  });
+
+  it("reports the same canonical twice as low and two different ones as high", async () => {
+    const link = (href: string) => `<link rel="canonical" href="${href}">`;
+    const run = async (head: string, body = "") =>
+      (await auditSeo({ html: page(`<h1>Garden sheds</h1>${body}`, head) })).findings.filter((item) => item.id.startsWith("canonical-")).map(({ id, severity, evidence }) => [id, severity, evidence]);
+    const twice = (href: string) => [["canonical-repeated", "low", `The same canonical appears twice, remove one: "${href}".`]];
+    const x = "https://a.example/x";
+    expect(await run(link(x) + link(x))).toEqual(twice(x));
+    expect(await run(link(x), link(x))).toEqual(twice(x));
+    expect(await run(link("https://a.example") + link("https://A.example/"))).toEqual(twice("https://a.example"));
+    expect(await run(link(x).repeat(3))).toEqual([["canonical-repeated", "low", `The same canonical appears 3 times, keep one: "${x}".`]]);
+    expect(await run(link(x))).toEqual([]);
+    expect(await run(link(x) + link(x) + link(`${x}/y`))).toEqual([["canonical-invalid", "high", `Found 2 different canonical links: "${x}", "${x}/y".`]]);
+    // A repeat does not hide another fault.
+    expect((await run(link("/x") + link("/x")))[0].slice(0, 2)).toEqual(["canonical-invalid", "high"]);
+    expect((await run(link(`${x}#a`) + link(`${x}#a`)))[0].slice(0, 2)).toEqual(["canonical-invalid", "high"]);
+    expect((await run("", link(x) + link(x)))[0].slice(0, 2)).toEqual(["canonical-invalid", "high"]);
   });
 
   it("checks language alternates", async () => {
@@ -710,6 +728,25 @@ describe("audit_seo on awkward input", () => {
   });
 });
 
+describe("audit_seo on a page over the fetch limit", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("says how to get the page under the html limit", async () => {
+    vi.stubGlobal("fetch", async () => new Response(`<title>Big</title>${"x".repeat(AUDIT_SEO_MAX_BYTES)}`, { headers: { "content-type": "text/html" } }));
+    const error = await auditSeo({ url: "https://1.1.1.1/big" }).catch((reason: Error) => reason);
+    expect((error as Error).message).toBe(
+      `Page is larger than ${AUDIT_SEO_MAX_BYTES / 1_000_000} MB. Pass its HTML instead: take out inline scripts, styles and data, keep the JSON-LD, and send what is left, at most 1,000,000 characters.`,
+    );
+    const html = AuditSeoShape.html.unwrap();
+    expect([html.safeParse("x".repeat(1_000_000)).success, html.safeParse("x".repeat(1_000_001)).success]).toEqual([true, false]);
+  });
+
+  it.each([[600_000, "600 KB"], [1_500_000, "1.5 MB"], [3_000_000, "3 MB"]])("writes a limit of %i bytes as %s", async (maxBytes, text) => {
+    vi.stubGlobal("fetch", async () => new Response("x".repeat(maxBytes + 1), { headers: { "content-type": "text/html" } }));
+    await expect(safeFetchHtml("https://1.1.1.1/big", { maxBytes })).rejects.toThrow(`Page is larger than ${text}. `);
+  });
+});
+
 describe("audit_seo time at the size limits", () => {
   const HTML_MAX = 1_000_000;
   const PAGE_MAX = AUDIT_SEO_MAX_BYTES;
@@ -758,7 +795,8 @@ describe("audit_seo time at the size limits", () => {
   it("counts every canonical and alternate even when there are thousands", async () => {
     const { out } = await time({ html: page("<h1>Garden sheds</h1>", '<link rel="canonical" href="/">'.repeat(3000) + '<link rel="alternate" hreflang="de" href="https://a.example/de">'.repeat(3000)), page_type: "article" });
     const evidence = (id: string) => (out as Output).findings.find((item) => item.id === id)?.evidence;
-    expect(evidence("canonical-invalid")).toBe('Found 3000 canonical links: "/", "/" and 2998 more.');
+    expect(evidence("canonical-invalid")).toBe('The canonical is not a full address: "/".');
+    expect(evidence("canonical-repeated")).toBe('The same canonical appears 3000 times, keep one: "/".');
   });
 
   it.each([

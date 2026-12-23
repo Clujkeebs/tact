@@ -48,7 +48,7 @@ export interface ActiveMission {
   /** The asks of a mission with one step per job, in full: the token keeps a shortened copy. */
   jobs?: string[];
   /** The step was reported blocked and only the user can move it: what they were asked, and when. */
-  needs_user?: { what: string; at: string };
+  needs_user?: { what: string; at: string; /** The agent never said what it needs, so there is nothing to repeat to the user. */ unsaid?: true };
   started_at: string;
   updated_at: string;
 }
@@ -94,7 +94,7 @@ export async function trackMission(store: Store, userId: string, mission: Omit<A
  * `needsUser` is what the user was asked when the step came back blocked: it stays with the mission until the
  * next call. True when a saved mission was changed.
  */
-export async function advanceMission(store: Store, userId: string, from: string, to: string, complete: boolean, now = new Date(), needsUser?: string): Promise<boolean> {
+export async function advanceMission(store: Store, userId: string, from: string, to: string, complete: boolean, now = new Date(), needsUser?: string, unsaid = false): Promise<boolean> {
   const list = await activeMissions(store, userId);
   const index = list.findIndex((entry) => entry.token === from);
   if (index === -1) return false;
@@ -102,7 +102,7 @@ export async function advanceMission(store: Store, userId: string, from: string,
   if (from === to && !complete && !needsUser && !waited) return false;
   const stamp = now.toISOString();
   if (complete) list.splice(index, 1);
-  else list[index] = { ...entry, token: to, updated_at: stamp, ...(needsUser ? { needs_user: { what: needsUser.replace(/\s+/g, " ").trim().slice(0, 240), at: stamp } } : {}) };
+  else list[index] = { ...entry, token: to, updated_at: stamp, ...(needsUser ? { needs_user: { what: needsUser.replace(/\s+/g, " ").trim().slice(0, 240), at: stamp, ...(unsaid ? { unsaid: true as const } : {}) } } : {}) };
   await write(store, userId, list, now);
   return true;
 }
@@ -112,9 +112,8 @@ export async function rebindMission(store: Store, userId: string, token: string,
   const list = await activeMissions(store, userId);
   const index = list.findIndex((entry) => entry.token === token);
   if (index === -1 || list[index].run === run) return false;
-  const { needs_user: _answered, ...entry } = list[index];
-  void _answered;
-  list[index] = { ...entry, run, updated_at: now.toISOString() };
+  // What it waits on the user for stays: typing /mission does not give the approval.
+  list[index] = { ...list[index], run, updated_at: now.toISOString() };
   await write(store, userId, list, now);
   return true;
 }

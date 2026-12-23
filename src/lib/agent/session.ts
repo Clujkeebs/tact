@@ -37,7 +37,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { Store } from "../store/types";
 import { asksOfRun, readAsks, type Ask } from "./asks";
-import { quietAsks } from "./owner-sync";
+import { missionNeed, quietAsks } from "./owner-sync";
 import { withAccountLock } from "./lock";
 import { missionView } from "./mission";
 import { listRuns, runTokenOf, type RunEntry } from "./run";
@@ -204,7 +204,7 @@ interface Owed {
   open: Ask[];
   /** Everything in the project that waits on the user, this run's first. */
   waiting: Ask[];
-  mission?: { token: string; goal: string; step: { number: number; of: number; id: string; do: string }; needs_user?: { what: string; at: string } };
+  mission?: { token: string; goal: string; step: { number: number; of: number; id: string; do: string }; needs_user?: ActiveMission["needs_user"] };
 }
 
 /** What Tact has on record for the account, read once per check. */
@@ -217,7 +217,7 @@ interface Books {
 async function openBooks(store: Store, userId: string, now: Date): Promise<Books> {
   const [runs, ledger, missions, quiet] = await Promise.all([listRuns(store, userId, 200), readAsks(store, userId), activeMissions(store, userId), quietAsks(store, userId, now)]);
   // What the user put off or stopped is not shown to them again here.
-  return { runs, ledger: ledger.filter((ask) => !quiet(ask)), missions };
+  return { runs, ledger: ledger.filter((ask) => !quiet(ask)), missions: missions.map((mission) => (mission.needs_user && quiet({ id: missionNeed(mission), state: "waiting" }) ? { ...mission, needs_user: { ...mission.needs_user, unsaid: true as const } } : mission)) };
 }
 
 function owedBy(books: Books, id: string): Owed | null {
@@ -465,7 +465,7 @@ function askedJustNow(owed: Owed, now: Date): string | undefined {
  * is done or dropped. After a side question it also says that the job is still open, so it is not lost.
  */
 async function remind(store: Store, userId: string, session: SessionEntry, owed: Owed, now: Date, aside = false): Promise<HookAnswer> {
-  const asked = askedJustNow(owed, now);
+  const asked = owed.mission?.needs_user?.unsaid ? undefined : askedJustNow(owed, now);
   const waiting = owed.waiting.filter((ask) => ask.note);
   const needs = [...(asked ? [asked] : []), ...waiting.map((ask) => ask.note ?? "")];
   const job = aside && hasWork(owed) ? owed.open[0]?.text ?? owed.mission?.goal ?? "" : "";

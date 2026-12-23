@@ -1043,3 +1043,142 @@ describe("grade_post on what people really write", () => {
     expect(says(line).findings.map((entry) => entry.id)).toContain("hype-words");
   });
 });
+
+describe("plan_post on roundups and recipes", () => {
+  const heads = (topic: string) => planPost({ topic }).outline.map((row) => row.heading).join("\n");
+
+  it.each([
+    "Things to do in Lisbon with kids",
+    "WordPress alternatives",
+    "Alternatives to Notion",
+    "Gifts for coffee lovers",
+    "Places to eat in Rome",
+    "Podcasts for founders",
+    "Fun things to see in Porto",
+    "Free Photoshop alternatives for students",
+    "Running shoes for flat feet",
+    "Restaurants in Leeds",
+    "Tax deductions for freelancers",
+  ])("plans %s as a list with item slots", (topic) => {
+    const plan = planPost({ topic });
+    expect(plan.format).toBe("list");
+    expect(heads(topic)).toContain("1. [Item name]");
+    expect(JSON.stringify(plan.questions)).not.toContain("in practice?");
+    expect(JSON.stringify(plan)).not.toMatch(DASHES);
+  });
+
+  it("plans things to know as a list of advice", () => {
+    expect(planPost({ topic: "Things to know before you visit Japan" }).format).toBe("list");
+    expect(heads("Things to know before you visit Japan")).toContain("1. [The thing in a few words]");
+  });
+
+  it("asks the same questions however alternatives are worded", () => {
+    const questions = (topic: string) => planPost({ topic }).questions.items.map((item) => item.question);
+    expect(questions("Notion alternatives")).toEqual(questions("Alternatives to Notion"));
+    expect(planPost({ topic: "Notion alternatives" }).search_intent.reader_wants).toContain("To replace Notion");
+  });
+
+  it.each([
+    ["Recipe for banana bread", "make banana bread"],
+    ["Banana bread recipe", "make banana bread"],
+    ["The best banana bread recipe", "make banana bread"],
+    ["Lentil soup recipe without onions", "make lentil soup without onions"],
+    ["French onion soup recipe", "make French onion soup"],
+  ])("plans %s as a how-to with ingredients and steps", (topic, task) => {
+    expect(planPost({ topic }).format).toBe("how_to");
+    expect(heads(topic)).toContain(`Ingredients to ${task}`);
+    expect(heads(topic)).toContain("Step 1:");
+    expect(planPost({ topic }).working_titles[0].title).toBe(`How to ${task}`);
+  });
+
+  it.each([
+    ["Interest rates for savers", "explainer"],
+    ["Loans for startups", "explainer"],
+    ["Rails for beginners", "explainer"],
+    ["Kubernetes for developers", "explainer"],
+    ["Progressive web apps", "explainer"],
+    ["Recipe for disaster", "explainer"],
+    ["Choosing shoes for flat feet", "explainer"],
+    ["Why podcasts for founders fail", "explainer"],
+    ["How to find things to do in Rome", "how_to"],
+    ["Notion vs Obsidian for students", "comparison"],
+  ])("keeps %s as %s", (topic, format) => {
+    expect(planPost({ topic }).format).toBe(format);
+  });
+});
+
+describe("plan_post slugs", () => {
+  it.each([
+    ["Should you lease or buy a car", "should-you-lease-or-buy-car"],
+    ["Renting or buying in London", "renting-or-buying-in-london"],
+    ["How to get rid of ants in the kitchen", "how-to-get-rid-of-ants-in-kitchen"],
+    ["Salt and vinegar on your chips", "salt-and-vinegar-on-chips"],
+    ["My year without a car", "my-year-without-car"],
+  ])("keeps the small words of %s", (topic, slug) => {
+    expect(planPost({ topic }).slug).toBe(slug);
+  });
+
+  it("does not end a cut slug on a small word", () => {
+    for (const end of ["or", "of", "and", "not", "my"]) expect(planPost({ topic: `${"abcde ".repeat(9)}${end} somethinglong` }).slug).toMatch(/abcde$/);
+  });
+});
+
+describe("grade_post bylines, own data and openings", () => {
+  const top = (line: string) => ids({ draft: `# Tempo 4 is out\n\n${line}\n\nTempo 4 adds offline mode to every plan. Update from the settings page.\n\n## What changed\n\nOffline mode keeps your notes on the device.${" The notes sync when you are back online.".repeat(5)}` });
+
+  it.each([
+    "By the Tempo team, 12 December 2026",
+    "By The Tempo Team, 12 December 2026",
+    "By Mira Shah, December 2026",
+    "Published 12 December 2026 by the Tempo team",
+    "Written by the Tempo editorial staff | 12 December 2026",
+    "By the editors, 12 December 2026",
+    "12 December 2026 by our design team",
+  ])("reads the byline and the date in %s", (line) => {
+    expect(top(line)).not.toContain("author-missing");
+    expect(top(line)).not.toContain("date-missing");
+  });
+
+  it("reads the date of a byline whose name it cannot read", () => {
+    expect(top("By tempo, 12 December 2026")).not.toContain("date-missing");
+    expect(top("By tempo, 12 December 2026")).toContain("author-missing");
+  });
+
+  it.each(["By the end the team had moved every store.", "By the team's count, we moved every store.", "By then the team", "By the team"])("does not take %s for a named author", (line) => {
+    expect(top(line)).toContain("author-missing");
+  });
+
+  const says = (middle: string) => ids({ draft: post({ middle }) });
+  it.each([
+    "Cabinets take about 35% of the cost. These figures come from 41 kitchens my crew finished in 2026.",
+    "These figures come from 41 kitchens my crew finished in 2026. Cabinets take about 35% of the cost.",
+    "Cabinets take 35% of the cost. Labour takes 25%. Counters take 20%. The numbers are from our last 41 jobs.",
+    "Across 41 kitchens we finished, cabinets took 35% of the cost.",
+    "Our coverage fell from 91% to 84%.",
+    "My error rate rose from 2% to 5%.",
+  ])("accepts the writer's own figures: %s", (line) => {
+    expect(says(line)).not.toContain("stat-unsourced");
+  });
+
+  it.each([
+    "Our industry fell 12% last year.",
+    "Our customers' costs rose 12% last year.",
+    "Cabinets take 35% of the cost. These figures come from a study we like.",
+    "Cabinets take 35% of the cost. These figures come from 41 kitchens in Ohio.",
+    "About 60% of kitchens run late. Our coverage fell from 91% to 84%.",
+  ])("still asks for the source of %s", (line) => {
+    expect(says(line)).toContain("stat-unsourced");
+  });
+
+  const opens = (opening: string, title = "Banana bread") => ids({ title, draft: `${opening}\n\n## Method\n\nMix and bake.${" Let the loaf cool before you cut it.".repeat(8)}` }).includes("opening-not-standalone");
+  it.each(["This banana bread takes 70 minutes and one bowl.", "This guide to banana bread takes ten minutes to read.", "These easy banana loaves take an hour.", "Banana bread takes 70 minutes and one bowl."])("lets an opening name its subject: %s", (line) => {
+    expect(opens(line)).toBe(false);
+  });
+  it.each(["This is banana bread at its simplest.", "It takes 70 minutes to make banana bread.", "This takes longer than most banana bread.", "This guide takes ten minutes to read.", "These are the banana loaves I bake."])("still flags %s", (line) => {
+    expect(opens(line)).toBe(true);
+  });
+  it("does not count a word such as guide or recipe as the subject", () => {
+    expect(opens("This guide takes ten minutes to read.", "A guide to banana bread")).toBe(true);
+    expect(opens("This recipe takes 70 minutes.", "Banana bread recipe")).toBe(true);
+  });
+});

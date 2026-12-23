@@ -134,8 +134,8 @@ export interface OwnerReply {
   stop: string[];
   stop_all: boolean;
   said: string;
-  /** Set when the message also says something else. Then this is a guess, and the agent, which can read, decides. */
-  mixed?: true;
+  /** Set when the message could mean something else, or says something else too. The agent, which can read, decides. */
+  guess?: true;
 }
 
 export interface WaitingOnUserResult {
@@ -1301,24 +1301,65 @@ export function ownerReply(request: string, open: OwnerAction[]): OwnerReply | n
     stop: order.filter((id) => stop.has(id) && !done.has(id)),
     stop_all: stopAll,
     said: cutText(said.join(". "), SAID_MAX),
-    ...(onlyAnswers && !takenBack ? {} : { mixed: true as const }),
+    ...(onlyAnswers && !takenBack && findings.every((found, at) => !found || isPlain(clauses[at], found, targets)) ? {} : { guess: true as const }),
   };
 }
 
+/** Small talk that can stand before a plain answer. Not "please" (an order) and not a name (then someone else did it). */
+const BEFORE_ANSWER = wordSet("ok okay k yes yeah yep yup hey hi thanks great cool nice alright sure so well and also oh ah just already finally");
+/** Words that make a past verb a plan or a farewell: "done by Friday", "done for today". */
+const NOT_YET_DONE = wordSet("by for later soon tomorrow tonight next before after until till in on from with");
+const PLAIN_STOPS = STOP_FRAMES.slice(0, ABOUT_REMINDERS);
+const PLAIN_QUIET = /^(?:shut up|leave me alone)(?: (?:about|with) .+)?$/;
+
 /**
- * The waiting items a message may be about when it is not plainly an answer: it was read as a guess, or it uses the
- * item's own verb as something that happened beside another of its words. Nothing is changed on the strength of this.
+ * Whether one clause can mean nothing but the answer. Closing an item tells the agent to go ahead with what waited
+ * for it, so this is a short list of whole phrases: "done", "I approved the launch email", "the invoice is paid",
+ * "stop reminding me". Everything looser ("approved", "please approve it", "is email approved") is for the agent.
+ */
+function isPlain(clause: Clause, found: Finding, targets: Target[]): boolean {
+  if (found.kind === "snooze") return true;
+  let start = 0;
+  while (BEFORE_ANSWER.has(clause.tokens[start])) start += 1;
+  const words = dropTrail(clause.tokens.slice(start));
+  const text = words.join(" ");
+  if (found.kind === "stop") return BARE_STOP.test(text) || PLAIN_QUIET.test(text) || PLAIN_STOPS.some((frame) => frame.test(text));
+  if (words.some((word) => NOT_YET_DONE.has(word))) return false;
+  if (BARE_DONE.test(text)) return true;
+  const said = dropWhen(words);
+  const known = (word: string) => FILLER.has(word) || targets.some((target) => found.ids.includes(target.id) && target.stems.has(stem(word)));
+  const happened = (word: string | undefined) => word !== undefined && word !== "got" && (isPast(word) || SAME_FORM.has(word));
+  if (SUBJECT.has(said[0])) {
+    let at = 1;
+    while (HELPER.has(said[at])) at += 1;
+    return happened(said[at]) && said.slice(at + 1).every(known);
+  }
+  // "The invoice is paid", "it's approved": the thing comes first. A question starts with its verb.
+  const last = said.length - 1;
+  return last >= 1 && !QUESTION_VERB.has(said[0]) && happened(said[last]) && (COPULA.has(said[last - 1]) && said[last - 1] !== "got") && said.slice(0, last - 1).every(known);
+}
+
+/** "Aproved" and "approved" are one word here. */
+const loose = (word: string) => stem(word).replace(/(.)\1+/g, "$1");
+const CLOSING = wordSet("done finished cancel cancelled canceled skip drop forget sorted handled");
+
+/**
+ * The waiting items a message may be about when it is not plainly an answer. Each item is read as if it were the
+ * only one, so "done" with three waiting names all three. Nothing is changed on the strength of this.
  */
 export function mayAnswer(request: string, open: OwnerAction[]): OwnerAction[] {
-  const reply = ownerReply(request, open);
-  const guessed = new Set(reply ? [...reply.done, ...reply.stop, ...reply.snooze.map((entry) => entry.id)] : []);
   const words = tokensOf(cleanText(request.slice(0, REPLY_WINDOW)));
-  const stems = new Set(words.map(stem));
-  const happened = new Set(words.filter((word) => isPast(word) || SAME_FORM.has(word)).map(stem));
+  const said = new Set(words.map(loose));
+  const happened = new Set(words.filter((word) => isPast(word) || SAME_FORM.has(word)).map(loose));
+  const short = words.length <= 12;
+  const closing = words.some((word) => CLOSING.has(word));
+  const theyDid = SUBJECT.has(opening(words).words[0]) && happened.size > 0;
   return open.filter((item) => {
-    if (guessed.has(item.id)) return true;
-    const meaning = meaningOf(orderOf(item.what));
-    return happened.has(meaning.head) && [...meaning.stems].some((word) => word !== meaning.head && stems.has(word));
+    if (ownerReply(request, [item])) return true;
+    const { head, stems } = meaningOf(orderOf(item.what));
+    const named = [...stems].some((word) => word !== head && !GENERIC.has(word) && said.has(loose(word)));
+    if (happened.has(loose(head))) return named || (words.length <= 5 && head !== "get");
+    return named && short && (closing || theyDid);
   });
 }
 
