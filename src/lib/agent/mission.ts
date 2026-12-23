@@ -888,6 +888,8 @@ const KIND_KEYWORDS: KindRule[] = [
   // "I need marketing done", "promote it", "get users": the marketing plan (brief, positioning, content, approved writes, measurement), unless a page is being built.
   // "Give me a post about the launch" asks for words to post, not for the launch itself.
   { kind: "marketing", when: /\b(write|give me|draft|make|need)\b[^.]{0,30}\b(post|tweet|thread|announcement|caption|newsletter)s?\b|\b(tweet|x post|linkedin post|social post)s?\b/ },
+  // "Promote this branch to production" moves code. "Promote my bakery" is marketing.
+  { kind: "ops", when: /\bpromot(?:e|es|ing) [^.]{0,40}\bto (?:the )?(?:prod|production|staging|live|preview|main)\b/ },
   { kind: "marketing", when: /\b(marketing|market (it|this)|promot(e|es|ing|ion)|get (users|customers|signups|the word out)|grow (the )?(audience|user base)|go viral)\b/, unless: PAGE_WORDS },
   { kind: "launch", when: /\b(launch|go live|ship it)\b/ },
   { kind: "bugfix", when: BUG_SOFT, unless: DESIGN_WORDS },

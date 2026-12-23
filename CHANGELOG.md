@@ -24,6 +24,7 @@ Your agents now share one marketing plan, can check their own work against your 
 
 ### Fixed
 
+- "My website is slow" is now read as a speed job: your agent measures the load time, makes one change and measures again. Before, it could be told to design a new page. "Promote this branch to production" is read as a deploy, not marketing.
 - make_image_prompt no longer writes "for my bakery site" or "no text" into the description of the picture, where they can end up in the image. The first now says who the page is for, and the second is a line of its own.
 - Deleting an account or a saved checkpoint now removes the stored row at once rather than blanking it.
 

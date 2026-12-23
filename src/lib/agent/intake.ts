@@ -125,6 +125,13 @@ export function namedProject(text: string, projects: string[]): string | undefin
 
 /** Words for a kind of job that the keyword classifier reads as something else. */
 const SPEC_JOB = /\b(master prompt|mega prompt|system prompt|meta prompt|a prompt (for|to|that)|prompt to (put|paste|use)|spec(ification)?|prd|requirements doc(ument)?|design doc|technical brief|project brief)\b/;
+/** Software that can take too long. "Sales are slow" and "a slow intro" are about something else. */
+const TIMED = "(?:pages?|sites?|website|homepage|landing page|web ?app|app|api|endpoints?|checkout|dashboard|server|backend|database|db|quer(?:y|ies)|builds?|deploys?|ci|pipeline|tests?|test suite|scripts?|cli|search|login|admin|function|import|export)";
+const TOO_SLOW = new RegExp(`\\b${TIMED}(?: \\w+)? (?:is|are|feels?|seems?|runs?|loads?|gets?|has become|became|got)(?: (?:so|too|very|really|super|pretty|quite|way too|kind of|a bit|getting))* (?:slow(?:ly|er)?|laggy|sluggish)\\b|\\b${TIMED} takes? (?:forever|ages|too long|so long)\\b|\\bslow (?:page )?load(?:ing|s)?\\b`);
+const SPEED_UP = new RegExp(`\\bspeed(?:ing)? up (?:(?:the|my|our|this|that|your)? ?(?:\\w+ ){0,2})${TIMED}\\b|\\bmake (?:(?:the|my|our|this|that|your) (?:\\w+ ){0,2})${TIMED} (?:\\w+ )?(?:faster|quicker)\\b`);
+/** "The page is slow, speed it up": time is the number to move, so it is measured before and after and never a new page. */
+const wantsSpeed = (text: string): boolean => countWords(text) <= 25 && (TOO_SLOW.test(text) || SPEED_UP.test(text)) && !/\b(?:animations?|transitions?|videos?|clips?|scroll\w*|redesign|add|build me|create|write|post|tweet|copy|headline)\b/.test(text);
+
 const PAGE_HINT = /\b(page|landing|site|website|homepage|hero|url|https?:\/\/|ui|screen|dashboard)\b/;
 
 const ONLY_USER = [
@@ -184,8 +191,9 @@ function metricFor(text: string, kind: MissionKind, modes: Mode[], page: boolean
   }
   if (modes.includes("design") || (kind === "improve" && page) || kind === "redesign") return { metric: "audit_page grade, B or better" };
   const guess: [RegExp, string][] = [
+    [/^(?=.*\b(?:slow\w*|speed|faster|quicker|sluggish|laggy|forever|too long)\b)(?=.*\b(?:page|site|website|homepage|dashboard)\b)/, "page load time, median of 5 runs, in seconds"],
     [/\b(convert\w*|conversion|subscribe\w*|signups?|sign ups?)\b/, "visit-to-signup conversion rate"],
-    [/\b(speed|fast(er)?|slow|latency|load\w*|ship(per|ping)?|quick(er)?(?! questions?\b))\b/, "time to finish the main task, median of 5 runs, in seconds"],
+    [/\b(speed|fast(er)?|slow\w*|sluggish|laggy|takes? (?:forever|ages|too long|so long)|latency|load\w*|ship(per|ping)?|quick(er)?(?! questions?\b))\b/, "time to finish the main task, median of 5 runs, in seconds"],
     [/\b(memecoin|coin|token)\b/, "holders and 24h volume after launch"],
     [/\b(users?|customers?|growth|followers|audience)\b/, "weekly active users"],
     [/\b(revenue|money|sales|mrr|profit)\b/, "revenue per week"],
@@ -884,7 +892,12 @@ export function intake(asSaid: string, context: IntakeContext): Contract {
   const ambition = !context.kind && !viaTact ? improvementGoal(raw, project) : undefined;
   if (ambition && !modes.includes("optimize")) modes.push("optimize");
   // One ask about a website among ten does not make the run page work.
-  const page = dictated ? PAGE_HINT.test(said) || dictated.jobs.filter((job) => PAGE_HINT.test(job.toLowerCase())).length * 2 > dictated.jobs.length : PAGE_HINT.test(text);
+  const speed = !context.kind && !question && !dictated && !checkIn && !tune && wantsSpeed(text);
+  if (speed && !modes.includes("optimize")) {
+    modes.push("optimize");
+    assumptions.push("Too slow: measured before and after, one change at a time.");
+  }
+  const page = speed ? false : dictated ? PAGE_HINT.test(said) || dictated.jobs.filter((job) => PAGE_HINT.test(job.toLowerCase())).length * 2 > dictated.jobs.length : PAGE_HINT.test(text);
   let continues: Contract["continues"];
   let kind: MissionKind;
   let realGoal: string;

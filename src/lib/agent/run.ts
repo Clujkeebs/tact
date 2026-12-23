@@ -1423,6 +1423,15 @@ async function carriedOnMission(store: Store, userId: string, request: string, p
   return newer ? null : { action: "resume" };
 }
 
+/** The prompt on one line, each part closed with a full stop, so a request typed without one does not run into the next sentence. A path, link or quote at the end stays as typed. */
+const oneLine = (prompt: string): string =>
+  prompt
+    .split("\n")
+    .map((line) => cleanText(line))
+    .filter(Boolean)
+    .map((line, index, all) => (index < all.length - 1 && /(?:^|\s)[\p{L}\p{N}'\u2019-]+$/u.test(line) ? `${line}.` : line))
+    .join(" ");
+
 /**
  * Begin a run: read what Tact knows about this user and what the agent has
  * installed, and return the whole brief for the request in one response.
@@ -1849,7 +1858,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const prepared = optimizePrompt((textOnly && !design) || contract.via_tact ? contract.real_goal : request, answering ? "brief" : "auto", scope);
   const compact = request.length > 600 && !input.optimize_prompt;
   const limits = [...new Set([...prepared.constraints, ...contract.constraints])].slice(-3);
-  const shortPrompt = [clip(contract.real_goal, 145), ...limits.map(limit => clip(limit, 95)), "Check every original requirement."].join(" ");
+  const shortPrompt = [clip(contract.real_goal, 145), ...limits.map(limit => clip(limit, 95)), "Check every original requirement."].join("\n");
   // A long message with several asks always comes back as a numbered prompt, loop or not: that is the point of sending it through Tact first.
   const optimized = jobList && contract.dictated && input.optimize_prompt !== false
     ? dictatedPrompt(contract.dictated, scope, contract.constraints).split("\n").map((line) => cleanText(line)).join("\n")
@@ -1857,7 +1866,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       // One or two asks in a long spoken message: the asks first, then what else was said, then how to check it.
       ? [...spokenPrompt(contract.spoken, contract.constraints).split("\n"), prepared.check].map((line) => cleanText(line)).filter(Boolean).join("\n")
       : !reviewCampaign && (input.optimize_prompt ?? autoPrompt)
-        ? cleanText(compact ? shortPrompt : prepared.prompt)
+        ? oneLine(compact ? shortPrompt : prepared.prompt)
         : undefined;
   const checks = design || rewrite || contract.continues || looping || tuning || checkIn ? [] : responseRules(prepared.goal);
   // Sentences that are not asks and did not fit the prompt go beside it, so nothing said goes missing without a word.
@@ -1897,7 +1906,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       more_skills: found.slice(inFullCount, inFullCount + 4).map((skill) => ({ id: skill.id, title: skill.title })),
       your_skills: route.your_skills,
       yours: route.yours,
-      tact: [...new Set([...(answering ? [] : (reviewCampaign ? ["marketing_plan"] : tactTools(kind)).filter((tool) => tool !== "marketing_plan" || !namesCampaignCode(request))), ...fits.tools])].slice(0, 9),
+      tact: [...new Set([...(answering || measured ? [] : (reviewCampaign ? ["marketing_plan"] : tactTools(kind)).filter((tool) => tool !== "marketing_plan" || !namesCampaignCode(request))), ...fits.tools])].slice(0, 9),
       // One line per need the user's own words named: say it once when it helps, then keep working.
       ...(fits.offer.length > 0 ? { offer: fits.offer } : {}),
       missing: route.missing.map((gap) => ({
