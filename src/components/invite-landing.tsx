@@ -35,14 +35,14 @@ export function InviteLanding({
     <Link href="/dashboard" className="btn-primary w-full sm:w-auto">Open your dashboard</Link>
   ) : (
     // Not a Link: this one sets the cookie on its way and must not run ahead of the press.
-    <a href={startHref} className="btn-primary w-full sm:w-auto">Start your {INVITE.friendDays} days</a>
+    <a href={startHref} className="btn-primary w-full sm:w-auto">Create a free account</a>
   );
   return (
     <>
       <section className="container-page grid gap-x-16 gap-y-10 pb-14 pt-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:pb-20 lg:pt-20">
         <div className="min-w-0">
           <Heading className="max-w-[16ch] font-heading text-4xl tracking-tight sm:text-6xl">
-            A friend gave you {INVITE.friendDays} days of Tact Pro
+            {used ? "This offer is for new accounts" : `Invite offer · ${INVITE.friendDays} days of Tact Pro`}
           </Heading>
           <p className="mt-5 max-w-[50ch] text-lg leading-relaxed text-muted">
             Your AI stops making the same mistake twice. Correct your coding agent once, and Tact hands it that correction
@@ -57,12 +57,12 @@ export function InviteLanding({
         </div>
 
         <div className="card self-start p-5 sm:p-6">
-          <Sub className="font-heading text-xl tracking-tight">What you get</Sub>
+          <Sub className="font-heading text-xl tracking-tight">How the offer works</Sub>
           <dl className="mt-3 divide-y divide-line/30 text-sm leading-relaxed">
             {[
               [`For ${INVITE.friendDays} days`, `${count(plan.callsPerMonth)} calls a month, ${count(MEMORY_LIMITS[plan.id])} rules and lessons, and every tool. One task is one call.`],
               ["After that", `You are on Free, with ${count(PLANS.free.callsPerMonth)} calls a month. Your rules, lessons and saved skills stay.`],
-              ["Your friend", `Gets ${INVITE.rewardDays} free days too, if you really use it: ${REALLY_USE}. They see a count, never who you are.`],
+              ["The inviter", `Gets ${INVITE.rewardDays} free days too, if you really use it: ${REALLY_USE}. They see a count, never who you are.`],
             ].map(([term, text]) => (
               <div key={term} className="grid gap-x-4 gap-y-0.5 py-3 sm:grid-cols-[6.5rem_minmax(0,1fr)]">
                 <dt className="font-medium text-ink">{term}</dt>

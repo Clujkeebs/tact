@@ -25,7 +25,7 @@ export default async function InvitePage({ params }: { params: Promise<{ code: s
   const state = growthState();
   if (state === "off" || !isReferralCode(code)) notFound();
   if (state === "closed") redirect(`/r/${code}`);
-  if (!(await referralOwner(getStore(), code).catch(() => code))) notFound();
+  if (!(await referralOwner(getStore(), code).catch(() => null))) notFound();
   const user = await getSessionUser();
   const used = !!user || (await cookies()).get(REFERRAL_COOKIE)?.value === "used";
   return (

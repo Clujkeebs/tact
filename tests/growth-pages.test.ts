@@ -136,12 +136,31 @@ describe("while the offer is on", () => {
     await expect(InvitePage({ params: Promise.resolve({ code }) })).rejects.toThrow(`to /r/${code}`);
   });
 
-  it("tells a friend at sign-up that the gift is in place, and nobody else", async () => {
-    expect(await render(LoginPage({ searchParams: search() }))).not.toMatch(/gift is ready/);
+  it("keeps checkout and sign-in neutral even with a real referral cookie", async () => {
+    const inviter = await getStore().upsertUser({ email: "original@example.test" });
+    const code = await ensureReferralCode(getStore(), inviter.id);
+    const checkout = "/pricing?buy=pro";
+    for (const value of ["used", "abcdefghij", code]) {
+      jar.values.set("tact_ref", value);
+      const signup = words(await render(LoginPage({ searchParams: search({mode:"signup",next:"/dashboard"}) })));
+      expect(signup.includes("Eligible new accounts")).toBe(value === code);
+      for (const query of [{next:checkout}, {next:checkout,mode:"signup"}, {next:"/dashboard"}]) {
+        expect(words(await render(LoginPage({ searchParams: search(query) })))).not.toMatch(/gift is ready|Eligible new accounts|invited you/);
+      }
+    }
+    for (const account of [inviter, { id: "unrelated" }]) {
+      session.user = account;
+      await expect(LoginPage({ searchParams: search({next:checkout}) })).rejects.toThrow("to /pricing?buy=pro");
+    }
+  });
+
+  it("never treats the viewer of an invite as the recipient", async () => {
+    const inviter = await signIn("original");
+    const code = await ensureReferralCode(getStore(), inviter.id);
     jar.values.set("tact_ref", "abcdefghij");
-    expect(await render(LoginPage({ searchParams: search() }))).toMatch(/gift is ready/);
-    jar.values.set("tact_ref", "used");
-    expect(await render(LoginPage({ searchParams: search() }))).not.toMatch(/gift is ready/);
+    const page = words(await render(InvitePage({ params: Promise.resolve({ code }) })));
+    expect(page).toContain("This offer is for new accounts");
+    expect(page).not.toContain("A friend gave you");
   });
 
   it("shows the free days, the link and still a way to pay on the dashboard", async () => {
