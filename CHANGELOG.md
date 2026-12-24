@@ -39,6 +39,8 @@ Your agents now share one marketing plan, can check their own work against your 
 ### Fixed
 
 - Sign-in works when your app comes back on a different local port. VS Code does this when its usual port is busy, and Tact refused it.
+- Reminders are only about things you can do. An agent that skipped a check can no longer leave it waiting on you.
+- "Stop the cart from losing items" is a job to do. Tact saved it as a standing rule, and could drop it when more jobs followed. Jobs that open with rewrite, redo, compress, translate and similar words are kept too.
 - For about an hour after the 2026-07-28 release, clients that mixed the old and new MCP versions in one request were refused. They are answered again.
 - Having once asked how to install an AI app no longer makes every later request that names the app come back with beginner instructions.
 - Asking to check, find or list something on a site, such as broken links, is now read as looking it up. It used to be planned as building a new landing page.

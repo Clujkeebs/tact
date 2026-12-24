@@ -292,7 +292,7 @@ export function InstallTabs({
         title: "Add it with one click",
         access: "No key needed",
         code: snippets.vscodeJson,
-        file: ".vscode/mcp.json",
+        file: ".mcp.json",
         action: { href: snippets.vscodeInstallUrl, label: "Add to VS Code" },
         steps: [
           "Choose Add to VS Code. The app opens and shows the server.",
@@ -302,7 +302,7 @@ export function InstallTabs({
         ],
         notes: [
           <>
-            If the button does nothing, save the file above as <Mono>.vscode/mcp.json</Mono> in the project.
+            If the button does nothing, save the file above as <Mono>.mcp.json</Mono> in the top folder of the project.
           </>,
         ],
       },

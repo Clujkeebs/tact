@@ -404,13 +404,13 @@ export const ANSWERS: GuidePage[] = [
 
   answer({
     slug: "add-an-mcp-server-to-claude-code-cursor-or-codex",
-    question: "How do I add an MCP server to Claude Code, Cursor or Codex?",
-    title: "How to add an MCP server to Claude Code, Cursor or Codex",
+    question: "How do I add an MCP server to Claude Code, Cursor, VS Code or Codex?",
+    title: "How to add an MCP server to Claude Code, Cursor or VS Code",
     description:
-      "Add a remote MCP server by giving the client its URL and a credential: one command in Claude Code, a JSON entry in Cursor, a config entry in Codex.",
+      "Add a remote MCP server by giving the client its URL and a credential: one command in Claude Code, an install link or a JSON entry in Cursor and VS Code.",
     tag: "MCP",
     answer:
-      "Add a remote MCP server by giving your client the server's URL and a way to authenticate. In Claude Code that is one claude mcp add command, in Cursor it is an entry in .cursor/mcp.json, and in Codex it is an entry in the Codex configuration file.",
+      "Add a remote MCP server by giving your client the server's URL and a way to authenticate. In Claude Code that is one claude mcp add command, in Cursor it is an entry in .cursor/mcp.json, in VS Code it is MCP: Add Server or an entry in .mcp.json, and in Codex it is an entry in the Codex configuration file.",
     sections: [
       {
         heading: "Claude Code",
@@ -430,6 +430,16 @@ export const ANSWERS: GuidePage[] = [
         code: {
           title: ".cursor/mcp.json",
           code: '{\n  "mcpServers": {\n    "tact": {\n      "url": "{origin}/mcp"\n    }\n  }\n}',
+        },
+      },
+      {
+        heading: "VS Code",
+        paragraphs: [
+          "For Copilot in VS Code, run MCP: Add Server from the Command Palette and paste the URL, or save the server in .mcp.json at the top of the project. VS Code asks you to trust the server, and asks you to sign in if the server supports OAuth. Older guides use .vscode/mcp.json with a servers key. VS Code's own reference marked that format as deprecated when we checked on 24 December 2026.",
+        ],
+        code: {
+          title: ".mcp.json",
+          code: '{\n  "mcpServers": {\n    "tact": {\n      "type": "http",\n      "url": "{origin}/mcp",\n      "tools": ["*"]\n    }\n  }\n}',
         },
       },
       {
@@ -459,6 +469,7 @@ export const ANSWERS: GuidePage[] = [
       rows: [
         ["Claude Code", "claude mcp add --transport http", "Header flag, or OAuth sign-in"],
         ["Cursor", ".cursor/mcp.json", "OAuth sign-in, or headers in the JSON entry"],
+        ["VS Code", ".mcp.json, or MCP: Add Server", "OAuth sign-in, or headers in the JSON entry"],
         ["Claude Desktop", "Connectors in settings", "OAuth sign-in or a request header"],
         ["Codex", "Codex configuration file", "See the Codex documentation"],
         ["stdio-only clients", "mcp-remote bridge", "Header passed to the bridge"],

@@ -6,7 +6,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { describe, expect, it } from "vitest";
 import { asksOfRun, openAsks, readAsks, recordAsks } from "../src/lib/agent/asks";
 import { isProse, readDictation } from "../src/lib/agent/dictation";
-import { fixVoice, saysCarryOn, standingRules } from "../src/lib/agent/intake";
+import { fixVoice, saysCarryOn, splitAsks, standingRules } from "../src/lib/agent/intake";
 import { nextStep, startMission } from "../src/lib/agent/mission";
 import { finishRun, startRun } from "../src/lib/agent/run";
 import { activeMissions } from "../src/lib/agent/slash";
@@ -65,6 +65,23 @@ describe("what the user said is read as theirs, and kept", () => {
   it("does not make a standing rule of a one-off", () => {
     expect(standingRules("For this email only, never mention the price.")).toEqual([]);
     expect(standingRules("From now on, never mention the price in emails.")).toHaveLength(1);
+  });
+
+  it("tells something to fix from a way of working when a sentence starts with stop", () => {
+    for (const fix of [
+      "Stop Tact reminding the owner about things only the agent can do, and add VS Code to the guide",
+      "Stop the cart from losing items when the page reloads",
+      "stop the header from being cut off on phones",
+    ]) expect(standingRules(fix), fix).toEqual([]);
+    for (const rule of ["Stop using em dashes in my copy", "Stop the emojis in replies", "stop me from pushing to main", "Stop asking me questions", "Stop and ask if something is unclear"]) expect(standingRules(rule), rule).toHaveLength(1);
+    expect(standingRules("Stop using em dashes, and add a README")).toEqual(["Stop using em dashes"]);
+  });
+
+  it("keeps every order, not only the ones that open with a common verb", () => {
+    expect(splitAsks("Stop the cart from losing items when the page reloads. Add a README to the repo. Ship it.")).toHaveLength(3);
+    expect(splitAsks("Fix the header. Redo the about page. Compress the hero image. Translate the menu to Spanish.")).toHaveLength(4);
+    // Limits and facts are not jobs.
+    expect(splitAsks("Fix the header. Import is slow on Mondays. Stop using emojis. Add a footer.")).toHaveLength(2);
   });
 
   it("keeps two asks that differ in what they are about", async () => {

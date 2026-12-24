@@ -956,6 +956,15 @@ function pieces(request: string): string[] {
     .filter(Boolean);
 }
 
+/**
+ * "Stop the cart from losing items" and "stop Tact reminding me" name something to fix. "Stop using emojis", "stop
+ * the emojis" and "stop me from pushing to main" are how the user wants things done from here on.
+ */
+const STOP_FIX = /^stop\s+(?!(?:me|us|yourself|you|and|if|when|before)\b)(?!(?:(?:always|just|constantly|even|ever)\s+)?(?!(?:pricing|string|thing|building|shipping|booking|billing|landing|meeting|setting|loading|marketing)\b)\w{2,}ing\b)(?:[\w'-]+\s+){1,6}?(?:from\s+)?(?:being|getting|(?!(?:some|any|every|no)thing)\w{3,}ing)\b/i;
+/** More orders that open a sentence. Words that are as often a name ("export", "import") need what they act on right after. */
+const MORE_ACTION = /^(?:rewrite|redo|rebuild|compress|translate|replace|convert|upgrade|debug|investigate|rotate|generate|revert|implement|integrate|configure|enable|disable|resize|restyle|(?:merge|export|import|speed up|sort out)(?= (?:the|a|an|my|our|all|every|these|this|both)\b))\b/i;
+const isOrder = (part: string) => ACTION.test(part) || MORE_ACTION.test(part) || STOP_FIX.test(part);
+
 /** An ask keeps every word up to this many. Only a longer one is shortened, and then by whole clauses, which can cost it its point. */
 const JOB_WORDS = 45;
 
@@ -971,9 +980,9 @@ const TROUBLE = /\b(?:wrong|broken?|broke|dead|down|blurry|ugly|slow|missing|stu
  */
 function withReports(parts: string[]): string[] {
   return parts.flatMap((part, index) => {
-    if (!ACTION.test(part) || part.split(/\s+/).length < 2) return [];
+    if (!isOrder(part) || part.split(/\s+/).length < 2) return [];
     const told = parts[index - 1];
-    if (!told || ACTION.test(told) || countWords(told) < 3 || countWords(told) > 25 || LIMIT_START.test(told.toLowerCase())) return [part];
+    if (!told || isOrder(told) || countWords(told) < 3 || countWords(told) > 25 || LIMIT_START.test(told.toLowerCase())) return [part];
     return POINTS_BACK.test(part) || TROUBLE.test(told) ? [`${told}, ${part}`] : [part];
   });
 }
@@ -1186,10 +1195,17 @@ const STANDING = /(?:^|[.!?]\s+|,\s*)((?:from now on|going forward|always|never|
 /** "For this email only", "just this time": the direction ends with the job, so it is not a standing rule. */
 const ONE_OFF = /\b(?:(?:for|in|on|with) (?:just |only )?(?:this|these) (?:[\w-]+ ){0,2}only|(?:just|only) (?:for |in |on )?(?:this|these) \w+|(?:just |only )?(?:for )?this (?:time|once)|(?:just |only )?for (?:now|today))\b/i;
 
+/** A piece of work tacked on to a rule: "stop using em dashes, and add a README". */
+const THEN_WORK = /,?\s+(?:and|then)\s+(?:(?:then|also)\s+)?(?:add|build|create|ship|deploy|implement)\s.*$/i;
+
 export function standingRules(request: string): string[] {
   const out: string[] = [];
   for (const match of request.matchAll(STANDING)) {
-    const text = match[1].trim().replace(/^(from now on|going forward),?\s*/i, "");
+    let text = match[1].trim().replace(/^(from now on|going forward),?\s*/i, "");
+    if (/^stop\b/i.test(match[1])) {
+      if (STOP_FIX.test(text)) continue;
+      text = text.replace(THEN_WORK, "");
+    }
     // A question or a one-off ("never mind") is not a rule.
     if (/^never mind\b/i.test(text) || /\?$/.test(match[0]) || text.split(/\s+/).length < 3) continue;
     // Read in its whole sentence: "for this email only, never mention the price".

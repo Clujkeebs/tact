@@ -27,6 +27,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       { kind: "improved", text: "Studio asks what you offer when you have no site yet. Three or more lines with a price become a price list, and described ones become blocks." },
       { kind: "added", text: "Add to Cursor and Add to VS Code: one button installs Tact, and you sign in. No key and no file to edit." },
       { kind: "fixed", text: "Sign-in works when your app comes back on a different local port. VS Code does this when its usual port is busy, and Tact refused it." },
+      { kind: "fixed", text: "Reminders are only about things you can do. An agent that skipped a check can no longer leave it waiting on you." },
+      { kind: "fixed", text: "\"Stop the cart from losing items\" is a job to do. Tact saved it as a standing rule, and could drop it when more jobs followed. Jobs that open with rewrite, redo, compress, translate and similar words are kept too." },
       { kind: "improved", text: "Guides, posts and free tool pages now lead to the page that connects your app in one step. Before, they asked you to get an API key, which most apps do not need." },
       { kind: "improved", text: "Moving, resizing or placing the logo you already have (make the logo bigger) is a small change now, not a branding job with five design tools and a question." },
       { kind: "improved", text: "When a key is missing or wrong, the message gives the full address to get one and says that apps can sign in without a key." },

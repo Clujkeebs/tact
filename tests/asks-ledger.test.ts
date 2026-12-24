@@ -37,6 +37,23 @@ describe("the same ask is recognised, a different one is not", () => {
 });
 
 describe("asks are kept until they are closed with a reason", () => {
+  it("does not park the agent's own unfinished work on the user", async () => {
+    const store = await fresh();
+    await recordAsks(store, "u", { project: "shop", run: "r1", asks: THREE }, NOW);
+    for (const proof of ["No screenshots taken", "Copy check not re-done", "No change made", "Not changed this run"]) {
+      const { refused } = await settleAsks(store, "u", { run: "r1", updates: [{ n: 1, state: "waiting", proof }] }, NOW);
+      expect(refused[0]?.why, proof).toMatch(/nothing for the user to do/);
+    }
+    for (const proof of ["No key yet: send the Stripe test key", "Not tested until the owner signs in to Resend", "Pick one of the three logos", "No access to the DNS records"]) {
+      const { settled } = await settleAsks(store, "u", { run: "r1", updates: [{ n: 2, state: "waiting", proof }] }, NOW);
+      expect(settled, proof).toHaveLength(1);
+    }
+    // One parked that way before this check existed comes back as the agent's.
+    const list = (await readAsks(store, "u")).map((ask) => (ask.n === 1 ? { ...ask, state: "waiting", note: "No screenshots taken" } : ask));
+    await store.cacheSet({ key: "asks:v1:u", tool: "asks", output: list, ttlSeconds: 1000 });
+    expect((await readAsks(store, "u")).find((ask) => ask.n === 1)?.state).toBe("open");
+  });
+
   it("records the asks of a message in order and does not record one twice", async () => {
     const store = await fresh();
     const first = await recordAsks(store, "u", { project: "shop", run: "r1", asks: [...THREE, "rebuild the pricing page"] }, NOW);

@@ -142,7 +142,7 @@ const isOpen = (ask: Ask) => ask.state === "open" || ask.state === "waiting";
 
 export async function readAsks(store: Store, userId: string): Promise<Ask[]> {
   const entry = await store.cacheGet(key(userId));
-  return Array.isArray(entry?.output) ? (entry.output as Ask[]).map((ask) => ({ ...ask })) : [];
+  return Array.isArray(entry?.output) ? (entry.output as Ask[]).map((ask) => (ask.state === "waiting" && agentsOwnWork(ask.note ?? "") ? { ...ask, state: "open" } : { ...ask })) : [];
 }
 
 async function writeAsks(store: Store, userId: string, list: Ask[]) {
@@ -292,6 +292,19 @@ export interface SettledAsks {
   refused: { id?: string; n?: number; why: string }[];
 }
 
+/** "No screenshots taken", "copy check not re-done": what the agent did not do. */
+const NOT_DONE = /^(?:no|none|nothing)\b|\b(?:not|never|isn'?t|wasn'?t|hasn'?t|haven'?t|didn'?t)\s+(?:been\s+|yet\s+)?(?:re-?)?(?:done|changed|checked|tested|started|taken|made|built|fixed|reviewed|run|verified|finished|attempted|looked|updated)\b/i;
+/** Anything that could be a thing for a person to do or give. */
+const FOR_THE_USER = /\b(?:you|your|user|owner|person|they|approv\w*|choose|choice|pick|decide|decisions?|confirm|send|share|sign|log ?in|pay|payment|buy|create|open|click|paste|provide|give|grant|connect|upload|reply|answer|say|tell|verify|allow|enable|set|add|publish|submit|credentials?|passwords?|keys?|tokens?|access|accounts?|permissions?|needs?|wait\w*|until|blocked)\b/i;
+
+/**
+ * True when a waiting note names nothing for the user to do. The work is still the agent's, and a reminder about it
+ * would nag the user with a job they cannot do.
+ */
+export function agentsOwnWork(note: string): boolean {
+  return NOT_DONE.test(note) && !FOR_THE_USER.test(note);
+}
+
 /** Why an update cannot be applied, or null when it can. */
 function updateProblem(update: AskUpdate): string | null {
   const text = squeeze(update.proof ?? update.note ?? "");
@@ -302,6 +315,7 @@ function updateProblem(update: AskUpdate): string | null {
     if (flaw) return `that proof names no check (${FLAW_WORDS[flaw.flaw]}): say what you ran or looked at and what came back`;
   }
   if (update.state === "waiting" && text.length < ASK_LIMITS.proof) return "waiting needs a note: exactly what the user must do";
+  if (update.state === "waiting" && agentsOwnWork(text)) return "that names nothing for the user to do, so the ask stays open and is yours: do it, or say exactly what the user must do";
   if (update.state === "dropped" && text.length < 4) return "dropped needs a note: the user's words that dropped it";
   return null;
 }

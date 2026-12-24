@@ -75,7 +75,7 @@ export interface ActivationSnippets {
   cursorJson: string;
   /** Opens VS Code and asks to add Tact. It signs in, so there is no key in it. */
   vscodeInstallUrl: string;
-  /** The same server for `.vscode/mcp.json`. */
+  /** The same server for `.mcp.json` at the project root. `.vscode/mcp.json` is the older format, deprecated in VS Code's docs of 2026-12-15. */
   vscodeJson: string;
   /** Claude Code, recommended: the plugin. No key. */
   claudeCodePlugin: string;
@@ -185,7 +185,7 @@ export function buildActivationSnippets(input: ActivationSnippetInput): Activati
     claudeConnectorUrl: claudeConnectorLink(mcpUrl),
     cursorInstallUrl: cursorInstallLink(mcpUrl),
     vscodeInstallUrl: vscodeInstallLink(mcpUrl),
-    vscodeJson: JSON.stringify({ servers: { tact: { type: "http", url: mcpUrl } } }, null, 2),
+    vscodeJson: JSON.stringify({ mcpServers: { tact: { type: "http", url: mcpUrl, tools: ["*"] } } }, null, 2),
     cursorJson: JSON.stringify({ mcpServers: { tact: { url: mcpUrl } } }, null, 2),
     claudeCodePlugin: CLAUDE_CODE_PLUGIN,
     claudeCodeTerminal: CLAUDE_CODE_TERMINAL,
