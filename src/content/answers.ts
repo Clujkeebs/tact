@@ -630,7 +630,6 @@ export const ANSWERS: GuidePage[] = [
       "stop-voice-typing-getting-names-wrong-in-ai-chats",
       "make-a-coding-agent-remember-my-rules",
       "know-if-an-ai-agents-fix-improved-the-page",
-      "make-claude-code-build-better-looking-websites",
     ],
     links: [
       { text: "Agent skills library", href: "/skills" },
@@ -838,7 +837,6 @@ export const ANSWERS: GuidePage[] = [
       "stop-voice-typing-getting-names-wrong-in-ai-chats",
       "get-an-ai-agent-to-finish-a-long-task-without-drifting",
       "make-cursor-follow-a-design-system",
-      "make-claude-code-build-better-looking-websites",
     ],
     links: [
       { text: "Memory, plan review and rules in the docs", href: "/docs#memory" },
