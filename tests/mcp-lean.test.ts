@@ -1782,6 +1782,11 @@ it("finds the same credited screen through full and lean clients without revivin
         credit:"TCG Speed Shipper",layout:expect.any(String),tradeoff:expect.any(String)}]}});
     expect(delegated.body.library).toEqual(direct.body.library);
     const screen = await lean.call("use",{tool:"list_templates",input:{q:"wordpress dashboard"}});
+    for (const [q,id] of [["capacity","gparted-map"],["confirmation dialog","terminal-exit"]]) {
+      const result=(await full.call("list_templates",{q})).body.library;
+      expect(result).toEqual((await lean.call("use",{tool:"list_templates",input:{q}})).body.library);
+      expect(result.items).toMatchObject([{id,proposedFlow:expect.any(Array),redesign:"https://tact.dev/redesign?refs="+id,viewport:null}]);
+    }
     const query = {q:"file browser"};
     const files = (await lean.call("use",{tool:"list_templates",input:query})).body.library;
     expect(files).toEqual((await full.call("list_templates",query)).body.library);

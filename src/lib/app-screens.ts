@@ -1,3 +1,5 @@
+import type { Candidate } from "../../scripts/screen-review";
+import approvals from "../data/reviewed-screens.json";
 import type { Reference } from "./design-references";
 
 // Published images are independent of website captures. Never infer a second
@@ -148,3 +150,16 @@ export const appScreens: Extract<Reference,{rights:"licensed-screen"}>[] = [
     },
   },
 ];
+
+// Only checked-in approvals enter the runtime. CI verifies the complete
+// review fingerprint, media and credit against the independent intake gate.
+export const approvedScreens = approvals.map(({record})=>record as Candidate);
+for (const r of approvedScreens) {
+  const {slug,canonical,name,industry,screen,source,checked,observed,proposal,pattern,
+    width,height,author,license,proof} = r;
+  appScreens.push({
+    slug,canonical,name,industry,screen,source,checked,observed,proposal,pattern,
+    aliases:[],rights:"licensed-screen",
+    evidence:{method:"published",assets:"original-png",file:slug,width,height,author,license,proof},
+  });
+}
