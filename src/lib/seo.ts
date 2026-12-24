@@ -38,7 +38,7 @@ export interface PageSeo {
 export const PAGE_SEO = {
   home: {
     path: "/",
-    updated: "2026-12-22",
+    updated: "2026-12-24",
     title: "Tact: your AI stops making the same mistake twice",
     description: `Tact gives Claude Code, Cursor or any MCP client your rules and past lessons before each task, and keeps what went wrong after it. ${calls("free")} calls a month free.`,
   },
@@ -66,7 +66,7 @@ export const PAGE_SEO = {
   },
   docs: {
     path: "/docs",
-    updated: "2026-12-22",
+    updated: "2026-12-24",
     title: "Documentation: the loop, every tool, every error",
     description:
       "How to connect, the start and finish loop, and every Tact tool with its input schema, response shape, limits and error codes, generated from the live definitions.",
@@ -171,7 +171,7 @@ export const PAGE_SEO = {
   },
   go: {
     path: "/go",
-    updated: "2026-12-23",
+    updated: "2026-12-24",
     title: "Connect Tact and check your first MCP call",
     description:
       "Set up Claude Code, Codex or another compatible client, copy a first task and check for a recorded start. Use a manual handoff if your chat lacks MCP.",

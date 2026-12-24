@@ -404,6 +404,7 @@ export const ANSWERS: GuidePage[] = [
 
   answer({
     slug: "add-an-mcp-server-to-claude-code-cursor-or-codex",
+    updated: "2026-12-24",
     question: "How do I add an MCP server to Claude Code, Cursor, VS Code or Codex?",
     title: "How to add an MCP server to Claude Code, Cursor or VS Code",
     description:
