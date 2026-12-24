@@ -300,14 +300,16 @@ test("product picks open the official site separately from a stable study", asyn
     await page.setViewportSize({width,height:1000});
     await page.goto("/references");
     const cards = page.locator("main article");
-    await expect(cards).toHaveCount(21);
+    await expect(cards).toHaveCount(26);
     const order = () => cards.getByRole("link",{name:/Open live site/}).evaluateAll(els=>els.map(el=>el.getAttribute("href")));
     const first = await order();
     await expect(cards.locator("svg,iframe")).toHaveCount(0);
-    await expect(cards.locator("img")).toHaveCount(21);
-    await expect(page.getByText("10 sites · 39 screenshots")).toBeVisible();
-    expect(new Set(first).size).toBe(21);
+    await expect(cards.locator("img")).toHaveCount(26);
+    await expect(page.getByText("15 sites · 44 screenshots")).toBeVisible();
+    expect(new Set(first).size).toBe(26);
     await expect(page.getByText(/Live link only/)).toHaveCount(0);
+    await expect(cards.locator("img[loading=lazy]")).toHaveCount(22);
+    for (const img of await cards.locator("img").all()) await img.scrollIntoViewIfNeeded();
     await expect.poll(() => cards.locator("img").evaluateAll(images => images.every(img => img instanceof HTMLImageElement && img.naturalWidth === Number(img.getAttribute("width")) && img.naturalHeight === Number(img.getAttribute("height"))))).toBe(true);
     await page.getByRole("button",{name:"Shuffle"}).click();
     await expect(page).toHaveURL(/seed=/);
@@ -368,6 +370,7 @@ test("phone search only presents decoded captures and a failed asset removes its
   await page.goto("/references?collection=all&device=phone");
   await expect(page.getByRole("status").filter({hasText:"Some screenshots could not load"})).toContainText("17 screens");
   await expect(page.locator("main article")).toHaveCount(17);
+  for (const img of await page.locator("main article img").all()) await img.scrollIntoViewIfNeeded();
   await expect.poll(()=>page.locator("main article img").evaluateAll(images=>images.every(
     img=>img instanceof HTMLImageElement && img.naturalWidth===390 && img.naturalHeight===844))).toBe(true);
   await page.getByRole("search").getByRole("textbox").fill("editor");

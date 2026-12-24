@@ -11,8 +11,8 @@ import { checkImage } from "../scripts/frame-check";
 import guides from "../src/data/guide-links.json";
 
 it("decodes every supplied frame and rejects broken, blank or swapped captures",async()=>{
-  expect(new Set(visuals.map(v=>v.site.canonical)).size).toBe(10);
-  expect(new Set(visuals.map(v=>v.site.source)).size).toBe(21);
+  expect(new Set(visuals.map(v=>v.site.canonical)).size).toBe(15);
+  expect(new Set(visuals.map(v=>v.site.source)).size).toBe(26);
   for(const {site,capture,tags} of visuals) {
     expect(capture.source).toBe(site.source);
     expect(capture.date).toBe(site.checked);
@@ -42,7 +42,7 @@ it("keeps text-only material and unapproved sources out of search and every resu
   expect(found.items).toMatchObject([{id:"tact-plans",original:"https://www.tactmcp.com/pricing",viewport:"390x844"}]);
   expect(JSON.stringify(found)).not.toContain("untrusted.invalid");
   for(const name of ["ikea","fda","foundation","gallery.test"]) expect((await query(name).json()).items).toEqual([]);
-  const all = [1,2,3,4,5,6,7].flatMap(n=>visualResults("https://tact.dev","",n).items);
+  const all = [1,2,3,4,5,6,7,8,9].flatMap(n=>visualResults("https://tact.dev","",n).items);
   expect(all.map(x=>x.id)).toEqual(visuals.map(x=>x.site.slug));
 });
 
@@ -61,20 +61,25 @@ it("keeps the publisher link export bounded to metadata and out of selection",()
   ]);
 });
 
-it("pins unmodified desktop PNGs to individual sources, never fabricating a phone viewport",async()=>{
+it("pins unmodified desktop images to individual sources, never fabricating a phone viewport",async()=>{
   const credits=readFileSync("public/app-screens/NOTICE.txt","utf8");
   const hashes=new Map([
     ["wordpress-admin","3552300443321d565553fc3db74cdd3f6057cd16653c442b2b2d97b86ec6c6b3"],
     ["audacity-timeline","d3bc4cdfcc9b6909f7ebc683d8132feb70c0d6cd32259e47572f9107ca57fb72"],
     ["dbeaver-schema","9003b1696ad9f7c8247a9b7df55ddd47b1b12f4af1398c56406ba750bc50b2ff"],
+    ["jupyter-notebook","44f21c41ca354691447e758c7f6bfb07f403f24419981944d0fd06f92f3a51e1"],
+    ["dolphin-files","0c187568293f48abe37aa221962fc5413d85428395473e56fee010c41f0b3dcc"],
+    ["gimp-brush","65c5d508c04a9599b0be8c5b22f5ad67b0b73d33fd6faa2f29ca378a2dcf9da8"],
+    ["octave-workspace","fc6af23d4856dbf8340307d4a30a5f5a4571fd57c1b764a562851a73eed63507"],
+    ["kdenlive-workspace","d362d5a832d0567ca4fe4e4630d5a97868f99e614da4f36c8bc36e22e8aefcf8"],
   ]);
   const single=visuals.filter(v=>!v.capture.phone);
-  expect(single).toHaveLength(3);
+  expect(single).toHaveLength(8);
   for(const {site,capture} of single) {
     const bytes=readFileSync("public"+capture.desktop);
     expect(createHash("sha256").update(bytes).digest("hex")).toBe(hashes.get(site.slug));
-    const image=sharp(bytes,{failOn:"warning",limitInputPixels:2400*1600});
-    expect(await image.metadata()).toMatchObject({format:"png",width:capture.width,height:capture.height});
+    const image=sharp(bytes,{failOn:"warning",limitInputPixels:3044*2024});
+    expect(await image.metadata()).toMatchObject({format:capture.desktop.endsWith(".webp")?"webp":"png",width:capture.width,height:capture.height});
     await image.raw().toBuffer();
     expect(credits).toContain(capture.proof);
     expect(readFileSync("public"+capture.terms,"utf8").length).toBeGreaterThan(10000);
