@@ -25,7 +25,7 @@ import { designIntent } from "../prompts/design-directions";
 import { cleanRequest, improvementGoal, wantsDraft, wantsPromptRewrite } from "../prompts/optimize";
 import { wantsSpeed } from "../prompts/speed";
 import { checkInFor, isCheckIn } from "./checkin";
-import { LONG_REQUEST_CHARS, dictatedGoal, isJobList, readSpoken, repairSpeech, spokenGoal, type Dictation, testsFirst } from "./dictation";
+import { LONG_REQUEST_CHARS, dictatedGoal, isJobList, readSpoken, repairSpeech, spokenGoal, type Dictation, testsFirst, STOP_FIX } from "./dictation";
 import { memoriesInScope, words as topicWords, type Memory } from "./memory";
 import { taskReviews } from "./task-reviews";
 import { CODE_KINDS, classifyGoal, withoutApology, type MissionKind } from "./mission";
@@ -956,11 +956,6 @@ function pieces(request: string): string[] {
     .filter(Boolean);
 }
 
-/**
- * "Stop the cart from losing items" and "stop Tact reminding me" name something to fix. "Stop using emojis", "stop
- * the emojis" and "stop me from pushing to main" are how the user wants things done from here on.
- */
-const STOP_FIX = /^stop\s+(?!(?:me|us|yourself|you|and|if|when|before)\b)(?!(?:(?:always|just|constantly|even|ever)\s+)?(?!(?:pricing|string|thing|building|shipping|booking|billing|landing|meeting|setting|loading|marketing)\b)\w{2,}ing\b)(?:[\w'-]+\s+){1,6}?(?:from\s+)?(?:being|getting|(?!(?:some|any|every|no)thing)\w{3,}ing)\b/i;
 /** More orders that open a sentence. Words that are as often a name ("export", "import") need what they act on right after. */
 const MORE_ACTION = /^(?:rewrite|redo|rebuild|compress|translate|replace|convert|upgrade|debug|investigate|rotate|generate|revert|implement|integrate|configure|enable|disable|resize|restyle|(?:merge|export|import|speed up|sort out)(?= (?:the|a|an|my|our|all|every|these|this|both)\b))\b/i;
 const isOrder = (part: string) => ACTION.test(part) || MORE_ACTION.test(part) || STOP_FIX.test(part);

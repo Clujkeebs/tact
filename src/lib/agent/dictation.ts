@@ -99,6 +99,11 @@ const COMMA_ORDER = new RegExp(`,\\s+(?=(?:(?:please|pleae|plese|pleas|pls|plz|a
 const GENERIC_ORDER = /^(?!(?:i|i'm|we|you|they|he|she|it|this|that|these|those|the|a|an|my|our|your|their|his|her|its|there|here|what|why|how|when|where|who|which|if|because|since|although|though|while|once|as|in|on|at|for|with|from|to|of|by|about|into|is|are|was|were|be|been|do|does|did|has|have|had|can|could|will|would|should|shall|may|might|must|not|no|yes|maybe|also|just|very|really|so|and|but|or|then|well|ok|okay|right|sure|thanks|everyone|everything|nothing|something|someone|nobody|people|all|some|most|many|more|less|one|two|three|love|like|hate|enjoy|appreciate|thank|miss|remember|imagine|guess|suppose|hope|wish|bet|mean|know|think|feel|believe|doubt|wonder|notice|see|saw|heard|hear|got|went|yesterday|today|tonight|tomorrow|last|sometimes|usually|suddenly|before|after|until|during)\b)[a-z]{3,}(?<!ing|ly) (?:it|this|that|them|the|a|an|my|our|your|all|some|more|every|each)\b/i;
 /** "Stop adding emojis": an order not to do something. */
 const STOP_DOING = /^(?:please\s+)?stop (\w+ing\b.{3,})$/i;
+/**
+ * "Stop the cart from losing items" and "stop Tact reminding me" name something to fix. "Stop using emojis", "stop
+ * the emojis" and "stop me from pushing to main" are how the user wants things done from here on.
+ */
+export const STOP_FIX = /^stop\s+(?!(?:me|us|yourself|you|and|if|when|before)\b)(?!(?:(?:always|just|constantly|even|ever)\s+)?(?!(?:pricing|string|thing|building|shipping|booking|billing|landing|meeting|setting|loading|marketing)\b)\w{2,}ing\b)(?:[\w'-]+\s+){1,6}?(?:from\s+)?(?:being|getting|(?!(?:some|any|every|no)thing)\w{3,}ing)\b/i;
 const SCOPE = /^(?:we|you|i)(?: obviously| really)? (?:can't|cannot|won't|don't need to|shouldn't|aren't going to|are not going to) (.+?)(?:,? but (.+))?$/i;
 const DEFINE = /^(\S+(?: \S+){0,3}?) means (.{2,60}?)(?:,\s*(.+))?$/i;
 const AMBITION_LEAD = /^(?:(?:figure out|work out|find out|learn) how to |find a way to )/i;
@@ -501,6 +506,13 @@ export function readSpoken(request: string): (Dictation & { asks: number }) | nu
       out.limits.push(`Stop ${stopDoing[1].trim()}`);
       around.push(text);
       return "other";
+    }
+
+    if (STOP_FIX.test(text)) {
+      const [stop, ...then] = text.split(COMMA_ORDER);
+      addJob(stop, sentence);
+      for (const order of then) classify(order.replace(/^and\s+/i, ""), depth + 1);
+      return "job";
     }
 
     // "We're rebuilding our own version of it": the plan, said as what we are doing.
