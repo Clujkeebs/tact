@@ -36,9 +36,9 @@ export const WORKSPACE_TOOL_CATALOGUE = [
   },
   {
     name: "list_templates",
-    title: "Search real design screens",
+    title: "Search real design screenshots",
     description:
-      "Search screenshots by q (app, task, pattern, phone or desktop). Returns source, traits and design briefs. Generated templates are retired.",
+      "Search screenshots with q (app, task, pattern, phone or desktop). Returns source, traits and design briefs. Generated templates are retired.",
   },
   {
     name: "create_project",
