@@ -207,7 +207,7 @@ if (/db[\\\\/]migrations[\\\\/]/.test(file)) {
       p("We ran this script on its own with two sample inputs. It blocked a file in db/migrations and let a file in src through. As written it also blocks new files in that folder, so change the test if Claude should create them. The ", link("hooks guide", "https://code.claude.com/docs/en/hooks-guide"), " has more examples."),
       h2("If it works, then stops working"),
       p("Long chats get compacted, which replaces the conversation with a summary. Your root CLAUDE.md is read from disk again afterwards. A rule you only said in chat is not, unless the summary kept it. See ", link("what survives compaction", "/blog/claude-code-prompt-is-too-long"), "."),
-      p("And if you keep correcting the same thing in chat after chat, the rule may not be in any file yet. Our guide on ", link("why an agent repeats a mistake", "/blog/agent-repeats-mistakes"), " covers that case."),
+      p("And if you keep correcting the same thing in chat after chat, the rule may not be in any file yet. Our guide on ", link("why an agent repeats a mistake", "/blog/agent-repeats-mistakes"), " covers that case. If what it gets wrong is a name you dictated, ", link("fix the voice typing first", "/answers/stop-voice-typing-getting-names-wrong-in-ai-chats"), "."),
       h2("What we tested"),
       p("Seven file setups, one run each, with the Haiku model. That is enough to see what loads, which does not depend on luck. It is not enough to say how often a loaded rule is followed, so we do not give a number for that."),
     ],

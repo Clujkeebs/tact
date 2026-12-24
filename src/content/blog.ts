@@ -81,7 +81,7 @@ export const BLOG_POSTS: BlogPost[] = [
       h2("Start with the messy version"),
       { type: "quote", text: "Um, checkout fails when I tap twice on mobile. Keep the Stripe setup unchanged." },
       p("The word “twice” matters. A user who taps once and a user who double-taps can reach the same confirmation screen while producing different order counts. A screenshot of that screen can hide the failure."),
-      p("Paste the example into the ", link("prompt optimizer", "/prompts"), ". Open the constraints list. The instruction about Stripe should still be there. If you dictate a filename, a version or a specific API field, check its spelling too. A transcript can be wrong before it ever reaches the agent."),
+      p("Paste the example into the ", link("prompt optimizer", "/prompts"), ". Open the constraints list. The instruction about Stripe should still be there. If you dictate a filename, a version or a specific API field, check its spelling too. A transcript can be wrong before it ever reaches the agent. If the same names keep going wrong, ", link("give your AI a list of them", "/answers/stop-voice-typing-getting-names-wrong-in-ai-chats"), "."),
       h2("Separate what you observed from a guess"),
       p("The report describes a gesture and a symptom. It says nothing about whether a handler fired twice, a request was retried or the server accepted two orders. Asking the agent to disable the button immediately would turn one possible fix into a requirement."),
       p("Start by reproducing the gesture with a test account and a simulated payment. Count requests and orders separately. If the second tap generates no request, the cause is probably elsewhere. Keep the observation even when it contradicts the first theory."),

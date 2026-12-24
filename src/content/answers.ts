@@ -323,6 +323,8 @@ export const ANSWERS: GuidePage[] = [
       { text: "Landing page audit tool", href: "/landing-page-audit" },
       { text: "audit_page in the docs", href: "/docs#audit_page" },
       { text: "Writing a hero copy brief", href: "/blog/hero-copy-brief" },
+      { text: "How big a button should be on a phone", href: "/references/mobile-button-size" },
+      { text: "Tact compared with page performance audit tools", href: "/compare/tact-vs-page-performance-audit-tools" },
     ],
   }),
 
@@ -625,6 +627,7 @@ export const ANSWERS: GuidePage[] = [
       },
     ],
     related: [
+      "stop-voice-typing-getting-names-wrong-in-ai-chats",
       "make-a-coding-agent-remember-my-rules",
       "know-if-an-ai-agents-fix-improved-the-page",
       "make-claude-code-build-better-looking-websites",
@@ -701,6 +704,7 @@ export const ANSWERS: GuidePage[] = [
       { text: "Font pairing generator", href: "/font-pairing-generator" },
       { text: "pick_fonts in the docs", href: "/docs#pick_fonts" },
       { text: "Logo coach", href: "/logo-coach" },
+      { text: "Heading sizes on desktop and mobile", href: "/references/heading-size-desktop-vs-mobile" },
     ],
   }),
 
@@ -831,6 +835,7 @@ export const ANSWERS: GuidePage[] = [
       },
     ],
     related: [
+      "stop-voice-typing-getting-names-wrong-in-ai-chats",
       "get-an-ai-agent-to-finish-a-long-task-without-drifting",
       "make-cursor-follow-a-design-system",
       "make-claude-code-build-better-looking-websites",
