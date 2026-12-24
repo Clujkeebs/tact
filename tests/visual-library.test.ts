@@ -6,21 +6,12 @@ import { sites } from "../src/lib/design-references";
 import { selection } from "../src/lib/projects/design-selection";
 import { visualFor, visualResults, visuals } from "../src/lib/visual-library";
 
-async function checkImage(bytes:Buffer, width:number, height:number) {
-  const decoder = sharp(bytes,{failOn:"warning",limitInputPixels:1300*900});
-  const info = await decoder.metadata();
-  if (info.format!=="webp" || info.width!==width || info.height!==height || (info.pages??1)!==1)
-    throw Error("Unexpected format or viewport");
-  // Decode all pixels. Reject empty frames even if the WebP header looks right.
-  const pixels = await decoder.flatten().greyscale().raw().toBuffer();
-  let sum = 0, squares = 0;
-  for (const value of pixels) {sum += value; squares += value*value;}
-  if (Math.sqrt(squares/pixels.length - (sum/pixels.length)**2) < 5) throw Error("Blank or near-flat capture");
-}
+import { checkImage } from "../scripts/frame-check";
+import guides from "../src/data/guide-links.json";
 
 it("decodes both frames of every editorial pick and rejects broken, blank or swapped captures",async()=>{
   expect(new Set(visuals.map(v=>v.site.canonical)).size).toBe(7);
-  expect(new Set(visuals.map(v=>v.site.source)).size).toBe(9);
+  expect(new Set(visuals.map(v=>v.site.source)).size).toBe(18);
   for(const {site,capture,tags} of visuals) {
     expect(capture.source).toBe(site.source);
     expect(capture.date).toBe(site.checked);
@@ -38,7 +29,7 @@ it("decodes both frames of every editorial pick and rejects broken, blank or swa
   await expect(checkImage(data.subarray(0,100),390,844)).rejects.toThrow();
   const blank = await sharp({create:{width:390,height:844,channels:3,background:"white"}}).webp().toBuffer();
   await expect(checkImage(blank,390,844)).rejects.toThrow(/Blank/);
-});
+},30000);
 
 it("keeps text-only material and unapproved sources out of search and every result page",async()=>{
   expect(sites.filter(s=>s.rights==="opendesignmd-mit").every(s=>!visualFor(s))).toBe(true);
@@ -48,6 +39,21 @@ it("keeps text-only material and unapproved sources out of search and every resu
   expect(found.items).toMatchObject([{id:"tact-plans",original:"https://www.tactmcp.com/pricing",viewport:"390x844"}]);
   expect(JSON.stringify(found)).not.toContain("untrusted.invalid");
   for(const name of ["ikea","fda","foundation","gallery.test"]) expect((await query(name).json()).items).toEqual([]);
-  const all = [1,2,3].flatMap(n=>visualResults("https://tact.dev","",n).items);
+  const all = [1,2,3,4,5,6].flatMap(n=>visualResults("https://tact.dev","",n).items);
   expect(all.map(x=>x.id)).toEqual(visuals.map(x=>x.site.slug));
+});
+
+it("keeps the publisher link export bounded to metadata and out of selection",()=>{
+  expect(guides).toHaveLength(631);
+  expect(new Set(guides.map(g=>g.host)).size).toBe(guides.length);
+  for(const g of guides){
+    expect(Object.keys(g).sort()).toEqual(["category","host","slug","updated"]);
+    expect(g.slug).toMatch(/^[a-z0-9-]{1,80}$/);
+    expect(g.host).toMatch(/^(?:[a-z0-9-]+\.)+[a-z]{2,63}$/);
+  }
+  expect(selection("agentation-dev")).toBeUndefined();
+  expect(visualResults("https://tact.dev","agentation.dev").total).toBe(0);
+  expect(visualResults("https://tact.dev","phone calculator").items).toMatchObject([
+    {id:"tcg-profit",viewport:"390x844",credit:"TCG Speed Shipper"},
+  ]);
 });

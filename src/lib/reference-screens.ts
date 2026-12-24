@@ -1,3 +1,5 @@
+import { flows } from "./product-flows";
+import { captureFor } from "./reference-captures";
 import { sites, type Reference } from "./design-references";
 
 // Child screens share the parent's canonical identity. Only editorial data,
@@ -35,4 +37,13 @@ export const screens: Reference[] = [
     },
   },
 ];
+for (const {slug,parent,source,date,tags,screen,observed,proposal} of flows) {
+  const site = sites.find(s=>s.slug===parent);
+  if (!site || !("observed" in site) || new URL(source).origin !== new URL(site.source).origin ||
+      !slug.startsWith(parent+"-") || [...sites,...screens].some(s=>s.slug===slug || s.source===source))
+    throw Error("Review screen identity: "+slug);
+  const child = {...site,slug,source,checked:date,name:site.name+" · "+tags[0],screen,observed,proposal};
+  if (!captureFor(child)) throw Error("Missing exact capture permission: "+slug);
+  screens.push(child);
+}
 export const referenceRecords = [...sites,...screens];
