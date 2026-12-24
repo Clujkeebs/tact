@@ -197,11 +197,11 @@ export function GuideArticle({ page: raw }: { page: GuidePage }) {
                 <div>
                   <p className="font-heading text-lg tracking-tight">Try it with your own agent.</p>
                   <p className="mt-1 text-sm text-muted">
-                    {PLANS.free.callsPerMonth} free calls a month, every tool, MCP and REST.
+                    {PLANS.free.callsPerMonth} free calls a month. No card. Most apps need no key.
                   </p>
                 </div>
-                <Link href="/login?mode=signup&next=/dashboard" className="btn-primary shrink-0">
-                  Get an API key
+                <Link href="/go" className="btn-primary shrink-0">
+                  Connect your agent
                 </Link>
               </div>
             </div>

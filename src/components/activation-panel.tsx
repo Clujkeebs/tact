@@ -263,8 +263,8 @@ export function ActivationPanel({
           </div>
           <div className="mt-4">
             <p className="mb-3 max-w-prose text-sm leading-relaxed text-muted">
-              Claude, Claude Code and the Codex CLI sign in, so they need no API key. Cursor (Grok Build), Freebuff
-              and raw requests send a key.
+              Claude, Claude Code, Cursor (Grok Build) and the Codex CLI sign in, so they need no API key. Freebuff and
+              raw requests send a key.
             </p>
             <InstallTabs
               initialClient={initialClient}
@@ -280,7 +280,7 @@ export function ActivationPanel({
               className="mt-3 rounded-card border border-line/40"
             >
               <summary className="cursor-pointer px-4 py-2.5 text-sm text-ink">
-                API key for Cursor (Grok Build), Freebuff, Codex and raw requests
+                API key for Freebuff, raw requests and other apps without sign-in
               </summary>
               <div className="px-4 pb-4 pt-1">
                 <KeyPanel

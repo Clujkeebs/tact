@@ -17,7 +17,7 @@ export function installDashboard(value: unknown) {
 // Only URL/OAuth paths and the manual fallback are offered on the public goal page.
 export const goClients = {
   claude: installClients.claude, chatgpt: "ChatGPT web", codex: "Codex CLI",
-  "claude-code": installClients["claude-code"], gemini: "Gemini CLI", other: "Other remote MCP client",
+  "claude-code": installClients["claude-code"], cursor: `Cursor (${installClients.grok})`, gemini: "Gemini CLI", other: "Other remote MCP client",
   manual: "My chat has no custom MCP",
 };
 export type GoClient = keyof typeof goClients;

@@ -26,6 +26,10 @@ function Setup({ client, baseUrl, lean, onManual }: { client: Client; lean: bool
   return <div className="space-y-3">
     <h3 className="font-medium text-ink">1. Connect {clients[client]}</h3>
     {client === "claude" && <p><a className="link-underline text-accent" target="_blank" rel="noopener noreferrer" href={snippets.claudeConnectorUrl}>Add Tact to Claude ↗</a> or paste this URL under Customize → Connectors → Add custom connector.</p>}
+    {client === "cursor" && <>
+      <p><a className="btn-primary" href={snippets.cursorInstallUrl}>Add to Cursor</a></p>
+      <p>The app opens and asks to install tact. It may be called Grok Build. If nothing opens, add a remote server with this URL in its MCP settings.</p>
+    </>}
     {client === "chatgpt" && <>
       <p>Creating a custom connection requires ChatGPT web and <a className="link-underline" href="https://help.openai.com/en/articles/12584461">workspace permission</a> on Business or Enterprise/Edu. The mobile app can’t create one. If Tact is already available in your workspace, skip to step 2.</p>
       <div>

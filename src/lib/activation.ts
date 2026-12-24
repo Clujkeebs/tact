@@ -69,6 +69,10 @@ export interface ActivationSnippets {
   leanUrl: string;
   /** Opens Claude's Add custom connector dialog with the name and URL already filled in. */
   claudeConnectorUrl: string;
+  /** Opens Cursor (Grok Build) and asks to install Tact. It signs in, so there is no key in it. */
+  cursorInstallUrl: string;
+  /** The same server for `.cursor/mcp.json`, with sign-in instead of a key. */
+  cursorJson: string;
   /** Claude Code, recommended: the plugin. No key. */
   claudeCodePlugin: string;
   /** The plugin install as one line for a terminal. */
@@ -175,6 +179,8 @@ export function buildActivationSnippets(input: ActivationSnippetInput): Activati
     mcpUrl,
     leanUrl: `${mcpUrl}?tools=lean`,
     claudeConnectorUrl: claudeConnectorLink(mcpUrl),
+    cursorInstallUrl: cursorInstallLink(mcpUrl),
+    cursorJson: JSON.stringify({ mcpServers: { tact: { url: mcpUrl } } }, null, 2),
     claudeCodePlugin: CLAUDE_CODE_PLUGIN,
     claudeCodeTerminal: CLAUDE_CODE_TERMINAL,
     claudeCode,
@@ -262,4 +268,12 @@ export function parseActivationSnapshot(payload: unknown): ActivationSnapshot | 
 export function claudeConnectorLink(mcpUrl: string, name = "Tact"): string {
   const query = new URLSearchParams({ modal: "add-custom-connector", connectorName: name, connectorUrl: mcpUrl });
   return `https://claude.ai/customize/connectors?${query}`;
+}
+
+/**
+ * Cursor's install link: the server's entry as base64 JSON, without the name around it. Cursor became Grok Build and
+ * kept the cursor:// scheme. Format from cursor.com/docs/mcp/install-links, read 2026-12-24.
+ */
+export function cursorInstallLink(mcpUrl: string): string {
+  return `cursor://anysphere.cursor-deeplink/mcp/install?name=tact&config=${encodeURIComponent(btoa(JSON.stringify({ url: mcpUrl })))}`;
 }

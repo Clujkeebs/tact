@@ -13,6 +13,7 @@ Your agents now share one marketing plan, can check their own work against your 
 - marketing_plan keeps one plan that every connected assistant follows: product, audience, offer, proof, campaigns, drafts and results. When you ask for marketing work, start says where the plan stands and which drafts wait for you. It never posts or spends, and a draft counts as approved only with the exact text you said yes to. Free.
 - double_check lets your agent compare its reading with your exact words before it starts, check a risky action against your rules, and find claims with no proof before it replies. It stores nothing and is free.
 - digest_text cuts a long document, transcript, log, test run, JSON or diff, up to 400,000 characters, down to what matters, and reads any section of a document back word for word. Documents are kept for 24 hours, or not at all if you say so. Free, over MCP and at POST /api/v1/digest_text.
+- Add to Cursor: one button installs Tact in Cursor (Grok Build), and you sign in. No key and no file to edit.
 - Tact speaks the newest MCP version, 2026-07-28. Apps that ask for it first, Claude and ChatGPT among them, no longer get a refusal and a second handshake before each connection. Older apps connect as before.
 - Forgot your password? Support can now reply with a link that lets you choose a new one. It works once, for 24 hours.
 - Agents can pass ruled_out in start: each thing you want left alone, left out or not done, in your words. Tact adds it to the limits only if you wrote it, and it can never remove a limit. On 60 new test messages every ruled-out part was kept in 60, against 36 from Tact's own reading.
@@ -26,6 +27,7 @@ Your agents now share one marketing plan, can check their own work against your 
 ### Improved
 
 - Studio asks what you offer when you have no site yet. Three or more lines with a price become a price list, and described ones become blocks.
+- Guides, posts and free tool pages now lead to the page that connects your app in one step. Before, they asked you to get an API key, which most apps do not need.
 - Moving, resizing or placing the logo you already have (make the logo bigger) is a small change now, not a branding job with five design tools and a question.
 - When a key is missing or wrong, the message gives the full address to get one and says that apps can sign in without a key.
 - MCP directories can read Tact's tool list without an account, and /.well-known/mcp.json says where the server is. Running a tool still needs you to sign in.

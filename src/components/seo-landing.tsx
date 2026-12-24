@@ -130,8 +130,8 @@ export async function SeoLanding({ page }: { page: SeoPage }) {
                 <a href="#try" className="btn-primary">
                   Try it now
                 </a>
-                <Link href="/login?next=/dashboard" className="btn-ghost">
-                  Get a free key
+                <Link href="/go" className="btn-ghost">
+                  Connect your agent
                 </Link>
               </div>
             </div>
@@ -335,11 +335,11 @@ export async function SeoLanding({ page }: { page: SeoPage }) {
               Give your agent this decision in one call.
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm text-muted">
-              {PLANS.free.callsPerMonth} free calls a month on every tool. No card, no sales call.
+              {PLANS.free.callsPerMonth} free calls a month on every tool. No card. Most apps need no key.
             </p>
             <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-              <Link href="/login?mode=signup&next=/dashboard" className="btn-primary">
-                Get an API key
+              <Link href="/go" className="btn-primary">
+                Connect your agent
               </Link>
               <Link href="/pricing" className="btn-ghost">
                 See pricing

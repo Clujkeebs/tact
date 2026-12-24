@@ -13,6 +13,8 @@ import { CopyButton } from "./copy-button";
  */
 export interface InstallSnippets {
   claudeConnectorUrl: string;
+  cursorInstallUrl: string;
+  cursorJson: string;
   claudeCodeTerminal: string;
   /** True when a key the user just created is already inside the key snippets. */
   includesKey?: boolean;
@@ -250,7 +252,26 @@ export function InstallTabs({
     ],
     grok: [
       {
-        title: "Add a config file",
+        title: "Add it with one click",
+        access: "No key needed",
+        code: snippets.cursorJson,
+        file: ".cursor/mcp.json",
+        action: { href: snippets.cursorInstallUrl, label: "Add to Cursor" },
+        lead: "Works whether your app says Cursor or Grok Build.",
+        steps: [
+          "Choose Add to Cursor. The app opens and asks to install tact.",
+          "Check the URL is the one shown here, then install it.",
+          "When the app asks you to sign in, make your free Tact account or sign in, then click Allow access.",
+        ],
+        notes: [
+          <>
+            If the button does nothing, save the file above as <Mono>.cursor/mcp.json</Mono> in the project, or{" "}
+            <Mono>~/.cursor/mcp.json</Mono> for every project.
+          </>,
+        ],
+      },
+      {
+        title: "Use an API key instead",
         access: "Uses your API key",
         code: snippets.mcpJson,
         file: ".cursor/mcp.json",
@@ -412,8 +433,7 @@ export function InstallTabs({
                 {block.action ? (
                   <a
                     href={block.action.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    {...(block.action.href.startsWith("https:") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                     className="btn-primary mt-3 w-full sm:w-auto"
                   >
                     {block.action.label}

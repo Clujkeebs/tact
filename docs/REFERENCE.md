@@ -30,7 +30,9 @@ claude mcp add --transport http tact https://www.tactmcp.com/mcp
 
 Run `/mcp` to sign in, or add `--header "Authorization: Bearer YOUR_KEY"` with a key from the dashboard.
 
-**Grok Build (the app that was Cursor until 30 November 2026), Codex and any MCP client:** copy the snippet from https://www.tactmcp.com/docs.
+**Grok Build (the app that was Cursor until 30 November 2026):** choose Add to Cursor at https://www.tactmcp.com/go?client=cursor and sign in. No key.
+
+**Codex and any MCP client:** copy the snippet from https://www.tactmcp.com/docs.
 
 Then paste this as your first prompt:
 

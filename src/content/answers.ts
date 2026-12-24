@@ -425,11 +425,11 @@ export const ANSWERS: GuidePage[] = [
       {
         heading: "Cursor",
         paragraphs: [
-          "Cursor reads MCP servers from .cursor/mcp.json in the project, or from the global file in your home directory. Add the server under mcpServers with its URL and headers, then check the tools appear in Cursor's MCP settings.",
+          "Cursor reads MCP servers from .cursor/mcp.json in the project, or from the global file in your home directory. Add the server under mcpServers with its URL. Cursor opens the sign-in if the server supports OAuth. For a server that takes a key, add a headers entry. Then check the tools appear in Cursor's MCP settings.",
         ],
         code: {
           title: ".cursor/mcp.json",
-          code: '{\n  "mcpServers": {\n    "tact": {\n      "url": "{origin}/mcp",\n      "headers": { "Authorization": "Bearer YOUR_API_KEY" }\n    }\n  }\n}',
+          code: '{\n  "mcpServers": {\n    "tact": {\n      "url": "{origin}/mcp"\n    }\n  }\n}',
         },
       },
       {
@@ -458,7 +458,7 @@ export const ANSWERS: GuidePage[] = [
       columns: ["Client", "Where to add the server", "Authentication"],
       rows: [
         ["Claude Code", "claude mcp add --transport http", "Header flag, or OAuth sign-in"],
-        ["Cursor", ".cursor/mcp.json", "headers in the JSON entry"],
+        ["Cursor", ".cursor/mcp.json", "OAuth sign-in, or headers in the JSON entry"],
         ["Claude Desktop", "Connectors in settings", "OAuth sign-in or a request header"],
         ["Codex", "Codex configuration file", "See the Codex documentation"],
         ["stdio-only clients", "mcp-remote bridge", "Header passed to the bridge"],

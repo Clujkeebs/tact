@@ -1,3 +1,4 @@
+import { PLANS } from "@/lib/plans";
 import { relatedPostsFor } from "@/lib/seo-loop/related";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -84,11 +85,11 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
 
               <div className="mt-12 flex flex-col gap-4 rounded-panel border border-line/40 bg-surface/60 p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="font-heading text-lg tracking-tight">Run the examples yourself.</p>
-                  <p className="mt-1 text-sm text-muted">50 free calls, every tool, REST and MCP.</p>
+                  <p className="font-heading text-lg tracking-tight">Your AI stops making the same mistake twice.</p>
+                  <p className="mt-1 text-sm text-muted">{PLANS.free.callsPerMonth} free calls a month. No card. Most apps need no key.</p>
                 </div>
-                <Link href="/login?mode=signup&next=/dashboard" className="btn-primary shrink-0">
-                  Get an API key
+                <Link href="/go" className="btn-primary shrink-0">
+                  Connect your agent
                 </Link>
               </div>
             </div>

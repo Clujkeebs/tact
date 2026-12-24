@@ -220,7 +220,7 @@ describe("the activation panel", () => {
   });
 
   it("keeps the key behind a closed disclosure until the account has one", () => {
-    const summary = "API key for Cursor (Grok Build), Freebuff, Codex and raw requests";
+    const summary = "API key for Freebuff, raw requests and other apps without sign-in";
     const closed = render({});
     expect(closed).toContain(summary);
     expect(closed).not.toMatch(/<details[^>]*\sopen/);
