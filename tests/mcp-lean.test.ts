@@ -1781,6 +1781,9 @@ it("finds the same credited screen through full and lean clients without revivin
       {id:"tcg",image:"https://tact.dev/captures/tcg-390.webp",viewport:"390x844",
         credit:"TCG Speed Shipper",layout:expect.any(String),tradeoff:expect.any(String)}]}});
     expect(delegated.body.library).toEqual(direct.body.library);
+    const screen = await lean.call("use",{tool:"list_templates",input:{q:"wordpress dashboard"}});
+    expect(screen.body.library.items).toMatchObject([{id:"wordpress-admin",viewport:null,imagePixels:"2400x1600",rights:"GPL-2.0-or-later"}]);
+    expect((await full.call("list_templates",{q:"wordpress phone"})).body.library.items).toEqual([]);
     expect((await full.call("list_templates",{q:"ikea"})).body.library.items).toEqual([]);
   } finally {await full.close();await lean.close();}
 });

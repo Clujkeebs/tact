@@ -1,10 +1,23 @@
 import Image from "next/image";
 import type { Reference } from "@/lib/design-references";
-import { captureFor } from "@/lib/reference-captures";
+import { frameFor } from "@/lib/reference-captures";
 
 export function ReferenceCapture({ site, detail = false }: { site: Reference; detail?: boolean }) {
-  const shot = captureFor(site);
+  const shot = frameFor(site);
   if (!shot) return null;
+  if (shot.terms !== undefined) return <figure className="card mb-6 overflow-hidden">
+    <a href={shot.desktop} target="_blank" rel="noopener noreferrer">
+      <Image unoptimized src={shot.desktop} width={shot.width} height={shot.height}
+        className="h-auto w-full" alt={site.name+" desktop screenshot, open original PNG"}/>
+    </a>
+    <figcaption className="p-4 text-sm leading-relaxed">
+      {shot.author} · {shot.date} · {shot.width} × {shot.height} image pixels · Desktop only<br/>
+      <a className="underline" href={shot.proof}>Original file and credit on Wikimedia Commons</a> ·{" "}
+      <a className="underline" href={shot.terms}>{shot.license}</a> ·{" "}
+      <a className="underline" href="/app-screens/NOTICE.txt">Notices</a>
+      <p>Unmodified PNG. The viewport and current interface are unverified.</p>
+    </figcaption>
+  </figure>;
   return <figure className={detail ? "mb-6" : "border-b border-line"}>
     <div className={detail ? "grid items-start gap-3 sm:grid-cols-[3fr_1fr]" : ""}>
       <a href={detail ? shot.desktop : site.source} target="_blank" rel="noopener noreferrer" className="block focus-visible:outline-offset-[-3px]">

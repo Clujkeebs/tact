@@ -1,0 +1,25 @@
+These independent screenshot files are distributed unchanged under the
+file-specific licenses linked below, separate from Tact's software license.
+The original PNGs are available directly in this directory, without
+additional restrictions or warranty. Product marks belong to their owners.
+No affiliation or endorsement is implied.
+
+wordpress.png — WordPress 7.0 Dashboard
+WordPress Foundation, uploaded by Schuer, 21 May 2026
+https://commons.wikimedia.org/wiki/File:WordPress_7.0_Dashboard.png?oldid=1267223002
+GPL-2.0-or-later (gpl-2.txt)
+
+audacity.png — Audacity version 4.0
+Zurel, 3 September 2026
+https://commons.wikimedia.org/wiki/File:Audacity_version_4.0.png?oldid=1293097786
+GPL-2.0-or-later (gpl-2.txt)
+
+dbeaver.png — DBeaver 22.0.0 screenshot
+Copyright © DBeaver developers. Screenshot by VulcanSphere, 19 March 2022
+https://commons.wikimedia.org/wiki/File:DBeaver_22.0.0_screenshot.png?oldid=872961810
+Licensed under the Apache License, Version 2.0 (apache-2.txt).
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.

@@ -319,3 +319,27 @@ and compare with src/data/guide-links.json. Only host, slug, publisher
 category and update date are retained under the OpenDesignMD MIT notice.
 Links are constructed on the fixed publisher origin. This directory
 confers no capture rights and cannot supply a project selection.
+
+## Published desktop software · 2026-12-24
+
+These are separately licensed screenshots, not Tact browser captures or
+templates. Keep the original files byte-for-byte, independent of the code
+license. Source pages, revision IDs, credits and exact license texts ship in
+public/app-screens. Dates are the publisher's image dates. File dimensions
+do not establish a CSS viewport. No phone image is generated, inferred or
+included in phone search. Review again before any substitution.
+
+| File and original download | File-level evidence on Wikimedia Commons | Review |
+| --- | --- | --- |
+| [wordpress.png](https://upload.wikimedia.org/wikipedia/commons/e/e0/WordPress_7.0_Dashboard.png) | [WordPress Foundation, uploaded by Schuer, GPL-2.0-or-later](https://commons.wikimedia.org/wiki/File:WordPress_7.0_Dashboard.png?oldid=1267223002) | Default installation, site health and quick draft. No customer dashboard. |
+| [audacity.png](https://upload.wikimedia.org/wikipedia/commons/5/5d/Audacity_version_4.0.png) | [Zurel, GPL-2.0-or-later](https://commons.wikimedia.org/wiki/File:Audacity_version_4.0.png?oldid=1293097786) | Aligned timeline and track controls. No audio included. |
+| [dbeaver.png](https://upload.wikimedia.org/wikipedia/commons/f/fc/DBeaver_22.0.0_screenshot.png) | [DBeaver developers, VulcanSphere, Apache-2.0](https://commons.wikimedia.org/wiki/File:DBeaver_22.0.0_screenshot.png?oldid=872961810) | Generic schema and column types. Already cropped by the source contributor. Historical interface. |
+
+Check the file's own licensing section and any additional visible content.
+No application executable or source code is distributed. Retain the original
+PNG as the editable source, notices and license files with any redistribution.
+The SHA-256 locks in tests/visual-library.test.ts apply to the exact downloads.
+Verify official product links separately from file credits. Test both desktop
+and phone queries, single-image project selection, credit and rejection of
+missing media. The Penpot media kit describes story coverage. It was not
+treated as authorization for inclusion here.

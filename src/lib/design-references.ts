@@ -74,7 +74,10 @@ const publisher = direct.omit({pattern:true, observed:true}).extend({
     !/[`<>$\\]|!\[|\]\(|https?:\/\//i.test(data.replace(row.source, ""));
 }, "Only reviewed plain text and a canonical site link are allowed");
 const site = z.discriminatedUnion("rights", [direct, publisher]);
-export type Reference = z.infer<typeof site>;
+export type Reference = z.infer<typeof site> | (Omit<z.infer<typeof direct>, "rights"|"evidence"> & {
+  rights:"licensed-screen";
+  evidence:{method:"published"; assets:"original-png"; width:number; height:number; file:string; author:string; license:"GPL-2.0-or-later"|"Apache-2.0"; proof:string};
+});
 
 export function reviewSites(rows: unknown) {
   const entries = z.array(site).min(1).parse(rows);

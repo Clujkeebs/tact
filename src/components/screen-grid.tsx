@@ -10,14 +10,14 @@ export function ScreenGrid({ children, phone, shuffled }: { children: ReactNode;
   const count = cards.length - failed.length;
   const inspect = useCallback((target: EventTarget | null) => {
     if (!(target instanceof HTMLImageElement) || !target.complete) return;
-    if (target.naturalWidth === (phone ? 390 : 1300) && target.naturalHeight === (phone ? 844 : 900)) return;
+    if (target.naturalWidth === Number(target.getAttribute("width")) && target.naturalHeight === Number(target.getAttribute("height"))) return;
     const id = target.closest("[data-frame]")?.getAttribute("data-frame");
     if (id) setFailed(prev => prev.includes(Number(id)) ? prev : [...prev, Number(id)]);
-  }, [phone]);
+  }, []);
   useEffect(() => { grid.current?.querySelectorAll("img").forEach(inspect); }, [inspect]);
   return <>
     <p role="status" className="mb-4 text-sm text-muted">
-      {shuffled && "Shuffled · "}{count} {count === 1 ? "screen" : "screens"} · {phone?"390 × 844":"1300 × 900"}
+      {shuffled && "Shuffled · "}{count} {count === 1 ? "screen" : "screens"} · {phone?"390 × 844":"Desktop"}
       {failed.length > 0 && " · Some screenshots could not load. Refresh to retry."}
     </p>
     <div ref={grid} onLoadCapture={event=>inspect(event.target)} onErrorCapture={event=>inspect(event.target)}

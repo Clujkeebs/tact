@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import { expect, it } from "vitest";
@@ -9,9 +10,9 @@ import { visualFor, visualResults, visuals } from "../src/lib/visual-library";
 import { checkImage } from "../scripts/frame-check";
 import guides from "../src/data/guide-links.json";
 
-it("decodes both frames of every editorial pick and rejects broken, blank or swapped captures",async()=>{
-  expect(new Set(visuals.map(v=>v.site.canonical)).size).toBe(7);
-  expect(new Set(visuals.map(v=>v.site.source)).size).toBe(18);
+it("decodes every supplied frame and rejects broken, blank or swapped captures",async()=>{
+  expect(new Set(visuals.map(v=>v.site.canonical)).size).toBe(10);
+  expect(new Set(visuals.map(v=>v.site.source)).size).toBe(21);
   for(const {site,capture,tags} of visuals) {
     expect(capture.source).toBe(site.source);
     expect(capture.date).toBe(site.checked);
@@ -19,12 +20,14 @@ it("decodes both frames of every editorial pick and rejects broken, blank or swa
     expect(tags.length).toBeGreaterThan(1);
     expect(visualFor({...site,checked:"2020-01-01"})).toBeUndefined();
     expect(visualFor({...site,slug:"unknown"})).toBeUndefined();
-    await checkImage(readFileSync("public"+capture.desktop),1300,900);
-    await checkImage(readFileSync("public"+capture.phone),390,844);
+    if (capture.phone) {
+      await checkImage(readFileSync("public"+capture.desktop),1300,900);
+      await checkImage(readFileSync("public"+capture.phone),390,844);
+    }
     for(const other of visuals) if (site.slug!==other.site.slug)
       expect(selection(site.slug+","+other.site.slug)?.examples).toHaveLength(2);
   }
-  const data = readFileSync("public"+visuals[0].capture.phone);
+  const data = readFileSync("public"+visuals.find(v=>v.capture.phone)!.capture.phone);
   await expect(checkImage(data,1300,900)).rejects.toThrow();
   await expect(checkImage(data.subarray(0,100),390,844)).rejects.toThrow();
   const blank = await sharp({create:{width:390,height:844,channels:3,background:"white"}}).webp().toBuffer();
@@ -39,7 +42,7 @@ it("keeps text-only material and unapproved sources out of search and every resu
   expect(found.items).toMatchObject([{id:"tact-plans",original:"https://www.tactmcp.com/pricing",viewport:"390x844"}]);
   expect(JSON.stringify(found)).not.toContain("untrusted.invalid");
   for(const name of ["ikea","fda","foundation","gallery.test"]) expect((await query(name).json()).items).toEqual([]);
-  const all = [1,2,3,4,5,6].flatMap(n=>visualResults("https://tact.dev","",n).items);
+  const all = [1,2,3,4,5,6,7].flatMap(n=>visualResults("https://tact.dev","",n).items);
   expect(all.map(x=>x.id)).toEqual(visuals.map(x=>x.site.slug));
 });
 
@@ -56,4 +59,27 @@ it("keeps the publisher link export bounded to metadata and out of selection",()
   expect(visualResults("https://tact.dev","phone calculator").items).toMatchObject([
     {id:"tcg-profit",viewport:"390x844",credit:"TCG Speed Shipper"},
   ]);
+});
+
+it("pins unmodified desktop PNGs to individual sources, never fabricating a phone viewport",async()=>{
+  const credits=readFileSync("public/app-screens/NOTICE.txt","utf8");
+  const hashes=new Map([
+    ["wordpress-admin","3552300443321d565553fc3db74cdd3f6057cd16653c442b2b2d97b86ec6c6b3"],
+    ["audacity-timeline","d3bc4cdfcc9b6909f7ebc683d8132feb70c0d6cd32259e47572f9107ca57fb72"],
+    ["dbeaver-schema","9003b1696ad9f7c8247a9b7df55ddd47b1b12f4af1398c56406ba750bc50b2ff"],
+  ]);
+  const single=visuals.filter(v=>!v.capture.phone);
+  expect(single).toHaveLength(3);
+  for(const {site,capture} of single) {
+    const bytes=readFileSync("public"+capture.desktop);
+    expect(createHash("sha256").update(bytes).digest("hex")).toBe(hashes.get(site.slug));
+    const image=sharp(bytes,{failOn:"warning",limitInputPixels:2400*1600});
+    expect(await image.metadata()).toMatchObject({format:"png",width:capture.width,height:capture.height});
+    await image.raw().toBuffer();
+    expect(credits).toContain(capture.proof);
+    expect(readFileSync("public"+capture.terms,"utf8").length).toBeGreaterThan(10000);
+    expect(visualResults("https://tact.dev","phone "+site.slug).total).toBe(0);
+    expect(visualResults("https://tact.dev",site.slug).items).toMatchObject([{viewport:null,rights:capture.license,provenance:capture.proof}]);
+    expect(selection(site.slug)?.examples[0].images).toEqual([capture.desktop]);
+  }
 });

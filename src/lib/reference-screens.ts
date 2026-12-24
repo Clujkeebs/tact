@@ -1,3 +1,4 @@
+import { appScreens } from "./app-screens";
 import { flows } from "./product-flows";
 import { captureFor } from "./reference-captures";
 import { sites, type Reference } from "./design-references";
@@ -46,4 +47,4 @@ for (const {slug,parent,source,date,tags,screen,observed,proposal} of flows) {
   if (!captureFor(child)) throw Error("Missing exact capture permission: "+slug);
   screens.push(child);
 }
-export const referenceRecords = [...sites,...screens];
+export const referenceRecords = [...sites,...screens,...appScreens];
