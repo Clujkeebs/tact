@@ -336,6 +336,7 @@ const poster: Direction = {
 .po-hero .note{color:inherit}.po-hero .btn-primary{background:var(--accent-text);color:var(--accent);border-color:var(--accent-text)}.po-hero .btn-primary:hover{background:var(--accent-text);opacity:.88}
 .po-hero .btn-ghost{border-color:currentColor}.po-hero .form input{border:3px solid var(--text)}
 .po-hero h1{max-width:15ch}
+.page-head h1{font-size:min(var(--h1),9vw)}
 .po-row{display:grid;gap:clamp(2rem,5vw,4rem);align-items:start;margin-top:clamp(1.75rem,4vw,3rem);border-top:3px solid currentColor;padding-top:clamp(1.5rem,3vw,2.5rem)}
 .po-rest .lede{color:inherit;font-size:1.2em}
 .po-obj{border:3px solid var(--text);box-shadow:10px 10px 0 var(--text);margin:0 10px 10px 0}
