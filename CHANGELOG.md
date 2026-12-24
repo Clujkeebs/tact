@@ -26,6 +26,8 @@ Your agents now share one marketing plan, can check their own work against your 
 ### Improved
 
 - Studio asks what you offer when you have no site yet. Three or more lines with a price become a price list, and described ones become blocks.
+- Moving, resizing or placing the logo you already have (make the logo bigger) is a small change now, not a branding job with five design tools and a question.
+- When a key is missing or wrong, the message gives the full address to get one and says that apps can sign in without a key.
 - MCP directories can read Tact's tool list without an account, and /.well-known/mcp.json says where the server is. Running a tool still needs you to sign in.
 - The prompt optimizer now drops filler, repeats and shouting from an ordinary request and applies a correction such as "blue, actually green". Quotes, code, numbers and limits stay as you wrote them.
 - start recognises more software work told in plain words. Split this file up is a refactor, the export drops the last row is a bug, and removing a popup or moving to another framework gets its own finish line.

@@ -178,3 +178,25 @@ describe("a request to find something out about a site is not a new page", () =>
     expect(optimizePrompt("make sure the kids page never shows ads").kind).not.toBe("Check");
   });
 });
+
+describe("the logo they already have", () => {
+  const start = async (request: string) => {
+    const dir = mkdtempSync(path.join(tmpdir(), "tact-page-"));
+    const run = (await startRun(new LocalStore(dir), "u", "pro", StartInput.parse({ request }), {} as never)) as { understood: { kind: string }; use: { tact: string[] } };
+    rmSync(dir, { recursive: true, force: true });
+    return run;
+  };
+
+  it.each(["make the logo bigger", "move the logo to the left", "the logo is too small in the header", "put our logo on the invoice pdf", "make our logo clickable", "the logo is blurry on retina"])("is not brand work: %s", async (request) => {
+    const run = await start(request);
+    expect(run.understood.kind).toBe("general");
+    expect(run.use.tact).not.toContain("design_logo");
+    expect(run.use.tact).not.toContain("pick_fonts");
+  });
+
+  it.each(["make the logo", "design a logo for my bakery", "make the logo bigger and draw a new wordmark", "put the logo on a set of ads"])("still is brand work: %s", async (request) => {
+    const run = await start(request);
+    expect(run.understood.kind).toBe("brand");
+    expect(run.use.tact).toContain("design_logo");
+  });
+});

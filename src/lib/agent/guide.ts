@@ -11,6 +11,7 @@
  * tools the server has registered, and a test fails when a registered tool
  * is missing from the map.
  */
+import { movesLogo } from "./page-work";
 import { lookupScore } from "./guide-lookup";
 import { z } from "zod";
 import { TACT_IS } from "../tact-identity";
@@ -342,7 +343,7 @@ const ANSWERED_BY_START = new Set(["loop", "long-message", "check-in", "guide"])
  * `covered` names needs the reply already acts on (a mission it opened, page tools in its plan).
  */
 export function fitsFor(request: string, covered: readonly string[] = [], limit = 2): { tools: string[]; offer: string[] } {
-  const skip = new Set(covered);
+  const skip = new Set(movesLogo(request) ? [...covered, "brand"] : covered);
   const matched = capabilitiesFor(request, GUIDE_TOOLS, limit + ANSWERED_BY_START.size + skip.size)
     .filter((entry) => !ANSWERED_BY_START.has(entry.id) && !skip.has(entry.id))
     .slice(0, limit);

@@ -143,7 +143,7 @@ export async function authenticateApiRequest(
           error: {
             code: "missing_api_key",
             message:
-              "Missing API key. Send `Authorization: Bearer tct_live_...`. Create a key at /dashboard.",
+              `Not signed in. Over MCP, use your app's sign-in for this server: no key needed. Otherwise create a key at ${appUrl()}/dashboard and send it as \`Authorization: Bearer tct_live_...\`.`,
             retryable: false,
           },
         },
@@ -160,7 +160,7 @@ export async function authenticateApiRequest(
           ok: false,
           error: {
             code: "invalid_api_key",
-            message: "That does not look like a Tact key. Keys start with `tct_live_`.",
+            message: `That does not look like a Tact key. Keys start with \`tct_live_\`. Copy yours again from ${appUrl()}/dashboard.`,
           },
         },
         401,
@@ -190,7 +190,7 @@ export async function authenticateApiRequest(
           ok: false,
           error: {
             code: "invalid_api_key",
-            message: "Unknown API key. Rotate it from /dashboard if you lost the original.",
+            message: `Unknown API key. Part of it may be missing: paste it again, or make a new one at ${appUrl()}/dashboard.`,
           },
         },
         401,
@@ -205,7 +205,7 @@ export async function authenticateApiRequest(
           ok: false,
           error: {
             code: "revoked_api_key",
-            message: "This API key was revoked. Create a new one at /dashboard.",
+            message: `This API key was revoked. Create a new one at ${appUrl()}/dashboard.`,
           },
         },
         401,

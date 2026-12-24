@@ -89,13 +89,25 @@ export function findsOut(request: string): boolean {
 /** A working part put on a page: a feature, whatever page it lands on. */
 const PART = /^(?:please |can you |could you |i want to |we need to )*(?:add|set ?up|install|connect|put) (?:an? |the |some |google |facebook |meta |my )*(?:[\w-]+ ){0,2}?(?:analytics|pixel|tag manager|chat ?(?:bot|widget)|live chat|pagination|filters?|search(?: bar| box)?|captcha|cookie banner|login|sign[- ]?in|export|webhooks?|api|payments?|stripe|checkout|no ?index tag|sitemap|redirects?)\b/;
 
+/** The logo they already have, moved, resized or placed: "make the logo bigger", "put our logo on the invoice". No brand work in it. */
+const LOGO_TWEAK =
+  /^(?:please |pls |ok |now |just |also |can you |could you |i want (?:you )?to )*(?:(?:make|get) (?:the|our|my) logo (?:(?:a )?(?:bit|little|lot|much|slightly|way) )?(?:bigger|smaller|larger|wider|narrower|taller|shorter|clickable|cent(?:er|re)d|a link|link to|sit|line up|fit)\b|(?:move|cent(?:er|re)|align|shift|nudge|resize|shrink|enlarge|scale|hide|remove|put|place|add|link|crop|line up) (?:the|our|my) logo\b)|^(?:the|our|my) logo (?:is|looks|sits) (?:(?:way|a bit|a little|much|slightly) )?(?:too (?:big|small|large|wide|tall|high|low|close|far)|off[- ]?cent(?:er|re)|not cent(?:er|re)d|cut off|squashed|stretched|overlapping|covering|blurry|pixelated)\b/;
+const BRAND_WORK = /\b(?:design\w*|redesign\w*|draw|new|rebrand\w*|brand\w*|identity|palette|wordmark|style guide|guidelines|ads?|creatives?|banners?|social cards?)\b/;
+
+/** True when a request only moves, resizes or places the logo that is there. */
+export function movesLogo(request: string): boolean {
+  const text = request.toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
+  return LOGO_TWEAK.test(text) && !BRAND_WORK.test(text);
+}
+
 /**
  * The kind of a request that was read as page work only because it names a page.
  * Changes it where the request says plainly what it is; any doubt keeps the first reading.
  */
 export function settlePageKind(kind: MissionKind, request: string, onProject: boolean): MissionKind {
-  if (kind !== "build" && kind !== "redesign") return kind;
   const text = request.toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
+  if (kind === "brand" && movesLogo(text)) return "general";
+  if (kind !== "build" && kind !== "redesign") return kind;
   if (kind === "redesign" && (/\bvibe ?cod|\bai[- ](?:built|generated|made)|\blooks?\b|\bhumani[sz]e/.test(text) || REFRESH_AS_DESIGN.test(text) || !RELOADS.test(text))) return kind;
   if (DEFECT.test(text) && !/\b(?:stocks?|shares?|crypto|investment|pension) (?:\w+ )?(?:is|are) down\b/.test(text) && !NEW_THING.test(text)) return "bugfix";
   if (kind === "redesign" && /\brefresh/.test(text) && !NEW_THING.test(text) && /\brefresh button\b.*\b(?:doesn'?t|does not|spins|broken|won'?t|nothing)|\b(?:page |the |a )refresh (?:drops|loses|clears|resets|breaks|wipes)\b/.test(text)) return "bugfix";

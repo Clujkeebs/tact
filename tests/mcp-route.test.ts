@@ -69,6 +69,11 @@ describe("POST /api/mcp authentication", () => {
     await expect(response.json()).resolves.toMatchObject({ ok: false, error: { code } });
   });
 
+  it.each([null, "Bearer not-a-tact-key", `Bearer tct_live_${"x".repeat(32)}`])("gives a full address to open when it turns %s away", async (authorization) => {
+    const body = (await (await POST(post(INITIALIZE, authorization))).json()) as { error: { message: string } };
+    expect(body.error.message).toMatch(/https?:\/\/[^\s/]+\/dashboard/);
+  });
+
   it("exposes the challenge header to browser clients", async () => {
     const response = await POST(post(INITIALIZE, null));
     expect(response.headers.get("access-control-expose-headers")).toContain("WWW-Authenticate");
