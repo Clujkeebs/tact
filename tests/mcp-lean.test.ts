@@ -1794,6 +1794,12 @@ it("finds the same credited screen through full and lean clients without revivin
       if(q==="compact") expect(result.items[0]).toMatchObject({captured:null,compact:{imagePixels:"410x870"}});
     }
     expect((await full.call("list_templates",{q:"phone compact"})).body.library.items).toEqual([]);
+    for(const [q,file] of [["tablet checkout errors","errors-820"],["phone payment","payment-390"],["desktop checkout","basket-1300"]]) {
+      const result=(await full.call("list_templates",{q})).body.library;
+      expect(result).toEqual((await lean.call("use",{tool:"list_templates",input:{q}})).body.library);
+      expect(result.items).toMatchObject([{id:"bootstrap-checkout",image:"https://tact.dev/commerce/"+file+".webp"}]);
+      expect(result.items[0].views).toHaveLength(3);
+    }
     const query = {q:"file browser"};
     const files = (await lean.call("use",{tool:"list_templates",input:query})).body.library;
     expect(files).toEqual((await full.call("list_templates",query)).body.library);

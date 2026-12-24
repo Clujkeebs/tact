@@ -1,3 +1,4 @@
+import { demoImage, panelFor } from "@/lib/commerce-studies";
 import { GuideLinks } from "./guide-links";
 import { ScreenGrid } from "@/components/screen-grid";
 import { captureFor } from "@/lib/reference-captures";
@@ -36,7 +37,7 @@ export default async function References({searchParams}: {searchParams: Promise<
     <SiteNav signedIn={Boolean(await getSessionUser())} />
     <main id="main-content" tabIndex={-1} className="container-page py-7">
       <Breadcrumbs items={breadcrumbs(trail)} />
-      {params.collection==="guides" ? <GuideLinks q={q} page={params.page}/> : notes ? <Notes params={params} q={q} seed={seed}/> : <Gallery q={q} seed={seed} phone={params.device==="phone"}/>}
+      {params.collection==="guides" ? <GuideLinks q={q} page={params.page}/> : notes ? <Notes params={params} q={q} seed={seed}/> : <Gallery q={q} seed={seed} tablet={params.device==="tablet"} phone={params.device==="phone"}/>}
       <section aria-labelledby="counted" className="mt-10 border-t border-line pt-6">
         <h2 id="counted" className="text-h3">What the measurements add up to</h2>
         <ul className="mt-3 max-w-[62ch] space-y-3">
@@ -58,30 +59,31 @@ export default async function References({searchParams}: {searchParams: Promise<
   </>;
 }
 
-function Gallery({q,seed,phone}:{q:string;seed:string;phone:boolean}) {
-  const href = (mobile:boolean, query=q) => "/references?" + new URLSearchParams({
-    device:mobile?"phone":"desktop", ...(query && {q:query}), ...(seed && {seed}),
+function Gallery({q,seed,phone,tablet}:{q:string;seed:string;phone:boolean;tablet:boolean}) {
+  const device=phone?"phone":tablet?"tablet":"desktop";
+  const href = (view:string, query=q) => "/references?" + new URLSearchParams({
+    device:view, ...(query && {q:query}), ...(seed && {seed}),
   });
-  const visible = referenceOrder(searchVisuals(q,phone), seed);
+  const visible = referenceOrder(searchVisuals(q,phone,tablet), seed);
   const tab = "inline-flex min-h-11 items-center rounded-control px-4 text-sm aria-[current=page]:bg-ink aria-[current=page]:text-background";
   return <>
     <div className="flex items-center justify-between">
-      <p className="eyebrow text-accent">{new Set(visuals.map(v=>v.site.rights==="licensed-screen"?v.site.slug:v.site.canonical)).size} products · {visuals.reduce((n,v)=>n+(v.capture.phone||v.capture.compact?2:1),0)} screenshots</p>
+      <p className="eyebrow text-accent">{new Set(visuals.filter(v=>v.site.rights!=="public-demo").map(v=>v.site.rights==="licensed-screen"?v.site.slug:v.site.canonical)).size} products · {visuals.filter(v=>v.site.rights==="public-demo").length} demos · {visuals.reduce((n,v)=>n+(v.site.rights==="public-demo"?(v.site.slug==="bootstrap-checkout"?9:3):v.capture.phone||v.capture.compact?2:1),0)} screenshots</p>
       <a href="#suggest" className="link-underline inline-flex min-h-11 items-center text-sm">Suggest a URL</a>
     </div>
     <h1 className="text-h1 mb-2">Design references</h1>
     <p className="text-muted">Start with a task. Compare screens and take a design brief into your project.</p>
     <nav aria-label="Browse by task" className="mt-3 flex flex-wrap gap-1">
-      {["All",...jobs].filter(label=>!phone || !["Compact","Results"].includes(label)).map(label=>{
+      {["All",...jobs].filter(label=>tablet?["All","Checkout","Pricing"].includes(label):!phone || !["Compact","Results"].includes(label)).map(label=>{
         const query=label==="All"?"":label.toLowerCase();
-        return <Link key={label} prefetch={false} href={href(phone,query)} aria-current={q.toLowerCase()===query?"page":undefined}
+        return <Link key={label} prefetch={false} href={href(device,query)} aria-current={q.toLowerCase()===query?"page":undefined}
           className="inline-flex min-h-11 items-center rounded-full border border-line px-2 text-xs sm:px-3 sm:text-sm hover:border-accent aria-[current=page]:bg-ink aria-[current=page]:text-background">
           {label==="Picks"?"Editor’s picks":label==="Compact"?"Compact":label}
         </Link>;
       })}
     </nav>
     <form role="search" action="/references" className="my-3 flex flex-wrap items-center gap-1">
-      <input type="hidden" name="device" value={phone?"phone":"desktop"}/>
+      <input type="hidden" name="device" value={device}/>
       <input name="q" aria-label="Find a site, screen or pattern" defaultValue={q} maxLength={64} placeholder="Find a screen…" className="min-h-12 min-w-28 flex-1 rounded-control border border-line bg-surface px-2 text-base"/>
       <button className="btn-primary min-h-12">Filter</button>
       <button name="seed" value={randomInt(100000000,1000000000)} className="btn-ghost min-h-12">Shuffle</button>
@@ -90,32 +92,34 @@ function Gallery({q,seed,phone}:{q:string;seed:string;phone:boolean}) {
     <div className="mb-2 flex flex-wrap-reverse items-center justify-between gap-1">
       <Link className="inline-flex min-h-11 items-center text-xs text-accent hover:underline" href="/references?collection=guides">Guide links · <span className="sr-only">unreviewed, </span>text only ↗</Link>
       <nav aria-label="Screenshot viewport" className="flex rounded-control border border-line p-1">
-        <Link href={href(false)} className={tab} aria-current={!phone?"page":undefined}>Desktop</Link>
-        <Link href={href(true)} className={tab} aria-current={phone?"page":undefined}>Phone</Link>
+        <Link href={href("desktop")} className={tab} aria-current={device==="desktop"?"page":undefined}>Desktop</Link>
+        <Link href={href("tablet")} className={tab} aria-current={tablet?"page":undefined}>Tablet</Link>
+        <Link href={href("phone")} className={tab} aria-current={phone?"page":undefined}>Phone</Link>
       </nav>
     </div>
-    {!visible.length && <p className="py-8">No matching screenshots. {phone && <Link className="underline" href={href(false)}>Check desktop screens.</Link>} {/\bcheckout\b/i.test(q)?<>For plan comparison only, see <Link className="underline" href={href(phone,"pricing")}>pricing</Link>. Payment steps are unverified.</>:"Try “setup”, “comparison” or “docs”."}</p>}
-    <ScreenGrid phone={phone} shuffled={!!seed} key={JSON.stringify([phone,seed,q])}>
+    {!visible.length && <p className="py-8">No matching screenshots. {(phone||tablet) && <Link className="underline" href={href("desktop")}>Check desktop screens.</Link>} {/\bcheckout\b/i.test(q)?<>For plan comparison only, see <Link className="underline" href={href(device,"pricing")}>pricing</Link>. Payment steps are unverified.</>:"Try “setup”, “comparison” or “docs”."}</p>}
+    <ScreenGrid phone={phone} tablet={tablet} shuffled={!!seed} key={JSON.stringify([device,seed,q])}>
       {visible.map(({site,capture,tags,pick},index)=><article key={site.slug} className="card min-w-0 overflow-hidden [overflow-wrap:anywhere]">
         <a href={site.source} target="_blank" rel="noopener noreferrer" className="group block focus-visible:outline-offset-[-3px]">
-          <Image unoptimized loading={index<4?"eager":"lazy"} src={phone?capture.phone!:capture.desktop} width={phone?390:capture.width} height={phone?844:capture.height}
-            alt={site.name+" · "+site.screen} className={phone?"h-auto w-full border-b border-line":"aspect-[16/10] w-full border-b border-line bg-surface object-contain"}/>
+          <Image unoptimized loading={index<4?"eager":"lazy"} src={site.rights==="public-demo"?demoImage(panelFor(site.slug,q),device):phone?capture.phone!:capture.desktop}
+            width={tablet?820:phone?390:capture.width} height={tablet?1180:phone?844:capture.height}
+            alt={site.name+" · "+site.screen} className={phone||tablet?"h-auto w-full border-b border-line":"aspect-[16/10] w-full border-b border-line bg-surface object-contain"}/>
           <div className="p-3 sm:p-4">
-            <p className="text-xs text-accent">{tags[0]} · {phone?"Phone":capture.compact?"Desktop + compact":capture.terms?"Desktop only":"Desktop + phone"}</p>
+            <p className="text-xs text-accent">{tags[0]} · {tablet?"Tablet":phone?"Phone":site.rights==="public-demo"?"Desktop + tablet + phone":capture.compact?"Desktop + compact":capture.terms?"Desktop only":"Desktop + phone"}</p>
             <h2 className="mt-1 font-heading text-lg leading-tight group-hover:underline sm:text-xl">{site.name} ↗</h2>
             {pick && <p className="mt-1 text-sm text-muted">{pick[1]}</p>}
             <span className="sr-only">Open live site in a new tab</span>
           </div>
         </a>
-        <div className="px-3 pb-2 text-xs leading-relaxed text-muted sm:px-4">{capture.catalog && "Reviewed "}{capture.date} · {capture.author} · {capture.terms?<a href={capture.catalog?site.source:capture.proof} className="underline">{capture.license} · Source</a>:capture.license==="owner"?"Owner permission":<a className="underline" href={"https://creativecommons.org/licenses/by/"+capture.license+"/"}>CC BY {capture.license}</a>}</div>
+        <div className="px-3 pb-2 text-xs leading-relaxed text-muted sm:px-4">{capture.catalog && "Reviewed "}{capture.date} · {capture.author} · {site.rights==="public-demo"?<a className="underline" href="/commerce/NOTICE.txt">MIT · CC BY 3.0</a>:capture.terms?<a href={capture.catalog?site.source:capture.proof} className="underline">{capture.license} · Source</a>:capture.license==="owner"?"Owner permission":<a className="underline" href={"https://creativecommons.org/licenses/by/"+capture.license+"/"}>CC BY {capture.license}</a>}</div>
         <div className="flex flex-wrap items-center justify-between gap-x-2 border-t border-line px-3 text-sm sm:px-4">
-          <Link prefetch={false} className="inline-flex min-h-12 items-center font-medium text-accent hover:underline" href={"/references/"+site.slug}>Study &amp; agent brief<span className="sr-only"> for {site.name}</span></Link>
+          <Link prefetch={false} className="inline-flex min-h-12 items-center font-medium text-accent hover:underline" href={"/references/"+site.slug+(site.rights==="public-demo"?"?device="+device+"&state="+panelFor(site.slug,q):"")}>Study &amp; agent brief<span className="sr-only"> for {site.name}</span></Link>
           <Link prefetch={false} className="inline-flex min-h-12 items-center hover:underline" href={"/redesign?refs="+site.slug}>Use in redesign<span className="sr-only"> for {site.name}</span></Link>
         </div>
       </article>)}
     </ScreenGrid>
     <div className="mt-8 space-y-2 text-sm text-muted">
-      <p>Picks favor a clear action and readable hierarchy at thumbnail size. Compact windows show narrow app layouts. Website captures use scripts off. Phone shows only real phone views. Open a study for credits and a DESIGN.md brief.</p>
+      <p>Picks favor a clear action and readable hierarchy at thumbnail size. Compact windows show narrow app layouts. Official demos show offline browser states. Other website captures use scripts off. Phone and tablet are emulated widths. Open a study for credits and a DESIGN.md brief.</p>
       <p>For agents, call <code>list_templates</code> with <code>q</code> such as “phone onboarding” or “compact” or read the <Link prefetch={false} target="_blank" rel="noreferrer" className="underline" href="/api/v1/references?q=phone%20upload">public JSON example</Link>.</p>
       <Link className="link-underline inline-flex min-h-11 items-center" href="/references?collection=notes">Research notes · text only</Link>
     </div>

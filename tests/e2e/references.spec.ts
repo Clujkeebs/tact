@@ -302,15 +302,15 @@ test("product picks open the official site separately from a stable study", asyn
     await page.setViewportSize({width,height:1000});
     await page.goto("/references");
     const cards = page.locator("main article");
-    await expect(cards).toHaveCount(26+reviewed.length);
+    await expect(cards).toHaveCount(28+reviewed.length);
     const order = () => cards.getByRole("link",{name:/Open live site/}).evaluateAll(els=>els.map(el=>el.getAttribute("href")));
     const first = await order();
     await expect(cards.locator("svg,iframe")).toHaveCount(0);
-    await expect(cards.locator("img")).toHaveCount(26+reviewed.length);
-    await expect(page.getByText(`${15+reviewed.length} products · ${44+reviewed.length+reviewed.filter(r=>r.record.catalog?.compact).length} screenshots`)).toBeVisible();
-    expect(new Set(first).size).toBe(26+reviewed.length);
+    await expect(cards.locator("img")).toHaveCount(28+reviewed.length);
+    await expect(page.getByText(`${15+reviewed.length} products · 2 demos · ${56+reviewed.length+reviewed.filter(r=>r.record.catalog?.compact).length} screenshots`)).toBeVisible();
+    expect(new Set(first).size).toBe(28+reviewed.length);
     await expect(page.getByText(/Live link only/)).toHaveCount(0);
-    await expect(cards.locator("img[loading=lazy]")).toHaveCount(22+reviewed.length);
+    await expect(cards.locator("img[loading=lazy]")).toHaveCount(24+reviewed.length);
     for (const img of await cards.locator("img").all()) await img.scrollIntoViewIfNeeded();
     await expect.poll(() => cards.locator("img").evaluateAll(images => images.every(img => img instanceof HTMLImageElement && img.naturalWidth === Number(img.getAttribute("width")) && img.naturalHeight === Number(img.getAttribute("height"))))).toBe(true);
     await page.getByRole("button",{name:"Shuffle"}).click();
@@ -373,8 +373,8 @@ test("phone search only presents decoded captures and a failed asset removes its
   // The failing upload image may be below the lazy-load boundary after editorial sorting.
   await page.evaluate(()=>document.querySelector('img[src="/captures/tcg-390.webp"]')?.scrollIntoView({behavior:"instant"}));
   await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
-  await expect(page.getByRole("status").filter({hasText:"Some screenshots could not load"})).toContainText("17 screens");
-  await expect(page.locator("main article")).toHaveCount(17);
+  await expect(page.getByRole("status").filter({hasText:"Some screenshots could not load"})).toContainText("19 screens");
+  await expect(page.locator("main article")).toHaveCount(19);
   for (const img of await page.locator("main article img").all()) await img.scrollIntoViewIfNeeded();
   await expect.poll(()=>page.locator("main article img").evaluateAll(images=>images.every(
     img=>img instanceof HTMLImageElement && img.naturalWidth===390 && img.naturalHeight===844))).toBe(true);
@@ -456,4 +456,28 @@ test("task filters and compact examples carry the right view to redesign",async 
   await expect(chosen.getByRole("img",{name:/compact window/})).toHaveAttribute("width","410");
   await expect(chosen).toContainText("capture date unknown");
   await expect(chosen).toContainText("day-by-day agenda");
+});
+
+test("checkout demo preserves tablet selection and exposes validation without a transaction",async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/references");
+  await page.getByRole("navigation",{name:"Browse by task"}).getByText("Checkout").click();
+  await expect(page).toHaveURL(/q=checkout/);
+  await expect(page.locator("main article")).toHaveCount(1);
+  await page.getByRole("link",{name:"Tablet",exact:true}).click();
+  await expect(page).toHaveURL(/device=tablet.*q=checkout/);
+  await expect.poll(()=>page.locator("main article img").evaluate(img=>new URL((img as HTMLImageElement).src).pathname)).toBe("/commerce/basket-820.webp");
+  await page.getByRole("link",{name:/Study & agent brief/}).click();
+  const viewer=page.locator("main figure");
+  await expect(viewer.getByRole("button",{name:/tablet/i})).toHaveAttribute("aria-pressed","true");
+  await viewer.getByText("Payment fields",{exact:true}).click();
+  await expect.poll(()=>viewer.locator("img").evaluate(img=>new URL((img as HTMLImageElement).src).pathname)).toBe("/commerce/payment-820.webp");
+  await viewer.getByText("Field errors",{exact:true}).click();
+  await viewer.getByRole("button",{name:/phone/i}).press("Enter");
+  await expect.poll(()=>viewer.locator("img").evaluate(img=>new URL((img as HTMLImageElement).src).pathname)).toBe("/commerce/errors-390.webp");
+  await expect.poll(()=>viewer.locator("img").evaluate(img=>img instanceof HTMLImageElement && img.naturalWidth)).toBe(390);
+  await expect(page.locator("main pre")).toContainText("No live transaction");
+  await viewer.getByText("Compare plan layouts").click();
+  await expect.poll(()=>page.locator("main figure img").evaluate(img=>new URL((img as HTMLImageElement).src).pathname)).toBe("/commerce/pricing-390.webp");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

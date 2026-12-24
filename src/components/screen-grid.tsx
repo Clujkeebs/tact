@@ -3,7 +3,7 @@ import { Children, useCallback, useEffect, useRef, useState, type ReactNode } fr
 
 // The build checks the bytes. Omit a card if delivery fails for this browser,
 // including before hydration. A different image must never stand in for it.
-export function ScreenGrid({ children, phone, shuffled }: { children: ReactNode; phone: boolean; shuffled: boolean }) {
+export function ScreenGrid({ children, phone, tablet, shuffled }: { children: ReactNode; tablet?:boolean; phone: boolean; shuffled: boolean }) {
   const [failed, setFailed] = useState<number[]>([]);
   const grid = useRef<HTMLDivElement>(null);
   const cards = Children.toArray(children);
@@ -17,7 +17,7 @@ export function ScreenGrid({ children, phone, shuffled }: { children: ReactNode;
   useEffect(() => { grid.current?.querySelectorAll("img").forEach(inspect); }, [inspect]);
   return <>
     <p role="status" className="mb-4 text-sm text-muted">
-      {shuffled && "Shuffled · "}{count} {count === 1 ? "screen" : "screens"} · {phone?"390 × 844":"Desktop"}
+      {shuffled && "Shuffled · "}{count} {count === 1 ? "screen" : "screens"} · {phone?"390 × 844":tablet?"820 × 1180":"Desktop"}
       {failed.length > 0 && " · Some screenshots could not load. Refresh to retry."}
     </p>
     <div ref={grid} onLoadCapture={event=>inspect(event.target)} onErrorCapture={event=>inspect(event.target)}

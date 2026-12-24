@@ -77,6 +77,8 @@ const publisher = direct.omit({pattern:true, observed:true}).extend({
 }, "Only reviewed plain text and a canonical site link are allowed");
 const site = z.discriminatedUnion("rights", [direct, publisher]);
 export type Reference = z.infer<typeof site> | (Omit<z.infer<typeof direct>, "rights"|"evidence"> & {
+  rights:"public-demo"; evidence:{method:"offline-demo"; widths:readonly [1300,820,390]};
+}) | (Omit<z.infer<typeof direct>, "rights"|"evidence"> & {
   rights:"licensed-screen";
   evidence:{method:"published"; assets:"original-png"|"original-webp"; width:number; height:number; file:string; catalog?:{appId:string; compact?:{width:number;height:number;proof:string}}; author:string; license:"GPL-2.0-only"|"GPL-2.0-or-later"|"Apache-2.0"|"GPL-3.0-or-later"|"CC BY 4.0"|"CC BY-SA 4.0"; proof:string};
 });

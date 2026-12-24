@@ -1,3 +1,5 @@
+import { CommerceViewer } from "@/components/commerce-viewer";
+import { panelFor } from "@/lib/commerce-studies";
 import { ReferenceCapture } from "@/components/reference-capture";
 import { ActionStudy } from "@/components/action-study";
 import controls from "@/data/action-studies.json";
@@ -13,18 +15,21 @@ import { referenceIndexable } from "@/lib/reference-index";
 import { metadataFor, PAGE_SEO } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
-type Props = { params: Promise<{slug: string}> };
-async function resolveSite({params}: Props) {
+type Props = { searchParams:Promise<{device?:string;state?:string}>; params: Promise<{slug: string}> };
+async function resolveSite({params}: Pick<Props,"params">) {
   const {slug} = await params;
   return sites.find(s => s.slug === slug) ?? notFound();
 }
-export async function generateMetadata(props: Props) {
+export async function generateMetadata(props: Pick<Props,"params">) {
   const site = await resolveSite(props);
   return metadataFor(PAGE_SEO.references, { noindex: !referenceIndexable(site), follow: true, path: "/references/" + site.slug, title: site.name + " · " + site.screen, description: "reported" in site ? "Adapted from OpenDesignMD (MIT license). " + site.reported.layout : site.observed.layout });
 }
 
 export default async function Detail(props: Props) {
   const site = await resolveSite(props);
+  const {device,state}=await props.searchParams;
+  const view=device==="phone"||device==="tablet"?device:"desktop";
+  const panel=panelFor(site.slug,typeof state==="string"?state.slice(0,32):"");
   const study = controls.find(row => row.slug === site.slug);
   return <>
     <SiteNav signedIn={Boolean(await getSessionUser())} />
@@ -33,7 +38,7 @@ export default async function Detail(props: Props) {
       <h1 className="text-h1 mt-6 [overflow-wrap:anywhere]">{site.name}</h1>
       <p className="my-4 text-lg text-muted">{site.screen} · {site.industry} · {"reported" in site ? "Guide reviewed" : site.rights==="licensed-screen" ? site.evidence.catalog ? "Image reviewed" : "Screenshot dated" : "Site reviewed"} {site.checked}</p>
       <Link className="btn-primary mb-6 min-h-12" href={"/redesign?refs=" + site.slug}>Use in redesign</Link>
-      <ReferenceCapture detail site={site} />
+      {site.rights==="public-demo"?<CommerceViewer key={view+panel} checkout={site.slug==="bootstrap-checkout"} initialView={view} initialPanel={panel}/>:<ReferenceCapture detail site={site} />}
       <div className="grid gap-8 lg:grid-cols-2">
         <div>
           {"reported" in site ? <aside className="card mb-5 space-y-4 p-6">
@@ -59,7 +64,7 @@ export default async function Detail(props: Props) {
           {[
             ["Desktop structure",site.observed.layout],[site.rights==="licensed-screen" ? site.evidence.catalog?.compact?"Compact window":"Phone check to try" : "Phone layout",site.observed.mobile],["Typography",site.observed.type],
           ].map(([title,body])=><section key={title}><h2 className="mb-1 font-medium text-accent">{title}</h2><p className="leading-relaxed">{body}</p></section>)}
-          {site.rights==="licensed-screen" ? <p>Interaction and mobile behavior have not been tested.</p> : <p className="text-sm leading-relaxed text-muted">Observed in Chromium at {site.evidence.widths.join(" and ")} CSS pixels with scripts off and limited styles. Font downloads, interactive behavior and the full path are unverified. Use your own licensed typeface or a system font.</p>}
+          {site.rights==="public-demo" ? <p>Viewport emulation only. These are independent examples. No account, order or payment was created.</p> : site.rights==="licensed-screen" ? <p>Interaction and mobile behavior have not been tested.</p> : <p className="text-sm leading-relaxed text-muted">Observed in Chromium at {site.evidence.widths.join(" and ")} CSS pixels with scripts off and limited styles. Font downloads, interactive behavior and the full path are unverified. Use your own licensed typeface or a system font.</p>}
           </>}
           <div className="space-y-3 border-t border-line/50 pt-5">
             <p className="eyebrow">Editorial proposal · untested</p>

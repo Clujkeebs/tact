@@ -1,3 +1,4 @@
+import { demoFrame } from "./commerce-studies";
 import { appScreens } from "./app-screens";
 import type { Reference } from "./design-references";
 
@@ -27,11 +28,12 @@ const approved = new Map<string, Permission>([
 export function captureFor(site: Reference) {
   const grant = approved.get(site.slug);
   if (!grant || grant.source !== site.source || site.checked !== grant.date ||
-      !("observed" in site) || site.evidence.assets !== "viewport-capture") return;
+      !("observed" in site) || site.rights==="public-demo" || site.evidence.assets !== "viewport-capture") return;
   return { ...grant, desktop: "/captures/" + site.slug + "-1300.webp", phone: "/captures/" + site.slug + "-390.webp" };
 }
 
 export function frameFor(site: Reference) {
+  if (site.rights==="public-demo") return demoFrame(site);
   if (site.rights !== "licensed-screen") {
     const pair = captureFor(site);
     return pair && {...pair,width:1300,height:900,terms:undefined,compact:undefined,catalog:false};
@@ -51,6 +53,7 @@ export function frameFor(site: Reference) {
 export function captureCredit(site: Reference) {
   const shot = frameFor(site);
   if (!shot) return;
+  if (site.rights==="public-demo") return "Official Bootstrap demo · "+shot.date+" · The Bootstrap Authors · MIT and CC BY 3.0 · https://www.tactmcp.com/commerce/NOTICE.txt · https://www.tactmcp.com/references/"+site.slug+" · No payment or live purchase verified.";
   if (shot.catalog) return [
     "Official app screenshot · reviewed "+shot.date+" · capture date unknown",shot.author,shot.license,
     "https://www.tactmcp.com"+shot.desktop,
