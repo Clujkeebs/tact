@@ -1,3 +1,4 @@
+import { approvedScreens } from "./app-screens";
 import { flows } from "./product-flows";
 import { referenceRecords } from "./reference-screens";
 import type { Reference } from "./design-references";
@@ -14,6 +15,7 @@ const tasks = new Map([
   ["kdenlive-workspace", ["Empty project","video","timeline","effects","mixer"]],
   ["audacity-timeline", ["Timeline","tracks","waveform","mixing","audio"]],
   ["dbeaver-schema", ["Schema inspector","sql","database","table","tree","columns","tabs"]],
+  ...approvedScreens.map(({slug,tags}): [string,string[]] => [slug,tags]),
   ["tact", ["Onboarding", "AI", "SaaS", "hero", "setup", "demo"]],
   ["tcg", ["File upload", "fulfillment", "shipping", "import", "sample", "orders"]],
   ...flows.map(({slug,tags}): [string,string[]] => [slug,tags]),
@@ -64,6 +66,7 @@ export function visualResults(base: string, input = "", page = 1) {
       provenance:capture.proof ?? capture.source, study:root+"/references/"+site.slug,
       layout:device==="phone"?traits.mobile:traits.layout, typography:traits.type,
       adapt:site.proposal.adapt, tradeoff:site.proposal.cost,
+      proposedFlow:site.proposal.flow, redesign:root+"/redesign?refs="+site.slug,
     })),
     use:"Inspect the linked capture before making visual claims. Preserve the user's audience, brand and constraints. Adapt the pattern with original assets. Test on phone and desktop.",
   };

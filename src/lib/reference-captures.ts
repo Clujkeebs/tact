@@ -40,7 +40,7 @@ export function frameFor(site: Reference) {
   if (!record || record.source!==site.source || record.checked!==site.checked) return;
   const {width,height,license,proof,file,author} = record.evidence;
   const terms = "/app-screens/" + {
-    "Apache-2.0":"apache-2.txt", "GPL-2.0-or-later":"gpl-2.txt", "GPL-3.0-or-later":"gpl-3.txt",
+    "Apache-2.0":"apache-2.txt", "GPL-2.0-only":"gpl-2.txt", "GPL-2.0-or-later":"gpl-2.txt", "GPL-3.0-or-later":"gpl-3.txt",
     "CC BY 4.0":"cc-by.txt", "CC BY-SA 4.0":"cc-by-sa.txt",
   }[license];
   return {width,height,license,proof,author,terms,source:record.source,date:record.checked,

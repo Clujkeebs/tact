@@ -52,6 +52,8 @@ const direct = z.strictObject({
 
 // Keep reported findings separate. No invented viewport, asset or observation date.
 const swatch = z.string().regex(/^[0-9a-f]{6}$/);
+export const screenFields = direct.omit({aliases:true,rights:true,evidence:true});
+
 const publisher = direct.omit({pattern:true, observed:true}).extend({
   rights: z.literal("opendesignmd-mit"),
   evidence: z.strictObject({
@@ -76,7 +78,7 @@ const publisher = direct.omit({pattern:true, observed:true}).extend({
 const site = z.discriminatedUnion("rights", [direct, publisher]);
 export type Reference = z.infer<typeof site> | (Omit<z.infer<typeof direct>, "rights"|"evidence"> & {
   rights:"licensed-screen";
-  evidence:{method:"published"; assets:"original-png"|"original-webp"; width:number; height:number; file:string; author:string; license:"GPL-2.0-or-later"|"Apache-2.0"|"GPL-3.0-or-later"|"CC BY 4.0"|"CC BY-SA 4.0"; proof:string};
+  evidence:{method:"published"; assets:"original-png"|"original-webp"; width:number; height:number; file:string; author:string; license:"GPL-2.0-only"|"GPL-2.0-or-later"|"Apache-2.0"|"GPL-3.0-or-later"|"CC BY 4.0"|"CC BY-SA 4.0"; proof:string};
 });
 
 export function reviewSites(rows: unknown) {

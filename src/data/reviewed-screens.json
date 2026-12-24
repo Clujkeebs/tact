@@ -1,0 +1,217 @@
+[
+  {
+    "reviewed": "2026-12-24",
+    "decision": "Approved for unchanged public display with credit and GPL terms",
+    "visualPrivacyAndRightsChecked": true,
+    "fingerprint": "37f00273230fbcb02304c93ac6a3dbcf84de72bccb7c51af04d42396a40d2968",
+    "record": {
+      "canonical": "gparted.org",
+      "slug": "gparted-map",
+      "name": "GParted 1.3.1",
+      "industry": "System utilities",
+      "screen": "Storage allocation map",
+      "source": "https://gparted.org/",
+      "checked": "2022-02-13",
+      "observed": {
+        "layout": "A segmented strip compares space above the partition rows. The highlighted unallocated row gives a tiny segment a full line of its own.",
+        "mobile": "Desktop only. Test a total above a list with used and available values on separate lines.",
+        "type": "Short column headers separate used and unused amounts. Each numeric cell carries its unit."
+      },
+      "proposal": {
+        "adapt": "Pair a capacity overview with exact counts in a list. Keep even the smallest allocation selectable.",
+        "cost": "Small segments disappear at narrow widths. Check that a single remaining unit is findable without color.",
+        "flow": [
+          "Compare capacity",
+          "Inspect a row",
+          "Check available units"
+        ]
+      },
+      "pattern": "columns",
+      "tags": [
+        "Capacity map",
+        "allocation",
+        "resources",
+        "table",
+        "storage"
+      ],
+      "author": "GParted developers · VulcanSphere",
+      "license": "GPL-2.0-or-later",
+      "proof": "https://commons.wikimedia.org/wiki/File:GParted_1.3.1_screenshot.png?oldid=1265421555",
+      "sha256": "ee83936fdd9ca64e713e00e175319512c4b36a7a049ab972855806537210e175",
+      "width": 1006,
+      "height": 597
+    }
+  },
+  {
+    "reviewed": "2026-12-24",
+    "decision": "Approved for unchanged public display with credit and GPL terms",
+    "visualPrivacyAndRightsChecked": true,
+    "fingerprint": "c49cfad202d97759ec4785c45350e44da4160bee6d81504cd55994dcc84d6783",
+    "record": {
+      "canonical": "filezilla-project.org",
+      "slug": "filezilla-transfer",
+      "name": "FileZilla 3.7.3",
+      "industry": "File management",
+      "screen": "Disconnected transfer queue",
+      "source": "https://filezilla-project.org/",
+      "checked": "2015-06-14",
+      "observed": {
+        "layout": "Two folder panes align local and remote lists above a shared transfer queue. The remote pane explicitly reports the disconnected state.",
+        "mobile": "Desktop only. Test stacked source and destination summaries with a persistent queue count.",
+        "type": "Matching path labels anchor both sides. Short tabs separate queued, failed and successful transfers."
+      },
+      "proposal": {
+        "adapt": "Show the origin and destination together. Keep a disconnected destination distinct from an empty one.",
+        "cost": "Mirrored panes can reverse the perceived direction. Ask someone to identify the destination before proceeding.",
+        "flow": [
+          "Identify source",
+          "Check destination status",
+          "Inspect queue"
+        ]
+      },
+      "pattern": "columns",
+      "tags": [
+        "Transfer queue",
+        "source",
+        "destination",
+        "offline",
+        "empty state"
+      ],
+      "author": "Logevent",
+      "license": "GPL-2.0-or-later",
+      "proof": "https://commons.wikimedia.org/wiki/File:FileZilla_3.7.3.png?oldid=1136296673",
+      "sha256": "b096a2ed429ff6c98bcc4c22bbbede9ec720ff19112f071e4fa692c307708496",
+      "width": 902,
+      "height": 779
+    }
+  },
+  {
+    "reviewed": "2026-12-24",
+    "decision": "Approved for unchanged public display with credit and GPL terms",
+    "visualPrivacyAndRightsChecked": true,
+    "fingerprint": "b9d1399c2458a9c886ae8b197eb95cdb363284db09d7d56508d7e3ca5d1241dd",
+    "record": {
+      "canonical": "gnome.org",
+      "slug": "terminal-exit",
+      "name": "GNOME Terminal 3.32",
+      "industry": "Developer tools",
+      "screen": "Quit with processes running",
+      "source": "https://gitlab.gnome.org/GNOME/gnome-terminal/",
+      "checked": "2019-06-02",
+      "observed": {
+        "layout": "A compact question sits above a specific consequence. Two equal-width actions fill the bottom edge, separated by a vertical rule.",
+        "mobile": "Desktop only. Test wrapping the consequence before the actions and returning focus on cancel.",
+        "type": "The bold question takes one line. Lighter centered text explains which running processes would stop."
+      },
+      "proposal": {
+        "adapt": "Name the affected work before an irreversible action. Offer a clear exit that leaves the work intact.",
+        "cost": "Equal visual weight can obscure the safe action. Check initial keyboard focus and the Escape path.",
+        "flow": [
+          "Review affected work",
+          "Read consequence",
+          "Choose whether to proceed"
+        ]
+      },
+      "pattern": "feature",
+      "tags": [
+        "Confirmation dialog",
+        "warning",
+        "cancel",
+        "exit",
+        "risk"
+      ],
+      "author": "The GNOME Project · VulcanSphere",
+      "license": "GPL-2.0-or-later",
+      "proof": "https://commons.wikimedia.org/wiki/File:GNOME_Terminal_3.32_quit_warning_screenshot.png?oldid=1264922368",
+      "sha256": "08302c5373360609494fc6ddc84385ee29242d2b2e10b867c12df9cc87a6fca5",
+      "width": 523,
+      "height": 165
+    }
+  },
+  {
+    "reviewed": "2026-12-24",
+    "decision": "Approved for unchanged public display with credit and GPL terms",
+    "visualPrivacyAndRightsChecked": true,
+    "fingerprint": "133b9085b8c465820831195ce5dde9fb4794a78788c9fceca4a8759c03e5e25d",
+    "record": {
+      "canonical": "handbrake.fr",
+      "slug": "handbrake-presets",
+      "name": "HandBrake 1.0.0",
+      "industry": "Media production",
+      "screen": "Preset and output configuration",
+      "source": "https://handbrake.fr/",
+      "checked": "2016-12-28",
+      "observed": {
+        "layout": "A narrow preset list sits beside a much wider settings panel. Source and destination fields stay above the tabs for individual settings.",
+        "mobile": "Desktop only. Test a compact active preset summary above collapsible advanced settings.",
+        "type": "Small section labels divide dense settings. The highlighted preset uses reversed text on blue."
+      },
+      "proposal": {
+        "adapt": "Give a common preset a visible summary so users can review output choices before tuning details.",
+        "cost": "A preset name can mask individual overrides. Check whether a changed value is visible after switching sections.",
+        "flow": [
+          "Choose a preset",
+          "Compare output settings",
+          "Review destination"
+        ]
+      },
+      "pattern": "columns",
+      "tags": [
+        "Preset selection",
+        "configuration",
+        "output",
+        "encoding",
+        "tabs"
+      ],
+      "author": "HandBrake community",
+      "license": "GPL-2.0-only",
+      "proof": "https://commons.wikimedia.org/wiki/File:HandBrake_Screenshot.png?oldid=1173565890",
+      "sha256": "f6a81024233da62910f19b38e2fba6ae64c9a9d46ff29da6c30b21e8e3501852",
+      "width": 1187,
+      "height": 758
+    }
+  },
+  {
+    "reviewed": "2026-12-24",
+    "decision": "Approved for unchanged public display with credit and GPL terms",
+    "visualPrivacyAndRightsChecked": true,
+    "fingerprint": "2d9a6eab55109b0d664c64fe63efff0f1384bed10755ae7e69ab4f6aa2e9ae87",
+    "record": {
+      "canonical": "obsproject.com",
+      "slug": "obs-controls",
+      "name": "OBS Studio 32.1.0",
+      "industry": "Live production",
+      "screen": "Preview and session controls",
+      "source": "https://obsproject.com/",
+      "checked": "2026-03-19",
+      "observed": {
+        "layout": "A wide monitor fills the top. Docked panels below group scenes, sources, sound levels and session actions into separate regions.",
+        "mobile": "Desktop only. Test a persistent session indicator while switching between controls and preview.",
+        "type": "Small headers identify the panels. Stacked verb labels in the right column distinguish the available operations."
+      },
+      "proposal": {
+        "adapt": "Keep a preview separate from controls that change live state. Label status independently of the primary action.",
+        "cost": "A working preview can look like an active session. Ask a reviewer to identify what is live before touching controls.",
+        "flow": [
+          "Inspect preview",
+          "Locate session status",
+          "Review available actions"
+        ]
+      },
+      "pattern": "canvas",
+      "tags": [
+        "Broadcast console",
+        "preview",
+        "recording",
+        "monitoring",
+        "scenes"
+      ],
+      "author": "LuigiMcpe4549",
+      "license": "GPL-2.0-only",
+      "proof": "https://commons.wikimedia.org/wiki/File:OBS_32.1.0_Screenshot_EN_2026.03.19.png?oldid=1247018761",
+      "sha256": "fc2c36eebd56971bb89f56eccf8dca69793b2dd3ad1a63942fda9192b48d2f8b",
+      "width": 2560,
+      "height": 1057
+    }
+  }
+]

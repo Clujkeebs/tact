@@ -1,3 +1,5 @@
+import reviewed from "../../src/data/reviewed-screens.json";
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
 test("browse real references, compare a mobile pattern and hand off without transmitting notes", async ({page, context, baseURL}) => {
@@ -300,15 +302,15 @@ test("product picks open the official site separately from a stable study", asyn
     await page.setViewportSize({width,height:1000});
     await page.goto("/references");
     const cards = page.locator("main article");
-    await expect(cards).toHaveCount(26);
+    await expect(cards).toHaveCount(26+reviewed.length);
     const order = () => cards.getByRole("link",{name:/Open live site/}).evaluateAll(els=>els.map(el=>el.getAttribute("href")));
     const first = await order();
     await expect(cards.locator("svg,iframe")).toHaveCount(0);
-    await expect(cards.locator("img")).toHaveCount(26);
-    await expect(page.getByText("15 sites · 44 screenshots")).toBeVisible();
-    expect(new Set(first).size).toBe(26);
+    await expect(cards.locator("img")).toHaveCount(26+reviewed.length);
+    await expect(page.getByText(`${15+reviewed.length} sites · ${44+reviewed.length} screenshots`)).toBeVisible();
+    expect(new Set(first).size).toBe(26+reviewed.length);
     await expect(page.getByText(/Live link only/)).toHaveCount(0);
-    await expect(cards.locator("img[loading=lazy]")).toHaveCount(22);
+    await expect(cards.locator("img[loading=lazy]")).toHaveCount(22+reviewed.length);
     for (const img of await cards.locator("img").all()) await img.scrollIntoViewIfNeeded();
     await expect.poll(() => cards.locator("img").evaluateAll(images => images.every(img => img instanceof HTMLImageElement && img.naturalWidth === Number(img.getAttribute("width")) && img.naturalHeight === Number(img.getAttribute("height"))))).toBe(true);
     await page.getByRole("button",{name:"Shuffle"}).click();
@@ -416,4 +418,24 @@ test("desktop product screens carry licenses through the tablet handoff and stay
   await expect(selected).toContainText("GPL-2.0-or-later");
   await expect(selected).toContainText("oldid=1267223002");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(820);
+});
+
+test("capacity and confirmation remix keeps the last seat readable and cancellation reversible",async({page})=>{
+  for(const width of [390,820,1440]) {
+    await page.setViewportSize({width,height:900});
+    await page.setContent(readFileSync("examples/seat-release.html","utf8"));
+    await expect(page.getByText("1 seat available")).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+    const open=page.getByRole("button",{name:"Release seat"});
+    await open.click();
+    await expect(page.getByText("Keep my seat")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(open).toBeFocused();
+    await expect(page.getByText("23 reserved · 24 total")).toBeVisible();
+    await open.click();
+    await page.getByText("Release 1 seat").click();
+    await expect(page.getByText("2 seats available")).toBeVisible();
+    await expect(open).toHaveCount(0);
+    await page.goto("about:blank");
+  }
 });

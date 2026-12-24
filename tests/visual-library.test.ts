@@ -1,3 +1,4 @@
+import { approvedScreens } from "../src/lib/app-screens";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import sharp from "sharp";
@@ -11,8 +12,8 @@ import { checkImage } from "../scripts/frame-check";
 import guides from "../src/data/guide-links.json";
 
 it("decodes every supplied frame and rejects broken, blank or swapped captures",async()=>{
-  expect(new Set(visuals.map(v=>v.site.canonical)).size).toBe(15);
-  expect(new Set(visuals.map(v=>v.site.source)).size).toBe(26);
+  expect(new Set(visuals.map(v=>v.site.canonical)).size).toBe(15+approvedScreens.length);
+  expect(new Set(visuals.map(v=>v.site.source)).size).toBe(26+approvedScreens.length);
   for(const {site,capture,tags} of visuals) {
     expect(capture.source).toBe(site.source);
     expect(capture.date).toBe(site.checked);
@@ -42,7 +43,7 @@ it("keeps text-only material and unapproved sources out of search and every resu
   expect(found.items).toMatchObject([{id:"tact-plans",original:"https://www.tactmcp.com/pricing",viewport:"390x844"}]);
   expect(JSON.stringify(found)).not.toContain("untrusted.invalid");
   for(const name of ["ikea","fda","foundation","gallery.test"]) expect((await query(name).json()).items).toEqual([]);
-  const all = [1,2,3,4,5,6,7,8,9].flatMap(n=>visualResults("https://tact.dev","",n).items);
+  const all = Array.from({length:Math.ceil(visuals.length/3)},(_,i)=>i+1).flatMap(n=>visualResults("https://tact.dev","",n).items);
   expect(all.map(x=>x.id)).toEqual(visuals.map(x=>x.site.slug));
 });
 
@@ -64,6 +65,7 @@ it("keeps the publisher link export bounded to metadata and out of selection",()
 it("pins unmodified desktop images to individual sources, never fabricating a phone viewport",async()=>{
   const credits=readFileSync("public/app-screens/NOTICE.txt","utf8");
   const hashes=new Map([
+    ...approvedScreens.map(({slug,sha256}):[string,string]=>[slug,sha256]),
     ["wordpress-admin","3552300443321d565553fc3db74cdd3f6057cd16653c442b2b2d97b86ec6c6b3"],
     ["audacity-timeline","d3bc4cdfcc9b6909f7ebc683d8132feb70c0d6cd32259e47572f9107ca57fb72"],
     ["dbeaver-schema","9003b1696ad9f7c8247a9b7df55ddd47b1b12f4af1398c56406ba750bc50b2ff"],
@@ -74,7 +76,7 @@ it("pins unmodified desktop images to individual sources, never fabricating a ph
     ["kdenlive-workspace","d362d5a832d0567ca4fe4e4630d5a97868f99e614da4f36c8bc36e22e8aefcf8"],
   ]);
   const single=visuals.filter(v=>!v.capture.phone);
-  expect(single).toHaveLength(8);
+  expect(single).toHaveLength(8+approvedScreens.length);
   for(const {site,capture} of single) {
     const bytes=readFileSync("public"+capture.desktop);
     expect(createHash("sha256").update(bytes).digest("hex")).toBe(hashes.get(site.slug));
