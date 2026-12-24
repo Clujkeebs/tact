@@ -5,7 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { describe, expect, it } from "vitest";
 import { asksOfRun, openAsks, readAsks, recordAsks } from "../src/lib/agent/asks";
-import { isProse, readDictation, readSpoken } from "../src/lib/agent/dictation";
+import { isProse, readDictation, readSpoken, spokenPrompt } from "../src/lib/agent/dictation";
 import { fixVoice, saysCarryOn, splitAsks, standingRules } from "../src/lib/agent/intake";
 import { nextStep, startMission } from "../src/lib/agent/mission";
 import { finishRun, startRun } from "../src/lib/agent/run";
@@ -82,6 +82,7 @@ describe("what the user said is read as theirs, and kept", () => {
     expect(splitAsks("Fix the header. Redo the about page. Compress the hero image. Translate the menu to Spanish.")).toHaveLength(4);
     const spoken = readSpoken("Stop the cart from losing items when the page reloads, and add a README to the guide on running it locally. Ship it and check it live.");
     expect(spoken?.jobs).toHaveLength(3);
+    expect(spokenPrompt(spoken!)).toMatch(/^Goal: do all 3 asks below\./);
     // Limits and facts are not jobs.
     expect(splitAsks("Fix the header. Import is slow on Mondays. Stop using emojis. Add a footer.")).toHaveLength(2);
   });

@@ -315,7 +315,7 @@ export function spokenPrompt(read: Dictation, constraints: string[] = []): strin
   const lines: string[] = [];
   if (read.jobs.length === 1) lines.push(`Goal: ${read.jobs[0].replace(/^Fix: /, "fix what is reported: ")}${read.also[0] ? ` (also: ${read.also[0]})` : ""}.`);
   else {
-    lines.push(`Goal: ${read.headline ?? "do both asks below"}.`);
+    lines.push(`Goal: ${read.headline ?? (read.jobs.length === 2 ? "do both asks below" : `do all ${read.jobs.length} asks below`)}.`);
     read.jobs.forEach((job, index) => lines.push(`${index + 1}. ${job}${read.also[index] ? ` (also: ${read.also[index]})` : ""}${read.context[index] ? ` (said after: "${read.context[index]}")` : ""}`));
   }
   if (read.jobs.length === 1 && read.context[0]) lines.push(`Said just before: "${read.context[0]}".`);
