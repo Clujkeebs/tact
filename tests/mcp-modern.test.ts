@@ -105,6 +105,23 @@ describe("protocol 2026-07-28", () => {
     expect(await future.text()).toContain("2026-07-28");
   });
 
+  it("keeps answering clients that mix the two versions", async () => {
+    const meta = (version: string) => ({ _meta: { "io.modelcontextprotocol/protocolVersion": version, "io.modelcontextprotocol/clientInfo": { name: "x", version: "1" }, "io.modelcontextprotocol/clientCapabilities": {} } });
+    const hello = { protocolVersion: "2026-07-28", capabilities: {}, clientInfo: { name: "x", version: "1" } };
+    const send = async (header: string | null, method: string, params: object) => {
+      const response = await POST(new Request(url(), { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${apiKey}`, ...(header ? { "mcp-protocol-version": header } : {}) }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }));
+      return { status: response.status, body: (await response.json()) as { result?: { tools?: unknown[]; protocolVersion?: string } } };
+    };
+    for (const [header, version] of [["2025-06-18", "2025-06-18"], [null, "2025-06-18"], ["2025-06-18", "2026-07-28"], [null, "2026-07-28"]] as const) {
+      const reply = await send(header, "tools/list", meta(version));
+      expect(reply.status, `${header} header, ${version} body`).toBe(200);
+      expect(reply.body.result?.tools?.length).toBeGreaterThan(50);
+    }
+    const opened = await send("2026-07-28", "initialize", hello);
+    expect(opened.status).toBe(200);
+    expect(opened.body.result?.protocolVersion).toBe("2025-11-25");
+  });
+
   it("answers a client on the older protocol as before", async () => {
     const client = await legacy();
     expect(seen.slice(0, 2)).toEqual([{ method: "initialize", status: 200 }, { method: "notifications/initialized", status: 202 }]);

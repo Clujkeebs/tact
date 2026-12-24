@@ -1,5 +1,6 @@
 import { isInternal, markJourney } from "@/lib/agent/journey";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { SUPPORTED_PROTOCOL_VERSIONS } from "@modelcontextprotocol/sdk/types.js";
 import { createMcpHandler, isLegacyRequest } from "@modelcontextprotocol/server";
 import { loadAccount } from "@/lib/account";
 import { authenticateApiRequest, clientIp, CORS_HEADERS, json, preflight, type AuthResult } from "@/lib/api/http";
@@ -183,11 +184,23 @@ async function handle(request: Request): Promise<Response> {
 }
 
 /**
+ * Whether a request is for the new protocol. Its clients must name the version in the header, so a request whose
+ * header is missing or names an older version, and any initialize, stays on the path that has always answered it.
+ */
+async function speaksModern(request: Request): Promise<boolean> {
+  const version = request.headers.get("mcp-protocol-version");
+  if (request.method !== "POST" || !version || SUPPORTED_PROTOCOL_VERSIONS.includes(version)) return false;
+  const body = (await request.clone().json().catch(() => null)) as { method?: unknown } | null;
+  if (body?.method === "initialize") return false;
+  return !(await isLegacyRequest(request, undefined, { maxRequestBodySize: MAX_BODY }));
+}
+
+/**
  * Protocol 2026-07-28 has no handshake: a client sends the call itself, once. Older clients open with initialize
  * and are answered as they always were. Claude and ChatGPT ask for the new version first.
  */
 async function answer(request: Request, context: McpContext): Promise<Response> {
-  if (request.method === "POST" && !(await isLegacyRequest(request, undefined, { maxRequestBodySize: MAX_BODY }))) {
+  if (await speaksModern(request)) {
     const modern = createMcpHandler(() => createModernTactMcpServer(context), {
       legacy: "reject",
       maxRequestBodySize: MAX_BODY,

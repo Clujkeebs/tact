@@ -34,6 +34,7 @@ Your agents now share one marketing plan, can check their own work against your 
 
 ### Fixed
 
+- For about an hour after the 2026-07-28 release, clients that mixed the old and new MCP versions in one request were refused. They are answered again.
 - Having once asked how to install an AI app no longer makes every later request that names the app come back with beginner instructions.
 - Asking to check, find or list something on a site, such as broken links, is now read as looking it up. It used to be planned as building a new landing page.
 - start no longer hands a task the success number of another experiment because both mention common words such as tools or existing.
