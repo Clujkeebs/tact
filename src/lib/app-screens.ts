@@ -160,6 +160,6 @@ for (const r of approvedScreens) {
   appScreens.push({
     slug,canonical,name,industry,screen,source,checked,observed,proposal,pattern,
     aliases:[],rights:"licensed-screen",
-    evidence:{method:"published",assets:"original-png",file:slug,width,height,author,license,proof},
+    evidence:{method:"published",assets:"original-png",file:slug,catalog:r.catalog,width,height,author,license,proof},
   });
 }

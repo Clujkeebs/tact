@@ -213,5 +213,365 @@
       "width": 2560,
       "height": 1057
     }
+  },
+  {
+    "reviewed": "2026-12-24",
+    "decision": "Approved for unchanged public display with credit and GPL terms",
+    "visualPrivacyAndRightsChecked": true,
+    "fingerprint": "f70f181d22e5c28e8f0f898ffb27e8f9d5bf9978994acdd770cecd3b7dfdbb50",
+    "record": {
+      "canonical": "gnome.org",
+      "slug": "blanket-mixer",
+      "name": "Blanket",
+      "industry": "Audio",
+      "screen": "Mixing ambient sounds",
+      "source": "https://apps.gnome.org/Blanket/",
+      "checked": "2026-12-24",
+      "observed": {
+        "layout": "A four-column grid groups each sound with an icon, name and level. Blue disks and filled tracks distinguish active channels above a shared play bar.",
+        "mobile": "No phone capture. Test two columns and keep the last row clear of playback controls.",
+        "type": "Centering short labels under large outlines keeps the grid scannable. A longer name wraps onto two lines."
+      },
+      "proposal": {
+        "adapt": "Put each preference beside its current level. Reserve one persistent control for the whole group.",
+        "cost": "The bottom bar obscures part of the next row. Check the last setting with large text and keyboard focus.",
+        "flow": [
+          "Identify active channels",
+          "Adjust one level",
+          "Review the whole mix"
+        ]
+      },
+      "pattern": "tiles",
+      "tags": [
+        "Sound settings",
+        "sliders",
+        "preferences",
+        "dark mode",
+        "controls",
+        "audio"
+      ],
+      "author": "Blanket contributors",
+      "license": "GPL-3.0-or-later",
+      "proof": "https://static.gnome.org/catalog/app-screenshot/com.rafaelmardojai.Blanket/image-2_orig.png",
+      "sha256": "b7f37c9201781fb9cd20722f69de0bd1082863905dd549c53b4d2f209dccfa2c",
+      "width": 570,
+      "height": 650,
+      "catalog": {
+        "appId": "com.rafaelmardojai.Blanket",
+        "pageHash": "22dc4027d58bdfa1043565776cb5ad86ce5929ce42aca19522ea99d0d6f6092d",
+        "grant": "App specific content © The respective app contributors (GPL-3.0-or-later)",
+        "thumbnailAndOriginalChecked": true
+      }
+    }
+  },
+  {
+    "reviewed": "2026-12-24",
+    "decision": "Approved for unchanged public display with credit and GPL terms",
+    "visualPrivacyAndRightsChecked": true,
+    "fingerprint": "181dec945c4ed8d06b44a13acdde8e05c9d75395f441210d35526188f815ddc7",
+    "record": {
+      "canonical": "gnome.org",
+      "slug": "calendar-agenda",
+      "name": "GNOME Calendar",
+      "industry": "Scheduling",
+      "screen": "Month grid and compact agenda",
+      "source": "https://apps.gnome.org/Calendar/",
+      "checked": "2026-12-24",
+      "observed": {
+        "layout": "Thin rules divide the month. Event strips carry a colored leading edge, a label and a time. A small overflow count keeps busy days bounded.",
+        "mobile": "In the compact window a highlighted week sits above a day-by-day agenda. Times move above event names.",
+        "type": "Small day numerals leave space for darker event names, with lighter times aligned to the right."
+      },
+      "proposal": {
+        "adapt": "Keep date selection visible while moving detail into a scrollable agenda at narrow widths.",
+        "cost": "Truncated names hide similar events. Test two bookings with the same prefix and different start times.",
+        "flow": [
+          "Choose a date",
+          "Compare event times",
+          "Inspect overflow"
+        ]
+      },
+      "pattern": "tiles",
+      "tags": [
+        "Scheduling",
+        "agenda",
+        "events",
+        "dates",
+        "booking",
+        "calendar"
+      ],
+      "author": "GNOME Calendar contributors",
+      "license": "GPL-3.0-or-later",
+      "proof": "https://static.gnome.org/catalog/app-screenshot/org.gnome.Calendar/image-1_orig.png",
+      "sha256": "e687d8d486bdabb104213007d5f0658fa3ecc328c3f27dbb0049e2baf2046d9c",
+      "width": 1419,
+      "height": 923,
+      "catalog": {
+        "appId": "org.gnome.Calendar",
+        "pageHash": "3f90ec4dfb7b0873a610250543f5f1a9f754d55586f6b5073717d2eb20d4fc72",
+        "grant": "App specific content © The respective app contributors (GPL-3.0-or-later)",
+        "thumbnailAndOriginalChecked": true,
+        "compact": {
+          "proof": "https://static.gnome.org/catalog/app-screenshot/org.gnome.Calendar/image-3_orig.png",
+          "sha256": "4a3a4350d355a76dacd3b746fb285f0935768616c660a452a6027c2a79c8279c",
+          "width": 410,
+          "height": 870
+        }
+      }
+    }
+  },
+  {
+    "reviewed": "2026-12-24",
+    "decision": "Approved for unchanged public display with credit and GPL terms",
+    "visualPrivacyAndRightsChecked": true,
+    "fingerprint": "e7f7f81d6a027e2560a2e9529f5f32f8249063ea0c35a401f85b0834986229a5",
+    "record": {
+      "canonical": "gnome.org",
+      "slug": "keypunch-results",
+      "name": "Keypunch",
+      "industry": "Learning",
+      "screen": "End of practice summary",
+      "source": "https://apps.gnome.org/Keypunch/",
+      "checked": "2026-12-24",
+      "observed": {
+        "layout": "Two equally sized metrics share the center. A short row below explains the practice mode, duration and language. A single button anchors the bottom.",
+        "mobile": "No phone capture. Test stacking both metrics above the practice details and continue action.",
+        "type": "Large bold numbers carry the result. Small labels underneath name the units and separate speed from accuracy."
+      },
+      "proposal": {
+        "adapt": "Pair a primary outcome with a quality measure, then give the reader one next step.",
+        "cost": "A prominent number without context can mislead. Check that the session length and units remain legible.",
+        "flow": [
+          "Read the outcome",
+          "Check the conditions",
+          "Continue practice"
+        ]
+      },
+      "pattern": "feature",
+      "tags": [
+        "Results summary",
+        "completion",
+        "success",
+        "metrics",
+        "feedback"
+      ],
+      "author": "Keypunch contributors",
+      "license": "GPL-3.0-or-later",
+      "proof": "https://static.gnome.org/catalog/app-screenshot/no.bragefuglseth.Keypunch/image-3_orig.png",
+      "sha256": "41ed91da28c86eecd7b15b33f669ac91219297244cd129091ae33eb3a1dc55a8",
+      "width": 1022,
+      "height": 572,
+      "catalog": {
+        "appId": "no.bragefuglseth.Keypunch",
+        "pageHash": "8a3a348475d47e5337b8f26ccebdc2c45233df8c16bd24d9fc95cbbec6fcbf25",
+        "grant": "App specific content © The respective app contributors (GPL-3.0-or-later)",
+        "thumbnailAndOriginalChecked": true
+      }
+    }
+  },
+  {
+    "reviewed": "2026-12-24",
+    "decision": "Approved for unchanged public display with credit and GPL terms",
+    "visualPrivacyAndRightsChecked": true,
+    "fingerprint": "34bc748e83545fea4beb5c1e4987cb50a77dbb21ea103d5397b0403206f9d643",
+    "record": {
+      "canonical": "gnome.org",
+      "slug": "dialect-picker",
+      "name": "Dialect",
+      "industry": "Translation",
+      "screen": "Searchable language selector",
+      "source": "https://apps.gnome.org/Dialect/",
+      "checked": "2026-12-24",
+      "observed": {
+        "layout": "A popover sits under the target language. A search field precedes the checked choice, a short group of alternatives and an alphabetical list.",
+        "mobile": "The compact window stacks input and output. Both language controls move to a bottom strip around the swap action.",
+        "type": "A check mark and a tinted row distinguish the selection. Text in the two panes follows different reading directions."
+      },
+      "proposal": {
+        "adapt": "Anchor a searchable selector to the value it changes. Keep the other selection visible for comparison.",
+        "cost": "The menu covers the central action. Check focus return on dismissal and test both reading directions.",
+        "flow": [
+          "Find a language",
+          "Check the selection",
+          "Compare the result"
+        ]
+      },
+      "pattern": "columns",
+      "tags": [
+        "Language settings",
+        "picker",
+        "search",
+        "localization",
+        "preferences",
+        "translation"
+      ],
+      "author": "Dialect contributors",
+      "license": "GPL-3.0-or-later",
+      "proof": "https://static.gnome.org/catalog/app-screenshot/app.drey.Dialect/image-2_orig.png",
+      "sha256": "eae0351bba0f10b91ac9f9c0c7fc063df0bfc3572244d24aadc259114b8299bd",
+      "width": 922,
+      "height": 422,
+      "catalog": {
+        "appId": "app.drey.Dialect",
+        "pageHash": "3a64a6620e36c76b686c817b2c280692c5299e86015b89c8e7bb5a14d8ea62bf",
+        "grant": "App specific content © The respective app contributors (GPL-3.0-or-later)",
+        "thumbnailAndOriginalChecked": true,
+        "compact": {
+          "proof": "https://static.gnome.org/catalog/app-screenshot/app.drey.Dialect/image-3_orig.png",
+          "sha256": "276a9b989104766f2456487308cd2f581badfb9409e1a272bb3ead3fed203489",
+          "width": 446,
+          "height": 753
+        }
+      }
+    }
+  },
+  {
+    "reviewed": "2026-12-24",
+    "decision": "Approved for unchanged public display with credit and GPL terms",
+    "visualPrivacyAndRightsChecked": true,
+    "fingerprint": "c415975b31e6c6d33d789584809455c0e3505bf2fab166c2536f13f659cea50f",
+    "record": {
+      "canonical": "gnome.org",
+      "slug": "valuta-conversion",
+      "name": "Valuta",
+      "industry": "Finance",
+      "screen": "Currency input and dated result",
+      "source": "https://apps.gnome.org/Valuta/",
+      "checked": "2026-12-24",
+      "observed": {
+        "layout": "Two full-width amount fields flank a circular swap control. The output sits on green and the source date appears below it.",
+        "mobile": "No phone capture. Test a long decimal amount with the keyboard visible and the rate date readable.",
+        "type": "Large centered digits distinguish values from the smaller left-aligned labels and currency selectors."
+      },
+      "proposal": {
+        "adapt": "Show the units beside each amount and keep the data source and freshness visible below the result.",
+        "cost": "The date is easy to overlook. Check whether someone can tell a sample value from a current quote.",
+        "flow": [
+          "Enter an amount",
+          "Compare units",
+          "Check the rate date"
+        ]
+      },
+      "pattern": "feature",
+      "tags": [
+        "Conversion form",
+        "currency",
+        "amount",
+        "exchange",
+        "form",
+        "swap"
+      ],
+      "author": "Valuta contributors",
+      "license": "GPL-3.0-or-later",
+      "proof": "https://static.gnome.org/catalog/app-screenshot/io.github.idevecore.Valuta/image-1_orig.png",
+      "sha256": "cd45248576bc777147766f9256dd68ae0be970476dc95c98608dbe16d2f7705c",
+      "width": 558,
+      "height": 600,
+      "catalog": {
+        "appId": "io.github.idevecore.Valuta",
+        "pageHash": "7d3e55e7dd418c93275af9e9e6c81a299eb5da820be211db45ed81869b993b77",
+        "grant": "App specific content © The respective app contributors (GPL-3.0-or-later)",
+        "thumbnailAndOriginalChecked": true
+      }
+    }
+  },
+  {
+    "reviewed": "2026-12-24",
+    "decision": "Approved for unchanged public display with credit and GPL terms",
+    "visualPrivacyAndRightsChecked": true,
+    "fingerprint": "7a7c195595eb2520e0a7a1c4d8857d8286f1df07e7eec088b20075e6ae7c00bc",
+    "record": {
+      "canonical": "gnome.org",
+      "slug": "graphs-series",
+      "name": "Graphs",
+      "industry": "Analytics",
+      "screen": "Comparing two data series",
+      "source": "https://apps.gnome.org/Graphs/",
+      "checked": "2026-12-24",
+      "observed": {
+        "layout": "Checked series in a sidebar repeat as two colored curves and a legend. A separate block of editing controls leaves the plot unobstructed.",
+        "mobile": "No phone capture. Test moving the series controls below the chart while keeping labels visible.",
+        "type": "Bold equation labels repeat in the legend. Smaller tick values sit outside the chart grid."
+      },
+      "proposal": {
+        "adapt": "Repeat a stable name for each series in both controls and chart. Make visibility explicit beside the name.",
+        "cost": "Colors alone are hard to distinguish at intersections. Test distinct line styles in grayscale.",
+        "flow": [
+          "Choose series",
+          "Match the legend",
+          "Compare values"
+        ]
+      },
+      "pattern": "columns",
+      "tags": [
+        "Chart comparison",
+        "analytics",
+        "legend",
+        "line chart",
+        "visualization"
+      ],
+      "author": "Graphs contributors",
+      "license": "GPL-3.0-or-later",
+      "proof": "https://static.gnome.org/catalog/app-screenshot/se.sjoerd.Graphs/image-1_orig.png",
+      "sha256": "521dc829079c42639f5100ff8cffe1e55fe7a5d30f6506cb3738d721192354d3",
+      "width": 1000,
+      "height": 700,
+      "catalog": {
+        "appId": "se.sjoerd.Graphs",
+        "pageHash": "5da9deeb336f4fd91fc0efcd6683d556a696526b908b8fa0fea687f4560af131",
+        "grant": "App specific content © The respective app contributors (GPL-3.0-or-later)",
+        "thumbnailAndOriginalChecked": true
+      }
+    }
+  },
+  {
+    "reviewed": "2026-12-24",
+    "decision": "Approved for unchanged public display with credit and GPL terms",
+    "visualPrivacyAndRightsChecked": true,
+    "fingerprint": "0551269cf840292b82d8f9e87a8d5fd44a09c2c2c5a558cba1164708cd20c84a",
+    "record": {
+      "canonical": "gnome.org",
+      "slug": "tally-counters",
+      "name": "Tally",
+      "industry": "Productivity",
+      "screen": "Adjusting quantities in a list",
+      "source": "https://apps.gnome.org/Tally/",
+      "checked": "2026-12-24",
+      "observed": {
+        "layout": "Tinted rows repeat a left drag handle, a label and count, then minus and plus controls. The values stay in one column across rows.",
+        "mobile": "No phone capture. Test generous touch targets and an undo path for an accidental adjustment.",
+        "type": "Small names sit above larger counts. Darker numerals stand out against the lightly colored backgrounds."
+      },
+      "proposal": {
+        "adapt": "Place repeated actions in consistent columns and keep each changed count beside its label.",
+        "cost": "The buttons are close together. Check one-handed use and announce the affected row and new value.",
+        "flow": [
+          "Locate an item",
+          "Adjust its quantity",
+          "Verify the new count"
+        ]
+      },
+      "pattern": "index",
+      "tags": [
+        "Quantity stepper",
+        "counters",
+        "inventory",
+        "list",
+        "increment",
+        "controls"
+      ],
+      "author": "Tally contributors",
+      "license": "GPL-3.0-or-later",
+      "proof": "https://static.gnome.org/catalog/app-screenshot/ca.vlacroix.Tally/image-1_orig.png",
+      "sha256": "3f6ba8bb53e009f1a6d7182becdce47c72c1fbbc6d13c3a8358fdd9a1c989a42",
+      "width": 410,
+      "height": 504,
+      "catalog": {
+        "appId": "ca.vlacroix.Tally",
+        "pageHash": "04de9883018425aac9dcedb7f0a7209d141cb406c802bbefd694fb88e0d20fc9",
+        "grant": "App specific content © The respective app contributors (GPL-3.0-or-later)",
+        "thumbnailAndOriginalChecked": true
+      }
+    }
   }
 ]

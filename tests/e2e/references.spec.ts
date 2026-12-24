@@ -307,7 +307,7 @@ test("product picks open the official site separately from a stable study", asyn
     const first = await order();
     await expect(cards.locator("svg,iframe")).toHaveCount(0);
     await expect(cards.locator("img")).toHaveCount(26+reviewed.length);
-    await expect(page.getByText(`${15+reviewed.length} sites · ${44+reviewed.length} screenshots`)).toBeVisible();
+    await expect(page.getByText(`${15+reviewed.length} products · ${44+reviewed.length+reviewed.filter(r=>r.record.catalog?.compact).length} screenshots`)).toBeVisible();
     expect(new Set(first).size).toBe(26+reviewed.length);
     await expect(page.getByText(/Live link only/)).toHaveCount(0);
     await expect(cards.locator("img[loading=lazy]")).toHaveCount(22+reviewed.length);
@@ -370,6 +370,9 @@ test("phone search only presents decoded captures and a failed asset removes its
   await page.setViewportSize({width:390,height:844});
   await page.route("**/captures/tcg-390.webp", route=>route.abort());
   await page.goto("/references?collection=all&device=phone");
+  // The failing upload image may be below the lazy-load boundary after editorial sorting.
+  await page.evaluate(()=>document.querySelector('img[src="/captures/tcg-390.webp"]')?.scrollIntoView({behavior:"instant"}));
+  await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
   await expect(page.getByRole("status").filter({hasText:"Some screenshots could not load"})).toContainText("17 screens");
   await expect(page.locator("main article")).toHaveCount(17);
   for (const img of await page.locator("main article img").all()) await img.scrollIntoViewIfNeeded();
@@ -438,4 +441,19 @@ test("capacity and confirmation remix keeps the last seat readable and cancellat
     await expect(open).toHaveCount(0);
     await page.goto("about:blank");
   }
+});
+
+test("task filters and compact examples carry the right view to redesign",async ({page})=>{
+  await page.setViewportSize({width:820,height:1100});
+  await page.goto("/references");
+  const nav=page.getByRole("navigation",{name:"Browse by task"});
+  await nav.getByText("Onboarding").click();
+  await expect(page.locator("main article").first()).toContainText("Client setup");
+  await nav.getByText("Compact").click();
+  await expect(page.locator("main article")).toHaveCount(2);
+  await page.getByRole("link",{name:/Use in redesign for GNOME Calendar/}).click();
+  const chosen=page.getByRole("complementary",{name:"Selected references"});
+  await expect(chosen.getByRole("img",{name:/compact window/})).toHaveAttribute("width","410");
+  await expect(chosen).toContainText("capture date unknown");
+  await expect(chosen).toContainText("day-by-day agenda");
 });

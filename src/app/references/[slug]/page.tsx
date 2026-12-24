@@ -31,7 +31,7 @@ export default async function Detail(props: Props) {
     <main id="main-content" tabIndex={-1} className="container-page py-12">
       <Link className="link-underline text-accent" href="/references">All design references</Link>
       <h1 className="text-h1 mt-6 [overflow-wrap:anywhere]">{site.name}</h1>
-      <p className="my-4 text-lg text-muted">{site.screen} · {site.industry} · {"reported" in site ? "Guide reviewed" : site.rights==="licensed-screen" ? "Screenshot dated" : "Site reviewed"} {site.checked}</p>
+      <p className="my-4 text-lg text-muted">{site.screen} · {site.industry} · {"reported" in site ? "Guide reviewed" : site.rights==="licensed-screen" ? site.evidence.catalog ? "Image reviewed" : "Screenshot dated" : "Site reviewed"} {site.checked}</p>
       <Link className="btn-primary mb-6 min-h-12" href={"/redesign?refs=" + site.slug}>Use in redesign</Link>
       <ReferenceCapture detail site={site} />
       <div className="grid gap-8 lg:grid-cols-2">
@@ -57,7 +57,7 @@ export default async function Detail(props: Props) {
           </> : <>
           <p className="eyebrow">{site.rights==="licensed-screen"?"Visible in the screenshot":"Observed on the source page"}</p>
           {[
-            ["Desktop structure",site.observed.layout],["Phone layout",site.observed.mobile],["Typography",site.observed.type],
+            ["Desktop structure",site.observed.layout],[site.rights==="licensed-screen" ? site.evidence.catalog?.compact?"Compact window":"Phone check to try" : "Phone layout",site.observed.mobile],["Typography",site.observed.type],
           ].map(([title,body])=><section key={title}><h2 className="mb-1 font-medium text-accent">{title}</h2><p className="leading-relaxed">{body}</p></section>)}
           {site.rights==="licensed-screen" ? <p>Interaction and mobile behavior have not been tested.</p> : <p className="text-sm leading-relaxed text-muted">Observed in Chromium at {site.evidence.widths.join(" and ")} CSS pixels with scripts off and limited styles. Font downloads, interactive behavior and the full path are unverified. Use your own licensed typeface or a system font.</p>}
           </>}
