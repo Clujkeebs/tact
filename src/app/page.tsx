@@ -360,7 +360,7 @@ export default async function HomePage() {
               <h2 id="install-title" className="type-h2">Connect Tact</h2>
               <h3 id="clients" className="type-h4 anchor-offset mt-6">1. Pick your app and add Tact</h3>
               <p className="type-body mt-1.5 max-w-[48ch]">
-                In the Claude app and in {CURSOR} it is one button. In Claude Code it is one line in your terminal.
+                In the Claude app, {CURSOR} and VS Code it is one button. In Claude Code it is one line in your terminal.
               </p>
             </div>
             <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">

@@ -237,7 +237,7 @@ export default async function DocsPage() {
               <p className="mt-3 text-sm leading-relaxed text-muted">
                 The MCP endpoint is <code className="font-mono text-ink [overflow-wrap:anywhere]">{snippets.mcpUrl}</code>, using
                 Streamable HTTP in stateless mode. There is nothing to install or run. Claude, Claude Code, Cursor (now
-                called Grok Build) and the Codex CLI support sign-in through OAuth. Choose Codex below for the terminal command and an optional API key fallback.
+                called Grok Build), VS Code and the Codex CLI support sign-in through OAuth. Choose Codex below for the terminal command and an optional API key fallback.
                 Raw requests use an API key.
               </p>
               <div className="mt-5">

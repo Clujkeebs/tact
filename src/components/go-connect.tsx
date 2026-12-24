@@ -30,6 +30,10 @@ function Setup({ client, baseUrl, lean, onManual }: { client: Client; lean: bool
       <p><a className="btn-primary" href={snippets.cursorInstallUrl}>Add to Cursor</a></p>
       <p>The app opens and asks to install tact. It may be called Grok Build. If nothing opens, add a remote server with this URL in its MCP settings.</p>
     </>}
+    {client === "vscode" && <>
+      <p><a className="btn-primary" href={snippets.vscodeInstallUrl}>Add to VS Code</a></p>
+      <p>The app opens and shows the server to install. Start it and sign in when asked. If nothing opens, run <code>MCP: Add Server</code> from the Command Palette, choose HTTP and use this URL.</p>
+    </>}
     {client === "chatgpt" && <>
       <p>Creating a custom connection requires ChatGPT web and <a className="link-underline" href="https://help.openai.com/en/articles/12584461">workspace permission</a> on Business or Enterprise/Edu. The mobile app can’t create one. If Tact is already available in your workspace, skip to step 2.</p>
       <div>

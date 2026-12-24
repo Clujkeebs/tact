@@ -15,6 +15,8 @@ export interface InstallSnippets {
   claudeConnectorUrl: string;
   cursorInstallUrl: string;
   cursorJson: string;
+  vscodeInstallUrl: string;
+  vscodeJson: string;
   claudeCodeTerminal: string;
   /** True when a key the user just created is already inside the key snippets. */
   includesKey?: boolean;
@@ -283,6 +285,26 @@ export function InstallTabs({
           </>,
         ],
         notes: [keyInFile],
+      },
+    ],
+    vscode: [
+      {
+        title: "Add it with one click",
+        access: "No key needed",
+        code: snippets.vscodeJson,
+        file: ".vscode/mcp.json",
+        action: { href: snippets.vscodeInstallUrl, label: "Add to VS Code" },
+        steps: [
+          "Choose Add to VS Code. The app opens and shows the server.",
+          "Check the URL is the one shown here, then install it and start it.",
+          "When VS Code asks you to sign in, make your free Tact account or sign in, then click Allow access.",
+          "Open chat in agent mode and ask it to call Tact start on your first task.",
+        ],
+        notes: [
+          <>
+            If the button does nothing, save the file above as <Mono>.vscode/mcp.json</Mono> in the project.
+          </>,
+        ],
       },
     ],
     freebuff: [

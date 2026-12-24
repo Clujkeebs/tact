@@ -13,7 +13,7 @@ Your agents now share one marketing plan, can check their own work against your 
 - marketing_plan keeps one plan that every connected assistant follows: product, audience, offer, proof, campaigns, drafts and results. When you ask for marketing work, start says where the plan stands and which drafts wait for you. It never posts or spends, and a draft counts as approved only with the exact text you said yes to. Free.
 - double_check lets your agent compare its reading with your exact words before it starts, check a risky action against your rules, and find claims with no proof before it replies. It stores nothing and is free.
 - digest_text cuts a long document, transcript, log, test run, JSON or diff, up to 400,000 characters, down to what matters, and reads any section of a document back word for word. Documents are kept for 24 hours, or not at all if you say so. Free, over MCP and at POST /api/v1/digest_text.
-- Add to Cursor: one button installs Tact in Cursor (Grok Build), and you sign in. No key and no file to edit.
+- Add to Cursor and Add to VS Code: one button installs Tact, and you sign in. No key and no file to edit.
 - Tact speaks the newest MCP version, 2026-07-28. Apps that ask for it first, Claude and ChatGPT among them, no longer get a refusal and a second handshake before each connection. Older apps connect as before.
 - Forgot your password? Support can now reply with a link that lets you choose a new one. It works once, for 24 hours.
 - Agents can pass ruled_out in start: each thing you want left alone, left out or not done, in your words. Tact adds it to the limits only if you wrote it, and it can never remove a limit. On 60 new test messages every ruled-out part was kept in 60, against 36 from Tact's own reading.
@@ -38,6 +38,7 @@ Your agents now share one marketing plan, can check their own work against your 
 
 ### Fixed
 
+- Sign-in works when your app comes back on a different local port. VS Code does this when its usual port is busy, and Tact refused it.
 - For about an hour after the 2026-07-28 release, clients that mixed the old and new MCP versions in one request were refused. They are answered again.
 - Having once asked how to install an AI app no longer makes every later request that names the app come back with beginner instructions.
 - Asking to check, find or list something on a site, such as broken links, is now read as looking it up. It used to be planned as building a new landing page.

@@ -263,7 +263,7 @@ export function ActivationPanel({
           </div>
           <div className="mt-4">
             <p className="mb-3 max-w-prose text-sm leading-relaxed text-muted">
-              Claude, Claude Code, Cursor (Grok Build) and the Codex CLI sign in, so they need no API key. Freebuff and
+              Claude, Claude Code, Cursor (Grok Build), VS Code and the Codex CLI sign in, so they need no API key. Freebuff and
               raw requests send a key.
             </p>
             <InstallTabs

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildActivationSnippets, claudeConnectorLink, cursorInstallLink } from "@/lib/activation";
+import { buildActivationSnippets, claudeConnectorLink, cursorInstallLink, vscodeInstallLink } from "@/lib/activation";
 
 describe("the Add to Claude link", () => {
   it("opens Claude's custom connector dialog with Tact's name and URL filled in", () => {
@@ -26,5 +26,13 @@ describe("the Add to Cursor link", () => {
     expect(JSON.parse(atob(url.searchParams.get("config")!))).toEqual({ url: "https://www.tactmcp.com/mcp" });
     const snippets = buildActivationSnippets({ baseUrl: "https://www.tactmcp.com", apiKey: "tct_live_secret" });
     expect(snippets.cursorInstallUrl + snippets.cursorJson).not.toContain("tct_live");
+  });
+});
+
+describe("the Add to VS Code link", () => {
+  it("carries the server as VS Code's config, and no key", () => {
+    const link = vscodeInstallLink("https://www.tactmcp.com/mcp");
+    expect(link.startsWith("vscode:mcp/install?")).toBe(true);
+    expect(JSON.parse(decodeURIComponent(link.split("?")[1]))).toEqual({ name: "tact", type: "http", url: "https://www.tactmcp.com/mcp" });
   });
 });

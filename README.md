@@ -40,6 +40,8 @@ The Studio preview stopped at research. No agent ran or contacted a student.
 /plugin install tact@tact
 ```
 
+**Cursor (Grok Build) and VS Code** — Open [Add to Cursor](https://www.tactmcp.com/go?client=cursor) or [Add to VS Code](https://www.tactmcp.com/go?client=vscode), press the button and sign in. No key.
+
 **Codex CLI** — Run `codex mcp add tact --url https://www.tactmcp.com/mcp` in a terminal. If sign-in does not start, run `codex mcp login tact`. Sign in, choose **Allow access** and check that `codex mcp list` shows OAuth. Start a new session.
 
 **API key fallback** — Create a key in the [dashboard](https://www.tactmcp.com/dashboard). Set `TACT_API_KEY` privately in the environment that starts Codex. Add this to `~/.codex/config.toml` and restart Codex.

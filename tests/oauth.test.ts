@@ -57,6 +57,32 @@ describe("oauth clients", () => {
     expect(validRedirectUri("https://a.example/cb#frag")).toBe(false);
   });
 
+  it("ignores the port of a local return address, and nothing else about it", () => {
+    // What VS Code registers. When its usual port is taken it comes back on another one.
+    const { client_id } = registerClient(
+      { client_name: "Visual Studio Code", redirect_uris: ["https://vscode.dev/redirect", "http://127.0.0.1/", "http://127.0.0.1:33418/", "http://localhost:4000/callback?app=1"] },
+      SECRET,
+    );
+    const back = (redirect_uri: string) => parseAuthorize(request(client_id, { redirect_uri }), SECRET).params.redirect_uri;
+    for (const uri of ["http://127.0.0.1:33418/", "http://127.0.0.1:52001/", "http://localhost:4999/callback?app=1", "https://vscode.dev/redirect"]) {
+      expect(back(uri)).toBe(uri);
+    }
+    for (const uri of [
+      "http://127.0.0.1:52001/other",
+      "http://localhost:52001/",
+      "http://[::1]:52001/",
+      "http://localhost:4999/callback?app=2",
+      "http://user@127.0.0.1:52001/",
+      "http://127.0.0.1:52001/#x",
+      "http://127.0.0.1:80@evil.example/",
+      "http://127.0.0.1.evil.example/",
+      "https://127.0.0.1/",
+      "https://vscode.dev:8443/redirect",
+    ]) {
+      expect(() => back(uri), uri).toThrow(/return address/);
+    }
+  });
+
   it("rejects a tampered client_id and a redirect that was not registered", () => {
     const { client_id } = registerClient({ redirect_uris: [REDIRECT] }, SECRET);
     expect(() => parseAuthorize(request(`${client_id}x`), SECRET)).toThrow(OAuthError);

@@ -73,6 +73,10 @@ export interface ActivationSnippets {
   cursorInstallUrl: string;
   /** The same server for `.cursor/mcp.json`, with sign-in instead of a key. */
   cursorJson: string;
+  /** Opens VS Code and asks to add Tact. It signs in, so there is no key in it. */
+  vscodeInstallUrl: string;
+  /** The same server for `.vscode/mcp.json`. */
+  vscodeJson: string;
   /** Claude Code, recommended: the plugin. No key. */
   claudeCodePlugin: string;
   /** The plugin install as one line for a terminal. */
@@ -180,6 +184,8 @@ export function buildActivationSnippets(input: ActivationSnippetInput): Activati
     leanUrl: `${mcpUrl}?tools=lean`,
     claudeConnectorUrl: claudeConnectorLink(mcpUrl),
     cursorInstallUrl: cursorInstallLink(mcpUrl),
+    vscodeInstallUrl: vscodeInstallLink(mcpUrl),
+    vscodeJson: JSON.stringify({ servers: { tact: { type: "http", url: mcpUrl } } }, null, 2),
     cursorJson: JSON.stringify({ mcpServers: { tact: { url: mcpUrl } } }, null, 2),
     claudeCodePlugin: CLAUDE_CODE_PLUGIN,
     claudeCodeTerminal: CLAUDE_CODE_TERMINAL,
@@ -276,4 +282,9 @@ export function claudeConnectorLink(mcpUrl: string, name = "Tact"): string {
  */
 export function cursorInstallLink(mcpUrl: string): string {
   return `cursor://anysphere.cursor-deeplink/mcp/install?name=tact&config=${encodeURIComponent(btoa(JSON.stringify({ url: mcpUrl })))}`;
+}
+
+/** VS Code's install link. Format from its MCP developer guide (code.visualstudio.com/api), read 2026-12-24. */
+export function vscodeInstallLink(mcpUrl: string): string {
+  return `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: "tact", type: "http", url: mcpUrl }))}`;
 }

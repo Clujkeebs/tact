@@ -86,6 +86,23 @@ export function validRedirectUri(raw: unknown): raw is string {
   return /^[a-z][a-z0-9+.-]*:$/.test(url.protocol);
 }
 
+/** An http address on this computer as the parts that must match. The port is left out; null for anything else. */
+function loopbackParts(raw: string): string | null {
+  if (!validRedirectUri(raw)) return null;
+  const url = new URL(raw);
+  return url.protocol === "http:" && !url.username && !url.password ? `${url.hostname}${url.pathname}${url.search}` : null;
+}
+
+/**
+ * True when an app registered this return address. It must be the same string, except for the port of an address on
+ * the person's own computer: an app takes whichever port is free when it signs in (RFC 8252, section 7.3).
+ */
+function registeredRedirect(registered: string[], uri: string): boolean {
+  if (registered.includes(uri)) return true;
+  const local = loopbackParts(uri);
+  return local !== null && registered.some((known) => loopbackParts(known) === local);
+}
+
 export function registerClient(body: unknown, secret: string, now = Date.now()) {
   const input = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   const uris = Array.isArray(input.redirect_uris) ? input.redirect_uris : [];
@@ -186,7 +203,7 @@ export function parseAuthorize(query: URLSearchParams, secret: string): { params
   const client = readClient(clientId, secret);
   if (!client) throw new OAuthError("invalid_client", "This app is not registered with Tact. Remove the connection in your app and add it again.");
   const redirectUri = query.get("redirect_uri") ?? (client.redirect_uris.length === 1 ? client.redirect_uris[0] : "");
-  if (!client.redirect_uris.includes(redirectUri)) {
+  if (!registeredRedirect(client.redirect_uris, redirectUri)) {
     throw new OAuthError("invalid_redirect_uri", "The return address does not match the one this app registered.");
   }
   if (query.get("response_type") !== "code") throw new OAuthError("unsupported_response_type", "Only response_type=code is supported.");
