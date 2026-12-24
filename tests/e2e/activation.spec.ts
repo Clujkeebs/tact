@@ -23,6 +23,29 @@ test("the activation endpoint rejects a request without a session", async ({ req
   expect(body.error.code).toBe("unauthenticated");
 });
 
+const chooserLabel = "Using ChatGPT or a chat without custom MCP?";
+
+test("a new account can copy a manual task without recording a start", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 820, height: 1100 });
+  await signIn(page, `manual-${Date.now()}@example.test`);
+  const connect = page.getByRole("region", { name: "Connect your agent", exact: true });
+  await expect(connect.getByRole("tab", { selected: true })).toHaveText("Claude app");
+  const link = connect.getByRole("link", { name: chooserLabel });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute("href", "/go?client=chatgpt");
+  await link.press("Enter");
+  const setup = page.getByRole("region", { name: "Connect your app" });
+  await expect(setup.getByRole("combobox")).toHaveValue("chatgpt");
+  await setup.getByRole("button", { name: "Use manual handoff" }).press("Enter");
+  await expect(setup.getByRole("combobox")).toBeFocused();
+  await setup.getByRole("button", { name: "Copy standalone task" }).press("Enter");
+  await expect(setup.getByRole("button", { name: "Copied", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^Plan a 15-minute meeting/);
+  const status = await page.request.get("/api/activation");
+  expect(await status.json()).toMatchObject({ ok: true, activated: false, latest: null });
+});
+
 test("a new account goes from connecting a client to its first run without a reload", async ({ page, request }) => {
   const email = `activate-${Date.now()}@example.com`;
   await signIn(page, email);
@@ -114,6 +137,7 @@ test("a new account goes from connecting a client to its first run without a rel
   await expect(page.getByText(/Tact received the start call at/)).toBeVisible();
   await expect(page.getByText(/does not confirm a specific client/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Connect your agent" })).toBeHidden();
+  await expect(page.getByRole("link", { name: chooserLabel })).toHaveCount(0);
   expect(new URL(page.url()).pathname).toBe("/dashboard");
 
   // What to do next, and the run itself under "Your agent".
