@@ -1703,3 +1703,68 @@ it("distinguishes common tool choices from MCP directory titles", async () => {
     await lean.close();
   }
 });
+
+it("status update only reviews the same project across clients without reopening or delegating work", async () => {
+  const store = await freshStore();
+  const first = await connect(store);
+  const second = await connect(store, { userId: first.userId, lean: true });
+  const stranger = await connect(store);
+  try {
+    const project = "orchard";
+    const request = "Review the delivery checklist";
+    const original = (await first.call("start", { request, project, client: "codex" })).body;
+    await first.call("finish", { run: original.run, outcome: "partial", summary: "Private draft",
+      left: ["Confirm pickup hours"] });
+    await first.call("start", { request: "Prepare the separate invoice", project: "unrelated" });
+    const before = await listRuns(store, first.userId);
+    const query = { request: "Status update only", project, client: "claude-code" };
+    const reply = await second.call("start", query);
+    expect(reply.body.next).not.toMatch(/work check_in|work loop/i);
+    expect(reply.body).toMatchObject({status:"review", project, items:[
+      { goal: request, state: "incomplete", remaining:["Confirm pickup hours"] },
+    ]});
+    expect(reply.text).not.toMatch(/Private draft|separate invoice|schedule|check_in\.routine/);
+    expect(reply.body.run).toBeUndefined();
+    expect((await stranger.call("start", query)).body.items).toEqual([]);
+    expect((await second.call("start", { request: "Status update only" })).body.items).toEqual([]);
+    expect(await listRuns(store, first.userId)).toEqual(before);
+    await first.call("start", {request, project});
+    const latest = (await second.call("start", query)).body;
+    expect(latest.items).toHaveLength(1);
+    expect(latest.items[0].state).toBe("waiting");
+    expect(JSON.stringify(latest)).not.toContain("Confirm pickup hours");
+  } finally {
+    await first.close();
+    await second.close();
+    await stranger.close();
+  }
+});
+
+it("caps project reviews and never reports a failed read as an empty project", async () => {
+  const store = await freshStore();
+  const reader = await connect(store);
+  try {
+    const key = `runs:v1:${reader.userId}`;
+    const output = Array.from({ length: 6 }, (_, i) => ({
+      id: String(i), goal: `Delivery ${i}`, scope: "orchard", started_at: NOW.toISOString(),
+      finished_at: NOW.toISOString(), outcome: i ? "partial" : "done", evidence_reported: i === 0,
+      remaining: ["x".repeat(300), "second", "omitted"],
+    }));
+    await store.cacheSet({ key, tool: "runs", output, ttlSeconds: 3600 });
+    const query = { request: "Status update only", project: "orchard" };
+    const result = await reader.call("start", query);
+    expect(result.body).toMatchObject({ more: true, usage: { used: 1 } });
+    expect(result.body.items).toHaveLength(5);
+    expect(result.body.items[0].state).toBe("reported");
+    expect(result.body.items[1].remaining).toHaveLength(2);
+    expect(result.body.items[1].remaining[0].length).toBeLessThanOrEqual(120);
+    const read = store.cacheGet.bind(store);
+    vi.spyOn(store, "cacheGet").mockImplementation(async k => {
+      if (k === key) throw new Error("fixture unavailable");
+      return read(k);
+    });
+    expect((await reader.call("start", query)).isError).toBe(true);
+  } finally {
+    await reader.close();
+  }
+});

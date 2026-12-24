@@ -195,6 +195,18 @@ export default async function DocsPage() {
               are real output, not mock-ups.
             </p>
 
+            <h2 id="project-status" className="mt-6 scroll-mt-24 font-heading text-xl">Switch chats without restarting work</h2>
+            <p className="mt-2 text-muted">
+              Open a run receipt in the dashboard and copy its status prompt into a trusted MCP client on the same Tact account.
+              For example, ask it to call <code>start</code> once with <code className="break-words">{'{"request":"Status update only","project":"orchard"}'}</code>.
+              Replace orchard with your exact project. Omitting it checks global records only.
+            </p>
+            <p className="mt-2 text-muted">
+              A review costs one start call and opens no job. It returns the latest receipt for up to five distinct recent goals
+              in retained history. Waiting means no finish was recorded. Reported means a client supplied evidence.
+              If pickup hours are still unchecked, confirm them at the source before asking anyone to publish. Stop here without calling <code>finish</code>.
+            </p>
+
             <h2 className="mt-6 font-heading text-xl">Try a website brief</h2>
             <p className="mt-2 text-muted">
               Tell your agent, “Build me a website.” Name your project if you have more than one.

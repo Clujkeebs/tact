@@ -52,7 +52,7 @@ import { SetupInput, clearInventory, syncSetup } from "../agent/inventory";
 import { SolanaReview, explainSolana } from "../agent/solana-review";
 import { Acceptance, Intent } from "../agent/readiness";
 import { ACCEPTANCE_FIELD, DELIVERY_FIELD, SOLANA_FIELD, shortField } from "./short-field";
-import { FinishInput, StartInput, finishRun, limitedRun, listRuns, runRecord, startRun, vagueIteration, iterationGate, type StartOptions } from "../agent/run";
+import { FinishInput, StartInput, finishRun, limitedRun, listRuns, runRecord, startRun, isStatusReview, reviewProjectStatus, vagueIteration, iterationGate, type StartOptions } from "../agent/run";
 import { skillCategories, SKILLS } from "../agent/skills";
 import { SaveSkillInput, deleteUserSkill, getAnySkill, listUserSkills, saveSkill, searchAllSkills } from "../agent/user-skills";
 import { rankOffers, readImprovement } from "../agent/improve";
@@ -139,7 +139,7 @@ Always:
 - start and finish are all a task needs: look up others when a reply names one. Long job: save_checkpoint at each milestone; only after a compaction load_checkpoint, then open_asks.
 - Report in at most three short parts: what changed (with the number), the proof, what needs the user. No recap, next-steps list or emoji.
 
-/mission or /goal typed as the request goes to start as typed. "Tact, check in" returns check_in.priorities: work them from the top within what the user authorized. For service work prefer the connected MCP over a browser: pass mcp_route to start and follow use.route. Apply plan.reviews when present. Once per client call setup with what is installed. remember keeps a rule the user confirms (duration task when it holds for this task only) and save_skill keeps a way of working they liked.`;
+/mission or /goal typed as the request goes to start as typed. For a project progress report only, call start with request "Status update only" and the exact project. On status review, summarize and stop without finish. "Tact, check in" returns check_in.priorities: work them from the top within what the user authorized. For service work prefer the connected MCP over a browser: pass mcp_route to start and follow use.route. Apply plan.reviews when present. Once per client call setup with what is installed. remember keeps a rule the user confirms (duration task when it holds for this task only) and save_skill keeps a way of working they liked.`;
 
 /** Tools the loop text already names, and the ones an agent reaches from another: the map does not repeat them. */
 const NAMED_IN_LOOP = ["start", "finish", "next_step", "open_asks", "load_checkpoint", "save_checkpoint", "setup", "remember", "save_skill", "forget", "tact_guide", "list_templates", "list_projects", "get_project"];
@@ -586,9 +586,11 @@ async function meteredStart(context: McpContext, args: StartInput, options: Pick
   const used = reservation?.used ?? quota.used;
   const usage: QuotaState = reservation ? { ...quota, used, remaining: Math.max(0, quota.limit - used), allowed: used < quota.limit } : quota;
   const started = Date.now();
-  let run: Awaited<ReturnType<typeof startRun>>;
+  let run: Awaited<ReturnType<typeof startRun | typeof reviewProjectStatus>>;
   try {
-    run = await startRun(store, userId, plan, args, { appUrl, now, usage, lean: context.lean === true, ...options });
+    run = !options.snapshot && isStatusReview(args.request)
+      ? await reviewProjectStatus(store, userId, StartInput.parse(args).project, usage, now)
+      : await startRun(store, userId, plan, args, { appUrl, now, usage, lean: context.lean === true, ...options });
   } catch (error) {
     if (reservation) await releaseReservation(store, reservation.id);
     throw error;

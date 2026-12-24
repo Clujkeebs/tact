@@ -159,6 +159,9 @@ test("a new account goes from connecting a client to its first run without a rel
   await expect(receipt).toContainText("Execution unknown");
   await expect(receipt).toContainText("Evidence required");
   await expect(receipt).not.toContainText("Client report accepted");
+  await receipt.locator("summary").press("Enter");
+  await expect(receipt.getByRole("button", { name: "Copy status prompt" })).toBeVisible();
+  await expect(receipt).toContainText('{"request":"Status update only","project":"global"}');
   const { run } = JSON.parse(reply.result.content[0].text!);
   const finished = await request.post(`${ORIGIN}/mcp`, {
     headers: { Authorization: `Bearer ${key}`, Accept: "application/json, text/event-stream" },
