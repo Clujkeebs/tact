@@ -343,3 +343,25 @@ Verify official product links separately from file credits. Test both desktop
 and phone queries, single-image project selection, credit and rejection of
 missing media. The Penpot media kit describes story coverage. It was not
 treated as authorization for inclusion here.
+
+### Desktop workspace additions · 2026-12-24
+
+The five new files use their own Wikimedia Commons license records. Original
+download URLs follow. See public/app-screens/NOTICE.txt for pinned file-page
+revisions, contributors and full license locations. The PNG and WebP originals
+are distributed unchanged. They are independent files, not new grants for
+logos, source code or other assets.
+
+| Image | File terms | What was reviewed |
+| --- | --- | --- |
+| [Jupyter Notebook](https://upload.wikimedia.org/wikipedia/commons/d/d0/Jupyter_Notebook.png) | CC BY 4.0 | Historical cells, paired input/output prompts and matrix display |
+| [Dolphin](https://upload.wikimedia.org/wikipedia/commons/e/ea/Dolphin_25.04.0_screenshot_%28light_mode%29.webp) | GPL-2.0-or-later | File navigation and folder pictograms, publisher-cropped WebP |
+| [GIMP](https://upload.wikimedia.org/wikipedia/commons/5/57/GIMP-3.png) | GPL-3.0-or-later | Brush settings and docks around a blank document |
+| [GNU Octave](https://upload.wikimedia.org/wikipedia/commons/c/c9/Octave-11.1.0.png) | GPL-3.0-or-later | History, variable list, command output and a floating plot |
+| [Kdenlive](https://upload.wikimedia.org/wikipedia/commons/7/73/Kdenlive_21.08.png) | CC BY-SA 4.0 screenshot, GPL-3.0-or-later software | Empty startup workspace, alignment of panels and timeline, no footage |
+
+Recheck both the dated file description and the actual file bytes. Download
+links can change. Compare with the SHA-256 locks in tests/visual-library.test.ts.
+Review any replacement as a new submission. The dates shown are source dates,
+not assertions of current release behavior. Exercise mobile browsing separately
+from the Phone filter. Desktop-only studies never supply a phone image.

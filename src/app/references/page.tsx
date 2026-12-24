@@ -87,9 +87,9 @@ function Gallery({q,seed,phone}:{q:string;seed:string;phone:boolean}) {
     </div>
     {!visible.length && <p className="py-8">No matching screenshots. {phone && <Link className="underline" href={href(false)}>Check desktop screens.</Link>} Try “setup”, “comparison” or “docs”.</p>}
     <ScreenGrid phone={phone} shuffled={!!seed} key={JSON.stringify([phone,seed,q])}>
-      {visible.map(({site,capture,tags})=><article key={site.slug} className="card min-w-0 overflow-hidden [overflow-wrap:anywhere]">
+      {visible.map(({site,capture,tags},index)=><article key={site.slug} className="card min-w-0 overflow-hidden [overflow-wrap:anywhere]">
         <a href={site.source} target="_blank" rel="noopener noreferrer" className="group block focus-visible:outline-offset-[-3px]">
-          <Image unoptimized loading="eager" src={phone?capture.phone!:capture.desktop} width={phone?390:capture.width} height={phone?844:capture.height}
+          <Image unoptimized loading={index<4?"eager":"lazy"} src={phone?capture.phone!:capture.desktop} width={phone?390:capture.width} height={phone?844:capture.height}
             alt={site.name+" · "+site.screen} className="h-auto w-full border-b border-line"/>
           <div className="p-3 sm:p-4">
             <p className="text-xs text-accent">{tags[0]} · {site.industry}{capture.terms && " · Desktop only"}</p>

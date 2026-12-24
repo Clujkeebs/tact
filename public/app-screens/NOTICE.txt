@@ -1,6 +1,6 @@
 These independent screenshot files are distributed unchanged under the
 file-specific licenses linked below, separate from Tact's software license.
-The original PNGs are available directly in this directory, without
+The original images are available directly in this directory, without
 additional restrictions or warranty. Product marks belong to their owners.
 No affiliation or endorsement is implied.
 
@@ -23,3 +23,31 @@ distributed under the License is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
+
+dolphin.webp — Dolphin 25.04.0 screenshot (light mode)
+KDE and contributors. Screenshot by VulcanSphere, 21 April 2025.
+Source contributor cropped it on 25 June 2025. No edits by Tact.
+https://commons.wikimedia.org/wiki/File:Dolphin_25.04.0_screenshot_%28light_mode%29.webp?oldid=1208167018
+GPL-2.0-or-later (gpl-2.txt)
+
+gimp.png — GIMP 3
+GIMP creators. Screenshot by HappilyUnknown, 18 March 2025.
+https://commons.wikimedia.org/wiki/File:GIMP-3.png?oldid=1290287339
+GPL-3.0-or-later (gpl-3.txt)
+
+jupyter.png — Jupyter Notebook
+Andrey Yakimchik, 15 May 2019. Unmodified.
+Published in Yakimchik and Shabatura (2019), https://doi.org/10.3997/2214-4609.201902091
+https://commons.wikimedia.org/wiki/File:Jupyter_Notebook.png?oldid=1265510209
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ (cc-by.txt)
+
+kdenlive.png — Kdenlive 21.08
+KDE, Kdenlive Project. Uploaded by Mylo pinto rizvi, 17 December 2021. Unmodified.
+https://commons.wikimedia.org/wiki/File:Kdenlive_21.08.png?oldid=1107015089
+Screenshot CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ (cc-by-sa.txt)
+Depicted software GPL-3.0-or-later (gpl-3.txt)
+
+octave.png — GNU Octave 11.1.0
+Michael L. Umbricht, 16 July 2026.
+https://commons.wikimedia.org/wiki/File:Octave-11.1.0.png?oldid=1309185821
+GPL-3.0-or-later (gpl-3.txt)

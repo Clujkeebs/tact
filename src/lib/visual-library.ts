@@ -7,6 +7,11 @@ import { frameFor } from "./reference-captures";
 // doesn't qualify a source. Keep drill-down notes out of the visual index.
 const tasks = new Map([
   ["wordpress-admin", ["Dashboard","cms","publishing","widgets","draft","sidebar","admin"]],
+  ["jupyter-notebook", ["Notebook","cells","analysis","code","results","matrix"]],
+  ["dolphin-files", ["File browser","folders","sidebar","grid","navigation"]],
+  ["gimp-brush", ["Tool settings","canvas","color","brush","inspector","layers"]],
+  ["octave-workspace", ["Chart workspace","plot","console","history","variables"]],
+  ["kdenlive-workspace", ["Empty project","video","timeline","effects","mixer"]],
   ["audacity-timeline", ["Timeline","tracks","waveform","mixing","audio"]],
   ["dbeaver-schema", ["Schema inspector","sql","database","table","tree","columns","tabs"]],
   ["tact", ["Onboarding", "AI", "SaaS", "hero", "setup", "demo"]],

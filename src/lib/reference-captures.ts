@@ -39,9 +39,12 @@ export function frameFor(site: Reference) {
   const record = appScreens.find(s=>s.slug===site.slug);
   if (!record || record.source!==site.source || record.checked!==site.checked) return;
   const {width,height,license,proof,file,author} = record.evidence;
-  const terms = "/app-screens/" + (license==="Apache-2.0" ? "apache-2.txt" : "gpl-2.txt");
+  const terms = "/app-screens/" + {
+    "Apache-2.0":"apache-2.txt", "GPL-2.0-or-later":"gpl-2.txt", "GPL-3.0-or-later":"gpl-3.txt",
+    "CC BY 4.0":"cc-by.txt", "CC BY-SA 4.0":"cc-by-sa.txt",
+  }[license];
   return {width,height,license,proof,author,terms,source:record.source,date:record.checked,
-    desktop:"/app-screens/"+file+".png",phone:undefined};
+    desktop:"/app-screens/"+file+(record.evidence.assets==="original-webp"?".webp":".png"),phone:undefined};
 }
 
 export function captureCredit(site: Reference) {

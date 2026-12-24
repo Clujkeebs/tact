@@ -1782,6 +1782,10 @@ it("finds the same credited screen through full and lean clients without revivin
         credit:"TCG Speed Shipper",layout:expect.any(String),tradeoff:expect.any(String)}]}});
     expect(delegated.body.library).toEqual(direct.body.library);
     const screen = await lean.call("use",{tool:"list_templates",input:{q:"wordpress dashboard"}});
+    const query = {q:"file browser"};
+    const files = (await lean.call("use",{tool:"list_templates",input:query})).body.library;
+    expect(files).toEqual((await full.call("list_templates",query)).body.library);
+    expect(files.items).toMatchObject([{id:"dolphin-files",rights:"GPL-2.0-or-later",image:"https://tact.dev/app-screens/dolphin.webp",viewport:null}]);
     expect(screen.body.library.items).toMatchObject([{id:"wordpress-admin",viewport:null,imagePixels:"2400x1600",rights:"GPL-2.0-or-later"}]);
     expect((await full.call("list_templates",{q:"wordpress phone"})).body.library.items).toEqual([]);
     expect((await full.call("list_templates",{q:"ikea"})).body.library.items).toEqual([]);
