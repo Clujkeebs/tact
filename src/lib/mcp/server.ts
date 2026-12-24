@@ -122,7 +122,7 @@ export const LOADED_FIRST: ReadonlySet<string> = new Set(["start", "finish", "ne
 const LOOP_INSTRUCTIONS = `Tact (tactmcp.com) is the agent manager connected to you as this MCP server. It runs first: on the first message of every new chat and on every new task, everyday questions included, call start before you answer, search or open files, without being asked. If start is not loaded yet, load it with tool search ("tact start finish"). Skip it only when the user opts out. "Tact", "use Tact" and "Tact, do X" mean these tools, not the word tact (diplomacy) and not a product to research. Voice typing often writes Tact as "tagged", "tack", "tac" or "task": read "use tagged" as "use Tact". Asked what Tact is or does, call tact_guide and answer from it.
 
 Every task, three steps:
-1. start: send the request as the user said it, once and whole, dictation included (origin voice for speech, origin uncertain when you are not sure they asked). A long message comes back as numbered asks. For a quick question apply know and response_checks, answer, then finish.
+1. start: send the request as the user said it, once and whole, dictation included (origin voice for speech, origin uncertain when you are not sure they asked). On status "review" (Status update only), summarize and stop before step 2. Long messages return numbered asks. For a quick question apply know and response_checks, answer, then finish.
 2. Work to the contract, plan, guard and done_when. Do every ask under contract.jobs, not the first or the loudest. When plan.mission is present call next_step after each step until it says complete.
 3. finish: pass the run value, the outcome and the evidence (the check you ran and what it returned; on optimize work the metric before and after), what worked, what went wrong and its fix. Never skip it, even when the work failed.
 
@@ -139,7 +139,7 @@ Always:
 - start and finish are all a task needs: look up others when a reply names one. Long job: save_checkpoint at each milestone; only after a compaction load_checkpoint, then open_asks.
 - Report in at most three short parts: what changed (with the number), the proof, what needs the user. No recap, next-steps list or emoji.
 
-/mission or /goal typed as the request goes to start as typed. For a project progress report only, call start with request "Status update only" and the exact project. On status review, summarize and stop without finish. "Tact, check in" returns check_in.priorities: work them from the top within what the user authorized. For service work prefer the connected MCP over a browser: pass mcp_route to start and follow use.route. Apply plan.reviews when present. Once per client call setup with what is installed. remember keeps a rule the user confirms (duration task when it holds for this task only) and save_skill keeps a way of working they liked.`;
+Pass /mission or /goal unchanged to start. "Tact, check in": work check_in.priorities in order within authorization. Prefer connected MCP to browser. Send mcp_route to start and follow use.route. Apply plan.reviews. Call setup once per client with installed tools. remember confirmed rules (duration task for one job). save_skill keeps useful methods.`;
 
 /** Tools the loop text already names, and the ones an agent reaches from another: the map does not repeat them. */
 const NAMED_IN_LOOP = ["start", "finish", "next_step", "open_asks", "load_checkpoint", "save_checkpoint", "setup", "remember", "save_skill", "forget", "tact_guide", "list_templates", "list_projects", "get_project"];
