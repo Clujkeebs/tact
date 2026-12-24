@@ -17,9 +17,9 @@ export const metadata: Metadata = metadataFor(PAGE_SEO.go);
 
 const trail = [{ name: "Say a goal", path: "/go" }];
 
-export default async function GoPage({ searchParams }: { searchParams: Promise<{ client?: string | string[] }> }) {
+export default async function GoPage({ searchParams }: { searchParams: Promise<{ client?: string | string[]; tools?: string | string[] }> }) {
   const signedIn = !!(await getSessionUser());
-  const { client } = await searchParams;
+  const { client, tools } = await searchParams;
   const baseUrl = new URL(appUrl()).origin;
   const connect = claudeConnectorLink(`${baseUrl}/mcp`);
   // The demo's mission has one step per ask of its sample message.
@@ -36,7 +36,7 @@ export default async function GoPage({ searchParams }: { searchParams: Promise<{
               <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted">
                 Choose your client, run the task in a new chat, then check whether Tact received the call. A preview here runs no agent.
               </p>
-              <GoConnect baseUrl={baseUrl} signedIn={signedIn} initial={goClient(client)} />
+              <GoConnect baseUrl={baseUrl} signedIn={signedIn} initial={goClient(client)} leanClaudeCode={client === "claude-code" && tools === "lean"} />
               <div className="mt-6">
                 <GoComposer />
               </div>
