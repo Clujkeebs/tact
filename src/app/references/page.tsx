@@ -62,11 +62,11 @@ function Gallery({q,seed,phone}:{q:string;seed:string;phone:boolean}) {
   const href = (mobile:boolean) => "/references?" + new URLSearchParams({
     device:mobile?"phone":"desktop", ...(q && {q}), ...(seed && {seed}),
   });
-  const visible = referenceOrder(searchVisuals(q), seed);
+  const visible = referenceOrder(searchVisuals(q,phone), seed);
   const tab = "inline-flex min-h-11 items-center rounded-control px-4 text-sm aria-[current=page]:bg-ink aria-[current=page]:text-background";
   return <>
     <div className="flex items-center justify-between">
-      <p className="eyebrow text-accent">{new Set(visuals.map(v=>v.site.canonical)).size} sites · {visuals.length*2} screenshots</p>
+      <p className="eyebrow text-accent">{new Set(visuals.map(v=>v.site.canonical)).size} sites · {visuals.reduce((n,v)=>n+(v.capture.phone?2:1),0)} screenshots</p>
       <a href="#suggest" className="link-underline inline-flex min-h-11 items-center text-sm">Suggest a URL</a>
     </div>
     <h1 className="text-h1 mb-2">Design references</h1>
@@ -85,19 +85,19 @@ function Gallery({q,seed,phone}:{q:string;seed:string;phone:boolean}) {
         <Link href={href(true)} className={tab} aria-current={phone?"page":undefined}>Phone</Link>
       </nav>
     </div>
-    {!visible.length && <p className="py-8">No matching screenshots. Try “setup”, “comparison” or “docs”.</p>}
+    {!visible.length && <p className="py-8">No matching screenshots. {phone && <Link className="underline" href={href(false)}>Check desktop screens.</Link>} Try “setup”, “comparison” or “docs”.</p>}
     <ScreenGrid phone={phone} shuffled={!!seed} key={JSON.stringify([phone,seed,q])}>
       {visible.map(({site,capture,tags})=><article key={site.slug} className="card min-w-0 overflow-hidden [overflow-wrap:anywhere]">
         <a href={site.source} target="_blank" rel="noopener noreferrer" className="group block focus-visible:outline-offset-[-3px]">
-          <Image unoptimized loading="eager" src={phone?capture.phone:capture.desktop} width={phone?390:1300} height={phone?844:900}
+          <Image unoptimized loading="eager" src={phone?capture.phone!:capture.desktop} width={phone?390:capture.width} height={phone?844:capture.height}
             alt={site.name+" · "+site.screen} className="h-auto w-full border-b border-line"/>
           <div className="p-3 sm:p-4">
-            <p className="text-xs text-accent">{tags[0]} · {site.industry}</p>
+            <p className="text-xs text-accent">{tags[0]} · {site.industry}{capture.terms && " · Desktop only"}</p>
             <h2 className="mt-1 font-heading text-lg leading-tight group-hover:underline sm:text-xl">{site.name} ↗</h2>
             <span className="sr-only">Open live site in a new tab</span>
           </div>
         </a>
-        <div className="px-3 pb-2 text-xs leading-relaxed text-muted sm:px-4">{capture.date} · {capture.author} · {capture.license==="owner"?"Owner permission":<a className="underline" href={"https://creativecommons.org/licenses/by/"+capture.license+"/"}>CC BY {capture.license}</a>}</div>
+        <div className="px-3 pb-2 text-xs leading-relaxed text-muted sm:px-4">{capture.date} · {capture.author} · {capture.terms?<a href={capture.proof} className="underline">{capture.license} · Source</a>:capture.license==="owner"?"Owner permission":<a className="underline" href={"https://creativecommons.org/licenses/by/"+capture.license+"/"}>CC BY {capture.license}</a>}</div>
         <div className="flex flex-wrap items-center justify-between gap-x-2 border-t border-line px-3 text-sm sm:px-4">
           <Link prefetch={false} className="inline-flex min-h-12 items-center font-medium text-accent hover:underline" href={"/references/"+site.slug}>Study &amp; agent brief<span className="sr-only"> for {site.name}</span></Link>
           <Link prefetch={false} className="inline-flex min-h-12 items-center hover:underline" href={"/redesign?refs="+site.slug}>Use in redesign<span className="sr-only"> for {site.name}</span></Link>
@@ -105,7 +105,7 @@ function Gallery({q,seed,phone}:{q:string;seed:string;phone:boolean}) {
       </article>)}
     </ScreenGrid>
     <div className="mt-8 space-y-2 text-sm text-muted">
-      <p>Captured with scripts off. The live site may differ. Open a study for both sizes, source terms and a DESIGN.md brief.</p>
+      <p>Published app screenshots show the version pictured. Website captures use scripts off. Phone shows only real phone views. Open a study for credits and a DESIGN.md brief.</p>
       <p>For agents, call <code>list_templates</code> with <code>q</code> such as “phone upload” or read the <Link prefetch={false} target="_blank" rel="noreferrer" className="underline" href="/api/v1/references?q=phone%20upload">public JSON example</Link>.</p>
       <Link className="link-underline inline-flex min-h-11 items-center" href="/references?collection=notes">Research notes · text only</Link>
     </div>

@@ -1,4 +1,4 @@
-import { captureCredit, captureFor } from "../reference-captures";
+import { captureCredit, frameFor } from "../reference-captures";
 import { referenceRecords as sites } from "../reference-screens";
 import { analysisUrl, notice } from "../reference-credit";
 import { readBrief } from "./brief";
@@ -17,8 +17,8 @@ export function selection(value: unknown) {
     const s = catalog.get(id)!;
     const publisher = "reported" in s;
     const evidence = publisher ? s.reported : s.observed;
-    const shot = captureFor(s);
-    return { ...(shot && {images:[shot.desktop, shot.phone]}), id, name: s.name, source: s.source,
+    const shot = frameFor(s);
+    return { ...(shot && {images:shot.phone?[shot.desktop,shot.phone]:[shot.desktop],width:shot.width,height:shot.height}), id, name: s.name, source: s.source,
       provenance: publisher
         ? `OpenDesignMD · guide dated ${s.evidence.updated} · ${analysisUrl(id)} · MIT ${notice}. Current layout unverified.`
         : captureCredit(s) ?? `Tact · scripts off at 1300 and 390px with limited CSS · ${s.checked}.`,

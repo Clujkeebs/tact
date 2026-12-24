@@ -1,3 +1,4 @@
+import { appScreens } from "./app-screens";
 import type { Reference } from "./design-references";
 
 // Separate from the text license. Review the exact page and files again on recapture.
@@ -30,9 +31,23 @@ export function captureFor(site: Reference) {
   return { ...grant, desktop: "/captures/" + site.slug + "-1300.webp", phone: "/captures/" + site.slug + "-390.webp" };
 }
 
+export function frameFor(site: Reference) {
+  if (site.rights !== "licensed-screen") {
+    const pair = captureFor(site);
+    return pair && {...pair,width:1300,height:900,terms:undefined};
+  }
+  const record = appScreens.find(s=>s.slug===site.slug);
+  if (!record || record.source!==site.source || record.checked!==site.checked) return;
+  const {width,height,license,proof,file,author} = record.evidence;
+  const terms = "/app-screens/" + (license==="Apache-2.0" ? "apache-2.txt" : "gpl-2.txt");
+  return {width,height,license,proof,author,terms,source:record.source,date:record.checked,
+    desktop:"/app-screens/"+file+".png",phone:undefined};
+}
+
 export function captureCredit(site: Reference) {
-  const shot = captureFor(site);
+  const shot = frameFor(site);
   if (!shot) return;
+  if (shot.terms) return `Desktop screenshot only · ${shot.width}×${shot.height} pixels · ${shot.date} · ${shot.author} · ${shot.license} · ${shot.proof} · https://www.tactmcp.com${shot.desktop}`;
   const rights = shot.license === "owner" ? "Owner permission for Tact display" : "CC BY " + shot.license;
   return `Screenshots · ${shot.author} · ${shot.date} · ${rights}. Desktop 1300×900 https://www.tactmcp.com${shot.desktop} Phone 390×844 https://www.tactmcp.com${shot.phone}`;
 }

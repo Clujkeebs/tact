@@ -300,15 +300,15 @@ test("product picks open the official site separately from a stable study", asyn
     await page.setViewportSize({width,height:1000});
     await page.goto("/references");
     const cards = page.locator("main article");
-    await expect(cards).toHaveCount(18);
+    await expect(cards).toHaveCount(21);
     const order = () => cards.getByRole("link",{name:/Open live site/}).evaluateAll(els=>els.map(el=>el.getAttribute("href")));
     const first = await order();
     await expect(cards.locator("svg,iframe")).toHaveCount(0);
-    await expect(cards.locator("img")).toHaveCount(18);
-    await expect(page.getByText("7 sites · 36 screenshots")).toBeVisible();
-    expect(new Set(first).size).toBe(18);
+    await expect(cards.locator("img")).toHaveCount(21);
+    await expect(page.getByText("10 sites · 39 screenshots")).toBeVisible();
+    expect(new Set(first).size).toBe(21);
     await expect(page.getByText(/Live link only/)).toHaveCount(0);
-    await expect.poll(() => cards.locator("img").evaluateAll(images => images.every(img => img instanceof HTMLImageElement && img.naturalWidth === 1300 && img.naturalHeight === 900))).toBe(true);
+    await expect.poll(() => cards.locator("img").evaluateAll(images => images.every(img => img instanceof HTMLImageElement && img.naturalWidth === Number(img.getAttribute("width")) && img.naturalHeight === Number(img.getAttribute("height"))))).toBe(true);
     await page.getByRole("button",{name:"Shuffle"}).click();
     await expect(page).toHaveURL(/seed=/);
     expect(await order()).not.toEqual(first);
@@ -395,4 +395,22 @@ test("guide metadata stays outside the phone gallery and calculator handoff",asy
   await expect(page.getByRole("link",{name:/agentation.dev/})).toHaveAttribute("href","https://opendesignmd.com/designs/agentation-dev/DESIGN.md");
   await expect(page.getByText("Use in redesign")).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("desktop product screens carry licenses through the tablet handoff and stay out of phone results",async({page})=>{
+  await page.setViewportSize({width:820,height:1100});
+  await page.goto("/references?q=wordpress&device=phone");
+  await expect(page.locator("main article")).toHaveCount(0);
+  await page.getByRole("link",{name:"Check desktop screens."}).click();
+  await expect(page.locator("main article img")).toHaveAttribute("src","/app-screens/wordpress.png");
+  await page.getByRole("link",{name:/Study & agent brief/}).click();
+  await expect(page.locator("main figure img")).toHaveCount(1);
+  await expect(page.locator("main pre")).toContainText("Desktop screenshot only");
+  await expect(page.locator("main pre")).not.toContainText("1300px");
+  await page.getByRole("link",{name:"Use in redesign"}).click();
+  const selected = page.getByRole("complementary",{name:"Selected references"});
+  await expect(selected.locator("img")).toHaveCount(1);
+  await expect(selected).toContainText("GPL-2.0-or-later");
+  await expect(selected).toContainText("oldid=1267223002");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(820);
 });

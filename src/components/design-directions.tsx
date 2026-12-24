@@ -212,7 +212,7 @@ export function DesignDirections({ briefs, initial, chosen, options = [] }: {
         {chosen.examples.map(s => <div key={s.id}>
           {s.images && <div className="mb-3 grid max-w-xl grid-cols-[3fr_1fr] items-start gap-2">
             {s.images.map((url, i) => <a key={url} href={url} target="_blank" rel="noopener noreferrer">
-              <Image unoptimized src={url} width={i ? 390 : 1300} height={i ? 844 : 900}
+              <Image unoptimized src={url} width={i ? 390 : s.width} height={i ? 844 : s.height}
                 className="h-auto w-full rounded-control" alt={s.name + (i ? " phone" : " desktop") + " screenshot"}/>
             </a>)}
           </div>}
