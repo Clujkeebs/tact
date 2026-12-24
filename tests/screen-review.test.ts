@@ -8,7 +8,7 @@ import { appScreens, approvedScreens } from "../src/lib/app-screens";
 import { sites } from "../src/lib/design-references";
 import { screens } from "../src/lib/reference-screens";
 import { visuals } from "../src/lib/visual-library";
-import { approval, batch, inspect, notice } from "../scripts/screen-review";
+import { approval, batch, checkCatalogPage, inspect, notice } from "../scripts/screen-review";
 
 const dir="public/app-screens";
 const first=approvedScreens[0];
@@ -55,4 +55,19 @@ it("rejects corrupt or empty PNGs even with matching hashes",async()=>{
       await expect(inspect([{...first,sha256:sha(bytes)}],folder,[],new Set())).rejects.toThrow();
     }
   } finally {rmSync(folder,{recursive:true});}
+});
+
+it("binds each approved catalog record to one product and its own narrow view",async()=>{
+  const r=approvedScreens.find(a=>a.catalog?.compact)!;
+  const page=Buffer.from(r.catalog!.grant+"<img itemprop=screenshot src="+r.proof+">");
+  const stale={...r,catalog:{...r.catalog!,pageHash:sha(page)}};
+  expect(()=>checkCatalogPage(stale,page)).toThrow(/not listed/);
+  expect(()=>checkCatalogPage(stale,Buffer.from("edited"))).toThrow(/stale/);
+  const other=approvedScreens.find(a=>a.catalog && a!==r)!;
+  for(const edit of [{proof:other.proof},{source:other.source},{license:"GPL-2.0-only"},
+      {catalog:{...r.catalog,thumbnailAndOriginalChecked:false}},
+      {catalog:{...r.catalog,compact:{...r.catalog?.compact,proof:other.proof}}}])
+    expect(batch.safeParse([{...r,...edit}]).success).toBe(false);
+  await expect(inspect([r],dir,[],new Set([r.catalog!.compact!.sha256]))).rejects.toThrow(/Duplicate/);
+  await expect(inspect([r],dir,[appScreens.find(a=>a.slug===r.slug)!],new Set())).rejects.toThrow(/Duplicate/);
 });

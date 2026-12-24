@@ -34,22 +34,29 @@ export function captureFor(site: Reference) {
 export function frameFor(site: Reference) {
   if (site.rights !== "licensed-screen") {
     const pair = captureFor(site);
-    return pair && {...pair,width:1300,height:900,terms:undefined};
+    return pair && {...pair,width:1300,height:900,terms:undefined,compact:undefined,catalog:false};
   }
   const record = appScreens.find(s=>s.slug===site.slug);
   if (!record || record.source!==site.source || record.checked!==site.checked) return;
-  const {width,height,license,proof,file,author} = record.evidence;
+  const {width,height,license,proof,file,author,catalog} = record.evidence;
   const terms = "/app-screens/" + {
     "Apache-2.0":"apache-2.txt", "GPL-2.0-only":"gpl-2.txt", "GPL-2.0-or-later":"gpl-2.txt", "GPL-3.0-or-later":"gpl-3.txt",
     "CC BY 4.0":"cc-by.txt", "CC BY-SA 4.0":"cc-by-sa.txt",
   }[license];
-  return {width,height,license,proof,author,terms,source:record.source,date:record.checked,
+  const compact=catalog?.compact && {...catalog.compact,path:"/app-screens/"+file+"-compact.png"};
+  return {width,height,license,proof,author,terms,compact,catalog:!!catalog,source:record.source,date:record.checked,
     desktop:"/app-screens/"+file+(record.evidence.assets==="original-webp"?".webp":".png"),phone:undefined};
 }
 
 export function captureCredit(site: Reference) {
   const shot = frameFor(site);
   if (!shot) return;
+  if (shot.catalog) return [
+    "Official app screenshot · reviewed "+shot.date+" · capture date unknown",shot.author,shot.license,
+    "https://www.tactmcp.com"+shot.desktop,
+    ...(shot.compact?["Compact window (not a phone capture) https://www.tactmcp.com"+shot.compact.path]:[]),
+    "https://www.tactmcp.com/app-screens/NOTICE.txt",
+  ].join(" · ");
   if (shot.terms) return `Desktop screenshot only · ${shot.width}×${shot.height} pixels · ${shot.date} · ${shot.author} · ${shot.license} · ${shot.proof} · https://www.tactmcp.com${shot.desktop}`;
   const rights = shot.license === "owner" ? "Owner permission for Tact display" : "CC BY " + shot.license;
   return `Screenshots · ${shot.author} · ${shot.date} · ${rights}. Desktop 1300×900 https://www.tactmcp.com${shot.desktop} Phone 390×844 https://www.tactmcp.com${shot.phone}`;

@@ -12,7 +12,7 @@ import { checkImage } from "../scripts/frame-check";
 import guides from "../src/data/guide-links.json";
 
 it("decodes every supplied frame and rejects broken, blank or swapped captures",async()=>{
-  expect(new Set(visuals.map(v=>v.site.canonical)).size).toBe(15+approvedScreens.length);
+  expect(new Set(visuals.map(v=>v.site.rights==="licensed-screen"?v.site.slug:v.site.canonical)).size).toBe(15+approvedScreens.length);
   expect(new Set(visuals.map(v=>v.site.source)).size).toBe(26+approvedScreens.length);
   for(const {site,capture,tags} of visuals) {
     expect(capture.source).toBe(site.source);
@@ -87,6 +87,17 @@ it("pins unmodified desktop images to individual sources, never fabricating a ph
     expect(readFileSync("public"+capture.terms,"utf8").length).toBeGreaterThan(10000);
     expect(visualResults("https://tact.dev","phone "+site.slug).total).toBe(0);
     expect(visualResults("https://tact.dev",site.slug).items).toMatchObject([{viewport:null,rights:capture.license,provenance:capture.proof}]);
-    expect(selection(site.slug)?.examples[0].images).toEqual([capture.desktop]);
+    expect(selection(site.slug)?.examples[0].images).toEqual(capture.compact?[capture.desktop,capture.compact.path]:[capture.desktop]);
   }
+});
+
+it("limits editorial picks to reviewed patterns and separates narrow windows from phones",()=>{
+  const ids=(q:string)=>visualResults("https://tact.dev",q).items.map(s=>s.id);
+  expect(ids("picks")).toEqual(["blanket-mixer","calendar-agenda","tact-connect"]);
+  expect(ids("compact")).toEqual(["calendar-agenda","dialect-picker"]);
+  expect(ids("mobile onboarding")).toEqual(["tact-connect","tact-login","tcg-join"]);
+  expect(ids("phone settings")).toEqual(["tact-color"]);
+  expect(ids("forms")).toContain("tally-counters");
+  expect(ids("checkout")).toEqual([]);
+  expect(ids("phone calendar")).toEqual([]);
 });

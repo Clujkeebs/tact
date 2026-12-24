@@ -16,7 +16,7 @@ const tasks = new Map([
   ["audacity-timeline", ["Timeline","tracks","waveform","mixing","audio"]],
   ["dbeaver-schema", ["Schema inspector","sql","database","table","tree","columns","tabs"]],
   ...approvedScreens.map(({slug,tags}): [string,string[]] => [slug,tags]),
-  ["tact", ["Onboarding", "AI", "SaaS", "hero", "setup", "demo"]],
+  ["tact", ["Product introduction", "AI", "SaaS", "hero", "demo"]],
   ["tcg", ["File upload", "fulfillment", "shipping", "import", "sample", "orders"]],
   ...flows.map(({slug,tags}): [string,string[]] => [slug,tags]),
   ["commits", ["Product introduction", "hero", "navigation", "gradient", "docs"]],
@@ -28,24 +28,46 @@ const tasks = new Map([
   ["semver", ["Specification", "docs", "long form", "article", "typography"]],
 ]);
 
+// Editorial order after reviewing the action, hierarchy and thumbnail.
+// An unlisted screen remains available in search and the full collection.
+export const jobs = ["Picks","Onboarding","Settings","Forms","Results","Pricing","Compact"] as const;
+const picks = new Map<string,[typeof jobs[number],string]>([
+  ["blanket-mixer", ["Settings","Compare active controls with the master action."]],
+  ["calendar-agenda", ["Compact","Compare a month grid with its narrow agenda."]],
+  ["tact-connect", ["Onboarding","Choose a client before showing setup steps."]],
+  ["keypunch-results", ["Results","Pair speed with accuracy before the next action."]],
+  ["dialect-picker", ["Settings","Keep the chosen language visible during search."]],
+  ["tally-counters", ["Forms","Adjust a quantity without leaving its row."]],
+  ["valuta-conversion", ["Forms","Distinguish an entered amount from its result."]],
+  ["graphs-series", ["Results","Match chart lines to their controls."]],
+  ["tact-login", ["Onboarding","Separate sign-in from registration."]],
+  ["tcg-route", ["Forms","Pair a numeric input with an optional shipping choice."]],
+  ["tact-plans", ["Pricing","Compare limits beside each plan action."]],
+  ["tact-color", ["Settings","Group palette preferences beneath the brand name."]],
+  ["tcg-join", ["Onboarding","Explain eligibility and benefits before the application."]],
+]);
+
 export function visualFor(site: Reference) {
   const capture = frameFor(site);
   const tags = tasks.get(site.slug);
   if (!tags || !capture || !("observed" in site)) return;
-  return {site, capture, tags, traits:site.observed};
+  return {site, capture, tags, traits:site.observed, pick:picks.get(site.slug)};
 }
 
-export const visuals = [...tasks.keys()].flatMap(id => {
+export const visuals = [...new Set([...picks.keys(),...tasks.keys()])].flatMap(id => {
   const site = referenceRecords.find(s => s.slug === id);
   return site && visualFor(site) || [];
 });
 
 export function searchVisuals(input: string, phone = false) {
   const tokens = input.toLowerCase().slice(0,80).split(/\s+/).filter(Boolean);
-  return visuals.filter(({site,tags,capture}) => {
+  const filters = tokens.filter(t=>jobs.some(job=>job.toLowerCase()===t));
+  const terms = tokens.filter(t=>!filters.includes(t));
+  return visuals.filter(({site,tags,capture,pick}) => {
+    if (!filters.every(t=>t==="compact"?!!capture.compact:pick && (t==="picks"||t===pick[0].toLowerCase()))) return false;
     if (phone && !capture.phone) return false;
     const text = [site.slug,site.canonical,site.name,site.screen,site.industry,...tags].join(" ").toLowerCase();
-    return tokens.every(t => text.includes(t));
+    return terms.every(t => text.includes(t));
   });
 }
 
@@ -56,12 +78,16 @@ export function visualResults(base: string, input = "", page = 1) {
   const offset = (page-1)*3;
   return {
     total:results.length, device, page, more:offset+3 < results.length,
-    items:results.slice(offset,offset+3).map(({site,capture,tags,traits})=>({
+    ...(!results.length && /\bcheckout\b/i.test(input) && {alternative:"No reviewed checkout. Search pricing for plan comparison only."}),
+    items:results.slice(offset,offset+3).map(({site,capture,tags,traits,pick})=>({
+      ...(pick && {job:pick[0],why:pick[1]}),
       id:site.slug, name:site.name, category:site.industry, task:tags[0], original:site.source,
       image:root+capture[device],
-      ...(capture.terms ? {viewport:null, imagePixels:capture.width+"x"+capture.height, medium:"Published desktop screenshot only", terms:root+capture.terms} :
+      ...(capture.terms ? {viewport:null, imagePixels:capture.width+"x"+capture.height, medium:capture.compact?"Desktop and compact app windows":"Published desktop screenshot only", terms:root+capture.terms} :
         {viewport:device==="phone"?"390x844":"1300x900"}),
-      captured:capture.date, credit:capture.author,
+      ...(capture.catalog?{captured:null,reviewed:capture.date}:{captured:capture.date}), credit:capture.author,
+      ...(capture.compact && {compact:{image:root+capture.compact.path,provenance:capture.compact.proof,
+        imagePixels:capture.compact.width+"x"+capture.compact.height,layout:traits.mobile,device:"Window size only, phone unverified"}}),
       rights:capture.terms ? capture.license : capture.license==="owner"?"Owner permission for Tact display":"CC BY "+capture.license,
       provenance:capture.proof ?? capture.source, study:root+"/references/"+site.slug,
       layout:device==="phone"?traits.mobile:traits.layout, typography:traits.type,

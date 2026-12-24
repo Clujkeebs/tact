@@ -1787,6 +1787,13 @@ it("finds the same credited screen through full and lean clients without revivin
       expect(result).toEqual((await lean.call("use",{tool:"list_templates",input:{q}})).body.library);
       expect(result.items).toMatchObject([{id,proposedFlow:expect.any(Array),redesign:"https://tact.dev/redesign?refs="+id,viewport:null}]);
     }
+    for(const [q,id] of [["phone onboarding","tact-connect"],["settings","blanket-mixer"],["compact","calendar-agenda"],["results","keypunch-results"]]) {
+      const result=(await full.call("list_templates",{q})).body.library;
+      expect(result).toEqual((await lean.call("use",{tool:"list_templates",input:{q}})).body.library);
+      expect(result.items[0]).toMatchObject({id,why:expect.any(String)});
+      if(q==="compact") expect(result.items[0]).toMatchObject({captured:null,compact:{imagePixels:"410x870"}});
+    }
+    expect((await full.call("list_templates",{q:"phone compact"})).body.library.items).toEqual([]);
     const query = {q:"file browser"};
     const files = (await lean.call("use",{tool:"list_templates",input:query})).body.library;
     expect(files).toEqual((await full.call("list_templates",query)).body.library);

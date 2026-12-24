@@ -76,3 +76,56 @@ obs-controls.png — OBS Studio 32.1.0
 LuigiMcpe4549, 2026-03-19
 https://commons.wikimedia.org/wiki/File:OBS_32.1.0_Screenshot_EN_2026.03.19.png?oldid=1247018761
 GPL-2.0-only (gpl-2.txt)
+
+blanket-mixer.png — Blanket
+Blanket contributors · reviewed 2026-12-24
+https://apps.gnome.org/Blanket/
+App specific content © The respective app contributors (GPL-3.0-or-later)
+https://static.gnome.org/catalog/app-screenshot/com.rafaelmardojai.Blanket/image-2_orig.png
+GPL-3.0-or-later (gpl-3.txt)
+
+calendar-agenda.png — GNOME Calendar
+GNOME Calendar contributors · reviewed 2026-12-24
+https://apps.gnome.org/Calendar/
+App specific content © The respective app contributors (GPL-3.0-or-later)
+https://static.gnome.org/catalog/app-screenshot/org.gnome.Calendar/image-1_orig.png
+calendar-agenda-compact.png
+https://static.gnome.org/catalog/app-screenshot/org.gnome.Calendar/image-3_orig.png
+GPL-3.0-or-later (gpl-3.txt)
+
+keypunch-results.png — Keypunch
+Keypunch contributors · reviewed 2026-12-24
+https://apps.gnome.org/Keypunch/
+App specific content © The respective app contributors (GPL-3.0-or-later)
+https://static.gnome.org/catalog/app-screenshot/no.bragefuglseth.Keypunch/image-3_orig.png
+GPL-3.0-or-later (gpl-3.txt)
+
+dialect-picker.png — Dialect
+Dialect contributors · reviewed 2026-12-24
+https://apps.gnome.org/Dialect/
+App specific content © The respective app contributors (GPL-3.0-or-later)
+https://static.gnome.org/catalog/app-screenshot/app.drey.Dialect/image-2_orig.png
+dialect-picker-compact.png
+https://static.gnome.org/catalog/app-screenshot/app.drey.Dialect/image-3_orig.png
+GPL-3.0-or-later (gpl-3.txt)
+
+valuta-conversion.png — Valuta
+Valuta contributors · reviewed 2026-12-24
+https://apps.gnome.org/Valuta/
+App specific content © The respective app contributors (GPL-3.0-or-later)
+https://static.gnome.org/catalog/app-screenshot/io.github.idevecore.Valuta/image-1_orig.png
+GPL-3.0-or-later (gpl-3.txt)
+
+graphs-series.png — Graphs
+Graphs contributors · reviewed 2026-12-24
+https://apps.gnome.org/Graphs/
+App specific content © The respective app contributors (GPL-3.0-or-later)
+https://static.gnome.org/catalog/app-screenshot/se.sjoerd.Graphs/image-1_orig.png
+GPL-3.0-or-later (gpl-3.txt)
+
+tally-counters.png — Tally
+Tally contributors · reviewed 2026-12-24
+https://apps.gnome.org/Tally/
+App specific content © The respective app contributors (GPL-3.0-or-later)
+https://static.gnome.org/catalog/app-screenshot/ca.vlacroix.Tally/image-1_orig.png
+GPL-3.0-or-later (gpl-3.txt)

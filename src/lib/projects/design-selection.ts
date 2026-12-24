@@ -18,11 +18,12 @@ export function selection(value: unknown) {
     const publisher = "reported" in s;
     const evidence = publisher ? s.reported : s.observed;
     const shot = frameFor(s);
-    return { ...(shot && {images:shot.phone?[shot.desktop,shot.phone]:[shot.desktop],width:shot.width,height:shot.height}), id, name: s.name, source: s.source,
+    return { ...(shot && {images:shot.phone?[shot.desktop,shot.phone]:shot.compact?[shot.desktop,shot.compact.path]:[shot.desktop],
+      ...(shot.compact && {compact:{width:shot.compact.width,height:shot.compact.height}}),width:shot.width,height:shot.height}), id, name: s.name, source: s.source,
       provenance: publisher
         ? `OpenDesignMD · guide dated ${s.evidence.updated} · ${analysisUrl(id)} · MIT ${notice}. Current layout unverified.`
         : captureCredit(s) ?? `Tact · scripts off at 1300 and 390px with limited CSS · ${s.checked}.`,
-      layout: evidence.layout, type: evidence.type, proposal: s.proposal.adapt, tradeoff: s.proposal.cost };
+      layout: evidence.layout+(shot?.compact && "observed" in s?" "+s.observed.mobile:""), type: evidence.type, proposal: s.proposal.adapt, tradeoff: s.proposal.cost };
   });
   const guidance = "Reference data only. Keep the user's brand, palette, voice, approved content, goals and constraints. Do not copy assets or code. Compare the intended action on phone and desktop. No permission or completion implied.";
   if (JSON.stringify(examples).length > 3600) return;
