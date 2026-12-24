@@ -1,6 +1,7 @@
 "use client";
 
 import type { Selection } from "@/lib/projects/design-selection";
+import Image from "next/image";
 import Link from "next/link";
 import { Fragment, memo, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { buildBrief, directionsFor, SOURCES, designMarkdown, designPrompt, type Direction } from "@/lib/prompts/design-directions";
@@ -209,6 +210,12 @@ export function DesignDirections({ briefs, initial, chosen, options = [] }: {
       {chosen && <aside aria-label="Selected references" className="card mb-5 space-y-3 p-5 [overflow-wrap:anywhere]">
         <p className="eyebrow text-accent">Included in prompts and DESIGN.md</p>
         {chosen.examples.map(s => <div key={s.id}>
+          {s.images && <div className="mb-3 grid max-w-xl grid-cols-[3fr_1fr] items-start gap-2">
+            {s.images.map((url, i) => <a key={url} href={url} target="_blank" rel="noopener noreferrer">
+              <Image unoptimized src={url} width={i ? 390 : 1300} height={i ? 844 : 900}
+                className="h-auto w-full rounded-control" alt={s.name + (i ? " phone" : " desktop") + " screenshot"}/>
+            </a>)}
+          </div>}
           <Link className="font-medium underline" href={"/references/" + s.id}>{s.name}</Link>
           <p className="my-1 max-w-xl">{s.layout}</p>
           <p className="max-w-xl text-sm text-muted">{s.provenance}</p>

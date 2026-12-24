@@ -9,7 +9,7 @@ test("browse real references, compare a mobile pattern and hand off without tran
   });
   for (const [width,height] of [[375,812],[820,1180],[1280,800]]) {
     await page.setViewportSize({width,height});
-    await page.goto("/references");
+    await page.goto("/references?collection=notes");
     await page.getByLabel("Industry").selectOption("Hardware");
     await page.getByRole("button", {name:"Filter", exact:true}).click();
     await expect(page.getByRole("status").filter({hasText:"Showing 1 of"})).toBeVisible();
@@ -69,7 +69,7 @@ test("source evidence stays separate from proposals across search and direct vis
   await context.addCookies([{name:"tact_analytics_consent", value:"denied", url:baseURL!}]);
   for (const [width,height] of [[375,812],[820,1180]]) {
     await page.setViewportSize({width,height});
-    await page.goto("/references");
+    await page.goto("/references?collection=notes");
     await page.getByRole("link",{name:/All studies/}).click();
     const all = await page.locator('main article a[href^="/references/"]').count();
     expect(all).toBeGreaterThanOrEqual(14);
@@ -94,7 +94,7 @@ test("publisher studies keep source filters, attribution and limits on mobile", 
   await context.grantPermissions(["clipboard-read","clipboard-write"]);
   for (const width of [375,820,1280]) {
     await page.setViewportSize({width,height:900});
-    await page.goto("/references?collection=all");
+    await page.goto("/references?collection=notes");
     await page.locator('select[name="origin"]').selectOption("publisher");
     await page.getByRole("button", {name:"Filter",exact:true}).click();
     await page.getByRole("link",{name:"Next",exact:true}).click();
@@ -124,7 +124,7 @@ test("live links lead every card and Shuffle uses multiple pages of the filtered
   const links = () => cards.evaluateAll(els=>els.map(el=>el.getAttribute("href")!));
   for (const [width,height] of [[390,844],[820,1180],[1180,820]]) {
     await page.setViewportSize({width,height});
-    await page.goto("/references?collection=all&origin=publisher");
+    await page.goto("/references?collection=notes&origin=publisher");
     await cards.last().scrollIntoViewIfNeeded();
     expect(await cards.evaluateAll(els=>els.every(el=>{
       const card = el.closest("article");
@@ -158,7 +158,7 @@ test("live links lead every card and Shuffle uses multiple pages of the filtered
   expect(new Set(shuffled).size).toBe(48);
   expect(shuffled.some(url => !all.includes(url))).toBe(true);
   await page.setViewportSize({width:390,height:844});
-  await page.goto("/references?collection=all&origin=publisher&q=evilmartians.com");
+  await page.goto("/references?collection=notes&origin=publisher&q=evilmartians.com");
   await page.locator('main a[href="/references/evilmartians"]').click();
   await expect(page.locator("main")).toContainText("Automated selection");
   await expect(page.locator("main pre")).toContainText("Link and title checked");
@@ -168,7 +168,7 @@ test("live links lead every card and Shuffle uses multiple pages of the filtered
 test("first-party studies preserve evidence and a local brief on a tablet", async ({page,context,baseURL}) => {
   await context.addCookies([{name:"tact_analytics_consent",value:"denied",url:baseURL!}]);
   await page.setViewportSize({width:820,height:1180});
-  await page.goto("/references?collection=all&origin=direct&q=redcross.fi");
+  await page.goto("/references?collection=notes&origin=direct&q=redcross.fi");
   const card = page.locator('main a[href="/references/redcross"]');
   await expect(card).toContainText("Study & agent brief");
   await card.click();
@@ -186,7 +186,7 @@ test("the link directory is opt-in and isolated from study search", async ({page
   page.on("request", req => { if (new URL(req.url()).hostname === "www.brown.edu") outbound.push(req.url()); });
   for (const width of [390,820]) {
     await page.setViewportSize({width,height:900});
-    await page.goto("/references?collection=all&q=brown.edu");
+    await page.goto("/references?collection=notes&q=brown.edu");
     await expect(page.getByRole("status").filter({hasText:"No matches"})).toBeVisible();
     const summary = page.locator("main summary").filter({hasText:"Explore real sites"});
     if (Date.now() >= Date.parse("2027-01-21")) {
@@ -221,7 +221,7 @@ for (const [slug,domain,action,tradeoff,source] of [
     await context.addCookies([{name:"tact_analytics_consent",value:"denied",url:baseURL!}]);
     await context.grantPermissions(["clipboard-read","clipboard-write"]);
     await page.setViewportSize({width:820,height:1180});
-    await page.goto("/references?collection=all&origin=direct&q="+domain);
+    await page.goto("/references?collection=notes&origin=direct&q="+domain);
     const card = page.locator('main a[href="/references/'+slug+'"]');
     await expect(card).toContainText("Study & agent brief");
     await card.click();
@@ -263,11 +263,11 @@ test("the live catalog's final shuffled page agrees with sitemap membership", as
   const xml = await (await request.get("/sitemap-references.xml")).text();
   const paths = [...xml.matchAll(/<loc>[^<]*(\/references\/[a-z0-9-]+)<\/loc>/g)].map(m=>m[1]);
   expect(new Set(paths).size).toBe(paths.length);
-  await page.goto("/references");
+  await page.goto("/references?collection=notes");
   const total = Number((await page.getByRole("link",{name:/^All studies \(\d+\)$/}).innerText()).match(/\d+/)![0]);
   const last = Math.ceil(total / 24);
   expect(last).toBeGreaterThan(1);
-  await page.goto("/references?collection=all&seed=731324&page="+(last-1));
+  await page.goto("/references?collection=notes&seed=731324&page="+(last-1));
   const cards = page.locator('main article a[href^="/references/"]');
   const links = () => cards.evaluateAll(els=>els.map(el=>el.getAttribute("href")!));
   const previous = await links();
@@ -300,19 +300,23 @@ test("product picks open the official site separately from a stable study", asyn
     await page.setViewportSize({width,height:1000});
     await page.goto("/references");
     const cards = page.locator("main article");
-    await expect(cards).toHaveCount(24);
+    await expect(cards).toHaveCount(9);
     const order = () => cards.getByRole("link",{name:/Open live site/}).evaluateAll(els=>els.map(el=>el.getAttribute("href")));
     const first = await order();
     await expect(cards.locator("svg,iframe")).toHaveCount(0);
-    await expect(cards.locator("img")).toHaveCount(7);
-    await expect(cards.nth(7)).toContainText("Live link only");
-    await expect(page.getByRole("link",{name:"Screenshots (7)"})).toHaveAttribute("href","/references?origin=capture");
+    await expect(cards.locator("img")).toHaveCount(9);
+    await expect(page.getByText("7 sites · 18 screenshots")).toBeVisible();
+    expect(new Set(first).size).toBe(9);
+    await expect(page.getByText(/Live link only/)).toHaveCount(0);
     await expect.poll(() => cards.locator("img").evaluateAll(images => images.every(img => img instanceof HTMLImageElement && img.naturalWidth === 1300 && img.naturalHeight === 900))).toBe(true);
     await page.getByRole("button",{name:"Shuffle"}).click();
     await expect(page).toHaveURL(/seed=/);
     expect(await order()).not.toEqual(first);
     await page.getByRole("search").getByRole("textbox").fill("ikea.com");
     await page.getByRole("button",{name:"Filter",exact:true}).click();
+    await expect(cards).toHaveCount(0);
+    await expect(page.getByText(/No matching screenshots/)).toBeVisible();
+    await page.goto("/references?collection=notes&q=ikea.com");
     await expect(cards).toHaveCount(1);
     await expect(cards.locator("img")).toHaveCount(0);
     const primary = cards.getByRole("link",{name:/Open live site/});
@@ -344,14 +348,32 @@ test("a selected publisher guide changes the actual comparison prompt and keeps 
   expect(first).toContain("Example Design");
   expect(first).toContain("https://opendesignmd.com/designs/railway/DESIGN.md");
   expect(first).not.toContain("ikea.com");
-  await page.getByLabel("Compare another product").selectOption("ikea");
+  await page.getByLabel("Compare another product").selectOption("tact-plans");
   await page.getByRole("link",{name:"Add comparison"}).click();
-  await expect(page.getByRole("complementary",{name:"Selected references"})).toContainText("IKEA US");
+  await expect(page.getByRole("complementary",{name:"Selected references"})).toContainText("Tact · Plans");
   await expect(brand).toHaveValue("Example Design");
   await copy.click();
   const second = await page.evaluate(()=>navigator.clipboard.readText());
-  expect(second).toContain("https://www.ikea.com/us/en/");
+  expect(second).toContain("https://www.tactmcp.com/pricing");
+  expect(second).toContain("tact-plans-390.webp");
+  await expect(page.getByRole("complementary",{name:"Selected references"}).locator("img")).toHaveCount(2);
   expect(second).toContain("Example Design");
   expect(second).not.toContain("Use no external references.");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
+
+test("phone search only presents decoded captures and a failed asset removes its card",async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.route("**/captures/tcg-390.webp", route=>route.abort());
+  await page.goto("/references?collection=all&device=phone");
+  await expect(page.getByRole("status").filter({hasText:"Some screenshots could not load"})).toContainText("8 screens");
+  await expect(page.locator("main article")).toHaveCount(8);
+  await expect.poll(()=>page.locator("main article img").evaluateAll(images=>images.every(
+    img=>img instanceof HTMLImageElement && img.naturalWidth===390 && img.naturalHeight===844))).toBe(true);
+  await page.getByRole("search").getByRole("textbox").fill("editor");
+  await page.getByRole("button",{name:"Filter",exact:true}).click();
+  await expect(page.locator("main article")).toHaveCount(1);
+  await page.getByRole("link",{name:/Study & agent brief/}).click();
+  await expect(page.locator("main pre")).toContainText("tact-prompts-390.webp");
+  await expect(page.locator("main pre")).toContainText("Tradeoff");
 });

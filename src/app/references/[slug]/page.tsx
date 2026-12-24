@@ -7,7 +7,7 @@ import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { ReferenceWorkbench } from "@/components/reference-workbench";
 import { notice, creator, analysisUrl } from "@/lib/reference-credit";
-import { sites } from "@/lib/design-references";
+import { referenceRecords as sites } from "@/lib/reference-screens";
 import { getSessionUser } from "@/lib/auth/server";
 import { referenceIndexable } from "@/lib/reference-index";
 import { metadataFor, PAGE_SEO } from "@/lib/seo";

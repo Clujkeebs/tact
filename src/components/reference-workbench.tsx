@@ -1,5 +1,6 @@
 "use client";
 
+import { captureCredit } from "@/lib/reference-captures";
 import { useState } from "react";
 import { notice, creator, analysisUrl } from "@/lib/reference-credit";
 import type { Reference } from "@/lib/design-references";
@@ -44,7 +45,7 @@ export function ReferenceWorkbench({ site }: { site: Reference }) {
       "Adapted and condensed from OpenDesignMD (" + creator + "), MIT license " + notice + " · " + analysisUrl(site.slug) + " (guide updated " + site.evidence.updated + ")",
       "Reported: " + site.reported.layout + " " + site.reported.type,
     ] : [
-      "Observed " + site.checked + ".",
+      captureCredit(site) ?? "Observed " + site.checked + ".",
       "Observed with scripts off (1300px and 390px, limited CSS): " + site.observed.layout + " " + site.observed.mobile + " " + site.observed.type,
     ]),
     "Preserve the project's audience, purpose, palette, voice, approved content and assets. Do not copy branding, fonts or code.",

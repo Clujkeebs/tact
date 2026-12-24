@@ -1,3 +1,4 @@
+import { visualResults } from "../visual-library";
 import { Handoff, Resume, resumeProject, saveHandoff } from "../projects/resume";
 import { TeamPreview, previewTeam } from "../agent/team-preview";
 import { changeBrief, Proposal, readBrief } from "../projects/brief";
@@ -779,10 +780,11 @@ function registerWorkspaceTools(tools: ToolHost, context: McpContext) {
       },
       annotations: readOnly,
     },
-    wrap("list_templates", async () => ok({
+    wrap("list_templates", async ({ q, page }: { q?: string; page?: number }) => ok({
+      library: visualResults(context.appUrl, q, page),
       retired: true, templates: [], total: 0, page: 1, pages: 0,
       references: context.appUrl.replace(/\/$/, "") + "/references",
-      next: "Study design references, then start with create_project using kind. No template slugs are available.",
+      next: "Inspect library.items using q, e.g. phone upload. Open the study to choose Use in redesign. No template slugs are available.",
     })),
   );
 

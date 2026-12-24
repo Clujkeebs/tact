@@ -36,9 +36,9 @@ export const WORKSPACE_TOOL_CATALOGUE = [
   },
   {
     name: "list_templates",
-    title: "Check legacy template status",
+    title: "Search real design screens",
     description:
-      "Legacy compatibility response. Generated templates are retired. Use the design references for inspiration and create_project with a page kind.",
+      "Search screenshots by q (app, task, pattern, phone or desktop). Returns source, traits and design briefs. Generated templates are retired.",
   },
   {
     name: "create_project",

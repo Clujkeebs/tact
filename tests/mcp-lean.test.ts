@@ -1768,3 +1768,19 @@ it("caps project reviews and never reports a failed read as an empty project", a
     await reader.close();
   }
 });
+
+it("finds the same credited screen through full and lean clients without reviving templates",async()=>{
+  const store = await freshStore();
+  const full = await connect(store);
+  const lean = await connect(store,{lean:true,userId:full.userId});
+  try {
+    const input = {q:"phone upload"};
+    const direct = await full.call("list_templates",input);
+    const delegated = await lean.call("use",{tool:"list_templates",input});
+    expect(direct.body).toMatchObject({retired:true,templates:[],library:{total:1,items:[
+      {id:"tcg",image:"https://tact.dev/captures/tcg-390.webp",viewport:"390x844",
+        credit:"TCG Speed Shipper",layout:expect.any(String),tradeoff:expect.any(String)}]}});
+    expect(delegated.body.library).toEqual(direct.body.library);
+    expect((await full.call("list_templates",{q:"ikea"})).body.library.items).toEqual([]);
+  } finally {await full.close();await lean.close();}
+});

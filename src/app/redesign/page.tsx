@@ -1,4 +1,4 @@
-import { featured } from "@/lib/reference-picks";
+import { visuals } from "@/lib/visual-library";
 import { selection } from "@/lib/projects/design-selection";
 import { DesignDirections } from "@/components/design-directions";
 import { BRIEFS } from "@/components/design-strip";
@@ -58,7 +58,7 @@ export default async function RedesignPage({searchParams}: {searchParams: Promis
         <div className="container-page pt-5"><Breadcrumbs items={breadcrumbs(trail)} /></div>
         {refs && !chosen && <p role="alert" className="container-page py-4">Unknown or duplicate selection. Choose up to two reviewed references.</p>}
         <DesignDirections briefs={BRIEFS} initial={{ kind: example < 0 ? 0 : example, brand: carried(brand) }}
-          chosen={chosen} options={chosen ? featured.map(({name, slug}) => ({ name, slug })) : []} />
+          chosen={chosen} options={chosen ? visuals.map(({site}) => ({ name:site.name, slug:site.slug })) : []} />
         <section id="review" className="container-page border-t border-line/60 py-12 lg:py-16">
           <div className="grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-start">
             <div>

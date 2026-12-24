@@ -144,11 +144,13 @@ it("binds approved screenshot bytes to the reviewed pages and dates", async () =
     expect(new Set(landingOrder(seed).slice(0,approved.length))).toEqual(new Set(approved));
   }
   expect(captureFor(approved.at(-1)!)?.license).toBe("4.0");
+  const { screens } = await import("../src/lib/reference-screens");
+  const all = [...approved,...screens];
   const manifest = readFileSync("tests/captures.sha256","utf8").trim().split("\n");
-  expect(manifest).toHaveLength(approved.length * 2);
+  expect(manifest).toHaveLength(all.length * 2);
   expect(readdirSync("public/captures")).toHaveLength(manifest.length);
   expect(new Set(manifest.map(line => line.slice(0,64))).size).toBe(manifest.length);
-  for (const site of approved) {
+  for (const site of all) {
     const shot = captureFor(site)!;
     expect(captureFor({...site,source:site.source+"other"})).toBeUndefined();
     expect(captureFor({...site,checked:"2026-01-01"})).toBeUndefined();

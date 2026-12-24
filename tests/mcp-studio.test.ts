@@ -274,6 +274,8 @@ it("hands only the owner-approved brief to a fresh client and stops stale writes
   expect(JSON.stringify(selected).length).toBeLessThan(4100);
   expect(await changeDesign(store, userId, project_id, 3, "ikea,railway", "kagi")).toBe(true);
   expect((await read(reader)).body.references.examples[0].layout).not.toEqual(selected.examples[1].layout);
+  expect(await changeDesign(store, userId, project_id, 3, "kagi", "tcg,tact-plans")).toBe(true);
+  expect((await read(reader)).body.references.examples[1]).toMatchObject({ id:"tact-plans", images:["/captures/tact-plans-1300.webp","/captures/tact-plans-390.webp"], provenance:expect.stringContaining("Owner permission") });
   expect((await read(reader)).body).toMatchObject({ status: "approved", brief: { ...proposal, revision: 3, approved_at: expect.any(String) } });
   for (const tool of ["get_project", "export_project", "list_projects"]) {
     expect(JSON.stringify((await call(reader, tool, tool === "list_projects" ? {} : { project_id })).body)).not.toContain(proposal.goal);

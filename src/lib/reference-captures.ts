@@ -4,6 +4,8 @@ import type { Reference } from "./design-references";
 type Permission = { date: string; source: string; author: string; license: "owner" | "3.0" | "4.0"; proof?: string };
 const approved = new Map<string, Permission>([
   ["tact", { date: "2026-12-22", source: "https://www.tactmcp.com/", author: "Tact", license: "owner" }],
+  ["tact-plans", { date: "2026-12-24", source: "https://www.tactmcp.com/pricing", author: "Tact", license: "owner" }],
+  ["tact-prompts", { date: "2026-12-24", source: "https://www.tactmcp.com/prompts", author: "Tact", license: "owner" }],
   ["tcg", { date: "2026-12-22", source: "https://tcgspeedshipper.com/", author: "TCG Speed Shipper", license: "owner" }],
   ["semver", { date: "2026-12-22", source: "https://semver.org/", author: "Tom Preston-Werner", license: "3.0" }],
   ["choose", { date: "2026-12-22", source: "https://choosealicense.com/", author: "GitHub, Inc. and contributors", license: "3.0" }],
@@ -17,4 +19,11 @@ export function captureFor(site: Reference) {
   if (!grant || grant.source !== site.source || site.checked !== grant.date ||
       !("observed" in site) || site.evidence.assets !== "viewport-capture") return;
   return { ...grant, desktop: "/captures/" + site.slug + "-1300.webp", phone: "/captures/" + site.slug + "-390.webp" };
+}
+
+export function captureCredit(site: Reference) {
+  const shot = captureFor(site);
+  if (!shot) return;
+  const rights = shot.license === "owner" ? "Owner permission for Tact display" : "CC BY " + shot.license;
+  return `Screenshots · ${shot.author} · ${shot.date} · ${rights}. Desktop 1300×900 https://www.tactmcp.com${shot.desktop} Phone 390×844 https://www.tactmcp.com${shot.phone}`;
 }
