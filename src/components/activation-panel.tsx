@@ -252,6 +252,9 @@ export function ActivationPanel({
         <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted">
           Add Tact to the AI app you already use, paste one prompt, then watch the first call arrive on this page.
         </p>
+        <a href="/go?client=chatgpt" className="link-underline inline-flex min-h-11 items-center text-sm text-accent">
+          Using ChatGPT or a chat without custom MCP?
+        </a>
       </div>
 
       {/* Side by side on a wide screen, so the proof is in view while the client is being connected. */}
