@@ -1,3 +1,6 @@
+import { program } from "@/lib/partners/config";
+import { partnerTx } from "@/lib/partners/store";
+import { captureInvoice, events } from "@/lib/partners/invoices";
 import { json } from "@/lib/api/http";
 import { constructStripeEvent, handleStripeEvent } from "@/lib/billing/webhook";
 import { getStripe } from "@/lib/billing/stripe";
@@ -54,6 +57,16 @@ export async function POST(request: Request) {
 
   try {
     const outcome = await handleStripeEvent(event, getStore());
+    // Billing commits first. A redelivery must still reach the independent
+    // affiliate ledger if its previous transaction failed.
+    const policy = program();
+    if (policy && events.includes(event.type)) {
+      try {
+        await partnerTx(sql => captureInvoice(sql, policy, event));
+      } catch {
+        return json({ ok: false, error: { code: "partner_retry" } }, 500);
+      }
+    }
     return json({ ok: true, received: true, action: outcome.action });
   } catch (error) {
     console.error("[tact] Stripe webhook handler failed", error);

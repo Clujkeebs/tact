@@ -1,3 +1,4 @@
+import { consumeTicket } from "@/lib/partners/attribution";
 import { readAcquisitionCookie } from "@/lib/acquisition";
 import { noteSignup } from "@/lib/growth/account";
 import { growthOpen } from "@/lib/growth/offer";
@@ -42,6 +43,11 @@ async function finishSignIn(store: Store, request: Request, email: string, id?: 
 
 async function startSession(store: Store, request: Request, user: UserRecord, created: boolean) {
   await setSessionCookie(user.id);
+  try {
+    await consumeTicket(request, user.id, created);
+  } catch {
+    console.warn("[tact] partner attribution unavailable");
+  }
   // This browser has an account now, so a second one made here is not a friend of the first.
   if (growthOpen()) await markReferralUsed();
   // First touch only, and best effort: an attribution write must never fail a
