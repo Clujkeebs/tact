@@ -1,0 +1,26 @@
+{
+  "sources": {
+    "https://getbootstrap.com/docs/5.3/examples/checkout/": "fccbbe9dc5b987e693da2253fb71ed2fb7f29f5c52faff5b329eb90549c77b5b",
+    "https://getbootstrap.com/docs/5.3/assets/js/color-modes.js": "f7917f86c3f9e187453ba87097a9884d2650ce47a369dc98955ee7c94807dc69",
+    "https://getbootstrap.com/docs/5.3/dist/css/bootstrap.min.css": "9caac977a0af0c2229abd397eee3345899c4020da2a1a0b711c1cc543fe3719d",
+    "https://getbootstrap.com/docs/5.3/examples/checkout/checkout.css": "fa1096271eefbcff5107c049d19d93c01d629beb1e6170bb1b1ae5d90bd993e3",
+    "https://getbootstrap.com/docs/5.3/examples/checkout/checkout.js": "646963e25a3b21e173ba13a910d8741d7a10560736a65fc357897a552eea0d3e",
+    "https://getbootstrap.com/docs/5.3/assets/brand/bootstrap-logo.svg": "df11d37a123e36a768f2a6064973c4c6ab17d1e3c6501c8bf434ca5c0134c9a2",
+    "https://getbootstrap.com/docs/5.3/examples/pricing/": "69c733cb080d25c96f0855f4306cad86c64c6b0ce80e0ee858cfa1fd5908d426",
+    "https://getbootstrap.com/docs/5.3/examples/pricing/pricing.css": "b4058af51de9c99bbf987c6f1614cf22f6b10d4d773cd4320886ab23ad2505db"
+  },
+  "images": {
+    "basket-1300.webp": "beaa792dab60dd59fd54b532b2dbd92bdd8d0b28f9abe3ebe93b83cdb67eabf1",
+    "basket-390.webp": "f48677e6fbcd2d351427dcce318814699ea1da964e091808a2e579dfe1328485",
+    "basket-820.webp": "58fe2168714f591ea0c4a1380bd80b612226c18718a0650cd105f300bf9ac2a0",
+    "errors-1300.webp": "9089bdb736fddf0605e477e3663843111e41a7754c18995067c09a748d33316f",
+    "errors-390.webp": "5ff021dde66f472335086ac1a1dbe88f762acfcf66213e10d57f2747ddd99e14",
+    "errors-820.webp": "24e67317e3e459b49cd3f0d54232353b307529be239cb8f2a2e0e381fbcc3ea5",
+    "payment-1300.webp": "25febe2aed43c337063a0d371e04014d6e7735620665d5893445a38bb4ae9f61",
+    "payment-390.webp": "0da38f597191e740c61fcf09276a803e497f1d652d0f47d974486b1af52109fc",
+    "payment-820.webp": "512cccbc02af9ff6151b8d3f1a4613e3ef91971000f25cc18d430e1bb46d7fdf",
+    "pricing-1300.webp": "dfa154a0ac5436eb2a8447d5c8d822b918392e1394512075327651f020fcc7e1",
+    "pricing-390.webp": "6d15ea367ecd74fd5f48d3eb4c07b29caf1e050be464b4ff4149fd32b20be374",
+    "pricing-820.webp": "52c51961246e4f79021fdf7371de8707666f00d12496ca78f6e85f32b12e8026"
+  }
+}

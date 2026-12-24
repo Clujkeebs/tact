@@ -46,7 +46,7 @@ export function ReferenceWorkbench({ site }: { site: Reference }) {
       "Reported: " + site.reported.layout + " " + site.reported.type,
     ] : [
       captureCredit(site) ?? "Observed " + site.checked + ".",
-      (site.rights==="licensed-screen" ? "Visible in the published image. " : "Observed with scripts off (1300px and 390px, limited CSS): ") + site.observed.layout + " " + site.observed.mobile + " " + site.observed.type,
+      (site.rights==="public-demo" ? "Offline demo at 390, 820 and 1300 CSS pixels. No live transaction. " : site.rights==="licensed-screen" ? "Visible in the published image. " : "Observed with scripts off (1300px and 390px, limited CSS): ") + site.observed.layout + " " + site.observed.mobile + " " + site.observed.type,
     ]),
     "Preserve the project's audience, purpose, palette, voice, approved content and assets. Do not copy branding, fonts or code.",
     "Proposed adaptation (untested): " + site.proposal.adapt,

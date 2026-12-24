@@ -12,8 +12,8 @@ import { checkImage } from "../scripts/frame-check";
 import guides from "../src/data/guide-links.json";
 
 it("decodes every supplied frame and rejects broken, blank or swapped captures",async()=>{
-  expect(new Set(visuals.map(v=>v.site.rights==="licensed-screen"?v.site.slug:v.site.canonical)).size).toBe(15+approvedScreens.length);
-  expect(new Set(visuals.map(v=>v.site.source)).size).toBe(26+approvedScreens.length);
+  expect(new Set(visuals.filter(v=>v.site.rights!=="public-demo").map(v=>v.site.rights==="licensed-screen"?v.site.slug:v.site.canonical)).size).toBe(15+approvedScreens.length);
+  expect(new Set(visuals.map(v=>v.site.source)).size).toBe(28+approvedScreens.length);
   for(const {site,capture,tags} of visuals) {
     expect(capture.source).toBe(site.source);
     expect(capture.date).toBe(site.checked);
@@ -40,7 +40,7 @@ it("keeps text-only material and unapproved sources out of search and every resu
   const query = (q:string) => GET(new Request("https://untrusted.invalid/api/v1/references?q="+encodeURIComponent(q)));
   expect(query("x".repeat(81)).status).toBe(400);
   const found=await query("phone pricing").json();
-  expect(found.items).toMatchObject([{id:"tact-plans",original:"https://www.tactmcp.com/pricing",viewport:"390x844"}]);
+  expect(found.items).toMatchObject([{id:"bootstrap-pricing",viewport:"390x844"},{id:"tact-plans",original:"https://www.tactmcp.com/pricing",viewport:"390x844"}]);
   expect(JSON.stringify(found)).not.toContain("untrusted.invalid");
   for(const name of ["ikea","fda","foundation","gallery.test"]) expect((await query(name).json()).items).toEqual([]);
   const all = Array.from({length:Math.ceil(visuals.length/3)},(_,i)=>i+1).flatMap(n=>visualResults("https://tact.dev","",n).items);
@@ -93,11 +93,38 @@ it("pins unmodified desktop images to individual sources, never fabricating a ph
 
 it("limits editorial picks to reviewed patterns and separates narrow windows from phones",()=>{
   const ids=(q:string)=>visualResults("https://tact.dev",q).items.map(s=>s.id);
-  expect(ids("picks")).toEqual(["blanket-mixer","calendar-agenda","tact-connect"]);
+  expect(ids("picks")).toEqual(["bootstrap-checkout","blanket-mixer","calendar-agenda"]);
   expect(ids("compact")).toEqual(["calendar-agenda","dialect-picker"]);
   expect(ids("mobile onboarding")).toEqual(["tact-connect","tact-login","tcg-join"]);
   expect(ids("phone settings")).toEqual(["tact-color"]);
   expect(ids("forms")).toContain("tally-counters");
-  expect(ids("checkout")).toEqual([]);
+  expect(ids("checkout")).toEqual(["bootstrap-checkout"]);
   expect(ids("phone calendar")).toEqual([]);
+});
+
+it("decodes each approved demo state at three sizes with exact file identity and attribution",async()=>{
+  const {images}=await import("./commerce-hashes.json");
+  const seen=new Set<string>();
+  for(const [device,width,height] of [["phone",390,844],["tablet",820,1180],["desktop",1300,900]] as const){
+    for(const job of ["checkout","pricing"]){
+      const result=visualResults("https://tact.dev",device+" "+job).items[0];
+      expect(result.viewport).toBe(width+"x"+height);
+      expect(result.medium).toContain("no live transaction");
+      expect(result.views).toHaveLength(job==="pricing"?1:3);
+      for(const frame of result.views!) {
+        const path=new URL(frame.image).pathname;
+        const bytes=readFileSync("public"+path);
+        await checkImage(bytes,width,height);
+        const hash=createHash("sha256").update(bytes).digest("hex");
+        expect(images).toHaveProperty([path.split("/").at(-1)!],hash);
+        seen.add(hash);
+      }
+    }
+  }
+  expect(seen.size).toBe(12);
+  expect(Object.keys(images)).toHaveLength(12);
+  expect(visualResults("https://tact.dev","tablet wordpress").total).toBe(0);
+  const notice=readFileSync("public/commerce/NOTICE.txt","utf8");
+  expect(notice).toContain("Copyright (c) 2011-2026 The Bootstrap Authors");
+  expect(notice).toContain("https://creativecommons.org/licenses/by/3.0/");
 });

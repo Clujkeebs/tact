@@ -1,0 +1,39 @@
+Bootstrap 5.3.9 examples · The Bootstrap Authors
+https://getbootstrap.com/docs/5.3/examples/checkout/
+https://getbootstrap.com/docs/5.3/examples/pricing/
+https://getbootstrap.com/docs/5.3/about/license/
+https://github.com/twbs/bootstrap/blob/v5.3.9/LICENSE
+
+Original browser captures by Tact, December 24, 2026. Example data only.
+Rendered offline at 390 × 844, 820 × 1180 and 1300 × 900 CSS pixels in
+Chromium. Scrolled to the indicated sections, triggered empty-field validation
+locally, used dark appearance for pricing and encoded as WebP.
+No payment processing, account or live merchant is shown.
+
+Code and associated documentation under MIT (below). Documentation and
+documentation assets credited under Creative Commons Attribution 3.0
+Unported https://creativecommons.org/licenses/by/3.0/
+Bootstrap marks belong to their owners. No affiliation or endorsement.
+These examples are independent of the Tact software license.
+
+The MIT License (MIT)
+
+Copyright (c) 2011-2026 The Bootstrap Authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
