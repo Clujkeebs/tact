@@ -502,3 +502,41 @@ test("signed-out redesign carries only reviewed IDs through login to Studio", as
   await page.goto("/redesign?refs=ikea,https://example.org");
   await expect(choose).toHaveCount(0);
 });
+
+test("a new user can finish the dashboard example without saving a preference", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 820, height: 1100 });
+  await signIn(page, `agenda-${Date.now()}@example.test`);
+  const panel = page.getByRole("region", { name: "Connect your agent", exact: true });
+  await panel.getByRole("button", { name: "Copy prompt" }).first().press("Enter");
+  await expect(panel.getByRole("button", { name: "Copied", exact: true })).toBeVisible();
+  const prompt = await page.evaluate(() => navigator.clipboard.readText());
+  expect(prompt).toContain("check that the agenda totals 15 minutes");
+  expect(prompt).not.toMatch(/ask me|remember|save my answer|tct_live_|[<>]/i);
+  expect(await (await page.request.get("/api/activation")).json()).toMatchObject({ activated: false, latest: null });
+
+  // Exercise the real protocol with a synthetic caller. No external chat or calendar.
+  const { key } = await (await page.request.post("/api/keys", { data: {} })).json();
+  async function call(name: string, args: object) {
+    const response = await page.request.post("/mcp", {
+      headers: { Authorization: "Bearer " + key.plain, Accept: "application/json, text/event-stream" },
+      data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } },
+    });
+    const { result } = await response.json();
+    expect(result.isError).toBeFalsy();
+    return JSON.parse(result.content[0].text);
+  }
+  const { run } = await call("start", { request: prompt });
+  await expect(page.getByRole("heading", { name: "Tact received a start." })).toBeVisible({ timeout: 20_000 });
+  const agenda = [2, 8, 5];
+  expect(agenda.reduce((sum, minutes) => sum + minutes)).toBe(15);
+  const finish = await call("finish", {
+    run, outcome: "done",
+    summary: "2 min constraints, 8 compare dates, 5 decide. Choose full attendance, then earliest date.",
+    evidence: { tests: "passed", proof: "The agenda totals 2 + 8 + 5 = 15 minutes and includes a tie-break." },
+  });
+  expect(finish.verified).toBe(true);
+  await page.reload();
+  await expect(page.getByText(/Finish recorded with agent-reported evidence/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "State a rule" })).toBeVisible();
+});

@@ -215,6 +215,8 @@ describe("the activation panel", () => {
     expect(text.indexOf("Cursor (Grok Build)")).toBe(text.indexOf("Grok Build") - "Cursor (".length);
     // The prompt in view works as pasted. The one with a placeholder waits behind "Use my own task".
     expect(READY_FIRST_PROMPT).not.toMatch(/[<>]/);
+    expect(READY_FIRST_PROMPT).toContain("check that the agenda totals 15 minutes");
+    expect(READY_FIRST_PROMPT).not.toMatch(/ask me|save my answer|remember/i);
     expect(text.indexOf(READY_FIRST_PROMPT)).toBeGreaterThan(-1);
     expect(text.indexOf("Use my own task instead")).toBeGreaterThan(text.indexOf(READY_FIRST_PROMPT));
   });

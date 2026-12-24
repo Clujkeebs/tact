@@ -1,13 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ACTIVATION_TOOL, buildActivationSnippets, parseActivationSnapshot, type ActivationCallSummary } from "@/lib/activation";
+import { FIRST_EXAMPLE as manual, ACTIVATION_TOOL, buildActivationSnippets, parseActivationSnapshot, type ActivationCallSummary } from "@/lib/activation";
 import { CallReceipt } from "./call-receipt";
 import { CopyButton } from "./copy-button";
 
 import { goClients as clients, goClient, type GoClient as Client } from "@/lib/install-client";
-
-const manual = "Plan a 15-minute meeting to choose between two launch dates. Include a decision rule and check that the agenda totals 15 minutes.";
 
 const task = "Call Tact start for this task. " + manual + " Call Tact finish with the check and report anything still open.";
 

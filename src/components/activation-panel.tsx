@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ACTIVATION_TOOL,
+  FIRST_EXAMPLE,
   FIRST_PROMPT,
   FIRST_TASK_PLACEHOLDER,
   buildActivationSnippets,
@@ -18,14 +19,10 @@ import { AgentFirstPrompt, AgentPrompt } from "./agent-first-prompt";
 import { InstallTabs } from "./install-tabs";
 import { KeyPanel, type CreatedKey, type KeyInfo } from "./key-panel";
 
-/**
- * The first prompt with a small real task in place of the placeholder, so the
- * paste works as it is, in a chat app as well as in a project. The answer is
- * the user's first rule.
- */
+// A standing preference is optional after activation. The first result needs no follow-up.
 export const READY_FIRST_PROMPT = FIRST_PROMPT.replace(
   FIRST_TASK_PLACEHOLDER,
-  "ask me for one thing you should always or never do, then save my answer with Tact",
+  FIRST_EXAMPLE + " Draft only. Do not schedule anything. Include the time check in finish",
 );
 
 const POLL_MS = 4000;
@@ -308,7 +305,7 @@ export function ActivationPanel({
             <AgentPrompt
               label="First prompt"
               text={READY_FIRST_PROMPT}
-              note="Paste it as it is. Your agent asks you for one rule and saves it."
+              note="Paste into a new chat with Tact enabled. Look for a 15-minute agenda and a decision rule. Check the finish receipt here."
             />
             <details className="mt-2 text-sm leading-relaxed text-muted">
               <summary className="cursor-pointer py-2.5 text-ink">Use my own task instead</summary>
