@@ -225,3 +225,47 @@ and an independently reviewed study in captures.json. Add its slug to the curate
 Keep each viewport under 120 KiB. Run `sha256sum public/captures/*.webp > tests/captures.sha256`
 and inspect the diff for unexpected replacements. Run the design-references test and
 references browser suite. The gallery ranks approved captures without a fixed opening quota.
+
+## Visual library admission · 2026-12-24
+
+The screenshot gallery, Shuffle, project picker and agent library share an editorial
+allowlist. Text research stays in the separate notes archive. A guide is never
+an image grant. The 1,020 historical site records include seven with approved
+captures. Two more screens of Tact add no domains.
+
+1. Check the exact first-party URL, author, grant and exclusions. Record those
+   in reference-captures.ts. For owner-authorized Tact display, the new public
+   https://www.tactmcp.com/pricing and https://www.tactmcp.com/prompts
+   captures used Chromium on 2026-12-24 with scripts off, no login and
+   first-party resources only. Keep attribution with both views.
+2. Inspect the 1300×900 and 390×844 WebPs side by side. Reject gates, blank
+   states, personal data, clipped targets and unrelated material. Describe
+   what each shows, a reusable interaction and its tradeoff. Add child screens
+   to reference-screens.ts. Only admit a specific useful task in visual-library.ts
+   after human review. Update tests/captures.sha256 and expected counts together.
+3. Run npx --no-install vitest run tests/visual-library.test.ts tests/design-references.test.ts
+   and the references Playwright suite. Missing evidence excludes a row.
+   Broken assets block release. A browser delivery failure removes the card
+   and reports it to the viewer. To withdraw a screen remove the editorial
+   entry and adjust tests. Withdraw display permission separately if necessary.
+
+Query GET /api/v1/references?q=phone%20upload or call list_templates with
+`{"q":"phone upload","page":1}`. On lean call use with
+`{"tool":"list_templates","input":{"q":"phone upload"}}`. Read library.items
+in MCP (items in HTTP), at most three per page. Inspect the actual image.
+Compare two studies in redesign, preserve the project's own assets and goal,
+then verify the new interaction at both sizes. Only owner-approved project
+selections are shared through the existing brief.
+
+### Offline publisher queue
+
+Review https://opendesignmd.com/terms/ and https://opendesignmd.com/licenses/
+before refresh. Save https://opendesignmd.com/api/designs.json locally and run
+`node scripts/stage-visual-guides.mjs /tmp/designs.json > /tmp/queue.json`.
+Do not serve the queue. The 2026-12-24 index SHA-256 was
+fcc4013c0d702b8d1843fc643ec0d7402a93c08dad87ae6b87586d162f9f7f65.
+All 374 credited adaptations matched host, slug and update date among
+1,186 hosts. This checks metadata only. Keep public/reference-notice.txt
+with adaptations. The conservative slug and identity filter staged 631
+unreviewed candidates. Check domain ownership, actual page, terms, relevance
+and both captures separately. No remote Markdown, scripts or images are imported.

@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 import gallery from "../src/app/references/page";
 import sitemap from "../src/lib/sitemap";
 
+vi.mock("@/lib/reference-screens", () => ({referenceRecords:[]}));
 vi.mock("@/lib/auth/server", () => ({ getSessionUser: async () => null }));
 vi.mock("@/components/site-nav", () => ({ SiteNav: () => null }));
 vi.mock("@/components/site-footer", () => ({ SiteFooter: () => null }));
@@ -20,11 +21,11 @@ it("leaves unedited details out of the sitemap and still reaches the thousandth 
   expect(sitemap().filter(item => item.path.startsWith("/references/fixture-"))).toHaveLength(0);
   const urls = Array.from({length:1000}, (_,i) => "/references/fixture-" + i);
   const page = async (n:number,seed="") => renderToStaticMarkup(await gallery({
-    searchParams:Promise.resolve({collection:"all",page:String(n),seed}),
+    searchParams:Promise.resolve({collection:"notes",page:String(n),seed}),
   }));
   const links = (html:string) => [...html.matchAll(/href="(\/references\/fixture-\d+)"/g)].map(m=>m[1]);
   const last = await page(43);
-  expect(last).toContain("1000 real sites");
+  expect(last).toContain("All studies (1000)");
   expect(last).toContain("Showing 16 of 1000 sites");
   expect(last).toContain("Page 42 of 42");
   expect(links(last)).toEqual(urls.slice(-16));
@@ -41,10 +42,10 @@ it("leaves unedited details out of the sitemap and still reaches the thousandth 
 });
 
 it("gives crawlers one address for each page of the library", async () => {
-  const html = renderToStaticMarkup(await gallery({searchParams:Promise.resolve({collection:"all"})}));
+  const html = renderToStaticMarkup(await gallery({searchParams:Promise.resolve({collection:"notes"})}));
   const next = [...html.matchAll(/href="([^"]+)"[^>]*>Next</g)].map(m=>m[1].replaceAll("&amp;","&"));
-  expect(next).toEqual(["/references?collection=all&page=2"]);
+  expect(next).toEqual(["/references?collection=notes&page=2"]);
   expect(html).not.toMatch(/[?&](visit|seed)=/);
-  const second = renderToStaticMarkup(await gallery({searchParams:Promise.resolve({collection:"all",page:"2"})}));
-  expect(second).toMatch(/href="\/references\?collection=all"[^>]*>Previous</);
+  const second = renderToStaticMarkup(await gallery({searchParams:Promise.resolve({collection:"notes",page:"2"})}));
+  expect(second).toMatch(/href="\/references\?collection=notes"[^>]*>Previous</);
 });
