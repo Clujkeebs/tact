@@ -1,0 +1,263 @@
+[
+  {
+    "slug": "tact-connect",
+    "parent": "tact",
+    "source": "https://www.tactmcp.com/go?client=codex",
+    "date": "2026-12-24",
+    "tags": [
+      "Client setup",
+      "Codex",
+      "setup",
+      "install",
+      "wizard",
+      "connection"
+    ],
+    "screen": "Connecting a coding client",
+    "observed": {
+      "layout": "A client selector and numbered setup share the page with a sample task and a progress strip.",
+      "mobile": "The client selector stays above the instructions. The example moves below the setup steps.",
+      "type": "Small step labels and a monospace command separate actions from the large invitation."
+    },
+    "proposal": {
+      "adapt": "Let the chosen client determine the instructions. Put the first check immediately after installation.",
+      "cost": "Parallel examples can look like live progress. Label sample output and verify a real first call separately.",
+      "flow": [
+        "Choose client",
+        "Copy setup",
+        "Check first call"
+      ]
+    }
+  },
+  {
+    "slug": "tcg-address",
+    "parent": "tcg",
+    "source": "https://tcgspeedshipper.com/tools/address-request-message.html",
+    "date": "2026-12-24",
+    "tags": [
+      "Message builder",
+      "compose",
+      "form",
+      "preview",
+      "copy",
+      "shipping"
+    ],
+    "screen": "Preparing an address request",
+    "observed": {
+      "layout": "Three short fields and aligned checkboxes precede an editable message with a copy action.",
+      "mobile": "A privacy note leads into a single column of fields. The message sits below the first screen.",
+      "type": "A prominent serif question frames the task. Compact labels give way to monospaced output."
+    },
+    "proposal": {
+      "adapt": "Show how each option changes the draft and keep the final copy action close to the preview.",
+      "cost": "A preview below the fold can hide changes. Test whether a phone user can find and amend the generated text.",
+      "flow": [
+        "Add context",
+        "Choose details",
+        "Review message"
+      ]
+    }
+  },
+  {
+    "slug": "tact-color",
+    "parent": "tact",
+    "source": "https://www.tactmcp.com/color-palette-generator",
+    "date": "2026-12-24",
+    "tags": [
+      "Palette preview",
+      "design",
+      "system",
+      "colors",
+      "swatches",
+      "configuration"
+    ],
+    "screen": "Configuring a semantic palette",
+    "observed": {
+      "layout": "A narrow settings column sits beside a strip of swatches and a sample interface on the right.",
+      "mobile": "The controls occupy the full content width before the swatches. The introductory action remains above them.",
+      "type": "A large editorial heading contrasts with small utility labels and compact preview tabs."
+    },
+    "proposal": {
+      "adapt": "Render a real component beside adjustable colors so a user can judge legibility in context.",
+      "cost": "A swatch alone cannot establish readability. Check the actual foreground and background combinations in each state.",
+      "flow": [
+        "Describe brand",
+        "Adjust settings",
+        "Check contrast"
+      ]
+    }
+  },
+  {
+    "slug": "tcg-profit",
+    "parent": "tcg",
+    "source": "https://tcgspeedshipper.com/tools/card-flip-profit-calculator.html",
+    "date": "2026-12-24",
+    "tags": [
+      "Profit calculator",
+      "calculator",
+      "fees",
+      "numeric",
+      "form",
+      "commerce"
+    ],
+    "screen": "Estimating resale margin",
+    "observed": {
+      "layout": "A tinted instruction block introduces a white panel of numeric fields arranged in three columns.",
+      "mobile": "Cost and sale price become consecutive full-width rows with labels above each value.",
+      "type": "The serif title names the calculation while short field labels specify price units and quantities."
+    },
+    "proposal": {
+      "adapt": "Order inputs by the calculation a seller performs. Keep fees visible alongside sale price and cost.",
+      "cost": "Defaults can look authoritative. Mark estimates and verify a known example with fees and rounding.",
+      "flow": [
+        "Enter costs",
+        "Review fees",
+        "Compare margin"
+      ]
+    }
+  },
+  {
+    "slug": "tact-login",
+    "parent": "tact",
+    "source": "https://www.tactmcp.com/login",
+    "date": "2026-12-24",
+    "tags": [
+      "Sign in",
+      "auth",
+      "login",
+      "signup",
+      "registration",
+      "account"
+    ],
+    "screen": "Choosing account access",
+    "observed": {
+      "layout": "An explanation of the setup sequence sits beside an access panel with two modes and a full-width submit button.",
+      "mobile": "The account panel follows the introduction directly. The mode switch remains above the email field.",
+      "type": "Large serif display text sets intent while smaller mode labels repeat the selected action on the button."
+    },
+    "proposal": {
+      "adapt": "Keep account creation and returning access distinguishable. Preview what follows before asking for an email.",
+      "cost": "Adjacent modes can send someone down the wrong path. Verify keyboard focus, recovery and mode-specific error text.",
+      "flow": [
+        "Choose mode",
+        "Enter email",
+        "Check next step"
+      ]
+    }
+  },
+  {
+    "slug": "tcg-route",
+    "parent": "tcg",
+    "source": "https://tcgspeedshipper.com/tools/pwe-or-tracked.html",
+    "date": "2026-12-24",
+    "tags": [
+      "Shipping decision",
+      "picker",
+      "table",
+      "decision",
+      "comparison",
+      "fulfillment"
+    ],
+    "screen": "Choosing a delivery method",
+    "observed": {
+      "layout": "An order value and shipping checkbox precede a separate verdict area and a compact tier table.",
+      "mobile": "The input panel fits above the table. Column headings remain visible together at phone width.",
+      "type": "A bold question anchors the page. Small uppercase headers distinguish costs and tiers."
+    },
+    "proposal": {
+      "adapt": "Ask for the minimum decision inputs first and expose the comparison table for users who want the reasoning.",
+      "cost": "A compact table makes cutoffs easy to miss. Test amounts on both sides of each threshold and check wrapping.",
+      "flow": [
+        "Set value",
+        "Check shipping",
+        "Compare tiers"
+      ]
+    }
+  },
+  {
+    "slug": "tact-check",
+    "parent": "tact",
+    "source": "https://www.tactmcp.com/claude-md-checker",
+    "date": "2026-12-24",
+    "tags": [
+      "Rules checker",
+      "validation",
+      "paste",
+      "input",
+      "file",
+      "review"
+    ],
+    "screen": "Checking project instructions",
+    "observed": {
+      "layout": "A row of file choices sits over a large empty text area. The check and sample actions share a baseline.",
+      "mobile": "File choices wrap above a narrower input. The long title still names the supported formats.",
+      "type": "A large multiline heading contrasts with small filename controls and a short input label."
+    },
+    "proposal": {
+      "adapt": "Make input format an explicit choice before the paste field and offer a safe sample next to the check.",
+      "cost": "A tall blank field pushes actions down. Test discoverability with a phone keyboard open and a validation error.",
+      "flow": [
+        "Choose format",
+        "Paste example",
+        "Inspect findings"
+      ]
+    }
+  },
+  {
+    "slug": "tcg-join",
+    "parent": "tcg",
+    "source": "https://tcgspeedshipper.com/partners.html",
+    "date": "2026-12-24",
+    "tags": [
+      "Partner signup",
+      "application",
+      "benefits",
+      "table",
+      "partner",
+      "enrollment"
+    ],
+    "screen": "Comparing partner benefits",
+    "observed": {
+      "layout": "Three benefit tiles lead to a tinted application panel and a table of worked examples.",
+      "mobile": "The three figures stack vertically with one caption each. The application follows below the benefits.",
+      "type": "Large green numbers draw attention before the shorter serif explanations."
+    },
+    "proposal": {
+      "adapt": "Use aligned units and label who benefits in each tile. Keep the application and example calculations together.",
+      "cost": "Stacked benefits can bury conditions. Check that a phone reader understands eligibility before applying.",
+      "flow": [
+        "Compare benefits",
+        "Read conditions",
+        "Find application"
+      ]
+    }
+  },
+  {
+    "slug": "tact-audit",
+    "parent": "tact",
+    "source": "https://www.tactmcp.com/landing-page-audit",
+    "date": "2026-12-24",
+    "tags": [
+      "Results panel",
+      "report",
+      "dashboard",
+      "score",
+      "diagnostics",
+      "findings"
+    ],
+    "screen": "Prioritizing page findings",
+    "observed": {
+      "layout": "A sample page, circular score and prioritized findings form three adjacent panels below the introduction.",
+      "mobile": "The sample appears first with the score and fixes farther down the page. A shortcut precedes the example.",
+      "type": "Short finding titles and the prominent numeric grade create two levels of emphasis."
+    },
+    "proposal": {
+      "adapt": "Place each finding next to the observed evidence. Give the first fix a clear way to verify its effect.",
+      "cost": "A summary grade can distract from the actual outcome. Label examples and require a rendered customer-path check.",
+      "flow": [
+        "Inspect sample",
+        "Read finding",
+        "Verify fix"
+      ]
+    }
+  }
+]

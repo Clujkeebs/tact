@@ -1,3 +1,4 @@
+import { GuideLinks } from "./guide-links";
 import { ScreenGrid } from "@/components/screen-grid";
 import { captureFor } from "@/lib/reference-captures";
 import Image from "next/image";
@@ -35,7 +36,7 @@ export default async function References({searchParams}: {searchParams: Promise<
     <SiteNav signedIn={Boolean(await getSessionUser())} />
     <main id="main-content" tabIndex={-1} className="container-page py-7">
       <Breadcrumbs items={breadcrumbs(trail)} />
-      {notes ? <Notes params={params} q={q} seed={seed}/> : <Gallery q={q} seed={seed} phone={params.device==="phone"}/>}
+      {params.collection==="guides" ? <GuideLinks q={q} page={params.page}/> : notes ? <Notes params={params} q={q} seed={seed}/> : <Gallery q={q} seed={seed} phone={params.device==="phone"}/>}
       <section aria-labelledby="counted" className="mt-10 border-t border-line pt-6">
         <h2 id="counted" className="text-h3">What the measurements add up to</h2>
         <ul className="mt-3 max-w-[62ch] space-y-3">
@@ -78,6 +79,7 @@ function Gallery({q,seed,phone}:{q:string;seed:string;phone:boolean}) {
       {q && <Link className="link-underline inline-flex min-h-12 items-center px-2" href="/references">Reset</Link>}
     </form>
     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <Link className="inline-flex min-h-11 items-center text-sm text-accent hover:underline" href="/references?collection=guides">Guide links · unreviewed, text only ↗</Link>
       <nav aria-label="Screenshot viewport" className="flex rounded-control border border-line p-1">
         <Link href={href(false)} className={tab} aria-current={!phone?"page":undefined}>Desktop</Link>
         <Link href={href(true)} className={tab} aria-current={phone?"page":undefined}>Phone</Link>

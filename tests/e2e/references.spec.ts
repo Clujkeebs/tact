@@ -300,13 +300,13 @@ test("product picks open the official site separately from a stable study", asyn
     await page.setViewportSize({width,height:1000});
     await page.goto("/references");
     const cards = page.locator("main article");
-    await expect(cards).toHaveCount(9);
+    await expect(cards).toHaveCount(18);
     const order = () => cards.getByRole("link",{name:/Open live site/}).evaluateAll(els=>els.map(el=>el.getAttribute("href")));
     const first = await order();
     await expect(cards.locator("svg,iframe")).toHaveCount(0);
-    await expect(cards.locator("img")).toHaveCount(9);
-    await expect(page.getByText("7 sites · 18 screenshots")).toBeVisible();
-    expect(new Set(first).size).toBe(9);
+    await expect(cards.locator("img")).toHaveCount(18);
+    await expect(page.getByText("7 sites · 36 screenshots")).toBeVisible();
+    expect(new Set(first).size).toBe(18);
     await expect(page.getByText(/Live link only/)).toHaveCount(0);
     await expect.poll(() => cards.locator("img").evaluateAll(images => images.every(img => img instanceof HTMLImageElement && img.naturalWidth === 1300 && img.naturalHeight === 900))).toBe(true);
     await page.getByRole("button",{name:"Shuffle"}).click();
@@ -366,8 +366,8 @@ test("phone search only presents decoded captures and a failed asset removes its
   await page.setViewportSize({width:390,height:844});
   await page.route("**/captures/tcg-390.webp", route=>route.abort());
   await page.goto("/references?collection=all&device=phone");
-  await expect(page.getByRole("status").filter({hasText:"Some screenshots could not load"})).toContainText("8 screens");
-  await expect(page.locator("main article")).toHaveCount(8);
+  await expect(page.getByRole("status").filter({hasText:"Some screenshots could not load"})).toContainText("17 screens");
+  await expect(page.locator("main article")).toHaveCount(17);
   await expect.poll(()=>page.locator("main article img").evaluateAll(images=>images.every(
     img=>img instanceof HTMLImageElement && img.naturalWidth===390 && img.naturalHeight===844))).toBe(true);
   await page.getByRole("search").getByRole("textbox").fill("editor");
@@ -376,4 +376,23 @@ test("phone search only presents decoded captures and a failed asset removes its
   await page.getByRole("link",{name:/Study & agent brief/}).click();
   await expect(page.locator("main pre")).toContainText("tact-prompts-390.webp");
   await expect(page.locator("main pre")).toContainText("Tradeoff");
+});
+
+test("guide metadata stays outside the phone gallery and calculator handoff",async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/references?device=phone&q=calculator");
+  await expect(page.locator("main article img")).toHaveAttribute("src","/captures/tcg-profit-390.webp");
+  await page.getByRole("link",{name:/Study & agent brief/}).click();
+  await expect(page.locator("main pre")).toContainText("tcg-profit-390.webp");
+  await page.goBack();
+  await page.getByRole("link",{name:/Guide links · unreviewed/}).click();
+  await expect(page.getByRole("status")).toContainText("631 links");
+  await expect(page.locator("main img,main article")).toHaveCount(0);
+  await page.getByRole("link",{name:"Next",exact:true}).click();
+  await expect(page.getByRole("status")).toContainText("Page 2");
+  await page.getByRole("textbox",{name:"Search guide links"}).fill("agentation.dev");
+  await page.getByRole("search").getByRole("button").click();
+  await expect(page.getByRole("link",{name:/agentation.dev/})).toHaveAttribute("href","https://opendesignmd.com/designs/agentation-dev/DESIGN.md");
+  await expect(page.getByText("Use in redesign")).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

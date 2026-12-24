@@ -269,3 +269,53 @@ All 374 credited adaptations matched host, slug and update date among
 with adaptations. The conservative slug and identity filter staged 631
 unreviewed candidates. Check domain ownership, actual page, terms, relevance
 and both captures separately. No remote Markdown, scripts or images are imported.
+
+## Product screen intake · 2026-12-24
+
+The reviewed batch adds nine screens, zero new domains. Tact and TCG Speed
+Shipper are owner-operated. The owner's display approval covers first-party
+captures of public product pages in Tact. It does not grant downstream reuse of
+a brand or assets. Each URL, author, capture date and permission is pinned in
+reference-captures.ts independently of the editorial rows in product-flows.json.
+Screens sharing a domain do not count as separate products.
+
+- Tact client setup, account entry, palette controls, instructions checker
+  and audit example. The displayed score is the page's example.
+- TCG Speed Shipper margin calculator, delivery choice, message builder
+  and partner program. Terms visible on the program screen apply to that
+  product only. No forms were submitted.
+- Held out the static status check, support contact, catalog, second
+  calculator layout and similar type generator. No dashboard session or
+  customer record is needed for this review.
+
+For a new batch, verify authority before capture. Use the exact final URL in
+a clean Chromium context, scripts disabled, first-party GET requests only,
+no analytics consent, scale 1. Wait for fonts. Capture the 1300×900 and
+390×844 viewports as WebP quality 85 in a private staging directory.
+Review both views for exclusions. Add the exact grant and editorial record
+on a working branch. Test staged files before copying them into public.
+
+    npx --no-install tsx scripts/review-frames.ts /tmp/review tact-connect tcg-profit
+
+Use one to 24 approved IDs. Name files ID-1300.webp and ID-390.webp.
+The offline command emits a proposed receipt only after all pairs pass.
+It never publishes files. Inspect side by side, check attribution and task
+utility, compare hashes to the review receipt, then update tests/captures.sha256.
+Reject an unexpected byte change until reviewed again. Apply the visual
+library tests above and check live hashes after deployment.
+
+**Partner path.** The existing GitHub reference form accepts a link to
+a first-party public grant. Verify the rights holder, exact URL, permitted
+display and resizing, attribution, duration, exclusions and withdrawal
+contact before capturing. Unknown rights stay outside the gallery.
+Keep uploads off public issues. A future owner-file intake would require
+private quarantine, file-specific permission and hashes, metadata and
+personal-data checks, explicit publication review and a takedown process.
+
+**Guide links.** Never publish the raw staging queue. To reproduce the
+separate metadata directory from the pinned index use
+`node scripts/stage-visual-guides.mjs /tmp/designs.json --links > /tmp/links.json`
+and compare with src/data/guide-links.json. Only host, slug, publisher
+category and update date are retained under the OpenDesignMD MIT notice.
+Links are constructed on the fixed publisher origin. This directory
+confers no capture rights and cannot supply a project selection.

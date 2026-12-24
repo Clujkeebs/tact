@@ -1,3 +1,4 @@
+import { flows } from "./product-flows";
 import { referenceRecords } from "./reference-screens";
 import type { Reference } from "./design-references";
 import { captureFor } from "./reference-captures";
@@ -7,6 +8,7 @@ import { captureFor } from "./reference-captures";
 const tasks = new Map([
   ["tact", ["Onboarding", "AI", "SaaS", "hero", "setup", "demo"]],
   ["tcg", ["File upload", "fulfillment", "shipping", "import", "sample", "orders"]],
+  ...flows.map(({slug,tags}): [string,string[]] => [slug,tags]),
   ["commits", ["Product introduction", "hero", "navigation", "gradient", "docs"]],
   ["tact-plans", ["Pricing", "comparison", "tiers", "subscriptions", "plans"]],
   ["choose", ["Decision guide", "comparison", "options", "cards", "navigation"]],

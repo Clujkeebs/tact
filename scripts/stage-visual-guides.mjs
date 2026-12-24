@@ -20,4 +20,8 @@ const receipt = { source:"https://opendesignmd.com/api/designs.json", notice:"pu
   sha256:createHash("sha256").update(raw).digest("hex"), rows:index.length, credited:credited.length,
   changed:changed.map(s=>s.slug), candidates:queue.length };
 console.error(JSON.stringify(receipt));
-console.log(JSON.stringify({receipt,queue}));
+if (process.argv[3] === "--links") {
+  if (changed.length) throw Error("Review changed upstream dates first");
+  const lines = queue.map(({slug,host,category,updated}) => JSON.stringify({slug,host,category,updated}));
+  console.log("[\n"+lines.join(",\n")+"\n]");
+} else console.log(JSON.stringify({receipt,queue}));
