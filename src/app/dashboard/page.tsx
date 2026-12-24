@@ -1,3 +1,4 @@
+import { program as partnerProgram } from "@/lib/partners/config";
 import { installClient, installDashboard } from "@/lib/install-client";
 import { latestRunReceipt } from "@/lib/agent/run";
 import { sharingEnabled } from "@/lib/agent/commons";
@@ -596,6 +597,7 @@ export default async function DashboardPage({
             ) : null}
 
             <ImportContext />
+            {partnerProgram() && <a className="btn-ghost" href="/dashboard/partners">Creator partners</a>}
 
             {inviting ? null : (
               <ReferralCard
