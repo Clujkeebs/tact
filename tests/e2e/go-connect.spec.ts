@@ -111,3 +111,54 @@ test("copy the calendar handoff, keep the docs client and verify a first task", 
   await page.getByRole("link",{name:"Review the run"}).click();
   await expect(page.getByText(/Finish recorded with agent-reported evidence/)).toBeVisible();
 });
+
+test("a lean checkout review can be checked by its own label from a fresh full client", async ({page,context}) => {
+  await context.grantPermissions(["clipboard-read","clipboard-write"]);
+  await page.setViewportSize({width:820,height:1180});
+  const path = "/go?client=claude-code&tools=lean";
+  await page.goto(path);
+  await page.getByRole("button",{name:"No thanks"}).click();
+  const panel = page.getByRole("region",{name:"Connect your app"});
+  await panel.getByRole("link",{name:/Sign in to check/}).click();
+  await page.locator('input[type=email]').fill(`go-checkout-${Date.now()}@example.invalid`);
+  await page.getByRole("button",{name:"Sign in",exact:true}).click();
+  await page.waitForURL("**"+path);
+  await expect(panel).toContainText("/mcp/lean");
+  await panel.getByRole("button",{name:"Try a checkout review"}).press("Enter");
+  async function copy(name: string) {
+    const button = panel.getByRole("button",{name,exact:true});
+    await button.click();
+    await expect(button).toBeHidden();
+    return page.evaluate(()=>navigator.clipboard.readText());
+  }
+  const task = await copy("Copy checkout task");
+  const check = await copy("Copy fresh chat check");
+  const first = JSON.parse(task.split("start ")[1].split(". Call Tact use")[0]);
+  const lookup = JSON.parse(task.split("Call Tact use ")[1].split(". Use the Bootstrap")[0]);
+  const review = JSON.parse(check.split("once with ")[1].split(". Summarize")[0]);
+  expect(first.project).toMatch(/^checkout-[a-f0-9-]+$/);
+  expect(review).toEqual({request:"Status update only",project:first.project});
+  await expect(panel).toContainText("No completed start");
+  const {key}=await (await page.request.post("/api/keys",{data:{}})).json();
+  async function call(endpoint:string,name:string,args:object) {
+    const response=await page.request.post(endpoint,{
+      headers:{Authorization:"Bearer "+key.plain,Accept:"application/json, text/event-stream"},
+      data:{jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}},
+    });
+    const {result}=await response.json();
+    expect(result.isError).toBeFalsy();
+    return JSON.parse(result.content[0].text);
+  }
+  const {run}=await call("/mcp/lean","start",first);
+  const {library}=await call("/mcp/lean","use",lookup);
+  expect(library.items[0].image).toContain("/commerce/errors-820.webp");
+  expect(library.items[0].views).toHaveLength(3);
+  expect((await call("/mcp/lean","finish",{run,outcome:"done",
+    summary:"Suggest linking errors to fields. Test focus separately.",
+    evidence:{proof:"Reference lookup returned 3 states including errors-820.webp."}})).recorded).toBe(true);
+  await call("/mcp","start",{request:"Plan a meeting",project:"unrelated"});
+  const receipt=await call("/mcp","start",review);
+  expect(receipt.items).toMatchObject([{goal:first.request,state:"reported"}]);
+  await panel.getByRole("combobox").selectOption("manual");
+  await expect(panel.getByText("Try a checkout review")).toHaveCount(0);
+});

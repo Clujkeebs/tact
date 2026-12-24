@@ -2,12 +2,40 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FIRST_EXAMPLE as manual, ACTIVATION_TOOL, buildActivationSnippets, parseActivationSnapshot, type ActivationCallSummary } from "@/lib/activation";
+import { checkoutWalkthrough } from "@/lib/checkout-walkthrough";
 import { CallReceipt } from "./call-receipt";
 import { CopyButton } from "./copy-button";
 
 import { goClients as clients, goClient, type GoClient as Client } from "@/lib/install-client";
 
 const task = "Call Tact start for this task. " + manual + " Call Tact finish with the check and report anything still open.";
+
+function CheckoutReview({ lean }: { lean: boolean }) {
+  const [project, setProject] = useState("");
+  const [open, setOpen] = useState(false);
+  const { task, check } = checkoutWalkthrough(project, lean);
+  return <div>
+    <button type="button" className="link-underline min-h-11 text-accent" aria-expanded={open}
+      onClick={() => {
+        if (!project) setProject("checkout-" + crypto.randomUUID().slice(0, 12));
+        setOpen(!open);
+      }}>Try a checkout review</button>
+    {open && <div className="space-y-3 rounded-control border border-line p-4">
+      <p className="font-medium text-ink">Find one fix in a <a href="/references/bootstrap-checkout?device=tablet&state=errors" target="_blank" rel="noopener noreferrer" className="link-underline">tablet checkout example ↗</a></p>
+      <p>Ask for one fix and a keyboard test. Your agent should cite the screenshot and report what it checked. Copying runs nothing. Calls use your usual limits.</p>
+      <details><summary className="cursor-pointer py-2">Preview task</summary>
+        <p className="select-text text-ink [overflow-wrap:anywhere]">{task}</p>
+      </details>
+      <CopyButton label="Copy checkout task" value={task} className="min-h-11" />
+      <p className="font-medium text-ink">In another chat, check this task</p>
+      <p>Paste into a trusted chat on the same Tact account to see the reported status for <code className="break-all">{project}</code>. Save this prompt before leaving. A new visit uses a new label.</p>
+      <details><summary className="cursor-pointer py-2">Preview status check</summary>
+        <p className="select-text text-ink [overflow-wrap:anywhere]">{check}</p>
+      </details>
+      <CopyButton label="Copy fresh chat check" value={check} className="min-h-11" />
+    </div>}
+  </div>;
+}
 
 function Setup({ client, baseUrl, lean, onManual }: { client: Client; lean: boolean; baseUrl: string; onManual: () => void }) {
   const snippets = buildActivationSnippets({ baseUrl });
@@ -129,6 +157,7 @@ export function GoConnect({ initial, baseUrl, signedIn, leanClaudeCode = false }
       setClient("manual");
       chooser.current?.focus();
     }} />}
+    {client && client !== "manual" && <CheckoutReview lean={lean} />}
     {client !== "manual" && <StartCheck lean={lean} client={client} signedIn={signedIn} />}
   </section>;
 }

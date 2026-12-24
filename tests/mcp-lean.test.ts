@@ -1,3 +1,4 @@
+import { checkoutWalkthrough } from "../src/lib/checkout-walkthrough";
 import { createHash } from "node:crypto";
 import { registerClient, parseAuthorize, issueCode, exchangeCode, revokeGrants } from "../src/lib/oauth";
 import { sessionSecret } from "../src/lib/env";
@@ -1808,4 +1809,39 @@ it("finds the same credited screen through full and lean clients without revivin
     expect((await full.call("list_templates",{q:"wordpress phone"})).body.library.items).toEqual([]);
     expect((await full.call("list_templates",{q:"ikea"})).body.library.items).toEqual([]);
   } finally {await full.close();await lean.close();}
+});
+
+it("retrieves the chosen checkout and checks its receipt across clients even after an unrelated start", async () => {
+  const store = await freshStore();
+  const lean = await connect(store, { lean: true });
+  const other = await connect(store, { userId: lean.userId });
+  const stranger = await connect(store);
+  try {
+    const demo = checkoutWalkthrough("checkout-68df2559-1cd", true);
+    const status = async () => (await other.call("start", demo.review)).body;
+    expect((await status()).items).toEqual([]);
+    const { run } = (await lean.call("start", demo.start)).body;
+    expect((await status()).items).toMatchObject([{ state: "waiting" }]);
+    const lookup = { tool: "list_templates", input: demo.lookup };
+    expect(demo.task).toContain("use " + JSON.stringify(lookup));
+    const study = (await lean.call("use", lookup)).body.library;
+    expect(study).toEqual((await other.call("list_templates", demo.lookup)).body.library);
+    expect(study.items[0].image).toContain("/commerce/errors-820.webp");
+    await lean.call("finish", { run, outcome: "done", summary: "Suggested error recovery", evidence: {
+      proof: "Found the 820px checkout validation reference. Keyboard behavior untested.",
+    } });
+    expect((await status()).items).toMatchObject([{ state: "unchecked" }]);
+    const followup = (await lean.call("start", demo.start)).body;
+    const end = await lean.call("finish", { run: followup.run, outcome: "done",
+      summary: "Suggest a linked error summary. Test tab order separately.",
+      evidence: { proof: `Checked the reference lookup. It returned ${study.items[0].viewport} and ${study.items[0].views.length} checkout states.` } });
+    expect(end.body.recorded).toBe(true);
+    await lean.call("start", { request: "Plan a 15-minute meeting", project: "different" });
+    const before = await listRuns(store, lean.userId);
+    expect((await status()).items).toMatchObject([{ goal: demo.start.request, state: "reported" }]);
+    expect((await stranger.call("start", demo.review)).body.items).toEqual([]);
+    expect(await listRuns(store, lean.userId)).toEqual(before);
+  } finally {
+    await Promise.all([lean.close(), other.close(), stranger.close()]);
+  }
 });
