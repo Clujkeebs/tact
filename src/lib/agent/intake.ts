@@ -1141,6 +1141,9 @@ export function expertTopic(request: string): string | undefined {
 /** Words too general to tie a saved skill level to a later request. */
 const VAGUE_TOPIC = /^(?:something|anything|everything|nothing|someone|anyone|stuff|things?|ways?|better|best|good|great|more|really|realistically|properly|correctly|quickly|easily|work|works|working|make|makes|making|need|needs|want|wants|know|help|start|started|using|used|find|discover|learn|understand|right|well|time|people|agents?|apps?|sites?|pages?|features?|tools?)$/;
 
+/** The app they are talking through, named in every other request. "New to install claude cli" is not about the next one that says Claude. */
+const OWN_APP = /^(?:claude|chatgpt|gpt|codex|cursor|gemini|copilot|cli|ai|mcp|tact)$/;
+
 export function newcomerTopic(request: string, memories: Memory[] = []): string | undefined {
   const text = request.toLowerCase().replace(/[‘’]/g, "'");
   if (expertTopic(request)) return undefined;
@@ -1150,7 +1153,7 @@ export function newcomerTopic(request: string, memories: Memory[] = []): string 
   const level = (prefix: string) => memories.find((memory) => {
     if (!memory.text.toLowerCase().startsWith(prefix)) return false;
     // Only a word that names the subject counts. "something" or "better" is in every other request.
-    const subject = topicWords(memory.text.slice(prefix.length).replace(/\([^)]*\)?/g, " ")).filter((word) => !/^(push|build|create|write|set|deploy|install|code|actually|run|open|source|project)$/.test(word) && !VAGUE_TOPIC.test(word));
+    const subject = topicWords(memory.text.slice(prefix.length).replace(/\([^)]*\)?/g, " ")).filter((word) => !/^(push|build|create|write|set|deploy|install|code|actually|run|open|source|project)$/.test(word) && !VAGUE_TOPIC.test(word) && !OWN_APP.test(word));
     return subject.some((word) => terms.has(word));
   });
   const expert = level("skill level: expert at ");

@@ -259,6 +259,7 @@ describe("a saved skill level is tied to its subject", () => {
     const junk = [level("Skill level: new to discover something with you realistically")];
     expect(newcomerTopic("look at the top servers that help your agent do something else and make it better", junk)).toBeUndefined();
     expect(newcomerTopic("work through the open asks and check the source", [level("Skill level: new to run freefall (open-source skydive alternative")])).toBeUndefined();
+    expect(newcomerTopic("make tact accept the newest protocol so claude and chatgpt connect", [level("Skill level: new to install claude cli")])).toBeUndefined();
     expect(newcomerTopic("set up docker for the api", [level("Skill level: new to docker")])).toBe("docker");
   });
 
