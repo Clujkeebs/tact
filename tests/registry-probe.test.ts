@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { createTactMcpServer } from "../src/lib/mcp/server";
 import { LocalStore } from "../src/lib/store/local";
 import { TOOL_NAMES, TOOLS } from "../src/lib/tools";

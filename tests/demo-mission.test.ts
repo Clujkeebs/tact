@@ -43,7 +43,6 @@ const REBUILD = "Run `npx tsx scripts/demo-mission.ts` to rebuild the file.";
 const fresh = buildDemoMission();
 const demo = saved as unknown as MissionDemoData;
 const total = demo.steps.length;
-const MOVES: MissionMove[] = ["claim", "proof", "blocked"];
 
 /** What the page says a move sends. Written out here so the builder cannot quietly send something else. */
 const sent = (move: MissionMove, step: string) =>

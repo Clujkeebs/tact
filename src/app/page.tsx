@@ -25,7 +25,7 @@ import { SKILLS } from "@/lib/agent/skills";
 import { getSessionUser } from "@/lib/auth/server";
 import { sites } from "@/lib/design-references";
 import { formatUsd } from "@/lib/format";
-import { installClients, installDashboard } from "@/lib/install-client";
+import { installClients } from "@/lib/install-client";
 import { WORKSPACE_TOOL_NAMES, type WorkspaceToolName } from "@/lib/mcp/workspace-catalogue";
 import { PLANS, trialSentence } from "@/lib/plans";
 import {
