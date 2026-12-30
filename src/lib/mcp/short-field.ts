@@ -13,7 +13,7 @@ const RESULT = "{passed, observed: 8 to 240 characters}";
 
 export const DELIVERY_FIELD =
   "Only for a deliverable made for someone. Required: artifact (storefront, website, application, report, lesson, workflow, other), audience, entry (where they open it), environment (preview, staging, production, delivered), asset (product_photos, illustration, footage, none), integration (required, owner_setup, none). " +
-  "Optional: surface, visual, motion (ui-motion, explainer, spatial), site_goal (static_contact, service_intake), capabilities [names], sources [{name, role: requirement, reference or separate, inspect}], placeholder_approved_for, corrects (the earlier run id, with a complete replacement), " +
+  "Optional: surface, visual, design_review (true), motion (ui-motion, explainer, spatial), site_goal (static_contact, service_intake), capabilities [names], sources [{name, role: requirement, reference or separate, inspect}], placeholder_approved_for, corrects (the earlier run id, with a complete replacement), " +
   "step for one large change {change, excluded, check, size, reads: {max_reads, max_bytes}, metric: {name, before, target, direction: at_most or at_least}}.";
 
 export const SOLANA_FIELD =
@@ -24,5 +24,6 @@ export const SOLANA_FIELD =
 export const ACCEPTANCE_FIELD =
   `Only when start returned delivery. Repeat its artifact, audience, entry, environment, asset, surface and sources [{name, role, result}], and set revision to start.run_id. A result is ${RESULT}: ` +
   "entry_result, visual_result, functional_result, backend_result, integration_result, environment_result. step_result {check, unchanged, observed, passed, used: {reads, bytes}}. " +
+  "design_review: renders {phone, tablet, desktop} results and implementation {kind: native, result} or {kind: repository, repo, revision, license, result}. " +
   "motion_result: results for playback, reduced_motion, fallback, mobile_budget, phone, tablet. service_result: results for submitted, fresh_session, owner_read, outsider_denied, claims_checked, plus projects [{capability, basis: public_work, owner_confirmed, unverified or fictional, source, result}] and review {author, reviewer, revision, ui, content}. " +
   "owner_blocker: asset_access or asset_approval.";

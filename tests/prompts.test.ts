@@ -278,3 +278,11 @@ describe("MCP prompts", () => {
     }
   });
 });
+
+it("closes only the static audit when the user rejects the design", () => {
+  const result = buildReprompt({ goal: "The storefront looks terrible", result: { grade: "A", scores: { overall: 96 }, findings: [] } });
+  expect(result.status).toBe("done");
+  expect(result.summary).toContain("96/100");
+  expect(result.prompt).toContain("mobile and desktop");
+  expect(result.prompt).not.toMatch(/Ship it|page is ready/i);
+});

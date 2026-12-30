@@ -119,6 +119,11 @@ export function ActivationConnected({
               View latest receipt
             </Link>
           ) : null}
+          {runs === 1 && result === "reported" && (
+            <Link prefetch={false} href="/pricing" className="link-underline inline-flex min-h-11 items-center text-ink">
+              Compare plans
+            </Link>
+          )}
           <button type="button" className="btn-ghost !min-h-11 !px-4 !py-2 text-sm" onClick={() => router.refresh()}>
             {result === "waiting" || result === "unknown" ? "Check finish" : "Refresh status"}
           </button>

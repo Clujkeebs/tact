@@ -56,3 +56,22 @@ describe("service intake", () => {
     expect(deliveryFor(request)).toBeUndefined();
   });
 });
+
+describe("design objections", () => {
+  it("leaves a review-only request and an unrelated checkout repair alone", () => {
+    for (const task of ["Review only. This storefront looks terrible.", "Fix checkout totals on the website.", "The checkout page charged twice. The pricing page looks bad."]) {
+      expect(deliveryFor(task)?.design_review).toBeUndefined();
+    }
+  });
+  it("rejects invented screen IDs, repeated evidence and score-only reports", () => {
+    const request = deliveryFor("Fix this visually bad client storefront.", Intent.parse({ ...identity, integration: "none" }))!;
+    expect(request.design_review).toBe(true);
+    const observation = pass("A sticky button stayed in view at 390px");
+    const report = assess(request, revision, Acceptance.parse({
+      ...identity, revision, sources: [{ name: "made-up-screen", role: "reference", result: pass("Compared the order layout") }],
+      renders: { phone: observation, desktop: observation }, functional_result: pass("Static grade A at 96/100"),
+    }), true);
+    expect(report.gaps).toEqual(expect.arrayContaining(["inspected screen reference", "desktop render", "visitor workflow"]));
+    expect(report.gaps).not.toContain("phone render");
+  });
+});

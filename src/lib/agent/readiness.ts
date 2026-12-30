@@ -1,3 +1,4 @@
+import { visuals } from "../visual-library";
 import { Step, StepResult, reviewStep } from "./step-review";
 import { z } from "zod";
 import { alias, separateReviewer } from "./reviewer";
@@ -21,6 +22,7 @@ export const Intent = z.strictObject({
   surface: label.optional(),
   placeholder_approved_for: label.optional().describe("Only the exact surface explicitly approved by the user for temporary content."),
   integration: z.enum(["required", "owner_setup", "none"]),
+  design_review: z.literal(true).optional(),
   visual: z.boolean().default(false),
   corrects: z.string().regex(/^[a-z0-9]{6,16}$/).optional().describe("Prior run ID in this project. Supply the full corrected intent."),
 });
@@ -33,6 +35,11 @@ export const Acceptance = z.strictObject({
   surface: label.optional(),
   entry_result: observation.optional(),
   visual_result: observation.optional(),
+  renders: z.strictObject({ phone: observation.optional(), tablet: observation.optional(), desktop: observation.optional() }).optional(),
+  implementation: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("native"), result: observation }),
+    z.strictObject({ kind: z.literal("repository"), repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/), revision: label, license: label, result: observation }),
+  ]).optional(),
   functional_result: observation.optional(),
   backend_result: observation.optional(),
   step_result: StepResult.optional().describe("Repeat the original check. Report whether it was unchanged, its result and cumulative reads."),
@@ -63,8 +70,25 @@ type Proof = z.output<typeof Acceptance>;
 
 export const intakeChoice = /\b(?:e-?mail|mailto|mail link)\b[^.?!]{0,50}\bor\b[^.?!]{0,40}\b(?:sav\w*|stor\w*|persist\w*|back[ -]?end)\b/i;
 
+function reviewIntent(request: string, base?: Delivery): Delivery | undefined {
+  if (base && !["website", "storefront", "application"].includes(base.artifact)) return base;
+  if (/^(?:why|how|what|explain|translate|summarize|quote|critique|review)\b|\b(?:audit|feedback|plan|prompt|review) only\b/i.test(request.trim())) return base;
+  // A complaint about one surface must not turn an unrelated checkout bug into a redesign.
+  const complaint = /\b(?:looks?|visually|design|layout|appearance|visuals?)\s+(?:(?:is|are|still|really|so|just|very)\s+){0,3}(?:bad|ugly|terrible|awful|generic|unprofessional|unacceptable|broken|dated|poor|wrong|not good)\b|\b(?:hate|dislike|reject|rejected) (?:this |the |its )?(?:design|layout|look)\b/i;
+  const storePage = /\b(storefront|online store|shop page|e-?commerce (?:site|store))\b/i;
+  const subject = request.split(/[.?!\n]/).find(part => complaint.test(part) &&
+    (storePage.test(part) || /\b(website|site|homepage|landing page|dashboard|app|checkout page)\b/i.test(part)));
+  if (!subject) return base;
+  const store = storePage.test(subject);
+  return {
+    ...(base ?? { artifact: store ? "storefront" : "website", audience: store ? "shoppers" : "visitors",
+      entry: store ? "storefront" : "page", environment: "preview", asset: "none", integration: "none", sources: [] }),
+    visual: true, design_review: true,
+  };
+}
+
 export function deliveryFor(request: string, intent?: Delivery): Delivery | undefined {
-  const base = baseDelivery(request, intent);
+  const base = reviewIntent(request, baseDelivery(request, intent));
   // A prompt can be the subject of an explainer. A prompt for an explainer is still text.
   const target = request.replace(/\bexplainer\s+(?:about|on)\s+prompt\b/i, "explainer");
   if (base?.motion || !/^(?:(?:can|could|would) you )?(?:please )?(?:build|create|make|animate|design|produce|render|add|improve)\b/i.test(request.trim()) ||
@@ -163,6 +187,21 @@ export function assess(intent: Delivery, revision: string, proof: Proof | undefi
   if ((!approved && proof?.asset !== intent.asset) || (intent.surface && proof?.surface !== intent.surface)) gaps.add("approved asset");
   if ((intent.visual || intent.asset !== "none" || temporary || ["storefront", "website"].includes(intent.artifact)) &&
       !proof?.visual_result?.passed) gaps.add("visual check");
+  if (intent.design_review) {
+    const reference = proof?.sources.find(source => source.role === "reference" && source.result?.passed &&
+      visuals.some(({ site }) => site.slug === source.name));
+    if (!reference) gaps.add("inspected screen reference");
+    const seen = new Set<string>();
+    for (const [name, result] of [
+      ["reference comparison", reference?.result], ["phone render", proof?.renders?.phone],
+      ["tablet render", proof?.renders?.tablet], ["desktop render", proof?.renders?.desktop],
+      ["implementation check", proof?.implementation?.result], ["visitor workflow", proof?.functional_result],
+    ] as const) {
+      const detail = result?.observed.trim().toLowerCase().replace(/\s+/g, " ");
+      if (!result?.passed || !detail || seen.has(detail) || /^(?:(?:static|html|audit_page|grade|score|audit)\s*[:=]?\s*)+(?:[a-f]\b|\d)|^\d+\s*\/\s*100\b/i.test(detail)) gaps.add(name);
+      else seen.add(detail);
+    }
+  }
   if (intent.motion) {
     const checks = proof?.motion_result;
     const seen = new Set<string>();

@@ -150,9 +150,9 @@
     "skipped": 2,
     "reprompt": {
       "status": "done",
-      "summary": "The page passes: grade A (100/100) with no critical or high findings.",
+      "summary": "Static HTML checks pass at grade A (100/100) with no critical or high findings.",
       "focus": [],
-      "stop_rule": "Done. Optional polish only; do not start another audit loop for it."
+      "stop_rule": "Static audit complete. Rendered design and the visitor path still need review."
     }
   },
   "verify": {
@@ -176,5 +176,5 @@
   "notes": {
     "trust-none": "policy links added, no customer proof yet"
   },
-  "next_prompt": "## Ship it\n\nThe page passes: grade A (100/100) with no critical or high findings.\n\n### Then\n1. Tell the user the page is ready and summarise the scores.\n\n### Rules\n- Fix the findings in the order listed, one at a time; do not redesign sections that are not listed.\n- Do not invent testimonials, customer logos, metrics or awards. If a fix needs proof the user has not supplied, leave a clearly marked TODO and ask.\n- Keep the existing brand tokens (fonts, colours, spacing) unless a finding names them.\n- Do not run another audit loop for optional polish."
+  "next_prompt": "## Static checks passed\n\nStatic HTML checks pass at grade A (100/100) with no critical or high findings.\n\n### Then\n1. Report the static score only. It cannot judge appearance or approve release. Address design objections against a selected reference, review the render on mobile and desktop, including tablet layouts, and test the visitor path.\n\n### Rules\n- Fix the findings in the order listed, one at a time; do not redesign sections that are not listed.\n- Do not invent testimonials, customer logos, metrics or awards. If a fix needs proof the user has not supplied, leave a clearly marked TODO and ask.\n- Keep the existing brand tokens (fonts, colours, spacing) unless a finding names them.\n- Do not run another audit loop for optional polish."
 }

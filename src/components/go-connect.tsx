@@ -1,14 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FIRST_EXAMPLE as manual, ACTIVATION_TOOL, buildActivationSnippets, parseActivationSnapshot, type ActivationCallSummary } from "@/lib/activation";
+import { FIRST_EXAMPLE as manual, FIRST_MCP_PROMPT as task, ACTIVATION_TOOL, buildActivationSnippets, parseActivationSnapshot, type ActivationCallSummary } from "@/lib/activation";
 import { checkoutWalkthrough } from "@/lib/checkout-walkthrough";
 import { CallReceipt } from "./call-receipt";
 import { CopyButton } from "./copy-button";
 
 import { goClients as clients, goClient, type GoClient as Client } from "@/lib/install-client";
-
-const task = "Call Tact start for this task. " + manual + " Call Tact finish with the check and report anything still open.";
 
 function CheckoutReview({ lean }: { lean: boolean }) {
   const [project, setProject] = useState("");

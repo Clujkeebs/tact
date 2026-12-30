@@ -46,8 +46,12 @@ export const FIRST_TASK_PLACEHOLDER = "<what you want done>";
  */
 export const FIRST_PROMPT = `Use Tact: call start before each task and finish after it. First task: ${FIRST_TASK_PLACEHOLDER}.`;
 
-/** One self-contained task shared by the public chooser and the new-account dashboard. */
+/** Standalone task for manual handoff. */
 export const FIRST_EXAMPLE = "Plan a 15-minute meeting to choose between two launch dates. Include a decision rule and check that the agenda totals 15 minutes.";
+
+/** Keep the metered request distinct from the instructions for the host. */
+export const FIRST_MCP_TASK = "Draft a 15-minute agenda for choosing between two launch dates with a tie-breaking rule. No scheduling.";
+export const FIRST_MCP_PROMPT = `Call Tact start with this exact request: "${FIRST_MCP_TASK}" Then check that the agenda totals 15 minutes and call finish with the time check as proof.`;
 
 /** What a user pastes to state a rule. The agent saves it with `remember`; `start` hands it back. */
 export const RULE_PROMPT = "Remember this rule with Tact: <one thing you always or never want done>.";
