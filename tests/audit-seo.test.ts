@@ -831,6 +831,33 @@ describe("audit_seo time at the size limits", () => {
     for (const [open, close] of [["<script>", "</script>"], ["<!--", "-->"], ['<p title="', '">']]) expect(await refused(`${open}${many.replaceAll(">", " ")}${close}`), open).toBe(false);
   });
 
+  it("preserves the whole audit for inherited blocks, links, hidden text and mixed scripts", async () => {
+    // Equal length. An inert attribute forces the ordinary element path.
+    const make = (attr: string) => page(
+      '<header><h1>Garden sheds</h1></header><div id="root"></div><script src="/app.js"></script>' +
+      `<blockquote><section${attr}>Guide</section><p${attr}>Tea 茶葉</p><p${attr}>Size 5 m</p></blockquote>` +
+      `<ul><li${attr}>Order<li${attr}>Pickup</ul><div hidden><p${attr}>Do not count</p></div>` +
+      `<a href="/buy"><div${attr}>Buy now</div></a><p>Costs <strong>less</strong><br>today</p>`,
+      '<link rel="canonical" href="https://acme.example/item"><meta name="robots" content="noindex">',
+    );
+    const audit = (attr: string) => auditSeo({ html: make(attr), query: "garden sheds", page_type: "article" });
+    expect(await audit("  ")).toEqual(await audit(" x"));
+  });
+
+  it("keeps image-only headings, missing versus empty alt, and image order across a malformed table", async () => {
+    const out = await auditSeo({ html: page(
+      '<h1><img src="/logo" alt="Garden sheds" width="90" height="20" loading="LAZY"></h1>' +
+      '<div hidden><img src="/hidden"></div><img src="data:image/png,abc"><img aria-hidden="true">' +
+      '<table><img src="http://cdn.example/first"><img src="/second" alt="" style="aspect-ratio: 2">',
+      '<link rel="canonical" href="https://acme.example/sheds">',
+    ) });
+    expect(out.facts).toMatchObject({ h1: "Garden sheds", images: 3, images_missing_alt: 1 });
+    expect(ids(out)).toEqual(expect.arrayContaining(["image-lazy", "mixed-content"]));
+    for (const id of ["image-alt-missing", "image-dimensions"]) {
+      expect(out.findings.find((finding) => finding.id === id)?.evidence).toContain('1 of 3 images, first "http://cdn.example/first"');
+    }
+  });
+
   it("puts text and elements that stray out of a table where a browser puts them", async () => {
     const out = await auditSeo({ html: page('<table>Stray <p>words</p><tr><td>cell</td></tr></table><h1>Garden <b>sheds<p>and more</b> text</p></h1><a href="/x">one<a href="/y">two</a>'), page_type: "other" });
     expect(out.facts.h1).toContain("Garden sheds");

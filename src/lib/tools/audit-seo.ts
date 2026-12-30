@@ -89,7 +89,9 @@ function phraseAt(text: string, phrase: string): number {
 
 /** Words, with scripts that use no spaces counted as one word for every two characters. */
 function countWords(value: string): number {
+  if (!value) return 0;
   const dense = value.match(/[\u3040-\u30ff\u3400-\u9fff\u0e00-\u0e7f]/g)?.length ?? 0;
+  if (!dense && !/\s/.test(value)) return /[\p{L}\p{N}]/u.test(value) ? 1 : 0;
   const spaced = dense > 0 ? value.replace(/[\u3040-\u30ff\u3400-\u9fff\u0e00-\u0e7f]/g, " ") : value;
   return spaced.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length + Math.ceil(dense / 2);
 }
@@ -149,6 +151,7 @@ type DomNode = ReturnType<cheerio.CheerioAPI["root"]>[0]["children"][number];
 
 /** A block element and the text a reader sees in it. */
 interface Box {
+  index: number;
   tag: string;
   parent: Box | null;
   content: boolean;
@@ -158,10 +161,10 @@ interface Box {
   byline: boolean;
   /** Holds text of its own rather than only through a child block. */
   own: boolean;
-  parts: string[];
+  parts: string[] | null;
   text: string;
   words: number;
-  links: Link[];
+  links: Link[] | null;
   cited: boolean;
 }
 
@@ -225,15 +228,21 @@ interface Walk {
  * One pass over the body with an explicit stack, so deep markup cannot overflow
  * the call stack and a long page is read once instead of once per rule.
  */
-function walkBody($: cheerio.CheerioAPI): Walk {
+function walkBody($: cheerio.CheerioAPI, titled: ReadonlySet<unknown>): Walk {
   const out: Walk = {
     boxes: [], links: [], images: [], tables: [], orderedLists: 0, codeBlocks: 0, forms: 0, buttons: 0, times: [], insecure: [], text: "", allText: "", hiddenWords: 0,
   };
   const segments: { text: string; box: Box }[] = [];
   const newBox = (tag: string, parent: Box | null, ctx: Omit<Context, "box" | "link" | "table">): Box => ({
     tag, parent, content: !ctx.chrome, inMain: ctx.main, hidden: ctx.hidden, nosnippet: ctx.nosnippet, byline: ctx.byline,
-    own: false, parts: [], text: "", words: 0, links: [], cited: false,
+    index: out.boxes.length, own: false, parts: null, text: "", words: 0, links: null, cited: false,
   });
+  // Most blocks have one text node. Allocate a parts array only for mixed content.
+  const append = (box: Box, text: string) => {
+    if (box.parts) box.parts.push(text);
+    else if (box.text) box.parts = [box.text, text];
+    else box.text = text;
+  };
   const flags = { hidden: false, main: false, article: false, chrome: false, nosnippet: false, byline: false };
   const root = newBox("body", null, flags);
   out.boxes.push(root);
@@ -246,31 +255,49 @@ function walkBody($: cheerio.CheerioAPI): Walk {
     return list;
   };
 
-  // A header that holds the h1 is the top of the page's content, not a site bar.
-  const titled = new Set<unknown>();
-  for (const h1 of $("h1").toArray().slice(0, 5)) for (let above = h1.parent; above; above = above.parent) titled.add(above);
+  // Text is the hot path. Preserve the same four gathering ancestors without
+  // allocating a holder list or a traversal frame per text-only element.
+  const addText = (text: string, box: Box, link: Link | null) => {
+    if (!text) return;
+    segments.push({ text, box });
+    if (/\S/.test(text)) box.own = true;
+    append(box, text);
+    let above = box.parent;
+    for (let step = 0; above && step < 4; step += 1, above = above.parent) {
+      if (GATHERS.has(above.tag)) append(above, ` ${text}`);
+    }
+    link?.parts.push(text);
+  };
 
   const stack: { node: DomNode; ctx: Context }[] = [];
   const pushChildren = (children: DomNode[], ctx: Context) => {
-    for (let i = children.length - 1; i >= 0; i -= 1) stack.push({ node: children[i], ctx });
+    if (children.length) stack.push({ node: children[0], ctx });
   };
   pushChildren(($.root().children("html").children("body")[0]?.children ?? []) as DomNode[], { box: root, link: null, table: null, ...flags });
 
   while (stack.length > 0) {
-    const { node, ctx } = stack.pop()!;
+    // Keep only the pending sibling per level, even on very wide pages.
+    const frame = stack[stack.length - 1];
+    const { node, ctx } = frame;
+    if (node.next) frame.node = node.next;
+    else stack.pop();
     if (node.type === "text") {
-      const text = node.data;
-      if (!text) continue;
-      segments.push({ text, box: ctx.box });
-      if (/\S/.test(text)) ctx.box.own = true;
-      for (const box of holders(ctx.box)) box.parts.push(box === ctx.box ? text : ` ${text}`);
-      ctx.link?.parts.push(text);
+      addText(node.data, ctx.box, ctx.link);
       continue;
     }
     if (!("attribs" in node) || !("name" in node)) continue;
     const tag = node.name;
     const attr = node.attribs;
 
+    // Plain text blocks inherit every flag. Keep their own box, its order,
+    // ancestor text and link text without copying an unchanged child context.
+    if (attr === EMPTY_ATTRS && (tag === "p" || tag === "li" || tag === "div" || tag === "section") &&
+        node.children.length === 1 && node.children[0].type === "text") {
+      const box = newBox(tag, ctx.box, ctx);
+      out.boxes.push(box);
+      addText(node.children[0].data, box, ctx.link);
+      continue;
+    }
     for (const name of tag === "a" ? [] : ["src", "poster", "data"]) {
       if (attr[name]?.startsWith("http://") && out.insecure.length < 20) out.insecure.push(attr[name]);
     }
@@ -280,21 +307,32 @@ function walkBody($: cheerio.CheerioAPI): Walk {
     }
     if (tag === "br") {
       segments.push({ text: " ", box: ctx.box });
-      ctx.box.parts.push(" ");
+      append(ctx.box, " ");
       continue;
     }
 
-    const next: Context = { ...ctx };
     // React streams a finished section inside <div hidden id="S:0"> and moves it
     // into place later: that is the page's content, not hidden text.
     const streamed = tag === "div" && attr.id?.startsWith("S:");
-    if (
+    const hidden = ctx.hidden ||
       (attr.hidden !== undefined && !streamed) ||
       attr["aria-hidden"] === "true" ||
       (tag === "dialog" && attr.open === undefined) ||
-      /(?:display\s?:\s?none|visibility\s?:\s?hidden)/i.test(attr.style ?? "")
-    )
-      next.hidden = true;
+      (attr.style !== undefined && /(?:display\s?:\s?none|visibility\s?:\s?hidden)/i.test(attr.style));
+    if (tag === "img") {
+      const style = attr.style ?? "";
+      const sized = (attr.width !== undefined && attr.height !== undefined) || (!!style && (/aspect-ratio/i.test(style) || (/width\s?:/i.test(style) && /height\s?:/i.test(style))));
+      // An inline data: image is part of the HTML: there is nothing to load later.
+      if (!hidden && !/^data:/i.test(attr.src ?? "")) out.images.push({ alt: attr.alt ?? null, sized, lazy: attr.loading?.toLowerCase() === "lazy", src: attr.src ?? "" });
+      if (attr.alt) {
+        ctx.link?.parts.push(` ${attr.alt} `);
+        if (HEADING.test(ctx.box.tag)) append(ctx.box, ` ${attr.alt} `);
+      }
+      // A leaf image contributes metadata and alt text, but no block text.
+      // Keep the ordinary ancestry walk for citations and non-leaf nodes.
+      if (!attr.cite && !node.children.length) continue;
+    }
+    const next: Context = { ...ctx, hidden };
     if (tag === "main" || attr.role === "main") next.main = attr["aria-busy"] !== "true";
     if (tag === "article") next.article = true;
     if (tag === "nav" || tag === "footer" || tag === "aside" || (tag === "header" && !ctx.main && !ctx.article && !titled.has(node))) next.chrome = true;
@@ -311,16 +349,7 @@ function walkBody($: cheerio.CheerioAPI): Walk {
     if (tag === "a" && !(attr.href === undefined && attr.name !== undefined)) {
       next.link = { href: attr.href ?? null, external: false, rel: (attr.rel ?? "").toLowerCase(), parts: [attr["aria-label"] ?? attr.title ?? ""], text: "", hidden: next.hidden, content: !next.chrome, box: next.box };
       out.links.push(next.link);
-      for (const box of holders(next.box)) box.links.push(next.link);
-    } else if (tag === "img") {
-      const style = attr.style ?? "";
-      const sized = (attr.width !== undefined && attr.height !== undefined) || /aspect-ratio/i.test(style) || (/width\s?:/i.test(style) && /height\s?:/i.test(style));
-      // An inline data: image is part of the HTML: there is nothing to load later.
-      if (!next.hidden && !/^data:/i.test(attr.src ?? "")) out.images.push({ alt: attr.alt ?? null, sized, lazy: attr.loading?.toLowerCase() === "lazy", src: attr.src ?? "" });
-      if (attr.alt) {
-        ctx.link?.parts.push(` ${attr.alt} `);
-        if (HEADING.test(ctx.box.tag)) ctx.box.parts.push(` ${attr.alt} `);
-      }
+      for (const box of holders(next.box)) (box.links ??= []).push(next.link);
     } else if (tag === "table") {
       next.table = { headers: false };
       if (!next.hidden) out.tables.push(next.table);
@@ -332,7 +361,8 @@ function walkBody($: cheerio.CheerioAPI): Walk {
     else if (tag === "time" && !next.hidden) out.times.push({ value: attr.datetime ?? "", box: next.box });
     if (tag === "cite" || attr.cite) for (const box of holders(next.box)) box.cited = true;
 
-    pushChildren(node.children as DomNode[], next);
+    if (node.children.length === 1 && node.children[0].type === "text") addText(node.children[0].data, next.box, next.link);
+    else pushChildren(node.children as DomNode[], next);
   }
 
   // With a main element, content is what sits inside it. Without one, content
@@ -340,7 +370,8 @@ function walkBody($: cheerio.CheerioAPI): Walk {
   const hasMain = out.boxes.some((box) => box.inMain && box.own && !box.hidden && box.content);
   for (const box of out.boxes) {
     box.content = box.content && !box.hidden && (!hasMain || box.inMain);
-    box.text = squash(box.parts.join(""));
+    box.text = squash(box.parts ? box.parts.join("") : box.text);
+    box.parts = null;
     box.words = countWords(box.text);
   }
   for (const link of out.links) {
@@ -359,8 +390,9 @@ function walkBody($: cheerio.CheerioAPI): Walk {
     return squash(pieces.join(""));
   };
   out.text = join((box) => box.content);
-  out.allText = join(() => true);
-  out.hiddenWords = countWords(join((box) => box.hidden));
+  // Preserve the exact segment boundaries. Most articles have no excluded text.
+  out.allText = segments.every(({ box }) => box.content) ? out.text : join(() => true);
+  if (segments.some(({ box }) => box.hidden)) out.hiddenWords = countWords(join((box) => box.hidden));
   return out;
 }
 
@@ -946,11 +978,12 @@ function countTags(html: string): number {
   return tags;
 }
 
+const EMPTY_ATTRS = Object.freeze(Object.create(null)) as Record<string, string>;
 /** cheerio fills in its own tree adapter on the first parse. */
 const TREE = cheerio.load("", {})._options.treeAdapter!;
 
 /**
- * Parse with three changes to the tree adapter. Elements are counted, because
+ * Parse with bounded allocations and changes to the tree adapter. Elements are counted, because
  * unclosed formatting tags can multiply a small page into millions of them. The
  * depth is followed, because the parser walks the open elements at each tag. And
  * a node is looked for from the end of its parent, where the parser works.
@@ -966,7 +999,12 @@ function parsePage(html: string): cheerio.CheerioAPI {
     node.next = reference;
     node.parent = parent;
     reference.prev = node;
-    parent.children.splice(Math.max(0, parent.children.lastIndexOf(reference)), 0, node);
+    // Foster parenting usually inserts immediately before the trailing table.
+    const children = parent.children;
+    if (children[children.length - 1] === reference) {
+      children[children.length - 1] = node;
+      children.push(reference);
+    } else children.splice(Math.max(0, children.lastIndexOf(reference)), 0, node);
   };
   return cheerio.load(html, {
     treeAdapter: {
@@ -974,7 +1012,13 @@ function parsePage(html: string): cheerio.CheerioAPI {
       createElement: (...args) => {
         elements += 1;
         if (elements > MAX_ELEMENTS) throw new ApiError(400, "audit_markup_too_large", `The page builds more than ${MAX_ELEMENTS.toLocaleString("en-US")} elements. Close the open formatting tags or send a smaller page, then audit it again.`);
-        return TREE.createElement(...args);
+        const node = TREE.createElement(...args);
+        // parse5 can adopt later attributes on html and body. Other bare nodes
+        // can share read-only maps for this read-only audit.
+        if (!args[2].length && args[0] !== "html" && args[0] !== "body") {
+          node.attribs = node["x-attribsNamespace"] = node["x-attribsPrefix"] = EMPTY_ATTRS;
+        }
+        return node;
       },
       onItemPush: () => {
         depth += 1;
@@ -1005,8 +1049,33 @@ function parsePage(html: string): cheerio.CheerioAPI {
 
 function extractFacts(html: string, input: AuditSeoInput, fetched: { url: URL; ttfbMs: number; bytes: number } | null): Facts {
   const $ = parsePage(html);
-  // Each selector run on the document visits every element, so gather once and filter that.
-  const gathered = $("meta,link,script");
+  // Collect metadata and the first five h1 ancestor chains in one document-order
+  // walk. Use parser links, not a second stack proportional to sibling count.
+  const tags: ReturnType<typeof TREE.createElement>[] = [];
+  const titled = new Set<unknown>();
+  let headingsSeen = 0;
+  let emptyRoot = false;
+  const doc = $.root()[0];
+  let cursor: DomNode | null = doc.children[0] ?? null;
+  while (cursor) {
+    if ("attribs" in cursor) {
+      const tag = cursor.name;
+      if (tag === "meta" || tag === "link" || tag === "script") tags.push(cursor);
+      if (!emptyRoot && (tag === "app-root" || cursor.attribs["data-reactroot"] !== undefined ||
+          ["root", "app", "__next", "__nuxt"].includes(cursor.attribs.id))) {
+        emptyRoot = cursor.children.every((child) => child.type !== "tag" && !(child.type === "text" && child.data.trim()));
+      }
+      if (tag === "h1" && headingsSeen++ < 5) {
+        for (let above = cursor.parent; above; above = above.parent) titled.add(above);
+      }
+    }
+    if ("children" in cursor && cursor.children.length) cursor = cursor.children[0];
+    else {
+      while (cursor && !cursor.next) cursor = cursor.parent;
+      cursor = cursor?.next ?? null;
+    }
+  }
+  const gathered = $(tags);
   const pick: PickTags = (selector) => gathered.filter(selector);
   const root = $.root().children("html");
   const titles = root.children("head").children("title");
@@ -1030,7 +1099,7 @@ function extractFacts(html: string, input: AuditSeoInput, fetched: { url: URL; t
   const og: Record<string, string> = {};
   for (const name of ["og:title", "og:type", "og:image", "og:url"]) og[name] = pick(`meta[property="${name}" i]`).first().attr("content")?.trim() ?? "";
 
-  const walk = walkBody($);
+  const walk = walkBody($, titled);
   const schema = readSchema($, pick);
   const lang = (root.attr("lang") ?? "").trim();
   const english = lang === "" || /^en(?:[-_]|$)/i.test(lang);
@@ -1040,12 +1109,10 @@ function extractFacts(html: string, input: AuditSeoInput, fetched: { url: URL; t
   const paragraphs = content.filter((box) => box.own && box.words > 0 && !HEADING.test(box.tag) && ["p", "div", "section", "article", "main"].includes(box.tag));
   const isMeta = (box: Box) => box.byline || box.words < 8 || isByline(box.text) || (box.words < 20 && DATE_LABEL.test(box.text) && WRITTEN_DATE.test(box.text));
 
-  // Position in the document, so "the paragraph after this heading" is a lookup.
-  const order = new Map(walk.boxes.map((box, index) => [box, index]));
   const title = squash(titles.first().text());
   const firstH1 = mainHeading(headings, walk.links, page, title, [input.brand ?? "", meta("og:site_name")]);
   let lead: Box | null = null;
-  for (let i = firstH1 ? order.get(firstH1.box)! + 1 : 0; i < walk.boxes.length; i += 1) {
+  for (let i = firstH1 ? firstH1.box.index + 1 : 0; i < walk.boxes.length; i += 1) {
     const box = walk.boxes[i];
     // When the h1 sits in the content, so does its answer: a menu or a cookie notice in between is not it.
     if (box.hidden || (!box.content && firstH1?.box.content !== false)) continue;
@@ -1068,7 +1135,7 @@ function extractFacts(html: string, input: AuditSeoInput, fetched: { url: URL; t
     .filter((box) => (/^h[2-6]$/.test(box.tag) || box.tag === "summary") && (/[?\uff1f]$/.test(box.text) || (english && QUESTION_START.test(box.text) && box.words >= 4)))
     .slice(0, 200)
     .map((box) => {
-      for (let i = order.get(box)! + 1; i < walk.boxes.length; i += 1) {
+      for (let i = box.index + 1; i < walk.boxes.length; i += 1) {
         const after = walk.boxes[i];
         if (HEADING.test(after.tag) || after.tag === "summary") break;
         if (after.own && after.words > 0 && !inside(after, box)) return { text: box.text, answer: after };
@@ -1094,7 +1161,7 @@ function extractFacts(html: string, input: AuditSeoInput, fetched: { url: URL; t
 
   const bylineBox = walk.boxes.find((box) => !box.hidden && box.text && box.words <= 60 && (box.byline || (english && box.own && box.words <= 25 && isByline(box.text))));
   const authorLink = walk.links.find((link) => !link.hidden && link.href && link.text && (/\bauthor\b/.test(link.rel) || /\/(?:authors?|people|team|contributors?|staff)\//i.test(link.href)));
-  const byline = bylineBox || authorLink ? { text: bylineBox?.text ?? authorLink!.text, linked: Boolean(authorLink) || Boolean(bylineBox?.links.some((link) => link.href)) } : null;
+  const byline = bylineBox || authorLink ? { text: bylineBox?.text ?? authorLink!.text, linked: Boolean(authorLink) || Boolean(bylineBox?.links?.some((link) => link.href)) } : null;
 
   const dateBoxes = walk.boxes.filter((box) => !box.hidden && box.words > 0 && box.words < 60 && DATE_LABEL.test(box.text) && WRITTEN_DATE.test(box.text));
   const visibleDates = walk.times.map((time) => time.value.slice(0, 10)).filter((value) => /^\d{4}-\d{2}-\d{2}$/.test(value));
@@ -1133,7 +1200,7 @@ function extractFacts(html: string, input: AuditSeoInput, fetched: { url: URL; t
     external,
     schema,
     scripts: pick("script[src],script[type=module]").length,
-    emptyRoot: $("#root,#app,#__next,#__nuxt,app-root,[data-reactroot]").toArray().some((el) => el.children.every((child) => child.type !== "tag" && !(child.type === "text" && child.data.trim()))),
+    emptyRoot,
     bytes: fetched?.bytes ?? Buffer.byteLength(html, "utf8"),
     ttfbMs: fetched?.ttfbMs ?? null,
     byline,
@@ -1198,7 +1265,7 @@ const pagePath = (f: Facts) => (f.page ? `${f.page.pathname}${f.page.search}` : 
 const asksNoindex = (f: Facts) => f.robotsMeta.some((word) => word === "noindex" || word === "none");
 const blockedBots = (f: Facts, wanted: (entry: (typeof AI_CRAWLERS)[number]) => boolean) =>
   AI_CRAWLERS.filter((entry) => wanted(entry) && crawlerAccess(f.robotsFile!.parsed!, entry.bot, pagePath(f)) === "blocked").map((entry) => entry.bot);
-const claimHasSource = (box: Box) => [box, box.parent].some((at) => at?.links.some((link) => link.external));
+const claimHasSource = (box: Box) => [box, box.parent].some((at) => at?.links?.some((link) => link.external));
 /**
  * A business states its own prices, and no source can be linked for them. These
  * forms are taken out before a paragraph is read as a claim. "Prices rose 40%"
@@ -1803,7 +1870,7 @@ const GEO_RULES: Rule[] = [
     test: (f) => {
       const all = quotes(f);
       if (all.length === 0) return SKIP;
-      const bare = all.filter((box) => !box.cited && box.links.length === 0 && !ATTRIBUTION.test(box.text) && !(box.parent?.tag === "figure" && box.parent.words > box.words));
+      const bare = all.filter((box) => !box.cited && !box.links?.length && !ATTRIBUTION.test(box.text) && !(box.parent?.tag === "figure" && box.parent.words > box.words));
       return bare.length > 0 ? `${bare.length} of ${plural(all.length, "quotation")}, first ${quote(bare[0].text, 120)}.` : null;
     },
     grep: { pattern: "<cite[^>]*>" },
