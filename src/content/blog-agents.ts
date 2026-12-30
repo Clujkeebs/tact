@@ -347,6 +347,7 @@ if (/db[\\\\/]migrations[\\\\/]/.test(file)) {
         ["/mcp/lean", "6 tools", "26,103"]),
       p("We connected the TypeScript SDK 1.32.2 to both local endpoints over Streamable HTTP with one synthetic account. Both negotiated MCP 2025-11-25. Each returned one page. We counted Buffer.byteLength(JSON.stringify(result), 'utf8') on the SDK result, including the tools array and its wrapper. This excludes the JSON-RPC envelope, HTTP headers and compression."),
       p("This separate test used no model. It measures what the client received. Tokenization, caching and how often definitions enter a prompt depend on the host and model. The task costs below compare connecting a server with leaving it off. They cannot tell you how much lean would save."),
+      p("On 30 December 2026 we repeated the local SDK test with the cross-device design review fields. The full list measured 156,031 bytes and the lean list measured 26,279 bytes. The difference stayed at 129,752 bytes. The walkthrough below uses the original pinned build."),
       h2("Try the same operation through six tools"),
       p("Use https://www.tactmcp.com/mcp/lean in a compatible remote MCP client. The older /mcp?tools=lean address still works. You see start, finish, setup, remember, save_skill and use. The same permissions and usage limits apply. The shorter menu is no security boundary."),
       p("We asked for one font pair for a developer tool. On the full list, pick_fonts is already visible. On lean, we called use three times with the following arguments, in order."),

@@ -49,9 +49,27 @@ test("goal setup offers key-free client steps, keeps the goal and returns throug
     headers:{Authorization:"Bearer "+key.plain,Accept:"application/json, text/event-stream"},
     data:{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"start",arguments:{request:task}}},
   });
-  expect((await start.json()).result.isError).toBeFalsy();
+  const started = (await start.json()).result;
+  expect(started.isError).toBeFalsy();
+  const {run} = JSON.parse(started.content[0].text);
+  const finish = await page.request.post("/mcp", {
+    headers: { Authorization: "Bearer " + key.plain, Accept: "application/json, text/event-stream" },
+    data: { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "finish", arguments: {
+      run, outcome: "done", summary: "Choose by attendance. Break ties with the earlier date.",
+      evidence: { proof: "Checked agenda: 5 minutes for options + 7 for availability + 3 for decision = 15 minutes." },
+    } } },
+  });
+  expect(JSON.parse((await finish.json()).result.content[0].text)).toMatchObject({ recorded: true, verified: true });
   await panel.getByRole("button",{name:"Check for start"}).click();
   await expect(panel).toContainText("Most recent start on this account");
+  await panel.getByRole("link", { name: "Review the run" }).click();
+  const receipt = page.locator("#connect");
+  await expect(receipt).toContainText("Finish recorded with agent-reported evidence");
+  const plans = receipt.getByRole("link", { name: "Compare plans" });
+  await expect(plans).toHaveAttribute("href", "/pricing");
+  await plans.click();
+  await expect(page).toHaveURL(baseURL + "/pricing");
+  await expect(page.locator("main").getByText("Pro", {exact: true}).first()).toBeVisible();
   // A previous start stays account-scoped when a different app is selected.
   await page.goto("/go?client=chatgpt");
   await expect(panel).toContainText("Most recent start on this account");

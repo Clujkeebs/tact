@@ -1874,7 +1874,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const started_at = now.toISOString();
   // The ledger keeps every ask until it is done with proof, waiting on the user, or dropped in the user's words.
   // "Continue" and a resumed mission ask for nothing new: the job they carry on comes with them, uncounted.
-  const tracksAsks = !options.iteration && !options.snapshot && !delivery && !tuning && !rewrite && !contract.modes.includes("answer") && (!command || command.action === "start" || command.action === "resume");
+  // Design feedback must not suppress other jobs in the same request.
+  const mixedReview = delivery?.design_review && (contract.jobs?.length ?? 0) > 1;
+  const tracksAsks = !options.iteration && !options.snapshot && (!delivery || mixedReview) && !tuning && !rewrite && !contract.modes.includes("answer") && (!command || command.action === "start" || command.action === "resume");
   // Asks said after the twelfth are not mission steps, and are never dropped: the ledger holds each until it is accounted for.
   const laterAsks = jobList ? contract.dictated?.later ?? [] : [];
   const listed = jobList ? [...jobList, ...laterAsks] : contract.jobs && contract.jobs.length >= 2 ? contract.jobs : undefined;
@@ -1936,7 +1938,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   // The Tact tools the user's own words call for, beyond what this reply already acts on. A quick
   // answer, a profile and a check-in stay as small as they are.
   const fits =
-    answering || reviewCampaign || textOnly || profile || checkIn
+    answering || reviewCampaign || textOnly || profile || checkIn || delivery?.design_review
       ? { tools: [], offer: [] }
       : fitsFor(input.request, [...(mission ? ["mission"] : []), ...(isPageWork(kind) || kind === "bugfix" ? ["page", "grade"] : [])]);
 
@@ -2225,6 +2227,13 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
       "Use synthetic data only. Report backend_result and distinct service_result observations for visitor submission, fresh-session persistence, owner read and outsider denial. Check each advertised capability against approved project sources and reject invented claims. Get separate UI and content verdicts from another reviewer on this run_id. Use role aliases only.",
     );
     result.next = "Use finish.evidence.acceptance with revision = run_id and observed results. Separate visual, functional, backend, integration and environment checks. Report gaps as partial. Ask only for one indispensable owner action.";
+    if (delivery.design_review) {
+      result.use.tact = ["list_templates", "audit_page"];
+      result.use.more_skills = [];
+      result.brief = "The user rejected the design. Use list_templates to select and inspect a relevant screen. Adapt the pattern to the user's brand. Use audit_page only for static checks. " + result.brief;
+      result.done_when.push("Report the screen ID as a reference in acceptance.sources with a comparison result. Record distinct renders.phone, renders.tablet and renders.desktop observations and a functional_result from the real visitor path. A static grade cannot resolve a design complaint.");
+      result.done_when.push("In acceptance.implementation report a passed result explaining the native approach (kind native) or compare a relevant open-source repo (kind repository, repo owner/name, revision, license, result). Check reuse rights before adapting anything. React Bits has a Commons Clause. Never redistribute its components standalone.");
+    }
     result.ask_first = result.ask_first.slice(0, 1);
   }
   const relevant = rankMemories(inScope, request, 16);

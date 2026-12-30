@@ -1845,3 +1845,40 @@ it("retrieves the chosen checkout and checks its receipt across clients even aft
     await Promise.all([lean.close(), other.close(), stranger.close()]);
   }
 });
+
+it.each([true, false])("keeps a rejected storefront open despite an A static grade (lean %s)", async lean => {
+  const session = await connect(await freshStore(), { lean });
+  const passed = (observed: string) => ({ passed: true, observed });
+  try {
+    const request = "This storefront looks terrible despite a 96/100 audit. Fix the design.";
+    const start = (await session.call("start", { request })).body;
+    expect(start.delivery).toMatchObject({ artifact: "storefront", design_review: true });
+    expect(start.use.tact).toEqual(["list_templates", "audit_page"]);
+    expect(start.brief).toContain("static checks");
+    const { artifact, audience, environment, entry, asset, surface } = start.delivery;
+    const submit = async (s: Reply, extra = {}) => (await session.call("finish", {
+      run: s.run, outcome: "done", summary: "Checked the preview",
+      evidence: { grade: "A", acceptance: {
+        revision: s.run_id, artifact, audience, environment, entry, asset, surface,
+        visual_result: passed("Static grade A at 96/100"), entry_result: passed("Opened storefront preview"),
+        functional_result: passed("Selected a size and checked the cart quantity"),
+        environment_result: passed("Loaded the preview build"), backend_result: passed("Cart persisted after reload"),
+        integration_result: passed("Test checkout returned the correct subtotal"), ...extra,
+      } },
+    })).body;
+    const blocked = await submit(start);
+    expect(blocked).toMatchObject({ outcome: "partial", verified: false });
+    expect(blocked.readiness.gaps).toEqual(expect.arrayContaining(["phone render", "tablet render", "desktop render", "inspected screen reference", "implementation check"]));
+    const query = { q: "desktop checkout" };
+    const study = (await (lean ? session.call("use", { tool: "list_templates", input: query }) : session.call("list_templates", query))).body.library.items[0];
+    const retry = (await session.call("start", { request })).body;
+    const done = await submit(retry, {
+      sources: [{ name: study.id, role: "reference", result: passed("Compared order summary hierarchy and kept the shop palette") }],
+      implementation: lean
+        ? { kind: "native", result: passed("Used CSS grid without external components") }
+        : { kind: "repository", repo: "twbs/bootstrap", revision: "v5.3.3", license: "MIT", result: passed("Compared checkout grid breakpoint behavior without importing assets") },
+      renders: { tablet: passed("Order summary stacks beneath cart at 820px"), phone: passed("Cart action visible below the size selector at 390px"), desktop: passed("Summary and total visible beside items at 1440px") },
+    });
+    expect(done).toMatchObject({ outcome: "done", verified: true, readiness: { publish_authorized: false } });
+  } finally { await session.close(); }
+});

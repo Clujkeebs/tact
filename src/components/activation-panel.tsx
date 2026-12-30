@@ -6,9 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ACTIVATION_TOOL,
-  FIRST_EXAMPLE,
-  FIRST_PROMPT,
-  FIRST_TASK_PLACEHOLDER,
+  FIRST_MCP_PROMPT,
   buildActivationSnippets,
   parseActivationSnapshot,
   type ActivationCallSummary,
@@ -20,10 +18,7 @@ import { InstallTabs } from "./install-tabs";
 import { KeyPanel, type CreatedKey, type KeyInfo } from "./key-panel";
 
 // A standing preference is optional after activation. The first result needs no follow-up.
-export const READY_FIRST_PROMPT = FIRST_PROMPT.replace(
-  FIRST_TASK_PLACEHOLDER,
-  FIRST_EXAMPLE + " Draft only. Do not schedule anything. Include the time check in finish",
-);
+export const READY_FIRST_PROMPT = FIRST_MCP_PROMPT;
 
 const POLL_MS = 4000;
 const RETRY_MS = 10_000;

@@ -210,7 +210,7 @@ function fromAudit(data: Json, attempt: number | null, max: number, goal?: strin
   const score = overall === null ? `grade ${grade}` : `grade ${grade} (${overall}/100)`;
 
   if (PASSING_GRADES.has(grade) && blocking.length === 0) {
-    const summary = `The page passes: ${score} with no critical or high findings.`;
+    const summary = `Static HTML checks pass at ${score} with no critical or high findings.`;
     const polish = focus.slice(0, 2);
     return {
       ...base,
@@ -218,12 +218,12 @@ function fromAudit(data: Json, attempt: number | null, max: number, goal?: strin
       status: "done",
       summary,
       acceptance_checks: [],
-      stop_rule: "Done. Optional polish only; do not start another audit loop for it.",
+      stop_rule: "Static audit complete. Rendered design and the visitor path still need review.",
       prompt: render({
-        heading: "Ship it",
+        heading: "Static checks passed",
         summary: `${summary}${polish.length > 0 ? " Two optional polish items are listed; apply them only if they are quick." : ""}`,
         focus: polish,
-        steps: ["Tell the user the page is ready and summarise the scores."],
+        steps: ["Report the static score only. It cannot judge appearance or approve release. Address design objections against a selected reference, review the render on mobile and desktop, including tablet layouts, and test the visitor path."],
         checks: [],
         stop: "Do not run another audit loop for optional polish.",
         goal,
@@ -312,10 +312,10 @@ function fromVerify(data: Json, attempt: number | null, max: number, goal?: stri
       acceptance_checks: [],
       stop_rule: "Done.",
       prompt: render({
-        heading: "Verified — report and stop",
+        heading: "Static comparison complete",
         summary,
         focus: [],
-        steps: ["Tell the user what changed and the before/after scores from this result."],
+        steps: ["Report the before/after static scores. They do not resolve design objections or verify the rendered workflow."],
         checks: [],
         stop: "Do not start another audit loop.",
         goal,
