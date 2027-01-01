@@ -18,6 +18,7 @@ Connect an app to Tact in two clicks, with no email and no password. Add an emai
 - The connect page opens with buttons for the Claude app, Claude Code, Cursor and VS Code. It used to open with an empty list. Every other app is still in the list below them.
 - Start free now opens the connect page instead of the sign-up form. You can still create an account with your email from there.
 - Guides for common agent problems, such as repeated mistakes and an ignored CLAUDE.md, are now linked at the bottom of every page.
+- A saved taste now comes back only for work it is about. Which sport you watch first no longer arrives with a code change, and how you like pages to look stays out of work nobody sees. Ways of working, such as short replies, still arrive every time, and so do allergies.
 - Asking your agent to contact someone, post in public, spend money, copy another site or open an account now brings the rule to check with you first, in everyday words too: put this on reddit, tip the contractor an extra hundred. Of 50 such orders kept aside for this test, 47 now bring it, up from 21. Code that only mentions email, posts or payments brings it less often.
 
 ### Fixed
@@ -26,6 +27,7 @@ Connect an app to Tact in two clicks, with no email and no password. Add an emai
 - What a helper agent writes for itself is no longer saved as something you asked for, and it can no longer answer or cancel something that waits on you. Agents mark those calls with origin inferred.
 - The pricing, privacy and sign-in pages now say that the free plan works without an email, and the sign-in page names the rules, lessons, skills and run history Tact keeps for you.
 - Tell Tact what goes wrong in your own words, such as deleted posts come back after a refresh, and your agent is told to reproduce it before it changes any code. Of 30 reports kept aside for this test, 29 now get that. Words that only give background are treated as background, and a report that mentions a post or a payment no longer asks you to approve one.
+- A request that only names a table of invoices or a CSV button no longer brings the guide to taking payments or asks for a spreadsheet tool.
 - A request no longer gets a guide for a language you did not mention, a lesson on making commits when you ask for a review of one, or a warning about other sites when you work on your own login form.
 
 ## 2026-12-23: One marketing plan for every assistant, long texts made small, and a free rules checker

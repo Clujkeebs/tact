@@ -164,3 +164,41 @@ describe("skills are matched on the user's words, never on Tact's", () => {
     expect(offered.filter((skill) => /contract|employment/i.test(`${skill.id} ${skill.title}`))).toEqual([]);
   });
 });
+
+describe("saved tastes come back only for work they are about", () => {
+  const SPORTS = "Prefers baseball first, football second and basketball third; skip hockey";
+  const LOOKS = "Rejects generic AI-looking design and oversized marketing type";
+  const SHORT = "Keep replies short and direct";
+  const ALLERGY = "Allergic to peanuts, so no recipes with nuts";
+  const preferences = async (request: string) => {
+    const store = new LocalStore(await mkdtemp(join(tmpdir(), "tact-taste-")));
+    for (const text of [SPORTS, LOOKS, SHORT, ALLERGY]) await remember(store, "u", "builder", { kind: "preference", scope: "global", text }, { now: NOW });
+    const run = await startRun(store, "u", "builder", { request, project: "shop-admin" }, { appUrl: "https://www.tactmcp.com", now: NOW });
+    if (run.status !== "ready") throw new Error("expected a ready run");
+    return run;
+  };
+
+  it.each(["Add a CSV export button to the invoices table in the React admin app", "Fix the flaky login test", "Write a landing page for my accounting product"])("leaves sports out of: %s", async (request) => {
+    const kept = (await preferences(request)).know.preferences ?? [];
+    expect(kept).not.toContain(SPORTS);
+    expect(kept).toEqual(expect.arrayContaining([SHORT, ALLERGY]));
+  });
+
+  it.each(["What should I watch tonight?", "Build a page that shows live baseball scores", "Who plays this weekend?", "Plan my Sunday"])("keeps sports for: %s", async (request) => {
+    expect((await preferences(request)).know.preferences).toContain(SPORTS);
+  });
+
+  it("keeps taste in looks for screens and leaves it out of work nobody sees", async () => {
+    expect((await preferences("Redesign the pricing page")).know.preferences).toContain(LOOKS);
+    expect((await preferences("Add a button to the settings screen")).know.preferences).toContain(LOOKS);
+    expect((await preferences("Fix the slow SQL query in the orders API")).know.preferences).not.toContain(LOOKS);
+  });
+
+  it("does not read a table of invoices as taking payments", async () => {
+    const run = await preferences("Add a CSV export button to the invoices table in the React admin app");
+    expect([...run.use.skills, ...run.use.more_skills].map((skill) => skill.id)).not.toContain("launch.payments");
+    expect(run.use.missing.map((gap) => gap.capability)).not.toEqual(expect.arrayContaining(["spreadsheets"]));
+    const charge = await preferences("Add a payments page so customers can pay their invoices with Stripe");
+    expect([...charge.use.skills, ...charge.use.more_skills].map((skill) => skill.id)).toContain("launch.payments");
+  });
+});

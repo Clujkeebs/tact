@@ -51,6 +51,7 @@ import { onlyStates, tellsNotOrders } from "./bug-report";
 import { DRIVE, FRESH, gatherFor, goalSkillsFor, guardsFor, type Gather } from "./drive";
 import { siteContext } from "./site-brief";
 import { LOOP_ROUTINE, answerPrompt, intake, namedProject, namesSubject, normalizeContinuation, isLastingPreference, saysCarryOn, shortReplyOf, opportunitiesFor, type Contract, type Opportunity, withRuledOut } from "./intake";
+import { preferenceFits } from "./preference-fit";
 import { GATE_MIN_GRADE, MISSION_JOBS_MAX, CODE_KINDS, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, metricLine, missionPlan, missionView, needsReview, reviewOption, nextStep, startMission, type MissionKind } from "./mission";
 import { inviteAfterFinish, stoppedInvites } from "../growth/finish";
 import { markJourney } from "./journey";
@@ -738,7 +739,7 @@ function lessonFits(query: string, project: string, kind: string): (text: string
  * known traps, then the project's design system, then whatever matches the
  * request, then the newest of the rest.
  */
-function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = [], project = "global", kind = "general"): Know {
+function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = [], project = "global", kind = "general", request = query): Know {
   const groups = Object.fromEntries(KNOW_GROUPS.map((group) => [group, [] as string[]])) as Record<KnowGroup, string[]>;
   const taken = new Set<string>();
   let room = Math.max(KNOW_FLOOR, KNOW_MAX - inScope.filter(isStandingOrder).length);
@@ -783,7 +784,7 @@ function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = [], p
   const rest = inScope
     // Intake already chose the relevant metric and skill level for the contract.
     // Backfilling others here would give the agent conflicting instructions.
-    .filter((memory) => memory.kind !== "preference" || isLastingPreference(memory.text))
+    .filter((memory) => memory.kind !== "preference" || (isLastingPreference(memory.text) && preferenceFits(memory.text, request, kind)))
     .filter((memory) => memory.kind !== "fact" || !/^(key number|skill level):/i.test(memory.text))
     // A lesson fixed for good in the code is history, not a warning: recall still finds it.
     .filter((memory) => !taken.has(memory.id) && !isStandingOrder(memory) && memory.kind !== "design" && !(memory.kind === "lesson" && memory.resolved_at))
@@ -1761,7 +1762,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const inScope = memoriesInScope(memories, scope).filter((memory) => !readHeardFact(memory.text));
   // Matched on what the request is about. "Fix" and "bug" are in every lesson, so they pick none out.
   const lessonIds: string[] = [];
-  const know = buildKnow(inScope, `${subjectOf(topic, kind)} ${input.context ?? ""}`.trim(), lessonIds, scope, kind);
+  const know = buildKnow(inScope, `${subjectOf(topic, kind)} ${input.context ?? ""}`.trim(), lessonIds, scope, kind, `${topic} ${input.context ?? ""}`.trim());
   // What other accounts' agents learned on the same kind of problem, once at least two of them hit it.
   const fromOthers = site ? [] : await sharedLessonsFor(store, userId, `${topic} ${input.context ?? ""}`, kind, 6);
   // The ones that keep failing the accounts they are shown to are left out.

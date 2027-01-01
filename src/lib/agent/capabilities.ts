@@ -283,6 +283,13 @@ function mention(match: RegExpExecArray): string {
   return match[0].toLowerCase().replace(/\s+/g, " ").trim().slice(0, 40);
 }
 
+/** What a product stores or writes out itself, by the capability it would otherwise call for. */
+const IN_CODE = /\b(?:buttons?|tables?|columns?|endpoints?|components?|pages?|screens?|forms?|parsers?|models?|schema|classes|functions?|tests?|api|react|admin)\b/i;
+const OWN_DATA: Record<string, RegExp> = { payments: /\binvoices?\b/gi, spreadsheets: /\bcsvs?\b/gi };
+function onlyNamesData(capability: Capability, goal: string): boolean {
+  return IN_CODE.test(goal) && Object.hasOwn(OWN_DATA, capability.id) && !capability.needs.test(goal.replace(OWN_DATA[capability.id], " "));
+}
+
 /**
  * The capabilities a request needs: every one whose `needs` pattern matches,
  * plus the ones its kind of work uses. An optional need is routed to an
@@ -297,6 +304,8 @@ export function capabilitiesForGoal(goal: string, kind: string): Need[] {
 
   for (const capability of CAPABILITIES) {
     const match = capability.needs.exec(goal);
+    // "An export button on the invoices table" is code about invoices: nothing is charged and no spreadsheet is opened.
+    if (match && CODE_KINDS.has(kind) && onlyNamesData(capability, goal)) continue;
     if (match) add(capability.id, `the request mentions ${mention(match)}`);
   }
 
