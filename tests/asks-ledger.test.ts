@@ -328,3 +328,17 @@ describe("start and finish keep the ledger", () => {
     expect(await readAsks(store, "u")).toEqual([]);
   });
 });
+
+describe("reopening what another agent closed", () => {
+  it("says when it was closed and the reason given", async () => {
+    const shared = await fresh();
+    const at = new Date("2027-01-01T05:30:00.000Z");
+    const { mine } = await recordAsks(shared, "u", { project: "shop", run: "aaaa1111", asks: ["Ship it and measure it again"] }, at);
+    await asksTool(shared, "u", { project: "shop", updates: [{ id: mine[0].id, state: "done", proof: "npm test: 40 passed" }] }, at);
+    const back = await asksTool(shared, "u", { project: "shop", updates: [{ id: mine[0].id, state: "open" }] }, at);
+    expect(back.settled?.[0]).toMatchObject({ state: "open", was: "done on 2027-01-01 05:30 UTC: npm test: 40 passed" });
+    // It was open already, so there is nothing to say about a close.
+    const twice = await asksTool(shared, "u", { project: "shop", updates: [{ id: mine[0].id, state: "open" }] }, at);
+    expect(twice.settled?.[0]).not.toHaveProperty("was");
+  });
+});

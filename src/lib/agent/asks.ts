@@ -287,6 +287,8 @@ export interface AskUpdate {
 }
 
 export interface SettledAsks {
+  /** How an ask that is open again had been closed, by its id: several agents share one list, and one may have closed another's. */
+  closed_before?: Record<string, string>;
   settled: Ask[];
   /** Updates that could not be applied, each with the reason. */
   refused: { id?: string; n?: number; why: string }[];
@@ -335,6 +337,7 @@ export async function settleAsks(
   const list = await readAsks(store, userId);
   const settled: Ask[] = [];
   const refused: SettledAsks["refused"] = [];
+  const closedBefore: Record<string, string> = {};
   for (const update of input.updates) {
     const where = { ...(update.id ? { id: update.id } : {}), ...(update.n ? { n: update.n } : {}) };
     const ask = update.id
@@ -354,6 +357,7 @@ export async function settleAsks(
       continue;
     }
     const note = clip(update.proof ?? update.note ?? "", ASK_LIMITS.note);
+    if (update.state === "open" && !isOpen(ask)) closedBefore[ask.id] = `${ask.state}${ask.closed_at ? ` on ${ask.closed_at.slice(0, 16).replace("T", " ")} UTC` : ""}${ask.note ? `: ${ask.note}` : ", with no reason given"}`;
     ask.state = update.state;
     ask.changed_at = now.toISOString();
     if (note) ask.note = note;
@@ -362,7 +366,7 @@ export async function settleAsks(
     settled.push(ask);
   }
   if (settled.length > 0) await writeAsks(store, userId, prune(list, now).kept);
-  return { settled, refused };
+  return { settled, refused, ...(Object.keys(closedBefore).length > 0 ? { closed_before: closedBefore } : {}) };
 }
 
 /** The asks one run carries, in the order said. */
@@ -517,14 +521,14 @@ export type AsksToolInput = z.input<typeof AsksToolInput>;
 
 export async function asksTool(store: Store, userId: string, rawInput: AsksToolInput, now = new Date()) {
   const input = AsksToolInput.parse(rawInput);
-  const result = input.updates?.length
+  const result: SettledAsks = input.updates?.length
     ? await settleAsks(store, userId, { ...(input.project ? { project: input.project } : {}), updates: input.updates }, now)
     : { settled: [], refused: [] };
   const open = await openAsks(store, userId, input.project);
   const view = openView(open, now, !input.project);
   const total = view.counts.open + view.counts.waiting;
   return {
-    ...(result.settled.length > 0 ? { settled: result.settled.map((ask) => ({ id: ask.id, ask: ask.text, state: ask.state })) } : {}),
+    ...(result.settled.length > 0 ? { settled: result.settled.map((ask) => ({ id: ask.id, ask: ask.text, state: ask.state, ...(result.closed_before?.[ask.id] ? { was: result.closed_before[ask.id] } : {}) })) } : {}),
     ...(result.refused.length > 0 ? { refused: result.refused } : {}),
     ...view,
     next:

@@ -32,6 +32,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       { kind: "improved", text: "A saved taste now comes back only for work it is about. Which sport you watch first no longer arrives with a code change, and how you like pages to look stays out of work nobody sees. A question about one of your tastes gets that one first. Ways of working, such as short replies, still come with every kind of job." },
       { kind: "fixed", text: "A request that only names a table of invoices or a CSV button no longer brings the guide to taking payments or asks for a spreadsheet tool." },
       { kind: "improved", text: "If you saved the rule to always use Tact more than once, your agent now gets it once, in its fullest wording." },
+      { kind: "improved", text: "Reopening something you asked for now shows when it was closed and the reason given, so you can tell when another agent closed it too soon." },
       { kind: "improved", text: "Asking your agent to contact someone, post in public, spend money, copy another site or open an account now brings the rule to check with you first, in everyday words too: put this on reddit, tip the contractor an extra hundred. Of 50 such orders kept aside for this test, 47 now bring it, up from 21. Code that only mentions email, posts or payments brings it less often." },
       { kind: "fixed", text: "A request no longer gets a guide for a language you did not mention, a lesson on making commits when you ask for a review of one, or a warning about other sites when you work on your own login form." },
     ],
