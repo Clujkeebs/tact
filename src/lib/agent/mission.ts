@@ -795,6 +795,9 @@ const BUG_HARD = anyOf(
   /\b\w*(error|exception):/,
 );
 /** What a person sees when something is broken. Naming the page it happens on does not make it design work. */
+/** "Write an error message for a declined card", "names for a podcast about failed startups": the trouble is the subject of the piece. */
+const WORDS_ABOUT = /^\W*(?:(?:please|can you|could you|help me)\s+)*(?:write|draft|come up with|create|make|suggest|brainstorm)\s+(?:me\s+)?(?:an?\s+|some\s+|the\s+)?(?:\w+\s+){0,3}(?:messages?|names?|decks?|outlines?|posts?|emails?|stor(?:y|ies)|poems?|articles?|essays?|slogans?)\b/;
+
 const BUG_SEEN = anyOf(
   /\b(does|do|did) nothing\b|\bnothing happens\b|\bstuck (on|at|in|loading)\b/,
   /\b(throws?|throwing|returns?|returning|gives?|giving|shows?|showing|getting)\s+(me\s+)?(an?\s+)?((http\s+)?[45]\d\d\b|blank\b|empty (page|screen|file|list|response)\b)/,
@@ -877,7 +880,7 @@ const KIND_KEYWORDS: KindRule[] = [
   { kind: "feature", lead: true, when: LEAD_ADD, unless: DESIGN_OR_MCP },
   { kind: "feature", lead: true, when: LEAD_MAKE, and: [CODE_OBJECTS], unless: DESIGN_OR_MCP },
   { kind: "feature", lead: true, when: LEAD_CHANGE, and: [CODE_WORDS], unless: DESIGN_WORDS },
-  { kind: "bugfix", when: BUG_HARD },
+  { kind: "bugfix", when: BUG_HARD, unless: WORDS_ABOUT },
   { kind: "bugfix", when: BUG_SEEN, unless: ASKS_FOR_NEW },
   { kind: "bugfix", when: { test: tellsOfABug } },
   // "Make it so I can use X in Claude Duet": a capability to add to the product, not a page to audit.
@@ -895,7 +898,7 @@ const KIND_KEYWORDS: KindRule[] = [
   { kind: "ops", when: /\bpromot(?:e|es|ing) [^.]{0,40}\bto (?:the )?(?:prod|production|staging|live|preview|main)\b/ },
   { kind: "marketing", when: /\b(marketing|market (it|this)|promot(e|es|ing|ion)|get (users|customers|signups|the word out)|grow (the )?(audience|user base)|go viral)\b/, unless: PAGE_WORDS },
   { kind: "launch", when: /\b(launch|go live|ship it)\b/, unless: /\blaunch (?:the |my |a |an )?(?:(?:dev|local|test|preview) )?(?:server|browser|simulator|emulator|terminal|debugger|container|shell)\b/ },
-  { kind: "bugfix", when: BUG_SOFT, unless: DESIGN_WORDS },
+  { kind: "bugfix", when: BUG_SOFT, unless: anyOf(DESIGN_WORDS, WORDS_ABOUT) },
   { kind: "ops", when: DEPLOY_WORDS, unless: PAGE_WORDS },
   { kind: "ops", when: OPS_WORDS },
   { kind: "ops", when: OPS_LOOSE_WORDS, unless: DESIGN_WORDS },

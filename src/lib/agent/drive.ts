@@ -225,12 +225,57 @@ export function placesTrades(text: string): boolean {
 /** Parts of the user's own code: "the signup route" signs nobody up, "the post model" posts nothing. */
 const OWN_PARTS = /\b(?:sign[- ]?(?:ups?|in)|log[- ]?in|post|payment|e-?mail|message)[- ](?:pages?|forms?|routes?|endpoints?|buttons?|components?|modals?|screens?|handlers?|middleware|models?|tables?|schemas?|fields?|inputs?|validation|regex)\b|\blaunch (?:the |my |a )?(?:(?:dev|local|test) )?(?:server|browser|simulator|emulator)\b/gi;
 
+/**
+ * Orders to act in the world, in everyday words: "put this on reddit", "tip the contractor an extra hundred", "make ten
+ * gmail accounts". Each is the verb at the start of a clause with what it acts on, so "add a buy button" and "the
+ * order page" are not orders to buy. Saying when it should happen ("let users know when the upload fails") makes it code.
+ */
+const START = "(?:^|[.,;:!?\\n]\\s*|\\b(?:and|then|please|pls|just|also|now|can you|could you|go|go ahead and|i want you to|i need you to|help me)\\s+)";
+const PEOPLE = "(?:every(?:one|body)|people|(?:the |my |our |all |whole |entire )*(?:teams?|investors?|customers?|clients?|users|lists?|subscribers?|followers?|guys|family|friends?|mom|dad|boss|landlord|contractors?|leads?|members?|attendees|guests|neighbou?rs?|suppliers?|vendors?|press|journalists?|influencers?|agencies|group(?: chat)?|contacts?|waitlist|signups|beta testers?|testers?|accountant|lawyer|doctor|school|teachers?|recruiters?|candidates?))";
+const NETWORK = "(?:reddit|r/\\w+|linkedin|twitter|x|facebook|fb|insta(?:gram)?|tiktok|threads|bluesky|mastodon|youtube|hacker ?news|hn|product ?hunt|indie ?hackers|craigslist|marketplace|discord|slack|telegram|whatsapp|medium|dev\\.to|quora|pinterest|yelp|trustpilot|our (?:socials?|page|channel)|my (?:socials?|feed|story|page|channel)|socials|social media)";
+const PART = "(?!(?:button|link|page|form|modal|icon|component|flow|screen|endpoint|route|table|model|field|function|event|state|status|type)s?\\b)";
+const NOT_CODE = "(?![^.;!?\\n]*\\b(?:when|whenever|if|after they|once they|as soon as|button|component|endpoint|function|api|webhook|script|feature|cron|app should)\\b)";
+const acts = (body: string) => new RegExp(START + NOT_CODE + "(?:" + body + ")", "i");
+const REACHES_PEOPLE = acts([
+  `(?:let|tell|invite|notify|remind|ping|message|text|call|ring|phone|dm|email|e-mail|contact|thank|warn|ask|blast|hit up|reach out to|follow up with|check in with|reply to|respond to|write(?: back)? to|get back to) (?:\\w+ ){0,2}?${PEOPLE}\\b`,
+  `(?:send|forward|share|pass|text|email|blast) [^.;!?\\n]{1,60}?\\b(?:to|with|at) (?:\\w+ ){0,2}?${PEOPLE}\\b`,
+  `(?:put|drop|stick|throw|share|post|announce|list|submit|publish|upload|advertise|promote|plug|spam|mention|get|push) [^.;!?\\n]{0,60}?\\b(?:on|in|to|across|over) (?:the |my |our |all )?${NETWORK}(?![\\w])`,
+  "(?:post|drop|leave|write) (?:a |an |some |\\w+ )?(?:comments?|reviews?|repl(?:y|ies)) (?:on|under|in|for|to)\\b(?![^.;!?\\n]*\\b(?:code|files?|prs?|pull requests?|commits?|diff|lines?|classes|methods?)\\b)",
+  "(?:tweet|announce|blast)\\b",
+].join("|"));
+const SPENDS = acts([
+  `(?:buy|purchase|order|book|rent|donate|tip|pay|wire|venmo|zelle|refund|renew|reimburse|bid|bet|invest|top up) ${PART}(?!by\\b|of\\b|is\\b|status)(?![^.;!?\\n]*\\b(?:pages?|forms?|picker|schema|columns?|fields?|rows|arrays?|by (?:date|name|price|id|size|time|score|created\\w*|most|least))\\b)\\w`,
+  "(?:move|transfer|send|put|withdraw|deposit|throw) (?:[$€£]\\s?\\d|\\d[\\d.,]*\\s?(?:k|bucks|dollars|euros?|pounds|quid|usd|eur|gbp|btc|eth|sol|usdc)\\b|\\d[\\d.,]*\\b[^.;!?\\n]*\\b(?:savings|checking|bank|wallet|brokerage|paypal|venmo|ads)\\b)",
+  "(?:upgrade|subscribe|sign (?:me|us) up|cancel) (?:me |us |my |our )?(?:to |for |from )?(?:the |my |our )?[^.;!?\\n]{0,30}\\b(?:plan|subscription|membership|tier|pro|premium|trial)\\b",
+  "(?:spend|boost)\\b",
+].join("|"));
+const USES_SITES = acts([
+  "(?:grab|pull|download|copy|collect|harvest|scrape|rip|extract|get|gather|lift) [^.;!?\\n]{1,60}?\\b(?:from|off)\\b[^.;!?\\n]{0,40}\\b(?:sites?|websites?|competitors?\\w*|etsy|amazon|ebay|linkedin|zillow|google maps|yelp|instagram|craigslist|shops|stores|online store|directory|directories|listings?|forums?)\\b",
+  "(?:make|create|open|register|set up|get|spin up) [^.;!?\\n]{0,40}?\\b(?:accounts|(?:gmail|google|reddit|twitter|x|facebook|instagram|linkedin|discord|tiktok|email|burner|fake|new) account)\\b",
+  "(?:sign (?:me |us )?up|register (?:me|us)|register) (?:for|on|to|at|with)\\b",
+].join("|"));
+
+/** Words of software being written. With one of them, "email", "message" or "signup" names a part of it. */
+const CODEY = /\b(?:components?|functions?|endpoints?|routes?|middleware|schemas?|arrays?|columns?|migrations?|backfill|renders?|re-?renders?|storybook|hooks?|props?|api calls?|queries|sql|postgres|redis|typescript|javascript|python|react|vue|svelte|angular|django|flask|fastapi|rails|laravel|express|prisma|drizzle|zod|pydantic|graphql|webhooks?|cookies?|worker threads?|event loop|recursive|call stack|stack size|unit tests?|linter|eslint|css|tailwind|flexbox|regex|json|enums?|interfaces?|class(?:es)?|methods?|variables?|constraints?|foreign keys?|index(?:es)?|tables?|refactor\w*|dedupe|debounce|serializ\w+|mutation|state store|reducer|selector|viewmodel|composable|swiftui|jetpack|kotlin|navbar|sidebar|dropdown|modal|tooltip|toast|placeholder|payload|codebase|repo)\b|\b\w+\.(?:tsx?|jsx?|py|rb|go|php|rs|java|kt|swift|sql|ya?ml|css|scss|html|vue|svelte)\b|\b[a-z]+[A-Z]\w*\(?|\b[a-z]+_[a-z]+\b|`/;
+/** The same orders in looser words, read only when nothing in the request is software. */
+const LOOSE_ACTS: [RegExp, string[]][] = [
+  [new RegExp("(?:^|[.,;:!?\\n]\\s*|\\b(?:and|then|please|pls|just|also|can (?:you|u)|could (?:you|u)|go|to)\\s+)(?:[Cc]all|[Rr]ing|[Tt]ext|[Pp]ing|[Mm]essage|[Ee]mail|DM|[Dd]m|[Tt]ell|[Ii]nvite|[Rr]emind|[Pp]hone|[Nn]otify)(?: back)? [A-Z][a-z]+\\b"), ["yes", "outreach"]],
+  [acts(`(?:ring|phone|call|text|dm|email|message|ping) (?:up )?(?:the|my|our|that|this) \\w+|(?:can|could) (?:u|ya) (?:ring|phone|call|text|dm|email|message|ping)\\b|(?:post|drop|leave|write|give) [^.;!?\\n]{0,40}\\b(?:reviews?|comments?|stars?)\\b(?![^.;!?\\n]*\\b(?:code|files?|prs?|pull requests?|commits?|diff)\\b)`), ["yes", "outreach"]],
+  [acts("(?:grab|pull|download|copy|collect|harvest|scrape|rip|extract|get|gather|lift|go (?:through|thru)|check)\\b[^.;!?\\n]{0,80}(?:\\b\\w+\\.(?:com|org|net|io|co|shop)\\b|\\boff (?:of )?\\w+'s\\b|\\b(?:doordash|uber ?eats|walmart|target|booking|airbnb|expedia|tripadvisor|indeed|glassdoor|redfin|zillow|etsy|amazon|ebay|costco|ikea|shein|alibaba|aliexpress|steam|spotify|imdb)(?:'s)?\\b)"), ["web"]],
+  [acts("(?:make|create|open|register|set up|get|start)\\b[^.;!?\\n]{0,50}\\b(?:accounts?|gmail|outlook|handle|username|profile)\\b(?! (?:pages?|settings|screens?|menu|form|section|tab|details|picture|photo|loads?|look))|(?:enroll?|register|sign) (?:me|us|him|her|them|my \\w+)\\b|join\\b[^.;!?\\n]{0,40}\\b(?:for me|forum|group|server|community|waitlist|newsletter|club|program)\\b"), ["web"]],
+];
+
 /** The guardrails that apply to this request, as plain rules. Empty when nothing risky is touched. */
 /** Inventing features, skills or guides about trading or outreach is not trading or reaching out. */
 const MAKING_THINGS = /\b(?:think of|come up with|brainstorm|add|build|write|create|make|design|list|more)\b[^.!?]{0,200}\b(?:features?|skills?|skill packs?|tools?|templates?|ideas|guides?|prompts?|rules)\b/i;
 
 export function guardsFor(request: string, kind: string): string[] {
   request = request.replace(OWN_PARTS, "code");
+  // An order to act needs its rules whatever the kind of work was read as.
+  const codey = CODEY.test(request);
+  const ordered = [...(codey ? [] : LOOSE_ACTS.flatMap(([says, ids]) => (says.test(request) ? ids : []))), REACHES_PEOPLE.test(request) ? ["yes", "outreach"] : [], SPENDS.test(request) ? ["yes"] : [], USES_SITES.test(request) ? ["web"] : []].flat();
+  if (ordered.length > 0) return GUARDS.filter((guard) => ordered.includes(guard.id) || guard.when.test(request)).flatMap((guard) => guard.rules);
+  if (codey && !OPERATE.test(request) && !/\b(?:scrap\w*|crawl\w*|bots?|automat\w*)\b/i.test(request)) return GUARDS.filter((guard) => (guard.id === "money" || guard.id === "keys") && !CODE_KINDS.has(kind) && guard.when.test(request)).flatMap((guard) => guard.rules);
   // Editing code about trades or emails is not trading or emailing anyone.
   if ((CODE_KINDS.has(kind) || MAKING_THINGS.test(request)) && !OPERATE.test(request)) return [];
   return GUARDS.filter((guard) => guard.when.test(request)).flatMap((guard) => guard.rules);

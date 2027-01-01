@@ -28,7 +28,7 @@ import { checkInFor, isCheckIn } from "./checkin";
 import { LONG_REQUEST_CHARS, dictatedGoal, isJobList, readSpoken, repairSpeech, spokenGoal, type Dictation, testsFirst, STOP_FIX } from "./dictation";
 import { memoriesInScope, words as topicWords, type Memory } from "./memory";
 import { taskReviews } from "./task-reviews";
-import { onlyStates } from "./bug-report";
+import { onlyStates, tellsOfABug } from "./bug-report";
 import { CODE_KINDS, classifyGoal, withoutApology, type MissionKind } from "./mission";
 import { isTune } from "./profile";
 
@@ -1372,7 +1372,8 @@ export function intake(asSaid: string, context: IntakeContext): Contract {
   const explanation = /^(?:please )?(?:explain|define|tell me (?:why|how|what)|how (?:can|does|did|are|will))\b/.test(text.trim());
   const informational = /\b(?:make|create|change)\b/.test(text) && /^(?:why|how|what|explain)\b/.test(text.trim()) && !/\b(?:you|please|then|also|and (?:build|write|send|publish|run|create))\b/.test(text);
   const smallTurn = /^(?:hello|hey|thanks|thank you|good morning|good evening)[!. ]*$/.test(text.trim());
-  const question = (asked || howTo || explanation || smallTurn) && !complaint && !checkIn && !tune && countWords(text) <= 25 &&
+  const stated = onlyStates(request) || tellsOfABug(request);
+  const question = !stated && (asked || howTo || explanation || smallTurn) && !complaint && !checkIn && !tune && countWords(text) <= 25 &&
     !/^(?:do (?:it|that|this|not)\b|don'?t\b)/.test(text) && (howTo || informational || !directive) && !/\b(?:literature review|systematic review|research report|campaign audit)\b/.test(text);
   for (const word of DEFAULT_VOCAB) {
     if (question && ["swarm", "optimize", "loop", "full_auto"].includes(word.mode)) continue;

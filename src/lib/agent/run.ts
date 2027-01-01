@@ -47,7 +47,7 @@ import {
   conflicts,
   words as topicWords,
 } from "./memory";
-import { onlyStates } from "./bug-report";
+import { onlyStates, tellsNotOrders } from "./bug-report";
 import { DRIVE, FRESH, gatherFor, goalSkillsFor, guardsFor, type Gather } from "./drive";
 import { siteContext } from "./site-brief";
 import { LOOP_ROUTINE, answerPrompt, intake, namedProject, namesSubject, normalizeContinuation, isLastingPreference, saysCarryOn, shortReplyOf, opportunitiesFor, type Contract, type Opportunity, withRuledOut } from "./intake";
@@ -1821,7 +1821,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   }
   const review = !contract.modes.includes("plan_only") && (input.review ?? (contract.modes.includes("swarm") || needsReview(request, kind, measured)));
   const evidenceReview = input.depth !== "quick" && guided && (kind === "research" || reviews.some(r => r.focus === "engineering"));
-  const wantsJob = !design && !rewrite && !reviewCampaign && !answering && (evidenceReview || !!jobList || sizeOf(request, kind, input.depth) === "job" || ((measured || review) && input.depth !== "quick"));
+  const wantsJob = !stated && !design && !rewrite && !reviewCampaign && !answering && (evidenceReview || !!jobList || sizeOf(request, kind, input.depth) === "job" || ((measured || review) && input.depth !== "quick"));
   // A resumed mission keeps its own token: the plan, the steps done and the step it is on.
   const mission = resumed?.view.step
     ? { token: resumed.token, first: resumed.view.step as FirstStep, steps: resumed.view.steps.map((step) => ({ n: step.n, do: firstSentence(step.do), check: step.state === "done" ? "Done." : step.check })) }
@@ -1841,7 +1841,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const ask_first = site && kind === "build" && !answering ? (site.brief.question ? [site.brief.question] : [])
     : textOnly || reviewCampaign || looping || answering || (guided && reviews.some(r => r.focus === "lesson")) ? [] : askFirst(request, kind, inScope, input.context);
   const gather = operation || site?.brief.question || textOnly || reviewCampaign || answering || guided ? { ask: [], have: [] } : gatherFor(topic, kind, inventory, input.client, inScope);
-  const guard = guardsFor(topic, kind);
+  const guard = stated && tellsNotOrders(request) ? [] : guardsFor(topic, kind);
   // A project check-in must neither list nor close another project's runs.
   const board = isCheckIn(request) && scope !== "global" ? runs.filter((run) => run.scope === scope) : runs;
   const tidiedBoard = isCheckIn(request) ? tidyBoard(board, now) : board;
