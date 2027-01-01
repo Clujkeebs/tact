@@ -1,3 +1,4 @@
+import { tellsOfABug } from "./bug-report";
 import { wantsDraft } from "../prompts/optimize";
 import { z } from "zod";
 import { ValidationError } from "../errors";
@@ -749,7 +750,7 @@ const PLANS: Record<MissionKind, StepTemplate[]> = {
 interface KindRule {
   kind: MissionKind;
   /** Tested against the whole request, or against its opening words when lead is set. */
-  when: RegExp;
+  when: Pick<RegExp, "test">;
   /** Every one of these must also match somewhere in the request. */
   and?: RegExp[];
   /** The rule steps aside when this matches anywhere in the request. */
@@ -872,11 +873,13 @@ const KIND_KEYWORDS: KindRule[] = [
   { kind: "refactor", lead: true, when: /^(optimi[sz]e|speed up|profile)\b/, and: [CODE_WORDS], unless: DESIGN_WORDS },
   { kind: "refactor", lead: true, when: anyOf(LEAD_CHANGE, /^make\b/), and: [PERF_WORDS, CODE_WORDS], unless: DESIGN_WORDS },
   { kind: "refactor", lead: true, when: LEAD_MOVE, and: [CODE_WORDS], unless: DESIGN_WORDS },
+  { kind: "refactor", lead: true, when: /^rename\b[^.!?]*\b(?:everywhere|across the (?:app|project|code\w*|repo)|model|variable|props?|field|column|routes?|constant|interface|enum|folder|identifier)\b/ },
   { kind: "feature", lead: true, when: LEAD_ADD, unless: DESIGN_OR_MCP },
   { kind: "feature", lead: true, when: LEAD_MAKE, and: [CODE_OBJECTS], unless: DESIGN_OR_MCP },
   { kind: "feature", lead: true, when: LEAD_CHANGE, and: [CODE_WORDS], unless: DESIGN_WORDS },
   { kind: "bugfix", when: BUG_HARD },
   { kind: "bugfix", when: BUG_SEEN, unless: ASKS_FOR_NEW },
+  { kind: "bugfix", when: { test: tellsOfABug } },
   // "Make it so I can use X in Claude Duet": a capability to add to the product, not a page to audit.
   { kind: "feature", when: /\b(make it so|so (that )?(i|we|you|people|users) can (use|run)|(work|works|run|runs) (perfectly |right )?(in|inside|with) (claude|chatgpt|cursor|duet|codex|windsurf))\b/, unless: anyOf(DESIGN_WORDS, SCREEN_WORDS) },
   // "Make it so tact mcp can design cli things": a capability for the product, even when it names design or MCP. A named page stays a page job.
@@ -891,7 +894,7 @@ const KIND_KEYWORDS: KindRule[] = [
   // "Promote this branch to production" moves code. "Promote my bakery" is marketing.
   { kind: "ops", when: /\bpromot(?:e|es|ing) [^.]{0,40}\bto (?:the )?(?:prod|production|staging|live|preview|main)\b/ },
   { kind: "marketing", when: /\b(marketing|market (it|this)|promot(e|es|ing|ion)|get (users|customers|signups|the word out)|grow (the )?(audience|user base)|go viral)\b/, unless: PAGE_WORDS },
-  { kind: "launch", when: /\b(launch|go live|ship it)\b/ },
+  { kind: "launch", when: /\b(launch|go live|ship it)\b/, unless: /\blaunch (?:the |my |a |an )?(?:(?:dev|local|test|preview) )?(?:server|browser|simulator|emulator|terminal|debugger|container|shell)\b/ },
   { kind: "bugfix", when: BUG_SOFT, unless: DESIGN_WORDS },
   { kind: "ops", when: DEPLOY_WORDS, unless: PAGE_WORDS },
   { kind: "ops", when: OPS_WORDS },

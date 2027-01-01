@@ -47,6 +47,7 @@ import {
   conflicts,
   words as topicWords,
 } from "./memory";
+import { onlyStates } from "./bug-report";
 import { DRIVE, FRESH, gatherFor, goalSkillsFor, guardsFor, type Gather } from "./drive";
 import { siteContext } from "./site-brief";
 import { LOOP_ROUTINE, answerPrompt, intake, namedProject, namesSubject, normalizeContinuation, isLastingPreference, saysCarryOn, shortReplyOf, opportunitiesFor, type Contract, type Opportunity, withRuledOut } from "./intake";
@@ -63,7 +64,7 @@ import { asksOfRun, openAsks, openView, readAsks, recordAsks, settleAsks, startV
 import { PROOF_HOW, proofProblem } from "./proof";
 import { fitsFor, namesCampaignCode } from "./guide";
 import type { SkillStats } from "./skills";
-import { isAwayFromCode, isScreenWork, ruledOut, SKILL_FITS, skillFit, withoutLimits } from "./skill-fit";
+import { isAwayFromCode, isScreenWork, otherStack, ruledOut, saysSubject, SKILL_FITS, skillFit, withoutLimits } from "./skill-fit";
 import { domainFits, domainLeads, domainStarters } from "./skill-domains";
 import { getAnySkill, listUserSkills, recordUserSkillOutcome, saveSkill, searchAllSkills, type AnySkill, type RankedAnySkill } from "./user-skills";
 
@@ -483,6 +484,16 @@ const KIND_GUIDES: Record<string, KindGuide> = {
       "What the user asked for exists and works.",
       "You ran a check that proves it and can quote the result.",
       "The user knows what changed.",
+    ],
+  },
+  stated: {
+    first: "say what this message is. Something that misbehaves is a bug to fix: reproduce it before changing any code. A status or background is context: keep it in mind and carry on with the open work",
+    do: "If it misbehaves, reproduce it, find the cause and make the smallest change that fixes it. If it is a status or background, change nothing for it.",
+    check: "You saw it happen and can name its cause, or you know that nothing was asked.",
+    prove: "For a fix, run the check that failed before and show that it passes now. For background, say in one line how you read it.",
+    done_when: [
+      "A problem is reproduced, its cause is named, and the check that failed before passes now.",
+      "Background changed no code, and the user knows how you read it.",
     ],
   },
   bugfix: {
@@ -1027,6 +1038,8 @@ interface SkillSearch {
   stats: Record<string, SkillStats>;
   accountStats: Record<string, SkillStats>;
   scope: string;
+  /** What the account has saved about its stack, so a guide for another language is left out. */
+  stack?: string;
   /** Set by pickSkills: false when only the kind's core skills, or nothing, came back. */
   fitted?: boolean;
 }
@@ -1037,7 +1050,7 @@ interface SkillSearch {
  * kind's core skills, then the rest of what fits. Nothing fits: nothing is sent.
  */
 function pickSkills(request: string, context: string | undefined, kind: string, search: SkillSearch): AnySkill[] {
-  const { userSkills, stats, accountStats, scope } = search;
+  const { userSkills, stats, accountStats, scope, stack = "" } = search;
   // The user's skills are ranked only against each other, so the best of them always came back. It has to fit the request too.
   const own = searchAllSkills(`${request} ${context ?? ""}`.trim(), { category: "yours", userSkills, accountStats, scope, limit: 4 })
     .filter((entry) => entry.phrase || entry.matched >= 2 || entry.score >= STRONG_MATCH)
@@ -1057,8 +1070,11 @@ function pickSkills(request: string, context: string | undefined, kind: string, 
           // With no kind of work to go by, a couple of shared words ("write", "message") are no reason to send a skill.
           (kind !== "general" || phrase || score >= STRONG_MATCH) &&
           fitsKind(skill, kind) &&
+          saysSubject(skill.id, request) &&
+          !otherStack(skill, `${request} ${context ?? ""} ${stack}`) &&
           domainFits(skill, request) &&
-          (lead ? lead.has(skill.category) || (score >= STRONG_MATCH && domainLeads(skill, request)) : fitsPage(skill, requestWords)) &&
+          // A review reads what was done: how to commit or ship it is another job.
+          (lead ? lead.has(skill.category) || (kind !== "review" && score >= STRONG_MATCH && domainLeads(skill, request)) : fitsPage(skill, requestWords)) &&
           // A skill about test tooling leads only when the request is about tests.
           (!TEST_CATEGORIES.has(skill.category) || kind === "test" || mentionsTests(requestWords)),
       )
@@ -1678,7 +1694,8 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const change = changeOf(kind, contract.jobs?.length ? contract.real_goal : request);
   const reviewCampaign = kind === "marketing" && !drafting && (contract.modes.includes("plan_only") ||
     /\b(?:read[ -]only|audit|analy[sz]e|review|compare|report on|plan|strategy|do not publish|don.t publish|no spend)\b/i.test(request));
-  const guide = reviewCampaign ? KIND_GUIDES.campaignReview
+  const stated = kind === "general" && !input.kind && !contract.continues && !contract.dictated && !looping && contract.modes.length === 0 && onlyStates(request);
+  const guide = stated ? KIND_GUIDES.stated : reviewCampaign ? KIND_GUIDES.campaignReview
     : drafting ? KIND_GUIDES.draft : rewrite ? KIND_GUIDES.rewrite : kind === "improve" && !contract.page && scope !== "global" ? PRODUCT_IMPROVE : change ? CHANGES[change] : guideFor(kind);
 
   // Said in passing, kept for good: "from now on, never push to main" is a rule; "that was wrong" is a lesson.
@@ -1756,7 +1773,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   const answering = contract.modes.includes("answer");
   const reviews = contract.continues || looping || textOnly ? [] : taskReviews(request);
   const guided = reviews.length > 0 && (kind === "general" || kind === "research");
-  const search: SkillSearch = { userSkills, stats, accountStats, scope };
+  const search: SkillSearch = { userSkills, stats, accountStats, scope, stack: inScope.filter((memory) => memory.kind === "stack" || memory.kind === "fact").map((memory) => memory.text).join(" ") };
   // "What is wrong with my landing page?" is a question, and the one skill for that problem answers it.
   const problem = answering ? getAnySkill(craftSkillFor(topic) ?? "", userSkills) : undefined;
   const picked = problem ? [problem] : answering || guided || reviewCampaign ? [] : pickSkills(topic, input.context, skillKind, search);

@@ -222,11 +222,15 @@ export function placesTrades(text: string): boolean {
   return TRADING_JOB.test(text) || (TRADE_ACT.test(text) && ASSET.test(text));
 }
 
+/** Parts of the user's own code: "the signup route" signs nobody up, "the post model" posts nothing. */
+const OWN_PARTS = /\b(?:sign[- ]?(?:ups?|in)|log[- ]?in|post|payment|e-?mail|message)[- ](?:pages?|forms?|routes?|endpoints?|buttons?|components?|modals?|screens?|handlers?|middleware|models?|tables?|schemas?|fields?|inputs?|validation|regex)\b|\blaunch (?:the |my |a )?(?:(?:dev|local|test) )?(?:server|browser|simulator|emulator)\b/gi;
+
 /** The guardrails that apply to this request, as plain rules. Empty when nothing risky is touched. */
 /** Inventing features, skills or guides about trading or outreach is not trading or reaching out. */
 const MAKING_THINGS = /\b(?:think of|come up with|brainstorm|add|build|write|create|make|design|list|more)\b[^.!?]{0,200}\b(?:features?|skills?|skill packs?|tools?|templates?|ideas|guides?|prompts?|rules)\b/i;
 
 export function guardsFor(request: string, kind: string): string[] {
+  request = request.replace(OWN_PARTS, "code");
   // Editing code about trades or emails is not trading or emailing anyone.
   if ((CODE_KINDS.has(kind) || MAKING_THINGS.test(request)) && !OPERATE.test(request)) return [];
   return GUARDS.filter((guard) => guard.when.test(request)).flatMap((guard) => guard.rules);

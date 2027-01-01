@@ -27,6 +27,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       { kind: "fixed", text: "What a helper agent writes for itself is no longer saved as something you asked for, and it can no longer answer or cancel something that waits on you. Agents mark those calls with origin inferred." },
       { kind: "fixed", text: "The pricing, privacy and sign-in pages now say that the free plan works without an email, and the sign-in page names the rules, lessons, skills and run history Tact keeps for you." },
       { kind: "added", text: "Directories and apps can find Tact from the domain alone: an MCP server card at /mcp/server-card and a catalog at /.well-known/ai-catalog.json. More directory checkers can read the tool list without an account." },
+      { kind: "fixed", text: "Tell Tact what goes wrong in your own words, such as deleted posts come back after a refresh, and your agent is told to reproduce it before it changes any code. Of 60 such reports written for this test, 46 now get that, up from 10. Words that only give background are treated as background." },
+      { kind: "fixed", text: "A request no longer gets a guide for a language you did not mention, a lesson on making commits when you ask for a review of one, or a warning about other sites when you work on your own login form." },
     ],
   },
   {

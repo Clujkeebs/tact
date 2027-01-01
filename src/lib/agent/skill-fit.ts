@@ -87,3 +87,30 @@ const NAMES_CODE = /\b(?:code|component|endpoint|api|function|script|template|re
 
 /** "Improve my sales pitch", said while working on a project, is still not a change to its code. */
 export const isAwayFromCode = (request: string): boolean => NOT_CODE.test(request) && !NAMES_CODE.test(request);
+
+/** Languages and frameworks a skill can be written for. "JavaScript" is not Java, and React or Node is too common to rule anything out. */
+const STACKS: [RegExp, RegExp][] = [
+  [/\b(?:python|pythonic|django|flask|fastapi|pytest|pandas|asyncio)\b/i, /\b(?:python|py|django|flask|fastapi|pytest|pandas|asyncio|pip|poetry|uvicorn|celery|jupyter|notebook)\b|\.py\b/i],
+  [/\b(?:rust|cargo|tokio)\b/i, /\b(?:rust|cargo|tokio|crates?)\b|\.rs\b/i],
+  [/\b(?:golang|go concurrency|go (?:patterns|testing|services?))\b/i, /\b(?:golang|go|goroutines?|gin)\b|\.go\b/i],
+  [/\b(?:java|spring(?: boot)?|kotlin|android|jetpack)\b/i, /\b(?:java|spring|kotlin|android|jetpack|gradle|maven|jvm)\b|\.(?:java|kt)\b/i],
+  [/\b(?:swift|swiftui|ios|xcode)\b/i, /\b(?:swift|swiftui|ios|iphone|ipad|xcode|app store|macos)\b/i],
+  [/\b(?:ruby|rails|rspec)\b/i, /\b(?:ruby|rails|rspec|gem|sidekiq)\b|\.rb\b/i],
+  [/\b(?:php|laravel|symfony)\b/i, /\b(?:php|laravel|symfony|composer|wordpress|eloquent)\b/i],
+  [/\b(?:c#|csharp|dotnet|\.net|blazor)/i, /\b(?:csharp|dotnet|blazor|asp|nuget|unity)\b|c#|\.net\b|\.cs\b/i],
+  [/\b(?:elixir|phoenix)\b/i, /\b(?:elixir|phoenix|ecto|mix)\b/i],
+  [/\b(?:angular|rxjs)\b/i, /\b(?:angular|rxjs)\b/i],
+  [/\b(?:flutter|dart)\b/i, /\b(?:flutter|dart)\b/i],
+];
+
+/** Whether a skill is written for a language or framework that nothing said so far is about: a Python guide for "use async/await". */
+export function otherStack(skill: Pick<SkillText, "id" | "title">, said: string): boolean {
+  const named = `${skill.id.replace(/[._-]/g, " ")} ${skill.title}`;
+  return STACKS.some(([written, mentioned]) => written.test(named) && !mentioned.test(said));
+}
+
+/** Skills whose subject shares an everyday word with other work: "check the copy" is about words, not about a Copy button. */
+const SUBJECT_SAID: Record<string, RegExp> = {
+  "craft.copy-save-feedback": /\b(?:buttons?|clipboard|copied|copy (?:link|code|icon)|click\w*|toasts?|saved|autosave)\b/i,
+};
+export const saysSubject = (skillId: string, request: string): boolean => !Object.hasOwn(SUBJECT_SAID, skillId) || SUBJECT_SAID[skillId].test(request);

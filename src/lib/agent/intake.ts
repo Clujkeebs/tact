@@ -28,6 +28,7 @@ import { checkInFor, isCheckIn } from "./checkin";
 import { LONG_REQUEST_CHARS, dictatedGoal, isJobList, readSpoken, repairSpeech, spokenGoal, type Dictation, testsFirst, STOP_FIX } from "./dictation";
 import { memoriesInScope, words as topicWords, type Memory } from "./memory";
 import { taskReviews } from "./task-reviews";
+import { onlyStates } from "./bug-report";
 import { CODE_KINDS, classifyGoal, withoutApology, type MissionKind } from "./mission";
 import { isTune } from "./profile";
 
@@ -1022,8 +1023,9 @@ const NAME_PATTERNS: RegExp[] = [
   /\b([a-z0-9][a-z0-9-]{1,40}\.(?:run|com|ai|io|dev|app|so|co|sh|gg|xyz|net|org|tech|tools))\b/g,
   // "<name> features", "<name>-style", "like <name>": one or two words
   /\b([a-z][a-z0-9]{2,20}(?: [a-z][a-z0-9]{2,20})?)\s+(?:feat\w*|fatures?|style|type features)\b/g,
-  // "what is glama", "who is xqc": the thing asked about, up to two words, at the end of a clause
-  /\b(?:what(?:'s| is| are)|whats|who(?:'s| is))\s+(?!going|up\b|the\b|a\b|an\b|this\b|that\b|it\b|your\b|my\b)([a-z][a-z0-9.-]{2,20}(?: [a-z][a-z0-9]{2,20})?)\s*(?:[?.,!]|$)/g,
+  // "what is glama", "who is xqc": the thing asked about, up to two words, at the end of a clause.
+  // "fix what is untrue" and "list what is left" point at part of the work, not at a name.
+  /(?<!\b(?:fix|list|check|do|find|see|show|report|change|keep|finish|remove|correct|repair|clean up|sort out)\s+)\b(?:what(?:'s| is| are)|whats|who(?:'s| is))\s+(?!going|up\b|the\b|a\b|an\b|this\b|that\b|it\b|your\b|my\b)([a-z][a-z0-9.-]{2,20}(?: [a-z][a-z0-9]{2,20})?)\s*(?:[?.,!]|$)/g,
 ];
 const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -1037,7 +1039,7 @@ export function namesIn(request: string, memories: Memory[]): { name: string; kn
   const found = new Map<string, string>();
   for (const pattern of NAME_PATTERNS) {
     for (const match of text.matchAll(pattern)) {
-      let name = match[1].trim().replace(/^(?:add|adding|use|with|and|plus|also|of)\s+/, "");
+      let name = match[1].trim().replace(/^(?:add|adding|use|with|and|plus|also|of)\s+/, "").replace(/[.-]+$/, "");
       const parts = name.split(" ").filter((part) => !NOT_NAMES.has(part) && !COMMON_WORDS.has(part));
       name = parts.join(" ");
       if (name.length < 3 || NOT_NAMES.has(name) || /^(tact|claude code|claude)$/.test(name)) continue;
@@ -1490,6 +1492,8 @@ export function intake(asSaid: string, context: IntakeContext): Contract {
     // "Think of features for it: deal finding, crypto trading" on a known product is product work, whatever the features are about.
     if (!context.kind && kind === "general" && project !== "global" && FEATURE_ASK.test(core)) kind = "feature";
     if (!context.kind && (kind === "feature" || kind === "build") && everydayPiece(core || text)) kind = "general";
+    // "Footer floats in the middle of the page" asks for no page: the words say where it happens, not what to make.
+    if (!context.kind && kind !== "bugfix" && !dictated && !frustrationIn(request) && onlyStates(request)) kind = "general";
     realGoal = kind === "docs" && SPEC_JOB.test(text) ? `Write it as a spec: ${core}` : core;
   }
   const split = again || bare || tune || checkIn || actionLimits.length || dictated ? [] : splitAsks(request);

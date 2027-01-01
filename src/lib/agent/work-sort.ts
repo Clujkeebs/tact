@@ -61,8 +61,11 @@ const NOT_REMOVED =
 /** Thinking about it, or asking what it would take. */
 const ONLY_THINKS = /\b(?:estimate|how (?:much|long|hard)|thinking (?:maybe|about|of)|should (?:we|i)|don'?t write code|worth it)\b/;
 
+/** "Make the hero overlap the nav", "the header should overlap the hero": the look is asked for. */
+const MEANT_TO = /\b(?:(?:make|let|have) (?:the|my|our|this|that|these|those|it)\b[^.;,!?\n]{0,40}? |(?:should|must|want\w* [^.;,!?\n]{0,40}?to) )(?:overlap|overflow|stick out|run off|spill over|cover)\b/;
+
 /** "The menu overlaps the logo": something on a screen that looks broken. */
-const brokenScreen = (text: string) => ON_SCREEN.test(text) && LOOKS_BROKEN.test(text) && !NOT_A_SCREEN.test(text) && !/\b(?:(?:just|only) (?:tell|explain|say)|(?:don'?t|do not|without) (?:chang|touch|edit)\w* any)\b/.test(text);
+const brokenScreen = (text: string) => !MEANT_TO.test(text) && ON_SCREEN.test(text) && LOOKS_BROKEN.test(text) && !NOT_A_SCREEN.test(text) && !/\b(?:(?:just|only) (?:tell|explain|say)|(?:don'?t|do not|without) (?:chang|touch|edit)\w* any)\b/.test(text);
 
 /** The sort of software work a message asks for, when a clear sign says so. */
 export function workSort(request: string): WorkSort | undefined {
