@@ -41,6 +41,7 @@ const COLUMNS: { title: string; lists: FooterList[] }[] = [
           { href: "/blog/agent-repeats-mistakes", label: "It repeats mistakes" },
           { href: "/blog/claude-code-ignores-claude-md", label: "It ignores CLAUDE.md" },
           { href: "/blog/claude-code-prompt-is-too-long", label: "Prompt is too long" },
+          { href: "/blog/best-memory-for-claude-code", label: "Memory tools compared" },
           { href: "/blog/share-memory-between-claude-code-codex-cursor", label: "Share one memory" },
           { href: "/blog/codex-memory", label: "Codex memory" },
           { href: "/blog/share-claude-md-agents-md-cursor-rules", label: "One rules file for all" },

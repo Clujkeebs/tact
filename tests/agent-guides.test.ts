@@ -26,8 +26,8 @@ const repeats = (setting: Setting | "all") => arms.map((arm) => { const arm_ = t
 const whole = (value: number) => Math.round(value).toLocaleString("en-US");
 
 describe("agent guides", () => {
-  it("are eight guides of a useful length, in plain words", () => {
-    expect(GUIDES).toHaveLength(8);
+  it("are nine guides of a useful length, in plain words", () => {
+    expect(GUIDES).toHaveLength(9);
     for (const post of GUIDES) {
       const prose = post.blocks.filter((block) => block.type !== "code").map(words).join(" ");
       const count = prose.split(/\s+/).length;
