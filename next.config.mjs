@@ -50,6 +50,11 @@ const nextConfig = {
       { source: "/mcp", destination: "/api/mcp" },
       // What this server is and where it answers, for MCP directories: the same file the official registry has.
       { source: "/.well-known/mcp.json", destination: "/api/mcp/about" },
+      // The server card and the catalog that points to it. The two .well-known spellings are older drafts that crawlers still ask for.
+      { source: "/mcp/server-card", destination: "/api/mcp/card" },
+      { source: "/.well-known/mcp/server-card.json", destination: "/api/mcp/card" },
+      { source: "/.well-known/mcp/server-card", destination: "/api/mcp/card" },
+      { source: "/.well-known/ai-catalog.json", destination: "/api/mcp/catalog" },
       // OAuth discovery for MCP clients (RFC 9728 and RFC 8414).
       { source: "/.well-known/oauth-protected-resource", destination: "/api/oauth/metadata/resource" },
       { source: "/.well-known/oauth-protected-resource/:path*", destination: "/api/oauth/metadata/resource/:path*" },

@@ -27,7 +27,7 @@ describe("MCP directories read the tool list without an account", () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  it.each([GLAMA, "mcptry.com indexer (+https://mcptry.com/about)", "EveryMCP-Probe/1.0 (+https://everymcp.ai/probe)", "contextdogbot/0.1 (+https://contextdog.com/bot)", "alalanet-prober/1.0 (+https://alalanet.com/prober)", "BIOS-Edge-Catalog-Verifier/2.0", "AgentToolIndex/1.0 (+https://agenttoolindex.com/method; passive MCP checks)"])("%s sees the tools", async (agent) => {
+  it.each([GLAMA, "mcptry.com indexer (+https://mcptry.com/about)", "EveryMCP-Probe/1.0 (+https://everymcp.ai/probe)", "contextdogbot/0.1 (+https://contextdog.com/bot)", "alalanet-prober/1.0 (+https://alalanet.com/prober)", "BIOS-Edge-Catalog-Verifier/2.0", "AgentToolIndex/1.0 (+https://agenttoolindex.com/method; passive MCP checks)", "mcp4copilot-probe/0.1 (+https://mcp4copilot.dev/about/probe)", "kitscout-free-test/1 (MCP client; +https://kitscout.dev)", "MCP-Trust-Radar/0.5", "catalog-health/0.1 (+sun.security)"])("%s sees the tools", async (agent) => {
     const response = await ask(list, agent);
     expect(response.status).toBe(200);
     const names = (await response.json()).result.tools.map((tool: { name: string }) => tool.name);
@@ -39,7 +39,7 @@ describe("MCP directories read the tool list without an account", () => {
     expect(response.status).toBe(200);
     expect((await response.json()).result.serverInfo.name).toBeTruthy();
   });
-  it.each(["Claude-User", "claude-code/2.1.345 (cli)", "openai-mcp/1.0.0 (Codex)", "Cursor/3.0 (+https://cursor.com/bot)", "node", "python-httpx/0.29.0", "Mozilla/5.0 (X11; Linux x86_64) Chrome/155.0.0.0", ""])("%s is still asked to sign in", async (agent) => {
+  it.each(["Claude-User", "claude-code/2.1.345 (cli)", "openai-mcp/1.0.0 (Codex)", "Cursor/3.0 (+https://cursor.com/bot)", "GitHubCopilotChat/0.30", "copilot-probe/1.0", "node", "python-httpx/0.29.0", "Mozilla/5.0 (X11; Linux x86_64) Chrome/155.0.0.0", ""])("%s is still asked to sign in", async (agent) => {
     const response = await ask(list, agent);
     expect(response.status).toBe(401);
     expect(response.headers.get("www-authenticate")).toContain("resource_metadata");

@@ -11,6 +11,7 @@ Connect an app to Tact in two clicks, with no email and no password. Add an emai
 ### Added
 
 - Continue without an email. When your app opens the Tact sign-in page, one click makes a free account with the same 50 calls a month. Add an email from the dashboard, or from the link your agent gives you after a task, and your rules, lessons and connected apps stay as they are. Until you add one, only that browser can open the account.
+- Directories and apps can find Tact from the domain alone: an MCP server card at /mcp/server-card and a catalog at /.well-known/ai-catalog.json. More directory checkers can read the tool list without an account.
 
 ### Improved
 

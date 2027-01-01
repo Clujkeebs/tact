@@ -26,6 +26,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       { kind: "fixed", text: "A request that only mentions a check-in, priorities or what is broken, such as a check-in screen for a gym app, is now read as the job it is. Tact used to answer it with your list of open work." },
       { kind: "fixed", text: "What a helper agent writes for itself is no longer saved as something you asked for, and it can no longer answer or cancel something that waits on you. Agents mark those calls with origin inferred." },
       { kind: "fixed", text: "The pricing, privacy and sign-in pages now say that the free plan works without an email, and the sign-in page names the rules, lessons, skills and run history Tact keeps for you." },
+      { kind: "added", text: "Directories and apps can find Tact from the domain alone: an MCP server card at /mcp/server-card and a catalog at /.well-known/ai-catalog.json. More directory checkers can read the tool list without an account." },
     ],
   },
   {
