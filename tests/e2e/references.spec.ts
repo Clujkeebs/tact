@@ -368,10 +368,13 @@ test("a selected publisher guide changes the actual comparison prompt and keeps 
 
 test("phone search only presents decoded captures and a failed asset removes its card",async ({page})=>{
   await page.setViewportSize({width:390,height:844});
-  await page.route("**/captures/tcg-390.webp", route=>route.abort());
+  let asked = 0;
+  await page.route("**/captures/tcg-390.webp", route=>{ asked += 1; return route.abort(); });
   await page.goto("/references?collection=all&device=phone");
   // The failing upload image may be below the lazy-load boundary after editorial sorting.
+  // A lazy image is asked for only after the browser has drawn it in view, so wait for that before scrolling back.
   await page.evaluate(()=>document.querySelector('img[src="/captures/tcg-390.webp"]')?.scrollIntoView({behavior:"instant"}));
+  await expect.poll(()=>asked).toBeGreaterThan(0);
   await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
   await expect(page.getByRole("status").filter({hasText:"Some screenshots could not load"})).toContainText("19 screens");
   await expect(page.locator("main article")).toHaveCount(19);
