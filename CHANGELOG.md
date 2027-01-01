@@ -17,6 +17,10 @@ Connect an app to Tact in two clicks, with no email and no password. Add an emai
 - The connect page opens with buttons for the Claude app, Claude Code, Cursor and VS Code. It used to open with an empty list. Every other app is still in the list below them.
 - Start free now opens the connect page instead of the sign-up form. You can still create an account with your email from there.
 
+### Fixed
+
+- A request that only mentions a check-in, priorities or what is broken, such as a check-in screen for a gym app, is now read as the job it is. Tact used to answer it with your list of open work.
+
 ## 2026-12-23: One marketing plan for every assistant, long texts made small, and a free rules checker
 
 Your agents now share one marketing plan, can check their own work against your exact words, and can read a very long document without filling up on it. Paste a CLAUDE.md, AGENTS.md or Cursor rules file and see what an agent will miss, without the text leaving your browser. New guides answer the questions people ask about agent memory, with the numbers from our own published runs, including where Tact lost.

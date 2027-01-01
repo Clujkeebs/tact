@@ -5,12 +5,34 @@
  */
 import type { Memory } from "./memory";
 
-/** Short requests that ask what to work on, or for a status round. Long requests are jobs, not check-ins. */
-const CHECK_IN_WORDS =
-  /\b(check[- ]?in|checking in|what should (i|we|you) (work on|do|focus on)|what('s| is) (most )?(important|urgent)|what needs (me|my attention|attention)|priorities|prioriti[sz]e|status (update|round)|morning brief|daily brief|keep (everything|it all|things) (running|moving|going)|optimi[sz]e everything|run everything|what('s| is) (open|running|stuck|broken))\b/i;
+/**
+ * Words like "check-in", "priorities" and "what is broken" are also in ordinary jobs: a check-in screen for a gym app,
+ * tickets sorted by priority, "check what is broken in checkout and fix it". So a request is a check-in only when it
+ * opens with one, or when that is all it says.
+ */
+const OPENING = "(?:(?:ok(?:ay)?|hey|hi|yo|so|now|and|please|can you|could you|tact|go|just|time (?:for|to)|let'?s|do|run|start|give me|show me|send me|tell me|list|check|see|a|an|the|my|our|your|me|quick|daily|morning|weekly|today'?s|top)[,:]?\\s+)*";
+const TAIL = "(?:[,]?\\s+(?:next|now|right now|today|this (?:morning|week)|first|here|tonight|please|tact|for (?:me|today|now|this week)|on (?:tact|everything|all projects)|across (?:everything|all projects|projects)|and (?:do|fix|start) (?:it|them|the (?:first|top) one)))*";
+/** "check in", said to the agent. Not a check-in page, and not checking in with somebody or checking in code. */
+const SAID = new RegExp(
+  `^${OPENING}check(?:ing)?[- ]?in\\b(?![- ]?(?:screen|page|form|flow|app|button|desk|system|kiosk|feature|times?|date|counter|e-?mail|message|process|code|counts?|list|table|api|endpoint|widget|reminders?|history|calendar|streaks?|and check[- ]?out|with|at|to|the|my|this|these|those|for (?:guests|members|patients|visitors|students)|is|was|does|doesn'?t|isn'?t|fails|breaks|crashes)\\b)`,
+  "i",
+);
+/** Named as Tact's own, it may come after other words: "Every few hours, run: Tact, check in". */
+const TACT_SAID = /\btact[,:]?\s+check[- ]?in\b(?! (?:screen|page|form|flow|button)\b)/i;
+/** A question or phrase that is a check-in when it is the whole sentence. */
+const WHOLE = new RegExp(
+  `^${OPENING}(?:what should (?:i|we|you) (?:work on|do|focus on)|what(?:'?s| is) (?:the )?(?:most )?(?:important|urgent|open|running|stuck|broken|waiting on me)|what needs (?:me|my attention|attention)|priorities|prioriti[sz]e(?: (?:everything|it all|(?:my|our) (?:day|work|week|tasks|list)))?|status (?:update|round)|(?:morning |daily )?brief|keep (?:everything|it all|things) (?:running|moving|going)(?: and (?:running|moving|going|optimi[sz]ed))?|optimi[sz]e everything|run everything)${TAIL}$`,
+  "i",
+);
+/** A short line that adds no job of its own, next to a check-in. */
+const FILLER = /^(?:(?:ok(?:ay)?|hey|hi|yo|now|please|tact|thanks?|thank you|go|keep|going|working|cooking|on|it|good morning|morning|continue|carry|lock|in)[,]?\s*)+$/i;
 
 export function isCheckIn(request: string): boolean {
-  return request.length <= 200 && CHECK_IN_WORDS.test(request);
+  if (request.length > 200) return false;
+  const parts = request.replace(/[’]/g, "'").split(/[.!?\n;]+(?:\s+|$)|\s+(?:and|then)\s+(?=what(?:'s| is| should| needs)\b)/i).map((part) => part.trim()).filter(Boolean);
+  const opening = parts.find((part) => !FILLER.test(part)) ?? "";
+  if (SAID.test(opening) || TACT_SAID.test(request)) return true;
+  return opening !== "" && parts.every((part) => WHOLE.test(part) || SAID.test(part) || FILLER.test(part));
 }
 
 interface RunLike {
