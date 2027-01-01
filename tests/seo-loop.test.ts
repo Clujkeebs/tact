@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BLOG_POSTS, postLinks } from "../src/content/blog";
 import { LocalStore } from "../src/lib/store";
 import { changedUrls, INDEXNOW_KEY, submitChanged } from "../src/lib/seo-loop/indexnow";
+import sitemap, { pageContents } from "../src/lib/sitemap";
 import { relatedPostsFor } from "../src/lib/seo-loop/related";
 import { GET as feed } from "../src/app/blog/feed.xml/route";
 import { mkdtempSync } from "node:fs";
@@ -62,6 +63,34 @@ describe("IndexNow", () => {
     expect(await submitChanged(store, entries, "https://www.tactmcp.com", ok)).toEqual({ submitted: 0 });
     expect(await submitChanged(store, entries, "http://localhost:3001", ok)).toEqual({ submitted: 0 });
     expect(bodies).toHaveLength(1);
+  });
+
+  it("announces a page edited twice in one day, and only that page", async () => {
+    const store = new LocalStore(mkdtempSync(join(tmpdir(), "indexnow-")));
+    const sent: string[][] = [];
+    const ok = (async (_: unknown, init?: RequestInit) => {
+      sent.push(JSON.parse(String(init?.body)).urlList);
+      return new Response(null, { status: 200 });
+    }) as typeof fetch;
+    const origin = "https://www.tactmcp.com";
+    const today = new Date("2027-01-01T07:00:00Z");
+    const page = (path: string, lastModified: string, content: unknown) => ({ url: origin + path, lastModified, content });
+    const old = page("/docs", "2026-12-20", "Docs");
+
+    // What production holds now: days only, the home page already sent today.
+    await submitChanged(store, [{ url: `${origin}/`, lastModified: "2027-01-01" }, { url: `${origin}/docs`, lastModified: "2026-12-20" }], origin, ok, today);
+    await submitChanged(store, [page("/", "2027-01-01", "Tact MCP"), old], origin, ok, today);
+    expect(sent[1]).toEqual([`${origin}/`]);
+    expect(await submitChanged(store, [page("/", "2027-01-01", "Tact MCP"), old], origin, ok, today)).toEqual({ submitted: 0 });
+
+    await submitChanged(store, [page("/", "2027-01-01", "Tact MCP, again"), old], origin, ok, today);
+    await submitChanged(store, [page("/", "2027-01-01", "Tact MCP, again"), page("/docs", "2026-12-20", "Docs, new")], origin, ok, today);
+    expect(sent.slice(2)).toEqual([[`${origin}/`], [`${origin}/docs`]]);
+  });
+
+  it("knows what every page in the sitemap says", () => {
+    const contents = pageContents();
+    for (const entry of sitemap()) expect(contents.get(entry.path), entry.path).toBeTruthy();
   });
 
   it("serves the key file IndexNow checks", () => {

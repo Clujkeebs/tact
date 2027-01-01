@@ -12,13 +12,14 @@ export async function register() {
 
   const attempt = async (index: number) => {
     try {
-      const [{ default: sitemap }, { submitChanged }, { getStore }, { appUrl }] = await Promise.all([
+      const [{ default: sitemap, pageContents }, { submitChanged }, { getStore }, { appUrl }] = await Promise.all([
         import("./lib/sitemap"),
         import("./lib/seo-loop/indexnow"),
         import("./lib/store"),
         import("./lib/env"),
       ]);
-      const entries = sitemap().map((entry) => ({ url: entry.url, lastModified: entry.lastModified }));
+      const contents = pageContents();
+      const entries = sitemap().map((entry) => ({ url: entry.url, lastModified: entry.lastModified, content: contents.get(entry.path) }));
       const result = await submitChanged(getStore(), entries, appUrl());
       console.info("[tact] indexnow", { attempt: index + 1, ...result });
       if (result.status && result.status !== 200 && result.status !== 202) schedule(index + 1);

@@ -74,6 +74,17 @@ export default function sitemap(): SitemapUrl[] {
   ];
 }
 
+/** What each page says, for telling search engines about an edit made on the day the page was last sent. */
+export function pageContents(): Map<string, unknown> {
+  return new Map<string, unknown>([
+    ...SITEMAP_PAGE_KEYS.map((key): [string, unknown] => [PAGE_SEO[key].path, [PAGE_SEO[key].title, PAGE_SEO[key].description]]),
+    ...SEO_PAGES.map((page): [string, unknown] => [seoPath(page.slug), page]),
+    ...[...ANSWERS, ...COMPARISONS].map((page): [string, unknown] => [guidePath(page), page]),
+    ...BLOG_POSTS.map((post): [string, unknown] => [postPath(post.slug), post]),
+    ...sites.map((site): [string, unknown] => [`/references/${site.slug}`, site]),
+  ]);
+}
+
 const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const HEAD = '<?xml version="1.0" encoding="UTF-8"?>\n';
 const NS = 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"';
