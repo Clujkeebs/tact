@@ -207,7 +207,7 @@ export default function PrivacyPage() {
                 Privacy, cookies and analytics consent.
               </h1>
               <p className="mt-4 text-lg leading-relaxed text-muted">
-                The short version: Tact needs an email, a key digest and usage counts. What your agent sends it to
+                The short version: Tact keeps your plan, a key digest, usage counts and your email if you give one. What your agent sends it to
                 keep (memories, its setup, the run log and saved skills) is private to your account, kept for a year
                 after the last change and deleted with the account. A problem your agent fixed is shared, scrubbed
                 and without your account, so other users&apos; agents avoid it too; you can turn that off. Analytics is

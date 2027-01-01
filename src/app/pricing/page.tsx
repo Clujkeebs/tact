@@ -51,7 +51,7 @@ function billingFaq(email: string): { q: string; a: string }[] {
       q: "Do I need a card to start?",
       a: trialIsLive()
         ? `No. Your first ${TRIAL_DAYS} days have every tool and up to ${count(PLANS[TRIAL_PLAN].callsPerMonth)} calls a month, with no card. After that you are on Free, with ${count(free.callsPerMonth)} calls a month, and Tact keeps everything it learned. You are charged only if you choose a paid plan.`
-        : `No. Free needs an email address and nothing else. It is not a trial: the ${count(free.callsPerMonth)} calls come back every month for as long as you use it.`,
+        : `No card, and no email either: connect your app and choose Continue without an email. Add an email later to open the account from another browser or to choose a paid plan. Free is not a trial: the ${count(free.callsPerMonth)} calls come back every month for as long as you use it.`,
     },
     {
       q: "What happens when I run out?",

@@ -20,6 +20,8 @@ Connect an app to Tact in two clicks, with no email and no password. Add an emai
 ### Fixed
 
 - A request that only mentions a check-in, priorities or what is broken, such as a check-in screen for a gym app, is now read as the job it is. Tact used to answer it with your list of open work.
+- What a helper agent writes for itself is no longer saved as something you asked for, and it can no longer answer or cancel something that waits on you. Agents mark those calls with origin inferred.
+- The pricing, privacy and sign-in pages now say that the free plan works without an email, and the sign-in page names the rules, lessons, skills and run history Tact keeps for you.
 
 ## 2026-12-23: One marketing plan for every assistant, long texts made small, and a free rules checker
 

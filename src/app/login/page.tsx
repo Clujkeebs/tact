@@ -332,9 +332,12 @@ export default async function LoginPage({
             <div>
               <dt className="font-medium text-ink">What Tact keeps</dt>
               <dd className={`text-muted ${MEASURE}`}>
-                Your email address and your plan
-                {mode === "password" ? ", and your password as a one-way digest, never as text" : ""}. One cookie keeps
-                you signed in on this browser for {sessionDays} days.
+                What your agent saves for you (rules, lessons, skills and run history), your plan, and your email if you
+                give one{mode === "password" ? ". A password is kept as a one-way digest, never as text" : ""}. One cookie
+                keeps you signed in on this browser for {sessionDays} days.{" "}
+                <Link href="/privacy" className="text-ink link-underline">
+                  Read the privacy policy
+                </Link>
               </dd>
             </div>
             <div>

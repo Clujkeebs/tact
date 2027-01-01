@@ -102,7 +102,7 @@ export const scopeSchema = z
   .default("global");
 
 export const Origin = z.enum(["typed", "voice", "uncertain", "inferred"]).optional()
-  .describe("Where the words came from. voice: the user dictated them, send them as said and no standing rule is saved from them. uncertain: you are not sure the user asked this, so nothing is run or saved. typed is the default.");
+  .describe("Where the words came from. voice: the user dictated them, send them as said and no standing rule is saved from them. uncertain: you are not sure the user asked this, so nothing is run or saved. inferred: an agent's own words, never saved as the user's ask. typed is the default.");
 export type Authority = "confirmed" | "explicit" | "inferred" | "unspecified";
 export interface Memory {
   provenance?: {

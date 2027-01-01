@@ -1606,7 +1606,9 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   }
   // What the speaker corrected while talking is applied to everything read from here on; intake reads the words as said so it can report the correction.
   // A message that only answers what waits on the user is acted on here. The raw text is read, because the lines matter.
-  const followsUp = !options.iteration && !options.snapshot && !resumed;
+  // An agent's own words (origin inferred) answer nothing for the user: a helper that writes "drop it" drops nothing.
+  const agentWords = input.origin === "inferred";
+  const followsUp = !options.iteration && !options.snapshot && !resumed && !agentWords;
   const heard: Heard = followsUp
     ? await safely(() => withAccountLock(userId, () => hearOwner(store, userId, input.project, rawInput.request, now)), { answered: [], onlyAnswer: false, maybe: [] })
     : { answered: [], onlyAnswer: false, maybe: [] };
@@ -1887,7 +1889,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
         () =>
           withAccountLock(userId, async () => {
             // "I approved the email" answers an ask. It is not a new one.
-            const result = await recordAsks(store, userId, { project: scope, run: id, asks: heard.onlyAnswer ? [] : said, ...carried }, now);
+            const result = await recordAsks(store, userId, { project: scope, run: id, asks: heard.onlyAnswer || agentWords ? [] : said, ...carried }, now);
             if (resumed?.run) await rebindMission(store, userId, resumed.token, id, now);
             return result;
           }),
