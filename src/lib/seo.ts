@@ -39,7 +39,8 @@ export const PAGE_SEO = {
   home: {
     path: "/",
     updated: "2027-01-01",
-    title: "Tact: your AI stops making the same mistake twice",
+    // "MCP" is in the title because people look for the product as "tact mcp"; "tact" alone is an everyday word.
+    title: "Tact MCP: your AI stops making the same mistake twice",
     description: `Tact gives Claude Code, Cursor or any MCP client your rules and past lessons before each task, and keeps what went wrong after it. ${calls("free")} calls a month free.`,
   },
   pricing: {

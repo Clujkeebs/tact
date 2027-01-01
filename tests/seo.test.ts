@@ -115,6 +115,7 @@ describe("search metadata", () => {
     // The home page leads with its promise, on the page and in search and link previews.
     expect(home.openGraph?.title).toBe(PAGE_SEO.home.title);
     expect(PAGE_SEO.home.title).toMatch(/your AI stops making the same mistake twice/i);
+    expect(PAGE_SEO.home.title).toMatch(/^Tact MCP\b/);
     expect(String(home.openGraph?.title)).not.toContain("Tact — design judgement for AI agents · Tact");
   });
 
