@@ -148,7 +148,7 @@ describe("while the offer is on", () => {
         expect(words(await render(LoginPage({ searchParams: search(query) })))).not.toMatch(/gift is ready|Eligible new accounts|invited you/);
       }
     }
-    for (const account of [inviter, { id: "unrelated" }]) {
+    for (const account of [inviter, { id: "unrelated", email: "unrelated@example.test" }]) {
       session.user = account;
       await expect(LoginPage({ searchParams: search({next:checkout}) })).rejects.toThrow("to /pricing?buy=pro");
     }

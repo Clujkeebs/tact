@@ -411,7 +411,7 @@ it("counts retained receipts per outside signup, independent of holds and active
   try {
     process.env.ADMIN_EMAILS = actor;
     await expect(store.activationCounts({ ...input, actor: "ordinary@example.test" })).rejects.toThrow("Administrator required");
-    expect((await store.activationCounts(input))[0]).toMatchObject({ registered: 0, outside: 0, started: 0 });
+    expect((await store.activationCounts(input))[0]).toMatchObject({ registered: 0, outside: 0, guests: 0, started: 0 });
     await db.exec(`begin;
       insert into users(email,created_at) values
         ('a@sample.dev','2001-01-25'),('b@sample.dev','2001-01-02'),('c@sample.dev','2001-01-01'),
@@ -427,9 +427,9 @@ it("counts retained receipts per outside signup, independent of holds and active
         select id,'pick_fonts','2001-01','2001-01-30',case when email='b@sample.dev' then '2001-01-30'::timestamptz end
           from users where email in ('b@sample.dev','c@sample.dev');`);
     expect(await store.activationCounts(input)).toEqual([
-      { days: 0, registered: 5, outside: 3, started: 1, result: 2, silent: 1, active: 1 },
-      { days: 30, registered: 4, outside: 2, started: 1, result: 2, silent: 0, active: 1 },
-      { days: 7, registered: 3, outside: 1, started: 1, result: 1, silent: 0, active: 1 },
+      { days: 0, registered: 5, outside: 3, guests: 0, started: 1, result: 2, silent: 1, active: 1 },
+      { days: 30, registered: 4, outside: 2, guests: 0, started: 1, result: 2, silent: 0, active: 1 },
+      { days: 7, registered: 3, outside: 1, guests: 0, started: 1, result: 1, silent: 0, active: 1 },
     ]);
   } finally {
     if (before === undefined) delete process.env.ADMIN_EMAILS;

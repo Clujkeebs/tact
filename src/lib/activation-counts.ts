@@ -17,6 +17,8 @@ export type ActivationCounts = {
   days: number;
   registered: number;
   outside: number;
+  /** Outside accounts that have not added an email yet. */
+  guests: number;
   started: number;
   result: number;
   silent: number;
@@ -32,10 +34,10 @@ export async function activationCounts(store: Pick<Store, "activationCounts">, r
   if (!isAdmin(request.actor) || !store.activationCounts) return null;
   try {
     const rows = await store.activationCounts(request);
-    if (rows.length !== 3 || !rows.every(({days, registered, outside, started, result, silent, active}, index) =>
+    if (rows.length !== 3 || !rows.every(({days, registered, outside, guests, started, result, silent, active}, index) =>
       days === [0, 30, 7][index] &&
-      [registered, outside, started, result, silent, active].every(n => Number.isSafeInteger(n) && n >= 0) &&
-      outside <= registered && active <= outside && Math.max(started, result) + silent <= outside
+      [registered, outside, guests, started, result, silent, active].every(n => Number.isSafeInteger(n) && n >= 0) &&
+      outside <= registered && guests <= outside && active <= outside && Math.max(started, result) + silent <= outside
     )) return null;
     return rows;
   } catch {

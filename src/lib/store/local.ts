@@ -1,4 +1,5 @@
 import { isInternal, type CountRequest } from "../activation-counts";
+import { isGuest } from "../auth/guest";
 import { isAdmin } from "../leads";
 import { pageSize, type AccountQuery, type AccountRow } from "../operator";
 import { randomUUID } from "node:crypto";
@@ -227,6 +228,17 @@ export class LocalStore implements Store {
     });
   }
 
+  async claimGuest(userId: string, { email, hash }: { email: string; hash: string | null }): Promise<UserRecord | null> {
+    const address = email.trim().toLowerCase();
+    return this.mutate(() => {
+      const user = this.db.users.find((u) => u.id === userId && !u.deleted_at && isGuest(u.email));
+      if (!user || this.db.passwords[userId] || this.db.users.some((u) => u.email === address)) return null;
+      user.email = address;
+      if (hash) this.db.passwords[userId] = hash;
+      return user;
+    });
+  }
+
   async replacePasswordHash(userId: string, before: string | null, hash: string): Promise<boolean> {
     return this.mutate(() => {
       if (!this.db.users.some((u) => u.id === userId && !u.deleted_at) || (this.db.passwords[userId] ?? null) !== before) return false;
@@ -410,12 +422,13 @@ export class LocalStore implements Store {
       const plans = new Map(this.db.subscriptions.map(s => [s.user_id, s]));
       return [0, 30, 7].map(days => {
         const since = new Date(Date.parse(until) - days * 86400000).toISOString();
-        const counts = { days, registered: 0, outside: 0, started: 0, result: 0, silent: 0, active: 0 };
+        const counts = { days, registered: 0, outside: 0, guests: 0, started: 0, result: 0, silent: 0, active: 0 };
         for (const user of this.db.users) {
           if (user.deleted_at || user.created_at >= until || (days && user.created_at < since)) continue;
           counts.registered++;
           if (isInternal(user.email)) continue;
           counts.outside++;
+          if (isGuest(user.email)) counts.guests++;
           const used = receipts.get(user.id);
           if (!used) counts.silent++;
           if (used?.has("start")) counts.started++;

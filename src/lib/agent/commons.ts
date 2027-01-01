@@ -1,3 +1,4 @@
+import { isGuest } from "../auth/guest";
 import { createHmac } from "node:crypto";
 import { keyPepper } from "../env";
 import type { Store } from "../store/types";
@@ -116,6 +117,9 @@ export async function contributeLesson(
     if (!(await sharingEnabled(store, userId))) return false;
     const text = scrub(input.text);
     if (!shareable(text)) return false;
+    // One person could make many guests, and a lesson is shown once two accounts report it.
+    const author = await store.getUserById(userId);
+    if (author && isGuest(author.email)) return false;
     const now = (input.now ?? new Date()).toISOString();
     const code = accountCode(userId);
     const table = await readTable(store);

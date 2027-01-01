@@ -1,9 +1,11 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { sessionSecret } from "../env";
+import { isGuest } from "./guest";
 import { getStore } from "../store";
 import type { UserRecord } from "../types";
 import {
+  GUEST_SESSION_SECONDS,
   SESSION_COOKIE,
   SESSION_MAX_AGE_SECONDS,
   createSessionValue,
@@ -12,14 +14,15 @@ import {
 
 /** Server-only session helpers (they touch next/headers). */
 
-export async function setSessionCookie(userId: string): Promise<void> {
+export async function setSessionCookie(userId: string, guest = false): Promise<void> {
   const jar = await cookies();
-  jar.set(SESSION_COOKIE, createSessionValue(userId, sessionSecret()), {
+  const maxAge = guest ? GUEST_SESSION_SECONDS : SESSION_MAX_AGE_SECONDS;
+  jar.set(SESSION_COOKIE, createSessionValue(userId, sessionSecret(), undefined, maxAge, guest), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: SESSION_MAX_AGE_SECONDS,
+    maxAge,
   });
 }
 
@@ -42,6 +45,7 @@ export async function getSessionUser(): Promise<UserRecord | null> {
     const user = await getStore().getUserById(payload.uid);
     // A deleted account keeps a tombstone row; its sessions are over.
     if (!user || user.deleted_at) return null;
+    if (payload.g && !isGuest(user.email)) return null;
     return user;
   } catch {
     // A missing, expired or forged cookie is an expected signed-out request.

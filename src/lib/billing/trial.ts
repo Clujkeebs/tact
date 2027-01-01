@@ -1,3 +1,4 @@
+import { isGuest } from "../auth/guest";
 import { optionalEnv } from "../env";
 import { TRIAL_DAYS, trialIsLive } from "../plans";
 import type { SubscriptionRecord, UserRecord } from "../types";
@@ -20,7 +21,9 @@ export interface Trial {
   days_left: number;
 }
 
-export function trialFor(user: Pick<UserRecord, "created_at">, subscription: Pick<SubscriptionRecord, "status"> | null, now: Date = new Date()): Trial | null {
+export function trialFor(user: Pick<UserRecord, "created_at" | "email">, subscription: Pick<SubscriptionRecord, "status"> | null, now: Date = new Date()): Trial | null {
+  // A guest costs nothing to make, so free days wait for an email.
+  if (isGuest(user.email)) return null;
   if (!trialIsLive(now) || (subscription && LIVE.has(subscription.status))) return null;
   const joined = Date.parse(user.created_at);
   if (!Number.isFinite(joined)) return null;

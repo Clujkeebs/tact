@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { ConsentForm, SwitchAccount } from "@/components/consent-form";
 import { SiteNav } from "@/components/site-nav";
 import { loadCurrentAccount } from "@/lib/account";
+import { isGuest } from "@/lib/auth/guest";
 import { getSessionUser } from "@/lib/auth/server";
 import { sessionSecret } from "@/lib/env";
 import { OAuthError, REFRESH_TTL_SECONDS, consentToken, parseAuthorize } from "@/lib/oauth";
@@ -95,6 +96,7 @@ export default async function AuthorizePage({
   const user = await getSessionUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(`/oauth/authorize?${query.toString()}`)}`);
 
+  const guest = isGuest(user.email);
   const { params, client } = parsed;
   const consent = consentToken(user.id, params, sessionSecret());
   const target = describeTarget(params.redirect_uri);
@@ -138,10 +140,16 @@ export default async function AuthorizePage({
             <div className="sm:contents">
               <dt className="text-muted">Your account</dt>
               <dd className="min-w-0">
-                <span className="break-all text-ink">{user.email}</span>
+                <span className="break-all text-ink">{guest ? "A guest account with no email" : user.email}</span>
                 {plan ? <span className="text-muted">, on the {PLANS[plan].name} plan</span> : null}
                 <span className="block">
-                  <SwitchAccount />
+                  {guest ? (
+                    <Link href={`/login?next=${encodeURIComponent(`/oauth/authorize?${query.toString()}`)}`} className="inline-flex min-h-10 items-center text-ink link-underline">
+                      Use my email instead
+                    </Link>
+                  ) : (
+                    <SwitchAccount />
+                  )}
                 </span>
               </dd>
             </div>

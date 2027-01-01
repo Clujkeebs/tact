@@ -7,6 +7,7 @@ import { previewMigration } from "../agent/migration-preview";
 import { designKit } from "../agent/design-kit";
 import { CreativeLookup, creativeReferences } from "../agent/optional-recommendations";
 import { CanonicalUrl } from "../tools/discovery";
+import { upgradeThroughKeep } from "../auth/guest";
 import { INVITES_STOPPED, stoppedInvites } from "../growth/finish";
 import { ImportContextInput, importContext } from "../agent/import-context";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -92,6 +93,8 @@ export interface McpContext {
   admin?: boolean;
   /** Owner, staff and test accounts: their runs are left out of the numbers every account shares. */
   internal?: boolean;
+  /** Set for a guest (an account with no email yet): the link that adds one. */
+  keepUrl?: string;
   appUrl: string;
   analyticsConsent?: boolean;
   now?: Date;
@@ -99,6 +102,20 @@ export interface McpContext {
   savedPrompts?: SavedPromptRecord[];
   /** Lean mode (`?tools=lean`): list only LEAN_TOOL_NAMES and reach every other tool through `use`. */
   lean?: boolean;
+}
+
+/** A guest's rules and lessons are lost with the browser that made them, and a plan needs an address: say so after work, and at the limit. */
+function withGuestNote(context: McpContext, reply: unknown, only?: "limited"): unknown {
+  if (!context.keepUrl || !reply || typeof reply !== "object") return reply;
+  const { ok: done, status } = reply as { ok?: unknown; status?: unknown };
+  if (done === false || (only && status !== only)) return reply;
+  return {
+    ...reply,
+    guest: {
+      say: `${only ? "You are using Tact as a guest. The upgrade link asks for your email first. To add it without upgrading, open" : "You are using Tact as a guest. To keep these rules and lessons, add your email here:"} ${context.keepUrl}`,
+      rule: "Tell the user this once in a chat, link included, after your result. The link is theirs alone: never post it, save it in a file or open it yourself.",
+    },
+  };
 }
 
 /** Every tool this server registers, by name. */
@@ -266,7 +283,12 @@ function registerAll(server: ServerHost, context: McpContext): void {
     server.registerTool(entry.name, LOADED_FIRST.has(entry.name) ? { ...entry.config, _meta: { ...ALWAYS_LOAD } } : entry.config, entry.handler);
   const tools: ToolHost = {
     registerTool(name, config, handler) {
-      const entry: ToolEntry = { name, config, handler: handler as ToolEntry["handler"] };
+      const run = handler as ToolEntry["handler"];
+      const { keepUrl } = context;
+      const entry: ToolEntry = { name, config, handler: keepUrl ? async (args) => {
+        const result = await run(args);
+        return { ...result, content: result.content.map((block) => ({ ...block, text: upgradeThroughKeep(block.text, keepUrl) })) };
+      } : run };
       registry.set(name, entry);
       if (!lean) list(entry);
     },
@@ -652,7 +674,7 @@ function registerRunTools(tools: ToolHost, context: McpContext) {
       const said = args.request;
       // "No invite notes" on its own is a setting, not a task: no run is opened and no call is used.
       if (said.length <= 80 && args.origin !== "uncertain" && (await stoppedInvites(context.store, context.userId, said))) return { status: "saved", next: INVITES_STOPPED };
-      const reply = await begin(args);
+      const reply = withGuestNote(context, await begin(args), "limited");
       const opened = reply as { run_id?: unknown; ask_first?: unknown };
       if (typeof opened.run_id === "string") {
         const asksFirst = Array.isArray(opened.ask_first) && opened.ask_first.length > 0;
@@ -715,7 +737,7 @@ function registerRunTools(tools: ToolHost, context: McpContext) {
     { ...workspaceToolMeta("finish"), inputSchema: { ...FinishInput.shape, evidence }, annotations: { ...writes, idempotentHint: true } },
     wrap("finish", async (args: FinishInput) => {
       limitedPerHour(context, "finishes", 240);
-      return finishRun(context.store, context.userId, context.plan, args, { appUrl: context.appUrl, now: context.now, internal: context.internal ?? context.admin });
+      return withGuestNote(context, await finishRun(context.store, context.userId, context.plan, args, { appUrl: context.appUrl, now: context.now, internal: context.internal ?? context.admin }));
     }),
   );
 

@@ -3,6 +3,7 @@ import { isSameOrigin, readJsonObject } from "@/lib/api/http";
 import { createResetToken, RESET_HOURS } from "@/lib/auth/reset";
 import { getSessionUser } from "@/lib/auth/server";
 import { appUrl, sessionSecret } from "@/lib/env";
+import { isGuest } from "@/lib/auth/guest";
 import { isAdmin } from "@/lib/leads";
 import { getStore } from "@/lib/store";
 
@@ -20,7 +21,7 @@ export async function POST(request: Request) {
   try {
     const store = getStore();
     const user = await store.getUserByEmail(parsed.data.email);
-    if (!user || user.deleted_at || isAdmin(user.email)) return reply(404);
+    if (!user || user.deleted_at || isAdmin(user.email) || isGuest(user.email)) return reply(404);
     const token = createResetToken(user.id, await store.getPasswordHash(user.id), sessionSecret());
     console.info(`[tact] password reset link made for account ${user.id} by ${actor.id}`);
     // After the #, so the link's secret reaches no server log and no analytics.

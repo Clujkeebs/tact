@@ -14,6 +14,8 @@ import { PostgresStore, type SqlExecutor } from "../src/lib/store/postgres";
 const mocks = vi.hoisted(() => ({
   store: { current: null as PostgresStore | null },
   sessions: [] as string[],
+  /** The account the calling browser is signed in to. */
+  browser: { current: null as string | null },
 }));
 
 vi.mock("@/lib/store", () => ({ getStore: () => mocks.store.current }));
@@ -21,6 +23,7 @@ vi.mock("@/lib/auth/server", () => ({
   setSessionCookie: async (userId: string) => {
     mocks.sessions.push(userId);
   },
+  getSessionUser: async () => (mocks.browser.current ? mocks.store.current!.getUserById(mocks.browser.current) : null),
 }));
 
 import { POST as login } from "../src/app/api/auth/login/route";

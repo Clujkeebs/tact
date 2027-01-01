@@ -1,14 +1,17 @@
 import { readAcquisitionCookie } from "@/lib/acquisition";
 import { noteSignup } from "@/lib/growth/account";
 import { growthOpen } from "@/lib/growth/offer";
-import { markReferralUsed, readReferralCookie, recordReferral } from "@/lib/referrals";
+import { listGrants } from "@/lib/oauth";
+import { activateIfDue, guestReferralKey, markReferralUsed, readReferralCookie, recordReferral } from "@/lib/referrals";
+import { currentPeriod } from "@/lib/usage";
 import { channelOf, recordChannelSignup } from "@/lib/channels";
 import { clientIp, errorResponse, isSameOrigin, json, readJsonObject } from "@/lib/api/http";
 import { parseConsentCookie } from "@/lib/analytics";
 import { recordSignup } from "@/lib/analytics/server";
 import { verifyAccessCode } from "@/lib/auth/access";
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
-import { setSessionCookie } from "@/lib/auth/server";
+import { isGuest, isGuestDomain, readKeepToken } from "@/lib/auth/guest";
+import { getSessionUser, setSessionCookie } from "@/lib/auth/server";
 import { requestEmailCode, verifyEmailCode } from "@/lib/auth/supabase";
 import { authMode, sessionSecret } from "@/lib/env";
 import { AuthError, RateLimitError, ServiceError, ValidationError } from "@/lib/errors";
@@ -40,6 +43,14 @@ async function finishSignIn(store: Store, request: Request, email: string, id?: 
   await startSession(store, request, user, !existing);
 }
 
+async function guestReferral(store: Store, userId: string): Promise<string | null> {
+  const key = guestReferralKey(userId);
+  const held = (await store.cacheGet(key))?.output as { code?: unknown } | null | undefined;
+  if (!held) return null;
+  await store.cacheDelete(key);
+  return typeof held.code === "string" ? held.code : null;
+}
+
 async function startSession(store: Store, request: Request, user: UserRecord, created: boolean) {
   await setSessionCookie(user.id);
   // This browser has an account now, so a second one made here is not a friend of the first.
@@ -51,7 +62,9 @@ async function startSession(store: Store, request: Request, user: UserRecord, cr
     let referred = false;
     let referrer: string | null = null;
     try {
-      referrer = await recordReferral(store, user.id, readReferralCookie(request.headers.get("cookie")));
+      referrer = await recordReferral(store, user.id, readReferralCookie(request.headers.get("cookie")) ?? (await guestReferral(store, user.id)));
+      // A guest may have used calls already, and the bonus is due from the first one.
+      if (referrer && (await store.countBillableUsage(user.id, currentPeriod())) > 0) await activateIfDue(store, user.id, 1);
       referred = Boolean(referrer);
     } catch (error) {
       console.warn("[tact] referral write failed", error);
@@ -88,6 +101,28 @@ const WRONG_PASSWORD = {
   error: { code: "invalid_password", message: "That email and password do not match." },
 } as const;
 
+/** The guest account this request may add an email to: the one in a keep link, else the one this browser is using. */
+async function guestOf(store: Store, keep: unknown): Promise<UserRecord | null> {
+  if (keep !== undefined) {
+    const id = readKeepToken(keep, sessionSecret());
+    const user = id ? await store.getUserById(id) : null;
+    if (!user || user.deleted_at || !isGuest(user.email)) {
+      throw new ValidationError("This link has expired or was already used. Ask your agent for a new one, or sign in with your email.", []);
+    }
+    return user;
+  }
+  const user = await getSessionUser();
+  return user && isGuest(user.email) ? user : null;
+}
+
+/** What already reaches the guest a link is for. The person adding an email sees it first, because the link may not be their own. */
+async function connectedTo(store: Store, keep: unknown): Promise<string[]> {
+  const guest = await guestOf(store, keep);
+  if (!guest) return [];
+  const [apps, keys] = await Promise.all([listGrants(store, guest.id), store.listApiKeys(guest.id)]);
+  return [...apps.map((app) => app.client_name.slice(0, 60)), ...(keys.some((key) => !key.revoked_at) ? ["an API key"] : [])].slice(0, 6);
+}
+
 /**
  * Password sign-in for plain-Postgres deployments: the second step either
  * creates the account with this password or checks it against the stored one.
@@ -98,6 +133,7 @@ async function passwordSignIn(
   email: string,
   password: string,
   account: UserRecord | null,
+  keep: unknown,
 ) {
   if (account) {
     const digest = await store.getPasswordHash(account.id);
@@ -123,6 +159,13 @@ async function passwordSignIn(
   const problem = passwordProblem(password);
   if (problem) {
     return json({ ok: false, error: { code: "weak_password", message: problem } }, 400);
+  }
+  const guest = await guestOf(store, keep);
+  if (guest) {
+    const kept = await store.claimGuest(guest.id, { email, hash: await hashPassword(password) });
+    if (!kept) return json(WRONG_PASSWORD, 400);
+    await startSession(store, request, kept, true);
+    return json({ ok: true, mode: "password", step: "done", next: "/dashboard", created: true, kept: true });
   }
   const user = await store.upsertUser({ email });
   if (!(await store.setPasswordHashIfUnset(user.id, await hashPassword(password)))) {
@@ -165,6 +208,7 @@ export async function POST(request: Request) {
     const email = String(body.email ?? "").trim().toLowerCase();
     if (!EMAIL_PATTERN.test(email)) throw new ValidationError("Enter a valid email address.", []);
     if (email.length > 254) throw new ValidationError("That email address is too long.", []);
+    if (isGuestDomain(email)) throw new ValidationError("Enter your own email address.", []);
 
     const code = String(body.code ?? "").trim();
     // Never trimmed: leading and trailing spaces are part of a password.
@@ -253,12 +297,13 @@ export async function POST(request: Request) {
           mode,
           step: "password",
           existing: Boolean(account),
+          ...(body.keep !== undefined && !account ? { connected: await connectedTo(store, body.keep) } : {}),
           message: account
             ? "Enter your password."
             : "New here? Choose a password (10+ characters) to create your account.",
         });
       }
-      return await passwordSignIn(store, request, email, password, account);
+      return await passwordSignIn(store, request, email, password, account, body.keep);
     }
 
     if (mode === "supabase") {
@@ -285,7 +330,10 @@ export async function POST(request: Request) {
 
     // Dev mode: no email verification. Only reachable outside production unless
     // ALLOW_DEV_AUTH=true is set explicitly.
-    await finishSignIn(store, request, email);
+    const guest = account ? null : await guestOf(store, body.keep);
+    const kept = guest && (await store.claimGuest(guest.id, { email, hash: null }));
+    if (kept) await startSession(store, request, kept, true);
+    else await finishSignIn(store, request, email);
     return json({ ok: true, mode: "dev", step: "done", next: "/dashboard" });
   } catch (error) {
     return errorResponse(error);

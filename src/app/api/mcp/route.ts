@@ -1,4 +1,5 @@
 import { isInternal, markJourney } from "@/lib/agent/journey";
+import { isGuest, keepLink } from "@/lib/auth/guest";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { SUPPORTED_PROTOCOL_VERSIONS } from "@modelcontextprotocol/sdk/types.js";
 import { createMcpHandler, isLegacyRequest } from "@modelcontextprotocol/server";
@@ -176,6 +177,7 @@ async function handle(request: Request): Promise<Response> {
     plan: auth.account.plan,
     admin: auth.account.admin,
     internal: isInternal(auth.user.email),
+    ...(isGuest(auth.user.email) ? { keepUrl: keepLink(appUrl(), auth.user.id, sessionSecret()) } : {}),
     appUrl: appUrl(),
     analyticsConsent: auth.user.analytics_consent === true,
     savedPrompts: (await wantsPrompts(request)) ? await store.listSavedPrompts(auth.user.id) : [],

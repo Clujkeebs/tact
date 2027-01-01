@@ -12,6 +12,8 @@ import type { UsageRecord } from "../src/lib/types";
 import { currentPeriod } from "../src/lib/usage";
 
 const dirs: string[] = [];
+/** The server's clock. Usage rows use the same month, or the quota test stops working when a new month begins. */
+const NOW = new Date("2026-12-01T00:00:00.000Z");
 
 beforeAll(() => {
   process.env.AUTH_SECRET = "mcp-test-secret-0123456789";
@@ -30,7 +32,7 @@ async function connect(store: LocalStore, userId: string) {
     apiKeyId: null,
     plan: "free",
     appUrl: "https://tact.dev",
-    now: new Date("2026-12-01T00:00:00.000Z"),
+    now: NOW,
   });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);
@@ -141,7 +143,7 @@ describe("MCP server", () => {
         latency_ms: 1,
         cached: false,
         billable: true,
-        period_month: currentPeriod(),
+        period_month: currentPeriod(NOW),
         created_at: new Date().toISOString(),
       };
       await store.recordUsage(record);

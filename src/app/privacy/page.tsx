@@ -41,7 +41,7 @@ const COOKIES = [
   {
     name: "tact_session",
     purpose: "Keeps you signed in to the dashboard.",
-    life: "30 days",
+    life: "30 days, or 400 days for a guest account with no email",
     kind: "Essential",
   },
   {
@@ -234,7 +234,8 @@ export default function PrivacyPage() {
             <ul>
               <li>
                 <strong className="text-ink">Account data.</strong> Your email address, the date the account was
-                created and your plan. If you pay, Stripe is the processor and we store the Stripe customer and
+                created and your plan. You can start as a guest with no email: the account then has a made-up address and a
+                cookie in your browser, and we learn your email only if you add it. If you pay, Stripe is the processor and we store the Stripe customer and
                 subscription identifiers, never card details.
               </li>
               <li>

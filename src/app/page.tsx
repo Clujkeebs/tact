@@ -369,7 +369,7 @@ export default async function HomePage() {
             <div className="min-w-0">
               <h3 className="type-h4">2. Sign in when your app asks</h3>
               <p className="type-body mt-1.5 max-w-[48ch]">
-                New here? You can make your free account on the same screen. An app that uses a key skips this step.
+                New here? Choose Continue without an email and add one later. An app that uses a key skips this step.
                 {!signedIn && (
                   <>
                     {" "}Want the account first?{" "}

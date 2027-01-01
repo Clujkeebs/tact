@@ -25,6 +25,7 @@ import { SiteNav } from "@/components/site-nav";
 import { UsageChart } from "@/components/usage-chart";
 import { loadCurrentAccount } from "@/lib/account";
 import { broker } from "@/lib/portable/broker";
+import { isGuest } from "@/lib/auth/guest";
 import { requireUser } from "@/lib/auth/server";
 import { appUrl, authMode, stripeReadiness } from "@/lib/env";
 import { formatDate, formatUsd } from "@/lib/format";
@@ -76,6 +77,7 @@ export default async function DashboardPage({
   const user = await requireUser(installDashboard(client));
   const account = await loadCurrentAccount(user);
   const limits = planLimits(account.plan);
+  const guest = isGuest(user.email);
   const unlimited = unlimitedToolsFor(account.plan);
   // Every read below is keyed by the signed-in user's id and nothing else.
   const [{ quota, summary, days, keys, recent, activated }, agent, savedPrompts, training] = await Promise.all([
@@ -162,7 +164,7 @@ export default async function DashboardPage({
           <div className="min-w-0">
             <h1 className="font-heading text-4xl tracking-tight">Dashboard</h1>
             <p className="mt-1.5 text-sm text-muted [overflow-wrap:anywhere]">
-              {user.email}
+              {guest ? "Guest account" : user.email}
               <span className="mx-2 text-line" aria-hidden="true">/</span>
               <span className="text-ink">{account.admin ? "Admin" : planName}</span>
               {account.admin ? (
@@ -189,9 +191,24 @@ export default async function DashboardPage({
             <Link href="/docs" className={HEADER_LINK}>
               Docs
             </Link>
-            <SignOutButton />
+            <SignOutButton guest={guest} />
           </nav>
         </header>
+
+        {guest ? (
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 rounded-card border border-warning/40 bg-warning/10 px-4 py-3.5 sm:px-5">
+            <div className="min-w-0 max-w-prose text-sm leading-relaxed">
+              <p className="font-medium text-ink">Only this browser can open this account.</p>
+              <p className="mt-0.5 text-muted">
+                Add an email to keep your rules and lessons and to open them anywhere. Clearing this browser&apos;s cookies
+                before then locks you out.
+              </p>
+            </div>
+            <Link href="/login?next=/dashboard" className="btn-primary w-full whitespace-nowrap sm:w-auto">
+              Add your email
+            </Link>
+          </div>
+        ) : null}
 
         {/* For an account already at work: what is on record and what waits, before any panel. */}
         {connected ? (

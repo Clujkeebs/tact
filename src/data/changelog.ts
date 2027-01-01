@@ -16,6 +16,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2027-01-01",
+    title: "Start without an email",
+    summary: "Connect an app to Tact in two clicks, with no email and no password. Add an email later and everything Tact learned stays.",
+    changes: [
+      { kind: "added", text: "Continue without an email. When your app opens the Tact sign-in page, one click makes a free account with the same 50 calls a month. Add an email from the dashboard, or from the link your agent gives you after a task, and your rules, lessons and connected apps stay as they are. Until you add one, only that browser can open the account." },
+    ],
+  },
+  {
     date: "2026-12-23",
     title: "One marketing plan for every assistant, long texts made small, and a free rules checker",
     summary:

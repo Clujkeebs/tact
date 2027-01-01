@@ -4,6 +4,14 @@
 
 Product changes to Tact, newest first. Also at /changelog and /changelog.xml.
 
+## 2027-01-01: Start without an email
+
+Connect an app to Tact in two clicks, with no email and no password. Add an email later and everything Tact learned stays.
+
+### Added
+
+- Continue without an email. When your app opens the Tact sign-in page, one click makes a free account with the same 50 calls a month. Add an email from the dashboard, or from the link your agent gives you after a task, and your rules, lessons and connected apps stay as they are. Until you add one, only that browser can open the account.
+
 ## 2026-12-23: One marketing plan for every assistant, long texts made small, and a free rules checker
 
 Your agents now share one marketing plan, can check their own work against your exact words, and can read a very long document without filling up on it. Paste a CLAUDE.md, AGENTS.md or Cursor rules file and see what an agent will miss, without the text leaving your browser. New guides answer the questions people ask about agent memory, with the numbers from our own published runs, including where Tact lost.

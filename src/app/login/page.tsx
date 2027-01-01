@@ -4,10 +4,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { LoginForm } from "@/components/login-form";
+import { SignOutButton } from "@/components/sign-out-button";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
 import { safeNextPath } from "@/lib/auth/next-path";
 import { PASSWORD_MIN_LENGTH } from "@/lib/auth/password";
+import { isGuest } from "@/lib/auth/guest";
 import { getSessionUser } from "@/lib/auth/server";
 import { SESSION_MAX_AGE_SECONDS } from "@/lib/auth/session";
 import { authMode, sessionSecret, stripeReadiness } from "@/lib/env";
@@ -137,13 +139,19 @@ function stepsFor(flow: Flow, mode: Mode, billingEnabled: boolean, creating: boo
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string | string[]; mode?: string }>;
+  searchParams: Promise<{ next?: string | string[]; mode?: string; keep?: string | string[] }>;
 }) {
   const params = await searchParams;
   const next = safeNextPath(params.next);
 
   const user = await getSessionUser();
-  if (user) redirect(next);
+  // A guest comes here to add an email, so it is not sent onward.
+  const isKept = user !== null && isGuest(user.email);
+  // Or from the link their agent gave them, in a browser that has never seen the account, or is signed in to another.
+  const byLink = params.keep === "1";
+  if (user && !isKept && !byLink) redirect(next);
+  const otherAccount = byLink && user && !isKept ? user.email : null;
+  const keeping = isKept || byLink;
 
   const mode = authMode();
   // Only a password account is made by a separate choice; elsewhere the first sign-in makes it.
@@ -156,6 +164,8 @@ export default async function LoginPage({
     : undefined;
   const invited = isReferralCode(code) && await referralOwner(getStore(), code).catch(() => null);
   const billingEnabled = stripeReadiness().ready;
+  // A paid plan needs an address, so checkout is the one place that does not offer it.
+  const guests = (mode === "password" || mode === "dev") && flow.kind !== "plan" && !keeping;
   const steps = stepsFor(flow, mode, billingEnabled, creating);
   const freeCalls = count(PLANS.free.callsPerMonth);
   const sessionDays = Math.round(SESSION_MAX_AGE_SECONDS / 86_400);
@@ -173,9 +183,11 @@ export default async function LoginPage({
         className="container-page grid min-h-[calc(100dvh-var(--nav-h,4rem))] content-start gap-x-16 gap-y-8 py-10 sm:py-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:gap-y-10 lg:py-20"
       >
         <div className="max-w-xl lg:col-start-1 lg:row-start-1">
-          <h1 className="font-heading text-4xl tracking-tight sm:text-5xl">Connect your agent to Tact</h1>
+          <h1 className="font-heading text-4xl tracking-tight sm:text-5xl">{keeping ? "Keep your Tact account" : "Connect your agent to Tact"}</h1>
           <p className={`mt-4 leading-relaxed text-muted ${MEASURE}`}>
-            {flow.kind === "app" ? (
+            {keeping ? (
+              flow.kind === "plan" ? "A paid plan needs an email for receipts. Add yours, then you go straight to checkout." : "You are using Tact as a guest. Add an email and a password, and you can open this account from any browser."
+            ) : flow.kind === "app" ? (
               <>
                 {flow.name ? (
                   <>
@@ -184,7 +196,7 @@ export default async function LoginPage({
                 ) : (
                   "An app asked to use your Tact account."
                 )}{" "}
-                Sign in, then decide on the next page. Nothing is shared before that.
+                Sign in{guests ? " or continue without an email" : ""}, then decide on the next page. Nothing is shared before that.
               </>
             ) : flow.kind === "plan" ? (
               billingEnabled ? (
@@ -204,19 +216,26 @@ export default async function LoginPage({
               </>
             )}
           </p>
+          {otherAccount ? (
+            <p className={`mt-4 border-l-2 border-accent pl-4 leading-relaxed text-ink ${MEASURE}`}>
+              This browser is signed in as <bdi className="break-all">{otherAccount}</bdi>. The guest account is a separate one, so give it a different email. This browser then opens that account instead.
+            </p>
+          ) : null}
           {invited ? (
             <p className={`mt-4 border-l-2 border-accent pl-4 leading-relaxed text-ink ${MEASURE}`}>
               Eligible new accounts may receive {INVITE.friendDays} days of Pro. Check your dashboard after signup.
             </p>
           ) : null}
-          {flow.kind === "dashboard" ? null : <p className={`mt-2 text-sm leading-relaxed text-muted ${MEASURE}`}>{newAccount}</p>}
+          {flow.kind === "dashboard" || keeping ? null : <p className={`mt-2 text-sm leading-relaxed text-muted ${MEASURE}`}>{newAccount}</p>}
         </div>
 
         <div className="w-full max-w-md lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:justify-self-end">
           <div className="card p-6 sm:p-8">
-            <h2 className="font-heading text-xl tracking-tight">{mode === "password" ? "Create an account or sign in" : "Sign in"}</h2>
+            <h2 className="font-heading text-xl tracking-tight">{keeping ? "Add your email" : mode === "password" ? "Create an account or sign in" : "Sign in"}</h2>
             <p className="mt-1 text-sm leading-relaxed text-muted">
-              {mode === "supabase"
+              {keeping
+                ? "Your email, then a password you choose."
+                : mode === "supabase"
                 ? "We email you a one-time code. There is no password, and a first sign-in creates your account."
                 : mode === "access"
                   ? "Private preview: enter your email, then the access code you were given."
@@ -232,11 +251,19 @@ export default async function LoginPage({
               <LoginForm
                 signup={params.mode === "signup"}
                 fromApp={flow.kind === "app"}
+                guests={guests}
+                keeping={keeping}
+                byLink={byLink}
                 mode={mode}
                 next={next}
                 supportEmail={supportEmail()}
                 passwordMinLength={PASSWORD_MIN_LENGTH}
               />
+              {isKept && !byLink ? (
+                <div className="mt-3 flex flex-wrap items-center gap-x-2 text-[13px] text-muted">
+                  Not your guest account? <SignOutButton guest />
+                </div>
+              ) : null}
             </div>
             <div className="mt-6 border-t border-line/30 pt-4 text-[13px] leading-relaxed text-muted">
               <p>By continuing you agree to use Tact within your plan&apos;s limits.</p>
@@ -258,7 +285,7 @@ export default async function LoginPage({
           </div>
         </div>
 
-        <div className="max-w-xl lg:col-start-1 lg:row-start-2">
+        <div className={`max-w-xl lg:col-start-1 lg:row-start-2 ${keeping ? "hidden" : ""}`}>
           <h2 className="border-t border-line/30 pt-6 font-body text-sm font-medium text-ink">What happens next</h2>
           {/* A sequence, so it is numbered. The first step is this page. */}
           <ol role="list" className="mt-4 text-sm leading-relaxed">

@@ -1,4 +1,5 @@
 import { errorResponse, isSameOrigin, json, preflight, readJsonObject } from "@/lib/api/http";
+import { isGuest } from "@/lib/auth/guest";
 import { getSessionUser } from "@/lib/auth/server";
 import { runCheckoutFlow, type BillingStripe } from "@/lib/billing/checkout-flow";
 import { getStripe, priceIdForPlan } from "@/lib/billing/stripe";
@@ -16,6 +17,8 @@ export async function POST(request: Request) {
     if (!isSameOrigin(request)) throw new AuthError("Cross-origin request rejected.", 403, "invalid_origin");
     const user = await getSessionUser();
     if (!user) throw new AuthError("Sign in to subscribe.");
+    // Receipts and renewals need an address. The button sends a 401 to /login, which asks a guest for one and comes back.
+    if (isGuest(user.email)) throw new AuthError("Add your email to subscribe.");
 
     const stripe = getStripe();
     const readiness = stripeReadiness();

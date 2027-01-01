@@ -158,7 +158,7 @@ export function InstallTabs({
         steps: [
           "Choose Add to Claude. Claude's connector window opens with the name and URL filled in.",
           "Check the URL is the one shown here, then click Add.",
-          "Click Connect, sign in to Tact and click Allow access.",
+          "Click Connect, sign in to Tact or continue without an email, and click Allow access.",
           "In a chat, turn Tact on from the tools menu.",
         ],
         notes: [
@@ -263,7 +263,7 @@ export function InstallTabs({
         steps: [
           "Choose Add to Cursor. The app opens and asks to install tact.",
           "Check the URL is the one shown here, then install it.",
-          "When the app asks you to sign in, make your free Tact account or sign in, then click Allow access.",
+          "When the app asks you to sign in, sign in to Tact or continue without an email, then click Allow access.",
         ],
         notes: [
           <>
@@ -297,7 +297,7 @@ export function InstallTabs({
         steps: [
           "Choose Add to VS Code. The app opens and shows the server.",
           "Check the URL is the one shown here, then install it and start it.",
-          "When VS Code asks you to sign in, make your free Tact account or sign in, then click Allow access.",
+          "When VS Code asks you to sign in, sign in to Tact or continue without an email, then click Allow access.",
           "Open chat in agent mode and ask it to call Tact start on your first task.",
         ],
         notes: [

@@ -1,3 +1,4 @@
+import { GUEST_LIKE } from "../auth/guest";
 import { pageSize, type AccountQuery, type AccountRow } from "../operator";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
@@ -171,6 +172,21 @@ export class SupabaseStore implements Store {
       .select("id");
     if (error) fail("setPasswordHashIfUnset", error);
     return (data ?? []).length > 0;
+  }
+
+  async claimGuest(userId: string, { email, hash }: { email: string; hash: string | null }): Promise<UserRecord | null> {
+    const { data, error } = await this.db
+      .from("users")
+      .update({ email: email.trim().toLowerCase(), password_hash: hash })
+      .eq("id", userId)
+      .is("deleted_at", null)
+      .is("password_hash", null)
+      .like("email", GUEST_LIKE)
+      .select("*")
+      .maybeSingle();
+    if (error?.code === "23505") return null;
+    if (error) fail("claimGuest", error);
+    return data ? toUser(data as Row) : null;
   }
 
   async replacePasswordHash(userId: string, before: string | null, hash: string): Promise<boolean> {

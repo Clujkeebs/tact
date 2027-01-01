@@ -81,7 +81,7 @@ export default function TermsPage() {
 
             <h2>2. Accounts and API keys</h2>
             <ul>
-              <li>An account needs only an email address and a one-time sign-in code. One account per person or team.</li>
+              <li>An account needs only an email address and a password. You can also start as a guest with no email. A guest account opens only in the browser that made it until you add one, and we cannot recover it for you. One account per person or team.</li>
               <li>
                 API keys are shown once and stored only as a hash. You are responsible for keeping your key secret and
                 for every request made with it. Rotate a key from the dashboard the moment it may have leaked.

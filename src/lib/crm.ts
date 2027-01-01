@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { SqlExecutor } from "./store/postgres";
 import { isAdmin } from "./leads";
+import { GUEST_LIKE } from "./auth/guest";
 
 export const stages = ["New", "Contacted", "Qualified", "Won", "Lost"] as const;
 const email = z.string().trim().toLowerCase().email().max(254);
@@ -87,7 +88,7 @@ export async function crm(sql: SqlExecutor, actor: { id: string; email: string }
       (array_agg(coalesce(nullif(split_part(source,'?',1),''),kind) order by seq desc))[1] origin
     from leads group by email
   ), people as (
-    select email,id,created_at,acquisition from users where deleted_at is null
+    select email,id,created_at,acquisition from users where deleted_at is null and email not like '${GUEST_LIKE}'
   ), contacts as (
     select email,coalesce(label,person,'') label,coalesce(stage,'New') stage,coalesce(revision,0) revision,
       coalesce(task,'') task,due,coalesce(leads,0) leads,id,coalesce(acquisition->>'source',origin,

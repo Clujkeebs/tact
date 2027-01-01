@@ -13,11 +13,15 @@ export { SESSION_COOKIE };
  */
 
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
+/** A guest has no other way in, so the cookie lasts as long as browsers allow. */
+export const GUEST_SESSION_SECONDS = 60 * 60 * 24 * 400;
 
 export interface SessionPayload {
   uid: string;
   exp: number;
   v: 1;
+  /** A guest's session. It ends when the account gets an email, so whoever made the guest cannot stay in it. */
+  g?: 1;
 }
 
 function sign(data: string, secret: string): string {
@@ -29,8 +33,9 @@ export function createSessionValue(
   secret: string,
   now: number = Date.now(),
   ttlSeconds: number = SESSION_MAX_AGE_SECONDS,
+  guest = false,
 ): string {
-  const payload: SessionPayload = { uid: userId, exp: now + ttlSeconds * 1000, v: 1 };
+  const payload: SessionPayload = { uid: userId, exp: now + ttlSeconds * 1000, v: 1, ...(guest ? { g: 1 as const } : {}) };
   const body = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
   return `${body}.${sign(body, secret)}`;
 }

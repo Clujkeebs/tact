@@ -45,6 +45,9 @@ class FakeStore {
     if (this.failing) throw new Error("down");
     this.data.set(input.key, JSON.stringify(input.output));
   }
+  async getUserById(id: string) {
+    return { id, email: `${id}@example.test` };
+  }
   as() {
     return this as unknown as Store;
   }

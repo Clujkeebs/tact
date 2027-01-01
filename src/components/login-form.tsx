@@ -13,6 +13,7 @@ type Mode = "supabase" | "access" | "password" | "dev" | "unconfigured";
 const WAITING: Record<string, string> = {
   "Sign in": "Signing in…",
   "Create account": "Creating account…",
+  "Keep this account": "Saving your account…",
   "Verify code": "Verifying code…",
   "Unlock account": "Unlocking account…",
   "Email me a code": "Emailing you a code…",
@@ -27,17 +28,29 @@ function arriving(next: string): string {
   return "Taking you back to where you were…";
 }
 
+/** Where this tab holds the token of a keep link. */
+const KEEP = "tact_keep";
+
 export function LoginForm({
   mode,
   next,
   supportEmail,
   signup = false,
   fromApp = false,
+  guests = false,
+  keeping = false,
+  byLink = false,
   passwordMinLength,
 }: {
   signup?: boolean;
   /** Sent here by an app that is connecting. New and returning people arrive alike, and the email tells which. */
   fromApp?: boolean;
+  /** Offer a start without an email. */
+  guests?: boolean;
+  /** This form adds an email to a guest account: the one this browser uses, or the one in the link it opened. */
+  keeping?: boolean;
+  /** Opened from a keep link, so without its token there is no account to add to. */
+  byLink?: boolean;
   mode: Mode;
   next: string;
   supportEmail: string;
@@ -49,6 +62,10 @@ export function LoginForm({
   const router = useRouter();
   const [email, setEmail] = useState("");
   const hydrated = useHydrated();
+  // A keep link carries its token after the #, so it never reaches a server with the page address.
+  const [keep, setKeep] = useState<string | null>(null);
+  const oneStep = fromApp || keeping;
+  const [starting, setStarting] = useState(false);
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [existing, setExisting] = useState(false);
@@ -75,11 +92,53 @@ export function LoginForm({
       if (!event.persisted) return;
       setDone(null);
       setLoading(false);
+      setStarting(false);
       setMessage(null);
     };
     window.addEventListener("pageshow", restore);
     return () => window.removeEventListener("pageshow", restore);
   }, []);
+
+  useEffect(() => {
+    const read = () => {
+      const match = /^#keep=([\w.-]+)$/.exec(window.location.hash);
+      if (match) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      let token = match?.[1] ?? null;
+      try {
+        // Kept for this tab, so a refresh does not turn the form into an ordinary sign-up.
+        if (token) window.sessionStorage.setItem(KEEP, token);
+        else if (byLink) token = window.sessionStorage.getItem(KEEP);
+      } catch {
+        // Storage is off: the link still works until the page is refreshed.
+      }
+      if (token) setKeep(token);
+      // The server refuses an empty token, so a broken link cannot make a second account.
+      else if (byLink) setKeep("");
+    };
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, [byLink]);
+
+  /** A free account with no email: the next page opens at once. */
+  async function startAsGuest() {
+    setStarting(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/auth/guest", { method: "POST" });
+      const payload = (await response.json()) as { ok?: boolean; error?: { message?: string } };
+      if (!response.ok || !payload.ok) {
+        fail(payload.error?.message ?? "Tact could not start a guest account. Use your email instead.");
+        setStarting(false);
+        return;
+      }
+      // A full load, so the next page is read with the new session.
+      window.location.assign(next);
+    } catch {
+      fail("Could not reach Tact. Check your connection and try again.");
+      setStarting(false);
+    }
+  }
 
   function fail(text: string) {
     setError(text);
@@ -99,13 +158,14 @@ export function LoginForm({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
-          { ...(step === "code" ? { email, code } : step === "password" ? { email, password } : { email }), ...(getVia() ? { via: getVia() } : {}) },
+          { ...(step === "code" ? { email, code } : step === "password" ? { email, password } : { email }), ...(getVia() ? { via: getVia() } : {}), ...(keep !== null ? { keep } : {}) },
         ),
       });
       const payload = (await response.json()) as {
         ok?: boolean;
         step?: string;
         existing?: boolean;
+        connected?: string[];
         created?: boolean;
         next?: string;
         message?: string;
@@ -125,11 +185,19 @@ export function LoginForm({
       if (payload.step === "password") {
         setExisting(payload.existing === true);
         setStep("password");
-        setMessage(payload.existing && creating ? "This email already has an account. Sign in below or change email."
+        setMessage(keeping && payload.existing ? "This email already has an account. Signing in opens that one. What the guest account saved stays with the guest."
+          : payload.connected?.length ? `Connected to this account now: ${payload.connected.join(", ")}. If you did not connect it yourself, stop here: the link is not yours. Otherwise choose a password.`
+          : keeping ? "Choose a password. With your email, it is how you get back in."
+          : payload.existing && creating ? "This email already has an account. Sign in below or change email."
           : fromApp && !payload.existing ? "This email is new here. Choose a password to make your free account, or change the email if you already have one."
           : !payload.existing && !creating ? "No account found for this email. Check the spelling or create a free account below."
           : payload.message ?? "Enter your password.");
         return;
+      }
+      try {
+        window.sessionStorage.removeItem(KEEP);
+      } catch {
+        // Storage is off, so nothing was kept.
       }
       if (payload.created) trackXConversion("signup");
       setDone(payload.created ? "created" : "signed-in");
@@ -159,7 +227,7 @@ export function LoginForm({
     );
   }
 
-  const busy = loading || done !== null;
+  const busy = loading || starting || done !== null;
   const errorProps = error ? { "aria-invalid": true as const, "aria-describedby": "login-error" } : {};
   // What the button does at this step. It keeps this name while the request is out.
   const action =
@@ -170,11 +238,13 @@ export function LoginForm({
       : step === "password"
         ? existing
           ? "Sign in"
-          : "Create account"
+          : keeping
+            ? "Keep this account"
+            : "Create account"
         : mode === "dev"
           ? "Sign in"
           : mode === "password"
-            ? fromApp
+            ? oneStep
               ? "Continue"
               : creating
                 ? "Create account"
@@ -215,7 +285,7 @@ export function LoginForm({
 
   return (
     <form method="post" onSubmit={submit} className="grid gap-4">
-      {mode === "password" && step === "email" && !fromApp ? (
+      {mode === "password" && step === "email" && !oneStep ? (
         <fieldset disabled={busy} className="grid grid-cols-[1.3fr_1fr] gap-2 text-sm">
           <legend className="sr-only">Account action</legend>
           {[true, false].map(value => (
@@ -325,6 +395,23 @@ export function LoginForm({
       </button>
 
       {step === "email" || done ? statusNote : null}
+
+      {guests && !keeping && step === "email" ? (
+        <div className="grid gap-2 border-t border-line/30 pt-4">
+          <button type="button" onClick={startAsGuest} disabled={busy || !hydrated} aria-busy={starting} className="btn-ghost w-full disabled:opacity-60">
+            {starting ? "Starting…" : "Continue without an email"}
+          </button>
+          <p className="text-[13px] leading-relaxed text-muted">
+            Same free plan. Add an email later to keep what Tact learns. Until then, only this browser can open the account.
+          </p>
+        </div>
+      ) : null}
+
+      {keeping && step === "email" ? (
+        <p className="text-[13px] leading-relaxed text-muted">
+          Your rules, lessons and connected apps stay as they are. Only use a link that came from your own agent.
+        </p>
+      ) : null}
 
       {mode === "access" ? (
         <p className="text-[13px] leading-relaxed text-muted">

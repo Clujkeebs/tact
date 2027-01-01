@@ -81,7 +81,7 @@ function Setup({ client, baseUrl, lean, onManual }: { client: Client; lean: bool
       {client === "codex" && <>If prompted, follow the sign-in link. Otherwise run <code>codex mcp login tact</code>. </>}
       {client === "claude-code" && <>Open Claude Code and use <code>/mcp</code> to authenticate Tact. </>}
       {client === "gemini" && <>Open Gemini CLI and use <code>/mcp auth tact</code> if prompted. This is separate from the Gemini chat app. </>}
-      Sign in with the same Tact account and review access before approving. If your app lacks custom MCP, choose the manual option above.
+      On the Tact page, sign in or choose Continue without an email, then review access before approving. If your app lacks custom MCP, choose the manual option above.
     </p>
     <h3 className="font-medium text-ink">2. Try a task in a new chat</h3>
     <p>Enable Tact in the chat’s tools and paste this request.</p>

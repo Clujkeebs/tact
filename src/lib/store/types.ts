@@ -47,6 +47,11 @@ export interface Store {
    * other: the loser must verify against the winner's password.
    */
   setPasswordHashIfUnset(userId: string, hash: string): Promise<boolean>;
+  /**
+   * Give a guest account its email and password in one write (see auth/guest). Null when the account is not a
+   * guest any more, was deleted, or the address is taken: nothing is changed then.
+   */
+  claimGuest(userId: string, input: { email: string; hash: string | null }): Promise<UserRecord | null>;
   /** Swap the digest only while it is still `before`, so a reset link works once even when opened twice at the same time. */
   replacePasswordHash(userId: string, before: string | null, hash: string): Promise<boolean>;
 

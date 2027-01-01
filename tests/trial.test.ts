@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const at = (day: string) => new Date(`2027-${day}T12:00:00.000Z`);
-const joined = (day: string) => ({ created_at: at(day).toISOString() });
+const joined = (day: string) => ({ created_at: at(day).toISOString(), email: "a@example.test" });
 const live = () => {
   vi.useFakeTimers({ now: at("03-01"), toFake: ["Date"] });
   vi.stubEnv("TRIAL_STARTS_AT", at("01-10").toISOString());

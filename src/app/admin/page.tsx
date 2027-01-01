@@ -231,7 +231,7 @@ async function Leads({ store, requested }: { store: Store; requested?: string })
 
 function ActivationPanel({ rows, until }: { rows: ActivationCounts[]; until: string }) {
   const metrics = [
-    ["Registered", "registered"], ["Outside accounts", "outside"],
+    ["Registered", "registered"], ["Outside accounts", "outside"], ["Guests, no email yet", "guests"],
     ["Completed start", "started"], ["No start receipt", "missing"], ["Tool result", "result"],
     ["No call receipt", "silent"], ["Active subscription", "active"],
   ] as const;
@@ -260,7 +260,7 @@ function ActivationPanel({ rows, until }: { rows: ActivationCounts[]; until: str
       <details className="mt-2 text-sm leading-relaxed text-muted">
         <summary className="cursor-pointer py-3 text-ink">How to read these counts</summary>
         <ul className="list-disc space-y-2 pl-5">
-          <li>Outside excludes known admins, internal addresses and reserved test domains. Unmarked tests may remain. Leads and public demos don’t count.</li>
+          <li>Outside excludes known admins, internal addresses and reserved test domains. Guests connected without an email and are part of the outside total. Unmarked tests may remain. Leads and public demos don’t count.</li>
           <li>Completed start counts accounts with a recorded MCP start, including terminal tests. Tool result counts a first recorded result from a current catalog tool over MCP or API, including cache hits. This is a proxy for useful work. It cannot prove value or task completion.</li>
           <li>No start receipt includes people who used another tool without a recorded start. No call receipt means no completed usage row. Never connected is unknown. Some calls are unmetered, history can expire, and older backfilled rows may include abandoned holds.</li>
           <li>Windows use the last 7 or 30 days of registrations. Activity uses all retained receipts through the time shown. Subscription status is the latest local record and may lag Stripe.</li>

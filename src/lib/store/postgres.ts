@@ -1,4 +1,5 @@
 import { exclusions, internalDomain, type CountRequest } from "../activation-counts";
+import { GUEST_LIKE } from "../auth/guest";
 import { giftAdmin } from "../gift-admin";
 import { isAdmin } from "../leads";
 import { pageSize, type AccountQuery, type AccountRow } from "../operator";
@@ -260,6 +261,22 @@ export class PostgresStore implements Store {
     return row !== null;
   }
 
+  async claimGuest(userId: string, { email, hash }: { email: string; hash: string | null }): Promise<UserRecord | null> {
+    if (!UUID_PATTERN.test(userId)) return null;
+    try {
+      const row = await this.one(
+        `update users set email = $2, password_hash = $3
+         where id = $1 and deleted_at is null and password_hash is null and email like $4
+         returning ${USER_COLUMNS}`,
+        [userId, email.trim().toLowerCase(), hash, GUEST_LIKE],
+      );
+      return row ? toUser(row) : null;
+    } catch (error) {
+      if ((error as { code?: string }).code === "23505") return null;
+      throw error;
+    }
+  }
+
   async replacePasswordHash(userId: string, before: string | null, hash: string): Promise<boolean> {
     if (!UUID_PATTERN.test(userId)) return false;
     const row = await this.one(
@@ -419,7 +436,7 @@ export class PostgresStore implements Store {
       from usage_logs where completed_at < $1::timestamptz and created_at < $1
       group by user_id
     ), accounts as (
-      select u.created_at, r.started, r.result, r.user_id is null as silent,
+      select u.created_at, lower(trim(u.email)) like $6 as guest, r.started, r.result, r.user_id is null as silent,
         lower(trim(u.email)) !~ $3 and not (lower(trim(u.email)) = any($4::text[]))
           and encode(sha256(convert_to(lower(trim(u.email)), 'UTF8')), 'hex') <> $5 as outside,
         s.status = 'active' and s.plan in ('pro', 'builder') and nullif(trim(s.stripe_subscription_id), '') is not null as active
@@ -427,15 +444,16 @@ export class PostgresStore implements Store {
       where u.deleted_at is null and u.created_at < $1
     )
     select days, count(a.created_at)::int as registered, count(*) filter(where outside)::int as outside,
+      count(*) filter(where outside and guest)::int as guests,
       count(*) filter(where outside and started)::int as started,
       count(*) filter(where outside and result)::int as result,
       count(*) filter(where outside and silent)::int as silent,
       count(*) filter(where outside and active)::int as active
     from (values (0),(30),(7)) w(days) left join accounts a
       on days = 0 or a.created_at >= $1::timestamptz - days * interval '24 hours'
-    group by days order by (days = 0) desc, days desc`, [until, tools, internalDomain, addresses, owner]);
+    group by days order by (days = 0) desc, days desc`, [until, tools, internalDomain, addresses, owner, GUEST_LIKE]);
     return rows.map(r => ({
-      days: Number(r.days), registered: Number(r.registered), outside: Number(r.outside),
+      days: Number(r.days), registered: Number(r.registered), outside: Number(r.outside), guests: Number(r.guests),
       started: Number(r.started), result: Number(r.result), silent: Number(r.silent), active: Number(r.active),
     }));
   }

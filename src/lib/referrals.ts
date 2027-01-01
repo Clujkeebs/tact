@@ -21,6 +21,9 @@ export const REFERRAL_COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
 export const REFERRAL_BONUS = 50;
 export const MAX_REWARDED = 20;
 
+/** The code a guest arrived with, held until they add an email. */
+export const guestReferralKey = (userId: string) => `ref:guest:${userId}`;
+
 const KEEP = 60 * 60 * 24 * 365 * 10;
 const codeKey = (code: string) => `ref:code:${code}`;
 const byKey = (userId: string) => `ref:by:${userId}`;
@@ -138,6 +141,7 @@ export async function referralStanding(store: Store, userId: string): Promise<Re
 
 /** Account deletion: drop who referred this account, its place in the referrer's count, and its own code. */
 export async function clearReferrals(store: Store, userId: string): Promise<void> {
+  await store.cacheDelete(guestReferralKey(userId));
   const record = (await store.cacheGet(byKey(userId)))?.output as ByRecord | undefined;
   const referrer = record?.referrer;
   if (referrer) {

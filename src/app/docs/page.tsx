@@ -461,7 +461,8 @@ X-Api-Key: tct_live_...   # alternative for clients that cannot set Authorizatio
                 Clients that connect to remote MCP servers by signing in need no key. Add{" "}
                 <code className="font-mono text-ink">/mcp</code> as a connector, sign in to Tact when the client opens
                 the approval page, and choose Allow. The connection uses your account, plan and limits, and you can
-                remove it under Connected apps on the dashboard.
+                remove it under Connected apps on the dashboard. New here? Choose Continue without an email on that page. You
+                get the free plan at once and can add an email later to keep the account.
               </p>
               <ul className="mt-4 space-y-2 text-sm leading-relaxed text-muted">
                 <li>
