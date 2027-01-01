@@ -31,6 +31,7 @@ Connect an app to Tact in two clicks, with no email and no password. Add an emai
 - Tell Tact what goes wrong in your own words, such as deleted posts come back after a refresh, and your agent is told to reproduce it before it changes any code. Of 30 reports kept aside for this test, 29 now get that. Words that only give background are treated as background, and a report that mentions a post or a payment no longer asks you to approve one.
 - A request that only names a table of invoices or a CSV button no longer brings the guide to taking payments or asks for a spreadsheet tool.
 - A request no longer gets a guide for a language you did not mention, a lesson on making commits when you ask for a review of one, or a warning about other sites when you work on your own login form.
+- Fix the page cache, or fix the script that sends pages to the printer, is now read as a code fix. The word page used to turn it into a design audit.
 
 ## 2026-12-23: One marketing plan for every assistant, long texts made small, and a free rules checker
 

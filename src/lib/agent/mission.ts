@@ -849,6 +849,17 @@ const LEAD_MOVE = /^(rewrite|convert|port|migrate|replace|remove|delete|drop|mov
  */
 /** "Think of features: deal finding, crypto trading" names topics to build for; it is not an order to trade. */
 const GOAL_UNLESS = new RegExp(`${PAGE_WORDS.source}|\\b(?:think of|come up with|brainstorm|add|build|write|create|make|design|list|more)\\b[^.!?]{0,160}\\b(?:features?|skills?|skill packs?|tools?|templates?|ideas|guides?|prompts?|rules)\\b`, PAGE_WORDS.flags);
+/**
+ * "Fix the page cache", "fix the script that sends pages to the printer": what is broken is a working part, and the
+ * page is only where it sits or what it handles. The part must be the thing named right after the verb.
+ */
+const FIX_A_PART = new RegExp(
+  "^(?:fix|debug|repair|troubleshoot|diagnose)\\s+(?:(?!(?:that|which|so|when|where|from|on|in|for|of|to|at|by|after|before|with|because|and|or|but)\\b)[\\w/'-]+\\s+){0,5}?" +
+    "(?:code|scripts?|functions?|queries|query|api|endpoints?|webhooks?|cron(?: ?jobs?)?|jobs?|workers?|queues?|cache|caching|pings?|redirects?|counters?|rate limit(?:er|s|ing)?|middleware|parsers?|crawlers?|scrapers?|imports?|exports?|importer|exporter|uploads?|downloads?|sync|log ?in|sessions?|pagination|search|filters?|validation|tests?|builds?|migrations?|backend|server|database)" +
+    "(?=\\s*(?:$|[.,;:!?]|(?:that|which|so|when|where|from|on|in|for|of|to|at|by|after|before|with|because)\\b))",
+);
+/** With one of these the request is also about how the page looks, reads or ranks. */
+const HOW_IT_LOOKS = /\b(?:redesign\w*|restyl\w*|polish\w*|looks?|looking|ugly|layouts?|spacing|colou?rs?|fonts?|typography|contrast|accessib\w*|seo|conversions?|copy|headlines?|rankings?)\b/;
 const KIND_KEYWORDS: KindRule[] = [
   // "My vibecoded app looks AI-built": make what exists look and convert like a real product.
   {
@@ -870,6 +881,7 @@ const KIND_KEYWORDS: KindRule[] = [
   { kind: "refactor", when: /\b(refactor\w*|tech(nical)? debt|dead code|dedup\w+|duplicated? code)\b/ },
   { kind: "bugfix", lead: true, when: /^(add|implement|create|write|make|apply)\b[^.]{0,20}\b(fix|hotfix|workaround)\b/ },
   { kind: "bugfix", lead: true, when: /^(fix|debug|repair|troubleshoot|diagnose)\b/, unless: DESIGN_WORDS },
+  { kind: "bugfix", lead: true, when: FIX_A_PART, unless: HOW_IT_LOOKS },
   { kind: "refactor", lead: true, when: /^(cleanup|clean up|tidy( up)?|simplify|restructure|reorgani[sz]e)\b/, unless: DESIGN_WORDS },
   { kind: "ops", lead: true, when: /^(deploy|redeploy|roll ?back|provision|configure|upgrade|bump|rotate)\b/, unless: DESIGN_WORDS },
   { kind: "ops", lead: true, when: anyOf(LEAD_ADD, LEAD_MAKE, LEAD_CHANGE, LEAD_MOVE), and: [OPS_ANY], unless: DESIGN_OR_MCP },

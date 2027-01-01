@@ -35,6 +35,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       { kind: "improved", text: "Reopening something you asked for now shows when it was closed and the reason given, so you can tell when another agent closed it too soon." },
       { kind: "improved", text: "Asking your agent to contact someone, post in public, spend money, copy another site or open an account now brings the rule to check with you first, in everyday words too: put this on reddit, tip the contractor an extra hundred. Of 50 such orders kept aside for this test, 47 now bring it, up from 21. Code that only mentions email, posts or payments brings it less often." },
       { kind: "fixed", text: "A request no longer gets a guide for a language you did not mention, a lesson on making commits when you ask for a review of one, or a warning about other sites when you work on your own login form." },
+      { kind: "fixed", text: "Fix the page cache, or fix the script that sends pages to the printer, is now read as a code fix. The word page used to turn it into a design audit." },
     ],
   },
   {
