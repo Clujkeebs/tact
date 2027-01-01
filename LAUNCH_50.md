@@ -202,11 +202,11 @@ These sites review the vendor or the profile, and several are only worth having 
 | 60 | One MCP server that manages your coding agent on every task | 59 |
 | 80 | Your rules, skills, plugins and connectors on every task your coding agent runs | 79 |
 | Canonical tagline (33, use wherever the limit allows) | The manager for your coding agent | 33 |
-| Site headline | Bring any model. Tact makes it your agent. | 42 |
+| Site headline | Your AI stops making the same mistake twice. | 44 |
 
-### One-line pitch (99 characters, same as `server.json`)
+### One-line pitch (91 characters, same as `server.json`)
 
-One MCP server that manages your coding agent: rules, skills, plugins and connectors on every task.
+Your AI stops making the same mistake twice: your rules and past lessons before every task.
 
 Where a form allows more, use the full line: One MCP server that manages your coding agent: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time.
 
@@ -1593,7 +1593,7 @@ Three more things help:
 | Byline | Tact MCP by Cluj Keebs |
 | Category sentence | Tact is the manager for your coding agent. |
 | One line | One MCP server that manages your coding agent: your rules, skills, plugins and connectors on every task, a plan with checks, and the lessons from last time. |
-| One-line pitch (99 characters, same as `server.json`) | One MCP server that manages your coding agent: rules, skills, plugins and connectors on every task. |
+| One-line pitch (91 characters, same as `server.json`) | Your AI stops making the same mistake twice: your rules and past lessons before every task. |
 | Tagline | The manager for your coding agent |
 | Site headline | Bring any model. Tact makes it your agent. |
 | The loop | start, work, finish. Once per client: setup. Any time: save_skill, remember. |

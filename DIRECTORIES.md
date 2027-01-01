@@ -9,11 +9,10 @@ Every URL below uses the production origin, `https://www.tactmcp.com`. The MCP e
 ## Copy to reuse
 
 - **Name:** Tact MCP
-- **One line (99 chars, same as `server.json`):** One MCP server that manages your coding agent: rules, skills,
-  plugins and connectors on every task.
-- **Tagline:** The manager for your coding agent
-- **Headline:** Bring any model. Tact makes it your agent.
-- **Description:** Tact is the manager for your coding agent. The agent calls `start` with the task and gets your
+- **One line (91 chars, same as `server.json`):** Your AI stops making the same mistake twice: your rules and past lessons before every task.
+- **Tagline:** Your AI stops making the same mistake twice
+- **Headline:** Your AI stops making the same mistake twice.
+- **Description:** Tact is an MCP server for people who use a coding agent every day. The agent calls `start` with the task and gets your
   rules, the skills that apply, which servers, plugins and connectors to use, a plan with checks, and the lessons
   from last time. It calls `finish` at the end, and Tact keeps what worked and what went wrong. `setup` runs once
   per client. Tact does not write your code, draw your logo or design your page. Your agent does. Tact makes it do

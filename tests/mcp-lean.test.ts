@@ -688,7 +688,7 @@ describe("the endpoint", () => {
     expect(await toolNames("?other=1&tools=lean")).toEqual([...LEAN_TOOL_NAMES]);
   });
 
-  it("reports version 1.1.0 and the lean instructions on initialize", async () => {
+  it("reports version 1.1.1 and the lean instructions on initialize", async () => {
     const initialize = {
       jsonrpc: "2.0",
       id: 1,
@@ -697,8 +697,8 @@ describe("the endpoint", () => {
     };
     const lean = (await (await rpc("?tools=lean", initialize)).json()) as { result: { serverInfo: { name: string; version: string }; instructions: string } };
     const full = (await (await rpc("", initialize)).json()) as { result: { serverInfo: { name: string; version: string }; instructions: string } };
-    expect(lean.result.serverInfo).toMatchObject({ name: "tact", version: "1.1.0" });
-    expect(full.result.serverInfo).toMatchObject({ name: "tact", version: "1.1.0" });
+    expect(lean.result.serverInfo).toMatchObject({ name: "tact", version: "1.1.1" });
+    expect(full.result.serverInfo).toMatchObject({ name: "tact", version: "1.1.1" });
     expect(lean.result.instructions).toContain("is called through the use tool");
     expect(full.result.instructions).not.toContain("is called through the use tool");
   });

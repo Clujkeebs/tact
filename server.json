@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Clujkeebs/tact",
   "title": "Tact MCP",
-  "description": "Rules, tools and checks for everyday questions, science, marketing, writing and code.",
-  "version": "1.1.0",
+  "description": "Your AI stops making the same mistake twice: your rules and past lessons before every task.",
+  "version": "1.1.1",
   "websiteUrl": "https://www.tactmcp.com",
   "repository": {
     "url": "https://github.com/clujkeebs/tact",

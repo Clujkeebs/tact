@@ -1,7 +1,7 @@
 {
   "name": "tact",
   "owner": { "name": "Cluj Keebs" },
-  "description": "Tact: the manager for your AI agent",
+  "description": "Your AI stops making the same mistake twice: your rules and past lessons before every task.",
   "plugins": [
     {
       "name": "tact",

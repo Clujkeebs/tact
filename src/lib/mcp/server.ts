@@ -242,7 +242,7 @@ function errorPayload(tool: string, error: unknown) {
   };
 }
 
-const SERVER_INFO = { name: "tact", version: "1.1.0", title: "Tact for everyday questions, science, marketing, writing and code" };
+const SERVER_INFO = { name: "tact", version: "1.1.1", title: "Tact for everyday questions, science, marketing, writing and code" };
 
 /** What both generations of the protocol library share: Tact registers the same tools and prompts on either. */
 interface ServerHost {
