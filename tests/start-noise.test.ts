@@ -201,4 +201,39 @@ describe("saved tastes come back only for work they are about", () => {
     const charge = await preferences("Add a payments page so customers can pay their invoices with Stripe");
     expect([...charge.use.skills, ...charge.use.more_skills].map((skill) => skill.id)).toContain("launch.payments");
   });
+
+  describe("with more saved than fit", () => {
+    const OTHER = [
+      "website and name is dropped at 4 to",
+      "Coach knows what to send after in-person discussion.",
+      "One meaningful new thing per day may be a devlog or a new release; does not require a daily full game.",
+      "Netlify retired months ago; all apps should target Railway.",
+      "Rejected typography-first spec sheets; use actual product imagery",
+      "Logos go to the client as SVG",
+    ];
+    const many = async (request: string) => {
+      const store = new LocalStore(await mkdtemp(join(tmpdir(), "tact-taste-")));
+      for (const text of [SPORTS, "Do it without asking questions", SHORT, ...OTHER]) await remember(store, "u", "builder", { kind: "preference", scope: "global", text }, { now: NOW });
+      await remember(store, "u", "builder", { kind: "preference", scope: "shop-admin", text: "Amounts are shown in euros" }, { now: NOW });
+      const run = await startRun(store, "u", "builder", { request, project: "shop-admin" }, { appUrl: "https://www.tactmcp.com", now: NOW });
+      if (run.status !== "ready") throw new Error("expected a ready run");
+      return run.know.preferences ?? [];
+    };
+
+    it("sends ways of working and this project's own lines, not whatever is newest", async () => {
+      expect((await many("Add a CSV export button to the invoices table in the React admin app")).sort()).toEqual(
+        // A button is on a screen, so the line about looks belongs here too.
+        ["Amounts are shown in euros", "Do it without asking questions", SHORT, "Rejected typography-first spec sheets; use actual product imagery"].sort(),
+      );
+      expect((await many("Fix the slow SQL query in the orders API")).sort()).toEqual(["Amounts are shown in euros", "Do it without asking questions", SHORT].sort());
+    });
+
+    it("still finds a line the request does name", async () => {
+      expect(await many("Deploy the apps to Railway")).toContain("Netlify retired months ago; all apps should target Railway.");
+    });
+
+    it("puts the taste a question is about first", async () => {
+      expect((await many("What game should I watch tonight?"))[0]).toBe(SPORTS);
+    });
+  });
 });

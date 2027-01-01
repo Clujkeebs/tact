@@ -36,10 +36,26 @@ const CODE = new Set(["bugfix", "feature", "refactor", "test", "review", "docs",
 /** Not known to be a job of its own kind: the words alone are too little to leave a taste out. */
 const OPEN = new Set(["general", "research", "goal"]);
 
-export function preferenceFits(text: string, request: string, kind: string): boolean {
-  if (SAFETY.test(text)) return true;
-  if (LOOKS.test(text) && CODE.has(kind) && !LOOKS.test(request) && !isScreenWork(request)) return false;
-  if (OPEN.has(kind)) return true;
-  const about = TASTES.filter(([said]) => said.test(text));
-  return about.length === 0 || about.some(([, asked]) => asked.test(request));
+/** How to work and how to answer. True of any job, so worth sending when nothing else in the request points to it. */
+const WAY_OF_WORKING =
+  /\b(?:repl(?:y|ies)|answers?|respon\w+|messages?|reports?|reporting|summar\w+|explain\w*|explanations?|ask(?:s|ed|ing)?|questions?|confirm\w*|approv\w+|permission|tone|short|brief|concise|direct|simple|plain|jargon|emojis?|bullets?|dash(?:es)?|markdown|spelling|english|language|words?|step by step|one at a time|tests?|tested|commits?|branch(?:es)?|verif\w+|check(?:s|ed|ing)?|prove\w*|proof|demos?|finish\w*|figure it out|don'?t stop|give up|always|never|every (?:time|task|job|message)|from now on)\b/i;
+
+/**
+ * about: the request is about this taste, so it goes first.
+ * working: a way of working, for any job.
+ * other: about something, not clear what. Sent only when there are few enough to send them all.
+ * none: about another part of life or work.
+ */
+export type Bearing = "about" | "working" | "other" | "none";
+
+export function preferenceBearing(text: string, request: string, kind: string): Bearing {
+  if (SAFETY.test(text)) return "working";
+  if (LOOKS.test(text)) {
+    if (LOOKS.test(request) || (!OPEN.has(kind) && isScreenWork(request))) return "about";
+    if (CODE.has(kind)) return "none";
+  }
+  const tastes = TASTES.filter(([said]) => said.test(text));
+  if (tastes.some(([, asked]) => asked.test(request))) return "about";
+  if (tastes.length > 0) return OPEN.has(kind) ? "other" : "none";
+  return WAY_OF_WORKING.test(text) ? "working" : "other";
 }

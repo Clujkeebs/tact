@@ -51,7 +51,7 @@ import { onlyStates, tellsNotOrders } from "./bug-report";
 import { DRIVE, FRESH, gatherFor, goalSkillsFor, guardsFor, type Gather } from "./drive";
 import { siteContext } from "./site-brief";
 import { LOOP_ROUTINE, answerPrompt, intake, namedProject, namesSubject, normalizeContinuation, isLastingPreference, saysCarryOn, shortReplyOf, opportunitiesFor, type Contract, type Opportunity, withRuledOut } from "./intake";
-import { preferenceFits } from "./preference-fit";
+import { preferenceBearing } from "./preference-fit";
 import { GATE_MIN_GRADE, MISSION_JOBS_MAX, CODE_KINDS, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, metricLine, missionPlan, missionView, needsReview, reviewOption, nextStep, startMission, type MissionKind } from "./mission";
 import { inviteAfterFinish, stoppedInvites } from "../growth/finish";
 import { markJourney } from "./journey";
@@ -776,6 +776,7 @@ function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = [], p
     room -= 1;
   };
 
+  const bearing = (memory: Memory) => preferenceBearing(memory.text, request, kind);
   // With no subject in the request ("keep going"), any trap of the project can come up. Otherwise only one about this work.
   const fits = lessonFits(query, project, kind);
   for (const memory of mostSeenFirst(inScope.filter(isTrap))) if (fits(memory.text)) take(memory, "traps", trapText(memory));
@@ -784,18 +785,26 @@ function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = [], p
   const rest = inScope
     // Intake already chose the relevant metric and skill level for the contract.
     // Backfilling others here would give the agent conflicting instructions.
-    .filter((memory) => memory.kind !== "preference" || (isLastingPreference(memory.text) && preferenceFits(memory.text, request, kind)))
+    .filter((memory) => memory.kind !== "preference" || (isLastingPreference(memory.text) && bearing(memory) !== "none"))
     .filter((memory) => memory.kind !== "fact" || !/^(key number|skill level):/i.test(memory.text))
     // A lesson fixed for good in the code is history, not a warning: recall still finds it.
     .filter((memory) => !taken.has(memory.id) && !isStandingOrder(memory) && memory.kind !== "design" && !(memory.kind === "lesson" && memory.resolved_at))
     .map((memory, index) => ({ memory, index }))
     .sort((a, b) => (a.memory.kind === "lesson" && b.memory.kind === "lesson" ? lessonRate(b.memory) - lessonRate(a.memory) : 0) || a.index - b.index)
     .map(({ memory }) => memory);
+  // A taste the request is about leads, whatever words it was saved in: "what should I watch" and "baseball first".
+  // At most three, so how the user likes to work still fits beside them.
+  for (const memory of rest.filter((entry) => entry.kind === "preference" && bearing(entry) === "about").slice(0, 3)) take(memory, "preferences");
+  // With a handful saved there is nothing to choose between. With more, a line about something else is noise.
+  const choosy = rest.filter((memory) => memory.kind === "preference").length > FILL[0].most;
+  // What the user said inside this project is about this project.
+  const worthIt = (entry: Memory) => entry.kind !== "preference" || !choosy || (project !== "global" && entry.scope === project) || bearing(entry) === "working";
   // Old lessons must not crowd out what the user said: at most a few, the best matches.
   let lessonsLeft = 3;
   if (query) {
     for (const memory of rankMemories(rest, query, KNOW_MAX)) {
       if (memory.kind === "lesson" && (!fits(memory.text) || lessonsLeft-- <= 0)) continue;
+      if (memory.kind === "preference" && !worthIt(memory) && !fits(memory.text)) continue;
       take(memory, GROUP_OF[memory.kind]);
     }
   }
@@ -812,7 +821,7 @@ function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = [], p
     const belongs = (entry: Memory) => entry.kind === fill && !taken.has(entry.id) && (fill !== "fact" || project === "global" || entry.scope === project);
     // Nothing in a loose fact is about a message or a question. Work on the project can use its newest ones.
     if (fill === "fact" && !HANDS_ON.has(kind)) continue;
-    for (const memory of rest.filter(belongs).slice(0, most)) take(memory, GROUP_OF[fill]);
+    for (const memory of rest.filter((entry) => belongs(entry) && worthIt(entry)).slice(0, most)) take(memory, GROUP_OF[fill]);
   }
 
   const know: Know = {};
