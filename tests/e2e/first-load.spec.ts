@@ -20,8 +20,8 @@ test("the first task works by keyboard and the closed design demo defers its art
   expect(new Set(art).size).toBe(5);
   await page.getByRole("link", { name: "Try a first task", exact: true }).press("Enter");
   await expect(page).toHaveURL(/\/go$/);
-  await page.getByLabel("Set up your app").selectOption("codex");
-  await expect(page.getByLabel("Set up your app")).toHaveValue("codex");
+  await page.getByLabel("Another app, or the steps for one above").selectOption("codex");
+  await expect(page.getByLabel("Another app, or the steps for one above")).toHaveValue("codex");
 });
 
 test("setup links to the measured comparison and the benchmark copies the lean command through sign-in", async ({page, context, baseURL}) => {

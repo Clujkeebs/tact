@@ -139,13 +139,30 @@ function StartCheck({ client, signedIn, lean }: { client: Client | ""; lean: boo
   </div>;
 }
 
+const QUICK = "flex min-h-14 w-full items-center justify-between gap-3 rounded-control border px-4 py-2 text-left text-base font-medium text-ink transition-colors hover:border-accent hover:bg-accent/10";
+
+/** The four apps most people use, each one press from being added. The rest are in the list under them. */
+function QuickConnect({ client, baseUrl, onPick }: { client: Client | ""; baseUrl: string; onPick: (client: Client) => void }) {
+  const snippets = buildActivationSnippets({ baseUrl });
+  const look = (key: Client) => `${QUICK} ${client === key ? "border-accent bg-accent/10" : "border-line"}`;
+  const does = (text: string) => <span className="shrink-0 text-sm font-normal text-accent">{text}</span>;
+  return <ul role="list" className="grid gap-2 sm:grid-cols-2">
+    <li><a className={look("claude")} href={snippets.claudeConnectorUrl} target="_blank" rel="noopener noreferrer" onClick={() => onPick("claude")}>{clients.claude}{does("Add ↗")}</a></li>
+    <li><button type="button" className={look("claude-code")} aria-pressed={client === "claude-code"} onClick={() => onPick("claude-code")}>{clients["claude-code"]}{does("Get command")}</button></li>
+    <li><a className={look("cursor")} href={snippets.cursorInstallUrl} onClick={() => onPick("cursor")}>Cursor{does("Add")}</a></li>
+    <li><a className={look("vscode")} href={snippets.vscodeInstallUrl} onClick={() => onPick("vscode")}>{clients.vscode}{does("Add")}</a></li>
+  </ul>;
+}
+
 export function GoConnect({ initial, baseUrl, signedIn, leanClaudeCode = false }: { initial: Client | ""; leanClaudeCode?: boolean; baseUrl: string; signedIn: boolean }) {
   const [client, setClient] = useState<Client | "">(initial);
   const lean = leanClaudeCode && client === "claude-code";
   const chooser = useRef<HTMLSelectElement>(null);
   return <section aria-label="Connect your app" className="card mt-6 min-w-0 space-y-4 p-5 text-sm leading-relaxed text-muted sm:p-6">
-    <label className="block text-base font-medium text-ink">Set up your app
-      <select ref={chooser} className="mt-2 block min-h-12 w-full rounded-control border border-line bg-background px-3 text-base"
+    <h2 className="text-base font-medium text-ink">Which app do you use?</h2>
+    <QuickConnect client={client} baseUrl={baseUrl} onPick={setClient} />
+    <label className="block text-sm text-muted">Another app, or the steps for one above
+      <select ref={chooser} className="mt-2 block min-h-12 w-full rounded-control border border-line bg-background px-3 text-base text-ink"
         value={client} onChange={event => setClient(goClient(event.target.value))}>
         <option value="">Choose an app or CLI</option>
         {Object.entries(clients).map(([key,name]) => <option key={key} value={key}>{name}</option>)}
@@ -156,6 +173,7 @@ export function GoConnect({ initial, baseUrl, signedIn, leanClaudeCode = false }
       chooser.current?.focus();
     }} />}
     {client && client !== "manual" && <CheckoutReview lean={lean} />}
-    {client !== "manual" && <StartCheck lean={lean} client={client} signedIn={signedIn} />}
+    {/* A newcomer has nothing to check yet, so this waits for a chosen app. */}
+    {client !== "manual" && (client || signedIn) && <StartCheck lean={lean} client={client} signedIn={signedIn} />}
   </section>;
 }

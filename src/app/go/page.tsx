@@ -32,9 +32,9 @@ export default async function GoPage({ searchParams }: { searchParams: Promise<{
           <div className="mb-8"><Breadcrumbs items={breadcrumbs(trail)} /></div>
           <div className="grid gap-10 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-start">
             <div className="min-w-0">
-              <h1 className="font-heading text-4xl tracking-tight sm:text-5xl">Connect your app and try one task.</h1>
+              <h1 className="font-heading text-4xl tracking-tight sm:text-5xl">Connect your app. No email needed.</h1>
               <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted">
-                Choose your client, run the task in a new chat, then check whether Tact received the call. A preview here runs no agent.
+                Pick the app you already use and allow access when it asks. Free to start, no card.
               </p>
               <GoConnect baseUrl={baseUrl} signedIn={signedIn} initial={goClient(client)} leanClaudeCode={client === "claude-code" && tools === "lean"} />
               <div className="mt-6">

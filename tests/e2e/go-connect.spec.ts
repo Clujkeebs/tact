@@ -7,6 +7,14 @@ test("goal setup offers key-free client steps, keeps the goal and returns throug
   const panel = page.getByRole("region",{name:"Connect your app"});
   const select = panel.getByRole("combobox");
   await expect(select).toHaveValue("");
+  // A newcomer can add Tact from here, and is not asked to sign in to check something they have not done.
+  await expect(panel.getByRole("link",{name:/^Claude app/})).toHaveAttribute("href",/^https:\/\/claude\.ai\//);
+  await expect(panel.getByRole("link",{name:/^Cursor/})).toHaveAttribute("href",/^cursor:/);
+  await expect(panel.getByRole("link",{name:/^VS Code/})).toHaveAttribute("href",/^vscode:/);
+  await expect(panel.getByRole("link",{name:/Sign in to check/})).toHaveCount(0);
+  await panel.getByRole("button",{name:/^Claude Code/}).click();
+  await expect(select).toHaveValue("claude-code");
+  await expect(panel.getByRole("button",{name:"Copy command"})).toBeVisible();
   const goal = page.getByLabel("What do you want done?");
   await goal.fill("Plan the test day");
   for (const [client, text] of Object.entries({
@@ -103,7 +111,7 @@ test("copy the calendar handoff, keep the docs client and verify a first task", 
   await page.getByRole("link",{name:"Connect both clients",exact:true}).click();
   await page.locator("#mcp").getByRole("tab",{name:"Codex",exact:true}).click();
   await page.getByRole("link",{name:"Try a first task with Codex",exact:true}).click();
-  await expect(page.getByLabel("Set up your app")).toHaveValue("codex");
+  await expect(page.getByLabel("Another app, or the steps for one above")).toHaveValue("codex");
   await page.getByRole("link",{name:/Sign in to check/}).click();
   await page.locator('input[type=email]').fill(`calendar-${Date.now()}@example.invalid`);
   await page.getByRole("button",{name:"Sign in",exact:true}).click();
