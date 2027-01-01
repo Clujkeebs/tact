@@ -38,7 +38,7 @@ const OPEN = new Set(["general", "research", "goal"]);
 
 /** How to work and how to answer. True of any job, so worth sending when nothing else in the request points to it. */
 const WAY_OF_WORKING =
-  /\b(?:repl(?:y|ies)|answers?|respon\w+|messages?|reports?|reporting|summar\w+|explain\w*|explanations?|ask(?:s|ed|ing)?|questions?|confirm\w*|approv\w+|permission|tone|short|brief|concise|direct|simple|plain|jargon|emojis?|bullets?|dash(?:es)?|markdown|spelling|english|language|words?|step by step|one at a time|tests?|tested|commits?|branch(?:es)?|verif\w+|check(?:s|ed|ing)?|prove\w*|proof|demos?|finish\w*|figure it out|don'?t stop|give up|always|never|every (?:time|task|job|message)|from now on)\b/i;
+  /\b(?:repl(?:y|ies)|answers?|respon\w+|messages?|reports?|reporting|summar\w+|explain\w*|explanations?|ask(?:s|ed|ing)?|questions?|confirm\w*|approv(?:e|al)|permission|tone|short|brief|concise|direct|simple|plain|jargon|emojis?|bullets?|dash(?:es)?|markdown|spelling|english|language|words?|step by step|one at a time|tests?|tested|commits?|branch(?:es)?|verify(?:ing)?|check(?:s|ed|ing)?|prove\w*|proof|demos?|finish\w*|figure it out|don'?t stop|give up|always|never|every (?:time|task|job|message)|from now on)\b/i;
 
 /**
  * about: the request is about this taste, so it goes first.
@@ -58,4 +58,19 @@ export function preferenceBearing(text: string, request: string, kind: string): 
   if (tastes.some(([, asked]) => asked.test(request))) return "about";
   if (tastes.length > 0) return OPEN.has(kind) ? "other" : "none";
   return WAY_OF_WORKING.test(text) ? "working" : "other";
+}
+
+/** The words a rule needs to say "use Tact every time" and nothing more. */
+const HABIT = new Set(
+  "a all always and any at before after begin by call calls calling chat chats claude do each end every everything finish first for in is it job jobs mcp message messages must never on please project request run session skip start starting task tasks tact the then this to tool tools use using with without work working".split(" "),
+);
+
+/**
+ * A rule that only tells the agent to use Tact. Whoever reads it is already doing so, and people save it
+ * several times over. One stray word is allowed: it is usually "everything", typed in a hurry.
+ */
+export function onlySaysUseTact(text: string): boolean {
+  if (!/\b(?:use|call|run|start with)\s+(?:the\s+)?tact\b/i.test(text)) return false;
+  const said = text.toLowerCase().split(/[^\p{L}\p{N}']+/u).filter(Boolean);
+  return said.filter((word) => !HABIT.has(word)).length <= 1;
 }

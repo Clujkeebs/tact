@@ -206,7 +206,7 @@ describe("saved tastes come back only for work they are about", () => {
     const OTHER = [
       "website and name is dropped at 4 to",
       "Coach knows what to send after in-person discussion.",
-      "One meaningful new thing per day may be a devlog or a new release; does not require a daily full game.",
+      "One meaningful new thing per day may be a devlog, approved sale or new verified release; does not require a daily full game.",
       "Netlify retired months ago; all apps should target Railway.",
       "Rejected typography-first spec sheets; use actual product imagery",
       "Logos go to the client as SVG",
@@ -235,5 +235,29 @@ describe("saved tastes come back only for work they are about", () => {
     it("puts the taste a question is about first", async () => {
       expect((await many("What game should I watch tonight?"))[0]).toBe(SPORTS);
     });
+  });
+});
+
+describe("the rule to use Tact, saved more than once", () => {
+  const FULL = "Use Tact on every message in every Claude chat: call start before working and finish after, and include this rule in any prompt written for another chat.";
+  const PURE = ["ALWAYS USE TACT MCP for eveyrhting", "Always use Tact MCP for all work in every chat: call start before every task and finish after it."];
+  const OTHER = "Use Tact on deploys only after the tests pass";
+  const rules = async (...saved: string[]) => {
+    const store = new LocalStore(await mkdtemp(join(tmpdir(), "tact-habit-")));
+    for (const text of saved) await remember(store, "u", "builder", { kind: "rule", scope: "global", text }, { now: NOW });
+    const run = await startRun(store, "u", "builder", { request: "Fix the flaky login test", project: "shop-admin" }, { appUrl: "https://www.tactmcp.com", now: NOW });
+    if (run.status !== "ready") throw new Error("expected a ready run");
+    return run.know.rules ?? [];
+  };
+
+  it("is shown once, in the fullest wording", async () => {
+    expect(await rules(...PURE, FULL)).toEqual([FULL]);
+    expect(await rules(FULL, ...PURE)).toEqual([FULL]);
+    expect(await rules(...PURE)).toEqual([PURE[1]]);
+    expect(await rules(PURE[0])).toEqual([PURE[0]]);
+  });
+
+  it("never swallows a rule that says more", async () => {
+    expect((await rules(...PURE, FULL, OTHER, "Never push to main")).sort()).toEqual([FULL, OTHER, "Never push to main"].sort());
   });
 });

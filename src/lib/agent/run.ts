@@ -51,7 +51,7 @@ import { onlyStates, tellsNotOrders } from "./bug-report";
 import { DRIVE, FRESH, gatherFor, goalSkillsFor, guardsFor, type Gather } from "./drive";
 import { siteContext } from "./site-brief";
 import { LOOP_ROUTINE, answerPrompt, intake, namedProject, namesSubject, normalizeContinuation, isLastingPreference, saysCarryOn, shortReplyOf, opportunitiesFor, type Contract, type Opportunity, withRuledOut } from "./intake";
-import { preferenceBearing } from "./preference-fit";
+import { onlySaysUseTact, preferenceBearing } from "./preference-fit";
 import { GATE_MIN_GRADE, MISSION_JOBS_MAX, CODE_KINDS, MISSION_KINDS, PROOF_MIN_LENGTH, classifyGoal, leadText, metricLine, missionPlan, missionView, needsReview, reviewOption, nextStep, startMission, type MissionKind } from "./mission";
 import { inviteAfterFinish, stoppedInvites } from "../growth/finish";
 import { markJourney } from "./journey";
@@ -758,9 +758,13 @@ function buildKnow(inScope: Memory[], query: string, lessonIds: string[] = [], p
     }
     return true;
   };
+  // "Always use Tact", saved in four wordings, is one rule. The fullest wording stands for the rest.
+  const habit = inScope.filter((memory) => memory.kind === "rule" && /\buse (?:the )?tact\b/i.test(memory.text));
+  const spoken = habit.reduce<Memory | null>((best, memory) => (!best || (onlySaysUseTact(best.text) && (!onlySaysUseTact(memory.text) || memory.text.length > best.text.length)) ? memory : best), null);
   for (const memory of inScope) {
     if (!isStandingOrder(memory)) continue;
     taken.add(memory.id);
+    if (memory !== spoken && memory.kind === "rule" && onlySaysUseTact(memory.text)) continue;
     const text = cleanText(memory.text);
     if (merged(memory, text)) continue;
     shown.push({ memory, group: GROUP_OF[memory.kind], text });

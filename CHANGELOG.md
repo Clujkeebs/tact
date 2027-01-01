@@ -19,6 +19,7 @@ Connect an app to Tact in two clicks, with no email and no password. Add an emai
 - Start free now opens the connect page instead of the sign-up form. You can still create an account with your email from there.
 - Guides for common agent problems, such as repeated mistakes and an ignored CLAUDE.md, are now linked at the bottom of every page.
 - A saved taste now comes back only for work it is about. Which sport you watch first no longer arrives with a code change, and how you like pages to look stays out of work nobody sees. A question about one of your tastes gets that one first. Ways of working, such as short replies, still come with every kind of job.
+- If you saved the rule to always use Tact more than once, your agent now gets it once, in its fullest wording.
 - Asking your agent to contact someone, post in public, spend money, copy another site or open an account now brings the rule to check with you first, in everyday words too: put this on reddit, tip the contractor an extra hundred. Of 50 such orders kept aside for this test, 47 now bring it, up from 21. Code that only mentions email, posts or payments brings it less often.
 
 ### Fixed
