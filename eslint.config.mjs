@@ -10,6 +10,12 @@ export default defineConfig([
     files: ["src/app/global-error.tsx"],
     rules: { "@next/next/no-html-link-for-pages": "off" },
   },
+  {
+    // A leading underscore marks a parameter kept for its signature, on purpose.
+    rules: {
+      "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", destructuredArrayIgnorePattern: "^_" }],
+    },
+  },
   globalIgnores([
     ".next/**",
     "node_modules/**",

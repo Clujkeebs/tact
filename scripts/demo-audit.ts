@@ -125,7 +125,7 @@ ${STYLE}
 </body>
 </html>`;
 
-const CATEGORIES = ["hierarchy", "cta", "trust", "clarity", "mobile", "speed"] as const;
+type Category = "hierarchy" | "cta" | "trust" | "clarity" | "mobile" | "speed";
 
 export interface DemoFinding {
   id: string;
@@ -151,7 +151,7 @@ export interface DemoAuditSide {
   /** The page that was graded, as it was sent. */
   html: string;
   grade: string;
-  scores: Record<"overall" | (typeof CATEGORIES)[number], number>;
+  scores: Record<"overall" | Category, number>;
   /** Every finding, most important first. */
   findings: DemoFinding[];
   /** How many of the audit's checks do not apply to this kind of page. */
