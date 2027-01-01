@@ -15,7 +15,10 @@ test("connect without an email, then add one with the link from the agent", asyn
   let back = "";
   page.on("request", (request) => { if (request.url().startsWith(callback)) back = request.url(); });
 
+  await page.setViewportSize({ width: 390, height: 664 });
   await page.goto(`/oauth/authorize?${query}`);
+  // On a phone it is on the first screen, before the email form.
+  await expect(page.getByRole("button", { name: "Continue without an email" })).toBeInViewport({ ratio: 1 });
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/g1.png`, fullPage: true });
   await page.getByRole("button", { name: "Continue without an email" }).click();
   await expect(page.getByText("A guest account with no email")).toBeVisible();

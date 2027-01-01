@@ -283,8 +283,28 @@ export function LoginForm({
       </button>
     );
 
+  const guestButton = (style: "btn-primary" | "btn-ghost") => (
+    <button type="button" onClick={startAsGuest} disabled={busy || !hydrated} aria-busy={starting} className={`${style} w-full disabled:opacity-60`}>
+      {starting ? "Starting…" : "Continue without an email"}
+    </button>
+  );
+  const guestNote = (
+    <p className="text-[13px] leading-relaxed text-muted">
+      Same free plan. Add an email later to keep what Tact learns. Until then, only this browser can open the account.
+    </p>
+  );
+  // Someone sent here by an app wants to get back to it, so the way with nothing to type comes first.
+  const guestFirst = guests && !keeping && fromApp && step === "email";
+
   return (
     <form method="post" onSubmit={submit} className="grid gap-4">
+      {guestFirst ? (
+        <div className="grid gap-2 border-b border-line/30 pb-5">
+          {guestButton("btn-primary")}
+          {guestNote}
+        </div>
+      ) : null}
+      {guestFirst ? <p className="text-sm font-medium text-ink">Have an account, or want one with your email?</p> : null}
       {mode === "password" && step === "email" && !oneStep ? (
         <fieldset disabled={busy} className="grid grid-cols-[1.3fr_1fr] gap-2 text-sm">
           <legend className="sr-only">Account action</legend>
@@ -380,7 +400,7 @@ export function LoginForm({
         </div>
       ) : null}
 
-      <button type="submit" disabled={busy || !hydrated} aria-busy={busy} className={`btn-primary w-full disabled:opacity-60 ${busy ? "cursor-wait" : ""}`}>
+      <button type="submit" disabled={busy || !hydrated} aria-busy={busy} className={`${guestFirst ? "btn-ghost" : "btn-primary"} w-full disabled:opacity-60 ${busy ? "cursor-wait" : ""}`}>
         {busy ? (
           <>
             <span
@@ -396,14 +416,10 @@ export function LoginForm({
 
       {step === "email" || done ? statusNote : null}
 
-      {guests && !keeping && step === "email" ? (
+      {guests && !keeping && !fromApp && step === "email" ? (
         <div className="grid gap-2 border-t border-line/30 pt-4">
-          <button type="button" onClick={startAsGuest} disabled={busy || !hydrated} aria-busy={starting} className="btn-ghost w-full disabled:opacity-60">
-            {starting ? "Starting…" : "Continue without an email"}
-          </button>
-          <p className="text-[13px] leading-relaxed text-muted">
-            Same free plan. Add an email later to keep what Tact learns. Until then, only this browser can open the account.
-          </p>
+          {guestButton("btn-ghost")}
+          {guestNote}
         </div>
       ) : null}
 

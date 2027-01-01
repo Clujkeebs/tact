@@ -166,6 +166,8 @@ export default async function LoginPage({
   const billingEnabled = stripeReadiness().ready;
   // A paid plan needs an address, so checkout is the one place that does not offer it.
   const guests = (mode === "password" || mode === "dev") && flow.kind !== "plan" && !keeping;
+  // Someone sent here by an app sees the way with nothing to type first.
+  const guestFirst = guests && flow.kind === "app";
   const steps = stepsFor(flow, mode, billingEnabled, creating);
   const freeCalls = count(PLANS.free.callsPerMonth);
   const sessionDays = Math.round(SESSION_MAX_AGE_SECONDS / 86_400);
@@ -196,7 +198,7 @@ export default async function LoginPage({
                 ) : (
                   "An app asked to use your Tact account."
                 )}{" "}
-                Sign in{guests ? " or continue without an email" : ""}, then decide on the next page. Nothing is shared before that.
+                {guests ? "You decide on the next page" : "Sign in, then decide on the next page"}. Nothing is shared before that.
               </>
             ) : flow.kind === "plan" ? (
               billingEnabled ? (
@@ -226,15 +228,17 @@ export default async function LoginPage({
               Eligible new accounts may receive {INVITE.friendDays} days of Pro. Check your dashboard after signup.
             </p>
           ) : null}
-          {flow.kind === "dashboard" || keeping ? null : <p className={`mt-2 text-sm leading-relaxed text-muted ${MEASURE}`}>{newAccount}</p>}
+          {flow.kind === "dashboard" || keeping || guestFirst ? null : <p className={`mt-2 text-sm leading-relaxed text-muted ${MEASURE}`}>{newAccount}</p>}
         </div>
 
         <div className="w-full max-w-md lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:justify-self-end">
           <div className="card p-6 sm:p-8">
-            <h2 className="font-heading text-xl tracking-tight">{keeping ? "Add your email" : mode === "password" ? "Create an account or sign in" : "Sign in"}</h2>
+            <h2 className="font-heading text-xl tracking-tight">{keeping ? "Add your email" : guestFirst ? "Use a free account" : mode === "password" ? "Create an account or sign in" : "Sign in"}</h2>
             <p className="mt-1 text-sm leading-relaxed text-muted">
               {keeping
                 ? "Your email, then a password you choose."
+                : guestFirst
+                ? `${freeCalls} calls a month, no card.`
                 : mode === "supabase"
                 ? "We email you a one-time code. There is no password, and a first sign-in creates your account."
                 : mode === "access"
