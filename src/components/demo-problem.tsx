@@ -12,7 +12,7 @@ export function DemoProblem({ problem, className = "" }: { problem: Problem; cla
     <div role="alert" className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-control border px-3 py-2.5 ${problem.limit ? "border-line/60" : "border-danger/40"} ${className}`}>
       <p className={`max-w-[58ch] text-sm leading-relaxed ${problem.limit ? "text-ink" : "text-danger"}`}>{problem.message}</p>
       {problem.limit ? (
-        <Link href="/login?mode=signup&next=/dashboard" className="btn-primary">
+        <Link href="/go#connect" className="btn-primary">
           Start free
         </Link>
       ) : null}

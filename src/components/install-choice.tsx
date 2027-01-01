@@ -13,12 +13,15 @@ export function InstallChoice({ children }: { children: ReactNode }) {
 }
 
 export function InstallLink({ href, ...props }: {
-  href: "/login" | "/login?mode=signup" | "/login?next=/dashboard" | "/dashboard";
+  href: "/go#connect" | "/login" | "/login?mode=signup" | "/login?next=/dashboard" | "/dashboard";
   className: string; children: ReactNode; onClick?: () => void;
 }) {
   const client = useContext(Choice)?.client;
   const path = installDashboard(client);
-  const destination = href === "/dashboard" ? path
+  // The connect page lists Cursor under its own name.
+  const app = client === "grok" ? "cursor" : goClient(client);
+  const destination = href === "/go#connect" ? (app ? `/go?client=${app}#connect` : href)
+    : href === "/dashboard" ? path
     : (href === "/login?mode=signup" ? "/login?mode=signup&next=" : "/login?next=") + encodeURIComponent(path);
   return <Link href={client ? destination : href} {...props} />;
 }

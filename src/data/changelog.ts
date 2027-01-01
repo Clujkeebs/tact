@@ -22,6 +22,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       { kind: "added", text: "Continue without an email. When your app opens the Tact sign-in page, one click makes a free account with the same 50 calls a month. Add an email from the dashboard, or from the link your agent gives you after a task, and your rules, lessons and connected apps stay as they are. Until you add one, only that browser can open the account." },
       { kind: "improved", text: "The connect page opens with buttons for the Claude app, Claude Code, Cursor and VS Code. It used to open with an empty list. Every other app is still in the list below them." },
+      { kind: "improved", text: "Start free now opens the connect page instead of the sign-up form. You can still create an account with your email from there." },
     ],
   },
   {

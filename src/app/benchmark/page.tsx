@@ -134,7 +134,7 @@ export default function BenchmarkPage() {
 
         <section className="border-t border-line/30 py-12">
           <div className="container-page flex flex-wrap items-center gap-x-6 gap-y-4">
-            <Link href="/login?mode=signup&next=/dashboard" className="btn-primary">Start free</Link>
+            <Link href="/go#connect" className="btn-primary">Start free</Link>
             <Link href="/" className="link-underline text-ink">See how Tact works</Link>
           </div>
         </section>

@@ -15,6 +15,7 @@ Connect an app to Tact in two clicks, with no email and no password. Add an emai
 ### Improved
 
 - The connect page opens with buttons for the Claude app, Claude Code, Cursor and VS Code. It used to open with an empty list. Every other app is still in the list below them.
+- Start free now opens the connect page instead of the sign-up form. You can still create an account with your email from there.
 
 ## 2026-12-23: One marketing plan for every assistant, long texts made small, and a free rules checker
 

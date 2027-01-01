@@ -82,7 +82,7 @@ export function SiteNav({ variant = "default", signedIn = false }: { signedIn?: 
                 <InstallLink href="/login" className="hidden min-h-10 items-center rounded-control px-2 text-sm text-muted transition-colors hover:text-ink sm:inline-flex">
                   Sign in
                 </InstallLink>
-                <InstallLink href="/login?mode=signup" className="btn-primary !min-h-10 !px-4 !py-2 text-[13px]">
+                <InstallLink href="/go#connect" className="btn-primary !min-h-10 !px-4 !py-2 text-[13px]">
                   Start free
                 </InstallLink>
               </>

@@ -158,7 +158,7 @@ export function GoConnect({ initial, baseUrl, signedIn, leanClaudeCode = false }
   const [client, setClient] = useState<Client | "">(initial);
   const lean = leanClaudeCode && client === "claude-code";
   const chooser = useRef<HTMLSelectElement>(null);
-  return <section aria-label="Connect your app" className="card mt-6 min-w-0 space-y-4 p-5 text-sm leading-relaxed text-muted sm:p-6">
+  return <section id="connect" aria-label="Connect your app" className="card mt-6 scroll-mt-24 min-w-0 space-y-4 p-5 text-sm leading-relaxed text-muted sm:p-6">
     <h2 className="text-base font-medium text-ink">Which app do you use?</h2>
     <QuickConnect client={client} baseUrl={baseUrl} onPick={setClient} />
     <label className="block text-sm text-muted">Another app, or the steps for one above
@@ -173,6 +173,7 @@ export function GoConnect({ initial, baseUrl, signedIn, leanClaudeCode = false }
       chooser.current?.focus();
     }} />}
     {client && client !== "manual" && <CheckoutReview lean={lean} />}
+    {!signedIn && <p>Want an account with your email first? <a className="link-underline text-ink" href="/login?mode=signup&next=/dashboard">Create one</a></p>}
     {/* A newcomer has nothing to check yet, so this waits for a chosen app. */}
     {client !== "manual" && (client || signedIn) && <StartCheck lean={lean} client={client} signedIn={signedIn} />}
   </section>;

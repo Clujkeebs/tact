@@ -65,7 +65,7 @@ export default function DesignSkillsPage() {
           <Part title="Or let Tact pick">
             <p>Connect Tact and ask your agent which design skills to add. It names one for each job, chosen by the work in front of it, and asks before it installs anything.</p>
             <p>Tact also has {CRAFT.length} design skills of its own that need no install. We wrote them after reading these projects, and each one links to the project it learned from. <Link className={LINK} href="/skills?q=animation">See the ones about animation</Link>, or browse the <Link className={LINK} href="/skills">whole library</Link>.</p>
-            <p><Link href="/login?mode=signup&next=/dashboard" className="btn-primary">Start free</Link></p>
+            <p><Link href="/go#connect" className="btn-primary">Start free</Link></p>
           </Part>
 
           <Part title="Where the list comes from">

@@ -175,7 +175,7 @@ export default function AboutPage() {
               <p className="eyebrow">Start</p>
               <ul className="link-list mt-1 text-sm">
                 <li>
-                  <Link href="/login" className="text-ink link-underline">
+                  <Link href="/go#connect" className="text-ink link-underline">
                     Start free
                   </Link>
                 </li>

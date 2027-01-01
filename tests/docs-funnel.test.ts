@@ -277,18 +277,17 @@ describe("plan cards", () => {
     expect(html).not.toContain(">Manage plan<");
   });
 
-  it("opens the create-account form from Start free, where accounts have passwords", () => {
+  it("connects an app from Start free, and the create-account form still opens on its own action", () => {
     const html = renderToStaticMarkup(React.createElement(PricingCards, { billingEnabled: true }));
     const href = html.match(/href="([^"]+)"[^>]*>Start free</)?.[1].replaceAll("&amp;", "&");
     const url = new URL(href ?? "", "https://www.tactmcp.com");
-    expect(url.pathname).toBe("/login");
-    expect(url.searchParams.get("next")).toBe("/dashboard");
+    expect(url.pathname + url.hash).toBe("/go#connect");
     const form = (signup: boolean) =>
       renderToStaticMarkup(
         React.createElement(LoginForm, { mode: "password", next: "/dashboard", supportEmail: "hello@tactmcp.com", signup }),
       );
     const chosen = (page: string) => page.match(/<input[^>]*type="radio"[^>]*checked[^>]*\/>([^<]+)</)?.[1];
-    expect(chosen(form(url.searchParams.get("mode") === "signup"))).toBe("Create account");
+    expect(chosen(form(true))).toBe("Create account");
     expect(chosen(form(false))).toBe("Sign in");
   });
 

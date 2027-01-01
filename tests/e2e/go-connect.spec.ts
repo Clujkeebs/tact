@@ -94,6 +94,18 @@ test("goal setup offers key-free client steps, keeps the goal and returns throug
   await expect(panel).not.toContainText("Most recent start on this account");
 });
 
+test("Start free opens the connect buttons on a phone, with the email form one press away", async ({page}) => {
+  await page.setViewportSize({width:390,height:664});
+  await page.goto("/pricing");
+  await page.getByRole("button",{name:/^No/}).click();
+  await page.getByRole("banner").getByRole("link",{name:"Start free"}).click();
+  await page.waitForURL("**/go#connect");
+  const panel = page.getByRole("region",{name:"Connect your app"});
+  await expect(panel.getByRole("link",{name:/^Claude app/})).toBeInViewport({ratio:1});
+  await panel.getByRole("link",{name:"Create one"}).click();
+  await page.waitForURL("**/login?mode=signup&next=/dashboard");
+});
+
 test("copy the calendar handoff, keep the docs client and verify a first task", async ({page,context}) => {
   await context.grantPermissions(["clipboard-read","clipboard-write"]);
   await page.setViewportSize({width:390,height:844});

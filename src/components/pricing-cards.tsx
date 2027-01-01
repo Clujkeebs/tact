@@ -56,7 +56,7 @@ function planAction(planId: Plan, currentPlan: Plan | undefined, billingEnabled:
   }
 
   if (planId === "free") {
-    return { link: { href: "/login?mode=signup&next=/dashboard", label: "Start free" }, note: "No card needed." };
+    return { link: { href: "/go#connect", label: "Start free" }, note: "No card needed." };
   }
 
   if (!billingEnabled) {

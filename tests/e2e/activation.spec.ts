@@ -415,6 +415,7 @@ test("Codex selection survives same-site signup and signed-in setup without crea
   const next = encodeURIComponent(target);
   await expect(page.getByRole("link", { name: "Continue setup in Tact" })).toHaveAttribute("href", target);
   await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login?next=" + next);
+  await expect(page.getByRole("banner").getByRole("link", { name: "Start free" })).toHaveAttribute("href", "/go?client=codex#connect");
   await page.getByRole("link", { name: "Create free account" }).first().click();
   await expect(page).toHaveURL(ORIGIN + "/login?mode=signup&next=" + next);
   await page.locator('input[type="email"]').fill(`codex-${Date.now()}@example.com`);
