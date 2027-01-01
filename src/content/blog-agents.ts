@@ -468,14 +468,14 @@ if (/db[\\\\/]migrations[\\\\/]/.test(file)) {
 /** Replaces the 16 December version at the same address, now with a measured answer. */
 export const REPEATS_POST: BlogPost = {
   slug: "agent-repeats-mistakes",
-  title: "Why your coding agent makes the same mistake twice",
-  description: "A new chat starts with none of your corrections. In 80 test runs an agent repeated 17 of 31 mistakes it had been corrected on. Four fixes, cheapest first.",
-  date: "2026-12-16", updated: DATE, tag: "Memory", readingMinutes: 4,
+  title: "Claude Code keeps making the same mistake? 4 tested fixes",
+  description: "A new chat starts with none of your corrections. In 80 test runs Claude Code repeated 17 of 31 mistakes it had been corrected on. Four fixes, cheapest first.",
+  date: "2026-12-16", updated: "2027-01-01", tag: "Memory", readingMinutes: 4,
   excerpt: "You corrected it, it fixed the bug, and the correction went away with the chat. We measured how often the mistake comes back and what stops it.",
   relatedPosts: ["claude-code-auto-memory-benchmark", "agent-done-means-evidence", "shared-lessons-without-leaking-code"],
   relatedPages: [],
   blocks: [
-    p("Your agent repeats a mistake because the correction lived in the last chat, and a new chat does not include it. Put the correction somewhere the next chat reads: the agent's own memory, a rules file, a test or a hook. In our runs, turning on memory took repeated mistakes from 17 of 31 to 1 of 28."),
+    p("Claude Code, like any coding agent, repeats a mistake because the correction lived in the last chat, and a new chat does not include it. Put the correction somewhere the next chat reads: the agent's own memory, a rules file, a test or a hook. In our runs, turning on memory took repeated mistakes from 17 of 31 to 1 of 28."),
     h2("How often it happens"),
     p("We gave Claude Code 20 small tasks in a shop project, 80 runs in all, with nothing that remembers. When it broke a rule the code did not show, we corrected it once and ended the chat. Later, a new chat had a different task that needed the same rule."),
     table("Corrected mistakes that came back", ["", "No memory", "Auto memory", "Tact"],

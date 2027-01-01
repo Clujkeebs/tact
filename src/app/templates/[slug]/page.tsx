@@ -1,7 +1,8 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { parseTemplateSlug } from "@/lib/templates/catalog";
 
 export default async function OldTemplate({ params }: { params: Promise<{slug: string}> }) {
   if (!parseTemplateSlug((await params).slug)) notFound();
-  redirect("/templates");
+  // Permanent, so search engines stop coming back for pages that are gone for good.
+  permanentRedirect("/templates");
 }

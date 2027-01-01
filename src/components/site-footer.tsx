@@ -33,6 +33,19 @@ const COLUMNS: { title: string; lists: FooterList[] }[] = [
           { href: "/dashboard", label: "Dashboard" },
         ],
       },
+      // The guides that answer a question people search for. One link here puts
+      // each of them a single step from every page, where a crawler finds it.
+      {
+        title: "Fix your agent",
+        links: [
+          { href: "/blog/agent-repeats-mistakes", label: "It repeats mistakes" },
+          { href: "/blog/claude-code-ignores-claude-md", label: "It ignores CLAUDE.md" },
+          { href: "/blog/claude-code-prompt-is-too-long", label: "Prompt is too long" },
+          { href: "/blog/share-memory-between-claude-code-codex-cursor", label: "Share one memory" },
+          { href: "/blog/codex-memory", label: "Codex memory" },
+          { href: "/blog/share-claude-md-agents-md-cursor-rules", label: "One rules file for all" },
+        ],
+      },
     ],
   },
   {

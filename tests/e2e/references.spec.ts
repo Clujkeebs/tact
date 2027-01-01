@@ -42,6 +42,10 @@ test("old template links explain retirement and no longer serve generated docume
   const slug = "saas-landing--coffee--signature";
   await page.goto("/templates/" + slug);
   await expect(page.getByRole("heading",{name:"Generated templates have been retired"})).toBeVisible();
+  // Permanent: a temporary redirect kept search engines coming back for pages that are gone.
+  const moved = await request.get("/templates/" + slug, {maxRedirects: 0});
+  expect(moved.status()).toBe(308);
+  expect(moved.headers().location).toMatch(/\/templates$/);
   for (const url of ["/templates/"+slug+"/html","/api/v1/templates","/api/v1/templates/"+slug]) {
     expect((await request.get(url)).status()).toBe(410);
   }

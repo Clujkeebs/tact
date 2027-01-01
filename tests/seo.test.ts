@@ -380,3 +380,13 @@ describe("organic share cards", () => {
     expect(bytes.length).toBeLessThan(1_000_000);
   });
 });
+
+describe("guides in the footer", () => {
+  it("links only guides that exist", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { getPost } = await import("../src/content/blog");
+    const slugs = [...readFileSync("src/components/site-footer.tsx", "utf8").matchAll(/href: "\/blog\/([a-z0-9-]+)"/g)].map((match) => match[1]);
+    expect(slugs.length).toBeGreaterThan(3);
+    for (const slug of slugs) expect(getPost(slug), slug).toBeDefined();
+  });
+});
