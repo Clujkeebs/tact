@@ -113,3 +113,13 @@ describe("the warning about people, money and other sites", () => {
     expect((await first(request)).reply).toHaveProperty("guard");
   });
 });
+
+it.each(["when someone edits a post the comments under it disappear", "customers get the payment email twice"])("a bug report needs no approval and no social account: %s", async (request) => {
+  const { reply } = await first(request);
+  expect(reply.contract.only_user_can).toEqual([]);
+  expect(reply.use).not.toHaveProperty("access");
+});
+
+it("an order to post still asks for the yes", async () => {
+  expect((await first("post about the launch on reddit")).reply.contract.only_user_can).toContain("Say yes to each public post or message before it goes out");
+});

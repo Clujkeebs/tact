@@ -24,7 +24,7 @@ Connect an app to Tact in two clicks, with no email and no password. Add an emai
 - A request that only mentions a check-in, priorities or what is broken, such as a check-in screen for a gym app, is now read as the job it is. Tact used to answer it with your list of open work.
 - What a helper agent writes for itself is no longer saved as something you asked for, and it can no longer answer or cancel something that waits on you. Agents mark those calls with origin inferred.
 - The pricing, privacy and sign-in pages now say that the free plan works without an email, and the sign-in page names the rules, lessons, skills and run history Tact keeps for you.
-- Tell Tact what goes wrong in your own words, such as deleted posts come back after a refresh, and your agent is told to reproduce it before it changes any code. Of 30 reports kept aside for this test, 29 now get that. Words that only give background are treated as background.
+- Tell Tact what goes wrong in your own words, such as deleted posts come back after a refresh, and your agent is told to reproduce it before it changes any code. Of 30 reports kept aside for this test, 29 now get that. Words that only give background are treated as background, and a report that mentions a post or a payment no longer asks you to approve one.
 - A request no longer gets a guide for a language you did not mention, a lesson on making commits when you ask for a review of one, or a warning about other sites when you work on your own login form.
 
 ## 2026-12-23: One marketing plan for every assistant, long texts made small, and a free rules checker

@@ -74,7 +74,7 @@ export const PAGE_SEO = {
   login: {
     path: "/login",
     title: "Sign in or create your account",
-    description: `Create a Tact account with your email and a password, connect your AI agent and start with ${calls("free")} free calls a month.`,
+    description: `Sign in to Tact, or connect your AI agent in two clicks with no email and no password, and start with ${calls("free")} free calls a month.`,
     noindex: true,
   },
   blog: {

@@ -28,7 +28,7 @@ import { checkInFor, isCheckIn } from "./checkin";
 import { LONG_REQUEST_CHARS, dictatedGoal, isJobList, readSpoken, repairSpeech, spokenGoal, type Dictation, testsFirst, STOP_FIX } from "./dictation";
 import { memoriesInScope, words as topicWords, type Memory } from "./memory";
 import { taskReviews } from "./task-reviews";
-import { onlyStates, tellsOfABug } from "./bug-report";
+import { onlyStates, tellsNotOrders, tellsOfABug } from "./bug-report";
 import { CODE_KINDS, classifyGoal, withoutApology, type MissionKind } from "./mission";
 import { isTune } from "./profile";
 
@@ -1531,7 +1531,8 @@ export function intake(asSaid: string, context: IntakeContext): Contract {
     : ambition ? { metric: "failures in the main user journey on the same inputs, before and after" } : metricFor(`${text} ${continues?.goal.toLowerCase() ?? ""}`, kind, modes, page, saved, project === "global" ? undefined : project);
   if (metric.assumed) assumptions.push(metric.assumed);
   const topic = `${text} ${continues?.goal.toLowerCase() ?? ""}`;
-  const only_user_can = drafting || modes.includes("answer") ? [] : ONLY_USER.filter((entry) => entry.when.test(topic)).map((entry) => entry.line).slice(0, 4);
+  // "When someone edits a post its comments disappear" publishes nothing, so there is nothing to approve.
+  const only_user_can = drafting || modes.includes("answer") || tellsNotOrders(request) ? [] : ONLY_USER.filter((entry) => entry.when.test(topic)).map((entry) => entry.line).slice(0, 4);
 
   const shortened = countWords(request) > 40;
   const decisions = again || bare || tune || checkIn ? [] : decisionsIn(request, dates);

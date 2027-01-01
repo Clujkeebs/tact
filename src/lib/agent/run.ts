@@ -1840,7 +1840,7 @@ export async function startRun(store: Store, userId: string, plan: Plan, rawInpu
   // A check-in or a loop is a full instruction: it never stops to ask what the user wants. Shorthand is stated as an assumption, never asked about.
   const ask_first = site && kind === "build" && !answering ? (site.brief.question ? [site.brief.question] : [])
     : textOnly || reviewCampaign || looping || answering || (guided && reviews.some(r => r.focus === "lesson")) ? [] : askFirst(request, kind, inScope, input.context);
-  const gather = operation || site?.brief.question || textOnly || reviewCampaign || answering || guided ? { ask: [], have: [] } : gatherFor(topic, kind, inventory, input.client, inScope);
+  const gather = operation || site?.brief.question || textOnly || reviewCampaign || answering || guided || tellsNotOrders(request) ? { ask: [], have: [] } : gatherFor(topic, kind, inventory, input.client, inScope);
   const guard = stated && tellsNotOrders(request) ? [] : guardsFor(topic, kind);
   // A project check-in must neither list nor close another project's runs.
   const board = isCheckIn(request) && scope !== "global" ? runs.filter((run) => run.scope === scope) : runs;
