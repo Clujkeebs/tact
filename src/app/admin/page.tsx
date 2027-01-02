@@ -1,3 +1,4 @@
+import { program as partnerProgram, reviewer } from "@/lib/partners/config";
 import { activationCounts, type ActivationCounts } from "@/lib/activation-counts";
 import { TOOLS } from "@/lib/tools";
 import { accountQuery, pageSize, signupSnapshot, statuses } from "@/lib/operator";
@@ -33,6 +34,7 @@ const QUIET_LINK = "inline-flex min-h-10 items-center rounded-control border bor
 export default async function AdminPage({ searchParams }: { searchParams: Promise<Params> }) {
   const user = await requireUser("/admin");
   if (!isAdmin(user.email)) notFound();
+  const partners = partnerProgram();
   const params = await searchParams;
   const leads = params.view === "leads" || !!params.kind;
   const offer = !leads && params.view === "offer";
@@ -51,6 +53,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <h1 className="mt-1 font-heading text-4xl tracking-tight">{leads ? "Lead inbox" : offer ? "Invites and founding places" : "Accounts"}</h1>
           </div>
           <nav aria-label="Operator views" className="flex flex-wrap gap-2">
+            {partners && reviewer(user, partners) && <a href="/admin/partners" className={SWITCH}>Partners</a>}
             <a href="/admin/crm" className={SWITCH}>CRM</a>
             <a href="/admin/gifts" className={SWITCH}>Gifts</a>
             <a href="/admin/reset" className={SWITCH}>Password reset</a>

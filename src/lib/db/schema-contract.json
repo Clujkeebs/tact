@@ -216,6 +216,76 @@
         "recorded"
       ],
       "addedColumns": []
+    },
+    {
+      "name": "creator_partners",
+      "migration": "0017_creator_partners.sql",
+      "probe": "id",
+      "columns": [
+        "id",
+        "owner_id",
+        "channel",
+        "code",
+        "state",
+        "created_at",
+        "revision"
+      ]
+    },
+    {
+      "name": "partner_visits",
+      "migration": "0017_creator_partners.sql",
+      "probe": "id",
+      "columns": [
+        "id",
+        "partner_id",
+        "clicked_at",
+        "expires_at",
+        "buyer_id",
+        "joined_at",
+        "rate_bps",
+        "months",
+        "hold_days"
+      ]
+    },
+    {
+      "name": "partner_sales",
+      "migration": "0017_creator_partners.sql",
+      "probe": "invoice_hash",
+      "columns": [
+        "invoice_hash",
+        "charge_hash",
+        "visit_id",
+        "paid_at",
+        "period_start",
+        "gross_cents",
+        "net_cents"
+      ]
+    },
+    {
+      "name": "partner_adjustments",
+      "migration": "0017_creator_partners.sql",
+      "probe": "charge_hash",
+      "columns": [
+        "charge_hash",
+        "refunded",
+        "disputed_cents",
+        "dispute",
+        "updated_at"
+      ]
+    },
+    {
+      "name": "partner_actions",
+      "migration": "0017_creator_partners.sql",
+      "probe": "partner_id",
+      "columns": [
+        "partner_id",
+        "revision",
+        "actor",
+        "recorded_at",
+        "action",
+        "amount",
+        "receipt_hash"
+      ]
     }
   ],
   "functions": [
@@ -252,6 +322,12 @@
       "args": [],
       "kind": "trigger",
       "migration": "0016_crm.sql"
+    },
+    {
+      "name": "erase_partner_identity",
+      "args": [],
+      "kind": "trigger",
+      "migration": "0017_creator_partners.sql"
     }
   ]
 }

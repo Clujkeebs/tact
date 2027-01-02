@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { program, ticket } from "@/lib/partners/config";
 import { clientIp, errorResponse, isSameOrigin, json, readJsonObject } from "@/lib/api/http";
 import { consentCookie } from "@/lib/analytics";
 import { persistConsent } from "@/lib/analytics/server";
@@ -31,6 +33,9 @@ export async function POST(request: Request) {
     }
 
     const user = await getSessionUser();
+    if (!body.granted && program() && request.headers.get("cookie")?.includes(ticket + "=")) {
+      (await cookies()).delete(ticket);
+    }
     if (user) await persistConsent(getStore(), user.id, body.granted);
 
     return json(
